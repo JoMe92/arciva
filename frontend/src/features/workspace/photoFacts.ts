@@ -1,4 +1,5 @@
 import type { AssetDetail } from '../../shared/api/assets'
+import { captureTime } from '../../shared/captureTime'
 import type { InspectorField } from './types'
 
 type Metadata = Record<string, unknown> | null | undefined
@@ -84,7 +85,7 @@ export function buildPhotoFacts(
     [
       'Capture Date',
       formatDate(pick(metadata, ['datetimeoriginal'])) ??
-        formatDate(detail?.taken_at ?? photo.capturedAt) ??
+        formatDate(captureTime(detail?.taken_at) ?? photo.capturedAt) ??
         'Unknown',
     ],
     ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],

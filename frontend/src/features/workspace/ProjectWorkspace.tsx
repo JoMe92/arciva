@@ -97,6 +97,7 @@ import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar from '../../components/NoticeBar'
+import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
 import {
   moveToTrash,
@@ -151,7 +152,7 @@ function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return 'Unknown month'
   const monthNumber = Number(monthValue)
   if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) return 'Unknown month'
-  return MONTH_FORMATTER.format(new Date(Date.UTC(2000, monthNumber - 1, 1)))
+  return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
 }
 
 type DateParts = {
@@ -396,7 +397,7 @@ function detectAspect(
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
-  const capturedAt = item.taken_at ?? existing?.capturedAt ?? null
+  const capturedAt = captureTime(item.taken_at) ?? existing?.capturedAt ?? null
   const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null

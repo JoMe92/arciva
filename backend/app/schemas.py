@@ -3,13 +3,27 @@ from pydantic import (
     BaseModel,
     EmailStr,
     Field,
+    PlainSerializer,
     field_validator,
     model_validator,
 )
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from uuid import UUID
+
+
+def _with_time_zone(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+# SQLite returns times without a time zone, which browsers take for local time.
+UtcDatetime = Annotated[
+    datetime,
+    PlainSerializer(_with_time_zone, return_type=str, when_used="json"),
+]
 
 
 class UserOut(BaseModel):
@@ -150,8 +164,8 @@ class ProjectOut(BaseModel):
     title: str
     client: Optional[str]
     note: Optional[str]
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
     stack_pairs_enabled: bool = False
@@ -200,15 +214,15 @@ class MetadataStateOut(BaseModel):
     rejected: bool
     edits: Optional[Dict[str, Any]] = None
     source_project_id: Optional[UUID] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class AssetListItem(BaseModel):
     id: UUID
     link_id: UUID
     status: AssetStatus
-    taken_at: Optional[datetime] = None
+    taken_at: Optional[UtcDatetime] = None
     thumb_url: Optional[str] = None
     medium_url: Optional[str] = None
     grid_url: Optional[str] = None
@@ -217,9 +231,9 @@ class AssetListItem(BaseModel):
     size_bytes: Optional[int] = None
     last_error: Optional[str] = None
     metadata_warnings: List[str] = Field(default_factory=list)
-    queued_at: Optional[datetime] = None
-    processing_started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
+    queued_at: Optional[UtcDatetime] = None
+    processing_started_at: Optional[UtcDatetime] = None
+    completed_at: Optional[UtcDatetime] = None
     width: Optional[int] = None
     height: Optional[int] = None
     is_preview: bool = False
@@ -254,13 +268,13 @@ class AssetDetail(BaseModel):
     size_bytes: int
     width: Optional[int]
     height: Optional[int]
-    taken_at: Optional[datetime]
+    taken_at: Optional[UtcDatetime]
     storage_uri: Optional[str]
     sha256: Optional[str]
     reference_count: int
-    queued_at: Optional[datetime]
-    processing_started_at: Optional[datetime]
-    completed_at: Optional[datetime]
+    queued_at: Optional[UtcDatetime]
+    processing_started_at: Optional[UtcDatetime]
+    completed_at: Optional[UtcDatetime]
     last_error: Optional[str]
     metadata_warnings: List[str] = Field(default_factory=list)
     thumb_url: Optional[str]
@@ -281,7 +295,7 @@ class AssetProjectUsage(BaseModel):
     project_id: UUID
     name: str
     cover_thumb: Optional[str] = None
-    last_modified: Optional[datetime] = None
+    last_modified: Optional[UtcDatetime] = None
 
 
 # Project-asset linking
@@ -390,9 +404,9 @@ class ExportJobOut(BaseModel):
     download_url: Optional[str] = None
     artifact_filename: Optional[str] = None
     error_message: Optional[str] = None
-    created_at: datetime
-    started_at: Optional[datetime]
-    finished_at: Optional[datetime]
+    created_at: UtcDatetime
+    started_at: Optional[UtcDatetime]
+    finished_at: Optional[UtcDatetime]
     settings: ExportJobSettings
 
 
@@ -408,9 +422,9 @@ class BulkImageExportOut(BaseModel):
     date_basis: str
     folder_template: str
     error_message: Optional[str] = None
-    created_at: datetime
-    started_at: Optional[datetime]
-    finished_at: Optional[datetime]
+    created_at: UtcDatetime
+    started_at: Optional[UtcDatetime]
+    finished_at: Optional[UtcDatetime]
 
 
 class BulkImageExportEstimate(BaseModel):
@@ -423,7 +437,7 @@ class BulkImageExportEstimate(BaseModel):
 class HubAssetProjectRef(BaseModel):
     project_id: UUID
     title: str
-    linked_at: datetime
+    linked_at: UtcDatetime
     metadata_state: Optional[MetadataStateOut] = None
 
 
@@ -434,8 +448,8 @@ class HubAsset(BaseModel):
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None
-    created_at: datetime
-    taken_at: Optional[datetime] = None
+    created_at: UtcDatetime
+    taken_at: Optional[UtcDatetime] = None
     thumb_url: Optional[str] = None
     medium_url: Optional[str] = None
     grid_url: Optional[str] = None
@@ -452,7 +466,7 @@ class HubProjectSummary(BaseModel):
     project_id: UUID
     title: str
     asset_count: int
-    last_linked_at: Optional[datetime] = None
+    last_linked_at: Optional[UtcDatetime] = None
 
 
 class HubDateSummary(BaseModel):
@@ -474,7 +488,7 @@ class ImageHubProject(BaseModel):
     name: str
     cover_thumb: Optional[str] = None
     asset_count: int
-    updated_at: Optional[datetime] = None
+    updated_at: Optional[UtcDatetime] = None
 
 
 class ImageHubProjectListResponse(BaseModel):

@@ -12,12 +12,17 @@ from uuid import UUID
 import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
-from backend.app.imaging import read_exif, sha256_file
+from backend.app.imaging import (
+    CAPTURE_DATE_TAGS,
+    capture_date,
+    read_exif,
+    sha256_file,
+)
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
@@ -476,6 +481,36 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+async def correct_capture_dates(ctx):
+    """Photos imported before 0.15 may have the date of their last change."""
+    tags = [
+        models.Asset.metadata_json[tag].as_string().label(tag)
+        for tag in CAPTURE_DATE_TAGS
+    ]
+    corrected = 0
+    async with SessionLocal() as db:
+        rows = await db.execute(
+            select(models.Asset.id, models.Asset.taken_at, *tags),
+            execution_options={"include_deleted": True},
+        )
+        for row in rows.all():
+            noted = capture_date(row._mapping)
+            if noted is None:
+                continue
+            stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
+            if stored == noted:
+                continue
+            await db.execute(
+                update(models.Asset)
+                .where(models.Asset.id == row.id)
+                .values(taken_at=noted)
+            )
+            corrected += 1
+        await db.commit()
+    if corrected:
+        logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
 async def delete_expired_photos(ctx):
     """Delete photos that have been in the trash for too long."""
     async with SessionLocal() as db:
@@ -488,6 +523,7 @@ async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
+    await ctx["redis"].enqueue_job("correct_capture_dates")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
@@ -505,7 +541,12 @@ async def startup(ctx):
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
-    functions = [ingest_asset, create_missing_previews, delete_expired_photos]
+    functions = [
+        ingest_asset,
+        create_missing_previews,
+        correct_capture_dates,
+        delete_expired_photos,
+    ]
     max_jobs = SETTINGS.worker_concurrency
     cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
     on_startup = startup

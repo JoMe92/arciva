@@ -1,4 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query'
+import { captureTime } from '../../shared/captureTime'
 import type { ImageHubAsset, ImageHubAssetFilters, ImageHubAssetsPage } from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
 
@@ -108,6 +109,6 @@ export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
 
 /** Capture date, or the import date for photos without one. */
 export function photoDateLabel(asset: ImageHubAsset): string {
-  const date = asset.taken_at ?? asset.created_at
+  const date = captureTime(asset.taken_at) ?? asset.created_at
   return date ? TILE_DATE_FORMAT.format(new Date(date)) : 'Unknown date'
 }

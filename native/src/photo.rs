@@ -1,6 +1,7 @@
+use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
-use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
+use jpeg_encoder::SamplingFactor;
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
 
@@ -71,7 +72,7 @@ fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
 }
 
 /// Drops the alpha channel and shows transparent areas in white.
-fn flatten(image: DynamicImage) -> RgbImage {
+pub fn flatten(image: DynamicImage) -> RgbImage {
     if !image.color().has_alpha() {
         return image.into_rgb8();
     }
@@ -111,19 +112,7 @@ fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String>
 }
 
 fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let side = |value: u32| u16::try_from(value).map_err(|_| "image too large for JPEG");
-    let (width, height) = (side(image.width())?, side(image.height())?);
-    let mut jpeg = Vec::new();
-    let mut encoder = Encoder::new(&mut jpeg, DERIVATIVE_QUALITY);
-    encoder.set_sampling_factor(SamplingFactor::F_2_2);
-    encoder.set_optimized_huffman_tables(true);
-    if let Some(icc) = icc {
-        encoder.add_icc_profile(icc).map_err(|e| e.to_string())?;
-    }
-    encoder
-        .encode(image.as_raw(), width, height, ColorType::Rgb)
-        .map_err(|e| e.to_string())?;
-    Ok(jpeg)
+    jpeg::encode(image, icc, DERIVATIVE_QUALITY, SamplingFactor::F_2_2)
 }
 
 pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {

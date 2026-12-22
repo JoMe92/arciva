@@ -19,7 +19,7 @@ from backend.app.db import SessionLocal
 from backend.app.imaging import read_exif, sha256_file
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
-from backend.app.schema_utils import ensure_asset_metadata_column
+from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset
 from backend.app.services.derivatives import (
@@ -474,6 +474,8 @@ async def create_missing_previews(ctx, after: str | None = None):
 
 
 async def startup(ctx):
+    # The worker may start before the API after an update.
+    await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return

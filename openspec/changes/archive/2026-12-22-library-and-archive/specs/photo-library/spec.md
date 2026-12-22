@@ -1,0 +1,46 @@
+## ADDED Requirements
+
+### Requirement: All photos in one place
+The library SHALL show every imported photo of the user, independent of projects, and SHALL open with all photos, newest first.
+
+#### Scenario: Open the library
+- **WHEN** a user with photos in two projects opens the library
+- **THEN** the photos of both projects are shown and the count covers all of them
+
+#### Scenario: Photo without a project
+- **WHEN** a photo is imported directly into the library
+- **THEN** it appears in the library
+
+#### Scenario: Photo in several projects
+- **WHEN** a photo belongs to two projects
+- **THEN** it appears once
+
+#### Scenario: Archived project
+- **WHEN** a project is archived
+- **THEN** its photos stay in the library
+
+### Requirement: Narrow down the library
+The library SHALL offer projects, dates, a search and filters to narrow down the photos.
+
+#### Scenario: Year
+- **WHEN** a user chooses a year
+- **THEN** all photos of that year are shown without choosing a month or day
+
+#### Scenario: Type
+- **WHEN** a user filters by RAW
+- **THEN** only RAW photos are shown
+
+#### Scenario: Search
+- **WHEN** a user searches for a project name
+- **THEN** the photos of that project are shown
+
+### Requirement: Open a photo from the library
+A photo in the library SHALL open in a large view that names its projects and leads to them.
+
+#### Scenario: Go to the project
+- **WHEN** a user opens a photo and chooses its project
+- **THEN** the project opens
+
+#### Scenario: Back on a phone
+- **WHEN** a user uses the back gesture in the large view
+- **THEN** the library is shown at the same position

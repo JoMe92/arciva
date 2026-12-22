@@ -14,6 +14,7 @@ export type Project = {
   image?: string | null
   previewImages?: ProjectPreviewImage[]
   tags?: string[]
+  archived?: boolean
   assetCount?: number
   createdAt?: string
   updatedAt?: string

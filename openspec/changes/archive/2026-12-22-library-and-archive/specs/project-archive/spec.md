@@ -1,0 +1,34 @@
+## ADDED Requirements
+
+### Requirement: Archive on every device
+The archive state of a project SHALL be stored on the server.
+
+#### Scenario: Archive on the phone
+- **WHEN** a user archives a project on the phone
+- **THEN** the desktop shows it in the archive and not on the start page
+
+#### Scenario: Earlier archive
+- **WHEN** a browser still holds a list of archived projects from an earlier version
+- **THEN** these projects are archived on the server
+
+### Requirement: Reachable archive
+The archive SHALL be reachable from the start page and SHALL have its own address.
+
+#### Scenario: Back
+- **WHEN** a user opens the archive from the start page and goes back
+- **THEN** the start page is shown
+
+#### Scenario: Empty archive
+- **WHEN** no project is archived
+- **THEN** the page explains how to archive a project and does not offer to create one
+
+### Requirement: Project details are saved
+Name, client, description and tags of a project SHALL be saved when changed on the start page.
+
+#### Scenario: Reload
+- **WHEN** a user changes the name and tags of a project and reloads the page
+- **THEN** the changes are still there
+
+#### Scenario: Saving fails
+- **WHEN** the server rejects a change
+- **THEN** the user sees a message and the previous details

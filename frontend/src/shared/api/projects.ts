@@ -13,6 +13,7 @@ export type ProjectApiResponse = {
   client: string | null
   note: string | null
   tags?: string[] | null
+  archived?: boolean
   asset_count: number
   created_at: string
   updated_at: string
@@ -33,7 +34,18 @@ export type ProjectUpdatePayload = {
   client?: string | null
   note?: string | null
   tags?: string[]
+  archived?: boolean
   stack_pairs_enabled?: boolean
+}
+
+/** The readable part of an API error, which is usually JSON with a `detail` text. */
+function errorDetail(text: string): string {
+  try {
+    const detail = (JSON.parse(text) as { detail?: unknown }).detail
+    return typeof detail === 'string' ? detail : ''
+  } catch {
+    return text
+  }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -49,7 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw new Error(text || `Request failed with status ${res.status}`)
+    throw new Error(errorDetail(text) || `Request failed with status ${res.status}`)
   }
 
   if (res.status === 204 || res.status === 205) {

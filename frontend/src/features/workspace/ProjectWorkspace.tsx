@@ -3170,7 +3170,7 @@ function formatCaptureDateLabel(
 function formatStorageOriginLabel(storageUri?: string | null): string {
   if (!storageUri) return 'Unknown'
   const lower = storageUri.toLowerCase()
-  if (lower.startsWith('imagehub')) return 'Image Hub'
+  if (lower.startsWith('imagehub')) return 'Library'
   if (lower.startsWith('file://')) return 'Local import'
   if (lower.startsWith('s3://')) return 'S3 bucket'
   if (lower.startsWith('gs://')) return 'Cloud storage'
@@ -3757,12 +3757,8 @@ export function ImportSheet({
     setHubImportError(null)
   }, [hubSelection])
 
-  const handleStatusSnapshot = useCallback((snapshot: Record<string, ImageHubAssetStatus>) => {
-    setHubStatusSnapshot(snapshot)
-  }, [])
-
   const handleProjectDirectoryChange = useCallback((directory: Record<string, string>) => {
-    setHubProjectDirectory(directory)
+    setHubProjectDirectory((prev) => ({ ...prev, ...directory }))
   }, [])
 
   const derivedDest = folderMode === 'date' ? 'YYYY/MM/DD' : customFolder.trim() || 'Custom'
@@ -3940,7 +3936,7 @@ export function ImportSheet({
       }
       await finalizeHubLink(assetIds, inheritance)
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setHubImporting(false)
     }
@@ -3970,7 +3966,7 @@ export function ImportSheet({
       })
       await finalizeHubLink(inheritancePrompt.assetIds, inheritance)
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setSelectedInheritanceProject('')
       setHubImporting(false)
@@ -3986,7 +3982,7 @@ export function ImportSheet({
     try {
       await finalizeHubLink(inheritancePrompt.assetIds, {})
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setHubImporting(false)
     }
@@ -4682,7 +4678,7 @@ export function ImportSheet({
 
         if (completion.status === 'DUPLICATE') {
           onInfoMessage?.(
-            `${task.name} was already in Image Hub, so we added the existing asset instead of uploading it again.`
+            `${task.name} is already in your library, so the existing photo was added.`
           )
         }
 
@@ -4890,13 +4886,12 @@ export function ImportSheet({
                   onClick={() => setMode('hub')}
                   className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 text-left transition hover:border-[var(--charcoal-800,#1F1E1B)]"
                 >
-                  <div className="text-base font-semibold">Upload from ImageHub</div>
+                  <div className="text-base font-semibold">Choose from the library</div>
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Browse the shared ImageHub library to pull complete project folders into this
-                    workspace.
+                    Add photos you have already imported, for example from another project.
                   </p>
                   <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
-                    Open ImageHub
+                    Open library
                   </span>
                 </button>
               </div>
@@ -5118,7 +5113,6 @@ export function ImportSheet({
               <ImageHubImportPane
                 currentProjectId={projectId ?? null}
                 onSelectionChange={setHubSelection}
-                onStatusSnapshot={handleStatusSnapshot}
                 onProjectDirectoryChange={handleProjectDirectoryChange}
                 resetSignal={hubResetSignal}
               />

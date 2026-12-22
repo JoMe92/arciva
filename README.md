@@ -95,6 +95,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 | `DATABASE_URL` | `postgresql+asyncpg://...` | Connection string for the database. |
 | `APP_DB_PATH` | `/data/db/app.db` | Path to SQLite DB (if used). |
 | `APP_MEDIA_ROOT` | `/data/media` | Internal path for media storage. |
+| `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. Decides on which day a photo without a capture date was imported. |
 | `LOGS_DIR` | `/data/logs` | Internal path for logs. |
 | `MAX_UPLOAD_MB` | `1000` | Max upload size in MB. |
 | `WORKER_CONCURRENCY` | `2` | Number of concurrent worker tasks. |

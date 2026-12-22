@@ -26,6 +26,7 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
+from backend.app.services.photo_index import build_index, index_photo
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
@@ -72,6 +73,7 @@ logger = logging.getLogger("arciva.worker.ingest")
 logger.info("worker process started")
 
 PREVIEW_BACKFILL_BATCH = 25
+INDEX_BATCH = 500
 
 RAW_READER = RawReaderService()
 
@@ -413,6 +415,7 @@ async def ingest_asset(ctx, asset_id: str):
             asset.metadata_warnings = _warnings_to_text(warnings)
             if hasattr(asset, "metadata_json"):
                 asset.metadata_json = metadata_payload
+                index_photo(asset)
             asset.pixel_format = pixel_format
             asset.pixel_hash = pixel_hash
             asset.reference_count = max(asset.reference_count or 1, 1)
@@ -511,6 +514,32 @@ async def correct_capture_dates(ctx):
         logger.info("correct_capture_dates: corrected=%s", corrected)
 
 
+async def index_photos(ctx):
+    """Make photos of earlier versions known to search and filters."""
+    indexed = 0
+    async with SessionLocal() as db:
+        while True:
+            query = (
+                select(models.Asset.id, models.Asset.metadata_json)
+                .where(
+                    models.Asset.search_terms.is_(None),
+                    models.Asset.status == models.AssetStatus.READY,
+                )
+                .limit(INDEX_BATCH)
+            )
+            rows = await db.execute(query, execution_options={"include_deleted": True})
+            updates = [
+                {"id": id_, **build_index(metadata)._asdict()} for id_, metadata in rows
+            ]
+            if not updates:
+                break
+            await db.execute(update(models.Asset), updates)
+            await db.commit()
+            indexed += len(updates)
+    if indexed:
+        logger.info("index_photos: indexed=%s", indexed)
+
+
 async def delete_expired_photos(ctx):
     """Delete photos that have been in the trash for too long."""
     async with SessionLocal() as db:
@@ -524,6 +553,7 @@ async def startup(ctx):
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
     await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
@@ -545,6 +575,7 @@ class WorkerSettings:
         ingest_asset,
         create_missing_previews,
         correct_capture_dates,
+        index_photos,
         delete_expired_photos,
     ]
     max_jobs = SETTINGS.worker_concurrency

@@ -32,6 +32,8 @@ export function buildFilters(
   if (filters.label !== 'Any') {
     payload.labels = [filters.label]
   }
+  if (filters.camera) payload.cameras = [filters.camera]
+  if (filters.lens) payload.lenses = [filters.lens]
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (searchTerm.trim()) payload.search = searchTerm.trim()

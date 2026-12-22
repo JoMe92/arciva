@@ -4,7 +4,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
-import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
+import {
+  fetchImageHubAssets,
+  fetchImageHubFacets,
+  fetchImageHubProjects,
+} from '../../shared/api/hub'
 import { getAsset, type AssetDetail } from '../../shared/api/assets'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
@@ -13,6 +17,7 @@ import { ThemeProvider } from '../../shared/theme'
 vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
+  fetchImageHubFacets: vi.fn(),
 }))
 
 vi.mock('../../shared/api/uploads', () => ({
@@ -130,6 +135,23 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.queryByText('Older photos could not be loaded.')).toBeNull()
+  })
+
+  it('filters by camera, without a choice of lenses if there are none', async () => {
+    vi.mocked(fetchImageHubFacets).mockResolvedValue({
+      cameras: [{ name: 'Canon EOS R5', asset_count: 2 }],
+      lenses: [],
+    })
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    fireEvent.change(await screen.findByLabelText('Camera'), { target: { value: 'Canon EOS R5' } })
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: { cameras: ['Canon EOS R5'] } })
+      )
+    )
+    expect(screen.queryByLabelText('Lens')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
   })
 
   it('opens a photo, steps on and closes it by going back', async () => {

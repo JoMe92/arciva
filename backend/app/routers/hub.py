@@ -15,6 +15,7 @@ from .. import models, schemas
 from ..db import engine, get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
+from ..services.photo_index import search_condition
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -33,6 +34,9 @@ PHOTO_DATE = func.coalesce(
         else models.Asset.created_at
     ),
 )
+
+
+MAX_FACETS = 200
 
 
 def _color_label_to_schema(
@@ -148,12 +152,11 @@ def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
 
     conditions: list[ColumnElement[bool]] = []
     if search := data.get("search"):
-        conditions.append(
-            or_(
-                models.Asset.original_filename.icontains(search, autoescape=True),
-                models.Project.title.icontains(search, autoescape=True),
-            )
-        )
+        conditions.extend(search_condition(str(search), PHOTO_DATE))
+    if cameras := data.get("cameras"):
+        conditions.append(models.Asset.camera.in_(cameras))
+    if lenses := data.get("lenses"):
+        conditions.append(models.Asset.lens.in_(lenses))
 
     types = set(data.get("types") or [])
     if types == {"RAW"}:
@@ -287,6 +290,37 @@ def hub_asset(
         projects=projects,
         is_paired=pair_id is not None,
         pair_id=str(pair_id) if pair_id else None,
+    )
+
+
+@router.get("/facets", response_model=schemas.ImageHubFacets)
+async def list_hub_facets(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.ImageHubFacets:
+    """Cameras and lenses in the library, the most frequent first."""
+
+    async def values(column) -> list[schemas.ImageHubFacet]:
+        count = func.count()
+        rows = await db.execute(
+            select(column, count)
+            .where(
+                models.Asset.user_id == current_user.id,
+                models.Asset.status == models.AssetStatus.READY,
+                models.Asset.trashed_at.is_(None),
+                column.is_not(None),
+            )
+            .group_by(column)
+            .order_by(count.desc(), column)
+            .limit(MAX_FACETS)
+        )
+        return [
+            schemas.ImageHubFacet(name=name, asset_count=total) for name, total in rows
+        ]
+
+    return schemas.ImageHubFacets(
+        cameras=await values(models.Asset.camera),
+        lenses=await values(models.Asset.lens),
     )
 
 

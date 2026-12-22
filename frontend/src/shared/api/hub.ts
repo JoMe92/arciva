@@ -64,6 +64,8 @@ export type ImageHubAssetFilters = {
   labels?: ColorLabelValue[]
   dateFrom?: string
   dateTo?: string
+  cameras?: string[]
+  lenses?: string[]
   search?: string
 }
 
@@ -106,6 +108,8 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.types && filters.types.length) payload.types = filters.types
   if (filters.ratings && filters.ratings.length) payload.ratings = filters.ratings
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
+  if (filters.cameras?.length) payload.cameras = filters.cameras
+  if (filters.lenses?.length) payload.lenses = filters.lenses
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
@@ -149,6 +153,14 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
       filters: serializeFilters(params.filters),
     })
   )
+}
+
+export type ImageHubFacet = { name: string; asset_count: number }
+export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
+
+/** Cameras and lenses that occur in the library. */
+export function fetchImageHubFacets() {
+  return get<ImageHubFacets>('/v1/image-hub/facets', new URLSearchParams())
 }
 
 export function fetchImageHubAssetStatus(assetId: string, currentProjectId?: string | null) {

@@ -504,8 +504,13 @@ function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
   return next
 }
 
-export default function ProjectWorkspace() {
+/** Every project gets its own instance, so waiting changes never reach another project. */
+export default function ProjectWorkspacePage() {
   const { id } = useParams()
+  return <ProjectWorkspace key={id} id={id} />
+}
+
+function ProjectWorkspace({ id }: { id: string | undefined }) {
   const projectId = id ?? undefined
   const navigate = useNavigate()
   const location = useLocation()
@@ -2127,16 +2132,16 @@ export default function ProjectWorkspace() {
 
   useEffect(() => {
     if (!cropping) return
-    // The shortcuts of the workspace would leave the photo.
+    // The shortcuts of the workspace would leave the photo. Stopping the event
+    // does not affect what the browser does with it, such as pressing a button.
     const handleKeyDown = (event: KeyboardEvent) => {
-      const onButton = event.target instanceof HTMLButtonElement
-      if (event.key === 'Escape') cancelCrop()
-      else if (event.key === 'Enter' && !onButton) confirmCrop()
-      else if (event.key === 'Tab' || onButton || event.target instanceof HTMLInputElement) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const typing = target?.matches('textarea, input:not([type="range"], [type="checkbox"])')
+      if (typing || target?.closest('[role="dialog"]')) return
       // The frame handles its arrow keys itself.
-      else if (event.key.startsWith('Arrow') && event.target instanceof HTMLElement) {
-        if (event.target.closest('[data-testid="crop-frame"]')) return
-      }
+      if (event.key.startsWith('Arrow') && target?.closest('[data-testid="crop-frame"]')) return
+      if (event.key === 'Escape') cancelCrop()
+      if (event.key === 'Enter' && !target?.matches('button')) confirmCrop()
       event.stopImmediatePropagation()
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })

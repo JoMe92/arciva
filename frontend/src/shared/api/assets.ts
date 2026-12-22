@@ -233,35 +233,6 @@ export async function listAssetProjects(assetId: string): Promise<AssetProjectUs
   return (await res.json()) as AssetProjectUsage[]
 }
 
-export type LoadMetadataFromProjectPayload = {
-  assetId: string
-  sourceProjectId: string
-  targetProjectId: string
-}
-
-export type LoadMetadataFromProjectResponse = {
-  asset: AssetListItem
-  metadata_state: MetadataState
-}
-
-export async function loadMetadataFromProject(
-  payload: LoadMetadataFromProjectPayload
-): Promise<LoadMetadataFromProjectResponse> {
-  const res = await fetch(withBase(`/v1/imagehub/asset/${payload.assetId}/load-metadata`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({
-      source_project_id: payload.sourceProjectId,
-      target_project_id: payload.targetProjectId,
-    }),
-  })
-  if (!res.ok) {
-    throw new Error(await res.text())
-  }
-  return (await res.json()) as LoadMetadataFromProjectResponse
-}
-
 export type QuickFixCropSettingsPayload = {
   aspect_ratio?: number | string | null
   rotation?: number | null

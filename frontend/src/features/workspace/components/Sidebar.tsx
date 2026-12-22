@@ -29,9 +29,8 @@ const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
 const LEFT_IMPORT_SECTION_ID = `${LEFT_PANEL_ID}-import`
 const LEFT_DATE_SECTION_ID = `${LEFT_PANEL_ID}-date`
-const LEFT_FOLDER_SECTION_ID = `${LEFT_PANEL_ID}-folder`
 
-type LeftPanelTarget = 'overview' | 'import' | 'date' | 'folder'
+type LeftPanelTarget = 'overview' | 'import' | 'date'
 
 export function Sidebar({
   dateTree,
@@ -79,12 +78,10 @@ export function Sidebar({
   const [overviewSectionOpen, setOverviewSectionOpen] = useState(true)
   const [importSectionOpen, setImportSectionOpen] = useState(true)
   const [dateSectionOpen, setDateSectionOpen] = useState(true)
-  const [folderSectionOpen, setFolderSectionOpen] = useState(true)
   const pendingTargetRef = useRef<LeftPanelTarget | null>(null)
   const overviewSectionRef = useRef<HTMLDivElement | null>(null)
   const importSectionRef = useRef<HTMLDivElement | null>(null)
   const dateSectionRef = useRef<HTMLDivElement | null>(null)
-  const folderSectionRef = useRef<HTMLDivElement | null>(null)
 
   const toggleYear = (id: string) => {
     const next = new Set(expandedYears)
@@ -104,7 +101,6 @@ export function Sidebar({
     if (target === 'overview') setOverviewSectionOpen(true)
     else if (target === 'import') setImportSectionOpen(true)
     else if (target === 'date') setDateSectionOpen(true)
-    else if (target === 'folder') setFolderSectionOpen(true)
   }, [])
 
   const scrollToTarget = useCallback((target: LeftPanelTarget) => {
@@ -112,7 +108,6 @@ export function Sidebar({
       overview: overviewSectionRef,
       import: importSectionRef,
       date: dateSectionRef,
-      folder: folderSectionRef,
     }
     const ref = refMap[target]?.current
     if (ref) {
@@ -184,63 +179,9 @@ export function Sidebar({
               <LayoutListIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
               <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">Project</span>
             </header>
-          ) : (
-            <div className="flex items-center gap-2 px-1 text-sm font-semibold text-[var(--text,#1F1E1B)]">
-              <LayoutListIcon className="h-4 w-4" aria-hidden="true" />
-              Project
-            </div>
-          )}
+          ) : null}
 
           <div id={LEFT_PANEL_CONTENT_ID} className={panelContentClass}>
-            <InspectorSection
-              id={LEFT_OVERVIEW_SECTION_ID}
-              ref={overviewSectionRef}
-              icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Overview"
-              open={overviewSectionOpen}
-              onToggle={() => setOverviewSectionOpen((open) => !open)}
-              data-testid="nav-overview"
-            >
-              {projectOverview ? (
-                <ProjectOverviewDetails
-                  data={projectOverview}
-                  onRename={onRenameProject}
-                  renamePending={renamePending}
-                  renameError={renameError}
-                  onUpdate={onProjectOverviewChange}
-                  updatePending={projectOverviewPending}
-                  updateError={projectOverviewError}
-                />
-              ) : (
-                <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
-              )}
-            </InspectorSection>
-
-            <InspectorSection
-              id={LEFT_IMPORT_SECTION_ID}
-              ref={importSectionRef}
-              icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Import"
-              open={importSectionOpen}
-              onToggle={() => setImportSectionOpen((open) => !open)}
-              data-testid="nav-import"
-            >
-              <div className="space-y-3">
-                <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                  Add photos to this project.
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenImport}
-                  data-testid="nav-import-action"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-                >
-                  <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                  Import Photos
-                </button>
-              </div>
-            </InspectorSection>
-
             <InspectorSection
               id={LEFT_DATE_SECTION_ID}
               ref={dateSectionRef}
@@ -332,16 +273,55 @@ export function Sidebar({
             </InspectorSection>
 
             <InspectorSection
-              id={LEFT_FOLDER_SECTION_ID}
-              ref={folderSectionRef}
-              icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Folders"
-              open={folderSectionOpen}
-              onToggle={() => setFolderSectionOpen((open) => !open)}
-              data-testid="nav-folders"
+              id={LEFT_OVERVIEW_SECTION_ID}
+              ref={overviewSectionRef}
+              icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
+              label="Overview"
+              open={overviewSectionOpen}
+              onToggle={() => setOverviewSectionOpen((open) => !open)}
+              data-testid="nav-overview"
             >
-              <p className="text-xs text-[var(--text-muted,#6B645B)]">Folder view coming soon.</p>
+              {projectOverview ? (
+                <ProjectOverviewDetails
+                  data={projectOverview}
+                  onRename={onRenameProject}
+                  renamePending={renamePending}
+                  renameError={renameError}
+                  onUpdate={onProjectOverviewChange}
+                  updatePending={projectOverviewPending}
+                  updateError={projectOverviewError}
+                />
+              ) : (
+                <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
+              )}
             </InspectorSection>
+
+            {isMobilePanel ? null : (
+              <InspectorSection
+                id={LEFT_IMPORT_SECTION_ID}
+                ref={importSectionRef}
+                icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
+                label="Import"
+                open={importSectionOpen}
+                onToggle={() => setImportSectionOpen((open) => !open)}
+                data-testid="nav-import"
+              >
+                <div className="space-y-3">
+                  <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                    Add photos to this project.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenImport}
+                    data-testid="nav-import-action"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                  >
+                    <ImportIcon className="h-4 w-4" aria-hidden="true" />
+                    Import Photos
+                  </button>
+                </div>
+              </InspectorSection>
+            )}
           </div>
         </div>
       </div>
@@ -388,21 +368,6 @@ export function Sidebar({
                   ariaControls={LEFT_DATE_SECTION_ID}
                   ariaExpanded={dateSectionOpen}
                   isActive={hasDateFilter}
-                />
-                <InspectorRailButton
-                  icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Folders"
-                  onClick={() => handleRailSelect('folder')}
-                  ariaControls={LEFT_FOLDER_SECTION_ID}
-                  ariaExpanded={folderSectionOpen}
-                />
-              </div>
-              <div className="mt-auto flex flex-col items-center gap-2">
-                <RailDivider />
-                <InspectorRailButton
-                  icon={<SettingsIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Import settings"
-                  onClick={() => handleRailSelect('folder')} // Placeholder
                 />
               </div>
             </div>
@@ -636,7 +601,7 @@ function ProjectOverviewDetails({
             <span className="text-[12px] text-[var(--text-muted,#6B645B)]">No tags</span>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div className="mt-2 flex items-center gap-2">
           <input
             value={tagDraft}
             onChange={(event) => setTagDraft(event.target.value)}
@@ -648,7 +613,7 @@ function ProjectOverviewDetails({
             }}
             disabled={updatePending}
             placeholder="Add tag"
-            className="h-9 min-w-0 flex-auto basis-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)] sm:basis-[65%]"
+            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
           />
           <button
             type="button"
@@ -660,7 +625,7 @@ function ProjectOverviewDetails({
           </button>
         </div>
       </div>
-      <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] sm:grid-cols-2">
+      <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide">Total images</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">

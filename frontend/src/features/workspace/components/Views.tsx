@@ -136,9 +136,16 @@ export function GridView({
   )
 }
 
+/** What the grid has loaded per photo. Other views show it without a request. */
+const loadedGridImages = new Map<string, string>()
+const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
+
 /** Lets the browser choose the sharper file only where the tile needs it. */
 function gridImage(photo: Photo, sizes: string) {
   return {
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+      loadedGridImages.set(photo.id, event.currentTarget.currentSrc)
+    },
     src: photo.thumbSrc ?? undefined,
     srcSet: photo.gridSrcSet ?? undefined,
     sizes,
@@ -648,8 +655,8 @@ export function DetailView({
               setLoadedRatio({ id: cur.id, ratio: naturalWidth / naturalHeight })
             }
           }}
-          // The small thumbnail is already cached and holds the place meanwhile.
-          style={{ backgroundImage: cur.thumbSrc ? `url("${cur.thumbSrc}")` : undefined }}
+          // The image of the grid is already cached and holds the place meanwhile.
+          style={{ backgroundImage: cur.thumbSrc ? `url("${cachedThumb(cur)}")` : undefined }}
           className="pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat object-contain"
         />
       )
@@ -666,15 +673,17 @@ export function DetailView({
     )
   }, [cur, rendered])
 
-  // Neighbours are loaded ahead, so moving to the next photo is instant.
+  // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
+  // itself comes first.
+  const currentLoaded = Boolean(cur) && loadedRatio?.id === cur?.id
   const nextSrc = items[index + 1]?.previewSrc
   const previousSrc = items[index - 1]?.previewSrc
   useEffect(() => {
-    if (!cur) return
+    if (!currentLoaded) return
     for (const src of [nextSrc, previousSrc]) {
       if (src) new Image().src = src
     }
-  }, [cur, nextSrc, previousSrc])
+  }, [currentLoaded, nextSrc, previousSrc])
 
   useEffect(() => {
     if (!rendered) return
@@ -926,7 +935,7 @@ export function DetailView({
                       <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
                         {p.thumbSrc ? (
                           <img
-                            src={p.thumbSrc}
+                            src={cachedThumb(p)}
                             alt={p.name}
                             loading="lazy"
                             decoding="async"

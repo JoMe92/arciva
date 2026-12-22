@@ -99,6 +99,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
+import { warmUpRenderer } from './worker/client'
 import { CompareButton, useEditShortcuts } from './components/CompareButton'
 import DialogHeader from '../../components/DialogHeader'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
@@ -610,6 +611,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [photos, setPhotos] = useState<Photo[]>([])
+  const anyEdited = photos.some((photo) => photo.hasEdits)
+  useEffect(() => (anyEdited ? warmUpRenderer() : undefined), [anyEdited])
   const prevPhotosRef = useRef<Photo[]>([])
   const currentIndexRef = useRef(0)
   const currentPhotoIdRef = useRef<string | null>(null)
@@ -2047,16 +2050,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || quickFixUnsavedRef.current.has(currentAssetId)) return
-    const serverPayload = currentAssetDetail?.metadata_state?.edits?.quick_fix ?? null
+    // Until the details arrive, the adjustments from the list of photos count.
+    if (currentAssetDetail?.id !== currentAssetId) return
+    const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
     if (previous.assetId === currentAssetId && previous.hash === hash) return
     quickFixServerHashRef.current = { assetId: currentAssetId, hash }
     const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
     quickFixPersistedRef.current[currentAssetId] = cloneQuickFixState(serverState)
-    setQuickFixStateByPhoto((prev) => ({ ...prev, [currentAssetId]: serverState }))
+    setQuickFixStateByPhoto((prev) =>
+      // A new object would render the photo again.
+      prev[currentAssetId] && areQuickFixStatesEqual(prev[currentAssetId], serverState)
+        ? prev
+        : { ...prev, [currentAssetId]: serverState }
+    )
     setQuickFixError(null)
-  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
+  }, [currentAssetDetail?.id, currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
   const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting

@@ -209,6 +209,7 @@ export function DetailView({
   cropDraft,
   onCropDraftChange,
   quickFixState,
+  adjusting = false,
   compact = false,
 }: {
   items: Photo[]
@@ -233,6 +234,8 @@ export function DetailView({
   cropDraft?: CropDraft | null
   onCropDraftChange?: (draft: CropDraft) => void
   quickFixState?: QuickFixState | null
+  /** A slider is moving, so speed matters more than detail. */
+  adjusting?: boolean
   compact?: boolean
 }) {
   const cur = items[index]
@@ -617,7 +620,11 @@ export function DetailView({
     return quickFixStateToPayload({ ...quickFixState, crop })
   }, [cropModeActive, quickFixState])
 
-  const { rendered: newest } = useQuickFixRenderer(workerAsset, cur ? quickFixPayload : null)
+  const { rendered: newest } = useQuickFixRenderer(
+    workerAsset,
+    cur ? quickFixPayload : null,
+    adjusting
+  )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 
   const detailImage = useMemo(() => {
@@ -672,9 +679,11 @@ export function DetailView({
   useEffect(() => {
     if (!rendered) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoadedRatio({
-      id: rendered.assetId,
-      ratio: rendered.image.width / rendered.image.height,
+    setLoadedRatio((prev) => {
+      const ratio = rendered.image.width / rendered.image.height
+      // Rounded sizes of a draft must not make the photo jump.
+      if (prev?.id === rendered.assetId && Math.abs(prev.ratio / ratio - 1) < 0.004) return prev
+      return { id: rendered.assetId, ratio }
     })
   }, [rendered])
   useEffect(() => {

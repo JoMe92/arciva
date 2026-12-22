@@ -187,12 +187,7 @@ We use [Pixi](https://pixi.sh/) for a reproducible development environment.
 
 ## Release Automation
 
-Container publishing is handled by `.github/workflows/docker-release.yml`. The workflow authenticates to GHCR with either:
-
-- Repository secrets `GHCR_USERNAME` and `GHCR_TOKEN` (recommended). `GHCR_TOKEN` must be a PAT with `write:packages` + `repo` scopes and SSO enabled if required.
-- The default `GITHUB_TOKEN` when the explicit secrets are not present.
-
-Add the secrets in the repo settings so releases can always push the multi-architecture image list to `ghcr.io/jome92/arciva`.
+Container publishing is handled by `.github/workflows/docker-release.yml`. It pushes the multi-architecture image to `ghcr.io/jome92/arciva` with the built-in `GITHUB_TOKEN`, so no secrets are needed.
 
 ## Documentation
 
@@ -206,4 +201,4 @@ Add the secrets in the repo settings so releases can always push the multi-archi
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

@@ -2,9 +2,10 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
+import { getAsset, type AssetDetail } from '../../shared/api/assets'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 
@@ -12,6 +13,13 @@ vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
 }))
+
+vi.mock('../../shared/api/uploads', () => ({
+  initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
+  putUpload: vi.fn(),
+  completeUpload: vi.fn(),
+}))
+vi.mock('../../shared/api/assets', () => ({ getAsset: vi.fn() }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -37,7 +45,14 @@ function renderLibrary() {
         <MemoryRouter initialEntries={['/library']}>
           <Routes>
             <Route path="/library" element={<Library />} />
-            <Route path="/projects/:id" element={<p>Workspace</p>} />
+            <Route
+              path="/projects/:id"
+              element={
+                <p>
+                  Workspace <Link to="/library">Library</Link>
+                </p>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -115,6 +130,49 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
-    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+    expect(await screen.findByText(/Workspace/)).toBeInTheDocument()
+  })
+
+  it('shows an imported photo as soon as the server has processed it', async () => {
+    const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
+    vi.mocked(getAsset)
+      .mockResolvedValueOnce(status('PROCESSING'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }))
+      .mockResolvedValue(status('READY'))
+    renderLibrary()
+    await tile('one')
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    vi.useFakeTimers()
+    try {
+      const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+      fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(fetchAssets).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(fetchAssets).toHaveBeenCalledTimes(2)
+      expect(getAsset).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows an import that was processed while another page was open', async () => {
+    vi.mocked(getAsset).mockReset()
+    vi.mocked(getAsset).mockResolvedValue({ status: 'READY' } as AssetDetail)
+    renderLibrary()
+    await tile('one')
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+    await screen.findByText('Import finished')
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
+    await screen.findByText(/Workspace/)
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    fireEvent.click(screen.getByRole('link', { name: 'Library' }))
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
   })
 })

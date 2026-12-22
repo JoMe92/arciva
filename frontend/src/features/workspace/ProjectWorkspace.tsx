@@ -2307,6 +2307,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onViewportChange={setDetailViewportRect}
       viewportResetKey={detailViewportResetKey}
       quickFixState={effectiveQuickFixState}
+      adjusting={liveQuickFix?.assetId === currentAssetId}
       onZoomChange={setDetailZoom}
       previewPanRequest={previewPanRequest}
       enableSwipeNavigation={isMobileLayout}
@@ -2792,6 +2793,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         isOpen={socialExportOpen}
         onClose={() => setSocialExportOpen(false)}
         photo={visible[current] ?? null}
+        adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
       />
     </div >
   )

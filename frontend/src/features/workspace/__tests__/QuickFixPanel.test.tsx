@@ -1,0 +1,59 @@
+import React from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { QuickFixPanel } from '../components/QuickFixPanel'
+import { createDefaultQuickFixState } from '../quickFixState'
+
+function renderPanel(compact: boolean) {
+  const state = createDefaultQuickFixState()
+  state.vignette.amount = -0.4
+  render(
+    <QuickFixPanel
+      compact={compact}
+      hasSelection
+      selectionCount={1}
+      onStartCrop={vi.fn()}
+      cropping={false}
+      quickFixState={state}
+      onQuickFixChange={vi.fn()}
+      onQuickFixGroupReset={vi.fn()}
+      onQuickFixGlobalReset={vi.fn()}
+      previewBusy
+      saving={false}
+      errorMessage={null}
+      onUndo={vi.fn()}
+      onRedo={vi.fn()}
+    />
+  )
+}
+
+describe('QuickFixPanel', () => {
+  it('shows one tool at a time on phones and marks the changed ones', () => {
+    renderPanel(true)
+    expect(screen.getByRole('region', { name: 'Exposure' })).toBeInTheDocument()
+    expect(screen.queryByText('Crop photo')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'changed' })).toHaveLength(1)
+    // A message above the sliders would move them during a drag.
+    expect(screen.queryByText(/Updating live preview/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crop' }))
+    expect(screen.getByText('Crop photo')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Exposure' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  })
+
+  it('opens every tool of the bar', () => {
+    renderPanel(true)
+    for (const button of screen.getByRole('group', { name: 'Tools' }).querySelectorAll('button')) {
+      fireEvent.click(button)
+      expect(screen.getAllByRole('region')).toHaveLength(1)
+    }
+  })
+
+  it('shows all groups on larger screens', () => {
+    renderPanel(false)
+    expect(screen.queryByRole('group', { name: 'Tools' })).not.toBeInTheDocument()
+    expect(screen.getByText('Crop photo')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vignette' })).toBeInTheDocument()
+  })
+})

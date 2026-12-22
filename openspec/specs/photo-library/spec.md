@@ -16,6 +16,10 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo is imported directly into the library
 - **THEN** it appears in the library
 
+#### Scenario: Slow processing
+- **WHEN** the server needs a long time to process an imported photo
+- **THEN** the open library shows the photo as soon as it is ready
+
 #### Scenario: Photo in several projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once

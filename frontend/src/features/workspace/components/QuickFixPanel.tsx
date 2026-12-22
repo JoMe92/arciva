@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { QuickFixGroup } from './QuickFixGroup'
+import { ActiveGroupContext, QuickFixGroup } from './QuickFixGroup'
 import {
   QuickFixGroupKey,
   QuickFixState,
@@ -14,7 +14,25 @@ import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 
+/** Tools in the bar on phones. The titles are those of the groups. */
+const TOOLS: { group: QuickFixGroupKey; title: string; label: string }[] = [
+  { group: 'crop', title: 'Crop & Align', label: 'Crop' },
+  { group: 'exposure', title: 'Exposure', label: 'Exposure' },
+  { group: 'color', title: 'Color', label: 'Color' },
+  { group: 'curves', title: 'Curves', label: 'Curves' },
+  { group: 'hsl', title: 'HSL', label: 'HSL' },
+  { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
+  { group: 'splitToning', title: 'Split Toning', label: 'Split tone' },
+  { group: 'grain', title: 'Grain', label: 'Grain' },
+  { group: 'vignette', title: 'Vignette', label: 'Vignette' },
+  { group: 'geometry', title: 'Geometry', label: 'Geometry' },
+]
+/** Kept while the panel is closed. */
+let lastTool = 'Exposure'
+
 type QuickFixPanelProps = {
+  /** One tool at a time, chosen in a bar. For phones. */
+  compact?: boolean
   hasSelection: boolean
   selectionCount: number
   onStartCrop: () => void
@@ -36,7 +54,8 @@ type QuickFixPanelProps = {
   onRedo?: () => void
 }
 
-const formatSigned = (value: number, digits = 2) => `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`
+const formatSigned = (value: number, digits = 2) =>
+  `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`
 
 function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -55,6 +74,7 @@ function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 function QuickFixPanelComponent({
+  compact = false,
   hasSelection,
   selectionCount,
   onStartCrop,
@@ -79,6 +99,15 @@ function QuickFixPanelComponent({
   const [liveState, setLiveState] = useState<QuickFixState | null>(null)
   const liveStateRef = useRef<QuickFixState | null>(null)
   const firstControlRef = useRef<HTMLButtonElement | null>(null)
+  const [tool, setTool] = useState(lastTool)
+  const chooseTool = (title: string, button: HTMLElement) => {
+    setTool(title)
+    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }
+
+  useEffect(() => {
+    lastTool = tool
+  }, [tool])
 
   useEffect(() => {
     // Focus the first control when the panel mounts
@@ -91,9 +120,7 @@ function QuickFixPanelComponent({
     liveStateRef.current = liveState
   }, [liveState])
   const controlsDisabled = !hasSelection || !quickFixState
-  const disableMessage = !hasSelection
-    ? 'Select a photo to start adjusting it.'
-    : null
+  const disableMessage = !hasSelection ? 'Select a photo to start adjusting it.' : null
   const hasAdjustments = quickFixState ? hasQuickFixAdjustments(quickFixState) : false
   const cropped = quickFixState ? !isQuickFixGroupDefault(quickFixState, 'crop') : false
   const displayedState = liveState ?? quickFix
@@ -247,15 +274,51 @@ function QuickFixPanelComponent({
     [onAdjustingChange, onLiveStateChange]
   )
 
-  return (
-    <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden lg:pr-4">
+  const historyButtons =
+    onUndo || onRedo ? (
+      <div
+        className={`flex items-center gap-1 ${compact ? 'border-l border-[var(--border,#EDE1C6)] pl-1' : selectionCount > 1 ? 'border-l border-[var(--border,#EDE1C6)] pl-2' : 'w-full justify-end'}`}
+      >
+        {onUndo ? (
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={onUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
+            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+          >
+            <UndoIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        ) : null}
+        {onRedo ? (
+          <button
+            type="button"
+            disabled={!canRedo}
+            onClick={onRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
+            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+          >
+            <UndoIcon className="h-5 w-5 -scale-x-100" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    ) : null
+
+  const panel = (
+    <div
+      className={`flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden ${
+        compact ? 'px-1 py-3' : 'lg:pr-4'
+      }`}
+    >
       {disableMessage ? (
         <div className="rounded-lg border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
           {disableMessage}
         </div>
       ) : null}
 
-      {!disableMessage && (selectionCount > 1 || onUndo || onRedo) ? (
+      {!disableMessage && (selectionCount > 1 || (!compact && historyButtons)) ? (
         <div className="px-1">
           <div className="flex items-center justify-between gap-2">
             {selectionCount > 1 ? (
@@ -282,51 +345,24 @@ function QuickFixPanelComponent({
               </div>
             ) : null}
 
-            {onUndo || onRedo ? (
-              <div className={`flex items-center gap-1 ${selectionCount > 1 ? 'border-l border-[var(--border,#EDE1C6)] pl-2' : 'w-full justify-end'}`}>
-                {onUndo ? (
-                  <button
-                    type="button"
-                    disabled={!canUndo}
-                    onClick={onUndo}
-                    aria-label="Undo"
-                    title="Undo (Ctrl+Z)"
-                    className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
-                  >
-                    <UndoIcon className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                ) : null}
-                {onRedo ? (
-                  <button
-                    type="button"
-                    disabled={!canRedo}
-                    onClick={onRedo}
-                    aria-label="Redo"
-                    title="Redo (Ctrl+Shift+Z)"
-                    className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
-                  >
-                    <UndoIcon className="h-5 w-5 -scale-x-100" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+            {compact ? null : historyButtons}
           </div>
         </div>
       ) : null}
 
       {disableMessage
         ? null
-        : (previewBusy || saving || errorMessage) && (
-          <div className="rounded-lg bg-[var(--surface-muted,#F3EBDD)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
-            {errorMessage
-              ? errorMessage
-              : previewBusy
-                ? 'Updating live preview…'
-                : saving
-                  ? 'Saving adjustments…'
-                  : null}
-          </div>
-        )}
+        : (errorMessage || (!compact && (previewBusy || saving))) && (
+            <div className="rounded-lg bg-[var(--surface-muted,#F3EBDD)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
+              {errorMessage
+                ? errorMessage
+                : previewBusy
+                  ? 'Updating live preview…'
+                  : saving
+                    ? 'Saving adjustments…'
+                    : null}
+            </div>
+          )}
 
       <QuickFixGroup title="Crop & Align">
         <div className="flex items-center gap-2">
@@ -669,10 +705,11 @@ function QuickFixPanelComponent({
                         grain: { ...prev.grain, size },
                       }))
                     }
-                    className={`rounded border px-2 py-1.5 text-xs font-medium ${selected
-                      ? 'border-[var(--text,#1F1E1B)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)]'
-                      : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]'
-                      } ${controlsDisabled ? 'opacity-60' : ''}`}
+                    className={`rounded border px-2 py-1.5 text-xs font-medium ${
+                      selected
+                        ? 'border-[var(--text,#1F1E1B)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)]'
+                        : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]'
+                    } ${controlsDisabled ? 'opacity-60' : ''}`}
                   >
                     {label}
                   </button>
@@ -867,6 +904,48 @@ function QuickFixPanelComponent({
           </button>
         </div>
       </div>
+    </div>
+  )
+
+  if (!compact) return panel
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-shrink-0 items-center border-b border-[var(--border,#EDE1C6)] pb-1">
+        <div
+          role="group"
+          aria-label="Tools"
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
+        >
+          {TOOLS.map(({ group, title, label }) => {
+            const changed = quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
+            return (
+              <button
+                key={group}
+                type="button"
+                aria-pressed={tool === title}
+                onClick={(event) => chooseTool(title, event.currentTarget)}
+                className={`relative h-11 flex-shrink-0 rounded-full px-3 text-[13px] font-semibold ${
+                  tool === title
+                    ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+                    : 'text-[var(--text-muted,#6B645B)]'
+                }`}
+              >
+                {label}
+                {changed ? (
+                  <span
+                    role="img"
+                    aria-label="changed"
+                    className="absolute right-1 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--primary,#A56A4A)]"
+                  />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+        {historyButtons}
+      </div>
+      <ActiveGroupContext.Provider value={tool}>{panel}</ActiveGroupContext.Provider>
     </div>
   )
 }

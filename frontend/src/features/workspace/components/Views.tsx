@@ -17,6 +17,8 @@ import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlac
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { StarIcon, StarRow, ColorSwatch, Badge, BadgeConfig } from './Common'
 import { CropFrame } from './CropFrame'
+import { PhotoGridLayout } from './PhotoGridLayout'
+import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
 export function GridView({
   items,
@@ -42,8 +44,8 @@ export function GridView({
 }) {
   if (compact) {
     return (
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(108px,1fr))] gap-1 px-1 pb-4">
-        {items.map((p, idx) => {
+      <PhotoGridLayout items={items} minTileWidth={108} gap={4} padding={4}>
+        {(p, idx) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           return (
             <button
@@ -80,16 +82,21 @@ export function GridView({
               ) : null}
             </button>
           )
-        })}
-      </div>
+        }}
+      </PhotoGridLayout>
     )
   }
   const cols = computeCols(containerWidth, size, gap)
   const twoLine = cols >= 4
-  const template = `repeat(auto-fill, minmax(${size}px, 1fr))`
   return (
-    <div className="p-3 grid" style={{ gridTemplateColumns: template, gap }}>
-      {items.map((p, idx) => (
+    <PhotoGridLayout
+      items={items}
+      minTileWidth={size}
+      gap={gap}
+      padding={12}
+      captionHeight={twoLine ? 92 : 62}
+    >
+      {(p, idx) => (
         <div
           key={p.id}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${selectedIds?.has(p.id)
@@ -131,8 +138,8 @@ export function GridView({
           </div>
           <ThumbOverlay p={p} twoLine={twoLine} />
         </div>
-      ))}
-    </div>
+      )}
+    </PhotoGridLayout>
   )
 }
 
@@ -250,6 +257,8 @@ export function DetailView({
   const canPrev = index > 0
   const canNext = index < items.length - 1
   const THUMB = compact ? 56 : 88
+  const stripPadding = compact ? 4 : 12
+  const stripStride = THUMB + stripPadding
   const itemsLength = items.length
   const indexRef = useRef(index)
   const itemsLengthRef = useRef(itemsLength)
@@ -269,6 +278,13 @@ export function DetailView({
     setStripEl(node)
   }, [])
 
+  const strip = useVisibleRange(stripEl, {
+    count: itemsLength,
+    stride: stripStride,
+    offset: stripPadding,
+    horizontal: true,
+  })
+
   const rootClass = ['grid', 'h-full', 'w-full', 'min-h-0', 'min-w-0', className]
     .filter(Boolean)
     .join(' ')
@@ -277,19 +293,16 @@ export function DetailView({
     const total = itemsLengthRef.current
     if (!container || !total) return
     const targetIndex = indexRef.current
-    const target = container.querySelector<HTMLElement>(`[data-thumb-index="${targetIndex}"]`)
-    if (!target) return
-    const padding = 12
-    const containerRect = container.getBoundingClientRect()
-    const targetRect = target.getBoundingClientRect()
-    const overflowLeft = targetRect.left - containerRect.left - padding
-    const overflowRight = targetRect.right - containerRect.right + padding
-    if (overflowLeft < 0) {
-      container.scrollTo({ left: container.scrollLeft + overflowLeft, behavior })
-    } else if (overflowRight > 0) {
-      container.scrollTo({ left: container.scrollLeft + overflowRight, behavior })
-    }
-  }, [])
+    // The image itself may not exist yet, but its place is known.
+    const left = targetIndex * stripStride - container.scrollLeft
+    const right = left + THUMB + 2 * stripPadding - container.clientWidth
+    const distance = left < 0 ? left : right > 0 ? right : 0
+    if (!distance) return
+    container.scrollTo({
+      left: container.scrollLeft + distance,
+      behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
+    })
+  }, [THUMB, stripPadding, stripStride])
   const viewerRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{ pointerId: number | null; lastX: number; lastY: number } | null>(
     null
@@ -903,8 +916,16 @@ export function DetailView({
                 />
               </div>
             ) : (
-              <div className={`flex w-max items-end ${compact ? 'gap-1' : 'gap-3 pr-6'}`}>
-                {items.map((p, i) => (
+              <div
+                className={`flex items-end ${compact ? 'gap-1' : 'gap-3'}`}
+                style={{
+                  width: itemsLength * stripStride + (compact ? 0 : 12),
+                  paddingLeft: strip.start * stripStride,
+                }}
+              >
+                {items.slice(strip.start, strip.end).map((p, offset) => {
+                  const i = strip.start + offset
+                  return (
                   <div
                     key={p.id}
                     className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
@@ -972,7 +993,8 @@ export function DetailView({
                       </div>
                     )}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>

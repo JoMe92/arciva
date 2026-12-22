@@ -142,6 +142,7 @@ function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
   return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
 }
+const FIRST_PHOTOS = 200
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
@@ -468,12 +469,11 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
 
 function mergePhotosFromItems(current: Photo[], items: AssetListItem[]): Photo[] {
   if (!items.length) return current
-  const nextMap = new Map<string, Photo>()
-  items.forEach((item) => {
-    const existing = current.find((photo) => photo.id === item.id)
-    nextMap.set(item.id, mapAssetToPhoto(item, existing))
+  const changed = new Map(items.map((item) => [item.id, item]))
+  return current.map((photo) => {
+    const item = changed.get(photo.id)
+    return item ? mapAssetToPhoto(item, photo) : photo
   })
-  return current.map((photo) => nextMap.get(photo.id) ?? photo)
 }
 
 type InteractionPatch = {
@@ -774,9 +774,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
-      const requestedAt = performance.now()
-      try {
-        const items = await listProjectAssets(id)
+      let requestedAt = performance.now()
+      const show = (items: AssetListItem[]) => {
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
         const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
@@ -825,6 +824,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
 
         setCurrent(nextIndex)
+      }
+      try {
+        if (!prevPhotosRef.current.length) {
+          // A large project takes a moment, its newest photos do not.
+          const newest = await listProjectAssets(id, FIRST_PHOTOS)
+          show(newest)
+          if (newest.length < FIRST_PHOTOS) return
+          requestedAt = performance.now()
+        }
+        show(await listProjectAssets(id))
       } catch (err) {
         console.error(err)
       }
@@ -1587,7 +1596,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     if (!id) return
-    if (!photos.some((p) => !p.thumbSrc)) return
+    // Photos that failed stay without an image, asking again does not help.
+    const waiting = (photo: Photo) =>
+      !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
+    if (!photos.some(waiting)) return
     const timer = window.setInterval(() => {
       refreshAssets()
     }, 4000)

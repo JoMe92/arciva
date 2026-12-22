@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services.derivatives import grid_url, medium_url, thumb_url
+from ..services.derivatives import derivative_urls
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
@@ -127,18 +127,20 @@ async def load_preview_map(
     normalized_map: dict[UUID, list[schemas.ProjectPreviewImage]] = {}
     for project_id, entries in preview_map.items():
         entries.sort(key=lambda item: item[0])
-        normalized_map[project_id] = [
-            schemas.ProjectPreviewImage(
-                asset_id=asset.id,
-                thumb_url=thumb_url(asset, storage),
-                medium_url=medium_url(asset, storage),
-                grid_url=grid_url(asset, storage),
-                order=index,
-                width=asset.width,
-                height=asset.height,
+        images = normalized_map[project_id] = []
+        for index, (_, asset) in enumerate(entries):
+            urls = derivative_urls(asset, storage)
+            images.append(
+                schemas.ProjectPreviewImage(
+                    asset_id=asset.id,
+                    thumb_url=urls.thumb_url,
+                    medium_url=urls.medium_url,
+                    grid_url=urls.grid_url,
+                    order=index,
+                    width=asset.width,
+                    height=asset.height,
+                )
             )
-            for index, (_, asset) in enumerate(entries)
-        ]
 
     return normalized_map
 

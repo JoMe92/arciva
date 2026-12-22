@@ -123,8 +123,13 @@ export function assetPreviewUrl(item: AssetListItem): string | null {
   return withBase(candidate)
 }
 
-export async function listProjectAssets(projectId: string): Promise<AssetListItem[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets`)!, {
+/** All photos of a project, or only the newest ones. */
+export async function listProjectAssets(
+  projectId: string,
+  limit?: number
+): Promise<AssetListItem[]> {
+  const query = limit ? `?limit=${limit}` : ''
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets${query}`)!, {
     credentials: 'include',
   })
   if (!res.ok) {

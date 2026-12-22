@@ -3,6 +3,7 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 from backend.app import schemas, models
 from backend.app.services.assets import serialize_asset_item
+from backend.app.services.derivatives import DerivativeUrls
 
 
 def test_quick_fix_adjustments_schema_validation():
@@ -20,11 +21,9 @@ def test_quick_fix_adjustments_schema_validation():
     assert adj.crop.aspect_ratio == 0.0
 
 
-@patch("backend.app.services.assets.thumb_url")
-@patch("backend.app.services.assets.preview_url")
-def test_serialize_asset_item_includes_metadata_state(mock_preview, mock_thumb):
-    mock_thumb.return_value = "thumb.jpg"
-    mock_preview.return_value = "preview.jpg"
+@patch("backend.app.services.assets.derivative_urls")
+def test_serialize_asset_item_includes_metadata_state(mock_urls):
+    mock_urls.return_value = DerivativeUrls(thumb_url="thumb.jpg")
 
     asset_id = uuid4()
     project_id = uuid4()

@@ -54,6 +54,13 @@ def _add_missing_columns(conn: Connection) -> None:
             logger.info("ensure_base_schema: added %s.%s", table, name)
 
 
+def _add_missing_indexes(conn: Connection) -> None:
+    """`create_all` skips the indexes of tables that already exist."""
+    for table in Base.metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(conn, checkfirst=True)
+
+
 def _repair_references(conn: Connection) -> None:
     """Apply deletions that SQLite did not pass on while it ignored references."""
     if conn.dialect.name != "sqlite":
@@ -84,6 +91,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_add_missing_indexes)
         await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 

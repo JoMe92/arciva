@@ -24,22 +24,25 @@ URL = "/v1/image-hub/assets"
     ],
 )
 def test_camera_names(make, model, camera):
-    assert build_index({"EXIF:Make": make, "EXIF:Model": model}).camera == camera
+    assert (
+        build_index("a.jpg", {"EXIF:Make": make, "EXIF:Model": model}).camera == camera
+    )
 
 
 def test_index_of_a_photo():
     index = build_index(
+        "Gru\u0308n.JPG",
         {
             "MakerNotes:LensType": 61182,
             "Composite:LensID": "XF35mmF2 R WR",
             "IPTC:Keywords": ["Forest", "Autumn"],
             "XMP:Subject": ["Forest", "Autumn"],
             "XMP:Title": 2024,
-        }
+        },
     )
     assert index.lens == "XF35mmF2 R WR"
-    assert index.search_terms == "Forest Autumn 2024"
-    assert build_index(None) == (None, None, "")
+    assert index.search_terms == "gr\u00fcn.jpg\nxf35mmf2 r wr\nforest autumn\n2024"
+    assert build_index("a.jpg", None) == (None, None, "a.jpg")
 
 
 @pytest_asyncio.fixture
@@ -68,7 +71,7 @@ async def photos(client, TestSessionLocal):
                     "EXIF:Make": make,
                     "EXIF:Model": model,
                     "EXIF:LensModel": lens,
-                    "IPTC:Keywords": f"100%{name[0]}",
+                    "IPTC:Keywords": f"100%{name[0]} \u00c4pfel{name[0]}",
                 },
             )
             index_photo(photo)
@@ -105,6 +108,7 @@ async def test_search(photos):
     assert await photos("wedding 90mm") == {"b"}
     assert await photos("0%b") == {"b"}
     assert await photos("canon fujifilm") == set()
+    assert await photos("\u00e4pfelb") == await photos("A\u0308PFELB") == {"b"}
 
 
 @pytest.mark.asyncio

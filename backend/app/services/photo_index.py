@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import calendar
+import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from .. import models
 
@@ -35,7 +36,8 @@ _MONTHS = {
 class PhotoIndex(NamedTuple):
     camera: str | None
     lens: str | None
-    #: Never None, so that a missing value means "not read yet".
+    #: Everything the search finds in the photo, normalized like the words searched
+    #: for. SQLite itself ignores the case of ASCII letters only.
     search_terms: str
 
 
@@ -45,7 +47,11 @@ def _text(value: Any) -> str:
     return " ".join(str(value).split()) if isinstance(value, (str, int, float)) else ""
 
 
-def build_index(metadata: Mapping[str, Any] | None) -> PhotoIndex:
+def _normalize(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
+def build_index(filename: str, metadata: Mapping[str, Any] | None) -> PhotoIndex:
     data = metadata or {}
     make, model = _text(data.get("EXIF:Make")), _text(data.get("EXIF:Model"))
     # Many models repeat the maker: "Canon" and "Canon EOS R5".
@@ -62,12 +68,15 @@ def build_index(metadata: Mapping[str, Any] | None) -> PhotoIndex:
     )
     words = dict.fromkeys(filter(None, (_text(data.get(tag)) for tag in _TEXT_TAGS)))
     return PhotoIndex(
-        model[:_MAX_NAME] or None, lens[:_MAX_NAME] or None, " ".join(words)
+        model[:_MAX_NAME] or None,
+        lens[:_MAX_NAME] or None,
+        # A word has no line break, so it never matches across two of them.
+        _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
     )
 
 
 def index_photo(asset: models.Asset) -> None:
-    index = build_index(asset.metadata_json)
+    index = build_index(asset.original_filename, asset.metadata_json)
     asset.camera, asset.lens, asset.search_terms = index
 
 
@@ -81,20 +90,21 @@ def search_condition(
     The projects are those of the user, with title and tags. Words may match
     different projects of a photo.
     """
-    columns = (
-        models.Asset.original_filename,
-        models.Asset.camera,
-        models.Asset.lens,
-        models.Asset.search_terms,
-    )
     names = [
-        (id_, "\n".join([title, *(tags or [])]).casefold())
+        (id_, _normalize("\n".join([title, *(tags or [])])))
         for id_, title, tags in projects
     ]
     conditions = []
-    for word in text.split()[:_MAX_WORDS]:
-        matches = [column.icontains(word, autoescape=True) for column in columns]
-        if found := [id_ for id_, name in names if word.casefold() in name]:
+    for word in _normalize(text).split()[:_MAX_WORDS]:
+        matches: list[ColumnElement[bool]] = [
+            models.Asset.search_terms.contains(word, autoescape=True),
+            # A photo that is not indexed yet can at least be found by its name.
+            and_(
+                models.Asset.search_terms.is_(None),
+                models.Asset.original_filename.icontains(word, autoescape=True),
+            ),
+        ]
+        if found := [id_ for id_, name in names if word in name]:
             matches.append(
                 models.Asset.id.in_(
                     select(models.ProjectAsset.asset_id).where(
@@ -103,7 +113,7 @@ def search_condition(
                     )
                 )
             )
-        if month := _MONTHS.get(word.lower().rstrip(".,")):
+        if month := _MONTHS.get(word.rstrip(".,")):
             matches.append(func.extract("month", photo_date) == month)
         if len(word) == 4 and word.isascii() and word.isdigit():
             matches.append(func.extract("year", photo_date) == int(word))

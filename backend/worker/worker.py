@@ -520,7 +520,11 @@ async def index_photos(ctx):
     async with SessionLocal() as db:
         while True:
             query = (
-                select(models.Asset.id, models.Asset.metadata_json)
+                select(
+                    models.Asset.id,
+                    models.Asset.original_filename,
+                    models.Asset.metadata_json,
+                )
                 .where(
                     models.Asset.search_terms.is_(None),
                     models.Asset.status == models.AssetStatus.READY,
@@ -529,7 +533,8 @@ async def index_photos(ctx):
             )
             rows = await db.execute(query, execution_options={"include_deleted": True})
             updates = [
-                {"id": id_, **build_index(metadata)._asdict()} for id_, metadata in rows
+                {"id": id_, **build_index(name, metadata)._asdict()}
+                for id_, name, metadata in rows
             ]
             if not updates:
                 break

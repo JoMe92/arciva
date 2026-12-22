@@ -1,9 +1,10 @@
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, func
 from uuid import UUID
 from fastapi.responses import FileResponse
 from ..db import get_db
@@ -21,53 +22,32 @@ from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
 logger = logging.getLogger("arciva.assets")
+_ASSET_LIST = TypeAdapter(list[schemas.AssetListItem])
 
 
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
 async def list_assets(
     project_id: UUID,
-    limit: int = 1000,
+    limit: int | None = Query(None, ge=1),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     await ensure_asset_metadata_column(db)
     await ensure_preview_columns(db)
-    await sync_project_pairs(db, project_id)
-    q = (
-        select(
-            models.Asset,
-            models.ProjectAsset,
-            models.ProjectAssetPair,
-            models.MetadataState,
-        )
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.asset_id == models.Asset.id,
-        )
-        .outerjoin(
-            models.ProjectAssetPair,
-            models.ProjectAssetPair.id == models.ProjectAsset.pair_id,
-        )
-        .outerjoin(
-            models.MetadataState,
-            models.MetadataState.link_id == models.ProjectAsset.id,
-        )
-        .where(
-            models.ProjectAsset.project_id == project_id,
-            models.ProjectAsset.user_id == current_user.id,
-        )
-        .order_by(desc(models.ProjectAsset.added_at))
-        .limit(limit)
+    total = await db.scalar(
+        select(func.count()).where(models.ProjectAsset.project_id == project_id)
     )
-    rows = (await db.execute(q)).all()
-    storage = PosixStorage.from_env()
-    return [
-        assets_service.serialize_asset_item(
-            asset, project_asset, pair, storage, metadata
-        )
-        for asset, project_asset, pair, metadata in rows
-    ]
+    # The start of a large project has to be quick; the complete list follows.
+    if limit is None or total <= limit:
+        await sync_project_pairs(db, project_id)
+    items = await assets_service.load_asset_items(
+        db, project_id, user_id=current_user.id, limit=limit
+    )
+    # Going through Python objects again would take longer than everything before.
+    return Response(
+        _ASSET_LIST.dump_json(items, exclude_none=True), media_type="application/json"
+    )
 
 
 @router.get("/assets/{asset_id}", response_model=schemas.AssetDetail)

@@ -6,6 +6,7 @@ import asyncio
 import os
 import uuid
 from pathlib import Path
+from typing import NamedTuple
 
 import arciva_imaging
 from sqlalchemy.dialects import postgresql, sqlite
@@ -38,31 +39,32 @@ def _versioned(url: str, sha256: str, variant: str) -> str:
     return f"{url}?v={sha256[:16]}-{variant}"
 
 
-def thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if asset.sha256 and storage.find_derivative(asset.sha256, THUMB_VARIANT, "jpg"):
-        return _versioned(
-            f"/v1/assets/{asset.id}/thumbs/256", asset.sha256, THUMB_VARIANT
-        )
-    return None
+class DerivativeUrls(NamedTuple):
+    # Smallest first: for lists, for phones, and for large tiles or sharp screens.
+    thumb_url: str | None = None
+    medium_url: str | None = None
+    grid_url: str | None = None
+    # The best image for the detail view.
+    preview_url: str | None = None
 
 
-def _derivative_url(
-    asset: models.Asset, storage: PosixStorage, variant: str
-) -> str | None:
-    if asset.sha256 and storage.find_derivative(asset.sha256, variant, "jpg"):
-        url = f"/v1/assets/{asset.id}/derivatives/{variant}"
-        return _versioned(url, asset.sha256, variant)
-    return None
+def derivative_urls(asset: models.Asset, storage: PosixStorage) -> DerivativeUrls:
+    if not asset.sha256:
+        return DerivativeUrls()
+    names = storage.derivative_names(asset.sha256)
+    base = f"/v1/assets/{asset.id}"
 
+    def url(path: str, variant: str) -> str | None:
+        if f"{variant}.jpg" not in names:
+            return None
+        return _versioned(f"{base}/{path}", asset.sha256, variant)
 
-def medium_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    """Grid image for tiles on phones, which have two or three pixels per point."""
-    return _derivative_url(asset, storage, MEDIUM_VARIANT)
-
-
-def grid_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    """Sharp grid image for large tiles and high-density screens."""
-    return _derivative_url(asset, storage, GRID_VARIANT)
+    return DerivativeUrls(
+        url("thumbs/256", THUMB_VARIANT),
+        url(f"derivatives/{MEDIUM_VARIANT}", MEDIUM_VARIANT),
+        url(f"derivatives/{GRID_VARIANT}", GRID_VARIANT),
+        next(filter(None, (url("preview", v) for v in PREVIEW_VARIANTS)), None),
+    )
 
 
 def find_preview(sha256: str, storage: PosixStorage) -> tuple[str, Path] | None:
@@ -71,13 +73,6 @@ def find_preview(sha256: str, storage: PosixStorage) -> tuple[str, Path] | None:
         if path:
             return variant, path
     return None
-
-
-def preview_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    preview = find_preview(asset.sha256, storage) if asset.sha256 else None
-    if not preview:
-        return None
-    return _versioned(f"/v1/assets/{asset.id}/preview", asset.sha256, preview[0])
 
 
 def _replace_file(path: Path, data: bytes) -> None:

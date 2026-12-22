@@ -36,12 +36,15 @@ async def test_processes_can_update_the_schema_at_the_same_time(tmp_path):
         async with engines[0].begin() as conn:
             for name in ("tags", "archived_at"):
                 await conn.execute(text(f"ALTER TABLE projects DROP COLUMN {name}"))
+            await conn.execute(text("DROP INDEX ix_project_assets_asset_id"))
 
         await asyncio.gather(*(ensure_base_schema(engine) for engine in engines))
 
         async with engines[0].connect() as conn:
             rows = await conn.execute(text("PRAGMA table_info('projects')"))
             names = [row[1] for row in rows]
+            indexes = await conn.execute(text("PRAGMA index_list('project_assets')"))
+            assert "ix_project_assets_asset_id" in [row[1] for row in indexes]
         assert names.count("tags") == names.count("archived_at") == 1
     finally:
         for engine in engines:

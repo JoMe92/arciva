@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services.derivatives import grid_url, medium_url, preview_url, thumb_url
+from ..services.derivatives import derivative_urls
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -272,10 +272,7 @@ def hub_asset(
         height=asset.height,
         created_at=asset.created_at,
         taken_at=asset.taken_at,
-        thumb_url=thumb_url(asset, storage),
-        medium_url=medium_url(asset, storage),
-        grid_url=grid_url(asset, storage),
-        preview_url=preview_url(asset, storage),
+        **derivative_urls(asset, storage)._asdict(),
         rating=state.rating if state else 0,
         label=state.color_label if state else schemas.ColorLabel.NONE,
         projects=projects,

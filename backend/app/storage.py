@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from uuid import UUID
 import logging
+import os
 import shutil
 
 from .deps import get_settings
@@ -129,6 +130,16 @@ class PosixStorage:
             if candidate.exists():
                 return candidate
         return None
+
+    def derivative_names(self, sha256_hex: str) -> set[str]:
+        """File names of all derivatives, much faster than asking for each one."""
+        names: set[str] = set()
+        for root in [self.derivatives, *self._extra_derivative_roots]:
+            try:
+                names.update(os.listdir(f"{root}/{sha256_hex}"))
+            except OSError:
+                continue
+        return names
 
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:

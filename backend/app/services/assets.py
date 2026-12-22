@@ -8,11 +8,12 @@ from uuid import UUID
 
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
-from .derivatives import grid_url, medium_url, preview_url, thumb_url
+from .derivatives import derivative_urls
 
 logger = logging.getLogger("arciva.assets")
 
@@ -76,8 +77,7 @@ def serialize_asset_item(
     storage: PosixStorage,
     metadata: models.MetadataState | None,
 ) -> schemas.AssetListItem:
-    t_url = thumb_url(asset, storage)
-    p_url = preview_url(asset, storage)
+    urls = derivative_urls(asset, storage)
     pair_role: schemas.ImgType | None = None
     paired_asset_id: UUID | None = None
     paired_asset_type: schemas.ImgType | None = None
@@ -122,10 +122,7 @@ def serialize_asset_item(
         link_id=project_asset.id,
         status=schemas.AssetStatus(asset.status.value),
         taken_at=asset.taken_at,
-        thumb_url=t_url,
-        medium_url=medium_url(asset, storage),
-        grid_url=grid_url(asset, storage),
-        preview_url=p_url,
+        **urls._asdict(),
         original_filename=asset.original_filename,
         size_bytes=asset.size_bytes,
         last_error=asset.last_error,
@@ -153,24 +150,43 @@ def serialize_asset_item(
     )
 
 
+def _bundle(name: str, model: type, columns: str) -> Bundle:
+    return Bundle(name, *(getattr(model, column) for column in columns.split()))
+
+
+# Only what the list shows. The metadata of a photo alone can be larger than all of it.
+_LIST_COLUMNS = (
+    _bundle(
+        "asset",
+        models.Asset,
+        "id sha256 status taken_at original_filename size_bytes last_error"
+        " metadata_warnings queued_at processing_started_at completed_at width height",
+    ),
+    _bundle(
+        "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
+    ),
+    _bundle("pair", models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    _bundle(
+        "state",
+        models.MetadataState,
+        "id rating color_label picked rejected edits source_project_id"
+        " created_at updated_at",
+    ),
+)
+
+
 async def load_asset_items(
     db: AsyncSession,
     project_id: UUID,
     asset_ids: Sequence[UUID] | None = None,
     *,
     user_id: UUID,
+    limit: int | None = None,
 ) -> list[schemas.AssetListItem]:
     query = (
-        select(
-            models.Asset,
-            models.ProjectAsset,
-            models.ProjectAssetPair,
-            models.MetadataState,
-        )
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.asset_id == models.Asset.id,
-        )
+        select(*_LIST_COLUMNS)
+        .select_from(models.ProjectAsset)
+        .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
         .outerjoin(
             models.ProjectAssetPair,
             models.ProjectAssetPair.id == models.ProjectAsset.pair_id,
@@ -184,14 +200,21 @@ async def load_asset_items(
             models.ProjectAsset.user_id == user_id,
         )
         .order_by(desc(models.ProjectAsset.added_at))
+        .limit(limit)
     )
     if asset_ids:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
     storage = PosixStorage.from_env()
     items = [
-        serialize_asset_item(asset, project_asset, pair, storage, metadata)
-        for asset, project_asset, pair, metadata in rows
+        serialize_asset_item(
+            asset,
+            link,
+            pair if pair.id else None,
+            storage,
+            state if state.id else None,
+        )
+        for asset, link, pair, state in rows
     ]
     if asset_ids:
         order_map = {asset_id: idx for idx, asset_id in enumerate(asset_ids)}
@@ -252,8 +275,7 @@ async def asset_detail(
     link: models.ProjectAsset | None = None,
     metadata: models.MetadataState | None = None,
 ) -> schemas.AssetDetail:
-    t_url = thumb_url(asset, storage)
-    p_url = preview_url(asset, storage)
+    urls = derivative_urls(asset, storage)
     derivatives = await collect_derivatives(asset, db)
     rating = int(metadata.rating) if metadata else 0
     color_label = color_label_to_schema(metadata.color_label if metadata else None)
@@ -292,8 +314,8 @@ async def asset_detail(
         completed_at=asset.completed_at,
         last_error=asset.last_error,
         metadata_warnings=warnings_from_text(asset.metadata_warnings),
-        thumb_url=t_url,
-        preview_url=p_url,
+        thumb_url=urls.thumb_url,
+        preview_url=urls.preview_url,
         derivatives=derivatives,
         metadata=public_metadata(asset.metadata_json),
         rating=rating,

@@ -22,8 +22,8 @@ export default function Library() {
 
   const processFiles = async (files: File[]) => {
     if (!files.length || uploading) return
-    setUpload({ done: 0, total: files.length, failed: [] })
-    const failed: string[] = []
+    let progress: Upload = { done: 0, total: files.length, failed: [] }
+    setUpload(progress)
     for (const [index, file] of files.entries()) {
       try {
         const init = await initDirectUpload({
@@ -35,9 +35,10 @@ export default function Library() {
         await completeUpload(init.assetId, init.uploadToken, {})
       } catch (err) {
         console.error(`Failed to upload ${file.name}:`, err)
-        failed.push(file.name)
+        progress = { ...progress, failed: [...progress.failed, file.name] }
       }
-      setUpload({ done: index + 1, total: files.length, failed: [...failed] })
+      progress = { ...progress, done: index + 1 }
+      setUpload(progress)
     }
 
     for (const delay of REFRESH_DELAYS_MS) {
@@ -47,7 +48,10 @@ export default function Library() {
         })
       }, delay)
     }
-    if (!failed.length) setTimeout(() => setUpload(null), 1500)
+    if (!progress.failed.length) {
+      // By then another import may be running, which keeps its own progress.
+      setTimeout(() => setUpload((current) => (current === progress ? null : current)), 1500)
+    }
   }
 
   return (

@@ -92,6 +92,8 @@ type ImageHubBrowserProps = {
   mode: 'page' | 'select'
   selectedIds?: Set<string>
   onToggleSelection?: (tileId: string, tile: HubTile) => void
+  /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
+  onTilesLoaded?: (tiles: HubTile[]) => void
   /** Photos of this project cannot be selected again. */
   currentProjectId?: string | null
   onBack?: () => void
@@ -103,6 +105,7 @@ export default function ImageHubBrowser({
   mode,
   selectedIds,
   onToggleSelection,
+  onTilesLoaded,
   currentProjectId,
   onBack,
   onProjectChanged,
@@ -172,6 +175,9 @@ export default function ImageHubBrowser({
     () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
     [assetQuery.data]
   )
+  useEffect(() => {
+    onTilesLoaded?.(tiles)
+  }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 

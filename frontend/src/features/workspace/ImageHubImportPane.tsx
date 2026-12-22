@@ -80,6 +80,26 @@ export default function ImageHubImportPane({
     [currentFolderLabel, currentProjectId, onProjectDirectoryChange]
   )
 
+  // The two photos of a pair can arrive on different pages. A selected tile
+  // that shows both must also add both.
+  const completePairs = useCallback(
+    (tiles: HubTile[]) =>
+      setSelectedItemsMap((prev) => {
+        const next = new Map(prev)
+        let changed = false
+        for (const tile of tiles) {
+          const items = prev.get(tile.id)
+          if (!items) continue
+          const photos = photosNotInProject(tile, currentProjectId)
+          if (photos.length <= items.length) continue
+          next.set(tile.id, createPendingItems(photos, items[0]?.meta?.folder ?? 'Library'))
+          changed = true
+        }
+        return changed ? next : prev
+      }),
+    [currentProjectId]
+  )
+
   const selectedIds = useMemo(() => new Set(selectedItemsMap.keys()), [selectedItemsMap])
 
   return (
@@ -87,6 +107,7 @@ export default function ImageHubImportPane({
       mode="select"
       selectedIds={selectedIds}
       onToggleSelection={toggleSelection}
+      onTilesLoaded={completePairs}
       currentProjectId={currentProjectId}
       onBack={onBack}
       onProjectChanged={handleProjectChanged}

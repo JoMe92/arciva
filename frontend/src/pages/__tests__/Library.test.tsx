@@ -1,0 +1,120 @@
+import React from 'react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import Library from '../Library'
+import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
+import type { ImageHubAsset } from '../../shared/api/hub'
+import { ThemeProvider } from '../../shared/theme'
+
+vi.mock('../../shared/api/hub', () => ({
+  fetchImageHubProjects: vi.fn(),
+  fetchImageHubAssets: vi.fn(),
+}))
+
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const fetchAssets = vi.mocked(fetchImageHubAssets)
+
+const photo = (id: string, projects: string[] = []): ImageHubAsset => ({
+  asset_id: id,
+  original_filename: `${id}.jpg`,
+  type: 'JPEG',
+  taken_at: '2024-05-01T10:00:00',
+  thumb_url: `/thumb/${id}.jpg`,
+  preview_url: `/preview/${id}.jpg`,
+  projects: projects.map((title) => ({ project_id: title, title, linked_at: '' })),
+})
+
+function renderLibrary() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/library']}>
+          <Routes>
+            <Route path="/library" element={<Library />} />
+            <Route path="/projects/:id" element={<p>Workspace</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
+const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
+
+describe('Library', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(fetchImageHubProjects).mockResolvedValue({
+      projects: [
+        { project_id: 'p1', name: 'Alps', asset_count: 5 },
+        { project_id: 'p2', name: 'Baltic', asset_count: 3 },
+      ],
+    })
+    fetchAssets.mockResolvedValue({
+      assets: [photo('one', ['Alps', 'Baltic']), photo('two')],
+      total: 240,
+      next_cursor: null,
+      buckets: [{ key: '2024', year: 2024, label: '2024', asset_count: 2 }],
+    })
+  })
+
+  it('opens with the photos of all projects and the total count', async () => {
+    renderLibrary()
+    expect(await tile('one')).toBeInTheDocument()
+    expect(await tile('two')).toBeInTheDocument()
+    expect(screen.getByText('240 photos')).toBeInTheDocument()
+    expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('narrows down to a project', async () => {
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Projects' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Baltic/ }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: 'project', projectId: 'p2' })
+      )
+    )
+  })
+
+  it('shows photos of a whole year', async () => {
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dates' }))
+    fireEvent.click(await screen.findByText('2024'))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: 'date', year: 2024, limit: 100 })
+      )
+    )
+    expect(await tile('one')).toBeInTheDocument()
+  })
+
+  it('opens a photo, steps on and closes it by going back', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    const viewer = await screen.findByRole('dialog', { name: 'one.jpg' })
+    expect(screen.getByRole('link', { name: 'Alps' })).toHaveAttribute('href', '/projects/Alps')
+    expect(screen.getByRole('link', { name: 'Baltic' })).toBeInTheDocument()
+
+    fireEvent.keyDown(viewer, { key: 'ArrowRight' })
+    expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
+    expect(screen.getByText(/Not in a project yet/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await tile('one')).toBeInTheDocument()
+  })
+
+  it('leads from a photo to its project', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
+    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+})

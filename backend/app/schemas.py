@@ -1,11 +1,12 @@
 from pydantic import (
+    AfterValidator,
     BaseModel,
     EmailStr,
     Field,
     field_validator,
     model_validator,
 )
-from typing import Optional, List, Dict, Any, Literal, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from datetime import datetime
 from enum import Enum
 from uuid import UUID
@@ -114,10 +115,23 @@ class PhotoStoreApplyRequest(BaseModel):
 
 
 # Projects
+def _clean_tags(tags: List[str]) -> List[str]:
+    """Trim tags and drop empty and repeated ones."""
+    return list(dict.fromkeys(tag.strip() for tag in tags if tag.strip()))
+
+
+ProjectTags = Annotated[
+    List[Annotated[str, Field(max_length=64)]],
+    Field(max_length=50),
+    AfterValidator(_clean_tags),
+]
+
+
 class ProjectCreate(BaseModel):
     title: str = Field(..., min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
+    tags: ProjectTags = Field(default_factory=list)
     stack_pairs_enabled: bool = False
 
 
@@ -139,6 +153,8 @@ class ProjectOut(BaseModel):
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
     stack_pairs_enabled: bool = False
+    tags: List[str] = Field(default_factory=list)
+    archived: bool = False
 
 
 class ProjectDelete(BaseModel):
@@ -150,6 +166,8 @@ class ProjectUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
+    tags: Optional[ProjectTags] = None
+    archived: Optional[bool] = None
     stack_pairs_enabled: Optional[bool] = None
 
 
@@ -413,7 +431,9 @@ class HubAsset(BaseModel):
     height: Optional[int]
     camera_model: Optional[str] = None
     created_at: datetime
+    taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     is_paired: bool = False
     pair_id: Optional[str] = None
@@ -459,6 +479,7 @@ class ImageHubProjectListResponse(BaseModel):
 
 class ImageHubAssetsPage(BaseModel):
     assets: List[HubAsset]
+    total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
 

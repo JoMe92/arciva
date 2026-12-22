@@ -290,3 +290,19 @@ async def test_sqlite_reads_do_not_wait_for_writers(tmp_path):
         assert (await reader.execute(text("SELECT count(*) FROM t"))).scalar() == 0
         await writer.commit()
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_library_projects_have_a_cover(client, add_photo):
+    from backend.worker import worker
+
+    asset = await add_photo(_jpeg(color=(20, 90, 40)), imported=False)
+    result = await worker.ingest_asset({}, str(asset.id))
+    assert result.get("ok"), result
+    response = await client.get("/v1/image-hub/projects?limit=200")
+    project = next(
+        item
+        for item in response.json()["projects"]
+        if item["project_id"] == str(add_photo.project_id)
+    )
+    assert str(asset.id) in project["cover_thumb"]

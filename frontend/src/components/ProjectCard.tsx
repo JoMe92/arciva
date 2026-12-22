@@ -252,8 +252,8 @@ const ProjectCard: React.FC<{
               <img
                 src={currentUrl ?? undefined}
                 alt={`${p.title} – ${p.client}`}
-                className={`absolute inset-0 h-full w-full object-center transition-[opacity,transform,filter] duration-500 ease-out ${shouldCoverCurrent ? 'object-cover' : 'object-contain'
-                  } ${imageLoaded ? 'opacity-100 blur-0 scale-100' : 'opacity-0 blur-3xl scale-[1.03]'}`}
+                className={`absolute inset-0 h-full w-full object-center transition-opacity duration-150 ${shouldCoverCurrent ? 'object-cover' : 'object-contain'
+                  } ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
                 loading="lazy"
                 decoding="async"
                 onLoad={handleImageLoad}
@@ -261,7 +261,7 @@ const ProjectCard: React.FC<{
             ) : null}
             <RawPlaceholder
               ratio={placeholderRatio}
-              className={`absolute inset-0 pointer-events-none ${hasImage ? 'transition-opacity duration-500 ease-out' : ''} ${hasImage && imageLoaded ? 'opacity-0' : 'opacity-100'
+              className={`absolute inset-0 pointer-events-none ${hasImage ? 'transition-opacity duration-150' : ''} ${hasImage && imageLoaded ? 'opacity-0' : 'opacity-100'
                 }`}
             />
             {canPromote && (

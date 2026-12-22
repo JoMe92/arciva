@@ -1,4 +1,6 @@
 import pytest
+import pytest_asyncio
+from sqlalchemy import update
 import uuid
 import json
 from datetime import datetime
@@ -455,3 +457,131 @@ async def test_list_hub_projects(client, app, TestSessionLocal):
         # must clean up.
         if get_current_user in app.dependency_overrides:
             del app.dependency_overrides[get_current_user]
+
+
+@pytest_asyncio.fixture
+async def library(app, TestSessionLocal):
+    """A user with their own photos, so other tests do not affect counts."""
+    from backend.app.security import get_current_user
+
+    user_id = uuid.uuid4()
+    async with TestSessionLocal() as session:
+        user = models.User(
+            id=user_id, email=f"{user_id}@example.com", password_hash="mock"
+        )
+        session.add(user)
+        await session.commit()
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    async def add(name, taken_at, projects=(), fmt="JPEG"):
+        async with TestSessionLocal() as session:
+            asset = models.Asset(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                original_filename=name,
+                format=fmt,
+                mime="image/jpeg",
+                size_bytes=1,
+                status=models.AssetStatus.READY,
+                taken_at=taken_at,
+            )
+            session.add(asset)
+            for project_id in projects:
+                session.add(
+                    models.ProjectAsset(
+                        project_id=uuid.UUID(project_id),
+                        asset_id=asset.id,
+                        user_id=user_id,
+                    )
+                )
+            await session.commit()
+            return asset.id
+
+    yield add
+    del app.dependency_overrides[get_current_user]
+
+
+async def _names(client, **params):
+    if "filters" in params:
+        params["filters"] = json.dumps(params["filters"])
+    response = await client.get("/v1/image-hub/assets", params=params)
+    assert response.status_code == 200, response.text
+    page = response.json()
+    names = [asset["original_filename"] for asset in page["assets"]]
+    return names, page["total"]
+
+
+@pytest.mark.asyncio
+async def test_library_shows_all_photos(client, library):
+    async def project(title):
+        response = await client.post("/v1/projects", json={"title": title})
+        return response.json()["id"]
+
+    wedding, best = await project("Wedding 100%"), await project("Best")
+    await library("old.jpg", datetime(2023, 5, 10), [wedding])
+    await library("both.jpg", datetime(2024, 6, 1), [wedding, best])
+    await library("single.arw", datetime(2024, 8, 31, 18), fmt="RAW")
+    await client.patch(f"/v1/projects/{wedding}", json={"archived": True})
+
+    everything = ["single.arw", "both.jpg", "old.jpg"]
+    assert await _names(client, mode="all") == (everything, 3)
+    assert await _names(client, mode="all", limit=2) == (everything[:2], 3)
+    assert await _names(client, mode="all", limit=2, cursor="2") == (["old.jpg"], 3)
+    assert await _names(client, mode="date", year=2024) == (everything[:2], 2)
+    assert await _names(client, project_id=best) == (["both.jpg"], 1)
+
+    for filters, expected in (
+        ({"types": ["RAW"]}, ["single.arw"]),
+        ({"types": ["JPEG"]}, ["both.jpg", "old.jpg"]),
+        ({"search": "wedding"}, ["both.jpg", "old.jpg"]),
+        ({"search": "100%"}, ["both.jpg", "old.jpg"]),
+        ({"search": "%"}, ["both.jpg", "old.jpg"]),
+        ({"search": "single"}, ["single.arw"]),
+        ({"dateFrom": "2024-06-01", "dateTo": "2024-08-31"}, everything[:2]),
+    ):
+        names, total = await _names(client, mode="all", filters=filters)
+        assert (names, total) == (expected, len(expected)), filters
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filters", ["{", "[]", '{"dateTo": "soon"}'])
+async def test_invalid_filters_are_rejected(client, filters):
+    response = await client.get("/v1/image-hub/assets", params={"filters": filters})
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_library_reports_pairs(client, library, TestSessionLocal):
+    response = await client.post("/v1/projects", json={"title": "Pairs"})
+    project_id = response.json()["id"]
+    day = datetime(2024, 6, 1)
+    jpeg = await library("shot.jpg", day, [project_id])
+    raw = await library("shot.arw", day, [project_id], fmt="RAW")
+    await library("other.jpg", day, [project_id])
+    async with TestSessionLocal() as session:
+        pair = models.ProjectAssetPair(
+            project_id=uuid.UUID(project_id),
+            basename="shot",
+            jpeg_asset_id=jpeg,
+            raw_asset_id=raw,
+        )
+        session.add(pair)
+        await session.flush()
+        await session.execute(
+            update(models.ProjectAsset)
+            .where(models.ProjectAsset.asset_id.in_([jpeg, raw]))
+            .values(pair_id=pair.id)
+        )
+        await session.commit()
+
+    for params in ({"mode": "all"}, {"project_id": project_id}):
+        response = await client.get("/v1/image-hub/assets", params=params)
+        pairs = {
+            asset["original_filename"]: (asset["is_paired"], asset["pair_id"])
+            for asset in response.json()["assets"]
+        }
+        assert pairs == {
+            "shot.jpg": (True, str(pair.id)),
+            "shot.arw": (True, str(pair.id)),
+            "other.jpg": (False, None),
+        }

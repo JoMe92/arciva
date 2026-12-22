@@ -133,6 +133,7 @@ export function projectFromApi(proj: ProjectApiResponse): Project {
     image: primaryPreview,
     previewImages,
     tags: normalizedTags,
+    archived: proj.archived ?? false,
     assetCount: proj.asset_count,
     createdAt: proj.created_at,
     updatedAt: proj.updated_at,

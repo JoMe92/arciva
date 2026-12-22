@@ -1,22 +1,29 @@
 from __future__ import annotations
 
+import calendar
+import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select, or_
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services.derivatives import preview_url, thumb_url
+from ..services.derivatives import grid_url, preview_url, thumb_url
 from ..storage import PosixStorage
+from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
 
 router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
+
+# Capture date, or the import date for photos without one.
+PHOTO_DATE = func.coalesce(models.Asset.taken_at, models.Asset.created_at)
 
 
 def _color_label_to_schema(
@@ -91,12 +98,17 @@ async def list_hub_projects(
         has_more = True
         rows = rows[:limit]
 
+    # The same cover as on the project card.
+    covers = await load_preview_map(
+        db, [row.id for row in rows], user_id=current_user.id
+    )
     for pid, title, last_linked, count in rows:
+        previews = covers.get(pid)
         projects.append(
             schemas.ImageHubProject(
                 project_id=pid,
                 name=title,
-                cover_thumb=None,  # Placeholder, could fetch a cover
+                cover_thumb=previews[0].thumb_url if previews else None,
                 asset_count=count,
                 updated_at=last_linked,
             )
@@ -109,432 +121,250 @@ async def list_hub_projects(
     )
 
 
+def _parse_day(value: str) -> datetime:
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(422, f"invalid date: {value}") from exc
+
+
+def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
+    """Translate the JSON filters of the client into conditions."""
+    try:
+        data = json.loads(filters) if filters else {}
+    except json.JSONDecodeError as exc:
+        raise HTTPException(422, "filters must be valid JSON") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(422, "filters must be a JSON object")
+
+    conditions: list[ColumnElement[bool]] = []
+    if search := data.get("search"):
+        conditions.append(
+            or_(
+                models.Asset.original_filename.icontains(search, autoescape=True),
+                models.Project.title.icontains(search, autoescape=True),
+            )
+        )
+
+    types = set(data.get("types") or [])
+    if types == {"RAW"}:
+        conditions.append(func.upper(models.Asset.format) == "RAW")
+    elif types == {"JPEG"}:
+        # Every format except RAW is shown as JPEG.
+        conditions.append(func.upper(models.Asset.format) != "RAW")
+
+    if ratings := data.get("ratings"):
+        conditions.append(func.coalesce(models.MetadataState.rating, 0) >= min(ratings))
+    if labels := data.get("labels"):
+        matches = models.MetadataState.color_label.in_(labels)
+        if "None" in labels:
+            matches = or_(matches, models.MetadataState.color_label.is_(None))
+        conditions.append(matches)
+
+    if date_from := data.get("dateFrom"):
+        conditions.append(PHOTO_DATE >= _parse_day(date_from))
+    if date_to := data.get("dateTo"):
+        # The chosen day is included.
+        conditions.append(PHOTO_DATE < _parse_day(date_to) + timedelta(days=1))
+    return conditions
+
+
+async def _date_buckets(
+    db: AsyncSession, photos: Select, year: int | None, month: int | None
+) -> list[schemas.ImageHubDateBucket]:
+    """Count photos per year, per month of a year, or per day of a month."""
+    level = "day" if month else "month" if year else "year"
+    part = func.extract(level, PHOTO_DATE)
+    rows = await db.execute(
+        photos.with_only_columns(part, func.count(models.Asset.id.distinct()))
+        .group_by(part)
+        .order_by(part.desc())
+    )
+    buckets = []
+    for value, count in rows:
+        value = int(value)
+        if level == "year":
+            bucket = {"key": str(value), "year": value, "label": str(value)}
+        elif level == "month":
+            bucket = {
+                "key": f"{year}-{value:02d}",
+                "year": year,
+                "month": value,
+                "label": f"{calendar.month_name[value]} {year}",
+            }
+        else:
+            bucket = {
+                "key": f"{year}-{month:02d}-{value:02d}",
+                "year": year,
+                "month": month,
+                "day": value,
+                "label": datetime(year, month, value).strftime("%b %d, %Y"),
+            }
+        buckets.append(schemas.ImageHubDateBucket(**bucket, asset_count=count))
+    return buckets
+
+
+async def _load_project_refs(
+    db: AsyncSession, asset_ids: list[UUID], user_id: UUID, first: UUID | None
+) -> tuple[dict[UUID, list[schemas.HubAssetProjectRef]], dict[UUID, UUID]]:
+    """Projects and RAW/JPEG pair per photo.
+
+    The project the user is looking at comes first and decides about the pair.
+    """
+    rows = await db.execute(
+        select(models.ProjectAsset, models.Project, models.MetadataState)
+        .join(models.Project, models.Project.id == models.ProjectAsset.project_id)
+        .outerjoin(
+            models.MetadataState,
+            models.MetadataState.link_id == models.ProjectAsset.id,
+        )
+        .where(
+            models.ProjectAsset.asset_id.in_(asset_ids),
+            models.ProjectAsset.user_id == user_id,
+        )
+        .order_by(
+            models.ProjectAsset.project_id != first, models.ProjectAsset.added_at.desc()
+        )
+    )
+    refs: dict[UUID, list[schemas.HubAssetProjectRef]] = {}
+    pairs: dict[UUID, UUID] = {}
+    for link, project, metadata in rows:
+        if link.pair_id and (first is None or project.id == first):
+            # Both photos of a pair must agree if they are paired in two projects.
+            known = pairs.get(link.asset_id, link.pair_id)
+            pairs[link.asset_id] = min(known, link.pair_id)
+        state = metadata and schemas.MetadataStateOut(
+            id=metadata.id,
+            link_id=link.id,
+            rating=int(metadata.rating or 0),
+            color_label=_color_label_to_schema(metadata.color_label),
+            project_id=project.id,
+            picked=bool(metadata.picked),
+            rejected=bool(metadata.rejected),
+            edits=metadata.edits,
+            source_project_id=metadata.source_project_id,
+            created_at=metadata.created_at,
+            updated_at=metadata.updated_at,
+        )
+        refs.setdefault(link.asset_id, []).append(
+            schemas.HubAssetProjectRef(
+                project_id=project.id,
+                title=project.title,
+                linked_at=link.added_at,
+                metadata_state=state,
+            )
+        )
+    return refs, pairs
+
+
+def _hub_asset(
+    asset: models.Asset,
+    projects: list[schemas.HubAssetProjectRef],
+    pair_id: UUID | None,
+    storage: PosixStorage,
+) -> schemas.HubAsset:
+    state = projects[0].metadata_state if projects else None
+    return schemas.HubAsset(
+        asset_id=asset.id,
+        original_filename=asset.original_filename,
+        type="RAW" if (asset.format or "").upper() == "RAW" else "JPEG",
+        width=asset.width,
+        height=asset.height,
+        created_at=asset.created_at,
+        taken_at=asset.taken_at,
+        thumb_url=thumb_url(asset, storage),
+        grid_url=grid_url(asset, storage),
+        preview_url=preview_url(asset, storage),
+        rating=state.rating if state else 0,
+        label=state.color_label if state else schemas.ColorLabel.NONE,
+        projects=projects,
+        is_paired=pair_id is not None,
+        pair_id=str(pair_id) if pair_id else None,
+    )
+
+
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
 async def list_hub_assets(
-    mode: str = Query("project"),  # 'project' or 'date'
+    mode: Literal["all", "project", "date"] = Query("project"),
     project_id: UUID | None = Query(None),
-    year: int | None = Query(None),
-    month: int | None = Query(None),
-    day: int | None = Query(None),
+    year: int | None = Query(None, ge=1, le=9998),
+    month: int | None = Query(None, ge=1, le=12),
+    day: int | None = Query(None, ge=1, le=31),
     filters: str | None = Query(None),
     cursor: str | None = Query(None),
     limit: int = Query(100, ge=0, le=500),
-    view: str = Query("grid"),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage:
-    import json
-
-    # Parse filters
-    filter_data = {}
-    if filters:
-        try:
-            filter_data = json.loads(filters)
-        except json.JSONDecodeError:
-            pass
-
-    # Helper to apply standard filters to any Asset-based query
-    def apply_filters(base_query, for_buckets=False):
-        q = base_query
-
-        # Project filter (always applied if present)
-        if project_id:
-            # If filtering by project, we must join/filter ProjectAsset
-            # Note: base_query might already be joined
-            # For bucket query, ensuring we check project linkage
-            q = q.where(models.ProjectAsset.project_id == project_id)
-
-        # Date filtering
-        date_col = func.coalesce(models.Asset.taken_at, models.Asset.created_at)
-        if year:
-            q = q.where(func.extract("year", date_col) == year)
-        if month:
-            q = q.where(func.extract("month", date_col) == month)
-        if day:
-            q = q.where(func.extract("day", date_col) == day)
-
-        # Additional filters
-        if search_term := filter_data.get("search"):
-            term = f"%{search_term}%"
-            q = q.where(models.Asset.original_filename.ilike(term))
-
-        # Types filter (placeholder logic)
-        if filter_data.get("types"):
-            # logic for types would go here based on asset.format/extension
-            pass
-
-        # Ratings filter
-        if ratings := filter_data.get("ratings"):
-            min_rating = ratings[0]
-            # Requires join with MetadataState.
-            # If for buckets, we need to ensure MetadataState is part of query
-            # or join it. Assuming base query has the joins setup correctly.
-            q = q.where(func.coalesce(models.MetadataState.rating, 0) >= min_rating)
-
-        # Labels filter
-        if labels := filter_data.get("labels"):
-            if "None" in labels:
-                q = q.where(
-                    or_(
-                        models.MetadataState.color_label.in_(labels),
-                        models.MetadataState.color_label.is_(None),
-                    )
-                )
-            else:
-                q = q.where(models.MetadataState.color_label.in_(labels))
-
-        # Date range filter
-        if date_from := filter_data.get("dateFrom"):
-            q = q.where(date_col >= datetime.fromisoformat(date_from))
-        if date_to := filter_data.get("dateTo"):
-            q = q.where(date_col <= datetime.fromisoformat(date_to))
-
-        return q
-
-    # Common Joins
-    # We join Asset -> ProjectAsset -> Project -> Metadata
-    # This structure is needed for most filters.
-    # Note: For strict 'Asset' listing (date mode), duplication due to
-    # ProjectAsset is the issue.
-
-    # --- Step 1: Paginate on Distinct IDs ---
-
-    # We want a list of Asset.id that match the criteria.
-    # Because one asset can have multiple ProjectAssets
-    # (and thus multiple rows),
-    # we group by Asset.id (or select distinct).
-
-    base_asset_query = (
+    # Photos without a project belong to the library too, hence the outer joins.
+    photos = (
         select(models.Asset.id)
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.asset_id == models.Asset.id,
-        )
+        .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
+        .outerjoin(models.Project, models.Project.id == models.ProjectAsset.project_id)
         .outerjoin(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
         .where(
             models.Asset.status == models.AssetStatus.READY,
-            models.ProjectAsset.user_id == current_user.id,
+            models.Asset.user_id == current_user.id,
+            *_filter_conditions(filters),
         )
     )
+    if project_id:
+        photos = photos.where(models.ProjectAsset.project_id == project_id)
+    for name, value in (("year", year), ("month", month), ("day", day)):
+        if value:
+            photos = photos.where(func.extract(name, PHOTO_DATE) == value)
 
-    # Apply filters to ID Selection
-    id_query = apply_filters(base_asset_query)
+    total = await db.scalar(
+        photos.with_only_columns(func.count(models.Asset.id.distinct()))
+    )
 
-    # Sorting/Pagination on IDs
-    # Sorting is tricky with distinct.
-    # If mode='date', sort by taken_at.
-    # If mode='project', sorting by 'added_at' is ambiguous if multiple links
-    # exist. We will grab the MAX/MIN added_at
-    # or just distinct IDs?
-
-    date_col = func.coalesce(models.Asset.taken_at, models.Asset.created_at)
-
-    if mode == "date":
-        # Sort by date. Use group_by to ensure unique asset IDs
-        id_query = id_query.group_by(models.Asset.id).order_by(
-            func.max(date_col).desc()
+    order = (
+        func.max(models.ProjectAsset.added_at)
+        if mode == "project"
+        else func.max(PHOTO_DATE)
+    )
+    offset = int(cursor) if cursor and cursor.isdigit() else 0
+    asset_ids: list[UUID] = []
+    if limit:
+        # A photo in several projects has several rows but is listed once.
+        page = (
+            photos.group_by(models.Asset.id)
+            .order_by(order.desc(), models.Asset.id)
+            .limit(limit)
+            .offset(offset)
         )
-    else:
-        # Project mode: Sort by recently added.
-        # Because we join ProjectAsset, we use max(ProjectAsset.added_at)
-        # per asset
+        asset_ids = list((await db.execute(page)).scalars())
 
-        id_query = id_query.group_by(models.Asset.id).order_by(
-            func.max(models.ProjectAsset.added_at).desc()
+    assets: list[schemas.HubAsset] = []
+    if asset_ids:
+        refs, pairs = await _load_project_refs(
+            db, asset_ids, current_user.id, project_id
         )
-
-    # Apply Pagination
-    offset = 0
-    if cursor and cursor.isdigit():
-        offset = int(cursor)
-
-    paged_id_query = id_query.limit(limit + 1).offset(offset)
-
-    id_result = await db.execute(paged_id_query)
-    target_ids = id_result.scalars().all()
-
-    has_more = len(target_ids) > limit
-    if has_more:
-        target_ids = target_ids[:limit]
-        next_cursor = str(offset + limit)
-    else:
-        next_cursor = None
-
-    # --- Step 2: Fetch Details for Selected IDs ---
-    output_assets = []
-
-    if target_ids:
-        # Fetch full data for these IDs.
-        # We need the Asset data + Project/Metadata info.
-        # This will return multiple rows per asset if it is in
-        # multiple projects.
-        # But we only requested specific Assets, so the set is bounded.
-
-        detail_query = (
-            select(
-                models.Asset,
-                models.ProjectAsset,
-                models.Project,
-                models.MetadataState,
-            )
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.asset_id == models.Asset.id,
-            )
-            .join(
-                models.Project,
-                models.Project.id == models.ProjectAsset.project_id,
-            )
-            .outerjoin(
-                models.MetadataState,
-                models.MetadataState.link_id == models.ProjectAsset.id,
-            )
-            .where(models.Asset.id.in_(target_ids))
+        rows = await db.execute(
+            select(models.Asset).where(models.Asset.id.in_(asset_ids))
         )
-
-        # We might want to re-apply project_id filter here just to narrow
-        # the *links* shown? If I am in "All Projects" mode, I want to see
-        # all links for the asset. If I am in "Project A" mode, I only want
-        # to see the link to Project A?
-        # The Step 1 query filtered IDs. Step 2 fetches details.
-
-        # If project_id is set, Step 1 only picked assets in Project A.
-        # But Step 2 without filter would show links to Project B too?
-        # Usually, if I filter by Project A, I expect to see the asset in
-        # context of Project A. Let's optionally filter details if strict
-        # context is needed.
-        # For Hub, seeing all contexts is nice, but 'project_id' usually
-        # implies specific view.
-        # Let's apply project_id to detail query if present.
-
-        if project_id:
-            detail_query = detail_query.where(
-                models.ProjectAsset.project_id == project_id
-            )
-
-        # Ensure consistent order in output list (matching the ID order)?
-        # SQL IN(...) does not guarantee order. We should sort result in python
-        # or query.
-
-        details_result = await db.execute(detail_query)
-        details_rows = details_result.all()
-
-        # Group rows by Asset
-        assets_map = {}  # ID -> { asset_obj, links: [] }
-
+        by_id = {asset.id: asset for asset in rows.scalars()}
         storage = PosixStorage.from_env()
-
-        for asset, link, project, metadata in details_rows:
-            if asset.id not in assets_map:
-                assets_map[asset.id] = {"asset": asset, "links": []}
-
-            # Construct ProjectRef
-            proj_ref = schemas.HubAssetProjectRef(
-                project_id=project.id,
-                title=project.title,
-                linked_at=link.added_at,
-                metadata_state=(
-                    schemas.MetadataStateOut(
-                        id=metadata.id,
-                        link_id=link.id,
-                        rating=int(metadata.rating or 0) if metadata else 0,
-                        color_label=_color_label_to_schema(
-                            metadata.color_label if metadata else None
-                        ),
-                        project_id=project.id,
-                        picked=bool(metadata.picked) if metadata else False,
-                        rejected=(bool(metadata.rejected) if metadata else False),
-                        edits=metadata.edits if metadata else None,
-                        source_project_id=(
-                            metadata.source_project_id if metadata else None
-                        ),
-                        created_at=metadata.created_at if metadata else None,
-                        updated_at=metadata.updated_at if metadata else None,
-                    )
-                    if metadata
-                    else None
-                ),
+        assets = [
+            _hub_asset(
+                by_id[asset_id], refs.get(asset_id, []), pairs.get(asset_id), storage
             )
-            assets_map[asset.id]["links"].append(proj_ref)
+            for asset_id in asset_ids
+        ]
 
-        # Build Output List matching target_ids order
-        for aid in target_ids:
-            if aid not in assets_map:
-                continue  # Should not happen if data consistency holds
-
-            data = assets_map[aid]
-            asset = data["asset"]
-            links = data["links"]
-
-            # Pick a "primary" link for top-level rating/label?
-            # Logic: If filtering by project, use that link. Else, use most
-            # recent? For now, just use the first one found (or max rated?)
-            # Let's use the first one as 'primary' for display
-
-            primary_ref = links[0] if links else None
-
-            output_assets.append(
-                schemas.HubAsset(
-                    asset_id=asset.id,
-                    original_filename=asset.original_filename,
-                    type=("RAW" if (asset.format or "").upper() == "RAW" else "JPEG"),
-                    width=asset.width,
-                    height=asset.height,
-                    created_at=asset.created_at,
-                    thumb_url=thumb_url(asset, storage),
-                    preview_url=preview_url(asset, storage),
-                    is_paired=False,
-                    pair_id=None,
-                    rating=(
-                        primary_ref.metadata_state.rating
-                        if primary_ref and primary_ref.metadata_state
-                        else 0
-                    ),
-                    label=(
-                        primary_ref.metadata_state.color_label
-                        if primary_ref and primary_ref.metadata_state
-                        else schemas.ColorLabel.NONE
-                    ),
-                    projects=links,
-                )
-            )
-
-    # --- Step 3: Date Buckets ---
-    buckets = []
-    if mode == "date" and (
-        not year or (year and not month) or (year and month and not day)
-    ):
-
-        # Base bucket query matches the main filtering query using same logic
-        # Count distinct assets!
-
-        # Using a subquery approach for distinct IDs might be safest for
-        # counting if filters involve joins.
-        # But for 'count(*)', we usually want count of ASSETS.
-
-        # Start with base join structure again
-        bucket_base = (
-            select(
-                models.Asset.id
-            )  # We will group by date vals + count(distinct asset.id)
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.asset_id == models.Asset.id,
-            )
-            .outerjoin(
-                models.MetadataState,
-                models.MetadataState.link_id == models.ProjectAsset.id,
-            )
-            .where(
-                models.Asset.status == models.AssetStatus.READY,
-                models.ProjectAsset.user_id == current_user.id,
-            )
-        )
-
-        # Apply filters (Consolidated logic!)
-        bucket_base = apply_filters(bucket_base, for_buckets=True)
-
-        # Now we need to aggregate this.
-        # We can turn bucket_base into a subquery or CTE, then group by date.
-
-        # However, we need to extract date from the asset in the row.
-        b_date_col = func.coalesce(models.Asset.taken_at, models.Asset.created_at)
-
-        # SQLAlchemy Group By on Joined query with Distinct Count
-
-        # Construct the aggregation query directly on the joined set
-        agg_val = func.count(models.Asset.id.distinct())
-
-        # We reuse the same query structure but select different columns
-        bucket_query = (
-            select(agg_val)
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.asset_id == models.Asset.id,
-            )
-            .outerjoin(
-                models.MetadataState,
-                models.MetadataState.link_id == models.ProjectAsset.id,
-            )
-            .where(
-                models.Asset.status == models.AssetStatus.READY,
-                models.ProjectAsset.user_id == current_user.id,
-            )
-        )
-
-        bucket_query = apply_filters(bucket_query, for_buckets=True)
-
-        if not year:
-            # Group by Year
-            b_year = func.extract("year", b_date_col).label("year")
-            rows = await db.execute(
-                bucket_query.add_columns(b_year)
-                .group_by(b_year)
-                .order_by(b_year.desc())
-            )
-            for count, y_val in rows:
-                y_int = int(y_val)
-                buckets.append(
-                    schemas.ImageHubDateBucket(
-                        key=str(y_int),
-                        year=y_int,
-                        label=str(y_int),
-                        asset_count=count,
-                    )
-                )
-
-        elif year and not month:
-            # Group by Month
-            bucket_query = bucket_query.where(func.extract("year", b_date_col) == year)
-            b_month = func.extract("month", b_date_col).label("month")
-            rows = await db.execute(
-                bucket_query.add_columns(b_month)
-                .group_by(b_month)
-                .order_by(b_month.desc())
-            )
-            import calendar
-
-            for count, m_val in rows:
-                m_int = int(m_val)
-                buckets.append(
-                    schemas.ImageHubDateBucket(
-                        key=f"{year}-{m_int:02d}",
-                        year=year,
-                        month=m_int,
-                        label=f"{calendar.month_name[m_int]} {year}",
-                        asset_count=count,
-                    )
-                )
-
-        elif year and month and not day:
-            # Group by Day
-            bucket_query = bucket_query.where(
-                func.extract("year", b_date_col) == year,
-                func.extract("month", b_date_col) == month,
-            )
-            b_day = func.extract("day", b_date_col).label("day")
-            rows = await db.execute(
-                bucket_query.add_columns(b_day).group_by(b_day).order_by(b_day.desc())
-            )
-            for count, d_val in rows:
-                d_int = int(d_val)
-                dt = datetime(year, month, d_int)
-                buckets.append(
-                    schemas.ImageHubDateBucket(
-                        key=f"{year}-{month:02d}-{d_int:02d}",
-                        year=year,
-                        month=month,
-                        day=d_int,
-                        label=dt.strftime("%b %d, %Y"),
-                        asset_count=count,
-                    )
-                )
-
+    end = offset + len(asset_ids)
     return schemas.ImageHubAssetsPage(
-        assets=output_assets, next_cursor=next_cursor, buckets=buckets
+        assets=assets,
+        total=total or 0,
+        next_cursor=str(end) if asset_ids and end < (total or 0) else None,
+        buckets=(
+            await _date_buckets(db, photos, year, month)
+            if mode == "date" and not day
+            else []
+        ),
     )
 
 

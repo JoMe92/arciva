@@ -76,7 +76,7 @@ def _render_image(
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         source = RawPyAdapter().develop(source_path)
-    rgb, width, height, icc_profile = arciva_imaging.render_photo(
+    mode, pixels, width, height, icc_profile = arciva_imaging.render_photo(
         source,
         _adjustments_json(edits),
         (
@@ -85,8 +85,13 @@ def _render_image(
             else None
         ),
     )
+    image = Image.frombuffer(mode, (width, height), pixels, "raw", mode, 0, 1)
     save_kwargs: dict[str, object] = {}
     if settings.output_format == schemas.ExportOutputFormat.JPEG:
+        if mode == "RGBA":
+            background = Image.new("RGB", image.size, "white")
+            background.paste(image, mask=image.getchannel("A"))
+            image = background
         save_kwargs["quality"] = settings.jpeg_quality or 90
         save_kwargs["optimize"] = True
         save_kwargs["subsampling"] = 0
@@ -94,7 +99,6 @@ def _render_image(
         save_kwargs["compression"] = "tiff_deflate"
     if icc_profile:
         save_kwargs["icc_profile"] = icc_profile
-    image = Image.frombuffer("RGB", (width, height), rgb, "raw", "RGB", 0, 1)
     image.save(dest_path, format=settings.output_format.value, **save_kwargs)
 
 

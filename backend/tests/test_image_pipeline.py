@@ -122,6 +122,19 @@ async def test_unedited_export_keeps_size_and_profile(client, add_photo):
 
 
 @pytest.mark.asyncio
+async def test_transparency_survives_png_export(client, add_photo):
+    with BytesIO() as buffer:
+        Image.new("RGBA", (60, 40), (200, 0, 0, 0)).save(buffer, format="PNG")
+        asset = await add_photo(buffer.getvalue(), "logo.png")
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="PNG")
+    assert (image.mode, image.getpixel((5, 5))[3]) == ("RGBA", 0)
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="JPEG")
+    assert min(image.convert("RGB").getpixel((5, 5))) > 250
+
+
+@pytest.mark.asyncio
 async def test_raw_photo_is_developed_for_export(client, add_photo, monkeypatch):
     developed = b"P6 300 200 255\n" + bytes((200, 40, 40)) * (300 * 200)
     monkeypatch.setattr(RawPyAdapter, "develop", lambda self, path: developed)

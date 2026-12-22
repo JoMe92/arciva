@@ -1,5 +1,5 @@
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
-use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage};
+use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
@@ -22,18 +22,20 @@ pub struct Processed {
 }
 
 pub struct Rendered {
-    pub rgb: Vec<u8>,
+    /// 8-bit RGB, or RGBA if the source has transparency.
+    pub pixels: Vec<u8>,
+    pub has_alpha: bool,
     pub width: u32,
     pub height: u32,
     pub icc: Option<Vec<u8>>,
 }
 
 struct Decoded {
-    image: RgbImage,
+    image: DynamicImage,
     icc: Option<Vec<u8>>,
 }
 
-/// Decodes to upright 8-bit RGB.
+/// Decodes to an upright image.
 fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
@@ -51,7 +53,7 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
     image.apply_orientation(orientation);
     Ok(Decoded {
-        image: image.into_rgb8(),
+        image,
         // A gray or CMYK profile does not describe the RGB pixels produced here.
         icc: icc.filter(|_| is_rgb),
     })
@@ -68,20 +70,44 @@ fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
     (side(width), side(height))
 }
 
-fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
-    let source = ImageRef::new(
-        image.width(),
-        image.height(),
-        image.as_raw(),
-        PixelType::U8x3,
-    )
-    .map_err(|e| e.to_string())?;
-    let mut target = Image::new(width, height, PixelType::U8x3);
+/// Drops the alpha channel and shows transparent areas in white.
+fn flatten(image: DynamicImage) -> RgbImage {
+    if !image.color().has_alpha() {
+        return image.into_rgb8();
+    }
+    let rgba = image.into_rgba8();
+    RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+        let [r, g, b, a] = rgba.get_pixel(x, y).0;
+        let over_white =
+            |value: u8| ((value as u32 * a as u32 + 255 * (255 - a as u32) + 127) / 255) as u8;
+        image::Rgb([over_white(r), over_white(g), over_white(b)])
+    })
+}
+
+fn resize_pixels(
+    pixels: &[u8],
+    (from_width, from_height): (u32, u32),
+    (width, height): (u32, u32),
+    pixel_type: PixelType,
+) -> Result<Vec<u8>, String> {
+    let source =
+        ImageRef::new(from_width, from_height, pixels, pixel_type).map_err(|e| e.to_string())?;
+    let mut target = Image::new(width, height, pixel_type);
     // The default is a Lanczos convolution, the same filter Pillow calls LANCZOS.
     Resizer::new()
         .resize(&source, &mut target, &ResizeOptions::new())
         .map_err(|e| e.to_string())?;
-    RgbImage::from_raw(width, height, target.into_vec()).ok_or_else(|| "resize failed".into())
+    Ok(target.into_vec())
+}
+
+fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
+    let pixels = resize_pixels(
+        image.as_raw(),
+        image.dimensions(),
+        (width, height),
+        PixelType::U8x3,
+    )?;
+    RgbImage::from_raw(width, height, pixels).ok_or_else(|| "resize failed".into())
 }
 
 fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
@@ -102,6 +128,7 @@ fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
 
 pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {
     let Decoded { image, icc } = decode(bytes)?;
+    let image = flatten(image);
     let (width, height) = image.dimensions();
 
     let mut hasher = blake3::Hasher::new();
@@ -139,14 +166,21 @@ pub fn render(
     adjustments: Option<&str>,
     long_edge: Option<u32>,
 ) -> Result<Rendered, String> {
-    let Decoded { mut image, icc } = decode(bytes)?;
+    let Decoded { image, icc } = decode(bytes)?;
+    let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
         .transpose()
         .map_err(|e| format!("invalid adjustments: {e}"))?;
 
+    let (mut width, mut height) = (image.width(), image.height());
+    let (mut pixels, pixel_type) = if has_alpha {
+        (image.into_rgba8().into_raw(), PixelType::U8x4)
+    } else {
+        (image.into_rgb8().into_raw(), PixelType::U8x3)
+    };
+
     if let Some(long_edge) = long_edge {
-        let (width, height) = image.dimensions();
         let (cropped_w, cropped_h) = match adjustments.as_ref().and_then(|a| a.crop.as_ref()) {
             Some(crop) => {
                 let (_, _, w, h) = operations::crop_region(width, height, crop);
@@ -157,34 +191,29 @@ pub fn render(
         let scale = long_edge as f64 / cropped_w.max(cropped_h) as f64;
         if scale < 1.0 {
             let side = |value: u32| ((value as f64 * scale).round() as u32).max(1);
-            image = resize(&image, side(width), side(height))?;
+            let target = (side(width), side(height));
+            pixels = resize_pixels(&pixels, (width, height), target, pixel_type)?;
+            (width, height) = target;
         }
     }
 
-    let (width, height) = image.dimensions();
-    let Some(adjustments) = adjustments else {
-        return Ok(Rendered {
-            rgb: image.into_raw(),
-            width,
-            height,
-            icc,
-        });
-    };
-    let rgba = DynamicImage::ImageRgb8(image).into_rgba8();
-    let (pixels, width, height) =
-        operations::final_render_tiled(rgba.as_raw(), width, height, &adjustments, None)?;
-    drop(rgba);
-    let mut rgb = vec![0; pixels.len() / 4 * 3];
-    for (target, source) in rgb
-        .as_chunks_mut::<3>()
-        .0
-        .iter_mut()
-        .zip(pixels.as_chunks::<4>().0)
-    {
-        target.copy_from_slice(&source[..3]);
+    if let Some(adjustments) = adjustments {
+        let rgba = if has_alpha {
+            pixels
+        } else {
+            let rgb = RgbImage::from_raw(width, height, pixels).ok_or("unexpected image size")?;
+            DynamicImage::ImageRgb8(rgb).into_rgba8().into_raw()
+        };
+        (pixels, width, height) =
+            operations::final_render_tiled(&rgba, width, height, &adjustments, None)?;
+        if !has_alpha {
+            let rgba = RgbaImage::from_raw(width, height, pixels).ok_or("unexpected image size")?;
+            pixels = DynamicImage::ImageRgba8(rgba).into_rgb8().into_raw();
+        }
     }
     Ok(Rendered {
-        rgb,
+        pixels,
+        has_alpha,
         width,
         height,
         icc,
@@ -235,7 +264,25 @@ mod tests {
         let source = jpeg(600, 400);
         let result = render(&source, Some(r#"{"crop":{"aspect_ratio":1.0}}"#), Some(200)).unwrap();
         assert_eq!((result.width, result.height), (200, 200));
-        assert_eq!(result.rgb.len(), 200 * 200 * 3);
+        assert_eq!(result.pixels.len(), 200 * 200 * 3);
+    }
+
+    #[test]
+    fn transparency_is_kept_in_renders_and_white_in_derivatives() {
+        let image = RgbaImage::from_pixel(64, 32, image::Rgba([200, 0, 0, 0]));
+        let mut png = Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let png = png.into_inner();
+
+        for adjustments in [None, Some(r#"{"exposure":{"exposure":0.5}}"#)] {
+            let result = render(&png, adjustments, Some(32)).unwrap();
+            assert!(result.has_alpha);
+            assert_eq!(result.pixels.len(), 32 * 16 * 4);
+            assert!(result.pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0));
+        }
+        let derivative = &process(&png, &[64]).unwrap().derivatives[0];
+        let thumb = decode(&derivative.jpeg).unwrap().image.into_rgb8();
+        assert!(thumb.get_pixel(5, 5).0.iter().all(|value| *value > 250));
     }
 
     #[test]

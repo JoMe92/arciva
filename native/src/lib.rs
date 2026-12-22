@@ -9,8 +9,8 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use std::path::PathBuf;
 
-/// RGB pixels, width, height and ICC profile.
-type RenderedPhoto = (Py<PyBytes>, u32, u32, Option<Py<PyBytes>>);
+/// Pixel mode (`RGB` or `RGBA`), pixels, width, height and ICC profile.
+type RenderedPhoto = (&'static str, Py<PyBytes>, u32, u32, Option<Py<PyBytes>>);
 
 /// A photo given as a file path or as encoded bytes.
 #[derive(FromPyObject)]
@@ -55,8 +55,9 @@ fn process_photo(
 }
 
 /// Renders a photo with Quick Fix adjustments (JSON) and returns
-/// `(rgb, width, height, icc_profile)`.
+/// `(mode, pixels, width, height, icc_profile)`.
 ///
+/// The mode is `RGBA` if the source has transparency and `RGB` otherwise.
 /// `long_edge` limits the finished, cropped photo.
 #[pyfunction]
 #[pyo3(signature = (source, adjustments=None, long_edge=None))]
@@ -70,7 +71,8 @@ fn render_photo(
         .detach(|| photo::render(&source.read()?, adjustments.as_deref(), long_edge))
         .map_err(PyValueError::new_err)?;
     Ok((
-        PyBytes::new(py, &result.rgb).unbind(),
+        if result.has_alpha { "RGBA" } else { "RGB" },
+        PyBytes::new(py, &result.pixels).unbind(),
         result.width,
         result.height,
         result.icc.map(|icc| PyBytes::new(py, &icc).unbind()),

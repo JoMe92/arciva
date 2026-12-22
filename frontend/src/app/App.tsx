@@ -12,7 +12,7 @@ import AuthGate from '../features/auth/AuthGate'
 import Splash from '../components/Splash'
 
 const AppRoutes: React.FC = () => (
-  <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+  <BrowserRouter>
     <Routes>
       <Route path="/" element={<ProjectIndex />} />
       <Route path="/projects/:id" element={<ProjectWorkspace />} />

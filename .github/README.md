@@ -1,6 +1,6 @@
 # Arciva
 
-Arciva keeps photo projects together: project cards with people, notes, and assets, plus background ingest and fast thumbs. **Status: alpha (v0.1.0)** — expect schema/API changes between releases.
+Arciva keeps photo projects together: project cards with people, notes, and assets, plus background ingest and fast thumbs. **Status: alpha (v0.2.0)** — expect schema/API changes between releases.
 
 ## Features
 - Project-first archive: projects, assets, notes, people metadata
@@ -20,7 +20,7 @@ Arciva keeps photo projects together: project cards with people, notes, and asse
 # Build from this checkout:
 docker build -t arciva:local .
 # OR pull a published tag:
-# docker pull ghcr.io/<your-namespace>/arciva:0.1.0 && docker tag ghcr.io/<your-namespace>/arciva:0.1.0 arciva:local
+# docker pull ghcr.io/jome92/arciva:0.2.0 && docker tag ghcr.io/jome92/arciva:0.2.0 arciva:local
 
 # 1) Prepare env (run in repo root)
 cp deploy/.env.arciva.example deploy/.env.arciva
@@ -29,7 +29,7 @@ import secrets; print(secrets.token_hex(32))
 PY
 # paste into deploy/.env.arciva -> SECRET_KEY=...
 # set ARCIVA_IMAGE=arciva:local (or your GHCR tag)
-256
+
 # 2) Start the stack (repo root)
 docker compose -f deploy/docker-compose.arciva.yml --env-file deploy/.env.arciva up --build
 # add -d to detach

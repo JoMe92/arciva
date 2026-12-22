@@ -2,7 +2,7 @@
 
 Arciva is a project-first archive for photo projects. It keeps project cards with people, notes, and assets together, featuring background ingest, deduplication, RAW/EXIF reading, and fast thumbnail generation.
 
-**Status: Alpha (v0.1.0)** — Expect schema/API changes between releases.
+**Status: Alpha (v0.2.0)** — Expect schema/API changes between releases.
 
 ## Features
 
@@ -23,7 +23,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 1. **Clone the repository**:
 
     ```bash
-    git clone https://github.com/yourusername/arciva.git
+    git clone https://github.com/JoMe92/arciva.git
     cd arciva
     ```
 
@@ -56,7 +56,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
     Open a terminal (PowerShell or WSL2):
 
     ```bash
-    git clone https://github.com/yourusername/arciva.git
+    git clone https://github.com/JoMe92/arciva.git
     cd arciva
     ```
 

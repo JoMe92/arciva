@@ -1,6 +1,7 @@
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -89,7 +90,15 @@ def create_app() -> FastAPI:
             "OpenTelemetry not installed; skipping tracing instrumentation"
         )
 
-    app = FastAPI(title="Arciva API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        db_label = s.database_url or s.app_db_path
+        startup_logger.info("Ensuring base schema on %s", db_label)
+        await ensure_base_schema()
+        startup_logger.info("Base schema ready on %s", db_label)
+        yield
+
+    app = FastAPI(title="Arciva API", version="0.2.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -109,13 +118,6 @@ def create_app() -> FastAPI:
     app.include_router(hub.router)
     app.include_router(export_jobs.router)
     app.include_router(bulk_image_exports.router)
-
-    @app.on_event("startup")
-    async def _bootstrap_schema():
-        db_label = s.database_url or s.app_db_path
-        startup_logger.info("Ensuring base schema on %s", db_label)
-        await ensure_base_schema()
-        startup_logger.info("Base schema ready on %s", db_label)
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):

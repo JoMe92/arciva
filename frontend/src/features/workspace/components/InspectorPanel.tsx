@@ -54,6 +54,7 @@ type QuickFixControlsProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  onApplyLook?: (look: QuickFixState) => void
   previewBusy: boolean
   saving: boolean
   errorMessage: string | null
@@ -462,6 +463,7 @@ export function InspectorPanel({
                 onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => { })}
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => { })}
                 onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => { })}
+                onApplyLook={quickFixControls?.onApplyLook}
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 saving={quickFixControls?.saving ?? false}
                 errorMessage={quickFixControls?.errorMessage ?? null}

@@ -13,9 +13,11 @@ import { SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
+import { LooksTool } from './LooksTool'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
-const TOOLS: { group: QuickFixGroupKey; title: string; label: string }[] = [
+const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
+  { group: null, title: 'Looks', label: 'Looks' },
   { group: 'crop', title: 'Crop & Align', label: 'Crop' },
   { group: 'exposure', title: 'Exposure', label: 'Exposure' },
   { group: 'color', title: 'Color', label: 'Color' },
@@ -41,6 +43,8 @@ type QuickFixPanelProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
+  onApplyLook?: (look: QuickFixState) => void
   previewBusy: boolean
   saving: boolean
   errorMessage: string | null
@@ -83,6 +87,7 @@ function QuickFixPanelComponent({
   onQuickFixChange,
   onQuickFixGroupReset,
   onQuickFixGlobalReset,
+  onApplyLook,
   previewBusy,
   saving,
   errorMessage,
@@ -363,6 +368,12 @@ function QuickFixPanelComponent({
                     : null}
             </div>
           )}
+
+      {onApplyLook ? (
+        <QuickFixGroup title="Looks">
+          <LooksTool state={quickFixState} disabled={controlsDisabled} onApply={onApplyLook} />
+        </QuickFixGroup>
+      ) : null}
 
       <QuickFixGroup title="Crop & Align">
         <div className="flex items-center gap-2">
@@ -918,10 +929,11 @@ function QuickFixPanelComponent({
           className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
         >
           {TOOLS.map(({ group, title, label }) => {
-            const changed = quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
+            if (!group && !onApplyLook) return null
+            const changed = group && quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
             return (
               <button
-                key={group}
+                key={title}
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}

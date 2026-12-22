@@ -1,0 +1,4 @@
+- [x] 1. Table and endpoints for the looks of a user
+- [x] 2. Built-in looks
+- [x] 3. Tool "Looks" with apply, save and delete
+- [x] 4. Tests and walkthrough on phone and desktop

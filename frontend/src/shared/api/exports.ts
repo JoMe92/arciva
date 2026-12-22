@@ -15,6 +15,7 @@ export type ExportPhotosPayload = {
   jpegQuality: number
   contactSheetEnabled: boolean
   contactSheetFormat: ContactSheetFormat
+  includeLocation: boolean
 }
 
 export type ExportProgressSnapshot = {
@@ -73,6 +74,7 @@ export async function exportSelectedPhotos(
       jpeg_quality: payload.jpegQuality,
       contact_sheet_enabled: payload.contactSheetEnabled,
       contact_sheet_format: payload.contactSheetFormat,
+      include_location: payload.includeLocation,
     },
   }
 

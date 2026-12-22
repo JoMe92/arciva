@@ -34,6 +34,7 @@ const DEFAULT_SNAPSHOT: ExportSettingsSnapshot = {
   jpegQuality: 90,
   contactSheetEnabled: false,
   contactSheetFormat: 'PDF',
+  includeLocation: false,
 }
 
 const JPEG_QUALITY_OPTIONS = [70, 80, 90, 100]
@@ -56,6 +57,7 @@ function snapshotFromState(state: ExportSettingsState): ExportSettingsSnapshot {
     jpegQuality: state.jpegQuality,
     contactSheetEnabled: state.contactSheetEnabled,
     contactSheetFormat: state.contactSheetFormat,
+    includeLocation: state.includeLocation,
   }
 }
 
@@ -73,6 +75,8 @@ function applySnapshot(
     jpegQuality: snapshot.jpegQuality,
     contactSheetEnabled: snapshot.contactSheetEnabled,
     contactSheetFormat: snapshot.contactSheetFormat,
+    // Presets of earlier versions do not have this choice.
+    includeLocation: snapshot.includeLocation ?? false,
     presetId,
   }
 }
@@ -218,6 +222,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
           jpegQuality: settings.jpegQuality,
           contactSheetEnabled: settings.contactSheetEnabled,
           contactSheetFormat: settings.contactSheetFormat,
+          includeLocation: settings.includeLocation,
         },
         {
           signal: controller.signal,
@@ -502,6 +507,24 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                       </select>
                     </div>
                   ) : null}
+                </div>
+                <div className="space-y-1 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
+                    Metadata
+                  </p>
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={settings.includeLocation}
+                      onChange={(event) =>
+                        setSettings((prev) => ({ ...prev, includeLocation: event.target.checked }))
+                      }
+                    />
+                    <span>Include location</span>
+                  </label>
+                  <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
+                    Capture time, camera, copyright and keywords are always included.
+                  </p>
                 </div>
                 <div className="space-y-3 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
                   <div className="flex items-center justify-between text-sm">

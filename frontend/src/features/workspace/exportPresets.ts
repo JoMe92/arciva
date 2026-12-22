@@ -16,6 +16,7 @@ export type ExportSettingsSnapshot = {
   jpegQuality: number
   contactSheetEnabled: boolean
   contactSheetFormat: ContactSheetFormat
+  includeLocation: boolean
 }
 
 export type ExportPreset = {

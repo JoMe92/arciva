@@ -71,8 +71,6 @@ export type GridSelectOptions = {
   ctrlKey?: boolean
 }
 
-export const CURRENT_CONFIG_SOURCE_ID = 'current-config' as const
-export type MetadataSourceId = typeof CURRENT_CONFIG_SOURCE_ID | string
 
 export type InspectorViewportRect = {
   x: number
@@ -107,22 +105,14 @@ export type WorkspaceFilterControls = {
 
 export type MobileWorkspacePanel = 'project' | 'photos' | 'edit' | 'details'
 
-export type UsedProjectLink = {
+export type ProjectRef = {
   id: string
   name: string
-  lastUpdatedLabel: string
-  previewImageUrl: string | null
-  isCurrentProject: boolean
 }
 
 export type InspectorField = {
   label: string
   value: string
-}
-
-export type KeyMetadataSections = {
-  general: InspectorField[]
-  capture: InspectorField[]
 }
 
 export type MetadataSummary = {
@@ -139,21 +129,6 @@ export type InspectorPreviewData = {
   thumbSrc: string | null
   alt: string
   placeholderRatio: PlaceholderRatio
-}
-
-export type MetadataEntry = {
-  key: string
-  normalizedKey: string
-  label: string
-  value: unknown
-}
-
-export type MetadataCategory = 'camera' | 'lens' | 'exposure' | 'gps' | 'software' | 'custom'
-
-export type MetadataGroup = {
-  id: MetadataCategory
-  label: string
-  entries: MetadataEntry[]
 }
 
 export type ProjectOverviewData = {

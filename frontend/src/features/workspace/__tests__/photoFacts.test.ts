@@ -1,0 +1,68 @@
+import type { AssetDetail } from '../../../shared/api/assets'
+import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatDate } from '../photoFacts'
+
+const photo = { name: 'a.jpg', type: 'JPEG', importedAt: '2026-01-02T10:00:00Z' }
+const facts = (metadata: Record<string, unknown> | null) =>
+  Object.fromEntries(
+    buildPhotoFacts(
+      {
+        metadata,
+        original_filename: 'a.jpg',
+        size_bytes: 2048,
+        width: 30,
+        height: 20,
+      } as unknown as AssetDetail,
+      photo
+    ).map((fact) => [fact.label, fact.value.replace(/\u00a0/g, ' ')])
+  )
+
+it('starts with the capture data', () => {
+  const values = facts({
+    'EXIF:Model': 'X-T5',
+    'EXIF:LensModel': 'XF 35mm',
+    'EXIF:FNumber': 2.8,
+    'EXIF:ExposureTime': 0.004,
+    'EXIF:ISO': 160,
+    'EXIF:FocalLength': 35,
+    'EXIF:DateTimeOriginal': '2024:05:01 12:30:00',
+    'MakerNotes:ISOSetting': 9,
+  })
+  expect(values).toMatchObject({
+    Camera: 'X-T5',
+    Lens: 'XF 35mm',
+    Exposure: 'f/2.8 · 1/250 s · ISO 160 · 35 mm',
+    Dimensions: '30×20',
+    'File Size': '2.0 KB',
+  })
+  expect(values['Capture Date']).toBe(formatDate('2024-05-01T12:30:00'))
+  expect(Object.keys(values)[0]).toBe('Capture Date')
+})
+
+it('leaves out what the file does not have', () => {
+  const values = facts({ 'File:ColorModel': 'x' })
+  expect(values['Capture Date']).toBe('Unknown')
+  expect(values).not.toHaveProperty('Camera')
+  expect(values).not.toHaveProperty('Exposure')
+})
+
+it('reads long exposures and values of RAW files', () => {
+  expect(facts({ exposure_time: '1/60' }).Exposure).toBe('1/60 s')
+  expect(facts({ 'EXIF:ExposureTime': 2.5 }).Exposure).toBe('2.5 s')
+})
+
+it('hides technical data and codes', () => {
+  expect(
+    buildMetadataRows({
+      'File:FileSize': 3,
+      'File:Comment': 'Hello',
+      'ExifTool:ExifToolVersion': 13,
+      'EXIF:WhiteBalance': 0,
+      'EXIF:ThumbnailImage': '(Binary data 100 bytes)',
+    })
+  ).toEqual([
+    { label: 'Comment', value: 'Hello' },
+    { label: 'White Balance', value: '0' },
+  ])
+  expect(describeWarnings(['EXIF_UNAVAILABLE'])).toEqual([])
+  expect(describeWarnings(['RAW_NO_THUMBNAIL', 'RAW_PREVIEW_ERROR:x'])).toHaveLength(1)
+})

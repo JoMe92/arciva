@@ -76,3 +76,14 @@ Every choice in the export dialog SHALL have a touch area at least 44 px high on
 #### Scenario: Radio button
 - **WHEN** a user taps the text "Original size" on a phone
 - **THEN** the choice is made, and its row is at least 44 px high
+
+### Requirement: Project panel
+The project panel SHALL start with the date filter, followed by the data of the project, and SHALL NOT contain functions that do not exist.
+
+#### Scenario: Filter by day on a phone
+- **WHEN** a user opens "Project" on a 360×640 phone and chooses a day
+- **THEN** the filter was visible without scrolling, and the photos of that day are shown
+
+#### Scenario: Add a tag on a phone
+- **WHEN** a user adds a tag on a 360×640 phone
+- **THEN** the field and its button are on the same line

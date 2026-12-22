@@ -1,0 +1,142 @@
+import type { AssetDetail } from '../../shared/api/assets'
+import type { InspectorField } from './types'
+
+type Metadata = Record<string, unknown> | null | undefined
+
+/** `EXIF:FNumber`, `exif.f_number` and `FNumber` are the same field. */
+const fieldName = (key: string) =>
+  (key.split(/[:.]/).pop() ?? key).replace(/[^a-z0-9]/gi, '').toLowerCase()
+
+function pick(metadata: Metadata, names: string[]): unknown {
+  const entries = Object.entries(metadata ?? {})
+  for (const name of names) {
+    const hit = entries.find(
+      ([key, value]) => fieldName(key) === name && value !== null && value !== ''
+    )
+    if (hit) return hit[1]
+  }
+  return null
+}
+
+function toNumber(value: unknown): number | null {
+  const fraction = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(String(value ?? ''))
+  const number = fraction ? Number(fraction[1]) / Number(fraction[2]) : parseFloat(String(value))
+  return Number.isFinite(number) && number > 0 ? number : null
+}
+
+const rounded = (value: number, decimals: number) => String(Number(value.toFixed(decimals)))
+
+export function formatDate(source: unknown): string | null {
+  if (typeof source !== 'string' || !source.trim()) return null
+  // EXIF writes 2024:05:01 12:30:00
+  const parsed = new Date(source.trim().replace(/^(\d{4}):(\d\d):(\d\d) /, '$1-$2-$3T'))
+  if (Number.isNaN(parsed.getTime())) return null
+  return new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed)
+}
+
+export function formatBytes(size: number): string {
+  if (!Number.isFinite(size) || size < 0) return '—'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let unit = 0
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024
+    unit += 1
+  }
+  return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
+}
+
+function formatExposure(metadata: Metadata): string | null {
+  const aperture = toNumber(pick(metadata, ['fnumber', 'aperturevalue', 'aperture']))
+  const shutter = toNumber(pick(metadata, ['exposuretime', 'shutterspeedvalue', 'shutterspeed']))
+  const iso = toNumber(pick(metadata, ['iso', 'isospeedratings', 'photographicsensitivity']))
+  const focal = toNumber(pick(metadata, ['focallength']))
+  const parts = [
+    aperture && `f/${rounded(aperture, 1)}`,
+    shutter && (shutter < 0.3 ? `1/${Math.round(1 / shutter)} s` : `${rounded(shutter, 1)} s`),
+    iso && `ISO ${Math.round(iso)}`,
+    focal && `${rounded(focal, focal < 10 ? 1 : 0)} mm`,
+  ].filter(Boolean)
+  // A value and its unit stay on one line.
+  return parts.length ? parts.map((part) => String(part).replace(' ', '\u00a0')).join(' · ') : null
+}
+
+const asText = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value).trim() || null : null
+
+/** What a photographer wants to know, followed by the data of the file. */
+export function buildPhotoFacts(
+  detail: AssetDetail | undefined,
+  photo: {
+    name: string
+    type: string
+    capturedAt?: string | null
+    importedAt?: string | null
+  }
+): InspectorField[] {
+  const metadata = detail?.metadata
+  const facts: [string, string | null][] = [
+    [
+      'Capture Date',
+      formatDate(pick(metadata, ['datetimeoriginal'])) ??
+        formatDate(detail?.taken_at ?? photo.capturedAt) ??
+        'Unknown',
+    ],
+    ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
+    ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
+    ['Exposure', formatExposure(metadata)],
+    ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
+    ['File Name', detail?.original_filename ?? photo.name],
+    ['File Type', photo.type],
+    ['File Size', detail ? formatBytes(detail.size_bytes) : null],
+    ['Import Date', formatDate(photo.importedAt)],
+  ]
+  return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))
+}
+
+function formatValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(formatValue).join(', ')
+  if (typeof value === 'number') return rounded(value, 4)
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'object' && value) return JSON.stringify(value)
+  return String(value).trim()
+}
+
+// Already part of the facts, or only of interest for programs.
+const hiddenEntry = (key: string, value: unknown) =>
+  (/^file:/i.test(key) && !/^file:comment$/i.test(key)) ||
+  /^(exiftool:|composite:(imagesize|megapixels)$|xmp:xmptoolkit$|rawpy)/i.test(key) ||
+  value === null ||
+  value === '' ||
+  (typeof value === 'string' && value.startsWith('(Binary data'))
+
+export function buildMetadataRows(metadata: Metadata): InspectorField[] {
+  return Object.entries(metadata ?? {})
+    .filter(([key, value]) => !hiddenEntry(key, value))
+    .map(([key, value]) => ({
+      label: (key.split(':').pop() ?? key)
+        .replace(/_/g, ' ')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/\b[a-z]/g, (char) => char.toUpperCase()),
+      value: formatValue(value),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+const WARNINGS: [RegExp, string][] = [
+  [/^MISSING_ORIGINAL/, 'The original file is missing.'],
+  [/^DERIVATIVES_FAILED/, 'The preview of this photo could not be created.'],
+  [/^RAW_/, 'The RAW file could not be read completely, so the preview may be missing.'],
+]
+
+/** Only problems that a user can notice; a missing date is visible as such. */
+export function describeWarnings(codes: string[]): string[] {
+  return WARNINGS.filter(([code]) => codes.some((warning) => code.test(warning))).map(
+    ([, text]) => text
+  )
+}

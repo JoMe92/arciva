@@ -1,0 +1,5 @@
+- [x] 1. Tool bar with undo and redo, one visible group
+- [x] 2. Mark tools with changes
+- [x] 3. Keep the controls in place while rendering and saving
+- [x] 4. Gap in the export dialog
+- [ ] 5. Test and repeat the walkthrough

@@ -453,6 +453,7 @@ export function InspectorPanel({
               </div>
             ) : (
               <QuickFixPanel
+                compact={isMobilePanel}
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => { })}

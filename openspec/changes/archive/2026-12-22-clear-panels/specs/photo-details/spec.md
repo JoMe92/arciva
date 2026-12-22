@@ -1,0 +1,34 @@
+## ADDED Requirements
+
+### Requirement: Capture data first
+The details of a photo SHALL start with capture date, camera, lens and exposure as far as the file contains them.
+
+#### Scenario: Photo of a camera
+- **WHEN** a user opens the details of a photo with EXIF data
+- **THEN** capture date, camera, lens, aperture, shutter speed, ISO and focal length are shown in readable form above the data of the file
+
+#### Scenario: Photo without capture data
+- **WHEN** the file has no camera data and no capture date
+- **THEN** the capture date is "Unknown" and no empty rows for camera, lens and exposure are shown
+
+### Requirement: No internal data
+The details of a photo SHALL NOT contain folders, file names, permissions or access times of the storage, or codes of processing steps.
+
+#### Scenario: Photo in the storage
+- **WHEN** a client requests the details of a photo
+- **THEN** the metadata in the response has no data about the stored file's location
+
+#### Scenario: Problem while importing
+- **WHEN** the preview of a photo could not be created
+- **THEN** a sentence describes the problem
+
+### Requirement: Adjustments from another project
+The details SHALL list the other projects that contain the photo and offer to take over the adjustments from each of them.
+
+#### Scenario: Take over adjustments
+- **WHEN** a user chooses "Use adjustments" for another project
+- **THEN** the photo gets the adjustments and the crop of that project, and undo restores the previous ones
+
+#### Scenario: Photo in one project
+- **WHEN** a photo is only in the open project
+- **THEN** no list of projects is shown

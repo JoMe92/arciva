@@ -442,6 +442,18 @@ body {
     min-height: 2.75rem;
   }
 
+  input[type='radio'],
+  input[type='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+
+  /* Wide shadows are cut off at the edge of a full-width panel. */
+  .touch-panel section {
+    box-shadow: none;
+  }
+
   .touch-panel .touch-row {
     min-height: 2.75rem;
   }

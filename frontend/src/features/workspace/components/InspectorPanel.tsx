@@ -5,8 +5,6 @@ import {
   InfoIcon,
   CheckIcon,
   CameraIcon,
-  CalendarClockIcon,
-  SettingsIcon,
   MinusIcon,
   PlusIcon,
   FrameIcon,
@@ -20,15 +18,9 @@ import { StarRow, ColorSwatch, Badge } from './Common'
 import {
   Photo,
   InspectorField,
-  KeyMetadataSections,
   MetadataSummary,
   InspectorPreviewData,
-  MetadataEntry,
-  MetadataCategory,
-  MetadataGroup,
-  UsedProjectLink,
-  MetadataSourceId,
-  CURRENT_CONFIG_SOURCE_ID,
+  ProjectRef,
   ColorTag,
   InspectorViewportRect,
 } from '../types'
@@ -73,16 +65,11 @@ export function InspectorPanel({
   onExpand,
   hasSelection,
   selectionCount,
-  usedProjects,
-  usedProjectsLoading,
-  usedProjectsError,
-  metadataSourceId,
-  onChangeMetadataSource,
-  metadataSourceBusy,
-  metadataSourceError,
-  keyMetadataSections,
+  otherProjects,
+  onUseAdjustments,
+  facts,
   metadataSummary,
-  metadataEntries,
+  metadataRows,
   metadataWarnings,
   metadataLoading,
   metadataError,
@@ -107,16 +94,11 @@ export function InspectorPanel({
   onExpand: () => void
   hasSelection: boolean
   selectionCount: number
-  usedProjects: UsedProjectLink[]
-  usedProjectsLoading: boolean
-  usedProjectsError: string | null
-  metadataSourceId: MetadataSourceId
-  onChangeMetadataSource: (nextId: MetadataSourceId) => void
-  metadataSourceBusy: boolean
-  metadataSourceError: string | null
-  keyMetadataSections: KeyMetadataSections | null
+  otherProjects: ProjectRef[]
+  onUseAdjustments: (project: ProjectRef) => Promise<void> | void
+  facts: InspectorField[]
   metadataSummary: MetadataSummary | null
-  metadataEntries: MetadataEntry[]
+  metadataRows: InspectorField[]
   metadataWarnings: string[]
   metadataLoading: boolean
   metadataError: string | null
@@ -154,23 +136,11 @@ export function InspectorPanel({
   const [previewOpen, setPreviewOpen] = useState(true)
   const [keyDataOpen, setKeyDataOpen] = useState(true)
   const [projectsOpen, setProjectsOpen] = useState(true)
-  const [metadataOpen, setMetadataOpen] = useState(true)
+  const [metadataOpen, setMetadataOpen] = useState(false)
   const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
   const liveQuickFixDraftRef = useRef<QuickFixState | null>(null)
   const lastPreviewBusyRef = useRef(quickFixControls?.previewBusy ?? false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
-  const generalFields = keyMetadataSections?.general ?? []
-  const captureFields = keyMetadataSections?.capture ?? []
-  const metadataGroups = useMemo(() => groupMetadataEntries(metadataEntries), [metadataEntries])
-  const metadataRows = useMemo(() => {
-    if (!metadataGroups.length) return []
-    return metadataGroups.flatMap((group) =>
-      group.entries.map((entry) => ({
-        label: entry.label,
-        value: formatMetadataEntryValue(entry.value),
-      }))
-    )
-  }, [metadataGroups])
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
@@ -182,30 +152,18 @@ export function InspectorPanel({
 
   const quickFixPreviewBusy = quickFixControls?.previewBusy ?? false
 
-  const mergedInspectorFields = useMemo(() => {
-    const map = new Map<string, string>()
-    generalFields.forEach((field) => {
-      if (!map.has(field.label)) map.set(field.label, field.value)
-    })
-    captureFields.forEach((field) => {
-      if (!map.has(field.label)) map.set(field.label, field.value)
-    })
-    return map
-  }, [generalFields, captureFields])
-
-  const keyDataRows = useMemo(() => {
-    const colorLabel = metadataSummary?.colorLabel ?? 'None'
-    return [
-      { label: 'File Name', value: mergedInspectorFields.get('File Name') ?? '—' },
-      { label: 'File Type', value: mergedInspectorFields.get('File Type') ?? '—' },
-      { label: 'Import Date', value: mergedInspectorFields.get('Import Date') ?? '—' },
-      { label: 'Capture Date', value: mergedInspectorFields.get('Capture Date') ?? '—' },
-      { label: 'Dimensions', value: mergedInspectorFields.get('Dimensions') ?? '—' },
+  const keyDataRows = useMemo(
+    () => [
+      ...facts,
       { label: 'Rating', value: formatRatingValue(metadataSummary?.rating) },
-      { label: 'Color Label', value: <ColorLabelValue value={colorLabel as ColorTag} /> },
+      {
+        label: 'Color Label',
+        value: <ColorLabelValue value={(metadataSummary?.colorLabel ?? 'None') as ColorTag} />,
+      },
       { label: 'Pick/Reject', value: metadataSummary?.pickRejectLabel ?? '—' },
-    ]
-  }, [metadataSummary, mergedInspectorFields])
+    ],
+    [facts, metadataSummary]
+  )
 
   const ensureSectionOpen = useCallback((target: RightPanelTarget) => {
     if (target === 'keyData') setKeyDataOpen(true)
@@ -381,48 +339,9 @@ export function InspectorPanel({
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
-                  {hasSelection ? (
-                    <KeyDataGrid rows={keyDataRows} />
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      Select a photo from the gallery to inspect its details.
-                    </p>
-                  )}
-                </InspectorSection>
-                <InspectorSection
-                  id={RIGHT_PROJECT_SECTION_ID}
-                  ref={projectsSectionRef}
-                  icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Used in Projects"
-                  open={projectsOpen}
-                  onToggle={() => setProjectsOpen((open) => !open)}
-                >
-                  {hasSelection ? (
-                    <UsedProjectsSection
-                      projects={usedProjects}
-                      loading={usedProjectsLoading}
-                      error={usedProjectsError}
-                      metadataSourceId={metadataSourceId}
-                      onChangeMetadataSource={onChangeMetadataSource}
-                      metadataSourceBusy={metadataSourceBusy}
-                      actionError={metadataSourceError}
-                    />
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      Select a photo to see where it is used.
-                    </p>
-                  )}
-                </InspectorSection>
-                <InspectorSection
-                  id={RIGHT_METADATA_SECTION_ID}
-                  ref={metadataSectionRef}
-                  icon={<CameraIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Metadata"
-                  open={metadataOpen}
-                  onToggle={() => setMetadataOpen((open) => !open)}
-                >
+                  <div className="mb-3 space-y-2 empty:hidden">
                   {metadataLoading ? (
-                    <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading metadata…</p>
+                    <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading details…</p>
                   ) : null}
                   {metadataError ? <p className="text-xs text-[#B42318]">{metadataError}</p> : null}
                   {metadataWarnings.length ? (
@@ -437,12 +356,41 @@ export function InspectorPanel({
                       ))}
                     </ul>
                   ) : null}
+                  </div>
+                  {hasSelection ? (
+                    <KeyDataGrid rows={keyDataRows} />
+                  ) : (
+                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                      Select a photo from the gallery to inspect its details.
+                    </p>
+                  )}
+                </InspectorSection>
+                {otherProjects.length ? (
+                  <InspectorSection
+                    id={RIGHT_PROJECT_SECTION_ID}
+                    ref={projectsSectionRef}
+                    icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
+                    label="Also in"
+                    open={projectsOpen}
+                    onToggle={() => setProjectsOpen((open) => !open)}
+                  >
+                    <OtherProjects projects={otherProjects} onUseAdjustments={onUseAdjustments} />
+                  </InspectorSection>
+                ) : null}
+                <InspectorSection
+                  id={RIGHT_METADATA_SECTION_ID}
+                  ref={metadataSectionRef}
+                  icon={<CameraIcon className="h-4 w-4" aria-hidden="true" />}
+                  label="All metadata"
+                  open={metadataOpen}
+                  onToggle={() => setMetadataOpen((open) => !open)}
+                >
                   {hasSelection ? (
                     metadataRows.length ? (
                       <KeyDataGrid rows={metadataRows} />
                     ) : (
                       <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                        No metadata available for this asset.
+                        The file has no other metadata.
                       </p>
                     )
                   ) : (
@@ -490,7 +438,7 @@ export function InspectorPanel({
             <InspectorRail
               onExpand={onExpand}
               onKeyData={() => handleRailSelect('keyData')}
-              onProjects={() => handleRailSelect('projects')}
+              onProjects={otherProjects.length ? () => handleRailSelect('projects') : undefined}
               onMetadata={() => handleRailSelect('metadata')}
             />
           ) : null}
@@ -936,7 +884,7 @@ function InspectorRail({
 }: {
   onExpand: () => void
   onKeyData: () => void
-  onProjects: () => void
+  onProjects?: () => void
   onMetadata: () => void
 }) {
   return (
@@ -959,378 +907,53 @@ function InspectorRail({
           label="Key data"
           onClick={onKeyData}
         />
-        <InspectorRailButton
-          icon={<FolderIcon className="h-4 w-4" />}
-          label="Projects"
-          onClick={onProjects}
-        />
+        {onProjects ? (
+          <InspectorRailButton
+            icon={<FolderIcon className="h-4 w-4" />}
+            label="Also in"
+            onClick={onProjects}
+          />
+        ) : null}
         <InspectorRailButton
           icon={<CameraIcon className="h-4 w-4" />}
           label="Metadata"
           onClick={onMetadata}
         />
-        <InspectorRailButton
-          icon={<CalendarClockIcon className="h-4 w-4" />}
-          label="Dates"
-          onClick={onMetadata}
-        />
-      </div>
-      <div className="mt-auto flex flex-col items-center gap-2">
-        <RailDivider />
-        <InspectorRailButton
-          icon={<SettingsIcon className="h-4 w-4" />}
-          label="Image Details settings"
-          onClick={onMetadata}
-        />
       </div>
     </div>
   )
 }
 
-function UsedProjectsSection({
+function OtherProjects({
   projects,
-  loading,
-  error,
-  metadataSourceId,
-  onChangeMetadataSource,
-  metadataSourceBusy,
-  actionError,
+  onUseAdjustments,
 }: {
-  projects: UsedProjectLink[]
-  loading: boolean
-  error: string | null
-  metadataSourceId: MetadataSourceId
-  onChangeMetadataSource: (nextId: MetadataSourceId) => void
-  metadataSourceBusy: boolean
-  actionError?: string | null
+  projects: ProjectRef[]
+  onUseAdjustments: (project: ProjectRef) => Promise<void> | void
 }) {
-  if (loading) {
-    return <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project memberships…</p>
-  }
-  if (error) {
-    return <p className="text-sm text-[#B42318]">{error}</p>
-  }
-  const currentProject = projects.find((project) => project.isCurrentProject) ?? null
-  const activeProject =
-    metadataSourceId === CURRENT_CONFIG_SOURCE_ID
-      ? null
-      : (projects.find((project) => project.id === metadataSourceId) ?? null)
-  const activeTitle =
-    metadataSourceId === CURRENT_CONFIG_SOURCE_ID
-      ? 'Current configuration'
-      : (activeProject?.name ?? 'Project unavailable')
-  const activeSubtitle =
-    metadataSourceId === CURRENT_CONFIG_SOURCE_ID
-      ? "This image's own settings."
-      : (activeProject?.lastUpdatedLabel ?? 'Last updated —')
-  const activePreview =
-    metadataSourceId === CURRENT_CONFIG_SOURCE_ID ? null : (activeProject?.previewImageUrl ?? null)
-  const activeFallback =
-    metadataSourceId === CURRENT_CONFIG_SOURCE_ID
-      ? 'CFG'
-      : projectInitials(activeProject?.name ?? '')
-
-  const handleSelect = (nextId: MetadataSourceId) => {
-    if (metadataSourceBusy || metadataSourceId === nextId) return
-    onChangeMetadataSource(nextId)
-  }
-
+  const [busy, setBusy] = useState(false)
   return (
-    <div className="space-y-4 text-[var(--text,#1F1E1B)]">
-      <div>
-        <h3 className="text-sm font-semibold">Metadata source</h3>
-        <p className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-          Select which configuration should provide the metadata for this image. Switching sources
-          is non-destructive and you can always return to the current configuration.
-        </p>
-        {actionError ? <p className="mt-2 text-xs text-[#B42318]">{actionError}</p> : null}
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-          Active source
-        </div>
-        <ActiveSourceSummaryCard
-          title={activeTitle}
-          subtitle={activeSubtitle}
-          previewImageUrl={activePreview}
-          fallbackLabel={activeFallback}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-          Available sources
-        </div>
-        <div role="radiogroup" className="space-y-1.5">
-          <MetadataSourceRow
-            title="Current configuration"
-            subtitle="Use this image's own settings."
-            previewImageUrl={currentProject?.previewImageUrl ?? null}
-            fallbackLabel="CFG"
-            badge={null}
-            selected={metadataSourceId === CURRENT_CONFIG_SOURCE_ID}
-            disabled={metadataSourceBusy}
-            onSelect={() => handleSelect(CURRENT_CONFIG_SOURCE_ID)}
-          />
-          {projects.length ? (
-            projects.map((project) => (
-              <MetadataSourceRow
-                key={project.id}
-                title={project.name}
-                subtitle={project.lastUpdatedLabel}
-                previewImageUrl={project.previewImageUrl}
-                fallbackLabel={projectInitials(project.name)}
-                badge={project.isCurrentProject ? 'Current project' : null}
-                selected={metadataSourceId === project.id}
-                disabled={metadataSourceBusy || project.isCurrentProject}
-                onSelect={() => handleSelect(project.id)}
-              />
-            ))
-          ) : (
-            <p className="text-sm text-[var(--text-muted,#6B645B)]">
-              No other projects use this image.
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+    <ul className="space-y-2">
+      {projects.map((project) => (
+        <li key={project.id} className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text,#1F1E1B)]">
+            {project.name}
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Use adjustments of ${project.name}`}
+            onClick={async () => {
+              setBusy(true)
+              await onUseAdjustments(project)
+              setBusy(false)
+            }}
+            className="inline-flex min-h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] disabled:opacity-60"
+          >
+            Use adjustments
+          </button>
+        </li>
+      ))}
+    </ul>
   )
-}
-
-function ActiveSourceSummaryCard({
-  title,
-  subtitle,
-  previewImageUrl,
-  fallbackLabel,
-}: {
-  title: string
-  subtitle: string
-  previewImageUrl: string | null
-  fallbackLabel: string
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-[12px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-3">
-      <MetadataSourceThumbnail previewImageUrl={previewImageUrl} fallbackLabel={fallbackLabel} />
-      <div className="min-w-0">
-        <div className="truncate text-sm font-semibold">{title}</div>
-        <div className="text-xs text-[var(--text-muted,#6B645B)]">{subtitle}</div>
-      </div>
-    </div>
-  )
-}
-
-function MetadataSourceRow({
-  title,
-  subtitle,
-  previewImageUrl,
-  fallbackLabel,
-  badge,
-  selected,
-  disabled,
-  onSelect,
-}: {
-  title: string
-  subtitle: string
-  previewImageUrl: string | null
-  fallbackLabel: string
-  badge: string | null
-  selected: boolean
-  disabled: boolean
-  onSelect: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      className={`flex w-full items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] ${selected
-        ? 'border-[var(--river-400,#69A3AE)] bg-[var(--river-50,#F0F7F6)]'
-        : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] hover:border-[var(--text,#1F1E1B)]'
-        } ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
-      disabled={disabled}
-      onClick={() => {
-        if (!disabled) onSelect()
-      }}
-    >
-      <RadioIndicator selected={selected} />
-      <MetadataSourceThumbnail previewImageUrl={previewImageUrl} fallbackLabel={fallbackLabel} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold">{title}</div>
-        <div className="truncate text-xs text-[var(--text-muted,#6B645B)]">{subtitle}</div>
-      </div>
-      {badge ? (
-        <span className="ml-2 shrink-0 rounded-full bg-[var(--surface-subtle,#FBF7EF)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted,#6B645B)]">
-          {badge}
-        </span>
-      ) : null}
-    </button>
-  )
-}
-
-function RadioIndicator({ selected }: { selected: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${selected ? 'border-[var(--river-500,#3B7F87)]' : 'border-[var(--border,#EDE1C6)]'
-        }`}
-    >
-      <span
-        className={`h-2 w-2 rounded-full ${selected ? 'bg-[var(--river-500,#3B7F87)]' : 'bg-transparent'}`}
-      />
-    </span>
-  )
-}
-
-function MetadataSourceThumbnail({
-  previewImageUrl,
-  fallbackLabel,
-}: {
-  previewImageUrl: string | null
-  fallbackLabel: string
-}) {
-  if (previewImageUrl) {
-    return (
-      <img
-        src={previewImageUrl}
-        alt=""
-        className="h-9 w-9 rounded-[8px] object-cover"
-        loading="lazy"
-      />
-    )
-  }
-  return (
-    <div className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] text-[11px] font-semibold uppercase text-[var(--text,#1F1E1B)]">
-      {fallbackLabel || '—'}
-    </div>
-  )
-}
-
-function InspectorBadge({
-  children,
-  tone = 'neutral',
-}: {
-  children: React.ReactNode
-  tone?: 'neutral' | 'primary' | 'success' | 'danger'
-}) {
-  const tones: Record<string, string> = {
-    neutral: 'border border-[var(--border,#EDE1C6)] text-[var(--text-muted,#6B645B)]',
-    primary: 'bg-[var(--river-100,#E3F2F4)] text-[var(--river-700,#2F5F62)]',
-    success: 'bg-[#ECFDF3] text-[#027A48]',
-    danger: 'bg-[#FEF3F2] text-[#B42318]',
-  }
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${tones[tone] || tones.neutral}`}
-    >
-      {children}
-    </span>
-  )
-}
-
-const METADATA_GROUP_ORDER: { id: MetadataCategory; label: string }[] = [
-  { id: 'camera', label: 'Camera' },
-  { id: 'lens', label: 'Lens' },
-  { id: 'exposure', label: 'Exposure' },
-  { id: 'gps', label: 'GPS' },
-  { id: 'software', label: 'Software' },
-  { id: 'custom', label: 'Custom' },
-]
-
-function groupMetadataEntries(entries: MetadataEntry[]): MetadataGroup[] {
-  if (!entries.length) return []
-  const buckets: Record<MetadataCategory, MetadataEntry[]> = {
-    camera: [],
-    lens: [],
-    exposure: [],
-    gps: [],
-    software: [],
-    custom: [],
-  }
-  entries.forEach((entry) => {
-    const category = categorizeMetadataKey(entry.normalizedKey)
-    buckets[category].push(entry)
-  })
-  return METADATA_GROUP_ORDER.map((category) => ({
-    id: category.id,
-    label: category.label,
-    entries: buckets[category.id].sort((a, b) => a.label.localeCompare(b.label)),
-  })).filter((group) => group.entries.length > 0)
-}
-
-function categorizeMetadataKey(normalizedKey: string): MetadataCategory {
-  const key = normalizedKey.split(':').pop() ?? normalizedKey
-  if (key.includes('lens')) return 'lens'
-  if (key.includes('camera') || key.includes('model') || key.includes('body')) return 'camera'
-  if (
-    key.includes('exposure') ||
-    key.includes('aperture') ||
-    key.includes('shutter') ||
-    key.includes('iso') ||
-    key.includes('speed')
-  )
-    return 'exposure'
-  if (
-    key.includes('gps') ||
-    key.includes('latitude') ||
-    key.includes('longitude') ||
-    key.includes('location')
-  )
-    return 'gps'
-  if (
-    key.includes('software') ||
-    key.includes('firmware') ||
-    key.includes('application') ||
-    key.includes('program') ||
-    key.includes('version')
-  )
-    return 'software'
-  return 'custom'
-}
-
-function formatMetadataEntryValue(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (Array.isArray(value)) {
-    if (!value.length) return '[]'
-    return value.map((item) => formatMetadataEntryValue(item)).join(', ')
-  }
-  if (typeof value === 'object') {
-    try {
-      return JSON.stringify(value)
-    } catch {
-      return '[object]'
-    }
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'true' : 'false'
-  }
-  if (typeof value === 'number') {
-    return formatMetadataEntryNumber(value)
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (!trimmed) return '—'
-    const decimalMatch = trimmed.match(/^-?\d+\.(\d{4,})/)
-    if (decimalMatch) {
-      const [whole] = trimmed.split('.')
-      return `${whole}.${decimalMatch[1].slice(0, 4)}`
-    }
-    return trimmed
-  }
-  return String(value)
-}
-
-function formatMetadataEntryNumber(value: number): string {
-  if (!Number.isFinite(value)) return '—'
-  const magnitude = Math.abs(value)
-  const decimals = magnitude >= 100 ? 0 : magnitude >= 10 ? 1 : 2
-  const fixed = value.toFixed(decimals)
-  return fixed.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
-}
-
-function projectInitials(name: string): string {
-  const parts = name.split(/\s+/).filter(Boolean)
-  if (!parts.length) return 'P'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }

@@ -1,0 +1,5 @@
+- [x] 1. Key data with capture data, readable dates and warnings
+- [x] 2. No file system data in responses and panels
+- [x] 3. Other projects of a photo, take over adjustments
+- [x] 4. Project panel: date filter first, no placeholders, tags on one line
+- [x] 5. Tests and walkthrough on phones and desktop

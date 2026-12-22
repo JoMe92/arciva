@@ -223,6 +223,28 @@ async def load_metadata_template(
     ).scalar_one_or_none()
 
 
+# Where and how the file is stored is nobody's business outside the server.
+_INTERNAL_METADATA = {
+    "SourceFile",
+    "File:Directory",
+    "File:FileName",
+    "File:FilePermissions",
+    "File:FileAccessDate",
+    "File:FileInodeChangeDate",
+    "File:FileModifyDate",
+}
+
+
+def public_metadata(metadata: dict | None) -> dict | None:
+    if not isinstance(metadata, dict):
+        return metadata
+    return {
+        key: value
+        for key, value in metadata.items()
+        if key not in _INTERNAL_METADATA and not key.startswith("ExifTool:")
+    }
+
+
 async def asset_detail(
     asset: models.Asset,
     db: AsyncSession,
@@ -273,7 +295,7 @@ async def asset_detail(
         thumb_url=t_url,
         preview_url=p_url,
         derivatives=derivatives,
-        metadata=getattr(asset, "metadata_json", None),
+        metadata=public_metadata(asset.metadata_json),
         rating=rating,
         color_label=color_label,
         picked=picked,

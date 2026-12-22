@@ -381,7 +381,11 @@ async def test_metadata_is_read_once_without_a_capture_date(
     async with TestSessionLocal() as db:
         asset = await db.get(models.Asset, photo.id)
         asset.taken_at, asset.width, asset.height = None, 40, 30
-        asset.metadata_json = {"File:FileType": "JPEG"}
+        asset.metadata_json = {
+            "File:FileType": "JPEG",
+            "File:Directory": "/srv/photos",
+            "ExifTool:ExifToolVersion": 13.25,
+        }
         await db.commit()
 
     read_exif = MagicMock(return_value=(None, (40, 30), None, []))

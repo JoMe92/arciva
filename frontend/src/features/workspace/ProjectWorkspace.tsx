@@ -4,7 +4,6 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationResult,
 } from '@tanstack/react-query'
 import { TOKENS } from './utils'
 import {
@@ -15,11 +14,9 @@ import {
   getAsset,
   linkAssetsToProject,
   listAssetProjects,
-  loadMetadataFromProject,
   type AssetListItem,
   type AssetDetail,
   type AssetProjectUsage,
-  type LoadMetadataFromProjectResponse,
   saveQuickFixAdjustments,
   applyQuickFixBatch,
   type AssetInteractionUpdateResponse,
@@ -52,8 +49,6 @@ import {
   type DateTreeMonthNode,
   type DateTreeDayNode,
   type GridSelectOptions,
-  CURRENT_CONFIG_SOURCE_ID,
-  type MetadataSourceId,
   type InspectorViewportRect,
   type InspectorPreviewPanCommand,
   type MobileWorkspacePanel,
@@ -75,6 +70,7 @@ import {
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
+import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatBytes } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 
 const COLOR_SHORTCUT_MAP = {
@@ -146,13 +142,6 @@ function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
   return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
 }
-const IGNORED_METADATA_WARNINGS = new Set([
-  'EXIFTOOL_ERROR',
-  'EXIFTOOL_NOT_INSTALLED',
-  'EXIFTOOL_JSON_ERROR',
-  'ExifPill-Load failed',
-  'EXIF_PIL_LOAD_FAILED',
-])
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
@@ -675,6 +664,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
+  const latestQuickFixRef = useRef(quickFixStateByPhoto)
+  useEffect(() => {
+    latestQuickFixRef.current = quickFixStateByPhoto
+  }, [quickFixStateByPhoto])
   const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
   const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
@@ -920,38 +913,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onError: (error) => {
       console.error('Failed to update interactions', error)
       refreshAssets()
-    },
-  })
-
-  const metadataSyncMutation: UseMutationResult<
-    LoadMetadataFromProjectResponse,
-    Error,
-    { assetId: string; sourceProjectId: string },
-    unknown
-  > = useMutation<
-    LoadMetadataFromProjectResponse,
-    Error,
-    { assetId: string; sourceProjectId: string },
-    unknown
-  >({
-    mutationFn: async ({ assetId, sourceProjectId }) => {
-      if (!projectId) {
-        throw new Error('Missing project identifier')
-      }
-      return loadMetadataFromProject({ assetId, sourceProjectId, targetProjectId: projectId })
-    },
-    onSuccess: (response, variables) => {
-      if (response?.asset) {
-        setPhotos((prev) => mergePhotosFromItems(prev, [response.asset]))
-        prevPhotosRef.current = mergePhotosFromItems(prevPhotosRef.current, [response.asset])
-      } else {
-        refreshAssets()
-      }
-      queryClient.invalidateQueries({ queryKey: ['asset-detail', variables.assetId, projectId] })
-      queryClient.invalidateQueries({ queryKey: ['asset-projects', variables.assetId] })
-    },
-    onError: (error) => {
-      console.error('Failed to adopt metadata from source project', error)
     },
   })
 
@@ -1937,85 +1898,35 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const {
     data: assetProjects,
-    isFetching: assetProjectsLoading,
-    error: assetProjectsError,
   } = useQuery<AssetProjectUsage[]>({
     queryKey: ['asset-projects', currentAssetId],
     queryFn: () => listAssetProjects(currentAssetId as string),
     enabled: Boolean(currentAssetId),
     staleTime: 1000 * 60 * 5,
   })
-  const metadataSyncPending = metadataSyncMutation.isPending
-  const handleMetadataSourceChange = useCallback(
-    (nextId: MetadataSourceId) => {
-      if (!currentAssetId) return
-      if (nextId === CURRENT_CONFIG_SOURCE_ID) {
-        return
-      }
-      metadataSyncMutation.mutate({ assetId: currentAssetId, sourceProjectId: nextId })
-    },
-    [currentAssetId, metadataSyncMutation]
+  const photoFacts = useMemo(
+    () =>
+      currentPhoto
+        ? buildPhotoFacts(currentAssetDetail, {
+            name: currentPhoto.name,
+            type: currentPhoto.displayType ?? currentPhoto.type,
+            capturedAt: currentPhoto.capturedAt,
+            importedAt: currentPhoto.uploadedAt ?? currentPhoto.date,
+          })
+        : [],
+    [currentAssetDetail, currentPhoto]
   )
-  const metadataEntries = useMemo(() => {
-    if (!currentAssetDetail?.metadata) return []
-    return Object.entries(currentAssetDetail.metadata)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([key, value]) => ({
-        key,
-        normalizedKey: normalizeMetadataKey(key),
-        label: formatMetadataKeyLabel(key),
-        value,
-      }))
-  }, [currentAssetDetail?.metadata])
-  const metadataWarnings = useMemo(() => {
-    const warnings = currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
-    return warnings.filter((warning) => !IGNORED_METADATA_WARNINGS.has(warning))
-  }, [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings])
-  const generalInspectorFields = useMemo(() => {
-    if (!currentPhoto) return []
-    const sizeLabel =
-      assetDetailFetching && !currentAssetDetail
-        ? 'Loading…'
-        : currentAssetDetail
-          ? formatBytes(currentAssetDetail.size_bytes)
-          : '—'
-    return [
-      {
-        label: 'File Name',
-        value: currentAssetDetail?.original_filename ?? currentPhoto.name ?? '—',
-      },
-      { label: 'File Type', value: currentPhoto.displayType ?? currentPhoto.type },
-      {
-        label: 'Dimensions',
-        value: formatDimensions(currentAssetDetail?.width, currentAssetDetail?.height),
-      },
-      {
-        label: 'Capture Date',
-        value: formatCaptureDateLabel(
-          currentAssetDetail?.metadata,
-          currentAssetDetail?.taken_at ?? currentPhoto.capturedAt ?? null
-        ),
-      },
-      {
-        label: 'Import Date',
-        value: formatImportDateLabel(currentPhoto.uploadedAt ?? currentPhoto.date),
-      },
-      { label: 'File Size', value: sizeLabel },
-      { label: 'Storage Origin', value: formatStorageOriginLabel(currentAssetDetail?.storage_uri) },
-    ]
-  }, [assetDetailFetching, currentAssetDetail, currentPhoto])
-  const captureInspectorFields = useMemo(() => {
-    if (!currentPhoto) return []
-    const metadata = currentAssetDetail?.metadata ?? null
-    return [
-      { label: 'Camera', value: formatCameraModel(metadata) },
-      { label: 'Lens', value: formatLensModel(metadata) },
-      { label: 'Aperture', value: formatApertureValue(metadata) },
-      { label: 'Shutter', value: formatShutterValue(metadata) },
-      { label: 'ISO', value: formatIsoValue(metadata) },
-      { label: 'Focal Length', value: formatFocalLengthValue(metadata) },
-    ]
-  }, [currentPhoto, currentAssetDetail?.metadata])
+  const metadataRows = useMemo(
+    () => buildMetadataRows(currentAssetDetail?.metadata),
+    [currentAssetDetail?.metadata]
+  )
+  const metadataWarnings = useMemo(
+    () =>
+      describeWarnings(
+        currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
+      ),
+    [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings]
+  )
   const metadataSummary = useMemo(() => {
     if (!currentPhoto) return null
     const edits = currentAssetDetail?.metadata_state?.edits
@@ -2169,6 +2080,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, setQuickFixStates]
   )
+  /** Takes over adjustments and crop of the same photo in another project. */
+  const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
+    if (!currentAssetId) return
+    const assetId = currentAssetId
+    try {
+      const detail = await getAsset(assetId, { projectId: source.id })
+      const next =
+        quickFixStateFromApi(detail.metadata_state?.edits?.quick_fix ?? null) ??
+        createDefaultQuickFixState()
+      // The photo may have been changed while the other adjustments were loading.
+      const before = latestQuickFixRef.current[assetId] ?? createDefaultQuickFixState()
+      if (areQuickFixStatesEqual(before, next)) {
+        setNotice({ message: `The adjustments in “${source.name}” are the same.` })
+        return
+      }
+      const step = {
+        description: 'Use adjustments',
+        undo: () => setQuickFixStates({ [assetId]: before }),
+        redo: () => setQuickFixStates({ [assetId]: next }),
+      }
+      history.push(step)
+      step.redo()
+      setNotice({ message: `Adjustments of “${source.name}” applied.`, step })
+    } catch {
+      setNotice({ message: `The adjustments of “${source.name}” could not be loaded.` })
+    }
+  }
   const handleApplyLook = useCallback(
     (look: QuickFixState) => {
       if (!currentAssetId) return
@@ -2334,11 +2272,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     currentAssetDetail?.thumb_url,
     currentAssetId,
   ])
-  const metadataSourceProjectId =
-    currentPhoto?.metadataSourceProjectId ??
-    currentAssetDetail?.metadata_state?.source_project_id ??
-    null
-  const metadataSourceId: MetadataSourceId = metadataSourceProjectId ?? CURRENT_CONFIG_SOURCE_ID
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
     return {
@@ -2351,47 +2284,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       createdAt: projectDetail.created_at ?? null,
     }
   }, [projectDetail, projectName, photos.length])
-  const usedProjects = useMemo(() => {
-    const source = assetProjects ?? currentAssetDetail?.projects ?? []
-    if (!Array.isArray(source)) return []
-    const formatLabel = (label?: string | null, timestamp?: string | null) => {
-      if (label?.trim()) return label
-      if (!timestamp) return 'Last updated —'
-      const parsed = new Date(timestamp)
-      if (Number.isNaN(parsed.getTime())) return 'Last updated —'
-      return `Last updated ${parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
-    }
-    return source
-      .map((proj) => {
-        const lastModified = proj.last_modified ?? null
-        return {
-          id: proj.project_id,
-          name: proj.name,
-          previewImageUrl: proj.preview_image_url ?? proj.cover_thumb ?? null,
-          lastUpdatedLabel: formatLabel(proj.last_updated_label, lastModified),
-          isCurrentProject: Boolean(projectId && proj.project_id === projectId),
-          __sortValue: lastModified ? new Date(lastModified).getTime() : 0,
-        }
-      })
-      .sort((a, b) => {
-        if (a.isCurrentProject !== b.isCurrentProject) return a.isCurrentProject ? -1 : 1
-        return b.__sortValue - a.__sortValue
-      })
-      .map(({ __sortValue, ...project }) => project)
-  }, [assetProjects, currentAssetDetail?.projects, projectId])
-  const usedProjectsErrorMessage = useMemo(() => {
-    if (!assetProjectsError) return null
-    if (assetProjectsError instanceof Error) return assetProjectsError.message
-    if (typeof assetProjectsError === 'string') return assetProjectsError
-    return 'Unable to load project usage'
-  }, [assetProjectsError])
-  const metadataSyncError = (metadataSyncMutation as { error?: unknown }).error
-  const metadataSourceActionError = useMemo(() => {
-    if (!metadataSyncError) return null
-    if (metadataSyncError instanceof Error) return metadataSyncError.message
-    if (typeof metadataSyncError === 'string') return metadataSyncError
-    return 'Unable to replace metadata'
-  }, [metadataSyncError])
+  const otherProjects = useMemo(
+    () =>
+      (assetProjects ?? [])
+        .filter((project) => project.project_id !== projectId)
+        .map((project) => ({ id: project.project_id, name: project.name })),
+    [assetProjects, projectId]
+  )
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -2476,19 +2375,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onExpand={() => { }}
       hasSelection={Boolean(currentPhoto)}
       selectionCount={selectedPhotoIds.size}
-      usedProjects={usedProjects}
-      usedProjectsLoading={assetProjectsLoading}
-      usedProjectsError={usedProjectsErrorMessage}
-      metadataSourceId={metadataSourceId}
-      onChangeMetadataSource={handleMetadataSourceChange}
-      metadataSourceBusy={metadataSyncPending}
-      metadataSourceError={metadataSourceActionError}
-      keyMetadataSections={{
-        general: generalInspectorFields,
-        capture: captureInspectorFields,
-      }}
+      otherProjects={otherProjects}
+      onUseAdjustments={applyAdjustmentsOf}
+      facts={photoFacts}
       metadataSummary={metadataSummary}
-      metadataEntries={metadataEntries}
+      metadataRows={metadataRows}
       metadataWarnings={metadataWarnings}
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
@@ -2861,19 +2752,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onExpand={() => setRightPanelCollapsed(false)}
               hasSelection={Boolean(currentPhoto)}
               selectionCount={selectedPhotoIds.size}
-              usedProjects={usedProjects}
-              usedProjectsLoading={assetProjectsLoading}
-              usedProjectsError={usedProjectsErrorMessage}
-              metadataSourceId={metadataSourceId}
-              onChangeMetadataSource={handleMetadataSourceChange}
-              metadataSourceBusy={metadataSyncPending}
-              metadataSourceError={metadataSourceActionError}
-              keyMetadataSections={{
-                general: generalInspectorFields,
-                capture: captureInspectorFields,
-              }}
+              otherProjects={otherProjects}
+              onUseAdjustments={applyAdjustmentsOf}
+              facts={photoFacts}
               metadataSummary={metadataSummary}
-              metadataEntries={metadataEntries}
+              metadataRows={metadataRows}
               metadataWarnings={metadataWarnings}
               metadataLoading={metadataLoading}
               metadataError={metadataErrorMessage}
@@ -2973,266 +2856,11 @@ function inferTypeFromName(name: string): ImgType {
   return 'JPEG'
 }
 
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) return '—'
-  if (size === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  let value = size
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  return `${value.toFixed(value >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`
-}
-
-function formatDimensions(width?: number | null, height?: number | null): string {
-  if (!width || !height) return '—'
-  return `${width}×${height}`
-}
-
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
   if (value < min) return min
   if (value > max) return max
   return value
-}
-
-function formatMetadataValue(input: unknown): string {
-  if (input === null || input === undefined) return '—'
-  if (Array.isArray(input)) {
-    if (input.length === 0) return '[]'
-    return input.map((item) => formatMetadataValue(item)).join(', ')
-  }
-  if (typeof input === 'object') {
-    try {
-      return JSON.stringify(input)
-    } catch {
-      return '[object]'
-    }
-  }
-  if (typeof input === 'boolean') {
-    return input ? 'true' : 'false'
-  }
-  if (typeof input === 'number') {
-    const magnitude = Math.abs(input)
-    const decimals = magnitude >= 100 ? 0 : magnitude >= 10 ? 1 : 2
-    return trimNumber(input, decimals)
-  }
-  if (typeof input === 'string') {
-    const trimmed = input.trim()
-    const decimalMatch = trimmed.match(/^-?\d+\.(\d{4,})/)
-    if (decimalMatch) {
-      const fraction = decimalMatch[1]
-      return `${trimmed.split('.')[0]}.${fraction.slice(0, 4)}`
-    }
-    return trimmed
-  }
-  return String(input)
-}
-
-function formatDateTimeLabel(source?: string | Date | null): string {
-  if (!source) return '—'
-  const parsed = source instanceof Date ? source : new Date(source)
-  if (Number.isNaN(parsed.getTime())) {
-    return typeof source === 'string' ? source : '—'
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(parsed)
-}
-
-function formatImportDateLabel(source?: string | null): string {
-  return formatDateTimeLabel(source)
-}
-
-function formatCaptureDateLabel(
-  metadata: Record<string, unknown> | null | undefined,
-  fallback?: string | null
-): string {
-  const cand =
-    pickMetadataValue(metadata, [
-      'exif:datetimeoriginal',
-      'datetimeoriginal',
-      'quicktime:createdate',
-      'xmp:createdate',
-      'iptc:datecreated',
-      'photoshop:datecreated',
-      'composite:datetimecreated',
-    ]) ?? fallback
-  return formatDateTimeLabel(typeof cand === 'string' ? cand : fallback)
-}
-
-function formatStorageOriginLabel(storageUri?: string | null): string {
-  if (!storageUri) return 'Unknown'
-  const lower = storageUri.toLowerCase()
-  if (lower.startsWith('imagehub')) return 'Library'
-  if (lower.startsWith('file://')) return 'Local import'
-  if (lower.startsWith('s3://')) return 'S3 bucket'
-  if (lower.startsWith('gs://')) return 'Cloud storage'
-  const scheme = storageUri.split('://')[0]?.trim()
-  if (scheme) {
-    return scheme.replace(/[_-]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
-  }
-  return storageUri
-}
-
-function formatCameraModel(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, [
-    'camera_model_name',
-    'model',
-    'exif.image.model',
-    'exif:model',
-  ])
-  return formatMetadataText(raw)
-}
-
-function formatLensModel(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['lens_model', 'lens', 'lens_id', 'lens_type'])
-  return formatMetadataText(raw)
-}
-
-function formatApertureValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['fnumber', 'aperturevalue', 'aperture'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `f/${trimNumber(numeric, numeric >= 10 ? 0 : 1)}`
-  }
-  if (typeof raw === 'string') {
-    const cleaned = raw.toLowerCase().startsWith('f/') ? raw : `f/${raw}`
-    return cleaned
-  }
-  return '—'
-}
-
-function formatShutterValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['shutterspeedvalue', 'shutter_speed', 'exposuretime'])
-  if (typeof raw === 'string' && raw.includes('/')) {
-    return `${raw.trim()} s`
-  }
-  const numeric = parseNumericFromUnknown(raw)
-  if (!numeric || numeric <= 0) return '—'
-  if (numeric >= 1) {
-    return `${trimNumber(numeric)} s`
-  }
-  return `${formatFractionFromDecimal(numeric)} s`
-}
-
-function formatIsoValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['iso', 'isospeedratings'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `ISO ${Math.round(numeric)}`
-  }
-  if (typeof raw === 'string' && raw.trim()) {
-    return `ISO ${raw.trim()}`
-  }
-  return '—'
-}
-
-function formatFocalLengthValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['focallengthin35mmfilm', 'focallength'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `${Math.round(numeric)} mm`
-  }
-  if (typeof raw === 'string' && raw.trim()) {
-    return raw.trim().endsWith('mm') ? raw.trim() : `${raw.trim()} mm`
-  }
-  return '—'
-}
-
-function formatMetadataText(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  if (typeof value === 'number') return trimNumber(value)
-  return formatMetadataValue(value)
-}
-
-function pickMetadataValue(
-  metadata: Record<string, unknown> | null | undefined,
-  candidates: string[]
-): unknown {
-  if (!metadata) return null
-  const entries = Object.entries(metadata)
-  if (!entries.length) return null
-  const normalized = candidates.map((candidate) => candidate.toLowerCase())
-  for (const target of normalized) {
-    const hit = entries.find(([key]) => key.toLowerCase() === target)
-    if (hit) return hit[1]
-  }
-  for (const target of normalized) {
-    const hit = entries.find(([key]) => key.toLowerCase().includes(target))
-    if (hit) return hit[1]
-  }
-  return null
-}
-
-function parseNumericFromUnknown(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (!trimmed) return null
-    const fraction = trimmed.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/)
-    if (fraction) {
-      const numerator = Number(fraction[1])
-      const denominator = Number(fraction[2])
-      if (Number.isFinite(numerator) && Number.isFinite(denominator) && denominator !== 0) {
-        return numerator / denominator
-      }
-    }
-    const parsed = Number(trimmed)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return null
-}
-
-function trimNumber(value: number, decimals: number = 2): string {
-  const options = Math.max(0, Math.min(decimals, 4))
-  const fixed = value.toFixed(options)
-  return fixed.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
-}
-
-function formatFractionFromDecimal(value: number): string {
-  if (value <= 0) return String(value)
-  const denominator = Math.max(1, Math.round(1 / value))
-  return `1/${denominator}`
-}
-
-const METADATA_LABEL_OVERRIDES: Record<string, string> = {
-  'exif:lensid': 'Lens ID',
-  'composite:aperture': 'Aperture',
-  'composite:shutterspeed': 'Shutter Speed',
-  'makernotes:focusmode': 'Focus Mode',
-  'raf:version': 'Firmware Version',
-  'exif:fnumber': 'Aperture',
-  'exif:iso': 'ISO',
-  'iptc:keywords': 'Keywords',
-  'xmp:createdate': 'XMP Create Date',
-  'photoshop:datecreated': 'Photoshop Date Created',
-}
-
-function normalizeMetadataKey(key: string): string {
-  return key ? key.trim().toLowerCase() : ''
-}
-
-function formatMetadataKeyLabel(key: string): string {
-  const normalized = normalizeMetadataKey(key)
-  if (METADATA_LABEL_OVERRIDES[normalized]) {
-    return METADATA_LABEL_OVERRIDES[normalized]
-  }
-  const stripped = key.includes(':') ? key.split(':').slice(-1)[0] : key
-  const spaced = stripped
-    .replace(/_/g, ' ')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (!spaced) return key
-  return spaced.replace(/\b([a-z])/g, (char) => char.toUpperCase())
 }
 
 type LocalFileDescriptor = {

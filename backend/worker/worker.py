@@ -3,31 +3,33 @@ from __future__ import annotations
 from functools import wraps
 import asyncio
 import logging
+import os
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
 from typing import Any, Iterable, List, Optional, Tuple
 from uuid import UUID
 
+import arciva_imaging
 from arq.connections import RedisSettings
 from sqlalchemy import select
 
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
-from backend.app.imaging import (
-    make_thumb,
-    read_exif,
-    sha256_file,
-    compute_pixel_hash,
-)
+from backend.app.imaging import read_exif, sha256_file
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset
+from backend.app.services.derivatives import (
+    DERIVATIVE_SIZES,
+    LARGE_PREVIEW_VARIANT,
+    RAW_PREVIEW_VARIANT,
+    create_missing_preview,
+    store_derivative,
+)
 from backend.app.utils.assets import detect_asset_format
-from PIL import Image, ImageOps
 
 # OpenTelemetry Imports
 from opentelemetry import trace
@@ -62,10 +64,7 @@ setup_logging(SETTINGS.logs_dir)
 logger = logging.getLogger("arciva.worker.ingest")
 logger.info("worker process started")
 
-DERIVATIVE_PRESETS: list[Tuple[str, int]] = [
-    ("thumb_256", 256),
-    ("thumb_1024", 1024),
-]
+PREVIEW_BACKFILL_BATCH = 25
 
 RAW_READER = RawReaderService()
 
@@ -85,10 +84,13 @@ async def _read_exif_async(
     return await asyncio.to_thread(read_exif, path)
 
 
-async def _make_derivative_async(
-    path: Optional[Path], size: int, *, image_bytes: bytes | None = None
-):
-    return await asyncio.to_thread(make_thumb, path, size, image_bytes=image_bytes)
+async def _process_photo_async(source: Path | bytes):
+    """Return (width, height, fingerprint, derivatives) from a single decode."""
+    return await asyncio.to_thread(
+        arciva_imaging.process_photo,
+        source if isinstance(source, bytes) else str(source),
+        list(DERIVATIVE_SIZES.values()),
+    )
 
 
 def _warnings_to_text(warnings: Iterable[str]) -> str | None:
@@ -282,27 +284,36 @@ async def ingest_asset(ctx, asset_id: str):
                             raw_result.preview_height,
                         )
 
-            try:
-                (
-                    exif_taken_at,
-                    dims,
-                    exif_metadata,
-                    exif_warnings,
-                ) = await _read_exif_async(source_path)
-                if exif_taken_at:
-                    taken_at = exif_taken_at
-                dw, dh = dims
-                if dw is not None:
-                    width = dw
-                if dh is not None:
-                    height = dh
+            async def _pixels():
+                try:
+                    return await _process_photo_async(raw_preview_bytes or source_path)
+                except ValueError as exc:
+                    logger.warning(
+                        "ingest_asset: cannot decode asset=%s error=%s", asset_id, exc
+                    )
+                    return None
+
+            # exiftool and the pixel work do not depend on each other.
+            processed, exif_result = await asyncio.gather(
+                _pixels(), _read_exif_async(source_path), return_exceptions=True
+            )
+            if isinstance(processed, BaseException):
+                raise processed
+            if isinstance(exif_result, BaseException):
+                logger.error(
+                    "ingest_asset: read_exif failed asset=%s",
+                    asset_id,
+                    exc_info=exif_result,
+                )
+                warnings.append("EXIF_ERROR")
+            else:
+                exif_taken_at, dims, exif_metadata, exif_warnings = exif_result
+                taken_at = exif_taken_at or taken_at
+                width = dims[0] if dims[0] is not None else width
+                height = dims[1] if dims[1] is not None else height
                 if exif_metadata:
                     metadata_payload = exif_metadata
-                if exif_warnings:
-                    warnings.extend(exif_warnings)
-            except Exception:  # pragma: no cover - best effort
-                logger.exception("ingest_asset: read_exif failed asset=%s", asset_id)
-                warnings.append("EXIF_ERROR")
+                warnings.extend(exif_warnings)
 
             if taken_at is None:
                 warnings.append("EXIF_UNAVAILABLE")
@@ -313,63 +324,35 @@ async def ingest_asset(ctx, asset_id: str):
                 )
                 metadata_payload = _merge_metadata(base_metadata, raw_metadata)
 
-            if (width is None or height is None) and raw_preview_bytes:
-                try:
-
-                    def _preview_size() -> tuple[int, int]:
-                        with Image.open(BytesIO(raw_preview_bytes)) as im:
-                            im = ImageOps.exif_transpose(im)
-                            return im.size
-
-                    width, height = await asyncio.to_thread(_preview_size)
-                except Exception:  # pragma: no cover - best effort
-                    logger.exception(
-                        "ingest_asset: raw preview size failed asset=%s",
-                        asset_id,
-                    )
-
-            if (width is None or height is None) and source_path.exists():
-                try:
-
-                    def _size() -> tuple[int, int]:
-                        with Image.open(source_path) as im:
-                            im = ImageOps.exif_transpose(im)
-                            return im.size
-
-                    width, height = await asyncio.to_thread(_size)
-                except Exception:  # pragma: no cover - best effort
-                    logger.exception(
-                        "ingest_asset: fallback image size failed asset=%s",
-                        asset_id,
-                    )
-
             pixel_hash: str | None = None
             pixel_format = asset_format or "UNKNOWN"
-            try:
-                if raw_preview_bytes:
-                    pixel_hash = await asyncio.to_thread(
-                        compute_pixel_hash,
-                        None,
-                        image_bytes=raw_preview_bytes,
-                    )
-                elif source_path.exists():
-                    pixel_hash = await asyncio.to_thread(
-                        compute_pixel_hash, source_path
-                    )
-            except Exception:  # pragma: no cover - best effort
-                logger.exception("ingest_asset: pixel hash failed asset=%s", asset_id)
+            derivatives: list[tuple[bytes, int, int]] = []
+            if processed:
+                pixel_width, pixel_height, pixel_hash, derivatives = processed
+                if width is None or height is None:
+                    width, height = pixel_width, pixel_height
+            else:
+                warnings.append("DERIVATIVES_FAILED")
 
             if pixel_hash:
                 collision = (
-                    await db.execute(
-                        select(models.Asset).where(
-                            models.Asset.pixel_format == pixel_format,
-                            models.Asset.pixel_hash == pixel_hash,
-                            models.Asset.id != asset.id,
+                    (
+                        await db.execute(
+                            select(models.Asset)
+                            .where(
+                                models.Asset.user_id == asset.user_id,
+                                models.Asset.pixel_format == pixel_format,
+                                models.Asset.pixel_hash == pixel_hash,
+                                models.Asset.id != asset.id,
+                            )
+                            .limit(1)
                         )
                     )
-                ).scalar_one_or_none()
-                if collision:
+                    .scalars()
+                    .first()
+                )
+                # Reprocessing an imported photo never merges it into another one.
+                if collision and temp_exists:
                     logger.info(
                         "ingest_asset: pixel duplicate asset=%s existing=%s",
                         asset_id,
@@ -380,155 +363,32 @@ async def ingest_asset(ctx, asset_id: str):
                         duplicate_asset=asset,
                         existing_asset=collision,
                         storage=storage,
-                        temp_path=temp_path if temp_exists else None,
-                        cleanup_temp=temp_exists,
+                        temp_path=temp_path,
                         timestamp=now,
                     )
                     return {"duplicate_of": str(collision.id), "pixel": True}
 
-            derivative_failures: List[str] = []
-            for variant, size in DERIVATIVE_PRESETS:
-                try:
-                    blob, dims = await _make_derivative_async(
-                        None if raw_preview_bytes is not None else source_path,
-                        size,
-                        image_bytes=raw_preview_bytes,
-                    )
-                except Exception as exc:  # pragma: no cover
-                    if raw_preview_bytes is not None:
-                        logger.warning(
-                            "ingest_asset: derivative %s preview path failed "
-                            "asset=%s error=%s, falling back to source",
-                            variant,
-                            asset_id,
-                            exc,
-                        )
-                        try:
-                            blob, dims = await _make_derivative_async(source_path, size)
-                        except Exception:
-                            logger.exception(
-                                "ingest_asset: derivative %s failed after "
-                                "fallback asset=%s",
-                                variant,
-                                asset_id,
-                            )
-                            derivative_failures.append(
-                                f"DERIVATIVE_{variant.upper()}_FAILED"
-                            )
-                            continue
-                    else:
-                        logger.exception(
-                            "ingest_asset: derivative %s failed asset=%s",
-                            variant,
-                            asset_id,
-                        )
-                        derivative_failures.append(
-                            f"DERIVATIVE_{variant.upper()}_FAILED"
-                        )
-                        continue
-
-                tpath = storage.derivative_path(sha, variant, "jpg")
-                tpath.write_bytes(blob)
-
-                derivative = (
-                    await db.execute(
-                        select(models.Derivative).where(
-                            models.Derivative.asset_id == asset.id,
-                            models.Derivative.variant == variant,
-                        )
-                    )
-                ).scalar_one_or_none()
-                if derivative:
-                    derivative.width, derivative.height = dims
-                    derivative.format = "jpg"
-                    derivative.storage_key = storage.storage_key_for(tpath)
-                else:
-                    db.add(
-                        models.Derivative(
-                            asset_id=asset.id,
-                            variant=variant,
-                            format="jpg",
-                            width=dims[0],
-                            height=dims[1],
-                            storage_key=storage.storage_key_for(tpath),
-                        )
-                    )
-
-            warnings.extend(derivative_failures)
-
-            if raw_preview_bytes:
-                preview_variant = "preview_raw"
-                preview_path = storage.derivative_path(sha, preview_variant, "jpg")
-                preview_path.write_bytes(raw_preview_bytes)
-
-                preview_dims: tuple[int, int] | None = None
-                if (
-                    raw_result
-                    and raw_result.preview_width
-                    and raw_result.preview_height
-                ):
-                    preview_dims = (
-                        int(raw_result.preview_width),
-                        int(raw_result.preview_height),
-                    )
-                else:
-                    try:
-
-                        def _preview_size() -> tuple[int, int]:
-                            with Image.open(BytesIO(raw_preview_bytes)) as im:
-                                im = ImageOps.exif_transpose(im)
-                                return im.size
-
-                        preview_dims = await asyncio.to_thread(_preview_size)
-                    except Exception:  # pragma: no cover - best effort
-                        logger.exception(
-                            "ingest_asset: preview dims fallback failed " "asset=%s",
-                            asset_id,
-                        )
-
-                if preview_dims is None:
-                    fallback_w = int(
-                        width or (raw_result.preview_width if raw_result else 0) or 0
-                    )
-                    fallback_h = int(
-                        height or (raw_result.preview_height if raw_result else 0) or 0
-                    )
-                    preview_dims = (fallback_w, fallback_h)
-
-                preview_derivative = (
-                    await db.execute(
-                        select(models.Derivative).where(
-                            models.Derivative.asset_id == asset.id,
-                            models.Derivative.variant == preview_variant,
-                        )
-                    )
-                ).scalar_one_or_none()
-                px, py = preview_dims
-                if px <= 0 or py <= 0:
-                    px = int(
-                        width or (raw_result.preview_width if raw_result else 0) or 1
-                    )
-                    py = int(
-                        height or (raw_result.preview_height if raw_result else 0) or 1
-                    )
-                if preview_derivative:
-                    preview_derivative.width = px
-                    preview_derivative.height = py
-                    preview_derivative.format = "jpg"
-                    preview_derivative.storage_key = storage.storage_key_for(
-                        preview_path
-                    )
-                else:
-                    db.add(
-                        models.Derivative(
-                            asset_id=asset.id,
-                            variant=preview_variant,
-                            format="jpg",
-                            width=px,
-                            height=py,
-                            storage_key=storage.storage_key_for(preview_path),
-                        )
-                    )
+            for variant, (data, dw, dh) in zip(DERIVATIVE_SIZES, derivatives):
+                await store_derivative(
+                    db,
+                    asset,
+                    storage,
+                    sha256=sha,
+                    variant=variant,
+                    data=data,
+                    size=(dw, dh),
+                )
+            if raw_preview_bytes and processed:
+                # Kept in full size as the source for later previews.
+                await store_derivative(
+                    db,
+                    asset,
+                    storage,
+                    sha256=sha,
+                    variant=RAW_PREVIEW_VARIANT,
+                    data=raw_preview_bytes,
+                    size=(processed[0], processed[1]),
+                )
 
             final_path: Path
             if temp_exists:
@@ -572,7 +432,47 @@ async def ingest_asset(ctx, asset_id: str):
             return {"error": str(exc)}
 
 
+async def create_missing_previews(ctx, after: str | None = None):
+    """Create large previews for older photos, one small batch per job."""
+    storage = PosixStorage.from_env()
+    async with SessionLocal() as db:
+        has_preview = (
+            select(models.Derivative.asset_id)
+            .where(
+                models.Derivative.asset_id == models.Asset.id,
+                models.Derivative.variant == LARGE_PREVIEW_VARIANT,
+            )
+            .exists()
+        )
+        query = (
+            select(models.Asset)
+            .where(models.Asset.status == models.AssetStatus.READY, ~has_preview)
+            .order_by(models.Asset.id)
+            .limit(PREVIEW_BACKFILL_BATCH)
+        )
+        if after:
+            query = query.where(models.Asset.id > UUID(after))
+        assets = (await db.execute(query)).scalars().all()
+        created = 0
+        for asset in assets:
+            try:
+                created += await create_missing_preview(db, asset, storage)
+                await db.commit()
+            except (OSError, ValueError) as exc:
+                await db.rollback()
+                logger.warning(
+                    "create_missing_previews: asset=%s failed: %s", asset.id, exc
+                )
+    if assets:
+        logger.info("create_missing_previews: created=%s", created)
+    if len(assets) == PREVIEW_BACKFILL_BATCH:
+        await ctx["redis"].enqueue_job("create_missing_previews", str(assets[-1].id))
+
+
 async def startup(ctx):
+    await ctx["redis"].enqueue_job("create_missing_previews")
+    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
     tracer_provider = TracerProvider(resource=resource)
     otlp_exporter = OTLPSpanExporter()
@@ -586,7 +486,6 @@ async def startup(ctx):
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
-    functions = [ingest_asset]
+    functions = [ingest_asset, create_missing_previews]
     max_jobs = SETTINGS.worker_concurrency
     on_startup = startup
-    max_jobs = SETTINGS.worker_concurrency

@@ -1,13 +1,7 @@
 import { withBase } from './base'
 
 export type AssetStatus =
-  | 'UPLOADING'
-  | 'QUEUED'
-  | 'PROCESSING'
-  | 'READY'
-  | 'DUPLICATE'
-  | 'MISSING_SOURCE'
-  | 'ERROR'
+  'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
 
 export type ColorLabelValue = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
 
@@ -16,6 +10,8 @@ export type AssetListItem = {
   link_id: string
   status: AssetStatus
   thumb_url?: string | null
+  /** About 1024 px, for large tiles and high-density screens. */
+  grid_url?: string | null
   preview_url?: string | null
   original_filename?: string | null
   size_bytes?: number | null
@@ -119,6 +115,10 @@ export type AssetInteractionUpdateResponse = {
 
 export function assetThumbUrl(item: AssetListItem): string | null {
   return withBase(item.thumb_url ?? null)
+}
+
+export function assetGridUrl(item: AssetListItem): string | null {
+  return withBase(item.grid_url ?? null)
 }
 
 export function assetPreviewUrl(item: AssetListItem): string | null {
@@ -333,15 +333,12 @@ export async function saveQuickFixAdjustments(
   assetId: string,
   payload: QuickFixAdjustmentsPayload
 ): Promise<AssetDetail> {
-  const res = await fetch(
-    withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(payload ?? {}),
-    }
-  )
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload ?? {}),
+  })
   if (!res.ok) {
     throw new Error(await res.text())
   }
@@ -365,15 +362,12 @@ export async function applyQuickFixBatch(
     auto_white_balance: payload.autoWhiteBalance,
     auto_crop: payload.autoCrop,
   }
-  const res = await fetch(
-    withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body),
-    }
-  )
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body),
+  })
   if (!res.ok) {
     throw new Error(await res.text())
   }

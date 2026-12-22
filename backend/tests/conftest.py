@@ -66,7 +66,6 @@ def test_settings(temp_fs_root):
         fs_originals_dir = str(temp_fs_root / "originals")
         fs_derivatives_dir = str(temp_fs_root / "derivatives")
         fs_exports_dir = str(temp_fs_root / "exports")
-        thumb_sizes = [256]
         max_upload_mb = 5
         worker_concurrency = 1
         logs_dir = str(temp_fs_root / "logs")

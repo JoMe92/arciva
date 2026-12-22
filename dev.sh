@@ -321,6 +321,7 @@ start_backend() {
       python3 -m venv "${VENV_DIR}"
       "${VENV_DIR}/bin/pip" install --upgrade pip >/dev/null
       if [[ -f requirements.txt ]]; then "${VENV_DIR}/bin/pip" install -r requirements.txt; fi
+      "${VENV_DIR}/bin/pip" install "${ROOT_DIR}/native"
       "${VENV_DIR}/bin/pip" install 'uvicorn[standard]' fastapi 'sqlalchemy[asyncio]' asyncpg pydantic pydantic-settings pillow >/dev/null || true
     fi
     info "Starting FastAPI dev server (venv)"

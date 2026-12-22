@@ -73,7 +73,8 @@
 
 ## 8. Cross-cutting Concepts
 - Identifiers: `project_id`, `asset_id` (UUIDv4), `sha256` for dedupe.
-- Derivatives: normalized to sRGB JPEG/WebP; sizes 128/256/512 (configurable).
+- Derivatives: JPEG with the ICC profile of the original; 256, 1024 and 2048 px on the long edge.
+- Decoding, resizing and edits run in the Rust module `native/`. It uses the same renderer crate as the browser preview, so exports match what the user sees.
 - Observability: structured logs; metrics for ingest duration, queue depth, errors.
 - Security: presigned uploads (if S3/MinIO), size/mime limits, least-privilege storage keys.
 - Data protection: client/notes may be PII → export/delete capabilities later.

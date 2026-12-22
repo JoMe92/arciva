@@ -11,19 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
+from ..services.derivatives import thumb_url
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
-
-
-def _thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "thumb_256", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/thumbs/256"
-    return None
 
 
 async def _load_preview_map(
@@ -68,7 +60,7 @@ async def _load_preview_map(
             (
                 order,
                 asset.id,
-                _thumb_url(asset, storage),
+                thumb_url(asset, storage),
                 asset.width,
                 asset.height,
             )
@@ -138,7 +130,7 @@ async def _load_preview_map(
                 (
                     next_order,
                     asset.id,
-                    _thumb_url(asset, storage),
+                    thumb_url(asset, storage),
                     asset.width,
                     asset.height,
                 )

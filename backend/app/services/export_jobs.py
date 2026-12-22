@@ -8,16 +8,20 @@ import shutil
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
+import arciva_imaging
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
+from .raw_reader import RawReaderService
 
 logger = logging.getLogger("arciva.exports")
 
@@ -53,41 +57,62 @@ def _generate_file_name(base: str, ext: str, used: set[str]) -> str:
     return candidate
 
 
+def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
+    """Saved Quick Fix edits in the form the renderer expects."""
+    quick_fix = (edits or {}).get("quick_fix")
+    if not quick_fix:
+        return None
+    adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
+    return adjustments.model_dump_json(exclude_none=True)
+
+
 def _render_image(
     source_path: Path,
     dest_path: Path,
     settings: schemas.ExportJobSettings,
+    edits: dict[str, Any] | None = None,
 ) -> None:
     dest_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with Image.open(source_path) as im:
-            im = ImageOps.exif_transpose(im)
-            if settings.output_format == schemas.ExportOutputFormat.JPEG:
-                im = im.convert("RGB")
-            if (
-                settings.size_mode == schemas.ExportSizeMode.RESIZE
-                and settings.long_edge
-            ):
-                long_edge = settings.long_edge
-                resampling = getattr(Image, "Resampling", Image)
-                im.thumbnail((long_edge, long_edge), resampling.LANCZOS)
-            save_kwargs: dict[str, object] = {}
-            target_format = settings.output_format.value
-            if settings.output_format == schemas.ExportOutputFormat.JPEG:
-                save_kwargs["quality"] = settings.jpeg_quality or 90
-                save_kwargs["optimize"] = True
-                save_kwargs["subsampling"] = 0
-            elif settings.output_format == schemas.ExportOutputFormat.TIFF:
-                save_kwargs["compression"] = "tiff_deflate"
-            im.save(dest_path, format=target_format, **save_kwargs)
-    except Exception as exc:  # pragma: no cover - fallback to raw copy
-        logger.warning(
-            "Falling back to byte copy for %s -> %s (%s)",
-            source_path,
-            dest_path,
-            exc,
+    source: str | bytes = str(source_path)
+    if RawReaderService().supports(source_path):
+        source = RawPyAdapter().develop(source_path)
+    rgb, width, height, icc_profile = arciva_imaging.render_photo(
+        source,
+        _adjustments_json(edits),
+        (
+            settings.long_edge
+            if settings.size_mode == schemas.ExportSizeMode.RESIZE
+            else None
+        ),
+    )
+    save_kwargs: dict[str, object] = {}
+    if settings.output_format == schemas.ExportOutputFormat.JPEG:
+        save_kwargs["quality"] = settings.jpeg_quality or 90
+        save_kwargs["optimize"] = True
+        save_kwargs["subsampling"] = 0
+    elif settings.output_format == schemas.ExportOutputFormat.TIFF:
+        save_kwargs["compression"] = "tiff_deflate"
+    if icc_profile:
+        save_kwargs["icc_profile"] = icc_profile
+    image = Image.frombuffer("RGB", (width, height), rgb, "raw", "RGB", 0, 1)
+    image.save(dest_path, format=settings.output_format.value, **save_kwargs)
+
+
+async def _load_edits(
+    db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
+) -> dict[UUID, dict[str, Any]]:
+    rows = await db.execute(
+        select(models.ProjectAsset.asset_id, models.MetadataState.edits)
+        .join(
+            models.MetadataState,
+            models.MetadataState.link_id == models.ProjectAsset.id,
         )
-        shutil.copy2(source_path, dest_path)
+        .where(
+            models.ProjectAsset.project_id == job.project_id,
+            models.ProjectAsset.asset_id.in_(asset_ids),
+        )
+    )
+    return {asset_id: edits for asset_id, edits in rows if edits}
 
 
 def _build_contact_sheet(
@@ -211,6 +236,8 @@ async def process_export_job(job_id: UUID) -> None:
                 raise RuntimeError("Project not found for export job")
             settings = schemas.ExportJobSettings(**job.settings)
             asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
+            edits = await _load_edits(db, job, set(asset_map))
+            photo_ids = [UUID(value) for value in job.photo_ids]
         except Exception as exc:
             job.status = models.ExportJobStatus.FAILED
             job.error_message = str(exc)
@@ -235,7 +262,9 @@ async def process_export_job(job_id: UUID) -> None:
         total = len(resolved_ids)
 
         try:
-            for index, asset_id in enumerate(resolved_ids, start=1):
+            for index, (photo_id, asset_id) in enumerate(
+                zip(photo_ids, resolved_ids), start=1
+            ):
                 asset = asset_map.get(asset_id)
                 if not asset or not asset.storage_uri:
                     raise RuntimeError(f"Asset {asset_id} missing storage path")
@@ -258,7 +287,19 @@ async def process_export_job(job_id: UUID) -> None:
                     used_names,
                 )
                 dest_path = files_dir / dest_name
-                await asyncio.to_thread(_render_image, source_path, dest_path, settings)
+                try:
+                    await asyncio.to_thread(
+                        _render_image,
+                        source_path,
+                        dest_path,
+                        settings,
+                        # A RAW photo may be exported through its paired JPEG.
+                        edits.get(photo_id) or edits.get(asset_id),
+                    )
+                except (OSError, ValueError, RuntimeError) as exc:
+                    raise RuntimeError(
+                        f"Could not render {asset.original_filename}: {exc}"
+                    ) from exc
                 exported_paths.append(dest_path)
 
                 job.exported_files = index

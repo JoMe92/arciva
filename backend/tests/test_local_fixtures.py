@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import arciva_imaging
 import pytest
 
-from backend.app.imaging import compute_pixel_hash, make_thumb, read_exif, sha256_file
+from backend.app.imaging import read_exif, sha256_file
 
 LOCAL_FIXTURES_DIR = Path(__file__).parent / "fixtures" / "local"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
@@ -42,18 +43,16 @@ def test_local_fixtures_read_exif_and_dimensions() -> None:
         assert "EXIF_PIL_LOAD_FAILED" not in warnings, f"Failed to load {path.name}"
 
 
-def test_local_fixtures_generate_thumbnails() -> None:
+def test_local_fixtures_are_processed() -> None:
+    fingerprints = set()
     for path in LOCAL_IMAGES:
-        thumb_bytes, (tw, th) = make_thumb(path, 256)
-        assert thumb_bytes.startswith(b"\xff\xd8"), f"Not a JPEG for {path.name}"
-        assert max(tw, th) <= 256, f"Thumbnail too large for {path.name}"
-
-
-def test_local_fixtures_hashes_are_deterministic() -> None:
-    for path in LOCAL_IMAGES:
-        digest = sha256_file(path)
-        assert len(digest) == 64
-        phash1 = compute_pixel_hash(path)
-        phash2 = compute_pixel_hash(path)
-        assert phash1 == phash2
-        assert len(phash1) == 16
+        width, height, fingerprint, derivatives = arciva_imaging.process_photo(
+            str(path), [256, 2048]
+        )
+        assert (width, height) == read_exif(path)[1]
+        for (data, w, h), size in zip(derivatives, (256, 2048)):
+            assert data.startswith(b"\xff\xd8"), f"Not a JPEG for {path.name}"
+            assert max(w, h) <= size, f"Derivative too large for {path.name}"
+        fingerprints.add(fingerprint)
+    # Similar shots of one motif stay separate photos.
+    assert len(fingerprints) == len({sha256_file(path) for path in LOCAL_IMAGES})

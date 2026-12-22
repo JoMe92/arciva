@@ -7,13 +7,21 @@ import shlex
 import shutil
 import subprocess
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Tuple
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 from .deps import get_settings
+
+
+def upright_size(image: Image.Image) -> tuple[int, int]:
+    """Size after applying the EXIF orientation."""
+    width, height = image.size
+    # Orientations 5 to 8 turn the photo by 90 degrees.
+    if image.getexif().get(274, 1) in {5, 6, 7, 8}:
+        return height, width
+    return width, height
 
 
 def sha256_file(path: Path) -> str:
@@ -112,7 +120,7 @@ def read_exif(
 
     Returns (taken_at, (width, height), metadata_json, warnings).
     Metadata is populated from exiftool when available. Width/height
-    are orientation-aware courtesy of Pillow.
+    are orientation-aware. Only the file header is read, no pixels.
     """
     width: Optional[int] = None
     height: Optional[int] = None
@@ -122,9 +130,7 @@ def read_exif(
 
     try:
         with Image.open(path) as im:
-            # orientation-aware size
-            im = ImageOps.exif_transpose(im)
-            width, height = im.size
+            width, height = upright_size(im)
             if taken_at is None:
                 try:
                     exif = im.getexif()
@@ -180,99 +186,3 @@ def read_exif(
         warnings.append("EXIFTOOL_JSON_ERROR")
 
     return taken_at, (width, height), metadata, warnings
-
-
-def make_thumb(
-    path: Optional[Path], size: int, *, image_bytes: Optional[bytes] = None
-) -> tuple[bytes, tuple[int, int]]:
-    """
-    Generate a JPEG thumbnail from a file path or in-memory image bytes.
-
-    Parameters
-    ----------
-    path : Optional[Path]
-        Path to the source image.  When ``image_bytes`` is provided this can be
-        ``None``.
-    size : int
-        Maximum dimension (either width or height) for the thumbnail.
-    image_bytes : Optional[bytes], optional
-        Encoded image payload used when a path is unavailable.
-
-    Returns
-    -------
-    tuple[bytes, tuple[int, int]]
-        JPEG bytes and the resulting image size after resizing.
-
-    Raises
-    ------
-    ValueError
-        Raised when neither ``path`` nor ``image_bytes`` is provided.
-    """
-
-    if image_bytes is None and path is None:
-        raise ValueError("Either 'path' or 'image_bytes' must be provided")
-
-    buffer: Optional[BytesIO] = (
-        BytesIO(image_bytes) if image_bytes is not None else None
-    )
-    source = buffer if buffer is not None else path
-
-    try:
-        with Image.open(source) as im:
-            im = ImageOps.exif_transpose(im).convert(
-                "RGB"
-            )  # normalize orientation & color
-            im.thumbnail((size, size))
-
-            with BytesIO() as buf:
-                im.save(buf, format="JPEG", quality=85, optimize=True)
-                data = buf.getvalue()
-            return data, im.size
-    finally:
-        if buffer is not None:
-            buffer.close()
-
-
-def compute_pixel_hash(
-    path: Optional[Path],
-    *,
-    image_bytes: Optional[bytes] = None,
-    hash_size: int = 8,
-) -> str:
-    """
-    Compute a deterministic perceptual hash for the provided image input.
-
-    The source image is orientation-normalised, converted to RGB, scaled to
-    256px square, then sampled down to ``hash_size`` square for an average-hash
-    calculation. The resulting signature is returned as a hex string.
-    """
-
-    if path is None and image_bytes is None:
-        raise ValueError("Either 'path' or 'image_bytes' must be provided")
-
-    buffer: Optional[BytesIO] = (
-        BytesIO(image_bytes) if image_bytes is not None else None
-    )
-    source = buffer if buffer is not None else path
-    resampling = getattr(Image, "Resampling", Image)
-
-    pixels: list[int] = []
-    try:
-        with Image.open(source) as im:
-            im = ImageOps.exif_transpose(im).convert("RGB")
-            im = ImageOps.fit(im, (256, 256), resampling.LANCZOS)
-            gray = im.convert("L").resize((hash_size, hash_size), resampling.LANCZOS)
-            get_pixels = getattr(gray, "get_flattened_data", gray.getdata)
-            pixels = list(get_pixels())
-    finally:
-        if buffer is not None:
-            buffer.close()
-
-    if not pixels:
-        return "0" * max(1, (hash_size * hash_size) // 4)
-    avg = sum(pixels) / len(pixels)
-    bits = 0
-    for value in pixels:
-        bits = (bits << 1) | (1 if value >= avg else 0)
-    total_bits = hash_size * hash_size
-    return f"{bits:0{max(1, total_bits // 4)}x}"

@@ -55,7 +55,7 @@ export function GridView({
             >
               {p.thumbSrc ? (
                 <img
-                  src={p.thumbSrc}
+                  {...gridImage(p, '(min-width: 640px) 160px, 33vw')}
                   alt=""
                   loading="lazy"
                   decoding="async"
@@ -112,7 +112,7 @@ export function GridView({
             >
               {p.thumbSrc ? (
                 <img
-                  src={p.thumbSrc}
+                  {...gridImage(p, `${Math.round(size * 1.25)}px`)}
                   alt={p.name}
                   loading="lazy"
                   decoding="async"
@@ -133,6 +133,15 @@ export function GridView({
       ))}
     </div>
   )
+}
+
+/** Lets the browser choose the sharper file only where the tile needs it. */
+function gridImage(photo: Photo, sizes: string) {
+  return {
+    src: photo.thumbSrc ?? undefined,
+    srcSet: photo.gridSrc ? `${photo.thumbSrc} 256w, ${photo.gridSrc} 1024w` : undefined,
+    sizes,
+  }
 }
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
@@ -638,7 +647,9 @@ export function DetailView({
               setLoadedRatio({ id: cur.id, ratio: naturalWidth / naturalHeight })
             }
           }}
-          className="pointer-events-none h-full w-full select-none object-contain"
+          // The small thumbnail is already cached and holds the place meanwhile.
+          style={{ backgroundImage: cur.thumbSrc ? `url("${cur.thumbSrc}")` : undefined }}
+          className="pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat object-contain"
         />
       )
     }
@@ -653,6 +664,16 @@ export function DetailView({
       </div>
     )
   }, [cur, rendered])
+
+  // Neighbours are loaded ahead, so moving to the next photo is instant.
+  const nextSrc = items[index + 1]?.previewSrc
+  const previousSrc = items[index - 1]?.previewSrc
+  useEffect(() => {
+    if (!cur) return
+    for (const src of [nextSrc, previousSrc]) {
+      if (src) new Image().src = src
+    }
+  }, [cur, nextSrc, previousSrc])
 
   useEffect(() => {
     if (!rendered) return

@@ -54,18 +54,26 @@ cmd = "pnpm --dir frontend run build"
 depends-on = ["frontend-install"]
 cmd = "pnpm --dir frontend run lint"
 
+[tasks.build-native]
+cmd = "pip install ./native"
+inputs = ["native/src", "native/Cargo.toml", "native/Cargo.lock", "native/pyproject.toml"]
+
 [tasks.dev-backend]
+depends-on = ["build-native"]
 cmd = "uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000"
 env = { PYTHONPATH = "." }
 
 [tasks.test-backend]
+depends-on = ["build-native"]
 cmd = "pytest backend"
 env = { PYTHONPATH = "." }
 
 [tasks.dev-stack]
+depends-on = ["build-native"]
 cmd = "./dev.sh up"
 
 [tasks.dev-stack-pwa]
+depends-on = ["build-native"]
 cmd = "./dev.sh up"
 env = { ENABLE_PWA_DEV = "true", FRONTEND_DEV_HOST = "arciva.local" }
 
@@ -73,4 +81,5 @@ env = { ENABLE_PWA_DEV = "true", FRONTEND_DEV_HOST = "arciva.local" }
 cmd = "./dev.sh down"
 
 [tasks.setup]
+depends-on = ["build-native"]
 cmd = "./dev.sh setup"

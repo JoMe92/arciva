@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import uuid
 from pathlib import Path
 
 import arciva_imaging
-from sqlalchemy import select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -67,6 +68,16 @@ def preview_url(asset: models.Asset, storage: PosixStorage) -> str | None:
     return _versioned(f"/v1/assets/{asset.id}/preview", asset.sha256, preview[0])
 
 
+def _replace_file(path: Path, data: bytes) -> None:
+    """Write a file so that readers never see it half-written."""
+    partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
+    try:
+        partial.write_bytes(data)
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 async def store_derivative(
     db: AsyncSession,
     asset: models.Asset,
@@ -78,25 +89,23 @@ async def store_derivative(
     size: tuple[int, int],
 ) -> None:
     path = storage.derivative_path(sha256, variant, "jpg")
-    # Readers never see a half-written file.
-    partial = path.with_suffix(".tmp")
-    await asyncio.to_thread(partial.write_bytes, data)
-    os.replace(partial, path)
+    await asyncio.to_thread(_replace_file, path, data)
 
-    row = (
-        await db.execute(
-            select(models.Derivative).where(
-                models.Derivative.asset_id == asset.id,
-                models.Derivative.variant == variant,
-            )
-        )
-    ).scalar_one_or_none()
-    if row is None:
-        row = models.Derivative(asset_id=asset.id, variant=variant)
-        db.add(row)
-    row.format = "jpg"
-    row.width, row.height = size
-    row.storage_key = storage.storage_key_for(path)
+    # Two jobs may create the same derivative at once, so the row is upserted.
+    insert = (
+        postgresql.insert if db.bind.dialect.name == "postgresql" else sqlite.insert
+    )
+    values = {
+        "format": "jpg",
+        "width": size[0],
+        "height": size[1],
+        "storage_key": storage.storage_key_for(path),
+    }
+    await db.execute(
+        insert(models.Derivative)
+        .values(asset_id=asset.id, variant=variant, **values)
+        .on_conflict_do_update(index_elements=["asset_id", "variant"], set_=values)
+    )
 
 
 async def create_missing_preview(

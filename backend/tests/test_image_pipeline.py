@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import uuid
 import zipfile
 from io import BytesIO
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -168,6 +170,32 @@ async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLoca
 
 
 @pytest.mark.asyncio
+async def test_same_derivative_can_be_stored_concurrently(add_photo, TestSessionLocal):
+    asset = await add_photo(_jpeg())
+    storage = PosixStorage.from_env()
+
+    async def store(data: bytes) -> None:
+        async with TestSessionLocal() as db:
+            await derivatives.store_derivative(
+                db,
+                asset,
+                storage,
+                sha256=asset.sha256,
+                variant="thumb_256",
+                data=data,
+                size=(256, 171),
+            )
+            await db.commit()
+
+    contents = [bytes([i]) * 100_000 for i in range(8)]
+    await asyncio.gather(*(store(data) for data in contents))
+
+    path = storage.derivative_path(asset.sha256, "thumb_256", "jpg")
+    assert path.read_bytes() in contents
+    assert not list(path.parent.glob("*.tmp"))
+
+
+@pytest.mark.asyncio
 async def test_damaged_photo_does_not_stop_the_preview_job(
     add_photo, TestSessionLocal, monkeypatch
 ):
@@ -179,7 +207,15 @@ async def test_damaged_photo_does_not_stop_the_preview_job(
     first, *others = sorted(photos, key=lambda photo: photo.id.hex)
     storage.path_from_key(first.storage_uri).write_bytes(b"damaged")
 
-    await worker.create_missing_previews({})
+    # Small batches, so the job also has to continue after a full one.
+    monkeypatch.setattr(worker, "PREVIEW_BACKFILL_BATCH", 2)
+    redis = AsyncMock()
+    batch: tuple = ()
+    while batch is not None:
+        redis.enqueue_job.reset_mock()
+        await worker.create_missing_previews({"redis": redis}, *batch)
+        queued = redis.enqueue_job.await_args
+        batch = queued.args[1:] if queued else None
 
     def has_preview(photo):
         return storage.find_derivative(photo.sha256, "preview_2048", "jpg") is not None

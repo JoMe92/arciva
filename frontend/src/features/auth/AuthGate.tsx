@@ -116,7 +116,7 @@ export const AuthGate: React.FC = () => {
               <button
                 type="button"
                 onClick={switchMode}
-                className="font-semibold text-[var(--text,#1F1E1B)] hover:underline"
+                className="min-h-11 px-2 font-semibold text-[var(--text,#1F1E1B)] hover:underline"
               >
                 {toggleCta}
               </button>

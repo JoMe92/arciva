@@ -12,6 +12,8 @@ import { triggerBrowserDownload } from '../../shared/downloads'
 type ExportDialogProps = {
   isOpen: boolean
   photos: Photo[]
+  /** The photos are all that are shown, not a selection. */
+  everything?: boolean
   projectId: string | null
   onClose: () => void
 }
@@ -81,7 +83,13 @@ function applySnapshot(
   }
 }
 
-export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialogProps) {
+export function ExportDialog({
+  isOpen,
+  photos,
+  everything = false,
+  projectId,
+  onClose,
+}: ExportDialogProps) {
   const { presets, addPreset } = useExportPresets()
   const [settings, setSettings] = useState<ExportSettingsState>(() => makeInitialSettings())
   const [errors, setErrors] = useState<ExportErrors>({})
@@ -105,6 +113,10 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
     (settings.contactSheetEnabled && settings.contactSheetFormat === 'JPEG')
   const totalSelected = photos.length
   const canExport = Boolean(projectId && totalSelected > 0)
+  const title = everything ? 'Export all photos' : 'Export selected photos'
+  const singleImage = totalSelected === 1 && !settings.contactSheetEnabled
+  const image = exportResult?.image ?? null
+  const canShare = Boolean(image && navigator.canShare?.({ files: [image] }))
 
   useEffect(() => {
     if (!isOpen) return
@@ -114,17 +126,17 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
     setExportError(null)
     setExportResult(null)
     setAutoDownloadedJobId(null)
-    setProgress({ completed: 0, total: Math.max(photos.length, 1) })
     setPresetSaveOpen(false)
     setPresetName('')
     setPresetSaveError(null)
     setPresetDropdown(DEFAULT_PRESET_VALUE)
-  }, [isOpen, photos.length])
+  }, [isOpen])
 
   useEffect(() => {
-    if (!isOpen) return
-    setProgress((prev) => ({ ...prev, total: Math.max(photos.length, 1) }))
-  }, [isOpen, photos.length])
+    // Photos may arrive while an export runs; it keeps the ones it started with.
+    if (!isOpen || phase !== 'configure') return
+    setProgress({ completed: 0, total: Math.max(photos.length, 1) })
+  }, [isOpen, phase, photos.length])
 
   useEffect(() => {
     if (!isOpen || phase !== 'configure') return
@@ -253,6 +265,19 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
     triggerBrowserDownload(exportResult.downloadUrl, exportResult.downloadFilename)
   }, [exportResult])
 
+  const handleShare = useCallback(async () => {
+    const file = exportResult?.image
+    if (!file) return
+    try {
+      setExportError(null)
+      await navigator.share({ files: [file] })
+    } catch (error) {
+      // Closing the share sheet is not a failure.
+      if ((error as Error)?.name === 'AbortError') return
+      setExportError('This device could not share the photo. The download still works.')
+    }
+  }, [exportResult])
+
   useEffect(() => {
     if (phase !== 'success' || !exportResult?.downloadUrl) return
     if (autoDownloadedJobId && autoDownloadedJobId === exportResult.jobId) return
@@ -267,12 +292,12 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Export selected photos"
+        aria-label={title}
         className="dialog-panel w-[min(1120px,100%)] shadow-2xl"
       >
         <DialogHeader
-          title="Export selected photos"
-          subtitle={`${totalSelected} photo${totalSelected === 1 ? '' : 's'} selected`}
+          title={title}
+          subtitle={`${totalSelected} photo${totalSelected === 1 ? '' : 's'} ${everything ? 'shown' : 'selected'}`}
           onClose={onClose}
           closeDisabled={phase === 'exporting'}
           closeLabel="Close export dialog"
@@ -424,7 +449,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
                         For RAW files
                       </p>
-                      <label className="flex items-center gap-2">
+                      <label className="touch-row flex items-center gap-2">
                         <input
                           type="radio"
                           checked={settings.rawHandling === 'raw'}
@@ -432,7 +457,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                         />
                         <span>Use RAW original files</span>
                       </label>
-                      <label className="flex items-center gap-2">
+                      <label className="touch-row flex items-center gap-2">
                         <input
                           type="radio"
                           checked={settings.rawHandling === 'developed'}
@@ -453,7 +478,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
                     Size &amp; quality
                   </p>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="touch-row flex items-center gap-2 text-sm">
                     <input
                       type="radio"
                       checked={settings.sizeMode === 'original'}
@@ -461,7 +486,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                     />
                     <span>Original size</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="touch-row flex items-center gap-2 text-sm">
                     <input
                       type="radio"
                       checked={settings.sizeMode === 'resize'}
@@ -512,7 +537,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
                     Metadata
                   </p>
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <label className="touch-row flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={settings.includeLocation}
@@ -528,7 +553,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                 </div>
                 <div className="space-y-3 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
                   <div className="flex items-center justify-between text-sm">
-                    <label className="flex items-center gap-2">
+                    <label className="touch-row flex items-center gap-2">
                       <input
                         type="checkbox"
                         checked={settings.contactSheetEnabled}
@@ -571,12 +596,9 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                     Download
                   </p>
                   <p className="text-sm text-[var(--text,#1F1E1B)]">
-                    Exports are packaged as ZIP archives. When the export finishes, your browser
-                    will prompt you to choose where the file is saved.
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                    No server-side path selection is required—the download works in hosted
-                    deployments.
+                    {singleImage
+                      ? 'You get the photo as an image file.'
+                      : 'You get one ZIP archive with all files.'}
                   </p>
                   {!projectId ? (
                     <p className="text-[11px] text-[#B42318]">
@@ -624,8 +646,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
             <div>
               <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">Exporting photos…</p>
               <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                Preparing a ZIP download for {progress.total} photo{progress.total === 1 ? '' : 's'}
-                . Your browser will prompt for a save location once ready.
+                The download starts as soon as everything is ready.
               </p>
             </div>
             <div className="h-3 w-full max-w-lg rounded-full bg-[var(--sand-100,#F3EBDD)]">
@@ -656,31 +677,35 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
               <CheckIcon className="h-8 w-8" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">
-                Export ready to download
-              </p>
+              <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">Export ready</p>
               <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                {progress.total} photo{progress.total === 1 ? '' : 's'} packaged as a ZIP archive.
-                The download button below will re-trigger the browser save dialog.
-              </p>
-              <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                The browser decides where downloads are stored. Use the button below to download
-                again.
+                {image
+                  ? 'Your photo has been downloaded.'
+                  : 'Your files have been downloaded as a ZIP archive.'}
               </p>
               {exportError ? <p className="mt-2 text-xs text-[#B42318]">{exportError}</p> : null}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {canShare ? (
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex h-11 items-center rounded-full bg-[var(--primary,#A56A4A)] px-5 text-sm font-semibold text-[var(--primary-contrast,#FFFFFF)]"
+                >
+                  Share or save to photos
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={!exportResult?.downloadUrl}
                 onClick={handleDownloadExport}
                 className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold ${
                   exportResult?.downloadUrl
-                    ? 'bg-[var(--charcoal-800,#1F1E1B)] text-white shadow-lg'
+                    ? 'border border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
                     : 'cursor-not-allowed border border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
                 }`}
               >
-                {exportResult?.downloadUrl ? 'Download export' : 'Download unavailable'}
+                {exportResult?.downloadUrl ? 'Download again' : 'Download unavailable'}
               </button>
               <button
                 type="button"

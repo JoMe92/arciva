@@ -345,19 +345,25 @@ async def process_export_job(job_id: UUID) -> None:
                     settings.contact_sheet_format,
                 )
 
-            slug = _slugify(project.title or "project")
-            archive_name = f"{slug}-{job.id.hex[:8]}.zip"
-            archive_path = job_dir / archive_name
-            await asyncio.to_thread(_make_zip_archive, files_dir, archive_path)
+            if len(exported) == 1 and not settings.contact_sheet_enabled:
+                # A phone can use the image right away, but not an archive.
+                artifact_name = exported[0].path.name
+                artifact_path = job_dir / artifact_name
+                exported[0].path.replace(artifact_path)
+            else:
+                slug = _slugify(project.title or "project")
+                artifact_name = f"{slug}-{job.id.hex[:8]}.zip"
+                artifact_path = job_dir / artifact_name
+                await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)
             shutil.rmtree(files_dir, ignore_errors=True)
 
             try:
-                job.artifact_path = storage.storage_key_for(archive_path)
+                job.artifact_path = storage.storage_key_for(artifact_path)
             except ValueError:
-                job.artifact_path = str(archive_path)
-            job.artifact_filename = archive_name
+                job.artifact_path = str(artifact_path)
+            job.artifact_filename = artifact_name
             job.artifact_size = (
-                archive_path.stat().st_size if archive_path.exists() else None
+                artifact_path.stat().st_size if artifact_path.exists() else None
             )
             job.status = models.ExportJobStatus.COMPLETED
             job.progress = 100
@@ -379,7 +385,8 @@ async def process_export_job(job_id: UUID) -> None:
 
 def _make_zip_archive(source_dir: Path, archive_path: Path) -> None:
     archive_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    # The files are compressed images already; deflating them again only costs time.
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as zf:
         for path in source_dir.rglob("*"):
             if path.is_file():
                 zf.write(path, path.relative_to(source_dir))

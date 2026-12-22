@@ -1364,10 +1364,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
 
   useEffect(() => {
-    if (exportDialogOpen && selectedPhotos.length === 0) {
+    if (exportDialogOpen && visible.length === 0) {
       setExportDialogOpen(false)
     }
-  }, [exportDialogOpen, selectedPhotos.length])
+  }, [exportDialogOpen, visible.length])
 
   useEffect(() => {
     currentIndexRef.current = current
@@ -2373,7 +2373,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       activePanel={activeMobilePanel}
       onSelectPanel={selectMobilePanel}
       onOpenExport={() => setExportDialogOpen(true)}
-      canExport={actionCount > 0}
+      canExport={visible.length > 0}
       hasPhoto={Boolean(currentPhoto)}
       rail={isShortLayout}
     />
@@ -2785,7 +2785,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
       <ExportDialog
         isOpen={exportDialogOpen}
-        photos={selectedPhotos}
+        photos={actionCount > 0 ? selectedPhotos : visible}
+        everything={actionCount === 0}
         projectId={projectId ?? null}
         onClose={() => setExportDialogOpen(false)}
       />

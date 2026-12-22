@@ -84,11 +84,31 @@ async def _export(client, project_id, asset, **settings):
     job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
     if job["status"] != "completed":
         return job, None
-    archive = await client.get(job["download_url"])
-    with zipfile.ZipFile(BytesIO(archive.content)) as files:
-        with Image.open(BytesIO(files.read(files.namelist()[0]))) as image:
-            image.load()
-            return job, image
+    download = await client.get(job["download_url"])
+    with Image.open(BytesIO(download.content)) as image:
+        image.load()
+        assert download.headers["content-type"] == image.get_format_mimetype()
+        return job, image
+
+
+@pytest.mark.asyncio
+async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
+    asset = await add_photo(_jpeg())
+    response = await client.post(
+        "/v1/export-jobs",
+        json={
+            "project_id": str(add_photo.project_id),
+            "photo_ids": [str(asset.id)],
+            "settings": {"contact_sheet_enabled": True},
+        },
+    )
+    job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+    download = await client.get(job["download_url"])
+    assert job["artifact_filename"].endswith(".zip")
+    assert download.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(BytesIO(download.content)) as files:
+        assert len(files.namelist()) == 2
+        assert files.testzip() is None
 
 
 @pytest.mark.asyncio

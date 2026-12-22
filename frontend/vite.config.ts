@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
       manifest,
       workbox: {
         navigateFallback: 'index.html',
+        importScripts: ['share-target.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         runtimeCaching: [
           {

@@ -3,9 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
-import { refreshWhenProcessed } from '../features/hub/importStatus'
+import { importPhotos } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
-import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 
@@ -25,23 +24,12 @@ export default function Library() {
     if (!files.length || uploading) return
     let progress: Upload = { done: 0, total: files.length, failed: [] }
     setUpload(progress)
-    for (const [index, file] of files.entries()) {
-      try {
-        const init = await initDirectUpload({
-          filename: file.name,
-          sizeBytes: file.size,
-          mimeType: file.type || 'application/octet-stream',
-        })
-        await putUpload(init.assetId, file, init.uploadToken)
-        await completeUpload(init.assetId, init.uploadToken, {})
-        refreshWhenProcessed(init.assetId, queryClient)
-      } catch (err) {
-        console.error(`Failed to upload ${file.name}:`, err)
-        progress = { ...progress, failed: [...progress.failed, file.name] }
-      }
-      progress = { ...progress, done: index + 1 }
-      setUpload(progress)
-    }
+    await importPhotos(files, queryClient, {
+      onProgress: (done, failed) => {
+        progress = { done, total: files.length, failed: failed.map((file) => file.name) }
+        setUpload(progress)
+      },
+    })
 
     if (!progress.failed.length) {
       // By then another import may be running, which keeps its own progress.

@@ -2521,7 +2521,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const photosWorkspaceContent = !hasAny ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState />
+      <EmptyState onImport={() => setImportOpen(true)} />
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
@@ -2763,6 +2763,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                       selecting={selecting}
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
+                      onImport={() => setImportOpen(true)}
                     />
                   ) : null}
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">

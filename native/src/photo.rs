@@ -128,13 +128,18 @@ fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
 
 pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {
     let Decoded { image, icc } = decode(bytes)?;
-    let image = flatten(image);
-    let (width, height) = image.dimensions();
+    let (width, height) = (image.width(), image.height());
 
+    // Photos with equal fingerprints are treated as duplicates, so the hash covers
+    // the pixels as stored in the file, including transparency and all 16 bits.
     let mut hasher = blake3::Hasher::new();
     hasher.update(&width.to_le_bytes());
     hasher.update(&height.to_le_bytes());
-    hasher.update_rayon(image.as_raw());
+    if !matches!(image, DynamicImage::ImageRgb8(_)) {
+        hasher.update(format!("{:?}", image.color()).as_bytes());
+    }
+    hasher.update_rayon(image.as_bytes());
+    let image = flatten(image);
 
     // From large to small, so each size is made from the previous one.
     let mut order: Vec<usize> = (0..sizes.len()).collect();
@@ -257,6 +262,19 @@ mod tests {
         commented.splice(2..2, [0xFF, 0xFE, 0, 6, b't', b'e', b's', b't']);
         assert_eq!(process(&commented, &[]).unwrap().fingerprint, plain);
         assert_ne!(process(&jpeg(64, 65), &[]).unwrap().fingerprint, plain);
+    }
+
+    #[test]
+    fn fingerprint_covers_transparency() {
+        let fingerprint = |pixel: [u8; 4]| {
+            let mut png = Cursor::new(Vec::new());
+            RgbaImage::from_pixel(8, 8, image::Rgba(pixel))
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            process(&png.into_inner(), &[]).unwrap().fingerprint
+        };
+        // Both look white in a thumbnail.
+        assert_ne!(fingerprint([0, 0, 0, 0]), fingerprint([255; 4]));
     }
 
     #[test]

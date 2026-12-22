@@ -122,16 +122,29 @@ async def test_unedited_export_keeps_size_and_profile(client, add_photo):
 
 
 @pytest.mark.asyncio
-async def test_transparency_survives_png_export(client, add_photo):
+async def test_transparency_survives_export(client, add_photo):
     with BytesIO() as buffer:
         Image.new("RGBA", (60, 40), (200, 0, 0, 0)).save(buffer, format="PNG")
         asset = await add_photo(buffer.getvalue(), "logo.png")
 
-    _, image = await _export(client, add_photo.project_id, asset, output_format="PNG")
-    assert (image.mode, image.getpixel((5, 5))[3]) == ("RGBA", 0)
+    for output_format in ("PNG", "TIFF"):
+        _, image = await _export(
+            client, add_photo.project_id, asset, output_format=output_format
+        )
+        assert (image.mode, image.getpixel((5, 5))[3]) == ("RGBA", 0)
 
     _, image = await _export(client, add_photo.project_id, asset, output_format="JPEG")
     assert min(image.convert("RGB").getpixel((5, 5))) > 250
+
+
+@pytest.mark.asyncio
+async def test_unedited_tiff_export_keeps_bit_depth(client, add_photo):
+    with BytesIO() as buffer:
+        Image.new("I;16", (60, 40), 12345).save(buffer, format="TIFF")
+        asset = await add_photo(buffer.getvalue(), "scan.tif")
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="TIFF")
+    assert (image.mode, image.getpixel((5, 5))) == ("I;16", 12345)
 
 
 @pytest.mark.asyncio

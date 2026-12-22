@@ -66,6 +66,16 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     return adjustments.model_dump_json(exclude_none=True)
 
 
+def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
+    """Whether the file already is a PNG or TIFF as requested."""
+    signatures = {
+        schemas.ExportOutputFormat.PNG: (b"\x89PNG",),
+        schemas.ExportOutputFormat.TIFF: (b"II*\0", b"MM\0*"),
+    }
+    with path.open("rb") as file:
+        return file.read(4) in signatures.get(fmt, ())
+
+
 def _render_image(
     source_path: Path,
     dest_path: Path,
@@ -73,12 +83,21 @@ def _render_image(
     edits: dict[str, Any] | None = None,
 ) -> None:
     dest_path.parent.mkdir(parents=True, exist_ok=True)
+    adjustments = _adjustments_json(edits)
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         source = RawPyAdapter().develop(source_path)
+    elif (
+        adjustments is None
+        and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        and _is_lossless_format(source_path, settings.output_format)
+    ):
+        # Nothing to change: a copy keeps the full bit depth.
+        shutil.copyfile(source_path, dest_path)
+        return
     mode, pixels, width, height, icc_profile = arciva_imaging.render_photo(
         source,
-        _adjustments_json(edits),
+        adjustments,
         (
             settings.long_edge
             if settings.size_mode == schemas.ExportSizeMode.RESIZE

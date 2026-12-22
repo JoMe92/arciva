@@ -1,53 +1,36 @@
-import { useState } from 'react'
+import { updateProject, type ProjectApiResponse } from '../../shared/api/projects'
 
-/**
- * Storage key used to persist the archive list in localStorage. Keeping
- * this exported allows other modules (e.g. unit tests) to reference
- * the same key.
- */
+/** Earlier versions kept the archive in the browser under this key. */
 export const ARCHIVE_KEY = 'stoneTrail:archive'
 
+let running: Promise<boolean> | null = null
+
 /**
- * Hook managing archived project ids. It loads the archive list from
- * localStorage on first render and persists changes automatically.
- *
- * @returns An object with the current archive list and helpers to
- *          determine if a project is archived or to archive/unarchive
+ * Moves the archive of an earlier version to the server. Projects are taken off
+ * the stored list once the server accepted them. The others may belong to another
+ * account in this browser and stay on it. Resolves to whether projects changed.
  */
-export function useArchive() {
-  const [archived, setArchived] = useState<string[]>(() => {
-    try {
-      const raw = typeof window !== 'undefined' ? localStorage.getItem(ARCHIVE_KEY) : null
-      return raw ? JSON.parse(raw) : []
-    } catch {
-      return []
-    }
+export function carryOverArchive(projects: ProjectApiResponse[]): Promise<boolean> {
+  running ??= carryOver(projects).finally(() => {
+    running = null
   })
+  return running
+}
 
-  const isArchived = (id: string) => archived.includes(id)
-
-  const archive = (id: string) =>
-    setArchived((prev) => {
-      if (prev.includes(id)) return prev
-      const next = [...prev, id]
-      try {
-        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next))
-      } catch {
-        /* ignore storage errors */
-      }
-      return next
-    })
-
-  const unarchive = (id: string) =>
-    setArchived((prev) => {
-      const next = prev.filter((x) => x !== id)
-      try {
-        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next))
-      } catch {
-        /* ignore storage errors */
-      }
-      return next
-    })
-
-  return { archived, isArchived, archive, unarchive }
+async function carryOver(projects: ProjectApiResponse[]): Promise<boolean> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(ARCHIVE_KEY) ?? 'null')
+    if (!stored) return false
+    const ids = new Set(Array.isArray(stored) ? stored : [])
+    const pending = projects.filter((project) => ids.has(project.id) && !project.archived)
+    await Promise.all(pending.map((project) => updateProject(project.id, { archived: true })))
+    projects.forEach((project) => ids.delete(project.id))
+    if (ids.size) localStorage.setItem(ARCHIVE_KEY, JSON.stringify([...ids]))
+    else localStorage.removeItem(ARCHIVE_KEY)
+    return pending.length > 0
+  } catch (err) {
+    // The list stays and is tried again on the next visit.
+    console.warn('Could not move the archive to the server', err)
+    return false
+  }
 }

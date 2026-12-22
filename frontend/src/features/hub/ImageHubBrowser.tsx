@@ -1,0 +1,518 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useLocation, useNavigate } from 'react-router-dom'
+import {
+  fetchImageHubProjects,
+  fetchImageHubAssets,
+  type ImageHubProject,
+} from '../../shared/api/hub'
+import type { ColorLabelValue } from '../../shared/api/assets'
+import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
+import { buildFilters, createDefaultFilters, groupAssetsByPair, photosNotInProject } from './utils'
+import { useDebouncedValue } from './hooks'
+import ProjectList from './components/ProjectList'
+import DateTree from './components/DateTree'
+import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
+import AssetTile from './components/AssetTile'
+import PhotoViewer from './components/PhotoViewer'
+import { ChevronRightIcon, FilterIcon } from '../workspace/components/icons'
+import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+
+const PAGE_SIZE = 100
+/** Tiles before the end at which the viewer asks for the next page. */
+const LOAD_AHEAD = 5
+
+const SOURCES: { value: HubBrowserTab; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'project', label: 'Projects' },
+  { value: 'date', label: 'Dates' },
+]
+
+const RATING_OPTIONS = [
+  { label: 'All ratings', value: 0 },
+  { label: '1 star and up', value: 1 },
+  { label: '2 stars and up', value: 2 },
+  { label: '3 stars and up', value: 3 },
+  { label: '4 stars and up', value: 4 },
+  { label: '5 stars', value: 5 },
+]
+
+const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
+
+type DateSelection = { year?: number; month?: number; day?: number }
+
+function dateLabel({ year, month, day }: DateSelection): string {
+  if (!year) return 'All dates'
+  if (!month) return String(year)
+  return new Date(year, month - 1, day ?? 1).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: day ? 'numeric' : undefined,
+  })
+}
+
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1 text-[13px] font-semibold"
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={`h-9 rounded-full px-3.5 lg:h-8 ${
+            value === option.value
+              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+              : 'text-[var(--text-muted,#6B645B)]'
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+type ImageHubBrowserProps = {
+  /** `page` opens photos in the viewer, `select` picks them for a project. */
+  mode: 'page' | 'select'
+  selectedIds?: Set<string>
+  onToggleSelection?: (tileId: string, tile: HubTile) => void
+  /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
+  onTilesLoaded?: (tiles: HubTile[]) => void
+  /** Photos of this project cannot be selected again. */
+  currentProjectId?: string | null
+  onBack?: () => void
+  onProjectChanged?: (project: ImageHubProject | null) => void
+  onDateSelectionChanged?: (label: string) => void
+}
+
+export default function ImageHubBrowser({
+  mode,
+  selectedIds,
+  onToggleSelection,
+  onTilesLoaded,
+  currentProjectId,
+  onBack,
+  onProjectChanged,
+  onDateSelectionChanged,
+}: ImageHubBrowserProps) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [tab, setTab] = useState<HubBrowserTab>('all')
+  const [viewMode, setViewMode] = useState<HubViewMode>('grid')
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<HubFilterState>(() => createDefaultFilters())
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [dateSelection, setDateSelection] = useState<DateSelection>({})
+  const [sourceOpen, setSourceOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const { compact } = useCompactLayout()
+  const debouncedSearch = useDebouncedValue(search, 300)
+
+  const projectQuery = useInfiniteQuery({
+    queryKey: ['imagehub-projects'],
+    initialPageParam: null as string | null,
+    enabled: tab === 'project',
+    queryFn: ({ pageParam }) => fetchImageHubProjects({ cursor: pageParam, sort: '-updated_at' }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+  const projects = useMemo(
+    () => projectQuery.data?.pages.flatMap((page) => page.projects) ?? [],
+    [projectQuery.data]
+  )
+  const activeProject =
+    projects.find((project) => project.project_id === selectedProjectId) ?? projects[0] ?? null
+  const activeProjectId = activeProject?.project_id ?? null
+
+  useEffect(() => {
+    if (tab !== 'date') onProjectChanged?.(tab === 'project' ? activeProject : null)
+  }, [activeProject, onProjectChanged, tab])
+
+  useEffect(() => {
+    if (tab === 'date') onDateSelectionChanged?.(dateLabel(dateSelection))
+  }, [dateSelection, onDateSelectionChanged, tab])
+
+  const filtersPayload = useMemo(
+    () => buildFilters(filters, debouncedSearch),
+    [filters, debouncedSearch]
+  )
+  const source = useMemo(() => {
+    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
+    if (tab === 'date') return { mode: tab, ...dateSelection }
+    return { mode: tab }
+  }, [tab, activeProjectId, dateSelection])
+  const assetQueryKey = ['imagehub-assets', source, filtersPayload]
+
+  const assetQuery = useInfiniteQuery({
+    queryKey: assetQueryKey,
+    initialPageParam: null as string | null,
+    enabled: tab !== 'project' || !!activeProjectId,
+    queryFn: ({ pageParam }) =>
+      fetchImageHubAssets({
+        ...source,
+        limit: PAGE_SIZE,
+        cursor: pageParam,
+        filters: filtersPayload,
+      }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  })
+  const tiles = useMemo(
+    () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
+    [assetQuery.data]
+  )
+  useEffect(() => {
+    onTilesLoaded?.(tiles)
+  }, [onTilesLoaded, tiles])
+  const total = assetQuery.data?.pages[0]?.total ?? 0
+  const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
+
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = assetQuery
+  const loadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+
+  const handleScrollMetrics = useCallback(
+    ({ scrollTop, scrollHeight, clientHeight }: VirtualMetrics) => {
+      if (scrollTop + 2 * clientHeight >= scrollHeight) loadMore()
+    },
+    [loadMore]
+  )
+
+  // The open photo is part of the history, so going back closes it.
+  const openPhotoId =
+    mode === 'page' ? (location.state as { photo?: string } | null)?.photo : undefined
+  const openIndex = openPhotoId ? tiles.findIndex((tile) => tile.id === openPhotoId) : -1
+  const showPhoto = (tile: HubTile, replace = false) =>
+    navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
+
+  const filterCount =
+    filters.types.size +
+    [filters.rating > 0, filters.label !== 'Any', filters.dateFrom, filters.dateTo].filter(Boolean)
+      .length
+  const sourceLabel =
+    tab === 'all'
+      ? 'All photos'
+      : tab === 'date'
+        ? dateLabel(dateSelection)
+        : (activeProject?.name ?? 'Projects')
+
+  const viewSwitch = (
+    <Segmented
+      label="View"
+      options={[
+        { value: 'grid', label: 'Grid' },
+        { value: 'list', label: 'List' },
+      ]}
+      value={viewMode}
+      onChange={setViewMode}
+    />
+  )
+
+  const fieldClass =
+    'rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 max-lg:w-full'
+
+  const message = (content: React.ReactNode) => (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
+      {content}
+    </div>
+  )
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
+      <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-semibold lg:h-10"
+          >
+            Back
+          </button>
+        ) : null}
+        <Segmented
+          label="Source"
+          options={SOURCES}
+          value={tab}
+          onChange={(next) => {
+            setTab(next)
+            setSourceOpen(next !== 'all')
+          }}
+        />
+        <button
+          type="button"
+          aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+          className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold lg:order-last lg:ml-0 lg:h-10 ${
+            filtersOpen || filterCount
+              ? 'border-[var(--text,#1F1E1B)]'
+              : 'border-[var(--border,#E1D3B9)]'
+          }`}
+        >
+          <FilterIcon className="h-4 w-4" aria-hidden="true" />
+          {compact ? (
+            filterCount || null
+          ) : (
+            <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
+          )}
+        </button>
+        <input
+          type="search"
+          aria-label="Search photos"
+          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm lg:h-10 lg:w-auto lg:min-w-[240px] lg:flex-1"
+          placeholder="Search file or project name"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {compact ? null : viewSwitch}
+      </div>
+
+      {filtersOpen ? (
+        <div className="touch-panel grid grid-cols-2 gap-2 text-[13px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+          {compact ? viewSwitch : null}
+          <div className="flex items-center gap-1 lg:gap-2">
+            <span className="sr-only font-medium lg:not-sr-only">Type</span>
+            {(['JPEG', 'RAW'] as const).map((type) => {
+              const active = filters.types.has(type)
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setFilters((prev) => {
+                      const types = new Set(prev.types)
+                      if (!types.delete(type)) types.add(type)
+                      return { ...prev, types }
+                    })
+                  }
+                  className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                >
+                  {type}
+                </button>
+              )
+            })}
+          </div>
+          <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <span className="font-medium">Rating</span>
+            <select
+              value={filters.rating}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, rating: Number(event.target.value) }))
+              }
+              className={fieldClass}
+            >
+              {RATING_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <span className="font-medium">Label</span>
+            <select
+              value={filters.label}
+              onChange={(event) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  label: event.target.value as 'Any' | ColorLabelValue,
+                }))
+              }
+              className={fieldClass}
+            >
+              <option value="Any">All labels</option>
+              {LABEL_OPTIONS.map((label) => (
+                <option key={label} value={label}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(['dateFrom', 'dateTo'] as const).map((key) => (
+            <label
+              key={key}
+              className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
+            >
+              <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
+              <input
+                type="date"
+                value={filters[key] ?? ''}
+                onChange={(event) =>
+                  setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
+                }
+                className={`${fieldClass} min-h-11 lg:min-h-0`}
+              />
+            </label>
+          ))}
+          {filterCount ? (
+            <button
+              type="button"
+              onClick={() => setFilters(createDefaultFilters())}
+              className="px-2 font-semibold underline"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row lg:gap-4">
+        {tab === 'all' ? null : (
+          <aside
+            className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
+          >
+            {tab === 'project' ? (
+              <ProjectList
+                projects={projects}
+                isLoading={projectQuery.isLoading}
+                error={projectQuery.error}
+                activeProjectId={activeProjectId}
+                onSelectProject={(id) => {
+                  setSelectedProjectId(id)
+                  setSourceOpen(false)
+                }}
+                hasMore={projectQuery.hasNextPage}
+                onLoadMore={() => projectQuery.fetchNextPage()}
+                isFetchingMore={projectQuery.isFetchingNextPage}
+              />
+            ) : (
+              <DateTree
+                filtersPayload={filtersPayload}
+                selection={dateSelection}
+                onSelect={(next) => {
+                  setDateSelection(next)
+                  if (next.day || !next.year) setSourceOpen(false)
+                }}
+              />
+            )}
+          </aside>
+        )}
+
+        <section
+          aria-label="Photos"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
+            {compact && tab !== 'all' ? (
+              <button
+                type="button"
+                aria-expanded={sourceOpen && !filtersOpen}
+                onClick={() => {
+                  setSourceOpen(filtersOpen || !sourceOpen)
+                  setFiltersOpen(false)
+                }}
+                className="flex h-11 min-w-0 items-center gap-2 font-semibold"
+              >
+                <span className="truncate">{sourceLabel}</span>
+                <ChevronRightIcon
+                  className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <h2 className="truncate font-semibold">{sourceLabel}</h2>
+            )}
+            <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)]">
+              {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
+              {total} {total === 1 ? 'photo' : 'photos'}
+            </span>
+          </div>
+
+          <div className="min-h-0 flex-1">
+            {assetQuery.error ? (
+              message(
+                <>
+                  <p role="alert">Could not load the photos. {assetQuery.error.message}</p>
+                  <button
+                    type="button"
+                    onClick={() => assetQuery.refetch()}
+                    className="h-11 px-3 font-semibold underline"
+                  >
+                    Try again
+                  </button>
+                </>
+              )
+            ) : loading ? (
+              message('Loading photos…')
+            ) : tiles.length ? (
+              <VirtualizedAssetGrid
+                // A new source starts at the top.
+                key={JSON.stringify(assetQueryKey)}
+                items={tiles}
+                viewMode={viewMode}
+                rowHeight={
+                  viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
+                }
+                columnWidth={compact ? 96 : 220}
+                gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
+                renderItem={(tile) => (
+                  <AssetTile
+                    key={tile.id}
+                    tile={tile}
+                    viewMode={viewMode}
+                    compact={compact}
+                    selected={mode === 'select' ? !!selectedIds?.has(tile.id) : undefined}
+                    disabled={
+                      mode === 'select' && !photosNotInProject(tile, currentProjectId).length
+                    }
+                    onClick={() =>
+                      mode === 'select' ? onToggleSelection?.(tile.id, tile) : showPhoto(tile)
+                    }
+                  />
+                )}
+                onScrollMetrics={handleScrollMetrics}
+              />
+            ) : filtersPayload ? (
+              message(
+                <>
+                  <p>No photos match the search and filters.</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('')
+                      setFilters(createDefaultFilters())
+                    }}
+                    className="h-11 px-3 font-semibold underline"
+                  >
+                    Show all photos
+                  </button>
+                </>
+              )
+            ) : (
+              message(mode === 'page' ? 'No photos yet. Import some to get started.' : 'No photos.')
+            )}
+          </div>
+        </section>
+      </div>
+
+      {openIndex >= 0 ? (
+        <PhotoViewer
+          tiles={tiles}
+          index={openIndex}
+          total={hasNextPage ? total : tiles.length}
+          onIndexChange={(index) => {
+            showPhoto(tiles[index], true)
+            if (index >= tiles.length - LOAD_AHEAD) loadMore()
+          }}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
+    </div>
+  )
+}

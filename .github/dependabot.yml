@@ -16,7 +16,7 @@ updates:
 
   # Maintain Node.js dependencies
   - package-ecosystem: "npm"
-    directory: "/frontend"
+    directory: "/"
     schedule:
       interval: "weekly"
     target-branch: "develop"

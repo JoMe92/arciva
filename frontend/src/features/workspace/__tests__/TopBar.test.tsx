@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
 import { TopBar } from '../components/TopBar'
 import { type WorkspaceFilterControls } from '../types'
@@ -22,56 +22,87 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   clearDateFilter: vi.fn(),
 })
 
+const mockMatchMedia = () => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+const baseProps = {
+  projectName: 'Test Project',
+  onBack: vi.fn(),
+  onRename: vi.fn(),
+  renamePending: false,
+  renameError: null,
+  onChangeView: vi.fn(),
+  gridSize: 160,
+  minGridSize: 120,
+  onGridSizeChange: vi.fn(),
+  filters: createFilterControls(),
+  filterCount: 0,
+  onResetFilters: vi.fn(),
+  stackPairsEnabled: false,
+  onToggleStackPairs: vi.fn(),
+  stackTogglePending: false,
+  selectedCount: 3,
+  onOpenExport: vi.fn(),
+  onOpenSettings: vi.fn(),
+} as const
+
 describe('TopBar layout', () => {
-  it('keeps the size control width stable across view modes', () => {
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((query) => ({
-        matches: false,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    })
+  beforeEach(mockMatchMedia)
 
-    const baseProps = {
-      projectName: 'Test Project',
-      onBack: vi.fn(),
-      onRename: vi.fn(),
-      renamePending: false,
-      renameError: null,
-      onChangeView: vi.fn(),
-      gridSize: 160,
-      minGridSize: 120,
-      onGridSizeChange: vi.fn(),
-      filters: createFilterControls(),
-      filterCount: 0,
-      onResetFilters: vi.fn(),
-      stackPairsEnabled: false,
-      onToggleStackPairs: vi.fn(),
-      stackTogglePending: false,
-      selectedCount: 3,
-      onOpenExport: vi.fn(),
-      onOpenSettings: vi.fn(),
-    } as const
-
+  it('offers the size control only in the grid', () => {
     const { rerender } = render(
       <ThemeProvider>
         <TopBar {...baseProps} view="grid" />
       </ThemeProvider>
     )
-    const sizeControl = screen.getByTestId('top-bar-size-control')
-    expect(sizeControl).toHaveStyle({ width: '200px' })
+    expect(screen.getByLabelText('Thumbnail size')).toBeInTheDocument()
 
     rerender(
       <ThemeProvider>
         <TopBar {...baseProps} view="detail" />
       </ThemeProvider>
     )
-    expect(sizeControl).toHaveStyle({ width: '200px' })
-    expect(sizeControl).toHaveTextContent('Unavailable in detail view')
+    expect(screen.queryByLabelText('Thumbnail size')).not.toBeInTheDocument()
+  })
+
+  it('keeps every secondary action reachable from the mobile menu', () => {
+    const onOpenSocialExport = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="grid"
+          layout="mobile"
+          onQuickFix={vi.fn()}
+          onOpenSocialExport={onOpenSocialExport}
+          onLogout={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map((item) => item.textContent)
+    expect(names).toEqual([
+      'Auto enhance',
+      'Social media canvas',
+      'Stack JPEG + RAW',
+      'Dark theme',
+      'Settings',
+      'Log out',
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media canvas' }))
+    expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })

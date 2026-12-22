@@ -1,11 +1,12 @@
 from pydantic import (
+    AfterValidator,
     BaseModel,
     EmailStr,
     Field,
     field_validator,
     model_validator,
 )
-from typing import Optional, List, Dict, Any, Literal
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from datetime import datetime
 from enum import Enum
 from uuid import UUID
@@ -114,10 +115,23 @@ class PhotoStoreApplyRequest(BaseModel):
 
 
 # Projects
+def _clean_tags(tags: List[str]) -> List[str]:
+    """Trim tags and drop empty and repeated ones."""
+    return list(dict.fromkeys(tag.strip() for tag in tags if tag.strip()))
+
+
+ProjectTags = Annotated[
+    List[Annotated[str, Field(max_length=64)]],
+    Field(max_length=50),
+    AfterValidator(_clean_tags),
+]
+
+
 class ProjectCreate(BaseModel):
     title: str = Field(..., min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
+    tags: ProjectTags = Field(default_factory=list)
     stack_pairs_enabled: bool = False
 
 
@@ -139,6 +153,8 @@ class ProjectOut(BaseModel):
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
     stack_pairs_enabled: bool = False
+    tags: List[str] = Field(default_factory=list)
+    archived: bool = False
 
 
 class ProjectDelete(BaseModel):
@@ -150,6 +166,8 @@ class ProjectUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
+    tags: Optional[ProjectTags] = None
+    archived: Optional[bool] = None
     stack_pairs_enabled: Optional[bool] = None
 
 
@@ -170,12 +188,27 @@ class UploadCompleteIn(BaseModel):
     asset_id: UUID
 
 
+class MetadataStateOut(BaseModel):
+    id: UUID
+    link_id: UUID
+    project_id: UUID
+    rating: int
+    color_label: ColorLabel
+    picked: bool
+    rejected: bool
+    edits: Optional[Dict[str, Any]] = None
+    source_project_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
 class AssetListItem(BaseModel):
     id: UUID
     link_id: UUID
     status: AssetStatus
     taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
     size_bytes: Optional[int] = None
@@ -200,6 +233,7 @@ class AssetListItem(BaseModel):
     rejected: bool = False
     metadata_state_id: Optional[UUID] = None
     metadata_source_project_id: Optional[UUID] = None
+    metadata_state: Optional[MetadataStateOut] = None
 
 
 class AssetDerivativeOut(BaseModel):
@@ -245,20 +279,6 @@ class AssetProjectUsage(BaseModel):
     name: str
     cover_thumb: Optional[str] = None
     last_modified: Optional[datetime] = None
-
-
-class MetadataStateOut(BaseModel):
-    id: UUID
-    link_id: UUID
-    project_id: UUID
-    rating: int
-    color_label: ColorLabel
-    picked: bool
-    rejected: bool
-    edits: Optional[Dict[str, Any]] = None
-    source_project_id: Optional[UUID] = None
-    created_at: datetime
-    updated_at: datetime
 
 
 # Project-asset linking
@@ -405,17 +425,22 @@ class HubAssetProjectRef(BaseModel):
 
 class HubAsset(BaseModel):
     asset_id: UUID
-    format: Optional[str]
-    mime: str
+    original_filename: Optional[str] = None
+    type: Literal["JPEG", "RAW"]
     width: Optional[int]
     height: Optional[int]
-    original_filename: Optional[str] = None
-    taken_at: Optional[datetime]
+    camera_model: Optional[str] = None
     created_at: datetime
+    taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    grid_url: Optional[str] = None
     preview_url: Optional[str] = None
+    is_paired: bool = False
+    pair_id: Optional[str] = None
+    rating: int = 0
+    label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
-    pair_asset_id: Optional[UUID] = None
+    pair_asset_id: Optional[UUID] = None  # Legacy/Internal use
 
 
 class HubProjectSummary(BaseModel):
@@ -430,16 +455,75 @@ class HubDateSummary(BaseModel):
     asset_count: int
 
 
+class ImageHubDateBucket(BaseModel):
+    key: str
+    year: int
+    month: Optional[int] = None
+    day: Optional[int] = None
+    label: str
+    asset_count: int
+
+
+class ImageHubProject(BaseModel):
+    project_id: UUID
+    name: str
+    cover_thumb: Optional[str] = None
+    asset_count: int
+    updated_at: Optional[datetime] = None
+
+
+class ImageHubProjectListResponse(BaseModel):
+    projects: List[ImageHubProject]
+    next_cursor: Optional[str] = None
+
+
+class ImageHubAssetsPage(BaseModel):
+    assets: List[HubAsset]
+    total: int
+    next_cursor: Optional[str] = None
+    buckets: Optional[List[ImageHubDateBucket]] = None
+
+
+class ImageHubAssetStatus(BaseModel):
+    already_linked: bool
+    other_projects: List[str]
+
+
 class ImageHubAssetsResponse(BaseModel):
+    # Deprecated/Legacy support
     assets: List[HubAsset]
     projects: List[HubProjectSummary]
     dates: List[HubDateSummary]
 
 
 # Quick-Fix Adjustments
+class CropRect(BaseModel):
+    """Visible part of the photo, as fractions of its size."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+
 class CropSettings(BaseModel):
-    aspect_ratio: float = 0.0  # 0.0 = Original/Free? Or use specific values.
+    aspect_ratio: Optional[Union[float, str]] = (
+        0.0  # 0.0 = Original/Free? Or use specific values like "1:1".
+    )
     rotation: float = 0.0
+    rect: Optional[CropRect] = None
+
+    @field_validator("aspect_ratio")
+    @classmethod
+    def parse_ratio(cls, value):
+        """Accept "3:2" as well as 1.5; anything unusable means no crop."""
+        if not isinstance(value, str):
+            return value
+        width, _, height = value.partition(":")
+        try:
+            return float(width) / float(height or 1)
+        except (ValueError, ZeroDivisionError):
+            return 0.0
 
 
 class ExposureSettings(BaseModel):
@@ -462,6 +546,81 @@ class GrainSettings(BaseModel):
 class GeometrySettings(BaseModel):
     vertical: float = 0.0
     horizontal: float = 0.0
+    flipVertical: bool = False
+    flipHorizontal: bool = False
+
+
+class CurvePoint(BaseModel):
+    x: float
+    y: float
+
+
+class ChannelCurve(BaseModel):
+    points: List[CurvePoint]
+
+
+class CurvesSettings(BaseModel):
+    intensity: float = 1.0
+    master: Optional[ChannelCurve] = None
+    red: Optional[ChannelCurve] = None
+    green: Optional[ChannelCurve] = None
+    blue: Optional[ChannelCurve] = None
+
+
+class HslRangeSettings(BaseModel):
+    hue: float = 0.0
+    saturation: float = 0.0
+    luminance: float = 0.0
+
+
+class HslSettings(BaseModel):
+    red: Optional[HslRangeSettings] = None
+    orange: Optional[HslRangeSettings] = None
+    yellow: Optional[HslRangeSettings] = None
+    green: Optional[HslRangeSettings] = None
+    aqua: Optional[HslRangeSettings] = None
+    blue: Optional[HslRangeSettings] = None
+    purple: Optional[HslRangeSettings] = None
+    magenta: Optional[HslRangeSettings] = None
+
+
+class SplitToningSettings(BaseModel):
+    shadowHue: float = 0.0
+    shadowSat: float = 0.0
+    highlightHue: float = 0.0
+    highlightSat: float = 0.0
+    balance: float = 0.0
+
+
+class VignetteSettings(BaseModel):
+    amount: float = 0.0
+    midpoint: float = 0.5
+    roundness: float = 0.5
+    feather: float = 0.5
+
+
+class SharpenSettings(BaseModel):
+    amount: float = 0.0
+    radius: float = 1.0
+    threshold: float = 0.0
+
+
+class ClaritySettings(BaseModel):
+    amount: float = 0.0
+
+
+class DehazeSettings(BaseModel):
+    amount: float = 0.0
+
+
+class DenoiseSettings(BaseModel):
+    luminance: float = 0.0
+    color: float = 0.0
+
+
+class LensDistortionSettings(BaseModel):
+    k1: float = 0.0
+    k2: float = 0.0
 
 
 class QuickFixAdjustments(BaseModel):
@@ -470,6 +629,15 @@ class QuickFixAdjustments(BaseModel):
     color: Optional[ColorSettings] = None
     grain: Optional[GrainSettings] = None
     geometry: Optional[GeometrySettings] = None
+    curves: Optional[CurvesSettings] = None
+    hsl: Optional[HslSettings] = None
+    splitToning: Optional[SplitToningSettings] = None
+    vignette: Optional[VignetteSettings] = None
+    sharpen: Optional[SharpenSettings] = None
+    clarity: Optional[ClaritySettings] = None
+    dehaze: Optional[DehazeSettings] = None
+    denoise: Optional[DenoiseSettings] = None
+    distortion: Optional[LensDistortionSettings] = None
 
 
 class QuickFixBatchApply(BaseModel):

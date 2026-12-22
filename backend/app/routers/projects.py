@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,22 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
+from ..services.derivatives import thumb_url
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
 
 
-def _thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "thumb_256", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/thumbs/256"
-    return None
-
-
-async def _load_preview_map(
+async def load_preview_map(
     db: AsyncSession,
     project_ids: list[UUID],
     *,
@@ -68,7 +61,7 @@ async def _load_preview_map(
             (
                 order,
                 asset.id,
-                _thumb_url(asset, storage),
+                thumb_url(asset, storage),
                 asset.width,
                 asset.height,
             )
@@ -85,31 +78,45 @@ async def _load_preview_map(
     fallback_targets = [pid for pid in project_ids if slots_remaining.get(pid, 0) > 0]
 
     if fallback_targets:
+        # Picks first, then the newest photos, so every project gets a cover.
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=models.ProjectAsset.project_id,
+                order_by=(
+                    func.coalesce(models.MetadataState.picked, False).desc(),
+                    models.ProjectAsset.added_at.desc(),
+                    models.ProjectAsset.id,
+                ),
+            )
+            .label("rank")
+        )
+        ranked = (
+            select(models.ProjectAsset.id.label("link_id"), rank)
+            .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+            .outerjoin(
+                models.MetadataState,
+                models.MetadataState.link_id == models.ProjectAsset.id,
+            )
+            .where(
+                models.ProjectAsset.project_id.in_(fallback_targets),
+                models.ProjectAsset.user_id == user_id,
+                models.ProjectAsset.is_preview.is_(False),
+                models.Asset.status == models.AssetStatus.READY,
+                func.coalesce(models.MetadataState.rejected, False).is_(False),
+            )
+            .subquery()
+        )
         fallback_rows = (
             await db.execute(
-                select(models.ProjectAsset, models.Asset, models.MetadataState)
-                .join(
-                    models.Asset,
-                    models.Asset.id == models.ProjectAsset.asset_id,
-                )
-                .join(
-                    models.MetadataState,
-                    models.MetadataState.link_id == models.ProjectAsset.id,
-                )
-                .where(
-                    models.ProjectAsset.project_id.in_(fallback_targets),
-                    models.ProjectAsset.user_id == user_id,
-                    models.MetadataState.picked.is_(True),
-                )
-                .order_by(
-                    models.ProjectAsset.project_id,
-                    models.MetadataState.updated_at.desc(),
-                    models.MetadataState.created_at.desc(),
-                    models.ProjectAsset.added_at.desc(),
-                )
+                select(models.ProjectAsset, models.Asset)
+                .join(ranked, ranked.c.link_id == models.ProjectAsset.id)
+                .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+                .where(ranked.c.rank <= MAX_PREVIEW_IMAGES)
+                .order_by(models.ProjectAsset.project_id, ranked.c.rank)
             )
         ).all()
-        for link, asset, _state in fallback_rows:
+        for link, asset in fallback_rows:
             project_id = link.project_id
             if project_id not in slots_remaining:
                 continue
@@ -124,7 +131,7 @@ async def _load_preview_map(
                 (
                     next_order,
                     asset.id,
-                    _thumb_url(asset, storage),
+                    thumb_url(asset, storage),
                     asset.width,
                     asset.height,
                 )
@@ -154,6 +161,26 @@ logger = logging.getLogger("arciva.projects")
 router = APIRouter(prefix="/v1/projects", tags=["projects"])
 
 
+def _project_out(
+    project: models.Project,
+    asset_count: int = 0,
+    previews: list[schemas.ProjectPreviewImage] | None = None,
+) -> schemas.ProjectOut:
+    return schemas.ProjectOut(
+        id=project.id,
+        title=project.title,
+        client=project.client,
+        note=project.note,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        asset_count=asset_count,
+        preview_images=previews or [],
+        stack_pairs_enabled=project.stack_pairs_enabled,
+        tags=project.tags or [],
+        archived=project.archived_at is not None,
+    )
+
+
 @router.post("", response_model=schemas.ProjectOut, status_code=201)
 async def create_project(
     body: schemas.ProjectCreate,
@@ -167,6 +194,7 @@ async def create_project(
         title=body.title,
         client=body.client,
         note=body.note,
+        tags=body.tags,
         stack_pairs_enabled=body.stack_pairs_enabled,
     )
     db.add(p)
@@ -178,17 +206,7 @@ async def create_project(
     # commit (session uses expire_on_commit=False so `p` remains populated)
     await db.commit()
 
-    result = schemas.ProjectOut(
-        id=p.id,
-        title=p.title,
-        client=p.client,
-        note=p.note,
-        created_at=p.created_at,
-        updated_at=p.updated_at,
-        asset_count=0,
-        preview_images=[],
-        stack_pairs_enabled=p.stack_pairs_enabled,
-    )
+    result = _project_out(p)
     logger.info("create_project: success id=%s", p.id)
     return result
 
@@ -220,20 +238,10 @@ async def list_projects(
     ).all()
 
     project_ids = [proj.id for proj, _ in rows]
-    preview_map = await _load_preview_map(db, project_ids, user_id=current_user.id)
+    preview_map = await load_preview_map(db, project_ids, user_id=current_user.id)
 
     response = [
-        schemas.ProjectOut(
-            id=proj.id,
-            title=proj.title,
-            client=proj.client,
-            note=proj.note,
-            created_at=proj.created_at,
-            updated_at=proj.updated_at,
-            asset_count=asset_count,
-            preview_images=preview_map.get(proj.id, []),
-            stack_pairs_enabled=proj.stack_pairs_enabled,
-        )
+        _project_out(proj, asset_count, preview_map.get(proj.id))
         for proj, asset_count in rows
     ]
     logger.info("list_projects: returned %d projects", len(response))
@@ -271,19 +279,9 @@ async def get_project(
         )
     ).scalar_one()
 
-    preview_map = await _load_preview_map(db, [proj.id], user_id=current_user.id)
+    preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = schemas.ProjectOut(
-        id=proj.id,
-        title=proj.title,
-        client=proj.client,
-        note=proj.note,
-        created_at=proj.created_at,
-        updated_at=proj.updated_at,
-        asset_count=count,
-        preview_images=preview_map.get(proj.id, []),
-        stack_pairs_enabled=proj.stack_pairs_enabled,
-    )
+    result = _project_out(proj, count, preview_map.get(proj.id))
     logger.info("get_project: id=%s asset_count=%s", proj.id, count)
     return result
 
@@ -319,6 +317,12 @@ async def update_project(
     if body.note is not None:
         proj.note = body.note.strip() or None
         updated = True
+    if body.tags is not None:
+        proj.tags = body.tags
+        updated = True
+    if body.archived is not None and body.archived != (proj.archived_at is not None):
+        proj.archived_at = datetime.now(timezone.utc) if body.archived else None
+        updated = True
     if body.stack_pairs_enabled is not None:
         proj.stack_pairs_enabled = body.stack_pairs_enabled
         updated = True
@@ -341,19 +345,9 @@ async def update_project(
         )
     ).scalar_one()
 
-    preview_map = await _load_preview_map(db, [proj.id], user_id=current_user.id)
+    preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = schemas.ProjectOut(
-        id=proj.id,
-        title=proj.title,
-        client=proj.client,
-        note=proj.note,
-        created_at=proj.created_at,
-        updated_at=proj.updated_at,
-        asset_count=count,
-        preview_images=preview_map.get(proj.id, []),
-        stack_pairs_enabled=proj.stack_pairs_enabled,
-    )
+    result = _project_out(proj, count, preview_map.get(proj.id))
     logger.info("update_project: id=%s success", project_id)
     return result
 

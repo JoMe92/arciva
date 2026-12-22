@@ -1,10 +1,14 @@
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 from .deps import get_settings
 from .routers import (
@@ -48,19 +52,33 @@ startup_logger = logging.getLogger("arciva.startup")
 
 class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):  # type: ignore[override]
-        response = await super().get_response(path, scope)
-        if response.status_code != 404 or scope.get("method") not in {
-            "GET",
-            "HEAD",
-        }:
-            return response
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as exc:
+            accept = Headers(scope=scope).get("accept", "")
+            is_page = "text/html" in accept and not path.startswith("v1/")
+            if exc.status_code != 404 or not is_page:
+                raise
+            response = await super().get_response("index.html", scope)
+        if path.startswith("assets/") and response.status_code == 200:
+            # Vite puts a content hash into these file names.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
-        headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
-        accept_header = headers.get("accept", "")
-        wants_html = "text/html" in accept_header or not accept_header
-        if not wants_html:
-            return response
-        return await super().get_response("index.html", scope)
+
+class TextGZipMiddleware(GZipMiddleware):
+    """Compress everything except photos and archives."""
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if path.endswith(("/preview", "/download", "/thumbs/256")) or (
+            "/derivatives/" in path
+        ):
+            await self.app(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
 
 
 def create_app() -> FastAPI:
@@ -74,7 +92,7 @@ def create_app() -> FastAPI:
     )
 
     tracer_provider = None
-    if _OTEL_AVAILABLE:
+    if _OTEL_AVAILABLE and os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         resource = Resource.create(attributes={"service.name": "arciva-backend"})
         tracer_provider = TracerProvider(resource=resource)
         otlp_exporter = OTLPSpanExporter()  # Defaults to localhost:4317 or env var
@@ -85,14 +103,21 @@ def create_app() -> FastAPI:
         LoggingInstrumentor().instrument(set_logging_format=True)
         SQLAlchemyInstrumentor().instrument()
     else:  # pragma: no cover - exercised implicitly during tests
-        startup_logger.info(
-            "OpenTelemetry not installed; skipping tracing instrumentation"
-        )
+        startup_logger.info("OTEL_EXPORTER_OTLP_ENDPOINT not set; tracing is disabled")
 
-    app = FastAPI(title="Arciva API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        db_label = s.database_url or s.app_db_path
+        startup_logger.info("Ensuring base schema on %s", db_label)
+        await ensure_base_schema()
+        startup_logger.info("Base schema ready on %s", db_label)
+        yield
+
+    app = FastAPI(title="Arciva API", version="0.3.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
+    app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.allowed_origins,
@@ -109,13 +134,6 @@ def create_app() -> FastAPI:
     app.include_router(hub.router)
     app.include_router(export_jobs.router)
     app.include_router(bulk_image_exports.router)
-
-    @app.on_event("startup")
-    async def _bootstrap_schema():
-        db_label = s.database_url or s.app_db_path
-        startup_logger.info("Ensuring base schema on %s", db_label)
-        await ensure_base_schema()
-        startup_logger.info("Base schema ready on %s", db_label)
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):

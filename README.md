@@ -2,7 +2,7 @@
 
 Arciva is a project-first archive for photo projects. It keeps project cards with people, notes, and assets together, featuring background ingest, deduplication, RAW/EXIF reading, and fast thumbnail generation.
 
-**Status: Alpha (v0.1.0)** — Expect schema/API changes between releases.
+**Status: Alpha (v0.2.0)** — Expect schema/API changes between releases.
 
 ## Features
 
@@ -23,7 +23,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 1. **Clone the repository**:
 
     ```bash
-    git clone https://github.com/yourusername/arciva.git
+    git clone https://github.com/JoMe92/arciva.git
     cd arciva
     ```
 
@@ -56,7 +56,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
     Open a terminal (PowerShell or WSL2):
 
     ```bash
-    git clone https://github.com/yourusername/arciva.git
+    git clone https://github.com/JoMe92/arciva.git
     cd arciva
     ```
 
@@ -96,7 +96,6 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 | `APP_DB_PATH` | `/data/db/app.db` | Path to SQLite DB (if used). |
 | `APP_MEDIA_ROOT` | `/data/media` | Internal path for media storage. |
 | `LOGS_DIR` | `/data/logs` | Internal path for logs. |
-| `THUMB_SIZES` | `[256]` | JSON list of thumbnail sizes to generate. |
 | `MAX_UPLOAD_MB` | `1000` | Max upload size in MB. |
 | `WORKER_CONCURRENCY` | `2` | Number of concurrent worker tasks. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long to keep exports. |
@@ -153,13 +152,15 @@ We use [Pixi](https://pixi.sh/) for a reproducible development environment.
     curl -fsSL https://pixi.sh/install.sh | bash
     ```
 
-2. **Install Dependencies**:
+2. **Install Rust** with [rustup](https://rustup.rs/). The image pipeline in `native/` is written in Rust. Pixi builds it when you start the app, and `pixi run build-native` builds it on its own.
+
+3. **Install Dependencies**:
 
     ```bash
     pixi install
     ```
 
-3. **Setup Environment**:
+4. **Setup Environment**:
 
     ```bash
     cp backend/.env.example .env
@@ -181,6 +182,8 @@ We use [Pixi](https://pixi.sh/) for a reproducible development environment.
   - Backend: `pixi run dev-backend`
   - Frontend: `pixi run dev-frontend`
   - Tests: `pixi run test-backend`
+
+- **Without Pixi**: `pip install -r backend/requirements.txt ./native` in a Python 3.11 virtual environment.
 
 ## Release Automation
 

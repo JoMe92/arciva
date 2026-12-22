@@ -16,7 +16,6 @@ services:
       APP_MEDIA_ROOT: ${APP_MEDIA_ROOT:-/data/media}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       ALLOWED_ORIGINS__0: ${ALLOWED_ORIGINS__0:-http://localhost:8000}
-      THUMB_SIZES: ${THUMB_SIZES:-[256]}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1000}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       LOGS_DIR: ${LOGS_DIR:-/data/logs}
@@ -50,7 +49,6 @@ services:
       APP_DB_PATH: ${APP_DB_PATH:-/data/db/app.db}
       APP_MEDIA_ROOT: ${APP_MEDIA_ROOT:-/data/media}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      THUMB_SIZES: ${THUMB_SIZES:-[256]}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       LOGS_DIR: ${LOGS_DIR:-/data/logs}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317

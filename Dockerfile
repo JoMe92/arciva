@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:20-bookworm-slim AS frontend-builder
+# The frontend output is the same for every platform, so it is built once.
+FROM --platform=$BUILDPLATFORM node:20-bookworm-slim AS frontend-builder
 WORKDIR /workspace
-RUN corepack enable
+RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 ARG GITHUB_TOKEN
 
@@ -13,6 +14,25 @@ COPY frontend/package.json frontend/
 RUN pnpm install --frozen-lockfile --filter ./frontend
 COPY frontend ./frontend
 RUN pnpm --filter ./frontend build
+
+# Cross-compiles the native image module instead of emulating the target platform.
+FROM --platform=$BUILDPLATFORM rust:1-slim-bookworm AS native-builder
+ARG TARGETARCH
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/maturin \
+    && /opt/maturin/bin/pip install --no-cache-dir "maturin[zig]>=1.7,<2"
+WORKDIR /native
+COPY native ./
+RUN case "$TARGETARCH" in \
+        amd64) target=x86_64-unknown-linux-gnu ;; \
+        arm64) target=aarch64-unknown-linux-gnu ;; \
+        *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && rustup target add "$target" \
+    && PATH="/opt/maturin/bin:$PATH" maturin build --release --locked --zig \
+        --target "$target" --compatibility manylinux_2_28 --out /wheels
 
 FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -35,6 +55,9 @@ WORKDIR /app
 
 COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
+
+COPY --from=native-builder /wheels /tmp/wheels
+RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -r /tmp/wheels
 
 COPY backend ./backend
 COPY --from=frontend-builder /workspace/frontend/dist /app/frontend_dist

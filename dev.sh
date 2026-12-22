@@ -290,6 +290,17 @@ conda_activate() {
   fi
 }
 
+# Builds the image module for the virtualenv if it is missing or has another version.
+ensure_native_module() {
+  local wanted installed
+  wanted=$(sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT_DIR}/native/Cargo.toml" | head -n 1)
+  installed=$("${VENV_DIR}/bin/python" -c 'from importlib.metadata import version; print(version("arciva-imaging"))' 2>/dev/null || true)
+  if [[ "${installed}" != "${wanted}" ]]; then
+    info "Building the native image module ${wanted} (needs Rust)"
+    "${VENV_DIR}/bin/pip" install "${ROOT_DIR}/native"
+  fi
+}
+
 start_backend() {
   [[ -d "${BACKEND_DIR}" ]] || fail "Backend directory not found at ${BACKEND_DIR}"
   pushd "${BACKEND_DIR}" >/dev/null
@@ -323,6 +334,7 @@ start_backend() {
       if [[ -f requirements.txt ]]; then "${VENV_DIR}/bin/pip" install -r requirements.txt; fi
       "${VENV_DIR}/bin/pip" install 'uvicorn[standard]' fastapi 'sqlalchemy[asyncio]' asyncpg pydantic pydantic-settings pillow >/dev/null || true
     fi
+    ensure_native_module
     info "Starting FastAPI dev server (venv)"
     REDIS_URL="${NEW_REDIS_URL:-$REDIS_URL}" \
       OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" \

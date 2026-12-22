@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+deploy/.env*
+.dev
+.pixi
+**/node_modules
+**/__pycache__
+**/dist
+**/target
+backend/.venv
+backend/tests

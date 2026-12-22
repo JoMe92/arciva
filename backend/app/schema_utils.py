@@ -4,7 +4,7 @@ import asyncio
 import logging
 from typing import Iterable
 
-from sqlalchemy import text
+from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -19,10 +19,38 @@ _asset_metadata_lock = asyncio.Lock()
 _base_schema_ready = False
 _base_schema_lock = asyncio.Lock()
 
+# Any fixed number works, as long as every process uses the same one.
+_SCHEMA_LOCK_ID = 727_482
+
+
+def _lock_schema(conn: Connection) -> None:
+    """Let one process at a time update the schema, until the transaction ends.
+
+    API and worker start independently and must not add the same column twice.
+    """
+    if conn.dialect.name == "sqlite":
+        conn.execute(text("BEGIN IMMEDIATE"))
+    elif conn.dialect.name == "postgresql":
+        conn.execute(select(func.pg_advisory_xact_lock(_SCHEMA_LOCK_ID)))
+
+
+def _add_missing_columns(conn: Connection) -> None:
+    """Bring tables from earlier versions up to date."""
+    from .models import Project
+
+    present = {column["name"] for column in inspect(conn).get_columns("projects")}
+    for name in ("tags", "archived_at"):
+        if name not in present:
+            column_type = Project.__table__.c[name].type.compile(conn.dialect)
+            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {name} {column_type}"))
+            logger.info("ensure_base_schema: added projects.%s", name)
+
 
 async def _create_base_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
+        await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_missing_columns)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 
 

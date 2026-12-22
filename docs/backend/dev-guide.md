@@ -44,7 +44,7 @@ Media/logs: `.dev/app-data` and `.dev/logs`
 
 ## 4) Common tweaks
 - Bigger uploads: `MAX_UPLOAD_MB=...`
-- More thumbnails: `THUMB_SIZES=[256,1024]`
+- Derivative sizes are fixed in `app/services/derivatives.py`
 - Postgres instead of SQLite: set `DATABASE_URL` and keep `APP_MEDIA_ROOT` on a writable volume.
 - LAN testing: keep `ALLOW_LAN_FRONTEND_ORIGINS=true` and use phones/tablets on the same network.
 

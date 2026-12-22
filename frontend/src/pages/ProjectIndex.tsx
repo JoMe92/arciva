@@ -1,15 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence } from 'framer-motion'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import StoneTrailLogo from '../components/StoneTrailLogo'
+import { AppHeader, BottomNav } from '../components/AppNav'
 import ProjectCard from '../components/ProjectCard'
-import { useTheme } from '../shared/theme'
-import Splash from '../components/Splash'
 import { Project } from '../features/projects/types'
 import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
-import { useArchive } from '../features/projects/archive'
+import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
 import ProjectGrid from '../components/ProjectGrid'
 import ProjectGridSkeleton from '../components/ProjectGridSkeleton'
@@ -17,18 +14,19 @@ import StateHint from '../components/StateHint'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
 import GeneralSettingsDialog from '../components/modals/GeneralSettingsDialog'
-import UserMenu from '../features/auth/UserMenu'
 import {
   createProject,
   deleteProject,
   listProjects,
+  updateProject,
   type ProjectApiResponse,
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
 import ProjectSettingsButton from '../components/ProjectSettingsButton'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import { useMobileLayout } from '../shared/hooks/useMobileLayout'
+import { FilterIcon, PlusIcon } from '../features/workspace/components/icons'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useGeneralSettings } from '../shared/settings/general'
 import type { GeneralSettings } from '../shared/settings/general'
 
@@ -49,72 +47,6 @@ const MONTHS = [
 
 const FILTER_PANEL_ID = 'project-filters-panel'
 
-const AppBar: React.FC<{
-  onCreate: () => void
-  onToggleArchive: () => void
-  archiveMode: boolean
-  onOpenSettings: () => void
-  filtersOpen: boolean
-  onToggleFilters: () => void
-  filterCount: number
-}> = ({
-  onCreate,
-  onToggleArchive,
-  archiveMode,
-  onOpenSettings,
-  filtersOpen,
-  onToggleFilters,
-  filterCount,
-}) => {
-  const { mode, toggle } = useTheme()
-  const filterButtonActive = filtersOpen || filterCount > 0
-
-  return (
-    <div className="border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/90 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 py-2 flex items-center gap-3">
-        <StoneTrailLogo className="shrink-0" mode={mode} onToggleTheme={toggle} />
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            onClick={onToggleArchive}
-            className="inline-flex h-8 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
-          >
-            {archiveMode ? 'Exit archive' : 'Enter archive'}
-          </button>
-          <button
-            type="button"
-            onClick={onToggleFilters}
-            className={`inline-flex h-8 items-center rounded-full border px-3 text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${
-              filterButtonActive
-                ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
-                : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] hover:border-[var(--text-muted,#6B645B)]'
-            }`}
-            aria-expanded={filtersOpen}
-            aria-controls={FILTER_PANEL_ID}
-            title="Toggle project filters"
-          >
-            {filterCount ? `Filters (${filterCount})` : 'Filters'}
-          </button>
-          <button
-            onClick={onCreate}
-            className="inline-flex h-8 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
-          >
-            <span className="mr-1">＋</span> New project
-            <kbd className="ml-2 hidden lg:inline text-[10px] text-[var(--text-muted,#6B645B)]">
-              ⌘/Ctrl+N
-            </kbd>
-          </button>
-          <ProjectSettingsButton
-            onClick={onOpenSettings}
-            label="Open application settings"
-            title="Application settings"
-          />
-          <UserMenu />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 const FilterBar: React.FC<{
   projects: Project[]
   q: string
@@ -128,6 +60,7 @@ const FilterBar: React.FC<{
   tags: string[]
   setTags: (t: string[]) => void
   onClearFilters: () => void
+  onEnter?: () => void
   id?: string
 }> = ({
   projects,
@@ -142,6 +75,7 @@ const FilterBar: React.FC<{
   tags,
   setTags,
   onClearFilters,
+  onEnter,
   id,
 }) => {
   const clients = useMemo(() => unique(projects.map((p) => p.client)), [projects])
@@ -229,8 +163,14 @@ const FilterBar: React.FC<{
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  onEnter?.()
+                }
+              }}
               placeholder="Search projects…"
-              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none placeholder:text-[var(--text-muted,#6B645B)]"
+              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none placeholder:text-[var(--text-muted,#6B645B)]"
+              data-testid="project-filter-search"
             />
           </label>
         </div>
@@ -241,7 +181,7 @@ const FilterBar: React.FC<{
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
               <option value="">All clients</option>
               {clients.map((c) => (
@@ -259,7 +199,7 @@ const FilterBar: React.FC<{
             <select
               value={year}
               onChange={(e) => setYear(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
               <option value="">All years</option>
               {years.map((optionYear) => (
@@ -277,7 +217,7 @@ const FilterBar: React.FC<{
             <select
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+              className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
               <option value="">All months</option>
               {MONTHS.map((label, idx) => {
@@ -323,7 +263,7 @@ const FilterBar: React.FC<{
               </svg>
               <span>{tags.length ? `${tags.length} selected` : 'Choose tags'}</span>
             </span>
-            <span className="text-[var(--text-muted,#6B645B)]">{tagPickerOpen ? '▲' : '▼'}</span>
+            <span className="text-[var(--text-muted,#6B645B)]">{tagPickerOpen ? '−' : '+'}</span>
           </button>
           {tagPickerOpen && (
             <div
@@ -428,100 +368,6 @@ const FilterBar: React.FC<{
   )
 }
 
-const ArchiveIcon: React.FC<{ className?: string }> = ({ className = 'h-5 w-5' }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <rect x="3.5" y="5" width="17" height="4.5" rx="1.8" />
-    <path d="M5 9.5V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9.5" />
-    <path d="M9 14h6" />
-  </svg>
-)
-
-const MobileTopBar: React.FC<{
-  filtersOpen: boolean
-  filterCount: number
-  onToggleFilters: () => void
-  filterPanelId: string
-}> = ({ filtersOpen, filterCount, onToggleFilters, filterPanelId }) => {
-  const { mode, toggle } = useTheme()
-  const filterButtonActive = filtersOpen || filterCount > 0
-  return (
-    <div className="fixed inset-x-0 top-0 z-50 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 backdrop-blur">
-      <div className="px-4 py-3 flex items-center justify-between gap-3">
-        <StoneTrailLogo
-          className="text-base"
-          showLabel={false}
-          mode={mode}
-          onToggleTheme={toggle}
-        />
-        <div className="flex items-center gap-2">
-          <UserMenu variant="compact" />
-          <button
-            type="button"
-            onClick={onToggleFilters}
-            className={`inline-flex h-11 min-w-[120px] items-center justify-center rounded-full border px-4 text-[13px] font-medium transition ${
-              filterButtonActive
-                ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
-                : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] hover:border-[var(--text-muted,#6B645B)]'
-            }`}
-            aria-expanded={filtersOpen}
-            aria-controls={filterPanelId}
-          >
-            {filterCount ? `Filters (${filterCount})` : 'Filters'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const MobileActionBar: React.FC<{
-  archiveMode: boolean
-  onToggleArchive: () => void
-  onCreate: () => void
-  onOpenSettings: () => void
-}> = ({ archiveMode, onToggleArchive, onCreate, onOpenSettings }) => (
-  <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 px-4 py-3 backdrop-blur">
-    <div className="flex items-center gap-3">
-      <button
-        type="button"
-        onClick={onToggleArchive}
-        className={`flex h-14 flex-1 flex-col items-center justify-center rounded-2xl border border-transparent text-[12px] font-semibold ${
-          archiveMode ? 'text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)]'
-        }`}
-        aria-pressed={archiveMode}
-      >
-        <ArchiveIcon className="h-5 w-5" />
-        <span>Archive</span>
-      </button>
-      <button
-        type="button"
-        onClick={onCreate}
-        className="inline-flex h-14 shrink-0 items-center rounded-full bg-[var(--primary,#A56A4A)] px-6 text-[var(--primary-contrast,#FFFFFF)] text-[13px] font-semibold tracking-tight shadow-[0_12px_24px_rgba(31,30,27,0.2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#6B7C7A)]"
-      >
-        <span className="mr-2 text-xl leading-none">＋</span>
-        New project
-      </button>
-      <button
-        type="button"
-        onClick={onOpenSettings}
-        className="flex h-14 flex-1 flex-col items-center justify-center rounded-2xl border border-transparent text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
-      >
-        <SettingsIcon className="h-5 w-5" />
-        <span>Settings</span>
-      </button>
-    </div>
-  </div>
-)
-
 const MobileProjectFeed: React.FC<{
   projects: Project[]
   onOpen: (id: string) => void
@@ -533,7 +379,7 @@ const MobileProjectFeed: React.FC<{
 }> = ({ projects, onOpen, onArchive, onUnarchive, archiveMode, onEdit, onSelectPrimary }) => {
   if (!projects.length) return null
   return (
-    <div className="space-y-6">
+    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
       {projects.map((project) => (
         <ProjectCard
           key={project.id}
@@ -551,9 +397,12 @@ const MobileProjectFeed: React.FC<{
   )
 }
 
-export default function ProjectIndex() {
+type ArchiveChange = { projectId: string; archived: boolean }
+type Notice = { message: string; undo?: ArchiveChange }
+
+/** The start page with all current projects, or the archive. */
+export default function ProjectIndex({ archiveMode = false }: { archiveMode?: boolean }) {
   const navigate = useNavigate()
-  const [ready, setReady] = useState(false)
   const { update } = useLastOpened()
   const queryClient = useQueryClient()
 
@@ -565,8 +414,9 @@ export default function ProjectIndex() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const { archived, isArchived, archive, unarchive } = useArchive()
-  const [archiveMode, setArchiveMode] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [editProject, setEditProject] = useState<Project | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
@@ -579,12 +429,13 @@ export default function ProjectIndex() {
     },
     [setGeneralSettings]
   )
-  const isMobileLayout = useMobileLayout()
+  const isMobileLayout = useCompactLayout().compact
 
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), 400)
-    return () => clearTimeout(t)
-  }, [])
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 6000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   const {
     data: apiProjects,
@@ -596,8 +447,12 @@ export default function ProjectIndex() {
     queryFn: listProjects,
   })
 
-  // Local overlays for edits so tags and other changes reflect immediately
-  const [localEdits, setLocalEdits] = useState<Record<string, Partial<Project>>>({})
+  useEffect(() => {
+    if (!apiProjects) return
+    void carryOverArchive(apiProjects).then((changed) => {
+      if (changed) queryClient.invalidateQueries({ queryKey: ['projects'] })
+    })
+  }, [apiProjects, queryClient])
 
   const dynamicProjects = useMemo<Project[]>(() => {
     if (!apiProjects) return []
@@ -607,10 +462,41 @@ export default function ProjectIndex() {
   const includeDemoProjects =
     import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_PROJECTS === 'true'
 
-  const baseProjects = useMemo(() => {
-    const combined = includeDemoProjects ? [...dynamicProjects, ...PROJECTS] : [...dynamicProjects]
-    return combined.map((p) => ({ ...p, ...(localEdits[p.id] || {}) }))
-  }, [dynamicProjects, includeDemoProjects, localEdits])
+  const baseProjects = useMemo(
+    () => (includeDemoProjects ? [...dynamicProjects, ...PROJECTS] : dynamicProjects),
+    [dynamicProjects, includeDemoProjects]
+  )
+
+  const patchCachedProject = useCallback(
+    (projectId: string, patch: Partial<ProjectApiResponse>) => {
+      queryClient.setQueryData<ProjectApiResponse[]>(['projects'], (projects) =>
+        projects?.map((project) => (project.id === projectId ? { ...project, ...patch } : project))
+      )
+    },
+    [queryClient]
+  )
+
+  const setArchived = useCallback(
+    async ({ projectId, archived }: ArchiveChange) => {
+      // A list that is still loading would bring back the old state.
+      await queryClient.cancelQueries({ queryKey: ['projects'] })
+      patchCachedProject(projectId, { archived })
+      setNotice({
+        message: archived ? 'Project moved to the archive.' : 'Project moved back to the projects.',
+        undo: { projectId, archived: !archived },
+      })
+      try {
+        await updateProject(projectId, { archived })
+      } catch (err) {
+        patchCachedProject(projectId, { archived: !archived })
+        const reason = err instanceof Error ? err.message : 'Unknown error'
+        setNotice({
+          message: `Could not ${archived ? 'archive' : 'restore'} the project: ${reason}`,
+        })
+      }
+    },
+    [patchCachedProject, queryClient]
+  )
 
   const previewMutation = useMutation({
     mutationFn: ({ projectId, assetId }: { projectId: string; assetId: string }) =>
@@ -632,12 +518,6 @@ export default function ProjectIndex() {
       setDeleteTarget(null)
       setEditProject((prev) => (prev && prev.id === vars.projectId ? null : prev))
       setEditOpen(false)
-      setLocalEdits((prev) => {
-        if (!(vars.projectId in prev)) return prev
-        const { [vars.projectId]: _omit, ...rest } = prev
-        return rest
-      })
-      unarchive(vars.projectId)
       queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
     onError: (err: unknown) => {
@@ -660,15 +540,6 @@ export default function ProjectIndex() {
       reordered.unshift({ ...selected })
       const normalized = reordered.map((img, order) => ({ ...img, order }))
       const primaryUrl = normalized[0]?.url ?? null
-
-      setLocalEdits((prev) => ({
-        ...prev,
-        [projectId]: {
-          ...(prev[projectId] || {}),
-          previewImages: normalized,
-          image: primaryUrl,
-        },
-      }))
 
       setEditProject((prev) =>
         prev && prev.id === projectId
@@ -697,13 +568,13 @@ export default function ProjectIndex() {
 
       queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
-    [baseProjects, previewMutation, queryClient, setLocalEdits]
+    [baseProjects, previewMutation, queryClient]
   )
 
   const allTags = useMemo(() => unique(baseProjects.flatMap((p) => p.tags || [])), [baseProjects])
   const visible = useMemo(
-    () => baseProjects.filter((p) => (archiveMode ? isArchived(p.id) : !isArchived(p.id))),
-    [archiveMode, baseProjects, isArchived]
+    () => baseProjects.filter((p) => Boolean(p.archived) === archiveMode),
+    [archiveMode, baseProjects]
   )
   const filtered = useMemo(
     () =>
@@ -739,8 +610,6 @@ export default function ProjectIndex() {
     setModalOpen(true)
   }, [])
 
-  const createTagsRef = useRef<string[] | null>(null)
-
   const createMutation = useMutation({
     mutationFn: createProject,
     onSuccess: (proj) => {
@@ -748,14 +617,6 @@ export default function ProjectIndex() {
       closeCreateModal()
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       const newId = proj.id
-      // Overlay tags chosen during creation so filters include them
-      if (createTagsRef.current && createTagsRef.current.length) {
-        setLocalEdits((prev) => ({
-          ...prev,
-          [newId]: { ...(prev[newId] || {}), tags: [...createTagsRef.current!] },
-        }))
-      }
-      createTagsRef.current = null
       update(newId)
       navigate(`/projects/${newId}`)
     },
@@ -767,11 +628,10 @@ export default function ProjectIndex() {
   function createProjectHandler(title: string, desc: string, clientName: string, tgs: string[]) {
     const payload = {
       title: title || 'Untitled project',
-      client: clientName || undefined,
+      client: clientName === 'Unassigned' ? undefined : clientName,
       note: desc || undefined,
+      tags: tgs,
     }
-    // Persist tags locally after creation succeeds
-    createTagsRef.current = tgs || []
     createMutation.mutate(payload)
   }
 
@@ -793,11 +653,9 @@ export default function ProjectIndex() {
     },
     [navigate, update]
   )
-  const onArchive = (id: string) => archive(id)
-  const onUnarchive = (id: string) => unarchive(id)
+  const onArchive = (id: string) => void setArchived({ projectId: id, archived: true })
+  const onUnarchive = (id: string) => void setArchived({ projectId: id, archived: false })
 
-  const [editOpen, setEditOpen] = useState(false)
-  const [editProject, setEditProject] = useState<Project | null>(null)
   const openEditor = useCallback((p: Project) => {
     setEditProject(p)
     setEditOpen(true)
@@ -806,42 +664,22 @@ export default function ProjectIndex() {
     setEditOpen(false)
   }
 
-  // Apply edits locally so the grid reflects changes immediately.
-  // We optimistically update the React Query cache for 'projects'.
-  const handleSave = (updated: Project) => {
-    // Keep modal state in sync
-    setEditProject(updated)
-
-    // Update API-backed projects in cache so derived lists re-render
-    queryClient.setQueryData<ProjectApiResponse[] | undefined>(['projects'], (old) => {
-      if (!old) return old
-      const idx = old.findIndex((p) => p.id === updated.id)
-      if (idx === -1) return old
-      const next = old.slice()
-      next[idx] = {
-        ...next[idx],
-        title: updated.title,
-        client: updated.client || null,
-        // Map optional description fields; prefer 'note' if present, fallback to 'blurb'
-        note: updated.note ?? updated.blurb ?? next[idx].note ?? null,
-        // Touch updated_at to reflect change locally
-        updated_at: new Date().toISOString(),
-      }
-      return next
+  /** The dialog shows the message if this fails and stays open. */
+  const handleSave = async (updated: Project) => {
+    const saved = await updateProject(updated.id, {
+      title: updated.title,
+      // An empty text clears the field, null would leave it unchanged.
+      client: updated.client === 'Unassigned' ? '' : updated.client,
+      note: updated.note ?? '',
+      tags: updated.tags ?? [],
     })
-
-    // Overlay tags and other edits locally (works for API + static projects)
-    setLocalEdits((prev) => ({
-      ...prev,
-      [updated.id]: {
-        ...(prev[updated.id] || {}),
-        title: updated.title,
-        client: updated.client,
-        note: updated.note ?? updated.blurb,
-        tags: updated.tags,
-      },
-    }))
-
+    patchCachedProject(updated.id, {
+      title: saved.title,
+      client: saved.client,
+      note: saved.note,
+      tags: saved.tags,
+      updated_at: saved.updated_at,
+    })
     closeEditor()
   }
 
@@ -854,7 +692,6 @@ export default function ProjectIndex() {
     if (tags.length) count += tags.length
     return count
   }, [client, month, q, tags, year])
-  const handleToggleArchive = () => setArchiveMode((a) => !a)
   const hasAnyFilters = Boolean(q || client || year || month || tags.length)
   const toggleFilters = useCallback(() => {
     setFiltersOpen((open) => !open)
@@ -888,10 +725,10 @@ export default function ProjectIndex() {
   )
 
   const showLoadingSkeleton = loadingProjects && !apiProjects
-  const headerTitle = archiveMode ? 'Archive' : 'Project Cards'
+  const title = archiveMode ? 'Archive' : 'Projects'
   const headerCopy = archiveMode
-    ? 'Archived projects are hidden from the main view.'
-    : 'A Project Card is your project hub—context, assets, and progress, neatly linked and searchable.'
+    ? 'Archived projects are hidden from the start page. Their photos stay in the library.'
+    : 'Archive organized once, find forever.'
   const stateBlocks = (
     <>
       {projectsError && (
@@ -906,66 +743,143 @@ export default function ProjectIndex() {
           onAction={openCreateModal}
         />
       )}
-      {!loadingProjects && !filtered.length && (
-        <StateHint
-          message={
-            hasAnyFilters
-              ? 'No projects match your current filters.'
-              : 'No projects yet — create one to get started.'
-          }
-          actionLabel={hasAnyFilters ? 'Clear filters' : 'Create project'}
-          onAction={hasAnyFilters ? clearFilters : openCreateModal}
-        />
-      )}
+      {apiProjects && !filtered.length ? (
+        hasAnyFilters ? (
+          <StateHint
+            message="No projects match your current filters."
+            actionLabel="Clear filters"
+            onAction={clearFilters}
+          />
+        ) : archiveMode ? (
+          <StateHint message="The archive is empty. To archive a project, open its settings on the start page and choose Archive." />
+        ) : (
+          <StateHint
+            message={
+              baseProjects.length
+                ? 'All projects are in the archive.'
+                : 'No projects yet — create one to get started.'
+            }
+            actionLabel="Create project"
+            onAction={openCreateModal}
+          />
+        )
+      ) : null}
     </>
   )
 
-  const desktopContent = (
-    <>
-      <div className="sticky top-0 z-40">
-        <AppBar
-          onCreate={openCreateModal}
-          onToggleArchive={handleToggleArchive}
-          archiveMode={archiveMode}
-          onOpenSettings={openGeneralSettings}
-          filtersOpen={filtersOpen}
-          onToggleFilters={toggleFilters}
-          filterCount={filterCount}
-        />
-        <div
-          className="border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/90 backdrop-blur"
-          hidden={!filtersOpen}
+  const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const header = (
+    <AppHeader
+      title={title}
+      menuItems={[
+        {
+          key: 'settings',
+          label: 'Settings',
+          icon: <SettingsIcon className="h-4 w-4" />,
+          onSelect: openGeneralSettings,
+        },
+      ]}
+    >
+      {isMobileLayout ? (
+        <button
+          type="button"
+          onClick={toggleFilters}
+          aria-label={filterLabel}
+          aria-expanded={filtersOpen}
+          aria-controls={FILTER_PANEL_ID}
+          className="icon-button relative"
         >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
-            <FilterBar
-              id={FILTER_PANEL_ID}
-              projects={baseProjects}
-              q={q}
-              setQ={setQ}
-              client={client}
-              setClient={setClient}
-              year={year}
-              setYear={setYear}
-              month={month}
-              setMonth={setMonth}
-              tags={tags}
-              setTags={setTags}
-              onClearFilters={clearFilters}
-            />
-          </div>
-        </div>
-        <AnimatePresence>{!ready && <Splash />}</AnimatePresence>
-      </div>
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
-        <header className="mb-4">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text,#1F1E1B)]">
-            {headerTitle}
-          </h1>
-          <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
-        </header>
+          <FilterIcon className="h-5 w-5" aria-hidden="true" />
+          {filterCount ? (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] px-1 text-[11px] font-semibold text-[var(--primary-contrast,#FFFFFF)]"
+            >
+              {filterCount}
+            </span>
+          ) : null}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={toggleFilters}
+          aria-expanded={filtersOpen}
+          aria-controls={FILTER_PANEL_ID}
+          className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
+            filtersOpen || filterCount
+              ? 'border-[var(--text,#1F1E1B)]'
+              : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
+          }`}
+        >
+          {filterLabel}
+        </button>
+      )}
+      {archiveMode ? null : (
+        <button
+          type="button"
+          onClick={openCreateModal}
+          aria-label="New project"
+          title="New project (Ctrl+N)"
+          data-testid="new-project-button"
+          className={
+            isMobileLayout
+              ? 'icon-button'
+              : 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
+          }
+        >
+          <PlusIcon className={isMobileLayout ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
+          {isMobileLayout ? null : 'New project'}
+        </button>
+      )}
+      {isMobileLayout ? null : (
+        <ProjectSettingsButton onClick={openGeneralSettings} title="Application settings" />
+      )}
+    </AppHeader>
+  )
+
+  return (
+    <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+      <div className="sticky top-0 z-40">{header}</div>
+      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-7xl px-6 py-8 lg:px-8'}>
+        {filtersOpen ? (
+          <FilterBar
+            id={FILTER_PANEL_ID}
+            projects={visible}
+            q={q}
+            setQ={setQ}
+            client={client}
+            setClient={setClient}
+            year={year}
+            setYear={setYear}
+            month={month}
+            setMonth={setMonth}
+            tags={tags}
+            setTags={setTags}
+            onClearFilters={clearFilters}
+            onEnter={() => {
+              if (filtered.length > 0) onOpen(filtered[0].id)
+            }}
+          />
+        ) : null}
+        {isMobileLayout ? null : (
+          <header className="mb-4">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
+          </header>
+        )}
         {stateBlocks}
         {showLoadingSkeleton ? (
           <ProjectGridSkeleton />
+        ) : isMobileLayout ? (
+          <MobileProjectFeed
+            projects={filtered}
+            onOpen={onOpen}
+            onArchive={onArchive}
+            onUnarchive={onUnarchive}
+            archiveMode={archiveMode}
+            onEdit={openEditor}
+            onSelectPrimary={handleSelectPrimary}
+          />
         ) : (
           <ProjectGrid
             items={filtered}
@@ -979,76 +893,24 @@ export default function ProjectIndex() {
           />
         )}
       </main>
-    </>
-  )
-
-  const mobileContent = (
-    <>
-      <MobileTopBar
-        filtersOpen={filtersOpen}
-        filterCount={filterCount}
-        onToggleFilters={toggleFilters}
-        filterPanelId={FILTER_PANEL_ID}
-      />
-      <AnimatePresence>{!ready && <Splash />}</AnimatePresence>
-      <main className="px-4 pt-24 pb-32">
-        {filtersOpen ? (
-          <div className="mb-6">
-            <FilterBar
-              id={FILTER_PANEL_ID}
-              projects={baseProjects}
-              q={q}
-              setQ={setQ}
-              client={client}
-              setClient={setClient}
-              year={year}
-              setYear={setYear}
-              month={month}
-              setMonth={setMonth}
-              tags={tags}
-              setTags={setTags}
-              onClearFilters={clearFilters}
-            />
-          </div>
-        ) : null}
-        <header className="mb-5">
-          <p className="text-[11px] uppercase tracking-[0.25em] text-[var(--text-muted,#6B645B)]">
-            Arciva
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--text,#1F1E1B)]">
-            {headerTitle}
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
-        </header>
-        {stateBlocks}
-        {showLoadingSkeleton ? (
-          <ProjectGridSkeleton />
-        ) : (
-          <MobileProjectFeed
-            projects={filtered}
-            onOpen={onOpen}
-            onArchive={onArchive}
-            onUnarchive={onUnarchive}
-            archiveMode={archiveMode}
-            onEdit={openEditor}
-            onSelectPrimary={handleSelectPrimary}
-          />
-        )}
-      </main>
-      <MobileActionBar
-        archiveMode={archiveMode}
-        onToggleArchive={handleToggleArchive}
-        onCreate={openCreateModal}
-        onOpenSettings={openGeneralSettings}
-      />
-    </>
-  )
-
-  const layout = isMobileLayout ? mobileContent : desktopContent
-
-  return (
-    <div className="min-h-screen bg-[var(--surface-subtle,#FBF7EF)]">
-      {layout}
+      {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
+      {notice ? (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
+        >
+          <span className="flex-1 py-2">{notice.message}</span>
+          {notice.undo ? (
+            <button
+              type="button"
+              onClick={() => notice.undo && void setArchived(notice.undo)}
+              className="h-11 px-2 font-semibold underline"
+            >
+              Undo
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <ProjectSettingsDialog
         open={editOpen}
         project={editProject}
@@ -1058,9 +920,15 @@ export default function ProjectIndex() {
           update(id)
           navigate(`/projects/${id}`)
         }}
-        archived={editProject ? isArchived(editProject.id) : false}
-        onArchive={onArchive}
-        onUnarchive={onUnarchive}
+        archived={archiveMode}
+        onArchive={(id) => {
+          closeEditor()
+          onArchive(id)
+        }}
+        onUnarchive={(id) => {
+          closeEditor()
+          onUnarchive(id)
+        }}
         existingTags={allTags}
         onRequestDelete={handleRequestDelete}
       />

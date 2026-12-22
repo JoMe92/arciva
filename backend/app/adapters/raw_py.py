@@ -169,6 +169,28 @@ class RawPyAdapter:
             preview_height=preview_height,
         )
 
+    def develop(self, path: Path) -> bytes:
+        """
+        Develop a RAW file at full size.
+
+        Returns
+        -------
+        bytes
+            Upright 8-bit RGB pixels as a binary PPM file.
+        """
+
+        if rawpy is None:  # pragma: no cover - guarded import path
+            raise RawPyAdapterError("rawpy is not installed")
+        try:
+            with rawpy.imread(str(path)) as raw:
+                rgb = raw.postprocess(
+                    output_bps=8, use_camera_wb=True, no_auto_bright=True
+                )
+        except rawpy.LibRawError as exc:
+            raise RawPyAdapterError(str(exc)) from exc
+        height, width = rgb.shape[:2]
+        return b"P6 %d %d 255\n" % (width, height) + rgb.tobytes()
+
     @staticmethod
     def _to_int(value: Any) -> Optional[int]:
         """

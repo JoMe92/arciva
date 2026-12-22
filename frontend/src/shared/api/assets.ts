@@ -1,13 +1,7 @@
 import { withBase } from './base'
 
 export type AssetStatus =
-  | 'UPLOADING'
-  | 'QUEUED'
-  | 'PROCESSING'
-  | 'READY'
-  | 'DUPLICATE'
-  | 'MISSING_SOURCE'
-  | 'ERROR'
+  'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
 
 export type ColorLabelValue = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
 
@@ -16,6 +10,8 @@ export type AssetListItem = {
   link_id: string
   status: AssetStatus
   thumb_url?: string | null
+  /** About 1024 px, for large tiles and high-density screens. */
+  grid_url?: string | null
   preview_url?: string | null
   original_filename?: string | null
   size_bytes?: number | null
@@ -121,6 +117,10 @@ export function assetThumbUrl(item: AssetListItem): string | null {
   return withBase(item.thumb_url ?? null)
 }
 
+export function assetGridUrl(item: AssetListItem): string | null {
+  return withBase(item.grid_url ?? null)
+}
+
 export function assetPreviewUrl(item: AssetListItem): string | null {
   const candidate = item.preview_url ?? item.thumb_url ?? null
   return withBase(candidate)
@@ -170,7 +170,7 @@ export async function getAsset(
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw Object.assign(new Error(await res.text()), { status: res.status })
   }
   return (await res.json()) as AssetDetail
 }
@@ -266,7 +266,7 @@ export async function loadMetadataFromProject(
 }
 
 export type QuickFixCropSettingsPayload = {
-  aspect_ratio?: number | null
+  aspect_ratio?: number | string | null
   rotation?: number | null
 }
 
@@ -298,6 +298,16 @@ export type QuickFixAdjustmentsPayload = {
   color?: QuickFixColorSettingsPayload | null
   grain?: QuickFixGrainSettingsPayload | null
   geometry?: QuickFixGeometrySettingsPayload | null
+  // New v0.3.0
+  curves?: any | null // Simplified for shared type, ideally strict
+  hsl?: any | null
+  splitToning?: any | null
+  vignette?: any | null
+  sharpen?: any | null
+  clarity?: any | null
+  dehaze?: any | null
+  denoise?: any | null
+  distortion?: any | null
 }
 
 export async function previewQuickFix(
@@ -323,15 +333,12 @@ export async function saveQuickFixAdjustments(
   assetId: string,
   payload: QuickFixAdjustmentsPayload
 ): Promise<AssetDetail> {
-  const res = await fetch(
-    withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(payload ?? {}),
-    }
-  )
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload ?? {}),
+  })
   if (!res.ok) {
     throw new Error(await res.text())
   }
@@ -355,15 +362,12 @@ export async function applyQuickFixBatch(
     auto_white_balance: payload.autoWhiteBalance,
     auto_crop: payload.autoCrop,
   }
-  const res = await fetch(
-    withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body),
-    }
-  )
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body),
+  })
   if (!res.ok) {
     throw new Error(await res.text())
   }

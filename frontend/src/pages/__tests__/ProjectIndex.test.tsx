@@ -1,0 +1,158 @@
+import React from 'react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import ProjectIndex from '../ProjectIndex'
+import { listProjects, updateProject, type ProjectApiResponse } from '../../shared/api/projects'
+import { ARCHIVE_KEY } from '../../features/projects/archive'
+import { ThemeProvider } from '../../shared/theme'
+import { BulkExportProvider } from '../../shared/bulkExport/BulkImageExportContext'
+
+vi.mock('../../shared/api/projects', () => ({
+  listProjects: vi.fn(),
+  createProject: vi.fn(),
+  updateProject: vi.fn(),
+  deleteProject: vi.fn(),
+}))
+
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const mockNavigate = vi.fn()
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual('react-router-dom')),
+  useNavigate: () => mockNavigate,
+}))
+
+let server: ProjectApiResponse[]
+
+const project = (id: string, title: string, archived = false): ProjectApiResponse => ({
+  id,
+  title,
+  client: 'Client A',
+  note: null,
+  tags: [],
+  archived,
+  asset_count: 0,
+  created_at: '2023-10-01T10:00:00Z',
+  updated_at: '2023-10-01T10:00:00Z',
+  preview_images: [],
+})
+
+function renderPage(archiveMode = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <BulkExportProvider>
+          <MemoryRouter>
+            <ProjectIndex archiveMode={archiveMode} />
+          </MemoryRouter>
+        </BulkExportProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
+async function openSettings(id: string) {
+  fireEvent.click(await screen.findByTestId(`project-card-edit-${id}`))
+  return within(await screen.findByRole('dialog'))
+}
+
+describe('ProjectIndex', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    server = [project('p1', 'Alps'), project('p2', 'Baltic', true)]
+    vi.mocked(listProjects).mockImplementation(async () => server.map((item) => ({ ...item })))
+    vi.mocked(updateProject).mockImplementation(async (id, patch) => {
+      server = server.map((item) =>
+        item.id === id ? ({ ...item, ...patch } as ProjectApiResponse) : item
+      )
+      return server.find((item) => item.id === id)!
+    })
+  })
+
+  it('opens the first match with Enter in the search', async () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    const search = screen.getByPlaceholderText('Search projects…')
+    await screen.findByText('Alps')
+    fireEvent.change(search, { target: { value: 'Alps' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
+  })
+
+  it('shows archived projects only in the archive', async () => {
+    renderPage(true)
+    expect(await screen.findByText('Baltic')).toBeInTheDocument()
+    expect(screen.queryByText('Alps')).not.toBeInTheDocument()
+  })
+
+  it('explains an empty archive without offering to create a project', async () => {
+    server = [project('p1', 'Alps')]
+    renderPage(true)
+    expect(await screen.findByText(/The archive is empty/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
+  })
+
+  it('archives on the server and can undo it', async () => {
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
+    expect(screen.queryByText('Alps')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('p1', { archived: false }))
+    expect(screen.getByText('Alps')).toBeInTheDocument()
+  })
+
+  it('brings the project back if archiving fails', async () => {
+    vi.mocked(updateProject).mockRejectedValue(new Error('Server is busy'))
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
+    expect(await screen.findByText(/Server is busy/)).toBeInTheDocument()
+    expect(screen.getByText('Alps')).toBeInTheDocument()
+  })
+
+  it('saves project details', async () => {
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
+    fireEvent.click(dialog.getByRole('button', { name: /save/i }))
+    expect(await screen.findByText('Dolomites')).toBeInTheDocument()
+    expect(updateProject).toHaveBeenCalledWith('p1', {
+      title: 'Dolomites',
+      client: 'Client A',
+      note: '',
+      tags: [],
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('keeps the dialog open with a message if saving fails', async () => {
+    vi.mocked(updateProject).mockRejectedValue(new Error('Server is busy'))
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
+    fireEvent.click(dialog.getByRole('button', { name: /save/i }))
+    expect(await dialog.findByText('Server is busy')).toBeInTheDocument()
+    expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
+    expect(screen.getByText('Alps')).toBeInTheDocument()
+  })
+
+  it('moves the archive of an earlier version to the server once', async () => {
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['p1', 'of another account']))
+    renderPage()
+    await waitFor(() => expect(screen.queryByText('Alps')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(localStorage.getItem(ARCHIVE_KEY)).toBe(JSON.stringify(['of another account']))
+    )
+    expect(updateProject).toHaveBeenCalledTimes(1)
+    expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
+  })
+})

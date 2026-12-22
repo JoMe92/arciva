@@ -303,3 +303,146 @@ body {
     max-width: none;
   }
 }
+
+/* Shared sizing for touch and safe areas */
+.app-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.icon-button {
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--border, #e3dbcf);
+  background-color: var(--surface, #ffffff);
+  color: var(--text, #1f1e1b);
+  transition: border-color 120ms ease;
+}
+
+.icon-button:hover {
+  border-color: var(--text-muted, #6b645b);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--focus-ring, #c78772);
+  outline-offset: 2px;
+}
+
+.icon-button:disabled {
+  opacity: 0.45;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* iOS zooms the page when a focused field uses less than 16px. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.sheet-in {
+  animation: sheet-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in {
+    animation: none;
+  }
+}
+
+/* Dialogs are centered on large screens and full-width sheets on compact ones.
+   The breakpoints match useCompactLayout. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 3rem);
+  max-height: calc(100dvh - 3rem);
+  overflow: hidden;
+  border: 1px solid var(--border, #e1d3b9);
+  border-radius: 24px;
+  background: var(--surface, #ffffff);
+}
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .dialog-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog-panel {
+    width: 100%;
+    max-width: 48rem;
+    max-height: 94vh;
+    max-height: 94dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    animation: sheet-in 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-panel {
+    animation: none;
+  }
+}
+
+/* Dense panels keep their desktop look but get finger-sized targets on touch. */
+@media (pointer: coarse) {
+  .touch-panel button:not(.touch-compact),
+  .touch-panel select {
+    min-height: 2.75rem;
+  }
+
+  .touch-panel input[type='range'] {
+    box-sizing: content-box;
+    margin-block: -0.5rem;
+    padding-block: 1.1875rem;
+    background-clip: content-box;
+  }
+}

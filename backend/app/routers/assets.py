@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func
 from uuid import UUID
@@ -15,7 +16,7 @@ from ..services.pairing import sync_project_pairs
 from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_asset_to_project
-from ..services import assets as assets_service
+from ..services import assets as assets_service, derivatives
 from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
@@ -220,47 +221,82 @@ async def reprocess_asset(
     return await assets_service.asset_detail(asset, db, storage)
 
 
-@router.get("/assets/{asset_id}/thumbs/256")
-async def get_thumb(
-    asset_id: UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
-    return await get_derivative(asset_id, "thumb_256", db, current_user)
-
-
-@router.get("/assets/{asset_id}/preview")
-async def get_preview(
-    asset_id: UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
-    return await get_derivative(asset_id, "preview_raw", db, current_user)
-
-
-@router.get("/assets/{asset_id}/derivatives/{variant}")
-async def get_derivative(
-    asset_id: UUID,
-    variant: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
+async def _ready_asset(db: AsyncSession, asset_id: UUID, user: models.User):
     await ensure_asset_metadata_column(db)
     asset = (
         await db.execute(
             select(models.Asset).where(
                 models.Asset.id == asset_id,
-                models.Asset.user_id == current_user.id,
+                models.Asset.user_id == user.id,
             )
         )
     ).scalar_one_or_none()
     if not asset or not asset.sha256:
         raise HTTPException(404, "asset not ready")
-    storage = PosixStorage.from_env()
-    path = storage.find_derivative(asset.sha256, variant, "jpg")
+    return asset
+
+
+def _image_response(
+    request: Request, sha256: str, variant: str, path: Path
+) -> Response:
+    """Serve an image; URLs that name exactly this content never expire."""
+    version = f"{sha256[:16]}-{variant}"
+    stat = path.stat()
+    etag = f'"{version}-{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+    fixed = request.query_params.get("v") == version
+    headers = {
+        "ETag": etag,
+        "Cache-Control": (
+            "private, max-age=31536000, immutable" if fixed else "private, no-cache"
+        ),
+    }
+    known = request.headers.get("if-none-match", "")
+    if etag in (tag.strip().removeprefix("W/") for tag in known.split(",")):
+        return Response(status_code=304, headers=headers)
+    return FileResponse(path, media_type="image/jpeg", headers=headers)
+
+
+@router.get("/assets/{asset_id}/thumbs/256")
+async def get_thumb(
+    request: Request,
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    return await get_derivative(
+        request, asset_id, derivatives.THUMB_VARIANT, db, current_user
+    )
+
+
+@router.get("/assets/{asset_id}/preview")
+async def get_preview(
+    request: Request,
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    asset = await _ready_asset(db, asset_id, current_user)
+    preview = derivatives.find_preview(asset.sha256, PosixStorage.from_env())
+    if not preview:
+        raise HTTPException(404, "derivative not found")
+    return _image_response(request, asset.sha256, *preview)
+
+
+@router.get("/assets/{asset_id}/derivatives/{variant}")
+async def get_derivative(
+    request: Request,
+    asset_id: UUID,
+    variant: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    if variant not in {*derivatives.DERIVATIVE_SIZES, *derivatives.PREVIEW_VARIANTS}:
+        raise HTTPException(404, "derivative not found")
+    asset = await _ready_asset(db, asset_id, current_user)
+    path = PosixStorage.from_env().find_derivative(asset.sha256, variant, "jpg")
     if not path:
         raise HTTPException(404, "derivative not found")
-    return FileResponse(path=str(path), media_type="image/jpeg")
+    return _image_response(request, asset.sha256, variant, path)
 
 
 @router.post(
@@ -701,79 +737,6 @@ async def update_preview_flag(
         metadata = await ensure_state_for_link(db, link)
     storage = PosixStorage.from_env()
     return assets_service.serialize_asset_item(asset, link, pair, storage, metadata)
-
-
-@router.post("/assets/{asset_id}/quick-fix/preview")
-async def quick_fix_preview(
-    asset_id: UUID,
-    body: schemas.QuickFixAdjustments,
-    db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
-    # For preview, we want speed. Use the "preview_raw" or "thumb_256" if available.
-    # Ideally "preview_raw" which is usually a decent sized JPEG.
-
-    # FIXME: Deactivated for client-side transition (QuickFix Renderer)
-    raise HTTPException(
-        503, "QuickFix backend rendering is disabled. Use client-side rendering."
-    )
-
-    # await ensure_asset_metadata_column(db)
-    # asset = (
-    #     await db.execute(
-    #         select(models.Asset).where(
-    #             models.Asset.id == asset_id,
-    #             models.Asset.user_id == current_user.id,
-    #         )
-    #     )
-    # ).scalar_one_or_none()
-
-    # if not asset or not asset.sha256:
-    #     raise HTTPException(404, "asset not ready")
-
-    # storage = PosixStorage.from_env()
-
-    # # Try to find a source image to work on
-    # # 1. Preview (best balance)
-    # # 2. Original (if JPEG and small enough? No, might be huge RAW)
-    # # 3. Thumbnail (too small?)
-
-    # path = storage.find_derivative(asset.sha256, "preview_raw", "jpg")
-
-    # def _is_jpeg(asset_obj: models.Asset) -> bool:
-    #     fmt = (asset_obj.format or "").upper()
-    #     mime = (asset_obj.mime or "").lower()
-    #     return fmt in {"JPEG", "JPG"} or mime in {"image/jpeg", "image/jpg"}
-
-    # if (path is None or not path.exists()) and asset.storage_uri and _is_jpeg(asset):
-    #     try:
-    #         original_path = storage.path_from_key(asset.storage_uri)
-    #     except ValueError:
-    #         original_path = None
-    #     if original_path and original_path.exists():
-    #         path = original_path
-
-    # if path is None or not path.exists():
-    #     fallback = storage.find_derivative(asset.sha256, "thumb_256", "jpg")
-    #     if fallback and fallback.exists():
-    #         path = fallback
-
-    # if not path or not path.exists():
-    #     raise HTTPException(404, "source image for preview not found")
-
-    # try:
-    #     with Image.open(path) as img:
-    #         # Apply adjustments
-    #         result_img = adjustments_service.apply_adjustments(img, body)
-
-    #         # Save to buffer
-    #         buf = BytesIO()
-    #         result_img.save(buf, format="JPEG", quality=80)
-    #         buf.seek(0)
-    #         return Response(content=buf.getvalue(), media_type="image/jpeg")
-    # except Exception as e:
-    #     logger.exception("quick_fix_preview failed")
-    #     raise HTTPException(500, f"preview generation failed: {e}")
 
 
 @router.patch(

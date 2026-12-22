@@ -1,0 +1,137 @@
+import React from 'react'
+import { withBase } from '../../../shared/api/base'
+import { CheckIcon } from '../../workspace/components/icons'
+import type { HubTile, HubViewMode } from '../types'
+import { photoDateLabel } from '../utils'
+
+type AssetTileProps = {
+  tile: HubTile
+  viewMode: HubViewMode
+  /** Shows only the photo, for small screens. */
+  compact?: boolean
+  /** Undefined if tiles open a photo instead of selecting it. */
+  selected?: boolean
+  disabled?: boolean
+  onClick: () => void
+}
+
+const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({
+  tile,
+  width,
+  className,
+}) => {
+  const thumb = withBase(tile.primary.thumb_url)
+  const grid = withBase(tile.primary.grid_url)
+  // New photos have no thumbnail until the server has processed them.
+  if (!thumb) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
+  return (
+    <img
+      src={thumb}
+      // The browser picks the smallest size that looks sharp on this screen.
+      srcSet={grid ? `${thumb} 256w, ${grid} 1024w` : undefined}
+      sizes={`${width}px`}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={`object-cover ${className}`}
+    />
+  )
+}
+
+const SelectedMark = () => (
+  <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]">
+    <CheckIcon className="h-4 w-4" aria-hidden="true" />
+  </span>
+)
+
+export default function AssetTile({
+  tile,
+  viewMode,
+  compact,
+  selected,
+  disabled,
+  onClick,
+}: AssetTileProps) {
+  const { primary } = tile
+  const date = photoDateLabel(primary)
+  const type = tile.isPaired && tile.secondary ? 'JPEG + RAW' : primary.type
+  const list = viewMode === 'list'
+
+  const typeBadge =
+    type === 'JPEG' ? null : (
+      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+        {type}
+      </span>
+    )
+
+  const addedBadge = (
+    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+      In project
+    </span>
+  )
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      aria-label={`${primary.original_filename}, ${date}${disabled ? ', already in this project' : ''}`}
+      className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
+        list
+          ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
+          : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`
+      } ${
+        selected
+          ? 'border-[var(--primary,#A56A4A)] ring-2 ring-inset ring-[var(--primary,#A56A4A)]'
+          : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
+      }`}
+    >
+      {list ? (
+        <>
+          <Photo
+            tile={tile}
+            width={64}
+            className={`h-12 w-16 flex-shrink-0 rounded ${disabled ? 'opacity-40' : ''}`}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">
+              {primary.original_filename}
+            </span>
+            <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
+              {date} · {type}
+            </span>
+          </span>
+          <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
+            {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
+          </span>
+          {selected ? <SelectedMark /> : null}
+          {disabled ? addedBadge : null}
+        </>
+      ) : (
+        <>
+          <Photo
+            tile={tile}
+            width={compact ? 128 : 256}
+            className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
+          />
+          {typeBadge}
+          {disabled ? <span className="absolute right-1.5 top-1.5">{addedBadge}</span> : null}
+          {compact ? null : (
+            <span className="block w-full flex-shrink-0 px-3 py-2">
+              <span className="block truncate text-sm font-semibold">
+                {primary.original_filename}
+              </span>
+              <span className="block text-xs text-[var(--text-muted,#6B645B)]">{date}</span>
+            </span>
+          )}
+          {selected ? (
+            <span className="absolute right-1.5 top-1.5">
+              <SelectedMark />
+            </span>
+          ) : null}
+        </>
+      )}
+    </button>
+  )
+}

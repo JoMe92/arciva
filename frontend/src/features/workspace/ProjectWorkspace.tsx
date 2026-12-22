@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   useMutation,
   useQuery,
@@ -10,6 +10,7 @@ import { TOKENS } from './utils'
 import {
   listProjectAssets,
   assetThumbUrl,
+  assetGridUrl,
   assetPreviewUrl,
   updateAssetInteractions,
   getAsset,
@@ -36,18 +37,15 @@ import type {
   Photo,
   ImgType,
   ColorTag,
-  CropSettings,
-  CropAspectRatioId,
-  CropRect,
-  CropOrientation,
 } from './types'
 import type { PendingItem } from './importTypes'
 import { TopBar } from './components/TopBar'
 import { QuickFixAction } from './components/QuickFixMenu'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
+import { CropControls } from './components/CropControls'
 import { GridView, DetailView } from './components/Views'
-import { MobileBottomBar, MobilePhotosModeToggle } from './components/MobileComponents'
+import { CullingBar, MobileGridToolbar, MobileNav } from './components/MobileComponents'
 import { EmptyState, NoResults, StarRow } from './components/Common'
 import { computeCols } from './utils'
 import {
@@ -61,23 +59,17 @@ import {
   type InspectorPreviewPanCommand,
   type MobileWorkspacePanel,
 } from './types'
-import {
-  clampCropRect,
-  fitRectToAspect,
-  resolveAspectRatioValue,
-  createDefaultCropSettings,
-  clamp,
-  applyOrientationToRatio,
-  inferAspectRatioSelection,
-} from './cropUtils'
+import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
   cloneQuickFixState,
+  cropEqual,
   quickFixStateFromApi,
   quickFixStateToPayload,
   hasQuickFixAdjustments,
   areQuickFixStatesEqual,
+  copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
@@ -111,7 +103,10 @@ import { useGeneralSettings } from '../../shared/settings/general'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import type { GeneralSettings } from '../../shared/settings/general'
 import { withBase } from '../../shared/api/base'
-import UserMenu from '../auth/UserMenu'
+import { useAuth } from '../auth/AuthContext'
+import { CheckIcon } from './components/icons'
+import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 300
 const LEFT_MAX_WIDTH = 560
@@ -126,7 +121,13 @@ const RESIZE_STEP = 16
 const DETAIL_MIN_ZOOM = 1
 const DETAIL_MAX_ZOOM = 4
 const DETAIL_ZOOM_FACTOR = 1.2
-const MOBILE_BREAKPOINT = 768
+// Below these widths a side panel starts collapsed so the photo keeps enough room.
+const LEFT_PANEL_MIN_VIEWPORT = 1360
+const RIGHT_PANEL_MIN_VIEWPORT = 1180
+
+/** Compact layout position, kept in the history entry so the back gesture works. */
+type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
+const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
 
 function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
@@ -389,13 +390,14 @@ function detectAspect(
   return 'square'
 }
 
-function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
+export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
   const capturedAt = item.taken_at ?? existing?.capturedAt ?? null
   const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
+  const gridSrc = assetGridUrl(item) ?? existing?.gridSrc ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -434,8 +436,11 @@ function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     rejected,
     tag: colorLabel,
     thumbSrc,
+    gridSrc,
     previewSrc,
     placeholderRatio,
+    aspectRatio:
+      item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -499,10 +504,18 @@ function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
   return next
 }
 
-export default function ProjectWorkspace() {
+/** Every project gets its own instance, so waiting changes never reach another project. */
+export default function ProjectWorkspacePage() {
   const { id } = useParams()
+  return <ProjectWorkspace key={id} id={id} />
+}
+
+function ProjectWorkspace({ id }: { id: string | undefined }) {
   const projectId = id ?? undefined
   const navigate = useNavigate()
+  const location = useLocation()
+  const { logout } = useAuth()
+  const { compact: isMobileLayout, short: isShortLayout } = useCompactLayout()
   const queryClient = useQueryClient()
   const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(['projects'])
   const cachedProject = cachedProjects?.find((proj) => proj.id === id)
@@ -596,20 +609,64 @@ export default function ProjectWorkspace() {
   const prevPhotosRef = useRef<Photo[]>([])
   const currentIndexRef = useRef(0)
   const currentPhotoIdRef = useRef<string | null>(null)
-  const [view, setViewState] = useState<'grid' | 'detail'>('detail')
-  const userChangedViewRef = useRef(false)
-  const setView = useCallback((next: 'grid' | 'detail') => {
-    userChangedViewRef.current = true
-    setViewState(next)
-  }, [])
+  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
+  const compactNav =
+    (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
+  const activeMobilePanel = compactNav.panel
+  const view = isMobileLayout ? (compactNav.photoOpen ? 'detail' : 'grid') : desktopView
+  const pushCompactNav = useCallback(
+    (next: CompactNavState, replace = false) => {
+      navigate(
+        { pathname: location.pathname, search: location.search },
+        { state: { workspace: next }, replace }
+      )
+    },
+    [location.pathname, location.search, navigate]
+  )
+  const setView = useCallback(
+    (next: 'grid' | 'detail') => {
+      setDesktopView(next)
+      if (!isMobileLayout || compactNav.panel !== 'photos') return
+      if (next === 'detail' && !compactNav.photoOpen) {
+        pushCompactNav({ panel: 'photos', photoOpen: true })
+      } else if (next === 'grid' && compactNav.photoOpen) {
+        navigate(-1)
+      }
+    },
+    [compactNav.panel, compactNav.photoOpen, isMobileLayout, navigate, pushCompactNav]
+  )
+  // The grid is always below the photo, and both are below any other panel.
+  const selectMobilePanel = useCallback(
+    (panel: MobileWorkspacePanel) => {
+      if (panel === 'photos') {
+        if (compactNav.panel !== 'photos' || compactNav.photoOpen) navigate(-1)
+        return
+      }
+      if (panel === compactNav.panel) return
+      pushCompactNav(
+        { panel, photoOpen: compactNav.photoOpen },
+        // Switching between panels must not make the back gesture walk through them.
+        compactNav.panel !== 'photos'
+      )
+    },
+    [compactNav.panel, compactNav.photoOpen, navigate, pushCompactNav]
+  )
+  const [selecting, setSelecting] = useState(false)
+  // Select mode starts without a visible selection although one photo stays current.
+  const [selectionEmpty, setSelectionEmpty] = useState(true)
+  const mobileGridScrollRef = useRef(0)
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
-  const [cropSettingsByPhoto, setCropSettingsByPhoto] = useState<Record<string, CropSettings>>({})
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
   const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
-  const quickFixSaveSeqRef = useRef(0)
+  const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
+  const quickFixSavingRef = useRef(false)
+  // Photos whose newest adjustments are not on the server yet, and when each was last saved.
+  const quickFixUnsavedRef = useRef(new Set<string>())
+  const quickFixSavedAtRef = useRef(new Map<string, number>())
   const [quickFixSaving, setQuickFixSaving] = useState(false)
   const [quickFixError, setQuickFixError] = useState<string | null>(null)
   const quickFixAdjustingRef = useRef(false)
@@ -618,71 +675,21 @@ export default function ProjectWorkspace() {
     hash: null,
   })
   const [applyToSelection, setApplyToSelection] = useState(true)
-  const quickFixBatchSaveTimeoutRef = useRef<number | null>(null)
-  const quickFixBatchSaveSeqRef = useRef(0)
   const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTab>('details')
   const handleInspectorTabChange = useCallback((tab: InspectorTab) => {
     setActiveInspectorTab(tab)
   }, [])
   const history = useHistory<void>()
-  const [isMobileLayout, setIsMobileLayout] = useState(false)
-  const [activeMobilePanel, setActiveMobilePanel] = useState<MobileWorkspacePanel>('photos')
-  const mobileViewInitializedRef = useRef(false)
 
-  const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
+  const [liveQuickFix, setLiveQuickFix] = useState<{
+    assetId: string | null
+    state: QuickFixState
+  } | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
-    setLiveQuickFixState(state)
+    setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
   }, [])
 
-  // Compute effective state for the current image
-  const effectiveQuickFixState = useMemo(() => {
-    // If we have a live state from dragging sliders, it takes precedence
-    if (liveQuickFixState) return liveQuickFixState
-
-    // Otherwise use the persisted state for the current photo, or default if none
-    const currentId = currentPhotoIdRef.current
-    if (!currentId) return null
-    return quickFixStateByPhoto[currentId] ?? createDefaultQuickFixState()
-  }, [liveQuickFixState, quickFixStateByPhoto])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const updateLayout = () => {
-      const width = window.innerWidth
-      const height = window.innerHeight
-      const isPortrait = height >= width
-      setIsMobileLayout(width < MOBILE_BREAKPOINT && isPortrait)
-    }
-    updateLayout()
-    window.addEventListener('resize', updateLayout)
-    window.addEventListener('orientationchange', updateLayout)
-    return () => {
-      window.removeEventListener('resize', updateLayout)
-      window.removeEventListener('orientationchange', updateLayout)
-    }
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (quickFixSaveTimeoutRef.current !== null) {
-        window.clearTimeout(quickFixSaveTimeoutRef.current)
-        quickFixSaveTimeoutRef.current = null
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!isMobileLayout) {
-      mobileViewInitializedRef.current = false
-      return
-    }
-    if (mobileViewInitializedRef.current) return
-    mobileViewInitializedRef.current = true
-    if (!userChangedViewRef.current && view !== 'grid') {
-      setViewState('grid')
-    }
-  }, [isMobileLayout, view])
   const [detailViewportResetKey, setDetailViewportResetKey] = useState(0)
   const [previewPanRequest, setPreviewPanRequest] = useState<InspectorPreviewPanCommand | null>(
     null
@@ -692,6 +699,7 @@ export default function ProjectWorkspace() {
   const selectionAnchorRef = useRef<string | null>(null)
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
+  const [socialExportOpen, setSocialExportOpen] = useState(false)
   const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
@@ -752,6 +760,7 @@ export default function ProjectWorkspace() {
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
+      const requestedAt = performance.now()
       try {
         const items = await listProjectAssets(id)
         const prevPhotos = prevPhotosRef.current
@@ -788,6 +797,18 @@ export default function ProjectWorkspace() {
         } else {
           nextIndex = Math.max(0, Math.min(nextIndex, mapped.length - 1))
         }
+
+        // Pre-populate quick fix states from the list response to prevent flickering
+        const nextQuickFixStates: Record<string, QuickFixState> = {}
+        items.forEach(item => {
+          // The answer may be older than the adjustments made here.
+          if (quickFixUnsavedRef.current.has(item.id)) return
+          if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
+          const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
+          nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
+        })
+
+        setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
 
         setCurrent(nextIndex)
       } catch (err) {
@@ -950,13 +971,19 @@ export default function ProjectWorkspace() {
 
   const storageScope = useMemo(() => (id ? `workspace:${id}` : 'workspace'), [id])
   const leftWidthKey = `${storageScope}:left-width`
-  const leftCollapsedKey = `${storageScope}:left-collapsed`
+  const leftCollapsedKey = `${storageScope}:left-panel-collapsed`
   const rightWidthKey = `${storageScope}:right-width`
-  const rightCollapsedKey = `${storageScope}:right-collapsed`
+  const rightCollapsedKey = `${storageScope}:right-panel-collapsed`
   const [leftPanelWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
   const [rightPanelWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
-  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false)
-  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false)
+  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(
+    () => window.innerWidth < LEFT_PANEL_MIN_VIEWPORT
+  )
+  const leftCollapsedInitialRef = useRef<boolean | null>(leftPanelCollapsed)
+  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(
+    () => window.innerWidth < RIGHT_PANEL_MIN_VIEWPORT
+  )
+  const rightCollapsedInitialRef = useRef<boolean | null>(rightPanelCollapsed)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1000,11 +1027,17 @@ export default function ProjectWorkspace() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // Store only a deliberate choice, not the width-based default.
+    if (leftPanelCollapsed === leftCollapsedInitialRef.current) return
+    leftCollapsedInitialRef.current = null
     window.localStorage.setItem(leftCollapsedKey, leftPanelCollapsed ? '1' : '0')
   }, [leftCollapsedKey, leftPanelCollapsed])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // Store only a deliberate choice, not the width-based default.
+    if (rightPanelCollapsed === rightCollapsedInitialRef.current) return
+    rightCollapsedInitialRef.current = null
     window.localStorage.setItem(rightCollapsedKey, rightPanelCollapsed ? '1' : '0')
   }, [rightCollapsedKey, rightPanelCollapsed])
 
@@ -1050,8 +1083,6 @@ export default function ProjectWorkspace() {
   const [gridSize, setGridSizeState] = useState(Math.max(140, minThumbForSix))
   useEffect(() => setGridSizeState((s) => Math.max(s, minThumbForSix)), [minThumbForSix])
   const setGridSize = (n: number) => setGridSizeState(Math.max(n, minThumbForSix))
-  const mobileGridSize = Math.max(140, Math.floor(Math.max(contentW - GAP, 0) / 2) || 140)
-  const gridSizeForView = isMobileLayout ? mobileGridSize : gridSize
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
@@ -1680,8 +1711,10 @@ export default function ProjectWorkspace() {
   )
 
   // Back to projects
+  const compactAtRoot = compactNav.panel === 'photos' && !compactNav.photoOpen
   function goBack() {
-    navigate('/')
+    if (isMobileLayout && !compactAtRoot) navigate(-1)
+    else navigate('/')
   }
 
 
@@ -1690,19 +1723,12 @@ export default function ProjectWorkspace() {
   const detailItems: Photo[] = visible
   const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
-  useEffect(() => {
-    if (activeMobilePanel === 'details' && !currentPhoto) {
-      setActiveMobilePanel('photos')
-    }
-  }, [activeMobilePanel, currentPhoto])
-
-  useEffect(() => {
-    if (!currentPhoto?.id) return
-    setCropSettingsByPhoto((prev) => {
-      if (prev[currentPhoto.id]) return prev
-      return { ...prev, [currentPhoto.id]: createDefaultCropSettings() }
-    })
-  }, [currentPhoto?.id])
+  // Persisted adjustments of the open photo, or the slider state while dragging.
+  const effectiveQuickFixState = useMemo(() => {
+    if (!currentAssetId) return null
+    if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
+    return quickFixStateByPhoto[currentAssetId] ?? null
+  }, [currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -1721,6 +1747,8 @@ export default function ProjectWorkspace() {
   }, [currentAssetId])
   useEffect(() => {
     quickFixAdjustingRef.current = false
+    // A crop that was not confirmed belongs to the photo that was left.
+    setCropDraft(null)
   }, [currentAssetId])
 
   const handlePhotoSelect = useCallback(
@@ -1778,6 +1806,26 @@ export default function ProjectWorkspace() {
     },
     [visible, current]
   )
+  const toggleSelecting = () => {
+    if (selecting) handlePhotoSelect(current)
+    setSelecting(!selecting)
+    setSelectionEmpty(true)
+  }
+  const handleCompactSelect = (idx: number) => {
+    const photo = visible[idx]
+    if (!photo) return
+    if (selectionEmpty) {
+      handlePhotoSelect(idx)
+      setSelectionEmpty(false)
+    } else if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
+      setSelectionEmpty(true)
+    } else {
+      handlePhotoSelect(idx, { ctrlKey: true })
+    }
+  }
+  const restoreMobileGridScroll = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = mobileGridScrollRef.current
+  }, [])
   useEffect(() => {
     setDetailZoom(1)
     setDetailViewportResetKey((key) => key + 1)
@@ -1801,90 +1849,59 @@ export default function ProjectWorkspace() {
     setPreviewPanRequest({ ...position, token: Date.now() })
   }, [])
 
-  const requestQuickFixSave = useCallback(
-    async (assetId: string, state: QuickFixState) => {
-      if (!projectId) return
-      const payload = quickFixStateToPayload(state) ?? {}
-      const seq = ++quickFixSaveSeqRef.current
-      setQuickFixSaving(true)
+  /** Saves waiting adjustments one photo after the other, each with its newest state. */
+  const flushQuickFixSaves = useCallback(async () => {
+    if (quickFixSaveTimeoutRef.current !== null) {
+      window.clearTimeout(quickFixSaveTimeoutRef.current)
+      quickFixSaveTimeoutRef.current = null
+    }
+    const pending = quickFixPendingRef.current
+    if (!projectId || quickFixSavingRef.current || !pending.size) return
+    quickFixSavingRef.current = true
+    setQuickFixSaving(true)
+    let failed = false
+    for (let next = pending.entries().next(); !next.done; next = pending.entries().next()) {
+      const [assetId, state] = next.value
+      pending.delete(assetId)
       try {
-        const updated = await saveQuickFixAdjustments(projectId, assetId, payload)
-        if (quickFixSaveSeqRef.current !== seq) return
+        const updated = await saveQuickFixAdjustments(
+          projectId,
+          assetId,
+          quickFixStateToPayload(state) ?? {}
+        )
         quickFixPersistedRef.current[assetId] = cloneQuickFixState(state)
+        // A newer change is waiting, so this answer is already out of date.
+        if (pending.has(assetId)) continue
+        quickFixUnsavedRef.current.delete(assetId)
+        quickFixSavedAtRef.current.set(assetId, performance.now())
         queryClient.setQueryData(['asset-detail', assetId, projectId], updated)
         setPhotos((prev) => mergePhotosFromItems(prev, [updated as unknown as AssetListItem]))
-        setQuickFixSaving(false)
-        setQuickFixError(null)
       } catch (error) {
-        if (quickFixSaveSeqRef.current === seq) {
-          setQuickFixSaving(false)
-        }
+        failed = true
         console.error('Failed to save Quick Fix adjustments', error)
-        setQuickFixError('Saving adjustments failed. Please check your connection and try again.')
       }
-    },
-    [projectId, queryClient]
-  )
-  const scheduleQuickFixSave = useCallback(
-    (assetId: string, state: QuickFixState) => {
-      if (!projectId) return
-      const persisted = quickFixPersistedRef.current[assetId]
-      if (areQuickFixStatesEqual(state, persisted)) return
+    }
+    quickFixSavingRef.current = false
+    setQuickFixSaving(false)
+    setQuickFixError(
+      failed ? 'Saving adjustments failed. Please check your connection and try again.' : null
+    )
+  }, [projectId, queryClient])
+  const scheduleQuickFixSaves = useCallback(
+    (states: Record<string, QuickFixState>) => {
+      for (const [assetId, state] of Object.entries(states)) {
+        quickFixPendingRef.current.set(assetId, state)
+        quickFixUnsavedRef.current.add(assetId)
+      }
       if (quickFixSaveTimeoutRef.current !== null) {
         window.clearTimeout(quickFixSaveTimeoutRef.current)
       }
-      quickFixSaveTimeoutRef.current = window.setTimeout(() => {
-        quickFixSaveTimeoutRef.current = null
-        requestQuickFixSave(assetId, state)
-      }, 800)
+      quickFixSaveTimeoutRef.current = window.setTimeout(() => void flushQuickFixSaves(), 800)
     },
-    [projectId, requestQuickFixSave]
+    [flushQuickFixSaves]
   )
-  const requestQuickFixBatchSave = useCallback(
-    async (assetIds: string[], state: QuickFixState) => {
-      if (!projectId) return
-      const payload = quickFixStateToPayload(state) ?? {}
-      const seq = ++quickFixBatchSaveSeqRef.current
-      setQuickFixSaving(true)
-      try {
-        const results: AssetDetail[] = []
-        for (const id of assetIds) {
-          results.push(await saveQuickFixAdjustments(projectId, id, payload))
-        }
-
-        if (quickFixBatchSaveSeqRef.current !== seq) return
-
-        results.forEach((updated) => {
-          quickFixPersistedRef.current[updated.id] = cloneQuickFixState(state)
-          queryClient.setQueryData(['asset-detail', updated.id, projectId], updated)
-        })
-
-        setPhotos((prev) => mergePhotosFromItems(prev, results as unknown as AssetListItem[]))
-        setQuickFixSaving(false)
-        setQuickFixError(null)
-      } catch (error) {
-        if (quickFixBatchSaveSeqRef.current === seq) {
-          setQuickFixSaving(false)
-        }
-        console.error('Failed to save batch Quick Fix adjustments', error)
-        setQuickFixError('Saving adjustments failed. Please check your connection and try again.')
-      }
-    },
-    [projectId, queryClient]
-  )
-  const scheduleQuickFixBatchSave = useCallback(
-    (assetIds: string[], state: QuickFixState) => {
-      if (!projectId) return
-      if (quickFixBatchSaveTimeoutRef.current !== null) {
-        window.clearTimeout(quickFixBatchSaveTimeoutRef.current)
-      }
-      quickFixBatchSaveTimeoutRef.current = window.setTimeout(() => {
-        quickFixBatchSaveTimeoutRef.current = null
-        requestQuickFixBatchSave(assetIds, state)
-      }, 800)
-    },
-    [projectId, requestQuickFixBatchSave]
-  )
+  // Leaving the project saves what is still waiting.
+  useEffect(() => () => void flushQuickFixSaves(), [flushQuickFixSaves])
   const {
     data: currentAssetDetail,
     isFetching: assetDetailFetching,
@@ -1993,6 +2010,8 @@ export default function ProjectWorkspace() {
     if (currentAssetDetail?.width && currentAssetDetail?.height) {
       return { width: currentAssetDetail.width, height: currentAssetDetail.height }
     }
+    // The list knows the real shape before the details of the photo are loaded.
+    if (currentPhoto?.aspectRatio) return { width: currentPhoto.aspectRatio, height: 1 }
     if (currentPhoto) {
       const ratioSpec = RATIO_DIMENSIONS[currentPhoto.placeholderRatio]
       if (ratioSpec) {
@@ -2000,7 +2019,12 @@ export default function ProjectWorkspace() {
       }
     }
     return null
-  }, [currentAssetDetail?.width, currentAssetDetail?.height, currentPhoto?.placeholderRatio])
+  }, [
+    currentAssetDetail?.width,
+    currentAssetDetail?.height,
+    currentPhoto?.aspectRatio,
+    currentPhoto?.placeholderRatio,
+  ])
   const currentDetailAspectRatio = useMemo(() => {
     const width = currentAssetDimensions?.width
     const height = currentAssetDimensions?.height
@@ -2011,7 +2035,8 @@ export default function ProjectWorkspace() {
     return 1
   }, [currentAssetDimensions?.width, currentAssetDimensions?.height])
   useEffect(() => {
-    if (!currentAssetId) return
+    // Saving the local adjustments updates the details, which leads back here.
+    if (!currentAssetId || quickFixUnsavedRef.current.has(currentAssetId)) return
     const serverPayload = currentAssetDetail?.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2020,334 +2045,120 @@ export default function ProjectWorkspace() {
     const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
     quickFixPersistedRef.current[currentAssetId] = cloneQuickFixState(serverState)
     setQuickFixStateByPhoto((prev) => ({ ...prev, [currentAssetId]: serverState }))
-    setCropSettingsByPhoto((prev) => {
-      const existing = prev[currentAssetId] ?? createDefaultCropSettings()
-      const ratioInfo = inferAspectRatioSelection(serverState.crop.aspectRatio, currentDetailAspectRatio)
-      const nextValue = {
-        ...existing,
-        angle: serverState.crop.rotation,
-        aspectRatioId: ratioInfo.id,
-        orientation: ratioInfo.orientation,
-      }
-      return { ...prev, [currentAssetId]: nextValue }
-    })
     setQuickFixError(null)
-  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId, currentDetailAspectRatio])
-  const currentCropSettings = currentPhoto?.id ? cropSettingsByPhoto[currentPhoto.id] ?? null : null
+  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
   const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
-  const cropModeActive = activeInspectorTab === 'quick-fix' && !(currentCropSettings?.applied ?? false)
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
+  const setQuickFixStates = useCallback(
+    (states: Record<string, QuickFixState>) => {
+      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+      scheduleQuickFixSaves(states)
+    },
+    [scheduleQuickFixSaves]
+  )
   const applyQuickFixChange = useCallback(
-    (updater: (prev: QuickFixState) => QuickFixState) => {
+    (
+      updater: (prev: QuickFixState) => QuickFixState,
+      description = 'Quick Fix Adjustment',
+      scope: 'changed' | 'everything' = 'changed'
+    ) => {
       if (!currentAssetId) return
-      const targetIds =
+      const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      const after = updater(before)
+      const others =
         applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds)
-          : [currentAssetId]
+          ? Array.from(selectedPhotoIds).filter((id) => id !== currentAssetId)
+          : []
+      const cropChanged = !cropEqual(before.crop, after.crop)
+      const ratioOf = (id: string) => photos.find((photo) => photo.id === id)?.aspectRatio
 
-      const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
-      const nextState = updater(currentPrevState)
-      if (areQuickFixStatesEqual(currentPrevState, nextState)) return
-
-      // Capture undo state
-      const undoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-      })
-
-      // Capture redo state
-      const redoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        redoStateMap[id] = nextState
-      })
-
-      const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-        setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-        if (stateMap[currentAssetId]) {
-          // Preview handled by client-side worker
+      const undoStates: Record<string, QuickFixState> = { [currentAssetId]: before }
+      const redoStates: Record<string, QuickFixState> = { [currentAssetId]: after }
+      for (const id of others) {
+        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const next =
+          scope === 'everything' ? cloneQuickFixState(after) : copyChangedGroups(before, after, own)
+        if (cropChanged) {
+          next.crop = cropForPhoto(after.crop, ratioOf(currentAssetId), ratioOf(id))
         }
-
-        const ids = Object.keys(stateMap)
-        // Check if all states are the same for batch optimization
-        const firstState = stateMap[ids[0]]
-        const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-        if (allSame && ids.length > 1) {
-          scheduleQuickFixBatchSave(ids, firstState)
-        } else {
-          ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-        }
+        undoStates[id] = own
+        redoStates[id] = next
       }
+      const changed = Object.keys(redoStates).some(
+        (id) => !areQuickFixStatesEqual(undoStates[id], redoStates[id])
+      )
+      if (!changed) return
 
       history.push({
-        description: 'Quick Fix Adjustment',
-        undo: () => applyStateMap(undoStateMap),
-        redo: () => applyStateMap(redoStateMap),
+        description,
+        undo: () => setQuickFixStates(undoStates),
+        redo: () => setQuickFixStates(redoStates),
       })
-
-      applyStateMap(redoStateMap)
+      setQuickFixStates(redoStates)
     },
     [
-      currentAssetId,
       applyToSelection,
-      selectedPhotoIds,
-      scheduleQuickFixSave,
-      scheduleQuickFixBatchSave,
-      quickFixStateByPhoto,
+      currentAssetId,
       history,
+      photos,
+      quickFixStateByPhoto,
+      selectedPhotoIds,
+      setQuickFixStates,
     ]
-  )
-  const updateCropSettings = useCallback(
-    (updater: (prev: CropSettings) => CropSettings) => {
-      const photoId = currentPhoto?.id
-      if (!photoId) return
-      setCropSettingsByPhoto((prev) => {
-        const prevValue = prev[photoId] ?? createDefaultCropSettings()
-        const nextValue = updater(prevValue)
-        if (nextValue === prevValue) return prev
-        return { ...prev, [photoId]: nextValue }
-      })
-    },
-    [currentPhoto?.id]
-  )
-  const handleCropRectChange = useCallback(
-    (nextRect: CropRect) => {
-      updateCropSettings((prev) => ({
-        ...prev,
-        rect: clampCropRect(nextRect),
-        applied: false,
-      }))
-    },
-    [updateCropSettings]
-  )
-  const handleCropAngleChange = useCallback(
-    (nextAngle: number) => {
-      const clampedAngle = clamp(nextAngle, -45, 45)
-      updateCropSettings((prev) => ({
-        ...prev,
-        angle: clampedAngle,
-        applied: false,
-      }))
-      applyQuickFixChange((prev) => ({
-        ...prev,
-        crop: { ...prev.crop, rotation: clampedAngle },
-      }))
-    },
-    [applyQuickFixChange, updateCropSettings]
-  )
-  const handleCropReset = useCallback(() => {
-    updateCropSettings(() => createDefaultCropSettings())
-    applyQuickFixChange((prev) => ({
-      ...prev,
-      crop: { rotation: 0, aspectRatio: null },
-    }))
-  }, [applyQuickFixChange, updateCropSettings])
-  const handleCropAspectRatioChange = useCallback(
-    (ratioId: CropAspectRatioId) => {
-      updateCropSettings((prev) => {
-        if (prev.aspectRatioId === ratioId) return prev
-        const ratioValue = resolveAspectRatioValue(ratioId, currentDetailAspectRatio)
-        const orientedRatio = applyOrientationToRatio(ratioValue, prev.orientation)
-        applyQuickFixChange((state) => ({
-          ...state,
-          crop: { ...state.crop, aspectRatio: orientedRatio },
-        }))
-        const ratioBase = currentDetailAspectRatio || 1
-        const nextRect = orientedRatio
-          ? fitRectToAspect(prev.rect, orientedRatio, undefined, ratioBase)
-          : clampCropRect(prev.rect)
-        return {
-          ...prev,
-          rect: nextRect,
-          aspectRatioId: ratioId,
-          applied: false,
-        }
-      })
-    },
-    [applyQuickFixChange, currentDetailAspectRatio, updateCropSettings]
-  )
-  const handleCropOrientationChange = useCallback(
-    (orientation: CropOrientation) => {
-      updateCropSettings((prev) => {
-        if (prev.orientation === orientation) return prev
-        const ratioValue = resolveAspectRatioValue(prev.aspectRatioId, currentDetailAspectRatio)
-        const orientedRatio = applyOrientationToRatio(ratioValue, orientation)
-        applyQuickFixChange((state) => ({
-          ...state,
-          crop: { ...state.crop, aspectRatio: orientedRatio },
-        }))
-        const ratioBase = currentDetailAspectRatio || 1
-        const rect = orientedRatio
-          ? fitRectToAspect(prev.rect, orientedRatio, undefined, ratioBase)
-          : rotateRectDimensions(prev.rect)
-        return {
-          ...prev,
-          rect,
-          orientation,
-          applied: false,
-        }
-      })
-    },
-    [applyQuickFixChange, currentDetailAspectRatio, updateCropSettings]
-  )
-  const handleCropApplyChange = useCallback(
-    (applied: boolean) => {
-      updateCropSettings((prev) => {
-        if (prev.applied === applied) return prev
-        return { ...prev, applied }
-      })
-    },
-    [updateCropSettings]
   )
   const handleQuickFixGroupReset = useCallback(
-    (group: QuickFixGroupKey) => {
-      if (!currentAssetId) return
-      const targetIds =
-        applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds)
-          : [currentAssetId]
-
-      const undoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-      })
-
-      const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
-      const nextState = resetQuickFixGroup(currentPrevState, group)
-      if (areQuickFixStatesEqual(currentPrevState, nextState)) return
-
-      const redoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        redoStateMap[id] = nextState
-      })
-
-      const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-        let shouldResetCrop = false
-        if (group === 'crop') {
-          // Check if we are resetting crop, we need to reset UI crop settings too
-          // But wait, resetQuickFixGroup resets the state.
-          shouldResetCrop = true
-        }
-
-        setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-        if (stateMap[currentAssetId]) {
-          // Preview handled by client-side worker
-        }
-
-        const ids = Object.keys(stateMap)
-        const firstState = stateMap[ids[0]]
-        const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-        if (allSame && ids.length > 1) {
-          scheduleQuickFixBatchSave(ids, firstState)
-        } else {
-          ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-        }
-
-        if (shouldResetCrop) {
-          setCropSettingsByPhoto((prev) => {
-            const nextMap = { ...prev }
-            ids.forEach((id) => {
-              nextMap[id] = createDefaultCropSettings()
-            })
-            return nextMap
-          })
-        }
-      }
-
-      history.push({
-        description: `Reset ${group}`,
-        undo: () => applyStateMap(undoStateMap),
-        redo: () => applyStateMap(redoStateMap),
-      })
-
-      applyStateMap(redoStateMap)
-    },
-    [
-      currentAssetId,
-      applyToSelection,
-      selectedPhotoIds,
-      scheduleQuickFixSave,
-      scheduleQuickFixBatchSave,
-      quickFixStateByPhoto,
-      history,
-    ]
+    (group: QuickFixGroupKey) =>
+      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), `Reset ${group}`),
+    [applyQuickFixChange]
   )
-  const handleQuickFixGlobalReset = useCallback(() => {
-    if (!currentAssetId) return
-    const targetIds =
-      applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-        ? Array.from(selectedPhotoIds)
-        : [currentAssetId]
-    const defaults = createDefaultQuickFixState()
+  const handleQuickFixGlobalReset = useCallback(
+    () => applyQuickFixChange(createDefaultQuickFixState, 'Reset Quick Fix', 'everything'),
+    [applyQuickFixChange]
+  )
+  const handleStartCrop = useCallback(() => {
+    if (!currentAssetId || !currentQuickFixState) return
+    setView('detail')
+    setDetailZoom(1)
+    setCropDraft(
+      createCropDraft(currentAssetId, currentQuickFixState.crop, currentDetailAspectRatio)
+    )
+  }, [currentAssetId, currentDetailAspectRatio, currentQuickFixState, setView])
+  const cropping = Boolean(
+    cropDraft &&
+    cropDraft.assetId === currentAssetId &&
+    view === 'detail' &&
+    (!isMobileLayout || activeMobilePanel === 'edit')
+  )
+  const cancelCrop = useCallback(() => setCropDraft(null), [])
+  const confirmCrop = useCallback(() => {
+    if (cropDraft) applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
+    setCropDraft(null)
+  }, [applyQuickFixChange, cropDraft])
 
-    const undoStateMap: Record<string, QuickFixState> = {}
-    targetIds.forEach((id) => {
-      undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-    })
-
-    const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? defaults
-    if (areQuickFixStatesEqual(currentPrevState, defaults)) return
-
-    const redoStateMap: Record<string, QuickFixState> = {}
-    targetIds.forEach((id) => {
-      redoStateMap[id] = defaults
-    })
-
-    const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-      setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-      if (stateMap[currentAssetId]) {
-        // Preview handled by client-side worker
-      }
-
-      const ids = Object.keys(stateMap)
-      const firstState = stateMap[ids[0]]
-      const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-      if (allSame && ids.length > 1) {
-        scheduleQuickFixBatchSave(ids, firstState)
-      } else {
-        ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-      }
-
-      setCropSettingsByPhoto((prev) => {
-        const nextMap = { ...prev }
-        ids.forEach((id) => {
-          nextMap[id] = createDefaultCropSettings()
-        })
-        return nextMap
-      })
+  useEffect(() => {
+    if (!cropping) return
+    // The shortcuts of the workspace would leave the photo. Stopping the event
+    // does not affect what the browser does with it, such as pressing a button.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const typing = target?.matches('textarea, input:not([type="range"], [type="checkbox"])')
+      if (typing || target?.closest('[role="dialog"]')) return
+      // The frame handles its arrow keys itself.
+      if (event.key.startsWith('Arrow') && target?.closest('[data-testid="crop-frame"]')) return
+      if (event.key === 'Escape') cancelCrop()
+      if (event.key === 'Enter' && !target?.matches('button')) confirmCrop()
+      event.stopImmediatePropagation()
     }
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [cancelCrop, confirmCrop, cropping])
 
-    history.push({
-      description: 'Reset Quick Fix',
-      undo: () => applyStateMap(undoStateMap),
-      redo: () => applyStateMap(redoStateMap),
-    })
-
-    applyStateMap(redoStateMap)
-  }, [
-    currentAssetId,
-    applyToSelection,
-    selectedPhotoIds,
-    scheduleQuickFixSave,
-    scheduleQuickFixBatchSave,
-    quickFixStateByPhoto,
-    history,
-  ])
   const quickFixControls = useMemo(
     () => ({
-      cropSettings: currentCropSettings,
-      onAspectRatioChange: handleCropAspectRatioChange,
-      onAngleChange: handleCropAngleChange,
-      onOrientationChange: handleCropOrientationChange,
-      onReset: handleCropReset,
-      onCropApplyChange: handleCropApplyChange,
+      onStartCrop: handleStartCrop,
+      cropping,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
@@ -2365,16 +2176,12 @@ export default function ProjectWorkspace() {
     }),
     [
       applyQuickFixChange,
-      currentCropSettings,
+      cropping,
       currentQuickFixState,
-      handleCropAngleChange,
-      handleCropAspectRatioChange,
-      handleCropApplyChange,
-      handleCropOrientationChange,
-      handleCropReset,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
+      handleStartCrop,
       quickFixError,
       quickFixSaving,
       applyToSelection,
@@ -2479,31 +2286,12 @@ export default function ProjectWorkspace() {
   }, [assetDetailError])
 
   const hasAny = photos.length > 0
-  const photosWorkspaceContent = !hasAny ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState />
-    </div>
-  ) : visible.length === 0 ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <NoResults onReset={resetFilters} />
-    </div>
-  ) : view === 'grid' ? (
-    <div className="h-full overflow-auto">
-      <GridView
-        items={visible}
-        size={gridSizeForView}
-        gap={GAP}
-        containerWidth={contentW}
-        columns={isMobileLayout ? 2 : undefined}
-        onOpen={(idx) => {
-          setCurrent(idx)
-          setView('detail')
-        }}
-        onSelect={handlePhotoSelect}
-        selectedIds={selectedPhotoIds}
-      />
-    </div>
-  ) : (
+  // On phones the current photo is only a visible target once it is open or picked.
+  const actionCount =
+    isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
+      ? 0
+      : selectedPhotoIds.size
+  const renderDetailView = (showFilmstrip: boolean) => (
     <DetailView
       items={detailItems}
       index={current}
@@ -2519,11 +2307,118 @@ export default function ProjectWorkspace() {
       onViewportChange={setDetailViewportRect}
       viewportResetKey={detailViewportResetKey}
       quickFixState={effectiveQuickFixState}
+      onZoomChange={setDetailZoom}
+      previewPanRequest={previewPanRequest}
+      enableSwipeNavigation={isMobileLayout}
+      compact={isMobileLayout}
+      showFilmstrip={showFilmstrip && !cropping}
+      assetDimensions={currentAssetDimensions}
+      cropDraft={cropping ? cropDraft : null}
+      onCropDraftChange={setCropDraft}
+    />
+  )
+  const cropControls =
+    cropping && cropDraft ? (
+      <CropControls
+        draft={cropDraft}
+        onChange={setCropDraft}
+        onCancel={cancelCrop}
+        onDone={confirmCrop}
+        side={isShortLayout}
+      />
+    ) : null
+
+  const renderMobileInspector = (tab: InspectorTab) => (
+    <InspectorPanel
+      collapsed={false}
+      onCollapse={() => { }}
+      onExpand={() => { }}
+      hasSelection={Boolean(currentPhoto)}
+      selectionCount={selectedPhotoIds.size}
+      usedProjects={usedProjects}
+      usedProjectsLoading={assetProjectsLoading}
+      usedProjectsError={usedProjectsErrorMessage}
+      metadataSourceId={metadataSourceId}
+      onChangeMetadataSource={handleMetadataSourceChange}
+      metadataSourceBusy={metadataSyncPending}
+      metadataSourceError={metadataSourceActionError}
+      keyMetadataSections={{
+        general: generalInspectorFields,
+        capture: captureInspectorFields,
+      }}
+      metadataSummary={metadataSummary}
+      metadataEntries={metadataEntries}
+      metadataWarnings={metadataWarnings}
+      metadataLoading={metadataLoading}
+      metadataError={metadataErrorMessage}
+      previewAsset={inspectorPreviewAsset}
+      detailZoom={detailZoom}
+      detailMinZoom={DETAIL_MIN_ZOOM}
+      detailMaxZoom={DETAIL_MAX_ZOOM}
+      onDetailZoomIn={handleDetailZoomIn}
+      onDetailZoomOut={handleDetailZoomOut}
+      onDetailZoomReset={handleDetailZoomReset}
+      detailViewport={detailViewportRect}
+      onPreviewPan={handlePreviewPan}
+      mode="mobile"
+      quickFixControls={quickFixControls}
+      activeTab={tab}
+      hidePreview
+      onLiveQuickFixChange={handleLiveQuickFixChange}
+    />
+  )
+  const mobileNav = (
+    <MobileNav
+      activePanel={activeMobilePanel}
+      onSelectPanel={selectMobilePanel}
+      onOpenExport={() => setExportDialogOpen(true)}
+      canExport={actionCount > 0}
+      hasPhoto={Boolean(currentPhoto)}
+      rail={isShortLayout}
     />
   )
 
+  const photosWorkspaceContent = !hasAny ? (
+    <div className="flex h-full items-center justify-center overflow-auto p-6">
+      <EmptyState />
+    </div>
+  ) : visible.length === 0 ? (
+    <div className="flex h-full items-center justify-center overflow-auto p-6">
+      <NoResults onReset={resetFilters} />
+    </div>
+  ) : view === 'grid' ? (
+    <div
+      ref={isMobileLayout ? restoreMobileGridScroll : undefined}
+      onScroll={
+        isMobileLayout
+          ? (event) => {
+              mobileGridScrollRef.current = event.currentTarget.scrollTop
+            }
+          : undefined
+      }
+      className="h-full overflow-auto"
+    >
+      <GridView
+        items={visible}
+        size={gridSize}
+        gap={GAP}
+        containerWidth={contentW}
+        compact={isMobileLayout}
+        selecting={isMobileLayout && selecting}
+        onOpen={(idx) => {
+          if (isMobileLayout) handlePhotoSelect(idx)
+          else setCurrent(idx)
+          setView('detail')
+        }}
+        onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+        selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+      />
+    </div>
+  ) : (
+    renderDetailView(!isShortLayout)
+  )
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
       <TopBar
         projectName={projectName}
         onBack={goBack}
@@ -2557,12 +2452,22 @@ export default function ProjectWorkspace() {
         stackPairsEnabled={stackPairsEnabled}
         onToggleStackPairs={handleStackToggle}
         stackTogglePending={stackToggleMutation.isPending}
-        selectedCount={selectedPhotoIds.size}
+        selectedCount={actionCount}
         onOpenExport={() => setExportDialogOpen(true)}
+        onOpenSocialExport={() => setSocialExportOpen(true)}
         onOpenSettings={openGeneralSettings}
         onQuickFix={handleQuickFix}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
-        accountControl={<UserMenu variant={isMobileLayout ? 'compact' : 'full'} />}
+        backLabel={
+          !isMobileLayout || compactAtRoot
+            ? 'Back to projects'
+            : compactNav.panel === 'photos'
+              ? 'Back to all photos'
+              : 'Back to photos'
+        }
+        onLogout={() => {
+          void logout().catch((error) => console.error('Log out failed', error))
+        }}
       />
       {
         experimentalStorageWarning ? (
@@ -2574,7 +2479,7 @@ export default function ProjectWorkspace() {
       }
       {
         uploadBanner && (
-          <div className="pointer-events-none fixed bottom-6 right-6 z-50">
+          <div className={`pointer-events-none fixed right-3 z-50 ${isMobileLayout ? 'bottom-24' : 'bottom-6'}`}>
             <div
               className={`pointer-events-auto w-72 rounded-lg border px-4 py-3 shadow-lg ${uploadBanner.status === 'error'
                 ? 'border-[#F7C9C9] bg-[#FDF2F2]'
@@ -2628,7 +2533,7 @@ export default function ProjectWorkspace() {
       }
       {
         uploadInfo && (
-          <div className="fixed bottom-6 left-6 z-50 w-80 rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg">
+          <div className={`fixed left-3 z-50 w-80 max-w-[calc(100vw-1.5rem)] ${isMobileLayout ? 'bottom-24' : 'bottom-6'} rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg`}>
             <div className="flex items-start gap-3">
               <span>{uploadInfo}</span>
               <button
@@ -2645,10 +2550,11 @@ export default function ProjectWorkspace() {
 
       {
         isMobileLayout ? (
-          <>
-            <div className="flex-1 min-h-0 overflow-hidden pb-24">
+          <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
+            {isShortLayout && !cropping ? mobileNav : null}
+            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
               {activeMobilePanel === 'project' ? (
-                <div className="h-full overflow-y-auto px-3">
+                <div className="h-full overflow-y-auto">
                   <Sidebar
                     dateTree={dateTree}
                     projectOverview={projectOverview}
@@ -2669,66 +2575,52 @@ export default function ProjectWorkspace() {
                     mode="mobile"
                   />
                 </div>
-              ) : activeMobilePanel === 'details' ? (
-                <div className="h-full overflow-y-auto px-3">
-                  <InspectorPanel
-                    collapsed={false}
-                    onCollapse={() => { }}
-                    onExpand={() => { }}
-                    hasSelection={Boolean(currentPhoto)}
-                    selectionCount={selectedPhotoIds.size}
-                    usedProjects={usedProjects}
-                    usedProjectsLoading={assetProjectsLoading}
-                    usedProjectsError={usedProjectsErrorMessage}
-                    metadataSourceId={metadataSourceId}
-                    onChangeMetadataSource={handleMetadataSourceChange}
-                    metadataSourceBusy={metadataSyncPending}
-                    metadataSourceError={metadataSourceActionError}
-                    keyMetadataSections={{
-                      general: generalInspectorFields,
-                      capture: captureInspectorFields,
-                    }}
-                    metadataSummary={metadataSummary}
-                    metadataEntries={metadataEntries}
-                    metadataWarnings={metadataWarnings}
-                    metadataLoading={metadataLoading}
-                    metadataError={metadataErrorMessage}
-                    previewAsset={inspectorPreviewAsset}
-                    detailZoom={detailZoom}
-                    detailMinZoom={DETAIL_MIN_ZOOM}
-                    detailMaxZoom={DETAIL_MAX_ZOOM}
-                    onDetailZoomIn={handleDetailZoomIn}
-                    onDetailZoomOut={handleDetailZoomOut}
-                    onDetailZoomReset={handleDetailZoomReset}
-                    detailViewport={detailViewportRect}
-                    onPreviewPan={handlePreviewPan}
-                    mode="mobile"
-                    quickFixControls={quickFixControls}
-                    activeTab={activeInspectorTab}
-                    onActiveTabChange={handleInspectorTabChange}
-                    previewAssetId={currentPhoto?.id}
-                  />
+              ) : activeMobilePanel === 'details' && currentPhoto ? (
+                renderMobileInspector('details')
+              ) : activeMobilePanel === 'edit' && currentPhoto ? (
+                <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
+                  <div
+                    className={
+                      cropping
+                        ? 'min-h-0 min-w-0 flex-1'
+                        : isShortLayout
+                          ? 'min-w-0 flex-1'
+                          : 'h-[42%] flex-shrink-0'
+                    }
+                  >
+                    {renderDetailView(false)}
+                  </div>
+                  {cropControls ?? (
+                    <div
+                      className={
+                        isShortLayout
+                          ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
+                          : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                      }
+                    >
+                      {renderMobileInspector('quick-fix')}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="flex h-full flex-col">
-                  <MobilePhotosModeToggle view={view} onChange={setView} />
-                  <div
-                    ref={activeMobilePanel === 'photos' ? setContentRef : undefined}
-                    className="flex-1 min-h-0 min-w-0 overflow-hidden bg-[var(--surface,#FFFFFF)]"
-                  >
+                  {view === 'grid' ? (
+                    <MobileGridToolbar
+                      count={visible.length}
+                      selecting={selecting}
+                      selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                      onToggleSelecting={toggleSelecting}
+                    />
+                  ) : null}
+                  <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
+                  {view === 'detail' && currentPhoto ? <CullingBar photo={currentPhoto} /> : null}
                 </div>
               )}
-            </div>
-            <MobileBottomBar
-              activePanel={activeMobilePanel}
-              onSelectPanel={setActiveMobilePanel}
-              onOpenExport={() => setExportDialogOpen(true)}
-              canExport={selectedPhotoIds.size > 0}
-              detailsDisabled={!currentPhoto}
-            />
-          </>
+            </main>
+            {isShortLayout || cropping ? null : mobileNav}
+          </div>
         ) : (
           <div
             className="flex-1 min-h-0 grid overflow-hidden"
@@ -2783,6 +2675,7 @@ export default function ProjectWorkspace() {
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
+              {cropControls}
             </main>
 
             <button
@@ -2840,10 +2733,8 @@ export default function ProjectWorkspace() {
               detailViewport={detailViewportRect}
               onPreviewPan={handlePreviewPan}
               quickFixControls={quickFixControls}
-              viewMode={view}
               activeTab={activeInspectorTab}
               onActiveTabChange={handleInspectorTabChange}
-              previewAssetId={currentPhotoIdRef.current}
               onLiveQuickFixChange={handleLiveQuickFixChange}
             />
           </div>
@@ -2897,6 +2788,12 @@ export default function ProjectWorkspace() {
         projectId={projectId ?? null}
         onClose={() => setExportDialogOpen(false)}
       />
+      <SocialMediaExportModal
+        isOpen={socialExportOpen}
+        onClose={() => setSocialExportOpen(false)}
+        photo={visible[current] ?? null}
+        adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
+      />
     </div >
   )
 }
@@ -2913,16 +2810,6 @@ const RAW_LIKE_EXTENSIONS = new Set([
   'sr2',
   'pef',
 ])
-
-function rotateRectDimensions(rect: CropRect): CropRect {
-  const centerX = rect.x + rect.width / 2
-  const centerY = rect.y + rect.height / 2
-  const width = rect.height
-  const height = rect.width
-  const x = clamp(centerX - width / 2, 0, 1 - width)
-  const y = clamp(centerY - height / 2, 0, 1 - height)
-  return clampCropRect({ x, y, width, height })
-}
 
 function inferTypeFromName(name: string): ImgType {
   const ext = name.split('.').pop()?.toLowerCase()
@@ -3028,7 +2915,7 @@ function formatCaptureDateLabel(
 function formatStorageOriginLabel(storageUri?: string | null): string {
   if (!storageUri) return 'Unknown'
   const lower = storageUri.toLowerCase()
-  if (lower.startsWith('imagehub')) return 'Image Hub'
+  if (lower.startsWith('imagehub')) return 'Library'
   if (lower.startsWith('file://')) return 'Local import'
   if (lower.startsWith('s3://')) return 'S3 bucket'
   if (lower.startsWith('gs://')) return 'Cloud storage'
@@ -3615,12 +3502,8 @@ export function ImportSheet({
     setHubImportError(null)
   }, [hubSelection])
 
-  const handleStatusSnapshot = useCallback((snapshot: Record<string, ImageHubAssetStatus>) => {
-    setHubStatusSnapshot(snapshot)
-  }, [])
-
   const handleProjectDirectoryChange = useCallback((directory: Record<string, string>) => {
-    setHubProjectDirectory(directory)
+    setHubProjectDirectory((prev) => ({ ...prev, ...directory }))
   }, [])
 
   const derivedDest = folderMode === 'date' ? 'YYYY/MM/DD' : customFolder.trim() || 'Custom'
@@ -3798,7 +3681,7 @@ export function ImportSheet({
       }
       await finalizeHubLink(assetIds, inheritance)
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setHubImporting(false)
     }
@@ -3828,7 +3711,7 @@ export function ImportSheet({
       })
       await finalizeHubLink(inheritancePrompt.assetIds, inheritance)
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setSelectedInheritanceProject('')
       setHubImporting(false)
@@ -3844,7 +3727,7 @@ export function ImportSheet({
     try {
       await finalizeHubLink(inheritancePrompt.assetIds, {})
     } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from Image Hub')
+      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
     } finally {
       setHubImporting(false)
     }
@@ -4360,21 +4243,22 @@ export function ImportSheet({
   ) {
     return (
       <aside
-        className={`${wrapperClass} flex h-full min-h-0 flex-col gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] p-3 text-[11px] leading-tight`}
+        className={`${wrapperClass} flex min-h-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2 text-[11px] leading-tight lg:h-full lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-3 lg:p-3`}
       >
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Destination
           </div>
-          <div className="mt-1 truncate text-sm font-medium text-[var(--text,#1F1E1B)]">
+          <div className="truncate text-sm lg:mt-1 font-medium text-[var(--text,#1F1E1B)]">
+            <span className="font-normal text-[var(--text-muted,#6B645B)] lg:hidden">To </span>
             {destination}
           </div>
         </div>
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Duplicates
           </div>
-          <label className="mt-1 flex items-center gap-2 text-[11px]">
+          <label className="flex min-h-9 items-center gap-2 text-[11px] lg:mt-1 lg:min-h-0">
             <input
               type="checkbox"
               checked={ignoreDup}
@@ -4385,22 +4269,22 @@ export function ImportSheet({
           </label>
         </div>
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Selection
           </div>
-          <div className="mt-1 text-sm font-medium text-[var(--text,#1F1E1B)]">
+          <div className="text-sm font-medium lg:mt-1 text-[var(--text,#1F1E1B)]">
             {selectedItems.length
               ? `${selectedItems.length} asset${selectedItems.length === 1 ? '' : 's'} selected`
               : 'Nothing selected yet'}
           </div>
-          <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
             {selectedTypes.length ? selectedTypes.join(' / ') : 'Waiting for selection'}
           </div>
-          <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
             {selectionSummaryText}
           </div>
           {includeHubSelection && hubSelectionList.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+            <ul className="mt-2 hidden space-y-1 text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
               {hubSelectionList.slice(0, 4).map((name) => (
                 <li key={name} className="truncate">
                   - {name}
@@ -4539,7 +4423,7 @@ export function ImportSheet({
 
         if (completion.status === 'DUPLICATE') {
           onInfoMessage?.(
-            `${task.name} was already in Image Hub, so we added the existing asset instead of uploading it again.`
+            `${task.name} is already in your library, so the existing photo was added.`
           )
         }
 
@@ -4691,11 +4575,14 @@ export function ImportSheet({
   ])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
+    <div className="dialog-backdrop z-50">
       <div
         id="import-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Import photos"
         tabIndex={-1}
-        className={`${usesExpandedModal ? 'h-[min(92vh,820px)] w-[min(95vw,1240px)]' : 'w-[760px] max-h-[90vh]'} flex min-h-0 flex-col overflow-hidden rounded-md bg-[var(--surface,#FFFFFF)] border border-[var(--border,#E1D3B9)] shadow-2xl outline-none`}
+        className={`dialog-panel ${usesExpandedModal ? 'h-[94dvh] w-full lg:h-[min(92vh,820px)] lg:w-[min(95vw,1240px)]' : 'w-full max-w-[760px]'} shadow-2xl outline-none`}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -4707,7 +4594,7 @@ export function ImportSheet({
           closeLabel="Close import flow"
           className="flex-shrink-0"
         />
-        <div className="relative flex-1 min-h-0 px-5 pb-5 pt-2 text-sm text-[var(--text,#1F1E1B)]">
+        <div className="relative min-h-0 flex-1 px-4 pb-4 pt-3 text-sm lg:px-5 text-[var(--text,#1F1E1B)]">
           {isPreparingLocalSelection && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--surface,#FFFFFF)]/70 backdrop-blur-[1px]">
               <div
@@ -4733,8 +4620,7 @@ export function ImportSheet({
                 >
                   <div className="text-base font-semibold">Upload Photo</div>
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Open the native picker to choose individual images or entire folders from your
-                    computer.
+                    Choose individual images or entire folders from this device.
                   </p>
                   <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
                     Choose files…
@@ -4745,13 +4631,12 @@ export function ImportSheet({
                   onClick={() => setMode('hub')}
                   className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 text-left transition hover:border-[var(--charcoal-800,#1F1E1B)]"
                 >
-                  <div className="text-base font-semibold">Upload from ImageHub</div>
+                  <div className="text-base font-semibold">Choose from the library</div>
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Browse the shared ImageHub library to pull complete project folders into this
-                    workspace.
+                    Add photos you have already imported, for example from another project.
                   </p>
                   <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
-                    Open ImageHub
+                    Open library
                   </span>
                 </button>
               </div>
@@ -4762,8 +4647,8 @@ export function ImportSheet({
           )}
 
           {isLocalMode && (
-            <div className="relative flex h-full min-h-0 gap-5 overflow-hidden">
-              <div className="flex w-72 flex-shrink-0 flex-col gap-4 overflow-hidden">
+            <div className="relative flex h-full min-h-0 flex-col gap-4 overflow-y-auto lg:flex-row lg:gap-5 lg:overflow-hidden">
+              <div className="flex w-full flex-shrink-0 flex-col gap-4 overflow-hidden lg:w-72">
                 <div
                   className={`rounded-lg border border-dashed p-6 text-center transition ${isDragging ? 'border-[var(--charcoal-800,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)]'}`}
                   onDragEnter={handleDragEnter}
@@ -4772,7 +4657,7 @@ export function ImportSheet({
                   onDrop={handleLocalDrop}
                 >
                   <div className="text-sm font-medium">
-                    Select photos or folders from your computer
+                    Select photos or folders from this device
                   </div>
                   <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
                     We support JPEG and RAW formats. Picking a folder pulls in everything inside.
@@ -4781,19 +4666,19 @@ export function ImportSheet({
                     <button
                       type="button"
                       onClick={() => openLocalPicker('files')}
-                      className="rounded-md bg-[var(--primary,#A56A4A)] px-3 py-2 font-medium text-[var(--primary-contrast,#FFFFFF)]"
+                      className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-4 font-medium text-[var(--primary-contrast,#FFFFFF)]"
                     >
                       Choose files…
                     </button>
                     <button
                       type="button"
                       onClick={() => openLocalPicker('folder')}
-                      className="rounded-md border border-[var(--border,#E1D3B9)] px-3 py-2"
+                      className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4"
                     >
                       Choose folder…
                     </button>
                   </div>
-                  <div className="mt-3 text-xs text-[var(--text-muted,#6B645B)]">
+                  <div className="mt-3 hidden text-xs text-[var(--text-muted,#6B645B)] lg:block">
                     Or just drag & drop files and folders here.
                   </div>
                   {localQueueProgress.active && (
@@ -4866,7 +4751,7 @@ export function ImportSheet({
                                       className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left transition ${item.selected ? 'bg-[var(--sand-50,#FBF7EF)] text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)] hover:bg-[var(--sand-50,#FBF7EF)]/60'}`}
                                     >
                                       <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-[var(--border,#E1D3B9)] text-[10px]">
-                                        {item.selected ? '✓' : ''}
+                                        {item.selected ? <CheckIcon className="h-3 w-3" /> : null}
                                       </span>
                                       <span className="flex-1 truncate">
                                         <span className="block truncate text-[11px] leading-snug">
@@ -4964,25 +4849,24 @@ export function ImportSheet({
                   </button>
                 </div>
               </div>
-              {renderSummaryCard('w-56 flex-shrink-0', false, effectiveDest)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', false, effectiveDest)}
             </div>
           )}
 
           {isHubMode && (
-            <div className="flex h-full min-h-0 gap-5 overflow-hidden">
+            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
               <ImageHubImportPane
                 currentProjectId={projectId ?? null}
                 onSelectionChange={setHubSelection}
-                onStatusSnapshot={handleStatusSnapshot}
                 onProjectDirectoryChange={handleProjectDirectoryChange}
                 resetSignal={hubResetSignal}
               />
-              {renderSummaryCard('w-56 flex-shrink-0', true, effectiveDest)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', true, effectiveDest)}
             </div>
           )}
 
           {isUploadMode && (
-            <div className="flex h-full min-h-0 gap-5 overflow-hidden">
+            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
                 <div className="border-b border-[var(--border,#E1D3B9)] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -5064,22 +4948,22 @@ export function ImportSheet({
                   )}
                 </div>
               </div>
-              {renderSummaryCard('w-56 flex-shrink-0', uploadIncludesHub, uploadDestination)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', uploadIncludesHub, uploadDestination)}
             </div>
           )}
         </div>
-        <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-[var(--border,#E1D3B9)] px-5 py-4 text-sm">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-[var(--border,#E1D3B9)] px-4 py-3 text-sm lg:px-5">
           {(isLocalMode || isHubMode) && (
             <button
               onClick={() => setMode('choose')}
-              className="px-3 py-1.5 rounded border border-[var(--border,#E1D3B9)]"
+              className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
             >
               Back
             </button>
           )}
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded border border-[var(--border,#E1D3B9)]"
+            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
           >
             {isUploadMode ? 'Close' : 'Cancel'}
           </button>
@@ -5087,7 +4971,7 @@ export function ImportSheet({
             <button
               onClick={submit}
               disabled={!canSubmit}
-              className={`px-3 py-1.5 rounded text-[var(--primary-contrast,#FFFFFF)] ${canSubmit ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
+              className={`h-11 rounded-full px-5 font-semibold text-[var(--primary-contrast,#FFFFFF)] ${canSubmit ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
             >
               {primaryButtonLabel}
             </button>

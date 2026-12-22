@@ -1,153 +1,249 @@
-import type { CropAspectRatioId, CropRect, CropSettings, CropOrientation } from './types'
+import type { CropAspectRatioId, CropRect } from './types'
+import type { QuickFixCropState } from './quickFixState'
 
-export type CropRatioOption = {
-  id: CropAspectRatioId
-  label: string
+/**
+ * Frames are fractions of the photo, like in the renderer: the photo is turned
+ * around its centre, keeps its size, and the frame is cut out of the result.
+ */
+
+export type CropHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+
+/** A crop that is being edited and not stored yet. */
+export type CropDraft = {
+  assetId: string
+  /** Width / height of the whole photo. */
+  photoRatio: number
+  /** The wanted frame. Turning the photo may allow only a smaller one. */
+  frame: CropRect
+  /** Clockwise, in degrees. The renderer counts the other way round. */
+  angle: number
+  ratioId: CropAspectRatioId
+  /** Width / height of the frame, or null for any shape. */
   ratio: number | null
 }
 
-export const MIN_CROP_EDGE = 0.05
+export const MAX_CROP_ANGLE = 45
+const MIN_FRAME_EDGE = 0.08
+const FULL_FRAME: CropRect = { x: 0, y: 0, width: 1, height: 1 }
 
-export const CROP_RATIO_OPTIONS: CropRatioOption[] = [
-  { id: 'free', label: 'Free', ratio: null },
-  { id: 'original', label: 'Original', ratio: null },
+export const CROP_RATIO_OPTIONS: { id: CropAspectRatioId; label: string; ratio?: number }[] = [
+  { id: 'free', label: 'Free' },
+  { id: 'original', label: 'Original' },
   { id: '1:1', label: '1:1', ratio: 1 },
+  { id: '5:4', label: '5:4', ratio: 5 / 4 },
   { id: '4:3', label: '4:3', ratio: 4 / 3 },
+  { id: '3:2', label: '3:2', ratio: 3 / 2 },
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
   { id: '2:1', label: '2:1', ratio: 2 },
 ]
 
-export const FIXED_RATIO_MAP: Record<Exclude<CropAspectRatioId, 'free' | 'original'>, number> = {
-  '1:1': 1,
-  '4:3': 4 / 3,
-  '16:9': 16 / 9,
-  '2:1': 2,
-}
-
-export const DEFAULT_CROP_RECT: CropRect = {
-  x: 0,
-  y: 0,
-  width: 1,
-  height: 1,
-}
-
-export const DEFAULT_CROP_SETTINGS: CropSettings = {
-  rect: { ...DEFAULT_CROP_RECT },
-  angle: 0,
-  aspectRatioId: 'original',
-  orientation: 'horizontal',
-  applied: false,
-}
-
 export function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min
-  if (value < min) return min
-  if (value > max) return max
-  return value
+  return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min))
 }
 
-export function clampCropRect(rect: CropRect, minSize = MIN_CROP_EDGE): CropRect {
-  const width = clamp(rect.width, minSize, 1)
-  const height = clamp(rect.height, minSize, 1)
-  const x = clamp(rect.x, 0, 1 - width)
-  const y = clamp(rect.y, 0, 1 - height)
-  return { x, y, width, height }
+/** How much of the available space the frame needs. Above 1 it leaves the photo. */
+function extent(frame: CropRect, angle: number, photoRatio: number): number {
+  const radians = (angle * Math.PI) / 180
+  const sin = Math.sin(radians)
+  const cos = Math.cos(radians)
+  const halfW = (frame.width * photoRatio) / 2
+  const halfH = frame.height / 2
+  const x = (frame.x + frame.width / 2 - 0.5) * photoRatio
+  const y = frame.y + frame.height / 2 - 0.5
+  return Math.max(
+    (Math.abs(x) + halfW) / (photoRatio / 2),
+    (Math.abs(y) + halfH) / 0.5,
+    (Math.abs(x * cos + y * sin) + halfW * Math.abs(cos) + halfH * Math.abs(sin)) /
+      (photoRatio / 2),
+    (Math.abs(y * cos - x * sin) + halfW * Math.abs(sin) + halfH * Math.abs(cos)) / 0.5
+  )
 }
 
-export function fitRectToAspect(
-  rect: CropRect,
-  ratio: number,
-  minSize = MIN_CROP_EDGE,
-  containerRatio = 1
-): CropRect {
-  if (!Number.isFinite(ratio) || ratio <= 0) {
-    return clampCropRect(rect, minSize)
-  }
-  const normalizedRatio =
-    Number.isFinite(containerRatio) && containerRatio > 0 ? ratio / containerRatio : ratio
-  const centerX = rect.x + rect.width / 2
-  const centerY = rect.y + rect.height / 2
-  let width = rect.width
-  let height = rect.height
-  if (width <= 0 || height <= 0) {
-    width = ratio >= 1 ? 1 : ratio
-    height = width / ratio
-  }
-  const currentRatio = width / height
-  if (Number.isFinite(currentRatio)) {
-    if (currentRatio > normalizedRatio) {
-      width = height * normalizedRatio
-    } else if (currentRatio < normalizedRatio) {
-      height = width / normalizedRatio
-    }
-  }
-  if (width > 1) {
-    const scale = width ? 1 / width : 1
-    width = 1
-    height *= scale
-  }
-  if (height > 1) {
-    const scale = height ? 1 / height : 1
-    height = 1
-    width *= scale
-  }
-  width = clamp(width, minSize, 1)
-  height = clamp(height, minSize, 1)
-  const x = clamp(centerX - width / 2, 0, 1 - width)
-  const y = clamp(centerY - height / 2, 0, 1 - height)
-  return { x, y, width, height }
-}
-
-export function resolveAspectRatioValue(
-  id: CropAspectRatioId,
-  originalRatio: number | null
-): number | null {
-  if (id === 'free') return null
-  if (id === 'original') return originalRatio ?? null
-  return FIXED_RATIO_MAP[id] ?? null
-}
-
-export function createDefaultCropSettings(): CropSettings {
+/** Shrinks the frame towards the centre of the photo until it has no empty corners. */
+export function fitFrame(frame: CropRect, angle: number, photoRatio: number): CropRect {
+  const needed = extent(frame, angle, photoRatio)
+  // Stored frames are rounded, which must not make them shrink again.
+  if (needed <= 1 + 5e-5) return frame
+  const scale = 1 / needed
   return {
-    rect: { ...DEFAULT_CROP_RECT },
-    angle: DEFAULT_CROP_SETTINGS.angle,
-    aspectRatioId: DEFAULT_CROP_SETTINGS.aspectRatioId,
-    orientation: DEFAULT_CROP_SETTINGS.orientation,
-    applied: DEFAULT_CROP_SETTINGS.applied,
+    x: 0.5 + (frame.x - 0.5) * scale,
+    y: 0.5 + (frame.y - 0.5) * scale,
+    width: frame.width * scale,
+    height: frame.height * scale,
   }
 }
 
-export function applyOrientationToRatio(
-  ratio: number | null,
-  orientation: CropOrientation
-): number | null {
-  if (!ratio || orientation === 'horizontal') return ratio
-  if (ratio === 0) return null
-  return 1 / ratio
+/** The frame of the draft that is possible with its angle. */
+export function visibleFrame(draft: CropDraft): CropRect {
+  return fitFrame(draft.frame, draft.angle, draft.photoRatio)
 }
 
-export function inferAspectRatioSelection(
-  value: number | null,
-  originalRatio: number | null
-): { id: CropAspectRatioId; orientation: CropOrientation } {
-  if (!value || value <= 0) {
-    return { id: 'free', orientation: 'horizontal' }
+/** Goes from a valid frame towards the wanted one and stops at the edge of the photo. */
+function approach(from: CropRect, to: CropRect, angle: number, photoRatio: number): CropRect {
+  const at = (t: number): CropRect => ({
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t,
+    width: from.width + (to.width - from.width) * t,
+    height: from.height + (to.height - from.height) * t,
+  })
+  const valid = (t: number) => extent(at(t), angle, photoRatio) <= 1 + 1e-6
+  if (valid(1)) return to
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 20; i += 1) {
+    const middle = (low + high) / 2
+    if (valid(middle)) low = middle
+    else high = middle
   }
-  let orientation: CropOrientation = 'horizontal'
-  let target = value
-  if (value < 1) {
-    orientation = 'vertical'
-    target = 1 / value
+  return at(low)
+}
+
+export function moveFrame(draft: CropDraft, start: CropRect, dx: number, dy: number): CropRect {
+  const { angle, photoRatio } = draft
+  // One axis after the other, so the frame slides along an edge.
+  const moved = approach(start, { ...start, x: start.x + dx }, angle, photoRatio)
+  return approach(moved, { ...moved, y: moved.y + dy }, angle, photoRatio)
+}
+
+/** Resizes the frame. The opposite corner or edge stays in place. */
+export function resizeFrame(
+  draft: CropDraft,
+  start: CropRect,
+  handle: CropHandle,
+  dx: number,
+  dy: number
+): CropRect {
+  const { angle, photoRatio, ratio } = draft
+  const signX = handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0
+  const signY = handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0
+  const width = Math.max(MIN_FRAME_EDGE, start.width + signX * dx)
+  const height = Math.max(MIN_FRAME_EDGE, start.height + signY * dy)
+
+  if (ratio) {
+    // A corner follows the drag along the diagonal, an edge along its own axis.
+    const w = signX ? start.width * photoRatio : 0
+    const h = signY ? start.height : 0
+    const grown = (w * signX * dx * photoRatio + h * signY * dy) / (w * w + h * h)
+    const wanted = Math.max(1 + grown, MIN_FRAME_EDGE / Math.min(start.width, start.height))
+    const next = { width: start.width * wanted, height: start.height * wanted }
+    // 0 keeps the left or top edge, 1 the right or bottom one, 0.5 the centre.
+    const target = {
+      ...next,
+      x: start.x + ((1 - signX) / 2) * (start.width - next.width),
+      y: start.y + ((1 - signY) / 2) * (start.height - next.height),
+    }
+    return approach(start, target, angle, photoRatio)
   }
-  const tolerance = 0.01
-  if (originalRatio && Math.abs(target - originalRatio) <= tolerance) {
-    return { id: 'original', orientation }
+
+  // An edge that is not dragged keeps its size, even one below the minimum.
+  const wide = signX && {
+    width,
+    x: signX < 0 ? start.x + start.width - width : start.x,
   }
-  for (const option of CROP_RATIO_OPTIONS) {
-    if (!option.ratio) continue
-    if (Math.abs(target - option.ratio) <= tolerance) {
-      return { id: option.id, orientation }
+  const tall = signY && {
+    height,
+    y: signY < 0 ? start.y + start.height - height : start.y,
+  }
+  // Both edges at once first, as one of them can make room for the other. Beyond
+  // the photo each edge goes as far as it can.
+  let frame = approach(start, { ...start, ...wide, ...tall }, angle, photoRatio)
+  frame = approach(frame, { ...frame, ...wide }, angle, photoRatio)
+  return approach(frame, { ...frame, ...tall }, angle, photoRatio)
+}
+
+/** The largest frame of this shape, as close as possible to the given centre. */
+function largestFrame(ratio: number, photoRatio: number, around: CropRect = FULL_FRAME): CropRect {
+  const width = Math.min(1, ratio / photoRatio)
+  const height = Math.min(1, photoRatio / ratio)
+  return {
+    width,
+    height,
+    x: clamp(around.x + (around.width - width) / 2, 0, 1 - width),
+    y: clamp(around.y + (around.height - height) / 2, 0, 1 - height),
+  }
+}
+
+function withRatio(draft: CropDraft, ratio: number): CropDraft {
+  return { ...draft, ratio, frame: largestFrame(ratio, draft.photoRatio, draft.frame) }
+}
+
+export function chooseRatio(draft: CropDraft, ratioId: CropAspectRatioId): CropDraft {
+  if (ratioId === 'free') return { ...draft, ratioId, ratio: null, frame: visibleFrame(draft) }
+  const option = CROP_RATIO_OPTIONS.find(({ id }) => id === ratioId)?.ratio
+  if (!option) return withRatio({ ...draft, ratioId }, draft.photoRatio)
+  // 4:3 means 3:4 on a portrait photo.
+  return withRatio({ ...draft, ratioId }, draft.photoRatio < 1 ? 1 / option : option)
+}
+
+/** Swaps width and height of a frame with a fixed ratio. */
+export function turnFrame(draft: CropDraft): CropDraft {
+  return draft.ratio ? withRatio(draft, 1 / draft.ratio) : draft
+}
+
+function matchRatio(crop: QuickFixCropState, photoRatio: number): CropAspectRatioId {
+  const ratio = crop.aspectRatio
+  if (!ratio) return 'free'
+  const same = (a: number, b: number) => Math.abs(a / b - 1) < 0.01
+  // The original ratio is never stored without a frame.
+  if (crop.rect && same(ratio, photoRatio)) return 'original'
+  const long = Math.max(ratio, 1 / ratio)
+  const option = CROP_RATIO_OPTIONS.find((entry) => entry.ratio && same(long, entry.ratio))
+  return option?.id ?? 'original'
+}
+
+export function createCropDraft(
+  assetId: string,
+  crop: QuickFixCropState,
+  photoRatio: number
+): CropDraft {
+  const ratio = crop.aspectRatio
+  return {
+    assetId,
+    photoRatio,
+    angle: 0 - crop.rotation,
+    ratio,
+    ratioId: matchRatio(crop, photoRatio),
+    frame: crop.rect ?? (ratio ? largestFrame(ratio, photoRatio) : FULL_FRAME),
+  }
+}
+
+export function resetCropDraft(draft: CropDraft): CropDraft {
+  return { ...draft, frame: FULL_FRAME, angle: 0, ratio: null, ratioId: 'free' }
+}
+
+function toStoredRect(frame: CropRect): CropRect {
+  const round = (value: number) => clamp(Math.round(value * 1e5) / 1e5, 0, 1)
+  return {
+    x: round(frame.x),
+    y: round(frame.y),
+    width: round(frame.width),
+    height: round(frame.height),
+  }
+}
+
+export function cropFromDraft(draft: CropDraft): QuickFixCropState {
+  const rect = toStoredRect(visibleFrame(draft))
+  if (!draft.angle && rect.width > 0.999 && rect.height > 0.999) {
+    // Nothing is cut off here, but the ratio still counts for other photos of a selection.
+    return {
+      rotation: 0,
+      aspectRatio: draft.ratioId === 'original' ? null : draft.ratio,
+      rect: null,
     }
   }
-  return { id: 'free', orientation }
+  return { rotation: 0 - draft.angle, aspectRatio: draft.ratio, rect }
+}
+
+/** The same crop for another photo, which may have a different shape. */
+export function cropForPhoto(
+  crop: QuickFixCropState,
+  fromRatio: number | null | undefined,
+  toRatio: number | null | undefined
+): QuickFixCropState {
+  if (!crop.rect || !fromRatio || !toRatio || Math.abs(fromRatio / toRatio - 1) < 0.01) return crop
+  const ratio = crop.aspectRatio ?? (crop.rect.width / crop.rect.height) * fromRatio
+  return {
+    ...crop,
+    rect: toStoredRect(fitFrame(largestFrame(ratio, toRatio), 0 - crop.rotation, toRatio)),
+  }
 }

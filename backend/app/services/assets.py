@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
+from .derivatives import grid_url, preview_url, thumb_url
 
 logger = logging.getLogger("arciva.assets")
 
@@ -20,24 +21,6 @@ def warnings_from_text(data: str | None) -> list[str]:
     if not data:
         return []
     return [entry for entry in data.split("\n") if entry]
-
-
-def thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "thumb_256", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/thumbs/256"
-    return None
-
-
-def preview_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "preview_raw", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/preview"
-    return None
 
 
 async def collect_derivatives(
@@ -118,12 +101,29 @@ def serialize_asset_item(
     metadata_state_id = metadata.id if metadata else None
     metadata_source_project_id = metadata.source_project_id if metadata else None
 
+    metadata_state_out = None
+    if metadata and project_asset:
+        metadata_state_out = schemas.MetadataStateOut(
+            id=metadata.id,
+            link_id=project_asset.id,
+            project_id=project_asset.project_id,
+            rating=rating,
+            color_label=color_label,
+            picked=picked,
+            rejected=rejected,
+            edits=metadata.edits,
+            source_project_id=metadata.source_project_id,
+            created_at=metadata.created_at,
+            updated_at=metadata.updated_at,
+        )
+
     return schemas.AssetListItem(
         id=asset.id,
         link_id=project_asset.id,
         status=schemas.AssetStatus(asset.status.value),
         taken_at=asset.taken_at,
         thumb_url=t_url,
+        grid_url=grid_url(asset, storage),
         preview_url=p_url,
         original_filename=asset.original_filename,
         size_bytes=asset.size_bytes,
@@ -148,6 +148,7 @@ def serialize_asset_item(
         rejected=rejected,
         metadata_state_id=metadata_state_id,
         metadata_source_project_id=metadata_source_project_id,
+        metadata_state=metadata_state_out,
     )
 
 

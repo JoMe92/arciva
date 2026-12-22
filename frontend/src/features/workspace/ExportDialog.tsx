@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RawPlaceholderFrame } from '../../components/RawPlaceholder'
+import { CheckIcon, ExportIcon } from './components/icons'
 import DialogHeader from '../../components/DialogHeader'
 import type { Photo } from './types'
 import { exportSelectedPhotos } from '../../shared/api/exports'
@@ -257,8 +258,13 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
   if (!isOpen) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4 py-6">
-      <div className="flex w-[min(1120px,100%)] max-h-[90vh] flex-col overflow-hidden rounded-[28px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] shadow-2xl">
+    <div className="dialog-backdrop z-[80]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Export selected photos"
+        className="dialog-panel w-[min(1120px,100%)] shadow-2xl"
+      >
         <DialogHeader
           title="Export selected photos"
           subtitle={`${totalSelected} photo${totalSelected === 1 ? '' : 's'} selected`}
@@ -268,21 +274,18 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
         />
         {phase === 'configure' ? (
           <>
-            <div className="flex min-h-0 flex-1 flex-col divide-y divide-[var(--border,#E1D3B9)] lg:flex-row lg:divide-x lg:divide-y-0">
-              <div className="flex min-h-0 max-h-[60vh] flex-1 flex-col overflow-hidden px-6 py-5 lg:max-h-full lg:px-6">
+            <div className="flex min-h-0 flex-1 flex-col divide-y overflow-y-auto lg:overflow-hidden divide-[var(--border,#E1D3B9)] lg:flex-row lg:divide-x lg:divide-y-0">
+              <div className="flex flex-shrink-0 flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
                 <p className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
                   {totalSelected} photo{totalSelected === 1 ? '' : 's'} will be exported
                 </p>
-                <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                  Selection snapshot is taken at the time export starts.
-                </p>
-                <div className="mt-4 flex-1 overflow-y-auto pr-2">
+                <div className="mt-3 lg:flex-1 lg:overflow-y-auto lg:pr-2">
                   {photos.length ? (
-                    <div className="space-y-3">
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:gap-3 lg:overflow-visible">
                       {photos.map((photo) => (
                         <div
                           key={photo.id}
-                          className="flex items-center gap-3 rounded-[18px] border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2"
+                          className="flex flex-shrink-0 items-center gap-3 rounded-[18px] lg:border lg:border-[var(--border,#E1D3B9)] lg:bg-[var(--surface-subtle,#FBF7EF)] lg:px-3 lg:py-2"
                         >
                           <div className="h-14 w-14 overflow-hidden rounded-xl bg-[var(--placeholder-bg-beige,#F3EBDD)]">
                             {photo.thumbSrc ? (
@@ -299,7 +302,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                               />
                             )}
                           </div>
-                          <div className="min-w-0 flex-1">
+                          <div className="hidden min-w-0 flex-1 lg:block">
                             <div className="truncate text-sm font-semibold text-[var(--text,#1F1E1B)]">
                               {photo.name}
                             </div>
@@ -307,7 +310,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                               {photo.basename ?? photo.id}
                             </div>
                           </div>
-                          <span className="rounded-full border border-[var(--border,#E1D3B9)] px-2 py-0.5 text-[11px] font-medium text-[var(--text,#1F1E1B)]">
+                          <span className="hidden rounded-full border border-[var(--border,#E1D3B9)] px-2 py-0.5 text-[11px] font-medium lg:inline text-[var(--text,#1F1E1B)]">
                             {photo.type}
                           </span>
                         </div>
@@ -320,7 +323,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                   )}
                 </div>
               </div>
-              <div className="flex min-h-0 w-full flex-col gap-5 overflow-y-auto px-6 py-5 lg:w-[420px] lg:pr-4">
+              <div className="touch-panel flex w-full flex-shrink-0 flex-col gap-4 px-4 py-4 sm:px-6 lg:min-h-0 lg:w-[420px] lg:gap-5 lg:overflow-y-auto lg:pr-4">
                 <div>
                   <div className="flex items-center justify-between gap-3">
                     <label
@@ -560,13 +563,13 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                 </div>
               </div>
             </div>
-            <footer className="flex items-center justify-between border-t border-[var(--border,#E1D3B9)] px-6 py-4">
+            <footer className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] px-4 py-3 sm:px-6">
               <div className="text-sm text-[var(--text-muted,#6B645B)]">{exportError}</div>
-              <div className="flex items-center gap-3">
+              <div className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex h-10 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
+                  className="inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
                 >
                   Cancel
                 </button>
@@ -574,17 +577,15 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                   type="button"
                   disabled={!canExport}
                   onClick={handleExport}
-                  className={`inline-flex h-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${
+                  className={`inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${
                     canExport
-                      ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+                      ? 'border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
                       : 'bg-[var(--surface,#FFFFFF)] text-[var(--text-muted,#6B645B)] cursor-not-allowed opacity-60'
                   }`}
                 >
                   {canExport ? (
                     <>
-                      <span className="text-base" aria-hidden="true">
-                        ⇣
-                      </span>
+                      <ExportIcon className="mr-2 h-4 w-4" aria-hidden="true" />
                       <span>Export images</span>
                     </>
                   ) : (
@@ -620,7 +621,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
             <button
               type="button"
               onClick={handleCancelExport}
-              className="mt-2 inline-flex h-10 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
+              className="mt-2 inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
             >
               Cancel export
             </button>
@@ -629,7 +630,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
         {phase === 'success' ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
             <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-3xl text-[var(--river-700,#2C5B58)]">
-              ✓
+              <CheckIcon className="h-8 w-8" aria-hidden="true" />
             </div>
             <div>
               <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">
@@ -650,7 +651,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                 type="button"
                 disabled={!exportResult?.downloadUrl}
                 onClick={handleDownloadExport}
-                className={`inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold ${
+                className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold ${
                   exportResult?.downloadUrl
                     ? 'bg-[var(--charcoal-800,#1F1E1B)] text-white shadow-lg'
                     : 'cursor-not-allowed border border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
@@ -661,7 +662,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 items-center rounded-full bg-[var(--charcoal-800,#1F1E1B)] px-5 text-sm font-semibold text-white"
+                className="inline-flex h-11 items-center rounded-full bg-[var(--charcoal-800,#1F1E1B)] px-5 text-sm font-semibold text-white"
               >
                 Done
               </button>

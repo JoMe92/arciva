@@ -20,6 +20,7 @@ _PASSWORD_HASHER = PasswordHasher(
 )
 SESSION_COOKIE_NAME = "arciva_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 14  # two weeks
+LAST_SEEN_INTERVAL = timedelta(minutes=5)
 
 
 @dataclass
@@ -151,7 +152,6 @@ async def _load_session(
     expires_at = _ensure_aware(session.expires_at)
     if expires_at is None:
         return None
-    session.expires_at = expires_at
     if expires_at < datetime.now(timezone.utc):
         return None
     if session.token_hash != _hash_token(raw_token):
@@ -159,7 +159,12 @@ async def _load_session(
     user = await db.get(models.User, session.user_id)
     if not user:
         return None
-    session.last_seen_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    last_seen = _ensure_aware(session.last_seen_at)
+    if last_seen is None or now - last_seen > LAST_SEEN_INTERVAL:
+        # Informational only, so most requests stay read-only.
+        session.last_seen_at = now
+        await db.commit()
     return SessionContext(user=user, session=session)
 
 

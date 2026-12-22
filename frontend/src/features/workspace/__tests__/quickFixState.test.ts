@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
     quickFixStateFromApi,
+    copyChangedGroups,
     cropEqual,
     createDefaultQuickFixState,
+    quickFixStateToPayload,
 } from '../quickFixState'
 
 describe('quickFixState', () => {
@@ -41,40 +43,66 @@ describe('quickFixState', () => {
         })
     })
 
+    it('keeps the crop frame through saving and loading', () => {
+        const state = createDefaultQuickFixState()
+        state.crop = {
+            rotation: 2,
+            aspectRatio: null,
+            rect: { x: 0.1, y: 0, width: 0.5, height: 0.6 },
+        }
+        expect(quickFixStateFromApi(quickFixStateToPayload(state))?.crop).toEqual(state.crop)
+    })
+
+    it('ignores a broken crop frame', () => {
+        const state = quickFixStateFromApi({ crop: { rect: { x: 0, y: 0, width: 0, height: 3 } } })
+        expect(state?.crop.rect).toBeNull()
+    })
+
+    it('copies only the changed groups to other photos', () => {
+        const before = createDefaultQuickFixState()
+        const after = createDefaultQuickFixState()
+        after.exposure.exposure = 1
+        const target = createDefaultQuickFixState()
+        target.crop.aspectRatio = 1
+        const result = copyChangedGroups(before, after, target)
+        expect(result.exposure.exposure).toBe(1)
+        expect(result.crop.aspectRatio).toBe(1)
+    })
+
     describe('cropEqual', () => {
         it('should return true for identical numeric ratios', () => {
-            const a = { rotation: 0, aspectRatio: 1.5 }
-            const b = { rotation: 0, aspectRatio: 1.5 }
+            const a = { rotation: 0, aspectRatio: 1.5, rect: null }
+            const b = { rotation: 0, aspectRatio: 1.5, rect: null }
             expect(cropEqual(a, b)).toBe(true)
         })
 
         it('should return true for mathematically close ratios', () => {
-            const a = { rotation: 0, aspectRatio: 1.33333 }
-            const b = { rotation: 0, aspectRatio: 1.33334 }
+            const a = { rotation: 0, aspectRatio: 1.33333, rect: null }
+            const b = { rotation: 0, aspectRatio: 1.33334, rect: null }
             expect(cropEqual(a, b)).toBe(true)
         })
 
         it('should return true for identical null ratios', () => {
-            const a = { rotation: 0, aspectRatio: null }
-            const b = { rotation: 0, aspectRatio: null }
+            const a = { rotation: 0, aspectRatio: null, rect: null }
+            const b = { rotation: 0, aspectRatio: null, rect: null }
             expect(cropEqual(a, b)).toBe(true)
         })
 
         it('should return false for different ratios', () => {
-            const a = { rotation: 0, aspectRatio: 1.5 }
-            const b = { rotation: 0, aspectRatio: 1.6 }
+            const a = { rotation: 0, aspectRatio: 1.5, rect: null }
+            const b = { rotation: 0, aspectRatio: 1.6, rect: null }
             expect(cropEqual(a, b)).toBe(false)
         })
 
         it('should handle small rotation differences', () => {
-            const a = { rotation: 10.0001, aspectRatio: null }
-            const b = { rotation: 10.0002, aspectRatio: null }
+            const a = { rotation: 10.0001, aspectRatio: null, rect: null }
+            const b = { rotation: 10.0002, aspectRatio: null, rect: null }
             expect(cropEqual(a, b)).toBe(true)
         })
 
         it('should return false for different rotations', () => {
-            const a = { rotation: 0, aspectRatio: null }
-            const b = { rotation: 1, aspectRatio: null }
+            const a = { rotation: 0, aspectRatio: null, rect: null }
+            const b = { rotation: 1, aspectRatio: null, rect: null }
             expect(cropEqual(a, b)).toBe(false)
         })
     })

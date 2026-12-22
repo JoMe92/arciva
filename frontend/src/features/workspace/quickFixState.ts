@@ -1,10 +1,14 @@
+import type { CropRect } from './types'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 // --- State Definitions ---
 
 export type QuickFixCropState = {
   rotation: number
+  /** Keeps the shape of the frame. Without a frame, the crop is centred. */
   aspectRatio: number | null
+  /** Visible part after the rotation, as fractions of the photo. */
+  rect: CropRect | null
 }
 
 export type QuickFixExposureState = {
@@ -118,6 +122,14 @@ function sanitizeBoolean(value: unknown, defaultValue: boolean): boolean {
   return typeof value === 'boolean' ? value : defaultValue
 }
 
+function sanitizeCropRect(value: unknown): CropRect | null {
+  const { x, y, width, height } = (value ?? {}) as Partial<CropRect>
+  const inRange = [x, y, width, height].every(
+    (entry) => typeof entry === 'number' && entry >= 0 && entry <= 1
+  )
+  return inRange && width && height ? { x: x!, y: y!, width, height } : null
+}
+
 function sanitizeCropSettings(payload: unknown): QuickFixCropState {
   const data = (payload ?? {}) as any
   const defaults = DEFAULT_STATE.crop
@@ -140,6 +152,7 @@ function sanitizeCropSettings(payload: unknown): QuickFixCropState {
   return {
     rotation: sanitizeNumber(data.rotation, defaults.rotation),
     aspectRatio: validAspectRatio ?? defaults.aspectRatio,
+    rect: sanitizeCropRect(data.rect),
   }
 }
 
@@ -248,7 +261,7 @@ function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
 }
 
 const DEFAULT_STATE: QuickFixState = {
-  crop: { rotation: 0, aspectRatio: null },
+  crop: { rotation: 0, aspectRatio: null, rect: null },
   exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0 },
   color: { temperature: 0, tint: 0 },
   curves: {
@@ -325,6 +338,7 @@ const vignetteDefaults = DEFAULT_STATE.vignette
 
 export const cropEqual = (a: QuickFixCropState, b: QuickFixCropState) => {
   if (Math.abs(a.rotation - b.rotation) >= 1e-3) return false
+  if (!deepEqual(a.rect, b.rect)) return false
   if (a.aspectRatio === b.aspectRatio) return true
   if (typeof a.aspectRatio === 'number' && typeof b.aspectRatio === 'number') {
     return Math.abs(a.aspectRatio - b.aspectRatio) < 1e-4
@@ -437,6 +451,22 @@ export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey
   return next
 }
 
+/**
+ * Transfers an edit to another photo: only the groups that differ between
+ * `before` and `after` change, everything else on the photo stays.
+ */
+export function copyChangedGroups(
+  before: QuickFixState,
+  after: QuickFixState,
+  target: QuickFixState
+): QuickFixState {
+  const next: Record<string, unknown> = { ...target }
+  for (const group of Object.keys(after) as QuickFixGroupKey[]) {
+    if (!deepEqual(before[group], after[group])) next[group] = after[group]
+  }
+  return cloneQuickFixState(next as QuickFixState)
+}
+
 // --- Payload Conversion ---
 
 export function quickFixStateToPayload(state: QuickFixState): any | null { // Returning 'any' to match adjustments expected structure
@@ -449,7 +479,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
     payload.crop = {
       rotation: state.crop.rotation,
       aspect_ratio: state.crop.aspectRatio ?? undefined,
-      rect: undefined // Not handling rect here yet
+      rect: state.crop.rect ?? undefined,
     }
   }
 

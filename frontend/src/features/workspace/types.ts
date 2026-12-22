@@ -21,6 +21,8 @@ export type Photo = {
   gridSrc?: string | null
   previewSrc?: string | null
   placeholderRatio: PlaceholderRatio
+  /** Width / height of the original, if known. */
+  aspectRatio?: number | null
   isPreview: boolean
   previewOrder: number | null
   metadataWarnings: string[]
@@ -163,21 +165,12 @@ export type ProjectOverviewData = {
   createdAt: string | null
 }
 
-export type CropAspectRatioId = 'free' | 'original' | '1:1' | '4:3' | '16:9' | '2:1'
+export type CropAspectRatioId = 
+  'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1'
 
 export type CropRect = {
   x: number
   y: number
   width: number
   height: number
-}
-
-export type CropOrientation = 'horizontal' | 'vertical'
-
-export type CropSettings = {
-  rect: CropRect
-  angle: number
-  aspectRatioId: CropAspectRatioId
-  orientation: CropOrientation
-  applied: boolean
 }

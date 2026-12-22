@@ -140,4 +140,13 @@ describe('stored crop', () => {
     expect(outside(other.rect!, 5, 2 / 3)).toBeLessThan(1e-4)
     expect(cropForPhoto(crop, 1.5, 1.5)).toBe(crop)
   })
+
+  it('keeps a chosen ratio that the photo already has, for the other photos', () => {
+    const square = createCropDraft('a', NO_CROP, 1)
+    const crop = cropFromDraft(chooseRatio(square, '1:1'))
+    expect(crop).toEqual({ rotation: 0, aspectRatio: 1, rect: null })
+    expect(cropForPhoto(crop, 1, 2 / 3).aspectRatio).toBe(1)
+    expect(cropFromDraft(createCropDraft('a', crop, 1))).toEqual(crop)
+    expect(cropFromDraft(chooseRatio(square, 'original'))).toEqual(NO_CROP)
+  })
 })

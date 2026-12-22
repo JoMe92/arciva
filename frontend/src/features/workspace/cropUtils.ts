@@ -174,9 +174,12 @@ export function turnFrame(draft: CropDraft): CropDraft {
   return draft.ratio ? withRatio(draft, 1 / draft.ratio) : draft
 }
 
-function matchRatio(ratio: number, photoRatio: number): CropAspectRatioId {
+function matchRatio(crop: QuickFixCropState, photoRatio: number): CropAspectRatioId {
+  const ratio = crop.aspectRatio
+  if (!ratio) return 'free'
   const same = (a: number, b: number) => Math.abs(a / b - 1) < 0.01
-  if (same(ratio, photoRatio)) return 'original'
+  // The original ratio is never stored without a frame.
+  if (crop.rect && same(ratio, photoRatio)) return 'original'
   const long = Math.max(ratio, 1 / ratio)
   const option = CROP_RATIO_OPTIONS.find((entry) => entry.ratio && same(long, entry.ratio))
   return option?.id ?? 'original'
@@ -193,7 +196,7 @@ export function createCropDraft(
     photoRatio,
     angle: 0 - crop.rotation,
     ratio,
-    ratioId: ratio ? matchRatio(ratio, photoRatio) : 'free',
+    ratioId: matchRatio(crop, photoRatio),
     frame: crop.rect ?? (ratio ? largestFrame(ratio, photoRatio) : FULL_FRAME),
   }
 }
@@ -215,8 +218,12 @@ function toStoredRect(frame: CropRect): CropRect {
 export function cropFromDraft(draft: CropDraft): QuickFixCropState {
   const rect = toStoredRect(visibleFrame(draft))
   if (!draft.angle && rect.width > 0.999 && rect.height > 0.999) {
-    // Nothing is cut off.
-    return { rotation: 0, aspectRatio: null, rect: null }
+    // Nothing is cut off here, but the ratio still counts for other photos of a selection.
+    return {
+      rotation: 0,
+      aspectRatio: draft.ratioId === 'original' ? null : draft.ratio,
+      rect: null,
+    }
   }
   return { rotation: 0 - draft.angle, aspectRatio: draft.ratio, rect }
 }

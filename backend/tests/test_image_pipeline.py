@@ -168,6 +168,27 @@ async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLoca
 
 
 @pytest.mark.asyncio
+async def test_damaged_photo_does_not_stop_the_preview_job(
+    add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.worker import worker
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    storage = PosixStorage.from_env()
+    photos = [await add_photo(_jpeg()) for _ in range(3)]
+    first, *others = sorted(photos, key=lambda photo: photo.id.hex)
+    storage.path_from_key(first.storage_uri).write_bytes(b"damaged")
+
+    await worker.create_missing_previews({})
+
+    def has_preview(photo):
+        return storage.find_derivative(photo.sha256, "preview_2048", "jpg") is not None
+
+    assert not has_preview(first)
+    assert all(has_preview(photo) for photo in others)
+
+
+@pytest.mark.asyncio
 async def test_import_keeps_similar_photos(
     client, add_photo, TestSessionLocal, monkeypatch
 ):

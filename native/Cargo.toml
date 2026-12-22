@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 blake3 = { version = "1.8.9", features = ["rayon"] }
 fast_image_resize = { version = "6.2.0", features = ["rayon"] }
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "pnm", "webp", "tiff", "rayon"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "pnm", "webp", "tiff", "rayon"] }
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
 quickfix-renderer = { git = "https://github.com/JoMe92/arciva-chroma-lab", tag = "v0.4.0" }

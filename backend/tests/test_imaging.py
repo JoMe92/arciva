@@ -52,3 +52,16 @@ def test_fingerprint_ignores_metadata() -> None:
 def test_damaged_photo_is_a_value_error() -> None:
     with pytest.raises(ValueError):
         arciva_imaging.process_photo(b"not an image", [64])
+
+
+@pytest.mark.parametrize("fmt", ["BMP", "GIF", "PNG", "TIFF", "WEBP"])
+def test_accepted_formats_are_decoded(fmt: str) -> None:
+    with BytesIO() as buffer:
+        Image.new("RGB", (40, 20), (200, 40, 40)).save(buffer, format=fmt)
+        source = buffer.getvalue()
+
+    width, height, _, derivatives = arciva_imaging.process_photo(source, [256])
+
+    assert (width, height) == (40, 20)
+    with Image.open(BytesIO(derivatives[0][0])) as thumb:
+        assert thumb.format == "JPEG"

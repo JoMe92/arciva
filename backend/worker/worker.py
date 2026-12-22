@@ -445,28 +445,32 @@ async def create_missing_previews(ctx, after: str | None = None):
             .exists()
         )
         query = (
-            select(models.Asset)
+            select(models.Asset.id)
             .where(models.Asset.status == models.AssetStatus.READY, ~has_preview)
             .order_by(models.Asset.id)
             .limit(PREVIEW_BACKFILL_BATCH)
         )
         if after:
             query = query.where(models.Asset.id > UUID(after))
-        assets = (await db.execute(query)).scalars().all()
+        asset_ids = (await db.execute(query)).scalars().all()
         created = 0
-        for asset in assets:
+        # A rollback expires loaded objects, so each photo is loaded on its own.
+        for asset_id in asset_ids:
+            asset = await db.get(models.Asset, asset_id)
+            if asset is None:
+                continue
             try:
                 created += await create_missing_preview(db, asset, storage)
                 await db.commit()
             except (OSError, ValueError) as exc:
                 await db.rollback()
                 logger.warning(
-                    "create_missing_previews: asset=%s failed: %s", asset.id, exc
+                    "create_missing_previews: asset=%s failed: %s", asset_id, exc
                 )
-    if assets:
+    if asset_ids:
         logger.info("create_missing_previews: created=%s", created)
-    if len(assets) == PREVIEW_BACKFILL_BATCH:
-        await ctx["redis"].enqueue_job("create_missing_previews", str(assets[-1].id))
+    if len(asset_ids) == PREVIEW_BACKFILL_BATCH:
+        await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
 async def startup(ctx):

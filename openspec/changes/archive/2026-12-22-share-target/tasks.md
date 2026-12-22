@@ -1,0 +1,4 @@
+- [x] 1. Import button in the grid
+- [x] 2. Share target in manifest and service worker
+- [x] 3. Page for shared photos, common upload with the library
+- [x] 4. Tests and walkthrough on phones

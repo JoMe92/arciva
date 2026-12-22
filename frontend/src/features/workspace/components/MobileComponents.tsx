@@ -1,5 +1,5 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { MobileWorkspacePanel, Photo } from '../types'
 
@@ -121,11 +121,13 @@ export function MobileGridToolbar({
   selecting,
   selectedCount,
   onToggleSelecting,
+  onImport,
 }: {
   count: number
   selecting: boolean
   selectedCount: number
   onToggleSelecting: () => void
+  onImport: () => void
 }) {
   const label = selecting
     ? selectedCount
@@ -137,15 +139,27 @@ export function MobileGridToolbar({
       <span className="font-medium text-[var(--text-muted,#6B645B)]" aria-live="polite">
         {label}
       </span>
-      <button
-        type="button"
-        onClick={onToggleSelecting}
-        aria-pressed={selecting}
-        disabled={!count}
-        className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
-      >
-        {selecting ? 'Done' : 'Select'}
-      </button>
+      <div className="flex items-center">
+        {selecting ? null : (
+          <button
+            type="button"
+            onClick={onImport}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)]"
+          >
+            <ImportIcon className="h-4 w-4" aria-hidden="true" />
+            Import
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggleSelecting}
+          aria-pressed={selecting}
+          disabled={!count}
+          className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+        >
+          {selecting ? 'Done' : 'Select'}
+        </button>
+      </div>
     </div>
   )
 }

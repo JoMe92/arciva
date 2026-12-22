@@ -234,22 +234,20 @@ export function Badge({
   )
 }
 
-export function EmptyState() {
+export function EmptyState({ onImport }: { onImport: () => void }) {
   return (
-    <div className="grid place-items-center h-[60vh] text-center">
-      <div className="inline-flex flex-col items-center gap-4 p-6 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-        <RawPlaceholderFrame
-          ratio="3x2"
-          className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
-          title="Placeholder image"
-        />
-        <div className="text-base font-semibold">Start your project</div>
-        <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
-          Use the Import side panel to add your first photos. That is now the single entry point for
-          importing, and it will auto-organize files by date (YYYY/MM/DD) unless you switch to a
-          custom folder name inside the Import flow.
-        </div>
-      </div>
+    <div className="flex max-w-sm flex-col items-center gap-3 p-6 text-center">
+      <div className="text-base font-semibold">No photos in this project yet</div>
+      <p className="text-sm text-[var(--text-muted,#6B645B)]">
+        Import photos from this device, or add some from your library.
+      </p>
+      <button
+        type="button"
+        onClick={onImport}
+        className="mt-1 h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-sm font-semibold text-[var(--primary-contrast,#FFFFFF)]"
+      >
+        Import photos
+      </button>
     </div>
   )
 }

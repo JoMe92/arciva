@@ -1,0 +1,88 @@
+import React from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import Share from '../Share'
+import { forgetSharedPhotos, loadSharedPhotos } from '../../features/hub/sharedPhotos'
+import { createProject, listProjects, type ProjectApiResponse } from '../../shared/api/projects'
+import { initDirectUpload, initUpload, putUpload } from '../../shared/api/uploads'
+import { ThemeProvider } from '../../shared/theme'
+
+vi.mock('../../features/hub/sharedPhotos', () => ({
+  loadSharedPhotos: vi.fn(),
+  forgetSharedPhotos: vi.fn(),
+}))
+vi.mock('../../features/hub/importStatus', () => ({ refreshWhenProcessed: vi.fn() }))
+vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
+vi.mock('../../shared/api/uploads', () => ({
+  initUpload: vi.fn(async () => ({ assetId: 'a', uploadToken: 't' })),
+  initDirectUpload: vi.fn(async () => ({ assetId: 'a', uploadToken: 't' })),
+  putUpload: vi.fn(),
+  completeUpload: vi.fn(),
+}))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const project = (id: string, archived = false) =>
+  ({ id, title: id, archived, preview_images: [] }) as unknown as ProjectApiResponse
+const shared = (name: string) => ({ key: name, file: new File(['x'], name) })
+const Project = () => <p>Project {useParams().id}</p>
+
+describe('Share', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`)
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(loadSharedPhotos).mockResolvedValue([shared('1.jpg'), shared('2.jpg')])
+    vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Old', true)])
+    vi.mocked(createProject).mockResolvedValue(project('Baltic'))
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/share']}>
+            <Routes>
+              <Route path="/share" element={<Share />} />
+              <Route path="/library" element={<p>Library page</p>} />
+              <Route path="/projects/:id" element={<Project />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    )
+  })
+
+  it('imports into a project and opens it', async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Alps' }))
+    expect(await screen.findByText('Project Alps')).toBeInTheDocument()
+    expect(initUpload).toHaveBeenCalledTimes(2)
+    expect(forgetSharedPhotos).toHaveBeenCalledWith(['1.jpg', '2.jpg'])
+    expect(screen.queryByText('Old')).toBeNull()
+  })
+
+  it('imports into a new project', async () => {
+    fireEvent.change(await screen.findByLabelText('Name of a new project'), {
+      target: { value: ' Baltic ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('Project Baltic')).toBeInTheDocument()
+    expect(createProject).toHaveBeenCalledWith({ title: 'Baltic' })
+  })
+
+  it('keeps photos that could not be imported', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(putUpload).mockImplementation(async (_id, file) => {
+      if ((file as File).name === '2.jpg') throw new Error('offline')
+      return { ok: true, bytes: 1 }
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Only to the library' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 photo could not be imported')
+    expect(forgetSharedPhotos).toHaveBeenCalledWith(['1.jpg'])
+
+    vi.mocked(putUpload).mockResolvedValue({ ok: true, bytes: 1 })
+    fireEvent.click(screen.getByRole('button', { name: 'Only to the library' }))
+    expect(await screen.findByText('Library page')).toBeInTheDocument()
+    await waitFor(() => expect(initDirectUpload).toHaveBeenCalledTimes(3))
+  })
+})

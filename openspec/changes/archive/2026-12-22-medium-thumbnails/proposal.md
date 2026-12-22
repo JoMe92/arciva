@@ -22,4 +22,4 @@ None.
 
 ## Impact
 
-About 50 kB more storage per photo. New field `medium_url` in the API. Until an older photo has the new size, its tile looks and loads as before.
+About 65 kB more storage per photo. New field `medium_url` in the API. Until an older photo has the new size, its tile looks and loads as before.

@@ -14,6 +14,7 @@ import {
   countLabel,
   createDefaultFilters,
   groupAssetsByPair,
+  photoMonthLabel,
   photosNotInProject,
   withoutAssets,
 } from './utils'
@@ -30,6 +31,8 @@ import { ChevronRightIcon, FilterIcon } from '../workspace/components/icons'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 
 const PAGE_SIZE = 100
+/** The rest follows in larger steps once the first photos are shown. */
+const NEXT_PAGE_SIZE = 500
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
 
@@ -132,7 +135,7 @@ export default function ImageHubBrowser({
   const [dateSelection, setDateSelection] = useState<DateSelection>({})
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const { compact } = useCompactLayout()
+  const { compact, short } = useCompactLayout()
   const debouncedSearch = useDebouncedValue(search, 300)
 
   const projectQuery = useInfiniteQuery({
@@ -176,11 +179,13 @@ export default function ImageHubBrowser({
     queryFn: ({ pageParam }) =>
       fetchImageHubAssets({
         ...source,
-        limit: PAGE_SIZE,
+        limit: pageParam ? NEXT_PAGE_SIZE : PAGE_SIZE,
         cursor: pageParam,
         filters: filtersPayload,
       }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
+    // Looking at another window is no reason to load thousands of photos again.
+    refetchOnWindowFocus: (query) => (query.state.data?.pages.length ?? 0) <= 1,
   })
   const tiles = useMemo(
     () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
@@ -192,7 +197,11 @@ export default function ImageHubBrowser({
   const total = assetQuery.data?.pages[0]?.total ?? 0
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = assetQuery
+  const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  // With all photos loaded, the scroll bar covers the whole library.
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage()
+  }, [fetchNextPage, hasNextPage, isError, isFetching])
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [fetchNextPage, hasNextPage, isFetchingNextPage])
@@ -298,6 +307,43 @@ export default function ImageHubBrowser({
     />
   )
 
+  const summary = (
+    <div className="flex flex-shrink-0 items-center gap-1">
+      <span className="text-xs text-[var(--text-muted,#6B645B)]" aria-live="polite">
+        {picked ? `${pickedTiles.length} selected` : null}
+        {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
+        {picked ? null : countLabel(total)}
+      </span>
+      {pickedTiles.length ? (
+        <button
+          type="button"
+          onClick={() => void trashTiles(pickedTiles)}
+          aria-label="Move to trash"
+          title="Move to trash"
+          className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[var(--danger,#C73A37)] hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
+        >
+          <TrashIcon className="h-5 w-5" />
+          {compact ? null : 'Move to trash'}
+        </button>
+      ) : null}
+      {mode === 'page' && tiles.length ? (
+        <button
+          type="button"
+          aria-pressed={picked !== null}
+          onClick={() => {
+            lastPickedRef.current = null
+            setPicked(picked ? null : new Set())
+          }}
+          className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
+        >
+          {picked ? 'Done' : 'Select'}
+        </button>
+      ) : null}
+    </div>
+  )
+  // Low screens have no height to spare for a second row.
+  const oneRow = short && tab === 'all'
+
   const fieldClass =
     'rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 max-lg:w-full'
 
@@ -349,12 +395,13 @@ export default function ImageHubBrowser({
         <input
           type="search"
           aria-label="Search photos"
-          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[240px] sm:flex-1 lg:h-10"
+          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[120px] sm:flex-1 lg:h-10"
           placeholder="Search file or project name"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         {compact ? null : viewSwitch}
+        {oneRow ? <div className="order-last ml-auto">{summary}</div> : null}
       </div>
 
       {filtersOpen ? (
@@ -483,62 +530,33 @@ export default function ImageHubBrowser({
           aria-label="Photos"
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
-            {compact && tab !== 'all' ? (
-              <button
-                type="button"
-                aria-expanded={sourceOpen && !filtersOpen}
-                onClick={() => {
-                  setSourceOpen(filtersOpen || !sourceOpen)
-                  setFiltersOpen(false)
-                }}
-                className="flex h-11 min-w-0 items-center gap-2 font-semibold"
-              >
-                <span className="truncate">{sourceLabel}</span>
-                <ChevronRightIcon
-                  className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
-                  aria-hidden="true"
-                />
-              </button>
-            ) : (
-              <h2 className="truncate font-semibold">{sourceLabel}</h2>
-            )}
-            <div className="flex flex-shrink-0 items-center gap-1">
-              <span className="text-xs text-[var(--text-muted,#6B645B)]" aria-live="polite">
-                {picked ? `${pickedTiles.length} selected` : null}
-                {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
-                {picked ? null : countLabel(total)}
-              </span>
-              {pickedTiles.length ? (
+          {oneRow ? null : (
+            <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
+              {compact && tab !== 'all' ? (
                 <button
                   type="button"
-                  onClick={() => void trashTiles(pickedTiles)}
-                  aria-label="Move to trash"
-                  title="Move to trash"
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[var(--danger,#C73A37)] hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
-                >
-                  <TrashIcon className="h-5 w-5" />
-                  {compact ? null : 'Move to trash'}
-                </button>
-              ) : null}
-              {mode === 'page' && tiles.length ? (
-                <button
-                  type="button"
-                  aria-pressed={picked !== null}
+                  aria-expanded={sourceOpen && !filtersOpen}
                   onClick={() => {
-                    lastPickedRef.current = null
-                    setPicked(picked ? null : new Set())
+                    setSourceOpen(filtersOpen || !sourceOpen)
+                    setFiltersOpen(false)
                   }}
-                  className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
+                  className="flex h-11 min-w-0 items-center gap-2 font-semibold"
                 >
-                  {picked ? 'Done' : 'Select'}
+                  <span className="truncate">{sourceLabel}</span>
+                  <ChevronRightIcon
+                    className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
+                    aria-hidden="true"
+                  />
                 </button>
-              ) : null}
+              ) : (
+                <h2 className="truncate font-semibold">{sourceLabel}</h2>
+              )}
+              {summary}
             </div>
-          </div>
+          )}
 
           <div className="min-h-0 flex-1">
-            {assetQuery.error ? (
+            {assetQuery.error && !tiles.length ? (
               message(
                 <>
                   <p role="alert">Could not load the photos. {assetQuery.error.message}</p>
@@ -564,10 +582,11 @@ export default function ImageHubBrowser({
                 }
                 columnWidth={compact ? 96 : 220}
                 gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
-                renderItem={(tile) => (
+                renderItem={(tile, passing) => (
                   <AssetTile
                     key={tile.id}
                     tile={tile}
+                    passing={passing}
                     viewMode={viewMode}
                     compact={compact}
                     selected={
@@ -584,6 +603,7 @@ export default function ImageHubBrowser({
                   />
                 )}
                 onScrollMetrics={handleScrollMetrics}
+                dateLabel={tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)}
               />
             ) : filtersPayload ? (
               message(

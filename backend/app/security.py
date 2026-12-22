@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from argon2 import PasswordHasher, exceptions as argon2_exceptions
 from fastapi import Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import models
@@ -146,18 +147,22 @@ async def _load_session(
     if not parsed:
         return None
     session_id, raw_token = parsed
-    session = await db.get(models.UserSession, session_id)
-    if not session:
+    row = (
+        await db.execute(
+            select(models.UserSession, models.User)
+            .join(models.User, models.User.id == models.UserSession.user_id)
+            .where(models.UserSession.id == session_id)
+        )
+    ).one_or_none()
+    if not row:
         return None
+    session, user = row
     expires_at = _ensure_aware(session.expires_at)
     if expires_at is None:
         return None
     if expires_at < datetime.now(timezone.utc):
         return None
     if session.token_hash != _hash_token(raw_token):
-        return None
-    user = await db.get(models.User, session.user_id)
-    if not user:
         return None
     now = datetime.now(timezone.utc)
     last_seen = _ensure_aware(session.last_seen_at)

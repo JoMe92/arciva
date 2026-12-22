@@ -13,17 +13,20 @@ type AssetTileProps = {
   /** Undefined if tiles open a photo instead of selecting it. */
   selected?: boolean
   disabled?: boolean
+  /** Shows a placeholder instead of loading the photo. */
+  passing?: boolean
   onClick: (event: React.MouseEvent) => void
 }
 
-const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({
-  tile,
-  width,
-  className,
-}) => {
+const Photo: React.FC<{
+  tile: HubTile
+  width: number
+  passing?: boolean
+  className: string
+}> = ({ tile, width, passing, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
   // New photos have no thumbnail until the server has processed them.
-  if (!thumb) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
+  if (!thumb || passing) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
   return (
     <img
       src={thumb}
@@ -33,7 +36,7 @@ const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({
       alt=""
       loading="lazy"
       decoding="async"
-      className={`object-cover ${className}`}
+      className={`bg-[var(--sand-100,#F3EBDD)] object-cover ${className}`}
     />
   )
 }
@@ -50,6 +53,7 @@ export default function AssetTile({
   compact,
   selected,
   disabled,
+  passing,
   onClick,
 }: AssetTileProps) {
   const { primary } = tile
@@ -91,6 +95,7 @@ export default function AssetTile({
         <>
           <Photo
             tile={tile}
+            passing={passing}
             width={64}
             className={`h-12 w-16 flex-shrink-0 rounded ${disabled ? 'opacity-40' : ''}`}
           />
@@ -112,6 +117,7 @@ export default function AssetTile({
         <>
           <Photo
             tile={tile}
+            passing={passing}
             width={compact ? 128 : 256}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />

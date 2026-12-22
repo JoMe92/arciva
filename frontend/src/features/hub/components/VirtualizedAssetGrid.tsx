@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { HubViewMode, VirtualMetrics } from '../types'
+import TimelineHandle from './TimelineHandle'
 
 type VirtualizedGridProps<T> = {
   items: T[]
@@ -8,11 +9,19 @@ type VirtualizedGridProps<T> = {
   rowHeight: number | ((columnWidth: number) => number)
   columnWidth: number
   gap: number
-  renderItem: (item: T) => React.ReactNode
+  /** `passing` is true while the list moves too fast to look at photos. */
+  renderItem: (item: T, passing: boolean) => React.ReactNode
   onScrollMetrics?: (metrics: VirtualMetrics) => void
+  /** Date of an item, for lists sorted by date. Long lists then get a handle. */
+  dateLabel?: (item: T) => string
 }
 
 const PADDING = 2
+/** Shorter lists are easy to scroll without a handle. */
+const MIN_SCREENS_FOR_HANDLE = 3
+/** Moving more than this in one step is not looking at photos any more. */
+const PASSING_SCREENS = 0.75
+const SETTLED_MS = 120
 
 export default function VirtualizedAssetGrid<T>({
   items,
@@ -22,17 +31,32 @@ export default function VirtualizedAssetGrid<T>({
   gap,
   renderItem,
   onScrollMetrics,
+  dateLabel,
 }: VirtualizedGridProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [scrollTop, setScrollTop] = useState(0)
+  const [passing, setPassing] = useState(false)
   const [viewportHeight, setViewportHeight] = useState(0)
   const [viewportWidth, setViewportWidth] = useState(0)
 
   useEffect(() => {
     const node = scrollRef.current
     if (!node) return
+    let previous = node.scrollTop
+    let timer: ReturnType<typeof setTimeout> | undefined
     const handleScroll = () => {
       setScrollTop(node.scrollTop)
+      const passed = Math.abs(node.scrollTop - previous) > PASSING_SCREENS * node.clientHeight
+      previous = node.scrollTop
+      if (passed || timer) {
+        // Loading hundreds of photos on the way would delay those at the destination.
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          timer = undefined
+          setPassing(false)
+        }, SETTLED_MS)
+        setPassing(true)
+      }
       if (onScrollMetrics) {
         onScrollMetrics({
           scrollTop: node.scrollTop,
@@ -43,7 +67,10 @@ export default function VirtualizedAssetGrid<T>({
     }
     node.addEventListener('scroll', handleScroll)
     handleScroll()
-    return () => node.removeEventListener('scroll', handleScroll)
+    return () => {
+      clearTimeout(timer)
+      node.removeEventListener('scroll', handleScroll)
+    }
   }, [onScrollMetrics])
 
   useEffect(() => {
@@ -85,27 +112,42 @@ export default function VirtualizedAssetGrid<T>({
   const paddingTop = startRow * rowStride
   const paddingBottom = Math.max(0, (totalRows - endRow) * rowStride)
 
+  const listHeight = totalRows * rowStride - gap
+  const topItem = items[Math.min(items.length - 1, Math.floor(scrollTop / rowStride) * columns)]
+  const showHandle = dateLabel && topItem && listHeight > MIN_SCREENS_FOR_HANDLE * viewportHeight
+
   return (
-    <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
-      <div
-        style={{
-          paddingTop,
-          paddingBottom,
-          paddingLeft: PADDING,
-          paddingRight: PADDING,
-        }}
-      >
+    <div className="relative h-full">
+      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
         <div
-          className="grid"
           style={{
-            gap,
-            gridAutoRows: rowHeight,
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            paddingTop,
+            paddingBottom,
+            paddingLeft: PADDING,
+            paddingRight: PADDING,
           }}
         >
-          {visible.map((item) => renderItem(item))}
+          <div
+            className="grid"
+            style={{
+              gap,
+              gridAutoRows: rowHeight,
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            }}
+          >
+            {visible.map((item) => renderItem(item, passing))}
+          </div>
         </div>
       </div>
+      {showHandle ? (
+        <TimelineHandle
+          scrollTop={scrollTop}
+          scrollHeight={listHeight}
+          clientHeight={viewportHeight}
+          label={dateLabel(topItem)}
+          onScrollTo={(top) => scrollRef.current?.scrollTo({ top })}
+        />
+      ) : null}
     </div>
   )
 }

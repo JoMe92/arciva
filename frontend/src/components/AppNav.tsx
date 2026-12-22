@@ -52,21 +52,29 @@ function usePages() {
   }))
 }
 
-/** Main navigation of compact layouts, at the bottom of the screen. */
+/**
+ * Main navigation of compact layouts, at the bottom of the screen. Low screens show it
+ * at the left edge, where `.nav-rail` makes room for it.
+ */
 export function BottomNav({ className = '' }: { className?: string }) {
   const pages = usePages()
+  const { short } = useCompactLayout()
   return (
     <nav
       aria-label="Main"
-      className={`safe-bottom safe-x flex-shrink-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${className}`}
+      className={`border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${
+        short ? 'nav-rail border-r' : `safe-bottom safe-x flex-shrink-0 border-t ${className}`
+      }`}
     >
-      <div className="mx-auto flex max-w-xl gap-1 p-1">
+      <div className={short ? 'flex flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
         {pages.map(({ to, label, Icon, active, current }) => (
           <Link
             key={to}
             to={to}
             aria-current={current}
-            className={`flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+            className={`flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+              short ? '' : 'flex-1'
+            } ${
               active
                 ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
                 : 'text-[var(--text-muted,#6B645B)]'

@@ -3,13 +3,14 @@ import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
     projects,
@@ -70,6 +71,48 @@ class SPAStaticFiles(StaticFiles):
         return response
 
 
+class RequestLogMiddleware:
+    """Logs every request once and answers unexpected errors.
+
+    Plain ASGI, because the middleware of Starlette that wraps responses takes longer
+    than sending a thumbnail.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start = time.perf_counter()
+        status: int | None = None
+
+        async def send_and_note(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        request = f"{scope['method']} {scope['path']}"
+        try:
+            await self.app(scope, receive, send_and_note)
+        except Exception:
+            duration_ms = (time.perf_counter() - start) * 1000
+            api_logger.exception(
+                "Unhandled error in %s (%.2f ms)", request, duration_ms
+            )
+            if status is not None:
+                raise
+            response = JSONResponse(
+                {"detail": "Internal server error. See logs."}, status_code=500
+            )
+            await response(scope, receive, send)
+            return
+        duration_ms = (time.perf_counter() - start) * 1000
+        api_logger.info("%s -> %s (%.2f ms)", request, status, duration_ms)
+
+
 class TextGZipMiddleware(GZipMiddleware):
     """Compress everything except photos and archives."""
 
@@ -115,7 +158,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         yield
 
-    app = FastAPI(title="Arciva API", version="0.15.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.16.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -128,6 +171,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.add_middleware(RequestLogMiddleware)
+
     app.include_router(auth.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
@@ -138,34 +183,6 @@ def create_app() -> FastAPI:
     app.include_router(trash.router)
     app.include_router(export_jobs.router)
     app.include_router(bulk_image_exports.router)
-
-    @app.middleware("http")
-    async def log_requests(request: Request, call_next):
-        start = time.perf_counter()
-        try:
-            response = await call_next(request)
-        except Exception:
-            duration_ms = (time.perf_counter() - start) * 1000
-            api_logger.exception(
-                "Unhandled error during %s %s (%.2f ms) db=%s media_root=%s",
-                request.method,
-                request.url.path,
-                duration_ms,
-                s.app_db_path,
-                s.fs_root,
-            )
-            return JSONResponse(
-                {"detail": "Internal server error. See logs."}, status_code=500
-            )
-        duration_ms = (time.perf_counter() - start) * 1000
-        api_logger.info(
-            "%s %s -> %s (%.2f ms)",
-            request.method,
-            request.url.path,
-            getattr(response, "status_code", "unknown"),
-            duration_ms,
-        )
-        return response
 
     @app.get("/health")
     async def health():

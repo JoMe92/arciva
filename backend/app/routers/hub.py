@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..db import get_db
+from ..db import engine, get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
 from ..storage import PosixStorage
@@ -22,8 +22,16 @@ logger = logging.getLogger("arciva.image_hub")
 
 router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
 
-# Capture date, or the import date for photos without one.
-PHOTO_DATE = func.coalesce(models.Asset.taken_at, models.Asset.created_at)
+# Capture date, or the import date for photos without one. The first is the time on the
+# clock of the camera, so the second must be the time on the clock here, not UTC.
+PHOTO_DATE = func.coalesce(
+    models.Asset.taken_at,
+    (
+        func.datetime(models.Asset.created_at, "localtime")
+        if engine.dialect.name == "sqlite"
+        else models.Asset.created_at
+    ),
+)
 
 
 def _color_label_to_schema(

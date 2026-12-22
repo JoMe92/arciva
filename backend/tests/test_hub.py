@@ -1,5 +1,6 @@
 import pytest
 import pytest_asyncio
+from sqlalchemy import update
 import uuid
 import json
 from datetime import datetime
@@ -494,6 +495,7 @@ async def library(app, TestSessionLocal):
                     )
                 )
             await session.commit()
+            return asset.id
 
     yield add
     del app.dependency_overrides[get_current_user]
@@ -546,3 +548,40 @@ async def test_library_shows_all_photos(client, library):
 async def test_invalid_filters_are_rejected(client, filters):
     response = await client.get("/v1/image-hub/assets", params={"filters": filters})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_library_reports_pairs(client, library, TestSessionLocal):
+    response = await client.post("/v1/projects", json={"title": "Pairs"})
+    project_id = response.json()["id"]
+    day = datetime(2024, 6, 1)
+    jpeg = await library("shot.jpg", day, [project_id])
+    raw = await library("shot.arw", day, [project_id], fmt="RAW")
+    await library("other.jpg", day, [project_id])
+    async with TestSessionLocal() as session:
+        pair = models.ProjectAssetPair(
+            project_id=uuid.UUID(project_id),
+            basename="shot",
+            jpeg_asset_id=jpeg,
+            raw_asset_id=raw,
+        )
+        session.add(pair)
+        await session.flush()
+        await session.execute(
+            update(models.ProjectAsset)
+            .where(models.ProjectAsset.asset_id.in_([jpeg, raw]))
+            .values(pair_id=pair.id)
+        )
+        await session.commit()
+
+    for params in ({"mode": "all"}, {"project_id": project_id}):
+        response = await client.get("/v1/image-hub/assets", params=params)
+        pairs = {
+            asset["original_filename"]: (asset["is_paired"], asset["pair_id"])
+            for asset in response.json()["assets"]
+        }
+        assert pairs == {
+            "shot.jpg": (True, str(pair.id)),
+            "shot.arw": (True, str(pair.id)),
+            "other.jpg": (False, None),
+        }

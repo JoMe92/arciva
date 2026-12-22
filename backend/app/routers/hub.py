@@ -206,8 +206,11 @@ async def _date_buckets(
 
 async def _load_project_refs(
     db: AsyncSession, asset_ids: list[UUID], user_id: UUID, first: UUID | None
-) -> dict[UUID, list[schemas.HubAssetProjectRef]]:
-    """Projects per photo, starting with the project the user is looking at."""
+) -> tuple[dict[UUID, list[schemas.HubAssetProjectRef]], dict[UUID, UUID]]:
+    """Projects and RAW/JPEG pair per photo.
+
+    The project the user is looking at comes first and decides about the pair.
+    """
     rows = await db.execute(
         select(models.ProjectAsset, models.Project, models.MetadataState)
         .join(models.Project, models.Project.id == models.ProjectAsset.project_id)
@@ -224,7 +227,12 @@ async def _load_project_refs(
         )
     )
     refs: dict[UUID, list[schemas.HubAssetProjectRef]] = {}
+    pairs: dict[UUID, UUID] = {}
     for link, project, metadata in rows:
+        if link.pair_id and (first is None or project.id == first):
+            # Both photos of a pair must agree if they are paired in two projects.
+            known = pairs.get(link.asset_id, link.pair_id)
+            pairs[link.asset_id] = min(known, link.pair_id)
         state = metadata and schemas.MetadataStateOut(
             id=metadata.id,
             link_id=link.id,
@@ -246,12 +254,13 @@ async def _load_project_refs(
                 metadata_state=state,
             )
         )
-    return refs
+    return refs, pairs
 
 
 def _hub_asset(
     asset: models.Asset,
     projects: list[schemas.HubAssetProjectRef],
+    pair_id: UUID | None,
     storage: PosixStorage,
 ) -> schemas.HubAsset:
     state = projects[0].metadata_state if projects else None
@@ -269,6 +278,8 @@ def _hub_asset(
         rating=state.rating if state else 0,
         label=state.color_label if state else schemas.ColorLabel.NONE,
         projects=projects,
+        is_paired=pair_id is not None,
+        pair_id=str(pair_id) if pair_id else None,
     )
 
 
@@ -329,14 +340,18 @@ async def list_hub_assets(
 
     assets: list[schemas.HubAsset] = []
     if asset_ids:
-        refs = await _load_project_refs(db, asset_ids, current_user.id, project_id)
+        refs, pairs = await _load_project_refs(
+            db, asset_ids, current_user.id, project_id
+        )
         rows = await db.execute(
             select(models.Asset).where(models.Asset.id.in_(asset_ids))
         )
         by_id = {asset.id: asset for asset in rows.scalars()}
         storage = PosixStorage.from_env()
         assets = [
-            _hub_asset(by_id[asset_id], refs.get(asset_id, []), storage)
+            _hub_asset(
+                by_id[asset_id], refs.get(asset_id, []), pairs.get(asset_id), storage
+            )
             for asset_id in asset_ids
         ]
 

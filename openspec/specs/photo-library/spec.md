@@ -20,6 +20,10 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once
 
+#### Scenario: RAW and JPEG of one shot
+- **WHEN** a project pairs the RAW and JPEG file of a shot
+- **THEN** the library shows them as one tile
+
 #### Scenario: Archived project
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library

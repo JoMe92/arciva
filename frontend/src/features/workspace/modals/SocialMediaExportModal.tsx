@@ -24,14 +24,8 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
             // Load image
             const img = new Image();
             img.crossOrigin = 'anonymous';
-            // Use full resolution src if implicit, or assume thumbSrc is placeholder.
-            // In a real app we'd fetch the high-res or use the Worker's source.
-            // For now, use whatever URL we have.
-            // Note: If photo.src is missing, we might need to fetch it.
-            // Assuming photo object has a valid src for this context.
-            // If strictly local (e.g. file://), it works.
-            // If blob, works.
-            const sourceUrl = (photo as any).src || photo.thumbSrc || '';
+            // The preview has up to 2048 px, more than the templates need.
+            const sourceUrl = photo.previewSrc || photo.thumbSrc || '';
             if (sourceUrl) {
                 img.src = sourceUrl;
                 img.onload = () => {

@@ -2307,6 +2307,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onViewportChange={setDetailViewportRect}
       viewportResetKey={detailViewportResetKey}
       quickFixState={effectiveQuickFixState}
+      adjusting={liveQuickFix?.assetId === currentAssetId}
       onZoomChange={setDetailZoom}
       previewPanRequest={previewPanRequest}
       enableSwipeNavigation={isMobileLayout}

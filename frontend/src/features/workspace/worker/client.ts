@@ -29,11 +29,13 @@ export function getQuickFixClient(): Promise<QuickFixClient> {
 /**
  * Loads the photo if needed and renders it. Calls run one after another, so no
  * caller can swap the source image between another caller's load and render.
+ * A draft is smaller and much faster, for use while a slider moves.
  */
 export function renderPhoto(
   url: string,
   adjustments: QuickFixAdjustments,
-  signal: AbortSignal
+  signal: AbortSignal,
+  draft = false
 ): Promise<ImageData> {
   const job = queue.then(async () => {
     signal.throwIfAborted()
@@ -48,7 +50,7 @@ export function renderPhoto(
         await client.setImage(bitmap, bitmap.width, bitmap.height)
         loadedUrl = url
       }
-      const result = await client.render(null, 0, 0, adjustments)
+      const result = await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined)
       const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
       if (!result.width || pixels.length !== result.width * result.height * 4) {
         throw new Error('Renderer returned an invalid image')

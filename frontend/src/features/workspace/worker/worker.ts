@@ -18,6 +18,18 @@ let sourceImage: Uint8Array | null = null;
 let sourceWidth = 0;
 let sourceHeight = 0;
 
+// A smaller copy for renders while a slider moves
+const DRAFT_SOURCE = 'draft';
+const DRAFT_EDGE = 960;
+let draftImage: { data: Uint8Array; width: number; height: number } | null = null;
+
+function readPixels(image: ImageBitmap, width: number, height: number): Uint8Array {
+    const context = new OffscreenCanvas(width, height).getContext('2d');
+    if (!context) throw new Error("Could not get OffscreenCanvas context");
+    context.drawImage(image, 0, 0, width, height);
+    return new Uint8Array(context.getImageData(0, 0, width, height).data.buffer);
+}
+
 /**
  * Initializes the WASM module if not already initialized.
  */
@@ -73,14 +85,16 @@ ctx.onmessage = async (e: MessageEvent) => {
                 const w = payload.width;
                 const h = payload.height;
 
+                draftImage = null;
                 if (newImage instanceof ImageBitmap) {
-                    const osc = new OffscreenCanvas(w, h);
-                    const osCtx = osc.getContext('2d');
-                    if (!osCtx)
-                        throw new Error("Could not get OffscreenCanvas context");
-                    osCtx.drawImage(newImage, 0, 0);
-                    const id = osCtx.getImageData(0, 0, w, h);
-                    sourceImage = new Uint8Array(id.data.buffer);
+                    sourceImage = readPixels(newImage, w, h);
+                    const scale = DRAFT_EDGE / Math.max(w, h);
+                    if (scale < 1) {
+                        const width = Math.max(1, Math.round(w * scale));
+                        const height = Math.max(1, Math.round(h * scale));
+                        draftImage = { data: readPixels(newImage, width, height), width, height };
+                    }
+                    newImage.close();
                 }
                 else {
                     sourceImage = new Uint8Array(newImage);
@@ -95,8 +109,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 if (!renderer)
                     throw new Error("Renderer not initialized");
 
-                const { requestId, imageData, adjustments } = msg.payload;
-                console.log('[Worker] Received adjustments:', JSON.stringify(adjustments).substring(0, 500));
+                const { requestId, imageData, adjustments, sourceId } = msg.payload;
                 let { width, height } = msg.payload;
 
                 if (requestId < latestRequestId) {
@@ -136,6 +149,8 @@ ctx.onmessage = async (e: MessageEvent) => {
                     } else {
                         data = new Uint8Array(imageData);
                     }
+                } else if (sourceId === DRAFT_SOURCE && draftImage) {
+                    ({ data, width, height } = draftImage);
                 } else if (sourceImage) {
                     // Use locally cached source image
                     // Note: We are keeping the local cache for now to ensure stability 

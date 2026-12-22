@@ -1,0 +1,4 @@
+- [ ] 1. Keep a smaller source image in the worker and render from it on request
+- [ ] 2. Use it while a slider moves
+- [ ] 3. Remove the log output per render
+- [ ] 4. Measure before and after, repeat the walkthrough

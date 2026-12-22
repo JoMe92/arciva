@@ -133,12 +133,13 @@ function sanitizeCropSettings(payload: unknown): QuickFixCropState {
     }
   }
 
-  // Treat 0 as null (Original/Free)
-  if (ar === 0) ar = null
+  // Treat non-positive or non-finite values as null (Original/Free)
+  const validAspectRatio =
+    typeof ar === 'number' && Number.isFinite(ar) && ar > 0 ? ar : null
 
   return {
     rotation: sanitizeNumber(data.rotation, defaults.rotation),
-    aspectRatio: typeof ar === 'number' || ar === null ? ar : defaults.aspectRatio,
+    aspectRatio: validAspectRatio ?? defaults.aspectRatio,
   }
 }
 

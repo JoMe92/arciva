@@ -262,7 +262,8 @@ def compute_pixel_hash(
             im = ImageOps.exif_transpose(im).convert("RGB")
             im = ImageOps.fit(im, (256, 256), resampling.LANCZOS)
             gray = im.convert("L").resize((hash_size, hash_size), resampling.LANCZOS)
-            pixels = list(gray.getdata())
+            get_pixels = getattr(gray, "get_flattened_data", gray.getdata)
+            pixels = list(get_pixels())
     finally:
         if buffer is not None:
             buffer.close()

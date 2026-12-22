@@ -2,7 +2,7 @@
 
 FROM node:20-bookworm-slim AS frontend-builder
 WORKDIR /workspace
-RUN corepack enable
+RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 ARG GITHUB_TOKEN
 

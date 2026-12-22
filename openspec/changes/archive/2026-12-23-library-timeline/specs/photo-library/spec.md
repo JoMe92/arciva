@@ -19,6 +19,10 @@ When a list sorted by date is much longer than the screen, the library SHALL sho
 - **WHEN** the handle has the focus and a user presses End
 - **THEN** the oldest photos are shown
 
+#### Scenario: Older photos cannot be loaded
+- **WHEN** the connection fails while older photos load
+- **THEN** the loaded photos stay, a message offers to try again, and scrolling sends no more requests
+
 ### Requirement: Import day
 Photos without a capture date SHALL be grouped and filtered by the day of their import in the time zone of the server.
 

@@ -33,6 +33,7 @@ import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 const PAGE_SIZE = 100
 /** The rest follows in larger steps once the first photos are shown. */
 const NEXT_PAGE_SIZE = 500
+const RETRY_AFTER_MS = 10_000
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
 
@@ -198,13 +199,25 @@ export default function ImageHubBrowser({
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  // The grid and the background both ask: the second one joins the running request.
+  const fetchOlder = useCallback(
+    () => void fetchNextPage({ cancelRefetch: false }),
+    [fetchNextPage]
+  )
   // With all photos loaded, the scroll bar covers the whole library.
   useEffect(() => {
-    if (hasNextPage && !isFetching && !isError) void fetchNextPage()
-  }, [fetchNextPage, hasNextPage, isError, isFetching])
+    if (hasNextPage && !isFetching && !isError) fetchOlder()
+  }, [fetchOlder, hasNextPage, isError, isFetching])
+  // After an error, scrolling asks no more: only this timer and "Try again" do.
+  const loadingStopped = isError && hasNextPage
+  useEffect(() => {
+    if (!loadingStopped || isFetching) return
+    const timer = window.setTimeout(fetchOlder, RETRY_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [fetchOlder, isFetching, loadingStopped])
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+    if (hasNextPage && !isFetchingNextPage && !isError) fetchOlder()
+  }, [fetchOlder, hasNextPage, isError, isFetchingNextPage])
 
   const handleScrollMetrics = useCallback(
     ({ scrollTop, scrollHeight, clientHeight }: VirtualMetrics) => {
@@ -625,6 +638,19 @@ export default function ImageHubBrowser({
               message(mode === 'page' ? 'No photos yet. Import some to get started.' : 'No photos.')
             )}
           </div>
+          {loadingStopped && tiles.length ? (
+            <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
+              <span>Older photos could not be loaded.</span>
+              <button
+                type="button"
+                disabled={isFetching}
+                onClick={fetchOlder}
+                className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
+              >
+                {isFetching ? 'Loading…' : 'Try again'}
+              </button>
+            </div>
+          ) : null}
         </section>
       </div>
 

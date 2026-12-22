@@ -2,15 +2,14 @@
 //!
 //! Decoding, resizing and edits run here without holding the Python GIL.
 
+mod export;
+mod jpeg;
 mod photo;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use std::path::PathBuf;
-
-/// Pixel mode (`RGB` or `RGBA`), pixels, width, height and ICC profile.
-type RenderedPhoto = (&'static str, Py<PyBytes>, u32, u32, Option<Py<PyBytes>>);
 
 /// A photo given as a file path or as encoded bytes.
 #[derive(FromPyObject)]
@@ -54,33 +53,35 @@ fn process_photo(
     Ok((result.width, result.height, result.fingerprint, derivatives))
 }
 
-/// Renders a photo with Quick Fix adjustments (JSON) and returns
-/// `(mode, pixels, width, height, icc_profile)`.
+/// Renders a photo with Quick Fix adjustments (JSON), writes it to `target` and
+/// returns its `(width, height)`.
 ///
-/// The mode is `RGBA` if the source has transparency and `RGB` otherwise.
-/// `long_edge` limits the finished, cropped photo.
+/// `format` is `JPEG`, `PNG` or `TIFF`; `quality` applies to JPEG. `long_edge`
+/// limits the finished, cropped photo.
 #[pyfunction]
-#[pyo3(signature = (source, adjustments=None, long_edge=None))]
-fn render_photo(
+#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None))]
+fn export_photo(
     py: Python<'_>,
     source: Source,
+    target: PathBuf,
+    format: &str,
+    quality: u8,
     adjustments: Option<String>,
     long_edge: Option<u32>,
-) -> PyResult<RenderedPhoto> {
-    let result = py
-        .detach(|| photo::render(&source.read()?, adjustments.as_deref(), long_edge))
-        .map_err(PyValueError::new_err)?;
-    Ok((
-        if result.has_alpha { "RGBA" } else { "RGB" },
-        PyBytes::new(py, &result.pixels).unbind(),
-        result.width,
-        result.height,
-        result.icc.map(|icc| PyBytes::new(py, &icc).unbind()),
-    ))
+) -> PyResult<(u32, u32)> {
+    let format = export::Format::parse(format, quality).map_err(PyValueError::new_err)?;
+    py.detach(|| {
+        let photo = photo::render(&source.read()?, adjustments.as_deref(), long_edge)?;
+        let size = (photo.width, photo.height);
+        let file = export::encode(photo, format)?;
+        std::fs::write(&target, file).map_err(|e| e.to_string())?;
+        Ok(size)
+    })
+    .map_err(|e: String| PyValueError::new_err(e))
 }
 
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
-    module.add_function(wrap_pyfunction!(render_photo, module)?)
+    module.add_function(wrap_pyfunction!(export_photo, module)?)
 }

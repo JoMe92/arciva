@@ -5,6 +5,7 @@ import hashlib
 import subprocess
 import uuid
 import zipfile
+from datetime import datetime, timezone
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock
 
@@ -553,3 +554,49 @@ async def test_project_lists_all_photos(client, add_photo, TestSessionLocal):
         f"/v1/projects/{add_photo.project_id}",
         json={"confirm_title": "Pipeline", "delete_assets": True},
     )
+
+
+@pytest.mark.asyncio
+async def test_worker_corrects_stored_capture_dates(
+    add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.worker import worker
+
+    changed = datetime(2024, 12, 24, 10, tzinfo=timezone.utc)
+    dated, undated = await add_photo(_jpeg()), await add_photo(_jpeg())
+    async with TestSessionLocal() as db:
+        for photo, metadata in (
+            (dated, {"EXIF:DateTimeOriginal": "2020:06:01 23:30:00"}),
+            (undated, {"EXIF:Make": "Fujifilm"}),
+        ):
+            stored = await db.get(models.Asset, photo.id)
+            stored.taken_at, stored.metadata_json = changed, metadata
+        await db.commit()
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    await worker.correct_capture_dates({})
+
+    async with TestSessionLocal() as db:
+        taken_at = (await db.get(models.Asset, dated.id)).taken_at
+        assert taken_at.replace(tzinfo=None) == datetime(2020, 6, 1, 23, 30)
+        taken_at = (await db.get(models.Asset, undated.id)).taken_at
+        assert taken_at.replace(tzinfo=None) == changed.replace(tzinfo=None)
+
+
+@pytest.mark.asyncio
+async def test_times_name_their_time_zone(client, add_photo, TestSessionLocal):
+    photo = await add_photo(_jpeg())
+    async with TestSessionLocal() as db:
+        stored = await db.get(models.Asset, photo.id)
+        stored.completed_at = datetime(2024, 5, 1, 22, 10, tzinfo=timezone.utc)
+        await db.commit()
+
+    for url in (
+        f"/v1/assets/{photo.id}",
+        f"/v1/projects/{add_photo.project_id}/assets",
+    ):
+        body = (await client.get(url)).json()
+        body = body[0] if isinstance(body, list) else body
+        assert body["completed_at"] == "2024-05-01T22:10:00Z"
+    project = (await client.get(f"/v1/projects/{add_photo.project_id}")).json()
+    assert project["created_at"].endswith("Z")

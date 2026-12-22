@@ -1,0 +1,107 @@
+"""One exiftool process that stays open, because starting it takes longer than
+reading a photo."""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+import threading
+from pathlib import Path
+from typing import Any, Callable
+
+logger = logging.getLogger("arciva.exiftool")
+
+_READY = b"{ready}\n"
+_ANSWER_SECONDS = 60
+# The process needs about 30 MB, which a small computer can use otherwise.
+_IDLE_SECONDS = 60
+
+
+class ExifToolError(RuntimeError):
+    """exiftool cannot read the file or has stopped."""
+
+
+class ExifTool:
+    """Thread-safe. The process starts with the first request, stops when idle, and
+    is replaced if it fails."""
+
+    def __init__(
+        self,
+        command: Callable[[], list[str]],
+        answer_seconds: float = _ANSWER_SECONDS,
+        idle_seconds: float = _IDLE_SECONDS,
+    ) -> None:
+        self._command = command
+        self._answer_seconds = answer_seconds
+        self._idle_seconds = idle_seconds
+        self._lock = threading.Lock()
+        self._process: subprocess.Popen[bytes] | None = None
+        self._idle: threading.Timer | None = None
+
+    def read(self, path: Path) -> dict[str, Any]:
+        """All tags of a file. Raises ``FileNotFoundError`` without exiftool."""
+        # Absolute, so that a name never looks like an option.
+        name = str(path.absolute())
+        if "\n" in name:
+            raise ExifToolError("Unsupported file name")
+        with self._lock:
+            if self._idle:
+                self._idle.cancel()
+            try:
+                answer = self._ask(["-json", "-G", "-n", name])
+            except (OSError, ExifToolError):
+                self._stop()
+                raise
+            self._idle = threading.Timer(self._idle_seconds, self.close)
+            self._idle.daemon = True
+            self._idle.start()
+        try:
+            entry = json.loads(answer)[0]
+        except (ValueError, IndexError) as exc:
+            raise ExifToolError("No answer for the file") from exc
+        if "ExifTool:Error" in entry:
+            raise ExifToolError(str(entry["ExifTool:Error"]))
+        return entry
+
+    def close(self) -> None:
+        with self._lock:
+            self._stop()
+
+    def _ask(self, arguments: list[str]) -> bytes:
+        process = self._process
+        if process is None or process.poll() is not None:
+            process = self._process = subprocess.Popen(
+                [*self._command(), "-stay_open", "True", "-@", "-"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+        assert process.stdin and process.stdout
+        # Ends the reading below if a file makes exiftool hang.
+        watchdog = threading.Timer(self._answer_seconds, process.kill)
+        watchdog.start()
+        try:
+            process.stdin.write("\n".join([*arguments, "-execute\n"]).encode())
+            process.stdin.flush()
+            lines: list[bytes] = []
+            for line in process.stdout:
+                if line == _READY:
+                    return b"".join(lines)
+                lines.append(line)
+        finally:
+            watchdog.cancel()
+        raise ExifToolError("exiftool stopped")
+
+    def _stop(self) -> None:
+        process, self._process = self._process, None
+        if process is None:
+            return
+        process.kill()
+        process.wait()
+        for stream in (process.stdin, process.stdout):
+            try:
+                if stream:
+                    stream.close()
+            except OSError:
+                pass

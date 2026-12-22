@@ -5,7 +5,7 @@ All measurements so far used a project with 23 photos. A walkthrough with 5,000 
 - A project shows only its newest 1,000 photos. The others are missing without any notice, although the total says 5,000.
 - The library answers after 5 s, because the database has no index from photos to their projects.
 - The list of 1,000 photos takes 1.4 s. For each photo, the server reads the complete metadata and checks four files.
-- The grid and the filmstrip create elements for every photo: 38,000 on the desktop with 1,000 photos. Opening a photo took 26 s in the test, scrolling stuttered.
+- The grid and the filmstrip create elements for every photo: 38,000 on the desktop with 1,000 photos. On a slowed down phone, opening a photo took 6 s.
 - While one photo is being processed, or if one has failed, the complete list is requested every 4 s.
 
 ## What Changes

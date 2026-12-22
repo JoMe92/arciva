@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,35 @@ from ..storage import PosixStorage
 from .links import link_asset_to_project
 
 logger = logging.getLogger("arciva.dedup")
+
+
+async def find_content_key(
+    db: AsyncSession, asset: models.Asset, sha256: str
+) -> tuple[str, models.Asset | None]:
+    """The key for the files of an asset, and the same photo in its account, if any.
+
+    The key is the checksum. Only if another account already uses it, the account
+    becomes part of the key, so that no files are shared between accounts.
+    """
+    own_key = hashlib.sha256(f"{sha256}:{asset.user_id}".encode()).hexdigest()
+    keys = (sha256, own_key)
+    others = (
+        (
+            await db.execute(
+                select(models.Asset).where(
+                    models.Asset.sha256.in_(keys), models.Asset.id != asset.id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for other in others:
+        if other.user_id == asset.user_id:
+            return other.sha256, other
+    if asset.sha256 in keys:
+        return asset.sha256, None
+    return (own_key if others else sha256), None
 
 
 async def adopt_duplicate_asset(

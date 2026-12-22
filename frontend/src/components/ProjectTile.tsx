@@ -1,0 +1,75 @@
+import type { Project } from '../features/projects/types'
+import { placeholderRatioForAspect } from '../features/projects/utils'
+import { MoreIcon } from './OverflowMenu'
+import { RawPlaceholder } from './RawPlaceholder'
+
+/** A project on compact screens. All tiles have the same height. */
+export default function ProjectTile({
+  project,
+  onOpen,
+  onEdit,
+}: {
+  project: Project
+  onOpen: (id: string) => void
+  onEdit: (project: Project) => void
+}) {
+  const cover = project.previewImages?.[0]?.url ?? project.image
+  const count = project.assetCount ?? 0
+  const client = project.client && project.client !== 'Unassigned' ? project.client : null
+  return (
+    <article className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <button
+        type="button"
+        onClick={() => onOpen(project.id)}
+        aria-label={`Open ${project.title}`}
+        data-testid={`project-card-open-${project.id}`}
+        className="block w-full rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
+      >
+        <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+          {cover ? (
+            <img
+              src={cover}
+              alt=""
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <RawPlaceholder
+              ratio={placeholderRatioForAspect('landscape')}
+              className="absolute inset-0"
+            />
+          )}
+        </span>
+        <span className="block py-2.5 pl-3 pr-11">
+          <span className="block truncate text-sm font-semibold">{project.title}</span>
+          <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
+            {count} photo{count === 1 ? '' : 's'}
+            {client ? ` · ${client}` : ''}
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onEdit(project)}
+        aria-label={`Edit ${project.title}`}
+        data-testid={`project-card-edit-${project.id}`}
+        className="absolute bottom-1.5 right-0 inline-flex h-11 w-11 items-center justify-center text-[var(--text-muted,#6B645B)]"
+      >
+        <MoreIcon className="h-5 w-5" aria-hidden="true" />
+      </button>
+    </article>
+  )
+}
+
+export function ProjectTileSkeleton() {
+  return (
+    <div className="animate-pulse overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <div className="aspect-[4/3] bg-[var(--placeholder-bg-beige,#F3EBDD)]" />
+      <div className="space-y-2 px-3 py-3.5">
+        <div className="h-3 w-2/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/20" />
+        <div className="h-2 w-1/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/15" />
+      </div>
+    </div>
+  )
+}

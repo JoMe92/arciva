@@ -397,3 +397,69 @@ async def test_library_projects_have_a_cover(client, add_photo):
         if item["project_id"] == str(add_photo.project_id)
     )
     assert str(asset.id) in project["cover_thumb"]
+
+
+@pytest.mark.asyncio
+async def test_two_accounts_import_the_same_photo(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.app.routers import uploads
+    from backend.worker import worker
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(uploads, "create_pool", AsyncMock())
+    data = _jpeg(color=(200, 10, 120))
+    sha = hashlib.sha256(data).hexdigest()
+    storage = PosixStorage.from_env()
+
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="-")
+        db.add(other)
+        await db.flush()
+        path = storage.original_path_for(sha, ".jpg")
+        path.write_bytes(data)
+        db.add(
+            models.Asset(
+                user_id=other.id,
+                sha256=sha,
+                original_filename="other.jpg",
+                mime="image/jpeg",
+                size_bytes=len(data),
+                storage_uri=storage.storage_key_for(path),
+                status=models.AssetStatus.READY,
+            )
+        )
+        await db.commit()
+
+    async def upload():
+        body = {
+            "filename": "mine.jpg",
+            "size_bytes": len(data),
+            "mime": "image/jpeg",
+        }
+        start = (await client.post("/v1/uploads/init", json=body)).json()
+        response = await client.put(
+            f"/v1/uploads/{start['asset_id']}",
+            content=data,
+            headers={"X-Upload-Token": start["upload_token"]},
+        )
+        assert response.status_code == 200, response.text
+        done = await client.post(
+            "/v1/uploads/complete", json={"asset_id": start["asset_id"]}
+        )
+        assert done.status_code == 200, done.text
+        return start["asset_id"], done.json()
+
+    mine, _ = await upload()
+    result = await worker.ingest_asset({}, mine)
+    assert result.get("ok"), result
+    async with TestSessionLocal() as db:
+        asset = await db.get(models.Asset, uuid.UUID(mine))
+        assert asset.status == models.AssetStatus.READY
+        assert asset.sha256 != sha
+        assert storage.path_from_key(asset.storage_uri) != path
+    # Processing it again keeps the files where they are.
+    assert (await worker.ingest_asset({}, mine))["sha256"] == asset.sha256
+
+    _, repeated = await upload()
+    assert repeated == {"status": "DUPLICATE", "asset_id": mine}

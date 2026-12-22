@@ -771,9 +771,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, projectInfoMutation]
   )
 
+  const completeListRef = useRef<string | null>(null)
+  const [photosMissing, setPhotosMissing] = useState(false)
+
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
+      const showAll = (items: AssetListItem[]) => {
+        show(items)
+        completeListRef.current = id
+        setPhotosMissing(false)
+      }
       let requestedAt = performance.now()
       const show = (items: AssetListItem[]) => {
         const prevPhotos = prevPhotosRef.current
@@ -829,13 +837,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (!prevPhotosRef.current.length) {
           // A large project takes a moment, its newest photos do not.
           const newest = await listProjectAssets(id, FIRST_PHOTOS)
+          if (newest.length < FIRST_PHOTOS) {
+            showAll(newest)
+            return
+          }
           show(newest)
-          if (newest.length < FIRST_PHOTOS) return
           requestedAt = performance.now()
         }
-        show(await listProjectAssets(id))
+        showAll(await listProjectAssets(id))
       } catch (err) {
         console.error(err)
+        // Later requests only bring news about photos that are already shown.
+        if (completeListRef.current !== id) setPhotosMissing(true)
       }
     },
     [id]
@@ -1605,6 +1618,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }, 4000)
     return () => window.clearInterval(timer)
   }, [id, photos, refreshAssets])
+
+  useEffect(() => {
+    if (!photosMissing) return
+    const timer = window.setInterval(() => refreshAssets(), 10000)
+    return () => window.clearInterval(timer)
+  }, [photosMissing, refreshAssets])
 
   // Import Sheet
   const [importOpen, setImportOpen] = useState(false)
@@ -2603,6 +2622,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </div>
         )
       }
+
+      {photosMissing ? (
+        <div
+          role="alert"
+          className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
+        >
+          <span className="flex-1 py-2 pl-4">
+            {photos.length ? 'Older photos could not be loaded.' : 'The photos could not be loaded.'}
+          </span>
+          <button
+            type="button"
+            className="h-11 px-4 font-semibold underline"
+            onClick={() => refreshAssets()}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
 
       {
         isMobileLayout ? (

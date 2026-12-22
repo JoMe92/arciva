@@ -98,3 +98,10 @@ Grid and filmstrip SHALL create elements only for photos on the screen and close
 #### Scenario: Back from a photo
 - **WHEN** a user opens a photo far down in the grid and goes back on a phone
 - **THEN** the grid is at the same position
+
+### Requirement: Incomplete photo lists are visible
+If the photos of a project cannot be loaded completely, the workspace SHALL say so, offer to try again, and keep trying on its own.
+
+#### Scenario: Connection lost while loading
+- **WHEN** the newest photos of a project are shown and loading the older ones fails
+- **THEN** a message says that older photos are missing, and it disappears once all photos are loaded

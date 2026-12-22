@@ -68,6 +68,9 @@ import {
   quickFixStateFromApi,
   quickFixStateToPayload,
   hasQuickFixAdjustments,
+  hasLook,
+  withFraming,
+  withoutLook,
   areQuickFixStatesEqual,
   copyChangedGroups,
   resetQuickFixGroup,
@@ -97,6 +100,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
+import { CompareButton, useEditShortcuts } from './components/CompareButton'
 import DialogHeader from '../../components/DialogHeader'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
 import { useGeneralSettings } from '../../shared/settings/general'
@@ -685,6 +689,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     assetId: string | null
     state: QuickFixState
   } | null>(null)
+
+  // While true, the open photo is shown without its edits.
+  const [comparing, setComparing] = useState(false)
+  const [copiedEdits, setCopiedEdits] = useState<QuickFixState | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
     setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
@@ -1727,8 +1735,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveQuickFixState = useMemo(() => {
     if (!currentAssetId) return null
     if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
-    return quickFixStateByPhoto[currentAssetId] ?? null
-  }, [currentAssetId, liveQuickFix, quickFixStateByPhoto])
+    const saved = quickFixStateByPhoto[currentAssetId] ?? null
+    return comparing && saved ? withoutLook(saved) : saved
+  }, [comparing, currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -1749,6 +1758,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     quickFixAdjustingRef.current = false
     // A crop that was not confirmed belongs to the photo that was left.
     setCropDraft(null)
+    setComparing(false)
   }, [currentAssetId])
 
   const handlePhotoSelect = useCallback(
@@ -2291,32 +2301,72 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
+  // In the grid of a phone the photo to copy from is the selected one.
+  const copySourceId =
+    view === 'grid' && selectedPhotoIds.size === 1
+      ? Array.from(selectedPhotoIds)[0]
+      : currentAssetId
+  const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
+  const canCopyEdits = actionCount > 0 && hasLook(copySource)
+  const copyEdits = () => {
+    if (canCopyEdits) setCopiedEdits(cloneQuickFixState(copySource))
+  }
+  const canPasteEdits = actionCount > 0 && copiedEdits !== null
+  const pasteEdits = () => {
+    if (!canPasteEdits) return
+    const undoStates: Record<string, QuickFixState> = {}
+    const redoStates: Record<string, QuickFixState> = {}
+    for (const id of selectedPhotoIds) {
+      const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+      const next = withFraming(copiedEdits, own)
+      if (areQuickFixStatesEqual(own, next)) continue
+      undoStates[id] = own
+      redoStates[id] = next
+    }
+    if (!Object.keys(redoStates).length) return
+    history.push({
+      description: 'Paste edits',
+      undo: () => setQuickFixStates(undoStates),
+      redo: () => setQuickFixStates(redoStates),
+    })
+    setQuickFixStates(redoStates)
+  }
+  useEditShortcuts({
+    onCopy: copyEdits,
+    onPaste: pasteEdits,
+    onCompare: comparable ? setComparing : undefined,
+  })
+
   const renderDetailView = (showFilmstrip: boolean) => (
-    <DetailView
-      items={detailItems}
-      index={current}
-      setIndex={setCurrent}
-      className="h-full"
-      selectedIds={selectedPhotoIds}
-      onSelect={handlePhotoSelect}
-      paginatorRef={paginatorRef}
-      zoom={detailZoom}
-      minZoom={DETAIL_MIN_ZOOM}
-      maxZoom={DETAIL_MAX_ZOOM}
-      zoomStep={DETAIL_ZOOM_FACTOR}
-      onViewportChange={setDetailViewportRect}
-      viewportResetKey={detailViewportResetKey}
-      quickFixState={effectiveQuickFixState}
-      adjusting={liveQuickFix?.assetId === currentAssetId}
-      onZoomChange={setDetailZoom}
-      previewPanRequest={previewPanRequest}
-      enableSwipeNavigation={isMobileLayout}
-      compact={isMobileLayout}
-      showFilmstrip={showFilmstrip && !cropping}
-      assetDimensions={currentAssetDimensions}
-      cropDraft={cropping ? cropDraft : null}
-      onCropDraftChange={setCropDraft}
-    />
+    <div className="relative h-full">
+      <DetailView
+        items={detailItems}
+        index={current}
+        setIndex={setCurrent}
+        className="h-full"
+        selectedIds={selectedPhotoIds}
+        onSelect={handlePhotoSelect}
+        paginatorRef={paginatorRef}
+        zoom={detailZoom}
+        minZoom={DETAIL_MIN_ZOOM}
+        maxZoom={DETAIL_MAX_ZOOM}
+        zoomStep={DETAIL_ZOOM_FACTOR}
+        onViewportChange={setDetailViewportRect}
+        viewportResetKey={detailViewportResetKey}
+        quickFixState={effectiveQuickFixState}
+        adjusting={liveQuickFix?.assetId === currentAssetId}
+        onZoomChange={setDetailZoom}
+        previewPanRequest={previewPanRequest}
+        enableSwipeNavigation={isMobileLayout}
+        compact={isMobileLayout}
+        showFilmstrip={showFilmstrip && !cropping}
+        assetDimensions={currentAssetDimensions}
+        cropDraft={cropping ? cropDraft : null}
+        onCropDraftChange={setCropDraft}
+      />
+      {comparable ? <CompareButton active={comparing} onChange={setComparing} /> : null}
+    </div>
   )
   const cropControls =
     cropping && cropDraft ? (
@@ -2458,6 +2508,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onOpenSocialExport={() => setSocialExportOpen(true)}
         onOpenSettings={openGeneralSettings}
         onQuickFix={handleQuickFix}
+        onCopyEdits={canCopyEdits ? copyEdits : undefined}
+        onPasteEdits={canPasteEdits ? pasteEdits : undefined}
+        onUndo={history.canUndo ? history.undo : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
         backLabel={
           !isMobileLayout || compactAtRoot

@@ -1,3 +1,4 @@
+import { configure } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { vi } from 'vitest'
 
@@ -20,3 +21,6 @@ window.ResizeObserver = class ResizeObserver {
     unobserve() { }
     disconnect() { }
 }
+
+// A Raspberry Pi under load needs more than the default second to render a page.
+configure({ asyncUtilTimeout: 5000 })

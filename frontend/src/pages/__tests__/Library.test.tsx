@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
+import { getAsset, type AssetDetail } from '../../shared/api/assets'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 
@@ -12,6 +13,13 @@ vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
 }))
+
+vi.mock('../../shared/api/uploads', () => ({
+  initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
+  putUpload: vi.fn(),
+  completeUpload: vi.fn(),
+}))
+vi.mock('../../shared/api/assets', () => ({ getAsset: vi.fn() }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -116,5 +124,29 @@ describe('Library', () => {
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+
+  it('shows an imported photo as soon as the server has processed it', async () => {
+    const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
+    vi.mocked(getAsset)
+      .mockResolvedValueOnce(status('PROCESSING'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(status('READY'))
+    renderLibrary()
+    await tile('one')
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    vi.useFakeTimers()
+    try {
+      const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+      fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(fetchAssets).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(fetchAssets).toHaveBeenCalledTimes(2)
+      expect(getAsset).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

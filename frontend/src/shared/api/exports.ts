@@ -15,6 +15,7 @@ export type ExportPhotosPayload = {
   jpegQuality: number
   contactSheetEnabled: boolean
   contactSheetFormat: ContactSheetFormat
+  includeLocation: boolean
 }
 
 export type ExportProgressSnapshot = {
@@ -30,6 +31,8 @@ export type ExportPhotosResponse = {
   exported: number
   downloadUrl?: string | null
   downloadFilename?: string | null
+  /** The exported photo, if the export is one image rather than an archive. */
+  image?: File | null
 }
 
 export type ExportPhotosOptions = {
@@ -50,7 +53,8 @@ type ExportJobRecord = {
 }
 
 const EXPORT_JOBS_ENDPOINT = '/v1/export-jobs'
-const POLL_INTERVAL_MS = 1200
+const FIRST_POLL_MS = 150
+const MAX_POLL_MS = 1200
 
 export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
@@ -73,6 +77,7 @@ export async function exportSelectedPhotos(
       jpeg_quality: payload.jpegQuality,
       contact_sheet_enabled: payload.contactSheetEnabled,
       contact_sheet_format: payload.contactSheetFormat,
+      include_location: payload.includeLocation,
     },
   }
 
@@ -101,6 +106,7 @@ export async function exportSelectedPhotos(
     exported: job.exported_files ?? normalizedTotal,
     downloadUrl,
     downloadFilename: filename,
+    image: blob.type.startsWith('image/') ? new File([blob], filename, { type: blob.type }) : null,
   }
 }
 
@@ -111,8 +117,10 @@ async function waitForJobCompletion(
 ): Promise<ExportJobRecord> {
   let job = await fetchJob(jobId, options.signal)
   options.onProgress?.({ completed: job.exported_files ?? 0, total })
+  let wait = FIRST_POLL_MS
   while (job.status === 'queued' || job.status === 'running') {
-    await delay(POLL_INTERVAL_MS, options.signal)
+    await delay(wait, options.signal)
+    wait = Math.min(wait * 1.5, MAX_POLL_MS)
     job = await fetchJob(jobId, options.signal)
     options.onProgress?.({ completed: job.exported_files ?? 0, total })
   }

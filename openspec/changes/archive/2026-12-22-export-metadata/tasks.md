@@ -1,0 +1,4 @@
+- [x] 1. Copy the metadata with one exiftool process per job
+- [x] 2. Leave out the location by default, also in copied files
+- [x] 3. Choice in the export dialog and in presets
+- [x] 4. Test with JPEG, PNG and TIFF

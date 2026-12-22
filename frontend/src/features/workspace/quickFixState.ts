@@ -467,6 +467,19 @@ export function copyChangedGroups(
   return cloneQuickFixState(next as QuickFixState)
 }
 
+/** The look of `look` with the framing (crop and geometry) of `framing`. */
+export function withFraming(look: QuickFixState, framing: QuickFixState): QuickFixState {
+  return cloneQuickFixState({ ...look, crop: framing.crop, geometry: framing.geometry })
+}
+
+/** The photo without edits, framed as it is now. */
+export const withoutLook = (state: QuickFixState) =>
+  withFraming(createDefaultQuickFixState(), state)
+
+/** Whether there are edits other than crop and geometry. */
+export const hasLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
+  Boolean(state) && hasQuickFixAdjustments(withFraming(state!, createDefaultQuickFixState()))
+
 // --- Payload Conversion ---
 
 export function quickFixStateToPayload(state: QuickFixState): any | null { // Returning 'any' to match adjustments expected structure

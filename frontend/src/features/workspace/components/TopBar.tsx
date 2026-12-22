@@ -46,6 +46,9 @@ export function TopBar({
   backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
+  onCopyEdits,
+  onPasteEdits,
+  onUndo,
 }: {
   projectName: string
   onBack: () => void
@@ -71,6 +74,11 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
+  /** Undefined while there is nothing to copy or paste. */
+  onCopyEdits?: () => void
+  onPasteEdits?: () => void
+  /** Phones have no undo key; the Edit panel has its own buttons. */
+  onUndo?: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -171,6 +179,16 @@ export function TopBar({
   const canExport = selectedCount > 0
 
   const menuItems: OverflowMenuItem[] = [
+    ...(compact && onUndo
+      ? [
+          {
+            key: 'undo',
+            label: 'Undo last edit',
+            icon: <UndoIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: onUndo,
+          },
+        ]
+      : []),
     ...(compact && onQuickFix
       ? [
           {
@@ -193,6 +211,20 @@ export function TopBar({
           },
         ]
       : []),
+    {
+      key: 'copy-edits',
+      label: 'Copy edits',
+      icon: <CopyIcon className="h-5 w-5" />,
+      onSelect: () => onCopyEdits?.(),
+      disabled: !onCopyEdits,
+    },
+    {
+      key: 'paste-edits',
+      label: onPasteEdits && selectedCount > 1 ? `Paste edits to ${selectedCount} photos` : 'Paste edits',
+      icon: <PasteIcon className="h-5 w-5" />,
+      onSelect: () => onPasteEdits?.(),
+      disabled: !onPasteEdits,
+    },
     {
       key: 'stack',
       label: 'Stack JPEG + RAW',
@@ -452,10 +484,52 @@ export function TopBar({
   )
 }
 
+function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-4" />
+    </svg>
+  )
+}
+
+function CopyIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...props}>
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+      <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
+    </svg>
+  )
+}
+
+function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <rect x="5" y="5" width="14" height="15.5" rx="2" />
+      <path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9zM12 10v6.5m-2.5-2.5 2.5 2.5 2.5-2.5" />
+    </svg>
+  )
+}
+
 function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.500 5.500h3M19 14v3M17.500 15.500h3" />
+      <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />
     </svg>
   )
 }
@@ -463,7 +537,7 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
 function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" {...props}>
-      <path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z" />
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </svg>
   )
 }
@@ -579,6 +653,8 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     keys: '6 / 7 / 8 / 9 / 0',
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
+  { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Hold B', description: 'Show the photo without edits' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
 ]

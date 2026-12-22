@@ -20,9 +20,10 @@ export function QuickFixMenu({
         if (open && buttonRef.current) {
             const rect = buttonRef.current.getBoundingClientRect()
             setMenuStyle({
-                position: 'absolute',
+                position: 'fixed',
                 top: rect.bottom + 8,
-                left: rect.left,
+                // Keep the 200px wide menu inside the viewport.
+                left: Math.max(12, Math.min(rect.left, window.innerWidth - 220)),
                 zIndex: 100,
             })
         }
@@ -45,18 +46,20 @@ export function QuickFixMenu({
                     setOpen(!open)
                 }}
                 disabled={disabled}
-                className={`inline-flex h-9 items-center justify-center gap-2 rounded-full border px-4 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${open
+                className={`inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${open
                         ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
                         : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)]'
                     } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
             >
                 <span>Quick Fix</span>
-                <span className="text-[10px] text-[var(--text-muted,#6B645B)]">▼</span>
+                <svg viewBox="0 0 12 12" className="h-3 w-3 text-[var(--text-muted,#6B645B)]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m3 4.500 3 3 3-3" />
+                </svg>
             </button>
             {open &&
                 createPortal(
                     <div
-                        className="fixed min-w-[200px] rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 shadow-xl"
+                        className="min-w-[200px] rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 shadow-xl"
                         style={menuStyle}
                         onClick={(e) => e.stopPropagation()}
                     >

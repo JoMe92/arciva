@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   useMutation,
   useQuery,
@@ -47,7 +47,7 @@ import { QuickFixAction } from './components/QuickFixMenu'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { GridView, DetailView } from './components/Views'
-import { MobileBottomBar, MobilePhotosModeToggle } from './components/MobileComponents'
+import { CullingBar, MobileGridToolbar, MobileNav } from './components/MobileComponents'
 import { EmptyState, NoResults, StarRow } from './components/Common'
 import { computeCols } from './utils'
 import {
@@ -111,7 +111,9 @@ import { useGeneralSettings } from '../../shared/settings/general'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import type { GeneralSettings } from '../../shared/settings/general'
 import { withBase } from '../../shared/api/base'
-import UserMenu from '../auth/UserMenu'
+import { useAuth } from '../auth/AuthContext'
+import { CheckIcon } from './components/icons'
+import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 300
@@ -127,7 +129,13 @@ const RESIZE_STEP = 16
 const DETAIL_MIN_ZOOM = 1
 const DETAIL_MAX_ZOOM = 4
 const DETAIL_ZOOM_FACTOR = 1.2
-const MOBILE_BREAKPOINT = 768
+// Below these widths a side panel starts collapsed so the photo keeps enough room.
+const LEFT_PANEL_MIN_VIEWPORT = 1360
+const RIGHT_PANEL_MIN_VIEWPORT = 1180
+
+/** Compact layout position, kept in the history entry so the back gesture works. */
+type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
+const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
 
 function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
@@ -504,6 +512,9 @@ export default function ProjectWorkspace() {
   const { id } = useParams()
   const projectId = id ?? undefined
   const navigate = useNavigate()
+  const location = useLocation()
+  const { logout } = useAuth()
+  const { compact: isMobileLayout, short: isShortLayout } = useCompactLayout()
   const queryClient = useQueryClient()
   const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(['projects'])
   const cachedProject = cachedProjects?.find((proj) => proj.id === id)
@@ -597,12 +608,52 @@ export default function ProjectWorkspace() {
   const prevPhotosRef = useRef<Photo[]>([])
   const currentIndexRef = useRef(0)
   const currentPhotoIdRef = useRef<string | null>(null)
-  const [view, setViewState] = useState<'grid' | 'detail'>('detail')
-  const userChangedViewRef = useRef(false)
-  const setView = useCallback((next: 'grid' | 'detail') => {
-    userChangedViewRef.current = true
-    setViewState(next)
-  }, [])
+  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
+  const compactNav =
+    (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
+  const activeMobilePanel = compactNav.panel
+  const view = isMobileLayout ? (compactNav.photoOpen ? 'detail' : 'grid') : desktopView
+  const pushCompactNav = useCallback(
+    (next: CompactNavState, replace = false) => {
+      navigate(
+        { pathname: location.pathname, search: location.search },
+        { state: { workspace: next }, replace }
+      )
+    },
+    [location.pathname, location.search, navigate]
+  )
+  const setView = useCallback(
+    (next: 'grid' | 'detail') => {
+      setDesktopView(next)
+      if (!isMobileLayout || compactNav.panel !== 'photos') return
+      if (next === 'detail' && !compactNav.photoOpen) {
+        pushCompactNav({ panel: 'photos', photoOpen: true })
+      } else if (next === 'grid' && compactNav.photoOpen) {
+        navigate(-1)
+      }
+    },
+    [compactNav.panel, compactNav.photoOpen, isMobileLayout, navigate, pushCompactNav]
+  )
+  // The grid is always below the photo, and both are below any other panel.
+  const selectMobilePanel = useCallback(
+    (panel: MobileWorkspacePanel) => {
+      if (panel === 'photos') {
+        if (compactNav.panel !== 'photos' || compactNav.photoOpen) navigate(-1)
+        return
+      }
+      if (panel === compactNav.panel) return
+      pushCompactNav(
+        { panel, photoOpen: compactNav.photoOpen },
+        // Switching between panels must not make the back gesture walk through them.
+        compactNav.panel !== 'photos'
+      )
+    },
+    [compactNav.panel, compactNav.photoOpen, navigate, pushCompactNav]
+  )
+  const [selecting, setSelecting] = useState(false)
+  // Select mode starts without a visible selection although one photo stays current.
+  const [selectionEmpty, setSelectionEmpty] = useState(true)
+  const mobileGridScrollRef = useRef(0)
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
@@ -626,42 +677,14 @@ export default function ProjectWorkspace() {
     setActiveInspectorTab(tab)
   }, [])
   const history = useHistory<void>()
-  const [isMobileLayout, setIsMobileLayout] = useState(false)
-  const [activeMobilePanel, setActiveMobilePanel] = useState<MobileWorkspacePanel>('photos')
-  const mobileViewInitializedRef = useRef(false)
 
-  const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
+  const [liveQuickFix, setLiveQuickFix] = useState<{
+    assetId: string | null
+    state: QuickFixState
+  } | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
-    setLiveQuickFixState(state)
-  }, [])
-
-  // Compute effective state for the current image
-  const effectiveQuickFixState = useMemo(() => {
-    // If we have a live state from dragging sliders, it takes precedence
-    if (liveQuickFixState) return liveQuickFixState
-
-    // Otherwise use the persisted state for the current photo, or default if none
-    const currentId = currentPhotoIdRef.current
-    if (!currentId) return null
-    return quickFixStateByPhoto[currentId] ?? createDefaultQuickFixState()
-  }, [liveQuickFixState, quickFixStateByPhoto])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const updateLayout = () => {
-      const width = window.innerWidth
-      const height = window.innerHeight
-      const isPortrait = height >= width
-      setIsMobileLayout(width < MOBILE_BREAKPOINT && isPortrait)
-    }
-    updateLayout()
-    window.addEventListener('resize', updateLayout)
-    window.addEventListener('orientationchange', updateLayout)
-    return () => {
-      window.removeEventListener('resize', updateLayout)
-      window.removeEventListener('orientationchange', updateLayout)
-    }
+    setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
   }, [])
 
   useEffect(() => {
@@ -673,17 +696,6 @@ export default function ProjectWorkspace() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isMobileLayout) {
-      mobileViewInitializedRef.current = false
-      return
-    }
-    if (mobileViewInitializedRef.current) return
-    mobileViewInitializedRef.current = true
-    if (!userChangedViewRef.current && view !== 'grid') {
-      setViewState('grid')
-    }
-  }, [isMobileLayout, view])
   const [detailViewportResetKey, setDetailViewportResetKey] = useState(0)
   const [previewPanRequest, setPreviewPanRequest] = useState<InspectorPreviewPanCommand | null>(
     null
@@ -977,13 +989,19 @@ export default function ProjectWorkspace() {
 
   const storageScope = useMemo(() => (id ? `workspace:${id}` : 'workspace'), [id])
   const leftWidthKey = `${storageScope}:left-width`
-  const leftCollapsedKey = `${storageScope}:left-collapsed`
+  const leftCollapsedKey = `${storageScope}:left-panel-collapsed`
   const rightWidthKey = `${storageScope}:right-width`
-  const rightCollapsedKey = `${storageScope}:right-collapsed`
+  const rightCollapsedKey = `${storageScope}:right-panel-collapsed`
   const [leftPanelWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
   const [rightPanelWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
-  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false)
-  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false)
+  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(
+    () => window.innerWidth < LEFT_PANEL_MIN_VIEWPORT
+  )
+  const leftCollapsedInitialRef = useRef<boolean | null>(leftPanelCollapsed)
+  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(
+    () => window.innerWidth < RIGHT_PANEL_MIN_VIEWPORT
+  )
+  const rightCollapsedInitialRef = useRef<boolean | null>(rightPanelCollapsed)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1027,11 +1045,17 @@ export default function ProjectWorkspace() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // Store only a deliberate choice, not the width-based default.
+    if (leftPanelCollapsed === leftCollapsedInitialRef.current) return
+    leftCollapsedInitialRef.current = null
     window.localStorage.setItem(leftCollapsedKey, leftPanelCollapsed ? '1' : '0')
   }, [leftCollapsedKey, leftPanelCollapsed])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    // Store only a deliberate choice, not the width-based default.
+    if (rightPanelCollapsed === rightCollapsedInitialRef.current) return
+    rightCollapsedInitialRef.current = null
     window.localStorage.setItem(rightCollapsedKey, rightPanelCollapsed ? '1' : '0')
   }, [rightCollapsedKey, rightPanelCollapsed])
 
@@ -1077,8 +1101,6 @@ export default function ProjectWorkspace() {
   const [gridSize, setGridSizeState] = useState(Math.max(140, minThumbForSix))
   useEffect(() => setGridSizeState((s) => Math.max(s, minThumbForSix)), [minThumbForSix])
   const setGridSize = (n: number) => setGridSizeState(Math.max(n, minThumbForSix))
-  const mobileGridSize = Math.max(140, Math.floor(Math.max(contentW - GAP, 0) / 2) || 140)
-  const gridSizeForView = isMobileLayout ? mobileGridSize : gridSize
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
@@ -1707,8 +1729,10 @@ export default function ProjectWorkspace() {
   )
 
   // Back to projects
+  const compactAtRoot = compactNav.panel === 'photos' && !compactNav.photoOpen
   function goBack() {
-    navigate('/')
+    if (isMobileLayout && !compactAtRoot) navigate(-1)
+    else navigate('/')
   }
 
 
@@ -1717,11 +1741,12 @@ export default function ProjectWorkspace() {
   const detailItems: Photo[] = visible
   const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
-  useEffect(() => {
-    if (activeMobilePanel === 'details' && !currentPhoto) {
-      setActiveMobilePanel('photos')
-    }
-  }, [activeMobilePanel, currentPhoto])
+  // Persisted adjustments of the open photo, or the slider state while dragging.
+  const effectiveQuickFixState = useMemo(() => {
+    if (!currentAssetId) return null
+    if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
+    return quickFixStateByPhoto[currentAssetId] ?? null
+  }, [currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -1805,6 +1830,26 @@ export default function ProjectWorkspace() {
     },
     [visible, current]
   )
+  const toggleSelecting = () => {
+    if (selecting) handlePhotoSelect(current)
+    setSelecting(!selecting)
+    setSelectionEmpty(true)
+  }
+  const handleCompactSelect = (idx: number) => {
+    const photo = visible[idx]
+    if (!photo) return
+    if (selectionEmpty) {
+      handlePhotoSelect(idx)
+      setSelectionEmpty(false)
+    } else if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
+      setSelectionEmpty(true)
+    } else {
+      handlePhotoSelect(idx, { ctrlKey: true })
+    }
+  }
+  const restoreMobileGridScroll = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = mobileGridScrollRef.current
+  }, [])
   useEffect(() => {
     setDetailZoom(1)
     setDetailViewportResetKey((key) => key + 1)
@@ -2506,31 +2551,12 @@ export default function ProjectWorkspace() {
   }, [assetDetailError])
 
   const hasAny = photos.length > 0
-  const photosWorkspaceContent = !hasAny ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState />
-    </div>
-  ) : visible.length === 0 ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <NoResults onReset={resetFilters} />
-    </div>
-  ) : view === 'grid' ? (
-    <div className="h-full overflow-auto">
-      <GridView
-        items={visible}
-        size={gridSizeForView}
-        gap={GAP}
-        containerWidth={contentW}
-        columns={isMobileLayout ? 2 : undefined}
-        onOpen={(idx) => {
-          setCurrent(idx)
-          setView('detail')
-        }}
-        onSelect={handlePhotoSelect}
-        selectedIds={selectedPhotoIds}
-      />
-    </div>
-  ) : (
+  // On phones the current photo is only a visible target once it is open or picked.
+  const actionCount =
+    isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
+      ? 0
+      : selectedPhotoIds.size
+  const renderDetailView = (showFilmstrip: boolean) => (
     <DetailView
       items={detailItems}
       index={current}
@@ -2546,11 +2572,106 @@ export default function ProjectWorkspace() {
       onViewportChange={setDetailViewportRect}
       viewportResetKey={detailViewportResetKey}
       quickFixState={effectiveQuickFixState}
+      onZoomChange={setDetailZoom}
+      previewPanRequest={previewPanRequest}
+      enableSwipeNavigation={isMobileLayout}
+      compact={isMobileLayout}
+      showFilmstrip={showFilmstrip}
     />
   )
 
+  const renderMobileInspector = (tab: InspectorTab) => (
+    <InspectorPanel
+      collapsed={false}
+      onCollapse={() => { }}
+      onExpand={() => { }}
+      hasSelection={Boolean(currentPhoto)}
+      selectionCount={selectedPhotoIds.size}
+      usedProjects={usedProjects}
+      usedProjectsLoading={assetProjectsLoading}
+      usedProjectsError={usedProjectsErrorMessage}
+      metadataSourceId={metadataSourceId}
+      onChangeMetadataSource={handleMetadataSourceChange}
+      metadataSourceBusy={metadataSyncPending}
+      metadataSourceError={metadataSourceActionError}
+      keyMetadataSections={{
+        general: generalInspectorFields,
+        capture: captureInspectorFields,
+      }}
+      metadataSummary={metadataSummary}
+      metadataEntries={metadataEntries}
+      metadataWarnings={metadataWarnings}
+      metadataLoading={metadataLoading}
+      metadataError={metadataErrorMessage}
+      previewAsset={inspectorPreviewAsset}
+      detailZoom={detailZoom}
+      detailMinZoom={DETAIL_MIN_ZOOM}
+      detailMaxZoom={DETAIL_MAX_ZOOM}
+      onDetailZoomIn={handleDetailZoomIn}
+      onDetailZoomOut={handleDetailZoomOut}
+      onDetailZoomReset={handleDetailZoomReset}
+      detailViewport={detailViewportRect}
+      onPreviewPan={handlePreviewPan}
+      mode="mobile"
+      quickFixControls={quickFixControls}
+      activeTab={tab}
+      hidePreview
+      viewMode="detail"
+      onLiveQuickFixChange={handleLiveQuickFixChange}
+    />
+  )
+  const mobileNav = (
+    <MobileNav
+      activePanel={activeMobilePanel}
+      onSelectPanel={selectMobilePanel}
+      onOpenExport={() => setExportDialogOpen(true)}
+      canExport={actionCount > 0}
+      hasPhoto={Boolean(currentPhoto)}
+      rail={isShortLayout}
+    />
+  )
+
+  const photosWorkspaceContent = !hasAny ? (
+    <div className="flex h-full items-center justify-center overflow-auto p-6">
+      <EmptyState />
+    </div>
+  ) : visible.length === 0 ? (
+    <div className="flex h-full items-center justify-center overflow-auto p-6">
+      <NoResults onReset={resetFilters} />
+    </div>
+  ) : view === 'grid' ? (
+    <div
+      ref={isMobileLayout ? restoreMobileGridScroll : undefined}
+      onScroll={
+        isMobileLayout
+          ? (event) => {
+              mobileGridScrollRef.current = event.currentTarget.scrollTop
+            }
+          : undefined
+      }
+      className="h-full overflow-auto"
+    >
+      <GridView
+        items={visible}
+        size={gridSize}
+        gap={GAP}
+        containerWidth={contentW}
+        compact={isMobileLayout}
+        selecting={isMobileLayout && selecting}
+        onOpen={(idx) => {
+          if (isMobileLayout) handlePhotoSelect(idx)
+          else setCurrent(idx)
+          setView('detail')
+        }}
+        onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+        selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+      />
+    </div>
+  ) : (
+    renderDetailView(!isShortLayout)
+  )
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
       <TopBar
         projectName={projectName}
         onBack={goBack}
@@ -2584,13 +2705,22 @@ export default function ProjectWorkspace() {
         stackPairsEnabled={stackPairsEnabled}
         onToggleStackPairs={handleStackToggle}
         stackTogglePending={stackToggleMutation.isPending}
-        selectedCount={selectedPhotoIds.size}
+        selectedCount={actionCount}
         onOpenExport={() => setExportDialogOpen(true)}
         onOpenSocialExport={() => setSocialExportOpen(true)}
         onOpenSettings={openGeneralSettings}
         onQuickFix={handleQuickFix}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
-        accountControl={<UserMenu variant={isMobileLayout ? 'compact' : 'full'} />}
+        backLabel={
+          !isMobileLayout || compactAtRoot
+            ? 'Back to projects'
+            : compactNav.panel === 'photos'
+              ? 'Back to all photos'
+              : 'Back to photos'
+        }
+        onLogout={() => {
+          void logout().catch((error) => console.error('Log out failed', error))
+        }}
       />
       {
         experimentalStorageWarning ? (
@@ -2602,7 +2732,7 @@ export default function ProjectWorkspace() {
       }
       {
         uploadBanner && (
-          <div className="pointer-events-none fixed bottom-6 right-6 z-50">
+          <div className={`pointer-events-none fixed right-3 z-50 ${isMobileLayout ? 'bottom-24' : 'bottom-6'}`}>
             <div
               className={`pointer-events-auto w-72 rounded-lg border px-4 py-3 shadow-lg ${uploadBanner.status === 'error'
                 ? 'border-[#F7C9C9] bg-[#FDF2F2]'
@@ -2656,7 +2786,7 @@ export default function ProjectWorkspace() {
       }
       {
         uploadInfo && (
-          <div className="fixed bottom-6 left-6 z-50 w-80 rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg">
+          <div className={`fixed left-3 z-50 w-80 max-w-[calc(100vw-1.5rem)] ${isMobileLayout ? 'bottom-24' : 'bottom-6'} rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg`}>
             <div className="flex items-start gap-3">
               <span>{uploadInfo}</span>
               <button
@@ -2673,10 +2803,11 @@ export default function ProjectWorkspace() {
 
       {
         isMobileLayout ? (
-          <>
-            <div className="flex-1 min-h-0 overflow-hidden pb-24">
+          <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
+            {isShortLayout ? mobileNav : null}
+            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
               {activeMobilePanel === 'project' ? (
-                <div className="h-full overflow-y-auto px-3">
+                <div className="h-full overflow-y-auto">
                   <Sidebar
                     dateTree={dateTree}
                     projectOverview={projectOverview}
@@ -2697,66 +2828,42 @@ export default function ProjectWorkspace() {
                     mode="mobile"
                   />
                 </div>
-              ) : activeMobilePanel === 'details' ? (
-                <div className="h-full overflow-y-auto px-3">
-                  <InspectorPanel
-                    collapsed={false}
-                    onCollapse={() => { }}
-                    onExpand={() => { }}
-                    hasSelection={Boolean(currentPhoto)}
-                    selectionCount={selectedPhotoIds.size}
-                    usedProjects={usedProjects}
-                    usedProjectsLoading={assetProjectsLoading}
-                    usedProjectsError={usedProjectsErrorMessage}
-                    metadataSourceId={metadataSourceId}
-                    onChangeMetadataSource={handleMetadataSourceChange}
-                    metadataSourceBusy={metadataSyncPending}
-                    metadataSourceError={metadataSourceActionError}
-                    keyMetadataSections={{
-                      general: generalInspectorFields,
-                      capture: captureInspectorFields,
-                    }}
-                    metadataSummary={metadataSummary}
-                    metadataEntries={metadataEntries}
-                    metadataWarnings={metadataWarnings}
-                    metadataLoading={metadataLoading}
-                    metadataError={metadataErrorMessage}
-                    previewAsset={inspectorPreviewAsset}
-                    detailZoom={detailZoom}
-                    detailMinZoom={DETAIL_MIN_ZOOM}
-                    detailMaxZoom={DETAIL_MAX_ZOOM}
-                    onDetailZoomIn={handleDetailZoomIn}
-                    onDetailZoomOut={handleDetailZoomOut}
-                    onDetailZoomReset={handleDetailZoomReset}
-                    detailViewport={detailViewportRect}
-                    onPreviewPan={handlePreviewPan}
-                    mode="mobile"
-                    quickFixControls={quickFixControls}
-                    activeTab={activeInspectorTab}
-                    onActiveTabChange={handleInspectorTabChange}
-                    previewAssetId={currentPhoto?.id}
-                  />
+              ) : activeMobilePanel === 'details' && currentPhoto ? (
+                renderMobileInspector('details')
+              ) : activeMobilePanel === 'edit' && currentPhoto ? (
+                <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
+                  <div className={isShortLayout ? 'min-w-0 flex-1' : 'h-[42%] flex-shrink-0'}>
+                    {renderDetailView(false)}
+                  </div>
+                  <div
+                    className={
+                      isShortLayout
+                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
+                        : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                    }
+                  >
+                    {renderMobileInspector('quick-fix')}
+                  </div>
                 </div>
               ) : (
                 <div className="flex h-full flex-col">
-                  <MobilePhotosModeToggle view={view} onChange={setView} />
-                  <div
-                    ref={activeMobilePanel === 'photos' ? setContentRef : undefined}
-                    className="flex-1 min-h-0 min-w-0 overflow-hidden bg-[var(--surface,#FFFFFF)]"
-                  >
+                  {view === 'grid' ? (
+                    <MobileGridToolbar
+                      count={visible.length}
+                      selecting={selecting}
+                      selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                      onToggleSelecting={toggleSelecting}
+                    />
+                  ) : null}
+                  <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
+                  {view === 'detail' && currentPhoto ? <CullingBar photo={currentPhoto} /> : null}
                 </div>
               )}
-            </div>
-            <MobileBottomBar
-              activePanel={activeMobilePanel}
-              onSelectPanel={setActiveMobilePanel}
-              onOpenExport={() => setExportDialogOpen(true)}
-              canExport={selectedPhotoIds.size > 0}
-              detailsDisabled={!currentPhoto}
-            />
-          </>
+            </main>
+            {isShortLayout ? null : mobileNav}
+          </div>
         ) : (
           <div
             className="flex-1 min-h-0 grid overflow-hidden"
@@ -2871,7 +2978,6 @@ export default function ProjectWorkspace() {
               viewMode={view}
               activeTab={activeInspectorTab}
               onActiveTabChange={handleInspectorTabChange}
-              previewAssetId={currentPhotoIdRef.current}
               onLiveQuickFixChange={handleLiveQuickFixChange}
             />
           </div>
@@ -2928,7 +3034,7 @@ export default function ProjectWorkspace() {
       <SocialMediaExportModal
         isOpen={socialExportOpen}
         onClose={() => setSocialExportOpen(false)}
-        photo={photos[current] ?? null}
+        photo={visible[current] ?? null}
       />
     </div >
   )
@@ -4724,11 +4830,14 @@ export function ImportSheet({
   ])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
+    <div className="dialog-backdrop z-50">
       <div
         id="import-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Import photos"
         tabIndex={-1}
-        className={`${usesExpandedModal ? 'h-[min(92vh,820px)] w-[min(95vw,1240px)]' : 'w-[760px] max-h-[90vh]'} flex min-h-0 flex-col overflow-hidden rounded-md bg-[var(--surface,#FFFFFF)] border border-[var(--border,#E1D3B9)] shadow-2xl outline-none`}
+        className={`dialog-panel ${usesExpandedModal ? 'h-[94dvh] w-full lg:h-[min(92vh,820px)] lg:w-[min(95vw,1240px)]' : 'w-full max-w-[760px]'} shadow-2xl outline-none`}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -4740,7 +4849,7 @@ export function ImportSheet({
           closeLabel="Close import flow"
           className="flex-shrink-0"
         />
-        <div className="relative flex-1 min-h-0 px-5 pb-5 pt-2 text-sm text-[var(--text,#1F1E1B)]">
+        <div className="relative min-h-0 flex-1 px-4 pb-4 pt-3 text-sm lg:px-5 text-[var(--text,#1F1E1B)]">
           {isPreparingLocalSelection && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--surface,#FFFFFF)]/70 backdrop-blur-[1px]">
               <div
@@ -4766,8 +4875,7 @@ export function ImportSheet({
                 >
                   <div className="text-base font-semibold">Upload Photo</div>
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Open the native picker to choose individual images or entire folders from your
-                    computer.
+                    Choose individual images or entire folders from this device.
                   </p>
                   <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
                     Choose files…
@@ -4795,8 +4903,8 @@ export function ImportSheet({
           )}
 
           {isLocalMode && (
-            <div className="relative flex h-full min-h-0 gap-5 overflow-hidden">
-              <div className="flex w-72 flex-shrink-0 flex-col gap-4 overflow-hidden">
+            <div className="relative flex h-full min-h-0 flex-col gap-4 overflow-y-auto lg:flex-row lg:gap-5 lg:overflow-hidden">
+              <div className="flex w-full flex-shrink-0 flex-col gap-4 overflow-hidden lg:w-72">
                 <div
                   className={`rounded-lg border border-dashed p-6 text-center transition ${isDragging ? 'border-[var(--charcoal-800,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)]'}`}
                   onDragEnter={handleDragEnter}
@@ -4805,7 +4913,7 @@ export function ImportSheet({
                   onDrop={handleLocalDrop}
                 >
                   <div className="text-sm font-medium">
-                    Select photos or folders from your computer
+                    Select photos or folders from this device
                   </div>
                   <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
                     We support JPEG and RAW formats. Picking a folder pulls in everything inside.
@@ -4814,19 +4922,19 @@ export function ImportSheet({
                     <button
                       type="button"
                       onClick={() => openLocalPicker('files')}
-                      className="rounded-md bg-[var(--primary,#A56A4A)] px-3 py-2 font-medium text-[var(--primary-contrast,#FFFFFF)]"
+                      className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-4 font-medium text-[var(--primary-contrast,#FFFFFF)]"
                     >
                       Choose files…
                     </button>
                     <button
                       type="button"
                       onClick={() => openLocalPicker('folder')}
-                      className="rounded-md border border-[var(--border,#E1D3B9)] px-3 py-2"
+                      className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4"
                     >
                       Choose folder…
                     </button>
                   </div>
-                  <div className="mt-3 text-xs text-[var(--text-muted,#6B645B)]">
+                  <div className="mt-3 hidden text-xs text-[var(--text-muted,#6B645B)] lg:block">
                     Or just drag & drop files and folders here.
                   </div>
                   {localQueueProgress.active && (
@@ -4899,7 +5007,7 @@ export function ImportSheet({
                                       className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left transition ${item.selected ? 'bg-[var(--sand-50,#FBF7EF)] text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)] hover:bg-[var(--sand-50,#FBF7EF)]/60'}`}
                                     >
                                       <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-[var(--border,#E1D3B9)] text-[10px]">
-                                        {item.selected ? '✓' : ''}
+                                        {item.selected ? <CheckIcon className="h-3 w-3" /> : null}
                                       </span>
                                       <span className="flex-1 truncate">
                                         <span className="block truncate text-[11px] leading-snug">
@@ -4997,12 +5105,12 @@ export function ImportSheet({
                   </button>
                 </div>
               </div>
-              {renderSummaryCard('w-56 flex-shrink-0', false, effectiveDest)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', false, effectiveDest)}
             </div>
           )}
 
           {isHubMode && (
-            <div className="flex h-full min-h-0 gap-5 overflow-hidden">
+            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
               <ImageHubImportPane
                 currentProjectId={projectId ?? null}
                 onSelectionChange={setHubSelection}
@@ -5010,12 +5118,12 @@ export function ImportSheet({
                 onProjectDirectoryChange={handleProjectDirectoryChange}
                 resetSignal={hubResetSignal}
               />
-              {renderSummaryCard('w-56 flex-shrink-0', true, effectiveDest)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', true, effectiveDest)}
             </div>
           )}
 
           {isUploadMode && (
-            <div className="flex h-full min-h-0 gap-5 overflow-hidden">
+            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
                 <div className="border-b border-[var(--border,#E1D3B9)] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -5097,22 +5205,22 @@ export function ImportSheet({
                   )}
                 </div>
               </div>
-              {renderSummaryCard('w-56 flex-shrink-0', uploadIncludesHub, uploadDestination)}
+              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', uploadIncludesHub, uploadDestination)}
             </div>
           )}
         </div>
-        <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-[var(--border,#E1D3B9)] px-5 py-4 text-sm">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-[var(--border,#E1D3B9)] px-4 py-3 text-sm lg:px-5">
           {(isLocalMode || isHubMode) && (
             <button
               onClick={() => setMode('choose')}
-              className="px-3 py-1.5 rounded border border-[var(--border,#E1D3B9)]"
+              className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
             >
               Back
             </button>
           )}
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded border border-[var(--border,#E1D3B9)]"
+            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
           >
             {isUploadMode ? 'Close' : 'Cancel'}
           </button>
@@ -5120,7 +5228,7 @@ export function ImportSheet({
             <button
               onClick={submit}
               disabled={!canSubmit}
-              className={`px-3 py-1.5 rounded text-[var(--primary-contrast,#FFFFFF)] ${canSubmit ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
+              className={`h-11 rounded-full px-5 font-semibold text-[var(--primary-contrast,#FFFFFF)] ${canSubmit ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
             >
               {primaryButtonLabel}
             </button>

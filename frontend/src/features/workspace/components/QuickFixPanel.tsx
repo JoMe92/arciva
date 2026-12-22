@@ -44,6 +44,22 @@ type QuickFixPanelProps = {
 
 const formatSigned = (value: number, digits = 2) => `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`
 
+function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </svg>
+  )
+}
+
 function QuickFixPanelComponent({
   hasSelection,
   selectionCount,
@@ -256,7 +272,7 @@ function QuickFixPanelComponent({
       ) : null}
 
       {!disableMessage && (selectionCount > 1 || onUndo || onRedo) ? (
-        <div className="rounded-lg border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2">
+        <div className="px-1">
           <div className="flex items-center justify-between gap-2">
             {selectionCount > 1 ? (
               <div className="flex-1">
@@ -290,10 +306,11 @@ function QuickFixPanelComponent({
                     ref={firstControlRef}
                     disabled={!canUndo}
                     onClick={onUndo}
+                    aria-label="Undo"
                     title="Undo (Ctrl+Z)"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+                    className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
                   >
-                    <span aria-hidden="true">↩</span>
+                    <UndoIcon className="h-5 w-5" aria-hidden="true" />
                   </button>
                 ) : null}
                 {onRedo ? (
@@ -301,10 +318,11 @@ function QuickFixPanelComponent({
                     type="button"
                     disabled={!canRedo}
                     onClick={onRedo}
+                    aria-label="Redo"
                     title="Redo (Ctrl+Shift+Z)"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+                    className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
                   >
-                    <span aria-hidden="true">↪</span>
+                    <UndoIcon className="h-5 w-5 -scale-x-100" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
@@ -330,7 +348,7 @@ function QuickFixPanelComponent({
       <QuickFixGroup title="Crop & Align">
         <div className="space-y-4">
           <p className="text-xs text-[var(--text-muted,#6B645B)]">
-            Adjust the frame directly on the preview canvas. Drag handles to resize or drag inside to pan.
+            Pick an aspect ratio and straighten the photo with the angle slider.
           </p>
           <div className="space-y-2">
             <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">Aspect Ratio</span>

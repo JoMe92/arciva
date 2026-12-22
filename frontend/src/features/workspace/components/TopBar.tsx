@@ -1,10 +1,21 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from 'react'
-import { ChevronLeftIcon, FilterIcon, StackIcon } from './icons'
-import ProjectSettingsButton from '../../../components/ProjectSettingsButton'
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExportIcon,
+  FilterIcon,
+  FrameIcon,
+  SettingsIcon,
+  ShortcutIcon,
+  StackIcon,
+} from './icons'
+import LogoutIcon from '../../../shared/icons/LogoutIcon'
+import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
 import { WorkspaceFilterControls, ColorTag } from '../types'
-import { OverlayDialog, CountBadge } from './Common'
+import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import { COLOR_MAP } from '../utils'
 import { QuickFixMenu, QuickFixAction } from './QuickFixMenu'
 
 const SHORTCUTS_LEGEND_ID = 'shortcuts-legend'
@@ -31,7 +42,8 @@ export function TopBar({
   onOpenExport,
   onOpenSettings,
   layout = 'desktop',
-  accountControl,
+  onLogout,
+  backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
 }: {
@@ -55,7 +67,8 @@ export function TopBar({
   onOpenExport: () => void
   onOpenSettings: () => void
   layout?: 'desktop' | 'mobile'
-  accountControl?: React.ReactNode
+  onLogout?: () => void
+  backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
 }) {
@@ -65,9 +78,7 @@ export function TopBar({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const shortcutsButtonRef = useRef<HTMLButtonElement | null>(null)
   const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-  const [shortcutsAnchorRect, setShortcutsAnchorRect] = useState<DOMRect | null>(null)
   const { mode, toggle } = useTheme()
 
   const syncFiltersAnchor = useCallback(() => {
@@ -75,21 +86,10 @@ export function TopBar({
     setFiltersAnchorRect(filtersButtonRef.current.getBoundingClientRect())
   }, [])
 
-  const syncShortcutsAnchor = useCallback(() => {
-    if (!shortcutsButtonRef.current) return
-    setShortcutsAnchorRect(shortcutsButtonRef.current.getBoundingClientRect())
-  }, [])
-
   const closeFilters = useCallback(() => {
     setFiltersOpen(false)
     setFiltersAnchorRect(null)
     filtersButtonRef.current?.focus()
-  }, [])
-
-  const closeShortcuts = useCallback(() => {
-    setShortcutsOpen(false)
-    setShortcutsAnchorRect(null)
-    shortcutsButtonRef.current?.focus()
   }, [])
 
   useLayoutEffect(() => {
@@ -103,18 +103,6 @@ export function TopBar({
       window.removeEventListener('scroll', handle, true)
     }
   }, [filtersOpen, syncFiltersAnchor])
-
-  useLayoutEffect(() => {
-    if (!shortcutsOpen) return
-    const handle = () => syncShortcutsAnchor()
-    handle()
-    window.addEventListener('resize', handle)
-    window.addEventListener('scroll', handle, true)
-    return () => {
-      window.removeEventListener('resize', handle)
-      window.removeEventListener('scroll', handle, true)
-    }
-  }, [shortcutsOpen, syncShortcutsAnchor])
 
   useEffect(() => {
     if (!editing) {
@@ -178,413 +166,305 @@ export function TopBar({
     void commitRename()
   }, [commitRename, renamePending])
 
-  const filterLabel = useMemo(() => {
-    if (filterCount === 0) return 'Filters'
-    return `Filters · ${filterCount}`
-  }, [filterCount])
-
-  const viewButtonClasses = (mode: 'grid' | 'detail') =>
-    `inline-flex h-9 w-[88px] items-center justify-center text-[12px] font-medium transition-colors ${view === mode
-      ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-      : 'text-[var(--text-muted,#6B645B)]'
-    }`
-
-  const sizeControlWidth = 200
+  const filterLabel = filterCount ? `Filters, ${filterCount} active` : 'Filters'
+  const compact = layout === 'mobile'
   const canExport = selectedCount > 0
-  const isMobileLayout = layout === 'mobile'
 
-  if (isMobileLayout) {
+  const menuItems: OverflowMenuItem[] = [
+    ...(compact && onQuickFix
+      ? [
+          {
+            key: 'quick-fix',
+            label: 'Auto enhance',
+            icon: <WandIcon className="h-5 w-5" />,
+            onSelect: () => onQuickFix('all'),
+            disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(onOpenSocialExport
+      ? [
+          {
+            key: 'canvas',
+            label: 'Social media canvas',
+            icon: <FrameIcon className="h-5 w-5" />,
+            onSelect: onOpenSocialExport,
+            disabled: !canExport,
+          },
+        ]
+      : []),
+    {
+      key: 'stack',
+      label: 'Stack JPEG + RAW',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => onToggleStackPairs(!stackPairsEnabled),
+      disabled: stackTogglePending,
+      checked: stackPairsEnabled,
+    },
+    {
+      key: 'theme',
+      label: 'Dark theme',
+      icon: <MoonIcon className="h-5 w-5" />,
+      onSelect: toggle,
+      checked: mode === 'dark',
+    },
+    ...(compact
+      ? []
+      : [
+          {
+            key: 'shortcuts',
+            label: 'Keyboard shortcuts',
+            icon: <ShortcutIcon className="h-5 w-5" />,
+            onSelect: () => setShortcutsOpen(true),
+          },
+        ]),
+    {
+      key: 'settings',
+      label: 'Settings',
+      icon: <SettingsIcon className="h-5 w-5" />,
+      onSelect: onOpenSettings,
+    },
+    ...(onLogout
+      ? [
+          {
+            key: 'logout',
+            label: 'Log out',
+            icon: <LogoutIcon className="h-5 w-5" />,
+            onSelect: onLogout,
+          },
+        ]
+      : []),
+  ]
+
+  const toggleFilters = () => {
+    if (filtersOpen) {
+      closeFilters()
+      return
+    }
+    setFiltersOpen(true)
+    syncFiltersAnchor()
+  }
+
+  const title = editing ? (
+    <div className="relative min-w-0 flex-1">
+      <input
+        ref={inputRef}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={handleTitleKey}
+        onBlur={handleBlur}
+        disabled={renamePending}
+        aria-label="Project name"
+        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#C78772)]"
+      />
+      {renameError ? (
+        <span
+          role="alert"
+          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[#B42318] shadow"
+        >
+          {renameError}
+        </span>
+      ) : null}
+    </div>
+  ) : (
+    <button
+      type="button"
+      onClick={startEditing}
+      title="Rename project"
+      className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+    >
+      {projectName}
+    </button>
+  )
+
+  const dialogs = (
+    <>
+      {filtersOpen ? (
+        <FiltersDialog
+          controls={filters}
+          onReset={() => {
+            onResetFilters()
+            closeFilters()
+          }}
+          onClose={closeFilters}
+          anchorRect={filtersAnchorRect}
+        />
+      ) : null}
+      {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
+    </>
+  )
+
+  if (compact) {
     return (
-      <header className="sticky top-0 z-50 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 backdrop-blur">
-        <div className="flex h-14 items-center gap-3 px-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--border,#E1D3B9)] px-3 py-1 text-[12px] font-medium text-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)]"
-            aria-label="Back to projects"
-          >
-            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-            <span>Project Cards</span>
-          </button>
-          <div className="flex min-w-0 flex-1 justify-center">
-            {editing ? (
-              <div className="relative w-full max-w-[220px]">
-                <input
-                  ref={inputRef}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={handleTitleKey}
-                  onBlur={handleBlur}
-                  disabled={renamePending}
-                  aria-label="Project name"
-                  className="h-10 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-center text-sm font-semibold text-[var(--text,#1F1E1B)] shadow-inner focus:outline-none focus:ring-2 focus:ring-[var(--stone-trail-brand-focus,#4A463F)]"
-                />
-                {renameError ? (
-                  <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-xs text-[#B42318]">
-                    {renameError}
-                  </span>
-                ) : null}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={startEditing}
-                className="max-w-[220px] truncate text-center text-sm font-semibold text-[var(--text,#1F1E1B)]"
-                title="Rename project"
-              >
-                {projectName}
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+      <header className="safe-top z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+        <div className="safe-x">
+          <div className="flex h-14 items-center gap-1.5 px-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="icon-button"
+              aria-label={backLabel}
+              title={backLabel}
+            >
+              <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+            {title}
             <button
               type="button"
               ref={filtersButtonRef}
-              onClick={() => {
-                if (filtersOpen) {
-                  closeFilters()
-                } else {
-                  setFiltersOpen(true)
-                  syncFiltersAnchor()
-                }
-              }}
-              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${filtersOpen ? 'bg-[var(--sand-100,#F3EBDD)]' : 'bg-[var(--surface,#FFFFFF)]'
-                }`}
+              onClick={toggleFilters}
+              className="icon-button relative"
               aria-haspopup="dialog"
               aria-expanded={filtersOpen}
-              aria-controls={FILTERS_DIALOG_ID}
+              aria-label={filterLabel}
               title={filterLabel}
             >
               <FilterIcon className="h-5 w-5" aria-hidden="true" />
               {filterCount ? (
-                <span className="absolute -top-1 -right-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[10px] font-semibold text-[var(--surface,#FFFFFF)]">
+                <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
                   {filterCount}
                 </span>
               ) : null}
-              <span className="sr-only">{filterLabel}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onToggleStackPairs(!stackPairsEnabled)}
-              disabled={stackTogglePending}
-              aria-pressed={stackPairsEnabled}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border text-[var(--text,#1F1E1B)] transition ${stackPairsEnabled
-                ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
-                : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
-                } ${stackTogglePending ? 'cursor-not-allowed opacity-60' : ''}`}
-              title="Toggle JPEG+RAW stacking"
-            >
-              <StackIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">
-                {stackPairsEnabled ? 'Disable JPEG+RAW stacking' : 'Enable JPEG+RAW stacking'}
-              </span>
-            </button>
-            <ProjectSettingsButton
-              onClick={onOpenSettings}
-              label="Open application settings"
-              title="Application settings"
-            />
-            {accountControl ? <div className="flex items-center">{accountControl}</div> : null}
+            <OverflowMenu items={menuItems} />
           </div>
         </div>
-        {filtersOpen ? (
-          <FiltersDialog
-            controls={filters}
-            onReset={() => {
-              onResetFilters()
-              closeFilters()
-            }}
-            onClose={closeFilters}
-            anchorRect={filtersAnchorRect}
-          />
-        ) : null}
-        {shortcutsOpen ? (
-          <ShortcutsDialog onClose={closeShortcuts} anchorRect={shortcutsAnchorRect} />
-        ) : null}
+        {dialogs}
       </header>
     )
   }
 
+  const viewButtonClasses = (target: 'grid' | 'detail') =>
+    `inline-flex h-9 w-[72px] items-center justify-center text-[13px] font-medium transition-colors ${
+      view === target
+        ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
+    }`
+  const pillClasses =
+    'inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50'
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 backdrop-blur">
-      <div
-        className="grid h-16 w-full items-center gap-4"
-        style={{ gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)' }}
-      >
-        <div className="flex min-w-0 items-center gap-3 pl-2 sm:pl-4">
+    <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <div className="flex h-16 w-full items-center gap-3 px-4">
+        <nav
+          className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
+          aria-label="Breadcrumb"
+        >
+          <StoneTrailLogo
+            className="shrink-0"
+            showLabel={false}
+            mode={mode}
+            onToggleTheme={toggle}
+          />
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-9 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] font-medium text-[var(--text,#1F1E1B)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] md:hidden"
-            aria-label="Back to projects"
             data-testid="topbar-back"
+            className="whitespace-nowrap rounded-lg px-1 font-medium transition-colors hover:text-[var(--text,#1F1E1B)]"
           >
-            ← Project Cards
+            Projects
           </button>
-          <div className="hidden md:flex min-w-0 flex-1 items-center gap-2">
-            <nav
-              className="flex min-w-0 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
-              aria-label="Breadcrumb"
-            >
-              <StoneTrailLogo
-                className="shrink-0"
-                showLabel={false}
-                mode={mode}
-                onToggleTheme={toggle}
-              />
-              <span
-                aria-hidden="true"
-                className="text-base leading-none text-[var(--text-muted,#6B645B)]"
-              >
-                ›
-              </span>
-              <button
-                type="button"
-                onClick={onBack}
-                className="font-medium text-[var(--text-muted,#6B645B)] transition-colors hover:text-[var(--text,#1F1E1B)] whitespace-nowrap"
-              >
-                Project Cards
-              </button>
-              <span
-                aria-hidden="true"
-                className="text-base leading-none text-[var(--text-muted,#6B645B)]"
-              >
-                ›
-              </span>
-              {editing ? (
-                <div className="flex items-center gap-2">
-                  <div className="relative">
-                    <input
-                      ref={inputRef}
-                      value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
-                      onKeyDown={handleTitleKey}
-                      onBlur={handleBlur}
-                      disabled={renamePending}
-                      aria-label="Project name"
-                      className="h-9 min-w-[200px] max-w-[260px] rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] shadow-inner focus:outline-none focus:ring-2 focus:ring-[var(--stone-trail-brand-focus,#4A463F)]"
-                    />
-                    {renameError ? (
-                      <span className="absolute -bottom-5 left-0 text-xs text-[#B42318]">
-                        {renameError}
-                      </span>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void commitRename()}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] text-xs"
-                    disabled={renamePending}
-                    aria-label="Save project name"
-                  >
-                    ✓
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelEditing}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] text-xs"
-                    disabled={renamePending}
-                    aria-label="Cancel renaming"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onDoubleClick={startEditing}
-                  className="truncate text-left text-sm font-bold text-[var(--text,#1F1E1B)] px-2 py-1 rounded hover:bg-[var(--surface-subtle,#FBF7EF)]"
-                  title="Rename project"
-                >
-                  {projectName}
-                </button>
-              )}
-            </nav>
-            {!editing ? (
-              <button
-                type="button"
-                onClick={startEditing}
-                className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] text-xs text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
-                aria-label="Rename project"
-              >
-                ✎
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex min-w-0 items-center justify-center gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="inline-flex items-center overflow-hidden rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-            <button
-              type="button"
-              className={`${viewButtonClasses('grid')} border-r border-[var(--border,#E1D3B9)]`}
-              onClick={() => onChangeView('grid')}
-              data-testid="topbar-view-grid"
-            >
-              Grid
-            </button>
-            <button
-              type="button"
-              className={viewButtonClasses('detail')}
-              onClick={() => onChangeView('detail')}
-              data-testid="topbar-view-detail"
-            >
-              Detail
-            </button>
-          </div>
-          <button
-            type="button"
-            className={`inline-flex h-9 min-w-[170px] flex-shrink-0 items-center justify-center gap-3 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${stackPairsEnabled
-              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-              : 'text-[var(--text-muted,#6B645B)]'
-              } ${stackTogglePending ? 'cursor-not-allowed opacity-60' : ''}`}
-            aria-pressed={stackPairsEnabled}
-            onClick={() => onToggleStackPairs(!stackPairsEnabled)}
-            disabled={stackTogglePending}
-            data-testid="topbar-stack-toggle"
-          >
-            <span>{stackPairsEnabled ? 'Stacking' : 'Stack'}</span>
-            <span>JPEG + RAW</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenExport}
-            disabled={!canExport}
-            className={`inline-flex h-9 min-w-[150px] flex-shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${canExport
-              ? 'hover:bg-[var(--sand-50,#F9F4EC)]'
-              : 'text-[var(--text-muted,#6B645B)] cursor-not-allowed opacity-60'
-              }`}
-            aria-disabled={!canExport}
-            title={
-              canExport
-                ? `Export ${selectedCount} photo${selectedCount === 1 ? '' : 's'}`
-                : 'Select at least one photo to enable exporting'
-            }
-            data-testid="topbar-export"
-          >
-            <span aria-hidden="true">⇣</span>
-            <span>Export…</span>
-            {canExport ? <CountBadge count={selectedCount} /> : null}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenSocialExport}
-            disabled={!canExport}
-            className={`inline-flex h-9 min-w-[80px] flex-shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${canExport
-              ? 'hover:bg-[var(--sand-50,#F9F4EC)]'
-              : 'text-[var(--text-muted,#6B645B)] cursor-not-allowed opacity-60'
-              }`}
-            aria-disabled={!canExport}
-            title="Create Social Media Canvas"
-            data-testid="topbar-social-export"
-          >
-            <span>Canvas</span>
-          </button>
-          {
-            selectedCount > 0 && onQuickFix ? (
-              <QuickFixMenu
-                selectedCount={selectedCount}
-                onAction={onQuickFix}
-              />
-            ) : null
-          }
-          <div
+          <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          {title}
+        </nav>
+        {view === 'grid' ? (
+          <label
             data-testid="top-bar-size-control"
-            className="hidden h-9 flex-shrink-0 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[11px] text-[var(--text-muted,#6B645B)] lg:flex"
-            style={{ width: sizeControlWidth }}
+            className="hidden h-9 w-[180px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
           >
-            <span className="text-[11px] font-medium text-[var(--text-muted,#6B645B)]">Size</span>
-            {view === 'grid' ? (
-              <input
-                type="range"
-                min={minGridSize}
-                max={240}
-                value={gridSize}
-                onChange={(event) => onGridSizeChange(Number(event.target.value))}
-                aria-label="Thumbnail size"
-                className="h-1.5 flex-1 accent-[var(--text,#1F1E1B)]"
-              />
-            ) : (
-              <span className="flex-1 text-right text-[10px] text-[var(--text-muted,#6B645B)]">
-                Unavailable in detail view
-              </span>
-            )}
-          </div>
+            Size
+            <input
+              type="range"
+              min={minGridSize}
+              max={Math.max(240, minGridSize + 80)}
+              value={gridSize}
+              onChange={(event) => onGridSizeChange(Number(event.target.value))}
+              aria-label="Thumbnail size"
+              className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
+            />
+          </label>
+        ) : null}
+        <div
+          role="group"
+          aria-label="View"
+          className="inline-flex flex-shrink-0 items-center overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
+        >
+          <button
+            type="button"
+            className={`${viewButtonClasses('grid')} border-r border-[var(--border,#E1D3B9)]`}
+            onClick={() => onChangeView('grid')}
+            aria-pressed={view === 'grid'}
+            data-testid="topbar-view-grid"
+          >
+            Grid
+          </button>
+          <button
+            type="button"
+            className={viewButtonClasses('detail')}
+            onClick={() => onChangeView('detail')}
+            aria-pressed={view === 'detail'}
+            data-testid="topbar-view-detail"
+          >
+            Detail
+          </button>
         </div>
-        <div className="flex min-w-0 items-center justify-end gap-3 px-4 sm:px-6 lg:px-8">
-          <ProjectSettingsButton
-            onClick={onOpenSettings}
-            label="Open application settings"
-            title="Application settings"
+        <button
+          type="button"
+          ref={filtersButtonRef}
+          onClick={toggleFilters}
+          className={pillClasses}
+          aria-haspopup="dialog"
+          aria-expanded={filtersOpen}
+          title={filterLabel}
+          data-testid="topbar-filters"
+        >
+          <FilterIcon className="h-4 w-4" aria-hidden="true" />
+          Filters
+          {filterCount ? <CountBadge count={filterCount} /> : null}
+        </button>
+        {onQuickFix ? (
+          <QuickFixMenu
+            selectedCount={selectedCount}
+            onAction={onQuickFix}
+            disabled={!canExport}
           />
-          <button
-            type="button"
-            ref={filtersButtonRef}
-            onClick={() => {
-              if (filtersOpen) {
-                closeFilters()
-              } else {
-                setFiltersOpen(true)
-                syncFiltersAnchor()
-              }
-            }}
-            className={`inline-flex h-9 min-w-[110px] items-center justify-center gap-2 rounded-full border px-4 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${filterCount
-              ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-              }`}
-            aria-haspopup="dialog"
-            aria-controls={FILTERS_DIALOG_ID}
-            aria-expanded={filtersOpen}
-            title={filterLabel}
-            data-testid="topbar-filters"
-          >
-            <span>Filters</span>
-            {filterCount ? <CountBadge count={filterCount} /> : null}
-          </button>
-          <button
-            type="button"
-            ref={shortcutsButtonRef}
-            onClick={() => {
-              if (shortcutsOpen) {
-                closeShortcuts()
-              } else {
-                setShortcutsOpen(true)
-                syncShortcutsAnchor()
-              }
-            }}
-            className={`inline-flex h-9 min-w-[130px] items-center justify-center gap-2 rounded-full border px-4 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${shortcutsOpen
-              ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-              }`}
-            aria-haspopup="dialog"
-            aria-expanded={shortcutsOpen}
-            aria-controls={SHORTCUTS_LEGEND_ID}
-            data-testid="topbar-shortcuts"
-          >
-            <span aria-hidden="true">⌨</span>
-            <span>Shortcuts</span>
-          </button>
-          {accountControl ? <div className="flex items-center ml-auto">{accountControl}</div> : null}
-        </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={onOpenExport}
+          disabled={!canExport}
+          className={pillClasses}
+          title={
+            canExport
+              ? `Export ${selectedCount} photo${selectedCount === 1 ? '' : 's'}`
+              : 'Select at least one photo to export'
+          }
+          data-testid="topbar-export"
+        >
+          <ExportIcon className="h-4 w-4" aria-hidden="true" />
+          Export
+          {canExport ? <CountBadge count={selectedCount} /> : null}
+        </button>
+        <OverflowMenu items={menuItems} />
       </div>
-      {
-        filtersOpen ? (
-          <FiltersDialog
-            controls={filters}
-            onReset={() => {
-              onResetFilters()
-              closeFilters()
-            }}
-            onClose={closeFilters}
-            anchorRect={filtersAnchorRect}
-          />
-        ) : null
-      }
-      {
-        shortcutsOpen ? (
-          <ShortcutsDialog onClose={closeShortcuts} anchorRect={shortcutsAnchorRect} />
-        ) : null
-      }
-    </header >
+      {dialogs}
+    </header>
+  )
+}
+
+function WandIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.500 5.500h3M19 14v3M17.500 15.500h3" />
+    </svg>
+  )
+}
+
+function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" {...props}>
+      <path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z" />
+    </svg>
   )
 }
 
@@ -608,7 +488,7 @@ export function FiltersDialog({
         <button
           type="button"
           onClick={onReset}
-          className="text-[11px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline"
+          className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
         >
           Reset
         </button>
@@ -635,19 +515,19 @@ export function FiltersDialog({
       ) : null}
       <div className="space-y-3">
         <div>
-          <div className="mb-1 text-[11px] uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
             Rating
           </div>
           <MinStarRow value={controls.minStars} onChange={controls.setMinStars} />
         </div>
         <div>
-          <div className="mb-1 text-[11px] uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
             Color
           </div>
           <ColorFilter value={controls.filterColor} onChange={controls.setFilterColor} />
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-3 py-1">
+        <div className="grid grid-cols-2 gap-2 text-[13px]">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
               checked={controls.showJPEG}
@@ -656,7 +536,7 @@ export function FiltersDialog({
             />
             JPEG
           </label>
-          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-3 py-1">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
               checked={controls.showRAW}
@@ -665,7 +545,7 @@ export function FiltersDialog({
             />
             RAW
           </label>
-          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-3 py-1">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
               checked={controls.onlyPicked}
@@ -674,7 +554,7 @@ export function FiltersDialog({
             />
             Picks only
           </label>
-          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-3 py-1">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
               checked={controls.hideRejected}
@@ -744,16 +624,32 @@ function MinStarRow({
 }) {
   const stars = [0, 1, 2, 3, 4, 5] as const
   return (
-    <div className="inline-flex items-center gap-1">
+    <div
+      className="flex overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
+      role="group"
+      aria-label="Minimum rating"
+    >
       {stars.map((s) => (
         <button
           key={s}
           type="button"
-          className={`rounded-full px-2 py-0.5 text-[11px] ${value >= s ? 'border border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]' : 'border border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'}`}
+          aria-pressed={value === s}
+          className={`inline-flex h-11 flex-1 items-center justify-center gap-0.5 text-[13px] font-medium lg:h-9 ${
+            value === s
+              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+              : 'text-[var(--text-muted,#6B645B)]'
+          }`}
           onClick={() => onChange(s)}
-          aria-label={`Minimum ${s} star${s === 1 ? '' : 's'}`}
+          aria-label={s === 0 ? 'Any rating' : `At least ${s} star${s === 1 ? '' : 's'}`}
         >
-          {s === 0 ? 'All' : '★'.repeat(s)}
+          {s === 0 ? (
+            'All'
+          ) : (
+            <>
+              {s}
+              <StarIcon filled className="h-3.5 w-3.5" />
+            </>
+          )}
         </button>
       ))}
     </div>
@@ -767,31 +663,39 @@ function ColorFilter({
   value: 'Any' | ColorTag
   onChange: (v: 'Any' | ColorTag) => void
 }) {
-  const options: Array<{ label: string; value: 'Any' | ColorTag }> = [
-    { label: 'Any', value: 'Any' },
-    { label: 'Red', value: 'Red' },
-    { label: 'Green', value: 'Green' },
-    { label: 'Blue', value: 'Blue' },
-    { label: 'Yellow', value: 'Yellow' },
-    { label: 'Purple', value: 'Purple' },
-    { label: 'None', value: 'None' },
+  const options: Array<'Any' | ColorTag> = [
+    'Any',
+    'Red',
+    'Yellow',
+    'Green',
+    'Blue',
+    'Purple',
+    'None',
   ]
   return (
-    <div className="relative w-full">
-      <select
-        className="w-full appearance-none rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-1 text-[12px] focus:outline-none"
-        value={value}
-        onChange={(event) => onChange(event.target.value as 'Any' | ColorTag)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-[var(--text-muted,#6B645B)]">
-        ▾
-      </span>
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Color label">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          aria-label={option === 'None' ? 'No color label' : option}
+          title={option === 'None' ? 'No color label' : option}
+          onClick={() => onChange(option)}
+          className={`inline-flex h-11 min-w-11 items-center justify-center rounded-full border text-[13px] font-medium lg:h-9 lg:min-w-9 ${
+            value === option ? 'border-[var(--text,#1F1E1B)]' : 'border-transparent'
+          } ${option === 'Any' ? 'px-3' : ''}`}
+        >
+          {option === 'Any' ? (
+            'Any'
+          ) : (
+            <span
+              className="h-6 w-6 rounded-full border border-[var(--border-strong,#C8BFAF)] lg:h-5 lg:w-5"
+              style={{ backgroundColor: COLOR_MAP[option] }}
+            />
+          )}
+        </button>
+      ))}
     </div>
   )
 }

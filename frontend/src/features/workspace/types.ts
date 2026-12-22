@@ -102,7 +102,7 @@ export type WorkspaceFilterControls = {
   clearDateFilter: () => void
 }
 
-export type MobileWorkspacePanel = 'project' | 'photos' | 'details'
+export type MobileWorkspacePanel = 'project' | 'photos' | 'edit' | 'details'
 
 export type UsedProjectLink = {
   id: string

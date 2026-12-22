@@ -161,7 +161,7 @@ export function Sidebar({
       id={LEFT_PANEL_ID}
       role="complementary"
       aria-label="Sidebar"
-      className={`relative h-full min-h-0 ${isMobilePanel ? 'px-3 py-4' : 'px-2 py-4'}`}
+      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel px-3 py-3' : 'px-2 py-4'}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
       <div
@@ -629,7 +629,7 @@ function ProjectOverviewDetails({
                 className="inline-flex items-center gap-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-0.5 text-[11px] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)]"
               >
                 <span>{tag}</span>
-                <span aria-hidden="true">✕</span>
+                <span aria-hidden="true">×</span>
               </button>
             ))
           ) : (

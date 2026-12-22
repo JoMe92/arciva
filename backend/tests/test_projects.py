@@ -164,6 +164,57 @@ async def test_projects_list_includes_picked_previews(client, TestSessionLocal):
 
 
 @pytest.mark.asyncio
+async def test_project_previews_fall_back_to_unpicked_photos(client, TestSessionLocal):
+    from datetime import datetime, timedelta, timezone
+
+    from backend.app import models
+
+    user_id = uuid.UUID("12345678-1234-5678-1234-567812345678")
+    r = await client.post("/v1/projects", json={"title": "No picks yet"})
+    proj_id = r.json()["id"]
+
+    ids: dict[str, str] = {}
+    added = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    specs = [
+        ("old", {}, models.AssetStatus.READY),
+        ("picked", {"picked": True}, models.AssetStatus.READY),
+        ("new", None, models.AssetStatus.READY),
+        ("rejected", {"rejected": True}, models.AssetStatus.READY),
+        ("processing", {}, models.AssetStatus.PROCESSING),
+    ]
+    async with TestSessionLocal() as session:
+        for index, (name, state, status) in enumerate(specs):
+            asset = models.Asset(
+                user_id=user_id,
+                original_filename=f"{name}.jpg",
+                mime="image/jpeg",
+                size_bytes=1,
+                status=status,
+                sha256=uuid.uuid4().hex,
+                reference_count=1,
+            )
+            session.add(asset)
+            await session.flush()
+            link = models.ProjectAsset(
+                user_id=user_id,
+                project_id=uuid.UUID(proj_id),
+                asset_id=asset.id,
+                added_at=added + timedelta(minutes=index),
+            )
+            session.add(link)
+            await session.flush()
+            if state is not None:
+                session.add(models.MetadataState(link_id=link.id, **state))
+            ids[name] = str(asset.id)
+        await session.commit()
+
+    r = await client.get(f"/v1/projects/{proj_id}")
+    assert r.status_code == 200
+    previews = [image["asset_id"] for image in r.json()["preview_images"]]
+    assert previews == [ids["picked"], ids["new"], ids["old"]]
+
+
+@pytest.mark.asyncio
 async def test_delete_project_requires_confirmation(client):
     payload = {"title": "Delete Me", "client": "ACME", "note": "test note"}
     r = await client.post("/v1/projects", json=payload)

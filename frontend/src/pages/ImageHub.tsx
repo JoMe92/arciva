@@ -5,7 +5,7 @@ import StoneTrailLogo from '../components/StoneTrailLogo'
 import { useTheme } from '../shared/theme'
 import UserMenu from '../features/auth/UserMenu'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
-import { ImportIcon } from '../features/workspace/components/icons'
+import { ChevronRightIcon, ImportIcon } from '../features/workspace/components/icons'
 import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
 
 export default function ImageHub() {
@@ -108,54 +108,50 @@ export default function ImageHub() {
 
     return (
         <div
-            className="flex h-screen flex-col bg-[var(--background,#FBF7EF)] text-[var(--text,#1F1E1B)] transition-colors duration-300 relative"
+            className="app-screen flex flex-col bg-[var(--background,#FBF7EF)] text-[var(--text,#1F1E1B)] transition-colors duration-300 relative"
             onDragEnter={handleDragEnter}
             onDragLeave={handleDragLeave}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
         >
             {/* AppBar */}
-            <header className="border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/90 backdrop-blur sticky top-0 z-50">
+            <header className="border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/90 safe-top flex-shrink-0">
                 <div
-                    className="grid h-16 w-full items-center gap-4"
-                    style={{ gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)' }}
+                    className="flex h-16 w-full items-center gap-3 px-3 sm:px-4"
                 >
-                    <div className="flex min-w-0 items-center gap-3 pl-2 sm:pl-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                         <StoneTrailLogo
                             className="shrink-0"
                             showLabel={false}
                             mode={mode}
                             onToggleTheme={toggle}
                         />
-                        <span className="text-[var(--text-muted,#6B645B)]">›</span>
-                        <Link
+                                                <Link
                             to="/"
-                            className="text-sm font-medium text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] transition-colors whitespace-nowrap"
+                            className="inline-flex h-11 items-center whitespace-nowrap px-1 text-sm font-medium text-[var(--text-muted,#6B645B)] transition-colors hover:text-[var(--text,#1F1E1B)]"
                         >
-                            Project Cards
+                            Projects
                         </Link>
+                        <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0 text-[var(--text-muted,#6B645B)]" aria-hidden="true" />
+                        <h1 className="truncate text-sm font-semibold">Image Hub</h1>
                     </div>
 
-                    <div className="flex items-center justify-center font-semibold tracking-wide text-[var(--text,#1F1E1B)] whitespace-nowrap">
-                        Image Hub
-                    </div>
-
-                    <div className="flex min-w-0 items-center justify-end gap-3 px-4 sm:px-6 lg:px-8">
+                    <div className="flex flex-shrink-0 items-center gap-2">
                         <button
                             onClick={handleImportClick}
                             disabled={uploading}
-                            className="hidden sm:inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text,#1F1E1B)] hover:border-[var(--text,#1F1E1B)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold text-[var(--text,#1F1E1B)] hover:border-[var(--text,#1F1E1B)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <ImportIcon className="h-4 w-4" />
-                            <span>Import</span>
+                            <span className="sr-only sm:not-sr-only">Import</span>
                         </button>
-                        <UserMenu />
+                        <UserMenu variant="compact" />
                     </div>
                 </div>
             </header>
 
             {/* Content */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4 relative">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3 relative lg:p-4">
                 <ImageHubBrowser mode="page" />
 
                 {/* Drag Overlay */}
@@ -171,7 +167,7 @@ export default function ImageHub() {
 
             {/* Upload Progress Toast */}
             {uploading && (
-                <div className="fixed bottom-6 right-6 z-[60] w-80 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 shadow-xl">
+                <div className="fixed bottom-6 right-3 z-[60] w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 shadow-xl">
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-sm font-semibold">Uploading...</span>
                         <span className="text-xs text-[var(--text-muted,#6B645B)]">{processedFiles} / {totalFiles}</span>

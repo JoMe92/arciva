@@ -82,8 +82,13 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
     if (!isOpen || !photo) return null;
 
     return createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4 py-6">
-            <div className="flex w-[min(1000px,100%)] h-[80vh] overflow-hidden rounded-[28px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] shadow-2xl flex-col">
+        <div className="dialog-backdrop z-[80]">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Social Media Export"
+                className="dialog-panel h-[94dvh] w-[min(1000px,100%)] shadow-2xl lg:h-[80vh]"
+            >
                 <DialogHeader
                     title="Social Media Export"
                     subtitle={`Preparing: ${photo.name}`}
@@ -91,9 +96,9 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
                     closeLabel="Close"
                 />
 
-                <div className="flex flex-1 min-h-0 divide-x divide-[var(--border,#E1D3B9)] overflow-hidden">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
                     {/* Left: Preview */}
-                    <div className="flex-1 bg-[var(--surface-subtle,#FBF7EF)] p-6 flex items-center justify-center overflow-hidden">
+                    <div className="min-h-0 min-w-0 flex-1 bg-[var(--surface-subtle,#FBF7EF)] p-3 sm:p-6 flex items-center justify-center overflow-hidden">
                         <canvas
                             ref={canvasRef}
                             className="max-w-full max-h-full object-contain shadow-sm border border-[var(--border,#E1D3B9)]"
@@ -101,7 +106,7 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
                     </div>
 
                     {/* Right: Controls */}
-                    <div className="w-[320px] bg-[var(--surface,#FFFFFF)] flex flex-col p-6 gap-6 overflow-y-auto">
+                    <div className="touch-panel flex max-h-[50%] w-full flex-shrink-0 flex-col gap-4 overflow-y-auto border-t border-[var(--border,#E1D3B9)] p-4 sm:max-h-none sm:w-[300px] sm:border-l sm:border-t-0 sm:p-5">
 
                         {/* Templates */}
                         <div className="space-y-3">
@@ -158,7 +163,7 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
                         {/* Export Button */}
                         <button
                             onClick={handleExport}
-                            className="w-full h-12 rounded-full bg-[var(--text,#1F1E1B)] text-white font-semibold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                            className="w-full h-12 flex-shrink-0 rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] font-semibold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
                         >
                             <span>Download Image</span>
                         </button>

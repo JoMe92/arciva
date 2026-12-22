@@ -15,17 +15,19 @@ import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
+import { ChevronRightIcon } from '../workspace/components/icons'
+import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 
 const HUB_GRID_PAGE_SIZE = 100
 const HUB_LIST_PAGE_SIZE = 200
 
 const RATING_OPTIONS = [
     { label: 'All ratings', value: 0 },
-    { label: '★ and up', value: 1 },
-    { label: '★★ and up', value: 2 },
-    { label: '★★★ and up', value: 3 },
-    { label: '★★★★ and up', value: 4 },
-    { label: '★★★★★ only', value: 5 },
+    { label: '1 star and up', value: 1 },
+    { label: '2 stars and up', value: 2 },
+    { label: '3 stars and up', value: 3 },
+    { label: '4 stars and up', value: 4 },
+    { label: '5 stars', value: 5 },
 ]
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
@@ -67,6 +69,10 @@ export default function ImageHubBrowser({
         day?: number
     }>({})
 
+    const { compact } = useCompactLayout()
+    const [sourceOpen, setSourceOpen] = useState(false)
+    const [filtersOpen, setFiltersOpen] = useState(false)
+
     const debouncedSearch = useDebouncedValue(search, 300)
 
     // --- Projects Query ---
@@ -90,6 +96,9 @@ export default function ImageHubBrowser({
         }
         return projects[0]?.project_id ?? null
     }, [tab, selectedProjectId, projects])
+
+    const activeProjectTitle =
+        projects.find((proj) => proj.project_id === activeProjectId)?.name ?? null
 
     // Notify parent about project change
     useEffect(() => {
@@ -240,9 +249,9 @@ export default function ImageHubBrowser({
     )
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:gap-4">
             {/* Top Bar for Browser */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 lg:gap-3">
                 {onBack && (
                     <button
                         type="button"
@@ -256,41 +265,41 @@ export default function ImageHubBrowser({
                 <div className="inline-flex rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1 text-xs font-semibold">
                     <button
                         type="button"
-                        className={`rounded-full px-3 py-1 ${tab === 'project' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
+                        className={`h-9 rounded-full px-3 lg:h-7 ${tab === 'project' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
                         onClick={() => setTab('project')}
                     >
                         By Project
                     </button>
                     <button
                         type="button"
-                        className={`rounded-full px-3 py-1 ${tab === 'date' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
+                        className={`h-9 rounded-full px-3 lg:h-7 ${tab === 'date' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
                         onClick={() => setTab('date')}
                     >
                         By Date
                     </button>
                 </div>
 
-                <div className="flex-1 min-w-[240px]">
+                <div className="order-last w-full lg:order-none lg:w-auto lg:min-w-[240px] lg:flex-1">
                     <input
                         type="search"
-                        className="w-full rounded border border-[var(--border,#E1D3B9)] px-3 py-2 text-sm"
+                        className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm lg:h-10"
                         placeholder="Search filename or project"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                     />
                 </div>
 
-                <div className="inline-flex rounded border border-[var(--border,#E1D3B9)] text-xs font-medium">
+                <div className="inline-flex overflow-hidden rounded-full border border-[var(--border,#E1D3B9)] text-xs font-medium">
                     <button
                         type="button"
-                        className={`px-3 py-1.5 ${viewMode === 'grid' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
+                        className={`h-11 px-3 lg:h-8 ${viewMode === 'grid' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
                         onClick={() => setViewMode('grid')}
                     >
                         Grid
                     </button>
                     <button
                         type="button"
-                        className={`px-3 py-1.5 ${viewMode === 'list' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
+                        className={`h-11 px-3 lg:h-8 ${viewMode === 'list' ? 'bg-[var(--sand-200,#F0E5CF)]' : ''}`}
                         onClick={() => setViewMode('list')}
                     >
                         List
@@ -304,8 +313,38 @@ export default function ImageHubBrowser({
                 )}
             </div>
 
+            {/* Source and filters are collapsed on small screens so photos come first. */}
+            {compact ? (
+                <div className="flex gap-2 text-[13px] font-medium">
+                    <button
+                        type="button"
+                        aria-expanded={sourceOpen}
+                        onClick={() => setSourceOpen((open) => !open)}
+                        className="flex h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4"
+                    >
+                        <span className="truncate">
+                            {tab === 'project' ? (activeProjectTitle ?? 'Choose project') : 'Choose date'}
+                        </span>
+                        <ChevronRightIcon
+                            className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen ? '-rotate-90' : 'rotate-90'}`}
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <button
+                        type="button"
+                        aria-expanded={filtersOpen}
+                        onClick={() => setFiltersOpen((open) => !open)}
+                        className={`h-11 rounded-full border px-4 ${filtersOpen ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'} bg-[var(--surface,#FFFFFF)]`}
+                    >
+                        Filters
+                    </button>
+                </div>
+            ) : null}
+
             {/* Filters */}
-            <div className="flex flex-wrap gap-4 text-xs">
+            <div
+                className={`touch-panel flex-wrap gap-x-4 gap-y-2 text-xs lg:flex ${filtersOpen ? 'flex' : 'hidden'}`}
+            >
                 <div className="inline-flex items-center gap-2">
                     <span className="font-medium">Type</span>
                     {(['JPEG', 'RAW'] as const).map((type) => {
@@ -390,8 +429,10 @@ export default function ImageHubBrowser({
             </div>
 
             {/* Split Pane Interface */}
-            <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">
-                <aside className="w-72 flex-shrink-0 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] overflow-hidden flex flex-col">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row lg:gap-4">
+                <aside
+                    className={`max-h-[45%] flex-shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:flex lg:max-h-none lg:w-72 ${sourceOpen ? 'flex' : 'hidden'}`}
+                >
                     {tab === 'project' ? (
                         <div className="flex-1 min-h-0 overflow-y-auto">
                             <ProjectList
@@ -399,7 +440,10 @@ export default function ImageHubBrowser({
                                 isLoading={projectQuery.isLoading}
                                 error={projectQuery.error instanceof Error ? projectQuery.error : null}
                                 activeProjectId={activeProjectId}
-                                onSelectProject={setSelectedProjectId}
+                                onSelectProject={(id) => {
+                                    setSelectedProjectId(id)
+                                    setSourceOpen(false)
+                                }}
                                 hasMore={!!projectQuery.hasNextPage}
                                 onLoadMore={() => projectQuery.fetchNextPage()}
                                 isFetchingMore={projectQuery.isFetchingNextPage}
@@ -416,8 +460,8 @@ export default function ImageHubBrowser({
                     )}
                 </aside>
 
-                <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-                    <div className="flex items-center justify-between border-b border-[var(--border,#E1D3B9)] px-4 py-3 text-sm font-semibold">
+                <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+                    <div className="flex items-center justify-between border-b border-[var(--border,#E1D3B9)] px-4 py-2 text-sm font-semibold lg:py-3">
                         <span>{tab === 'project' ? 'Assets in project' : 'Assets by date'}</span>
                         <span className="text-xs text-[var(--text-muted,#6B645B)]">{tiles.length} total</span>
                     </div>
@@ -440,8 +484,8 @@ export default function ImageHubBrowser({
                             <VirtualizedAssetGrid
                                 items={tiles}
                                 viewMode={viewMode}
-                                estimateHeight={viewMode === 'grid' ? 260 : 84}
-                                columnWidth={viewMode === 'grid' ? 220 : 320}
+                                estimateHeight={viewMode === 'grid' ? (compact ? 235 : 260) : 84}
+                                columnWidth={viewMode === 'grid' ? (compact ? 150 : 220) : 320}
                                 gap={12}
                                 renderItem={(tile) => (
                                     <AssetTile

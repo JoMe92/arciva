@@ -1,212 +1,108 @@
 import { useEffect, useRef, useState } from 'react'
-import { getQuickFixClient } from './client' // Fixed import
+import { getQuickFixClient } from './client'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 type WorkerAsset = {
-    id: string
-    preview_url?: string | null
-    thumb_url?: string | null
+  id: string
+  preview_url?: string | null
+  thumb_url?: string | null
 }
 
+type RenderRequest = {
+  asset: WorkerAsset
+  url: string
+  adjustments: QuickFixAdjustments
+}
+
+export type RenderedPreview = {
+  assetId: string
+  image: ImageData
+}
+
+/**
+ * Renders Quick Fix adjustments in the WASM worker.
+ *
+ * Only the newest request matters: while one render is running, later requests
+ * replace each other, so dragging a slider never builds up a queue. Photos
+ * without adjustments are not sent to the worker at all.
+ */
 export function useQuickFixRenderer(
-    asset: WorkerAsset | null,
-    adjustments: QuickFixAdjustments | null
+  asset: WorkerAsset | null,
+  adjustments: QuickFixAdjustments | null
 ) {
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-    const [isProcessing, setIsProcessing] = useState(false)
-    const [error, setError] = useState<string | null>(null)
+  const [rendered, setRendered] = useState<RenderedPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isProcessing, setIsProcessing] = useState(false)
 
-    // Track the currently loaded asset ID in the worker to avoid reloading
-    const loadedAssetId = useRef<string | null>(null)
-    const lastRenderedUrl = useRef<string | null>(null)
+  const pendingRef = useRef<RenderRequest | null>(null)
+  const runningRef = useRef(false)
+  const loadedUrlRef = useRef<string | null>(null)
+  const mountedRef = useRef(true)
 
-    const [reloadKey, setReloadKey] = useState(0)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      pendingRef.current = null
+    }
+  }, [])
 
-    useEffect(() => {
-        // Cleanup function to revoke URLs
-        return () => {
-            if (lastRenderedUrl.current) {
-                URL.revokeObjectURL(lastRenderedUrl.current)
-                lastRenderedUrl.current = null
+  const assetId = asset?.id ?? null
+  const url = asset?.preview_url || asset?.thumb_url || null
+
+  useEffect(() => {
+    if (!asset || !url || !adjustments) {
+      pendingRef.current = null
+      return
+    }
+    pendingRef.current = { asset, url, adjustments }
+
+    const run = async () => {
+      if (runningRef.current) return
+      runningRef.current = true
+      setIsProcessing(true)
+      try {
+        while (pendingRef.current && mountedRef.current) {
+          const request = pendingRef.current
+          pendingRef.current = null
+          try {
+            const client = await getQuickFixClient()
+            if (loadedUrlRef.current !== request.url) {
+              loadedUrlRef.current = null
+              const response = await fetch(request.url, { credentials: 'include' })
+              if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
+              const bitmap = await createImageBitmap(await response.blob())
+              await client.setImage(bitmap, bitmap.width, bitmap.height)
+              loadedUrlRef.current = request.url
             }
-        }
-    }, [])
-
-    useEffect(() => {
-        if (!asset) {
-            loadedAssetId.current = null
-            return
-        }
-
-        const client = getQuickFixClient()
-
-        // Check if we need to load a new image
-        if (loadedAssetId.current !== asset.id) {
-            let active = true
-            setIsProcessing(true)
-            setError(null) // Clear previous errors
-
-            const load = async () => {
-                let bitmap: ImageBitmap | null = null
-                try {
-                    // Find the best image source.
-                    let url = asset.preview_url || asset.thumb_url
-                    if (!url) throw new Error('No image URL found')
-
-                    // Force relative path to use Vite proxy if it points to backend (port 8000)
-                    try {
-                        const u = new URL(url)
-                        if (u.origin === 'http://localhost:8000') {
-                            url = u.pathname + u.search
-                        }
-                    } catch (e) {
-                        // ignore
-                    }
-
-                    const resp = await fetch(url, { credentials: 'include' })
-                    if (!resp.ok) throw new Error('Failed to fetch image')
-                    const blob = await resp.blob()
-
-                    if (!active) return
-
-                    bitmap = await createImageBitmap(blob)
-
-                    if (!active) {
-                        bitmap.close()
-                        return
-                    }
-
-                    // Send to worker
-                    await client.setImage(bitmap, bitmap.width, bitmap.height)
-                    loadedAssetId.current = asset.id
-
-                    // Force a re-render attempt if we have adjustments pending
-                    if (adjustments) {
-                        // We can't easily trigger the other effect safely, but
-                        // if the user moves the slider again, it will work.
-                        // Or we could set a state to trigger it.
-                    }
-
-                } catch (err) {
-                    if (active) {
-                        console.error('Failed to load image for Quick Fix:', err)
-                        setError(err instanceof Error ? err.message : String(err))
-                        if (bitmap) bitmap.close()
-                    }
-                } finally {
-                    if (active) setIsProcessing(false)
-                }
+            const result = await client.render(null, 0, 0, request.adjustments)
+            const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
+            if (!result.width || pixels.length !== result.width * result.height * 4) {
+              throw new Error('Renderer returned an invalid image')
             }
-
-            load()
-            return () => { active = false }
+            if (!mountedRef.current) return
+            setRendered({
+              assetId: request.asset.id,
+              image: new ImageData(pixels, result.width, result.height),
+            })
+            setError(null)
+          } catch (err) {
+            // Reload the source next time in case the worker lost its image.
+            loadedUrlRef.current = null
+            console.error('Quick Fix render failed:', err)
+            if (mountedRef.current) setError(err instanceof Error ? err.message : String(err))
+          }
         }
-    }, [asset, reloadKey])
+      } finally {
+        runningRef.current = false
+        if (mountedRef.current) setIsProcessing(false)
+      }
+    }
+    void run()
+    // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
+  }, [assetId, url, adjustments])
 
-    // Conflation optimization ref setup
-    const renderingRef = useRef(false)
-    const pendingAdjustmentsRef = useRef<QuickFixAdjustments | null>(null)
-    const activeRef = useRef(true)
-
-    // Update pending adjustments ref whenever adjustments change
-    useEffect(() => {
-        pendingAdjustmentsRef.current = adjustments
-    }, [adjustments])
-
-    // Driver loop for rendering
-    useEffect(() => {
-        activeRef.current = true
-
-        // This function attempts to process the next pending render
-        const processNext = async () => {
-            if (!activeRef.current) return
-
-            // If already rendering, do nothing. The current render loop will pick up the next value when finished.
-            if (renderingRef.current) return
-
-            // If no asset loaded or id mismatch, wait.
-            if (!asset || !loadedAssetId.current || loadedAssetId.current !== asset.id) return
-
-            // If no pending adjustments (shouldn't happen if we are triggered correctly), stop.
-            if (!pendingAdjustmentsRef.current) return
-
-            renderingRef.current = true
-            setIsProcessing(true)
-
-            // Capture the exact adjustments we are about to render
-            const currentAdjustments = pendingAdjustmentsRef.current
-
-            try {
-                const client = getQuickFixClient()
-                const result = await client.render(null, 0, 0, currentAdjustments)
-
-                if (!activeRef.current) {
-                    renderingRef.current = false
-                    return
-                }
-
-                if (!result.width || !result.height) {
-                    console.error('Render failed: Invalid dimensions', result.width, result.height)
-                } else {
-                    const array = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
-                    if (array.length === result.width * result.height * 4) {
-                        const imageData = new ImageData(array, result.width, result.height)
-                        // Create canvas off-screen
-                        const canvas = document.createElement('canvas')
-                        canvas.width = result.width
-                        canvas.height = result.height
-                        const ctx = canvas.getContext('2d')
-                        ctx?.putImageData(imageData, 0, 0)
-
-                        canvas.toBlob((blob) => {
-                            if (!activeRef.current || !blob) return
-                            const url = URL.createObjectURL(blob)
-                            if (lastRenderedUrl.current) {
-                                URL.revokeObjectURL(lastRenderedUrl.current)
-                            }
-                            lastRenderedUrl.current = url
-                            setPreviewUrl(url)
-
-                            // Only clear processing if we are truly caught up
-                            if (pendingAdjustmentsRef.current === currentAdjustments) {
-                                setIsProcessing(false)
-                            }
-                        })
-                    } else {
-                        console.error('Render failed: Data length mismatch')
-                    }
-                }
-            } catch (err) {
-                if (activeRef.current) {
-                    console.error('Render failed:', err)
-                    setError(String(err))
-                    setIsProcessing(false)
-                    // Recover from "No image data" error
-                    if (String(err).includes('No image data')) {
-                        loadedAssetId.current = null
-                        setReloadKey(k => k + 1)
-                    }
-                }
-            } finally {
-                renderingRef.current = false
-
-                // Recursion check: If pending adjustments have changed while we were rendering, process again immediately.
-                if (activeRef.current && pendingAdjustmentsRef.current !== currentAdjustments) {
-                    // Use setTimeout to avoid strictly recursive stack overflow, though async await handles stack depth usually.
-                    // A microtask via simple call is fine here.
-                    processNext()
-                } else if (activeRef.current) {
-                    setIsProcessing(false)
-                }
-            }
-        }
-
-        // Trigger processing whenever adjustments or asset/reload key changes
-        // This is the "kick" to start the loop.
-        processNext()
-
-        return () => { activeRef.current = false }
-    }, [asset, adjustments, reloadKey])
-
-    return { previewUrl, isProcessing, error }
+  // Never show a render that belongs to another photo or to removed adjustments.
+  const current = rendered && adjustments && rendered.assetId === assetId ? rendered : null
+  return { rendered: current, isProcessing, error }
 }

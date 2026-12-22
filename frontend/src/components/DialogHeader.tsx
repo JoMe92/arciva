@@ -26,12 +26,12 @@ export function DialogHeader({
 }: DialogHeaderProps) {
   return (
     <header
-      className={`flex flex-col gap-3 border-b border-[var(--border,#E1D3B9)] px-6 py-4 text-[var(--text,#1F1E1B)] sm:flex-row sm:items-center sm:justify-between ${className}`}
+      className={`flex flex-shrink-0 items-center justify-between gap-3 border-b border-[var(--border,#E1D3B9)] px-4 py-3 text-[var(--text,#1F1E1B)] sm:px-6 sm:py-4 ${className}`}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           aria-hidden="true"
-          className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)]"
+          className="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl sm:inline-flex border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)]"
         >
           <StoneTrailIcon size={26} />
         </span>
@@ -54,7 +54,7 @@ export function DialogHeader({
           type="button"
           onClick={onClose}
           disabled={closeDisabled}
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-full border text-lg leading-none ${
+          className={`inline-flex h-11 w-11 items-center justify-center rounded-full border text-lg leading-none ${
             closeDisabled
               ? 'cursor-not-allowed border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] opacity-70'
               : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)] hover:border-[var(--text,#1F1E1B)]'

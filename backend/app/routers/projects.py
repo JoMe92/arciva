@@ -85,31 +85,45 @@ async def _load_preview_map(
     fallback_targets = [pid for pid in project_ids if slots_remaining.get(pid, 0) > 0]
 
     if fallback_targets:
+        # Picks first, then the newest photos, so every project gets a cover.
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=models.ProjectAsset.project_id,
+                order_by=(
+                    func.coalesce(models.MetadataState.picked, False).desc(),
+                    models.ProjectAsset.added_at.desc(),
+                    models.ProjectAsset.id,
+                ),
+            )
+            .label("rank")
+        )
+        ranked = (
+            select(models.ProjectAsset.id.label("link_id"), rank)
+            .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+            .outerjoin(
+                models.MetadataState,
+                models.MetadataState.link_id == models.ProjectAsset.id,
+            )
+            .where(
+                models.ProjectAsset.project_id.in_(fallback_targets),
+                models.ProjectAsset.user_id == user_id,
+                models.ProjectAsset.is_preview.is_(False),
+                models.Asset.status == models.AssetStatus.READY,
+                func.coalesce(models.MetadataState.rejected, False).is_(False),
+            )
+            .subquery()
+        )
         fallback_rows = (
             await db.execute(
-                select(models.ProjectAsset, models.Asset, models.MetadataState)
-                .join(
-                    models.Asset,
-                    models.Asset.id == models.ProjectAsset.asset_id,
-                )
-                .join(
-                    models.MetadataState,
-                    models.MetadataState.link_id == models.ProjectAsset.id,
-                )
-                .where(
-                    models.ProjectAsset.project_id.in_(fallback_targets),
-                    models.ProjectAsset.user_id == user_id,
-                    models.MetadataState.picked.is_(True),
-                )
-                .order_by(
-                    models.ProjectAsset.project_id,
-                    models.MetadataState.updated_at.desc(),
-                    models.MetadataState.created_at.desc(),
-                    models.ProjectAsset.added_at.desc(),
-                )
+                select(models.ProjectAsset, models.Asset)
+                .join(ranked, ranked.c.link_id == models.ProjectAsset.id)
+                .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+                .where(ranked.c.rank <= MAX_PREVIEW_IMAGES)
+                .order_by(models.ProjectAsset.project_id, ranked.c.rank)
             )
         ).all()
-        for link, asset, _state in fallback_rows:
+        for link, asset in fallback_rows:
             project_id = link.project_id
             if project_id not in slots_remaining:
                 continue

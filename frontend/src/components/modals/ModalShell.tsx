@@ -40,7 +40,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="h-9 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px]"
+          className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
         >
           Close
         </button>
@@ -51,7 +51,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="h-9 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px]"
+          className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
         >
           Cancel
         </button>
@@ -59,7 +59,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           type="button"
           onClick={onPrimary}
           disabled={primaryDisabled}
-          className={`h-9 rounded-full px-4 text-[13px] transition-colors ${
+          className={`h-11 rounded-full px-5 text-[14px] transition-colors ${
             primaryDisabled
               ? 'cursor-not-allowed border border-[var(--border,#E1D3B9)] bg-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
               : 'border border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
@@ -72,8 +72,13 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 px-4 py-6 sm:px-6">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] shadow-2xl">
+    <div className="dialog-backdrop z-[60]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="dialog-panel w-full max-w-2xl shadow-2xl"
+      >
         <DialogHeader
           title={title}
           subtitle={subtitle}
@@ -82,10 +87,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
           closeDisabled={closeDisabled}
           closeLabel={`Close ${title}`}
         />
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">{children}</div>
-        <div className="flex flex-col gap-3 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div>
-          <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}
           </div>
         </div>

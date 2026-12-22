@@ -40,7 +40,7 @@ const CreateCard: React.FC<{
               aria-hidden
               className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
             >
-              <span className="text-lg leading-none">＋</span>
+              <span className="text-lg leading-none">+</span>
             </span>
             <div className="text-left">
               <div className="text-[13px] font-medium tracking-tight">New project</div>

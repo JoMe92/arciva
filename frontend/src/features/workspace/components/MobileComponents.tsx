@@ -1,189 +1,215 @@
 import React from 'react'
-import {
-  ImportIcon,
-  LayoutListIcon,
-  CalendarIcon,
-  FolderIcon,
-  FrameIcon,
-  InspectorIcon,
-  ExportIcon,
-} from './icons'
-import { MobileWorkspacePanel } from '../types'
+import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ColorSwatch, StarIcon } from './Common'
+import { MobileWorkspacePanel, Photo } from '../types'
 
-export function MobileProjectNav({
-  onImport,
-  onOverview,
-  onDate,
-  onFolder,
-  hasDateFilter,
-}: {
-  onImport: () => void
-  onOverview: () => void
-  onDate: () => void
-  onFolder: () => void
-  hasDateFilter: boolean
-}) {
-  const buttons: Array<{
-    label: string
-    onClick: () => void
-    icon: React.ReactNode
-    active?: boolean
-  }> = [
-    {
-      label: 'Import',
-      onClick: onImport,
-      icon: <ImportIcon className="h-4 w-4" aria-hidden="true" />,
-    },
-    {
-      label: 'Overview',
-      onClick: onOverview,
-      icon: <LayoutListIcon className="h-4 w-4" aria-hidden="true" />,
-    },
-    {
-      label: 'Date',
-      onClick: onDate,
-      icon: <CalendarIcon className="h-4 w-4" aria-hidden="true" />,
-      active: hasDateFilter,
-    },
-    {
-      label: 'Folders',
-      onClick: onFolder,
-      icon: <FolderIcon className="h-4 w-4" aria-hidden="true" />,
-    },
-  ]
+function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <div className="mt-3 flex flex-wrap gap-2 px-1">
-      {buttons.map((button) => (
-        <button
-          key={button.label}
-          type="button"
-          onClick={button.onClick}
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold text-[var(--text,#1F1E1B)] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition ${
-            button.active
-              ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
-              : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
-          }`}
-        >
-          <span className="text-[var(--text-muted,#6B645B)]">{button.icon}</span>
-          {button.label}
-        </button>
-      ))}
-    </div>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      {...props}
+    >
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </svg>
   )
 }
 
-export function MobilePhotosModeToggle({
-  view,
-  onChange,
-}: {
-  view: 'grid' | 'detail'
-  onChange: (next: 'grid' | 'detail') => void
-}) {
-  return (
-    <div className="px-4 pt-3 pb-2">
-      <div className="inline-flex w-full max-w-sm rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] p-1 text-[12px] font-medium text-[var(--text-muted,#6B645B)] shadow-[0_4px_12px_rgba(31,30,27,0.08)]">
-        {(['grid', 'detail'] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => onChange(mode)}
-            className={`flex-1 rounded-full px-3 py-1 capitalize transition ${
-              view === mode
-                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)] shadow-[0_2px_8px_rgba(31,30,27,0.18)]'
-                : ''
-            }`}
-            aria-pressed={view === mode}
-          >
-            {mode}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-export function MobileBottomBar({
+/** Bottom bar in portrait, side rail when the viewport is short. */
+export function MobileNav({
   activePanel,
   onSelectPanel,
   onOpenExport,
   canExport,
-  detailsDisabled,
+  hasPhoto,
+  rail,
 }: {
   activePanel: MobileWorkspacePanel
   onSelectPanel: (panel: MobileWorkspacePanel) => void
   onOpenExport: () => void
   canExport: boolean
-  detailsDisabled: boolean
+  hasPhoto: boolean
+  rail: boolean
 }) {
+  const iconClass = 'h-5 w-5'
+  const items: Array<{
+    key: string
+    label: string
+    icon: React.ReactNode
+    onClick: () => void
+    active?: boolean
+    disabled?: boolean
+  }> = [
+    {
+      key: 'photos',
+      label: 'Photos',
+      icon: <FrameIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('photos'),
+      active: activePanel === 'photos',
+    },
+    {
+      key: 'edit',
+      label: 'Edit',
+      icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('edit'),
+      active: activePanel === 'edit',
+      disabled: !hasPhoto,
+    },
+    {
+      key: 'details',
+      label: 'Info',
+      icon: <InfoIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('details'),
+      active: activePanel === 'details',
+      disabled: !hasPhoto,
+    },
+    {
+      key: 'project',
+      label: 'Project',
+      icon: <LayoutListIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('project'),
+      active: activePanel === 'project',
+    },
+    {
+      key: 'export',
+      label: 'Export',
+      icon: <ExportIcon className={iconClass} aria-hidden="true" />,
+      onClick: onOpenExport,
+      disabled: !canExport,
+    },
+  ]
   return (
-    <nav className="border-t border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]/95 px-3 pb-3 pt-2 text-[11px] text-[var(--text-muted,#6B645B)] shadow-[0_-6px_30px_rgba(31,30,27,0.08)]">
-      <div className="grid grid-cols-4 gap-1">
-        <MobileNavButton
-          label="Project"
-          icon={<LayoutListIcon className="h-5 w-5" aria-hidden="true" />}
-          active={activePanel === 'project'}
-          onClick={() => onSelectPanel('project')}
-        />
-        <MobileNavButton
-          label="Photos"
-          icon={<FrameIcon className="h-5 w-5" aria-hidden="true" />}
-          active={activePanel === 'photos'}
-          highlight
-          onClick={() => onSelectPanel('photos')}
-        />
-        <MobileNavButton
-          label="Details"
-          icon={<InspectorIcon className="h-5 w-5" aria-hidden="true" />}
-          active={activePanel === 'details'}
-          onClick={() => onSelectPanel('details')}
-          disabled={detailsDisabled}
-        />
-        <button
-          type="button"
-          onClick={onOpenExport}
-          disabled={!canExport}
-          className={`flex flex-col items-center justify-center rounded-2xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1 text-center text-[11px] font-semibold transition ${
-            canExport ? 'text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)] opacity-60'
-          }`}
-        >
-          <ExportIcon className="h-5 w-5" aria-hidden="true" />
-          <span>Export</span>
-        </button>
+    <nav
+      aria-label="Workspace"
+      className={`flex-shrink-0 border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] ${
+        rail ? 'h-full overflow-y-auto border-r' : 'safe-bottom border-t'
+      }`}
+    >
+      <div className={rail ? 'flex w-16 flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={item.onClick}
+            disabled={item.disabled}
+            aria-current={item.active ? 'page' : undefined}
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+              rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
+            } ${
+              item.active
+                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+                : 'text-[var(--text-muted,#6B645B)]'
+            }`}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
       </div>
     </nav>
   )
 }
 
-function MobileNavButton({
-  label,
-  icon,
-  onClick,
-  active,
-  highlight = false,
-  disabled = false,
+/** Grid header on compact screens: photo count and select mode. */
+export function MobileGridToolbar({
+  count,
+  selecting,
+  selectedCount,
+  onToggleSelecting,
 }: {
-  label: string
-  icon: React.ReactNode
-  onClick: () => void
-  active?: boolean
-  highlight?: boolean
-  disabled?: boolean
+  count: number
+  selecting: boolean
+  selectedCount: number
+  onToggleSelecting: () => void
 }) {
-  const activeClasses = active ? 'text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)]'
-  const highlightClasses = highlight
-    ? 'border-[var(--text,#1F1E1B)]'
-    : 'border-[var(--border,#EDE1C6)]'
+  const label = selecting
+    ? selectedCount
+      ? `${selectedCount} selected`
+      : 'Tap photos to select'
+    : `${count} photo${count === 1 ? '' : 's'}`
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex flex-col items-center justify-center rounded-2xl border bg-[var(--surface,#FFFFFF)] px-2 py-1 text-center text-[11px] font-semibold transition ${activeClasses} ${highlightClasses} ${
-        disabled ? 'opacity-50' : ''
-      }`}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
+    <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
+      <span className="font-medium text-[var(--text-muted,#6B645B)]" aria-live="polite">
+        {label}
+      </span>
+      <button
+        type="button"
+        onClick={onToggleSelecting}
+        aria-pressed={selecting}
+        disabled={!count}
+        className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+      >
+        {selecting ? 'Done' : 'Select'}
+      </button>
+    </div>
+  )
+}
+
+const emit = (name: 'rate' | 'pick' | 'reject' | 'color', detail: Record<string, unknown>) =>
+  window.dispatchEvent(new CustomEvent(name, { detail }))
+
+/** Rating, pick, reject and color label for the open photo, sized for thumbs. */
+export function CullingBar({ photo }: { photo: Photo }) {
+  const flagClass = (active: boolean, tone: string) =>
+    `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+      active
+        ? `${tone} border-transparent text-white`
+        : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
+    }`
+  return (
+    <div className="flex flex-shrink-0 items-center justify-between gap-1 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1">
+      <div className="flex" role="group" aria-label="Rating">
+        {([1, 2, 3, 4, 5] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => emit('rate', { id: photo.id, r: value })}
+            aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
+            aria-pressed={photo.rating >= value}
+            className={`inline-flex h-11 w-10 items-center justify-center ${
+              photo.rating >= value
+                ? 'text-[var(--primary,#A56A4A)]'
+                : 'text-[var(--border-strong,#C8BFAF)]'
+            }`}
+          >
+            <StarIcon filled={photo.rating >= value} className="h-6 w-6" />
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          aria-label="Pick"
+          aria-pressed={photo.picked}
+          onClick={() => emit('pick', { id: photo.id })}
+          className={flagClass(photo.picked, 'bg-[var(--success,#34B37A)]')}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 12.500 4.500 4.500L19 7.500" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-label="Reject"
+          aria-pressed={photo.rejected}
+          onClick={() => emit('reject', { id: photo.id })}
+          className={flagClass(photo.rejected, 'bg-[var(--danger,#C73A37)]')}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+        <ColorSwatch
+          large
+          value={photo.tag}
+          onPick={(tag) => emit('color', { id: photo.id, t: tag })}
+        />
+      </div>
+    </div>
   )
 }

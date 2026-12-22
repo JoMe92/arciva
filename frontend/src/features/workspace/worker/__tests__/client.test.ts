@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const worker = vi.hoisted(() => ({ source: '' }))
+
+vi.mock('../worker?worker', () => ({ default: class {} }))
+vi.mock('@JoMe92/quickfix-renderer/client.js', () => ({
+  QuickFixClient: class {
+    init = async () => undefined
+    dispose = () => undefined
+    setImage = async (bitmap: { url: string }) => {
+      worker.source = bitmap.url
+    }
+    render = async () => ({
+      imageBitmap: new Uint8ClampedArray([worker.source.charCodeAt(0), 0, 0, 255]).buffer,
+      width: 1,
+      height: 1,
+    })
+  },
+}))
+
+import { renderPhoto } from '../client'
+
+describe('renderPhoto', () => {
+  let finishFetch: Record<string, () => void>
+
+  beforeEach(() => {
+    finishFetch = {}
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        constructor(public data: Uint8ClampedArray) {}
+      }
+    )
+    vi.stubGlobal('createImageBitmap', async (url: string) => ({ url, width: 1, height: 1 }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string, { signal }: { signal: AbortSignal }) =>
+          new Promise((resolve, reject) => {
+            finishFetch[url] = () => resolve({ ok: true, blob: async () => url })
+            signal.addEventListener('abort', () => reject(signal.reason))
+          })
+      )
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('never renders a photo that was left while it was loading', async () => {
+    const left = new AbortController()
+    const a = renderPhoto('A', {}, left.signal)
+    const b = renderPhoto('B', {}, new AbortController().signal)
+    const aResult = expect(a).rejects.toThrow()
+    await vi.waitFor(() => expect(finishFetch.A).toBeDefined())
+    left.abort()
+    await aResult
+    await vi.waitFor(() => expect(finishFetch.B).toBeDefined())
+    finishFetch.B()
+    expect((await b).data[0]).toBe('B'.charCodeAt(0))
+  })
+
+  it('reloads the source after another caller replaced it', async () => {
+    const signal = new AbortController().signal
+    for (const url of ['C', 'D', 'C']) {
+      delete finishFetch[url]
+      const render = renderPhoto(url, {}, signal)
+      await vi.waitFor(() => expect(finishFetch[url]).toBeDefined())
+      finishFetch[url]()
+      expect((await render).data[0]).toBe(url.charCodeAt(0))
+    }
+  })
+})

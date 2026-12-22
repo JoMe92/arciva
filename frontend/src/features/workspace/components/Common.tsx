@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ColorTag } from '../types'
+import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   return (
@@ -45,21 +47,35 @@ export function OverlayDialog({
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
 
-  const anchored = Boolean(anchorRect)
-  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0
-  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0
-  const anchorStyle = anchorRect
-    ? {
-        position: 'absolute' as const,
-        top: Math.min(anchorRect.bottom + 12, viewportHeight - 24),
-        right: Math.max(16, viewportWidth - anchorRect.right),
-        maxHeight: 'calc(100vh - 48px)',
-      }
-    : undefined
+  const { compact } = useCompactLayout()
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const anchored = Boolean(anchorRect) && !compact
+
+  // Keep the popover inside the viewport whatever its anchor and size are.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel || !anchored || !anchorRect) return
+    const margin = 16
+    const width = panel.offsetWidth
+    const left = Math.min(anchorRect.right - width, window.innerWidth - width - margin)
+    const top = anchorRect.bottom + 12
+    panel.style.left = `${Math.max(margin, left)}px`
+    panel.style.top = `${top}px`
+    panel.style.maxHeight = `${Math.max(200, window.innerHeight - top - margin)}px`
+  }, [anchored, anchorRect])
+
+  const backdropClass = compact
+    ? 'flex items-end justify-center bg-black/40'
+    : anchored
+      ? 'bg-black/20'
+      : 'flex items-center justify-center bg-black/20 px-4 py-8'
+  const panelClass = compact
+    ? 'sheet-in max-h-[85dvh] w-full max-w-xl rounded-t-3xl text-[14px]'
+    : `w-full ${maxWidthClass} rounded-2xl text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] bg-black/20 px-4 py-8 ${anchored ? '' : 'flex items-center justify-center'}`}
+      className={`fixed inset-0 z-[70] ${backdropClass}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -68,11 +84,11 @@ export function OverlayDialog({
     >
       <div
         id={id}
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`w-full ${maxWidthClass} rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[12px] shadow-xl`}
-        style={anchorStyle}
+        className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl ${panelClass}`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <DialogHeader
@@ -81,10 +97,29 @@ export function OverlayDialog({
           actions={headerAction}
           closeLabel={`Close ${title}`}
         />
-        <div className="px-6 py-4">{children}</div>
+        <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
+          {children}
+          {compact ? <div className="safe-bottom" /> : null}
+        </div>
       </div>
     </div>,
     document.body
+  )
+}
+
+export function StarIcon({ filled, className = '' }: { filled: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z" />
+    </svg>
   )
 }
 
@@ -97,42 +132,53 @@ export function StarRow({
 }) {
   const stars = [1, 2, 3, 4, 5] as const
   return (
-    <div className="inline-flex items-center gap-1">
+    <div className="inline-flex items-center gap-0">
       {stars.map((s) => (
         <button
           key={s}
-          className={`px-1 py-0.5 border rounded ${value >= s ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'}`}
+          type="button"
+          className={`rounded p-0.5 ${value >= s ? 'text-[var(--primary,#A56A4A)]' : 'text-[var(--border-strong,#C8BFAF)] hover:text-[var(--text-muted,#6B645B)]'}`}
           onClick={() => onChange(s)}
           aria-label={`Rate ${s} stars`}
         >
-          ★
+          <StarIcon filled={value >= s} className="h-4 w-4" />
         </button>
       ))}
     </div>
   )
 }
 
-export function ColorSwatch({ value, onPick }: { value: ColorTag; onPick: (t: ColorTag) => void }) {
-  const map: Record<ColorTag, string> = {
-    None: '#E5E7EB',
-    Red: '#F87171',
-    Green: '#34D399',
-    Blue: '#60A5FA',
-    Yellow: '#FBBF24',
-    Purple: '#C084FC',
-  }
+export function ColorSwatch({
+  value,
+  onPick,
+  large = false,
+}: {
+  value: ColorTag
+  onPick: (t: ColorTag) => void
+  /** Touch-sized variant that opens upwards. */
+  large?: boolean
+}) {
+  const map = COLOR_MAP
   const [open, setOpen] = useState(false)
   return (
     <div className="relative inline-block">
       <button
         aria-label={`Color ${value}`}
         title={`Color ${value}`}
-        className="w-5 h-5 rounded-full border border-[var(--border,#E1D3B9)]"
-        style={{ backgroundColor: map[value] }}
+        aria-expanded={open}
+        type="button"
+        className={`inline-flex items-center justify-center rounded-full ${large ? 'h-11 w-11 border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
         onClick={() => setOpen((v) => !v)}
-      />
+      >
+        <span
+          className="block h-5 w-5 rounded-full border border-[var(--border,#E1D3B9)]"
+          style={{ backgroundColor: map[value] }}
+        />
+      </button>
       {open && (
-        <div className="absolute right-0 z-10 mt-1 min-w-[140px] rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3 shadow">
+        <div
+          className={`absolute right-0 z-10 rounded-xl border ${large ? 'bottom-full mb-2 min-w-[168px]' : 'mt-1 min-w-[140px]'} border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3 shadow`}
+        >
           <div className="grid grid-cols-3 gap-2">
             {(Object.keys(map) as ColorTag[]).map((k) => (
               <button
@@ -140,7 +186,7 @@ export function ColorSwatch({ value, onPick }: { value: ColorTag; onPick: (t: Co
                 type="button"
                 aria-label={k}
                 title={k}
-                className="w-6 h-6 rounded-full border border-[var(--border,#E1D3B9)]"
+                className={`rounded-full border border-[var(--border,#E1D3B9)] ${large ? 'h-11 w-11' : 'h-6 w-6'} ${k === value ? 'ring-2 ring-[var(--text,#1F1E1B)] ring-offset-2 ring-offset-[var(--surface,#FFFFFF)]' : ''}`}
                 style={{ backgroundColor: map[k] }}
                 onClick={() => {
                   onPick(k)
@@ -156,7 +202,7 @@ export function ColorSwatch({ value, onPick }: { value: ColorTag; onPick: (t: Co
 }
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'muted' | 'accent'
-export type BadgeConfig = { label: string; tone: BadgeTone; icon?: string; ariaLabel: string }
+export type BadgeConfig = { label: string; tone: BadgeTone; icon?: React.ReactNode; ariaLabel: string }
 
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
   success: 'bg-[var(--success,#34B37A)] text-white',
@@ -174,7 +220,7 @@ export function Badge({
 }: {
   label: string
   tone?: BadgeTone
-  icon?: string
+  icon?: React.ReactNode
   ariaLabel?: string
 }) {
   return (

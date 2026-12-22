@@ -28,7 +28,8 @@ import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
 import ProjectSettingsButton from '../components/ProjectSettingsButton'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import { useMobileLayout } from '../shared/hooks/useMobileLayout'
+import { FolderIcon, PlusIcon } from '../features/workspace/components/icons'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useGeneralSettings } from '../shared/settings/general'
 import type { GeneralSettings } from '../shared/settings/general'
 
@@ -76,14 +77,14 @@ const AppBar: React.FC<{
           <div className="ml-auto flex items-center gap-2">
             <button
               onClick={onToggleArchive}
-              className="inline-flex h-8 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
             >
-              {archiveMode ? 'Exit archive' : 'Enter archive'}
+              {archiveMode ? 'All projects' : 'Archive'}
             </button>
             <button
               type="button"
               onClick={onToggleFilters}
-              className={`inline-flex h-8 items-center rounded-full border px-3 text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${filterButtonActive
+              className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-3 text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${filterButtonActive
                 ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
                 : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] hover:border-[var(--text-muted,#6B645B)]'
                 }`}
@@ -91,20 +92,20 @@ const AppBar: React.FC<{
               aria-controls={FILTER_PANEL_ID}
               title={filtersOpen ? 'Hide project filters' : 'Show project filters'}
             >
-              {filtersOpen ? 'Hide Filters' : (filterCount ? `Filters (${filterCount})` : 'Show Filters')}
+              {filterCount ? `Filters (${filterCount})` : 'Filters'}
             </button>
             <Link
               to="/hub"
-              className="inline-flex h-8 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]"
             >
               Image Hub
             </Link>
             <button
               onClick={onCreate}
-              className="inline-flex h-8 items-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] hover:border-[var(--text-muted,#6B645B)]"
               data-testid="new-project-button"
             >
-              <span className="mr-1">＋</span> New project
+              <span className="mr-1">+</span> New project
               <kbd className="ml-2 hidden lg:inline text-[10px] text-[var(--text-muted,#6B645B)]">
                 ⌘/Ctrl+N
               </kbd>
@@ -244,7 +245,7 @@ const FilterBar: React.FC<{
                   }
                 }}
                 placeholder="Search projects…"
-                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none placeholder:text-[var(--text-muted,#6B645B)]"
+                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none placeholder:text-[var(--text-muted,#6B645B)]"
                 data-testid="project-filter-search"
               />
             </label>
@@ -256,7 +257,7 @@ const FilterBar: React.FC<{
               <select
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
               >
                 <option value="">All clients</option>
                 {clients.map((c) => (
@@ -274,7 +275,7 @@ const FilterBar: React.FC<{
               <select
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
               >
                 <option value="">All years</option>
                 {years.map((optionYear) => (
@@ -292,7 +293,7 @@ const FilterBar: React.FC<{
               <select
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
-                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none"
+                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
               >
                 <option value="">All months</option>
                 {MONTHS.map((label, idx) => {
@@ -338,7 +339,7 @@ const FilterBar: React.FC<{
                 </svg>
                 <span>{tags.length ? `${tags.length} selected` : 'Choose tags'}</span>
               </span>
-              <span className="text-[var(--text-muted,#6B645B)]">{tagPickerOpen ? '▲' : '▼'}</span>
+              <span className="text-[var(--text-muted,#6B645B)]">{tagPickerOpen ? '−' : '+'}</span>
             </button>
             {tagPickerOpen && (
               <div
@@ -465,24 +466,27 @@ const MobileTopBar: React.FC<{
   filterCount: number
   onToggleFilters: () => void
   filterPanelId: string
-}> = ({ filtersOpen, filterCount, onToggleFilters, filterPanelId }) => {
+  title: string
+}> = ({ title, filtersOpen, filterCount, onToggleFilters, filterPanelId }) => {
   const { mode, toggle } = useTheme()
   const filterButtonActive = filtersOpen || filterCount > 0
   return (
-    <div className="fixed inset-x-0 top-0 z-50 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 backdrop-blur">
-      <div className="px-4 py-3 flex items-center justify-between gap-3">
+    <div className="safe-top sticky top-0 z-40 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <div className="flex h-14 items-center gap-2 px-3">
         <StoneTrailLogo
           className="text-base"
           showLabel={false}
           mode={mode}
           onToggleTheme={toggle}
         />
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--text,#1F1E1B)]">
+          {title}
+        </h1>
         <div className="flex items-center gap-2">
-          <UserMenu variant="compact" />
           <button
             type="button"
             onClick={onToggleFilters}
-            className={`inline-flex h-11 min-w-[120px] items-center justify-center rounded-full border px-4 text-[13px] font-medium transition ${filterButtonActive
+            className={`inline-flex h-11 items-center justify-center rounded-full border px-4 text-[13px] font-medium transition ${filterButtonActive
               ? 'border-[var(--text,#1F1E1B)] text-[var(--text,#1F1E1B)]'
               : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] hover:border-[var(--text-muted,#6B645B)]'
               }`}
@@ -491,6 +495,7 @@ const MobileTopBar: React.FC<{
           >
             {filterCount ? `Filters (${filterCount})` : 'Filters'}
           </button>
+          <UserMenu variant="compact" />
         </div>
       </div>
     </div>
@@ -503,36 +508,47 @@ const MobileActionBar: React.FC<{
   onCreate: () => void
   onOpenSettings: () => void
 }> = ({ archiveMode, onToggleArchive, onCreate, onOpenSettings }) => (
-  <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/95 px-4 py-3 backdrop-blur">
-    <div className="flex items-center gap-3">
+  <nav
+    aria-label="Projects"
+    className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
+  >
+    <div className="mx-auto flex max-w-xl items-center gap-1 p-1">
       <button
         type="button"
         onClick={onToggleArchive}
-        className={`flex h-14 flex-1 flex-col items-center justify-center rounded-2xl border border-transparent text-[12px] font-semibold ${archiveMode ? 'text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)]'
+        className={`flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${archiveMode ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]' : 'text-[var(--text,#1F1E1B)]'
           }`}
         aria-pressed={archiveMode}
       >
         <ArchiveIcon className="h-5 w-5" />
-        <span>Archive</span>
+        <span>{archiveMode ? 'Projects' : 'Archive'}</span>
       </button>
+      <Link
+        to="/hub"
+        className="flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-[var(--text,#1F1E1B)]"
+      >
+        <FolderIcon className="h-5 w-5" aria-hidden="true" />
+        <span>Image Hub</span>
+      </Link>
       <button
         type="button"
         onClick={onCreate}
-        className="flex h-14 flex-1 flex-col items-center justify-center rounded-2xl border border-transparent text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
+        aria-label="New project"
+        className="flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-[var(--text,#1F1E1B)]"
       >
-        <span className="mr-2 text-xl leading-none">＋</span>
-        New project
+        <PlusIcon className="h-5 w-5" aria-hidden="true" />
+        <span>New</span>
       </button>
       <button
         type="button"
         onClick={onOpenSettings}
-        className="flex h-14 flex-1 flex-col items-center justify-center rounded-2xl border border-transparent text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
+        className="flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-[var(--text,#1F1E1B)]"
       >
         <SettingsIcon className="h-5 w-5" />
         <span>Settings</span>
       </button>
     </div>
-  </div>
+  </nav>
 )
 
 const MobileProjectFeed: React.FC<{
@@ -546,7 +562,7 @@ const MobileProjectFeed: React.FC<{
 }> = ({ projects, onOpen, onArchive, onUnarchive, archiveMode, onEdit, onSelectPrimary }) => {
   if (!projects.length) return null
   return (
-    <div className="space-y-6">
+    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
       {projects.map((project) => (
         <ProjectCard
           key={project.id}
@@ -592,7 +608,7 @@ export default function ProjectIndex() {
     },
     [setGeneralSettings]
   )
-  const isMobileLayout = useMobileLayout()
+  const isMobileLayout = useCompactLayout().compact
 
   useEffect(() => {
     const t = setTimeout(() => setReady(true), 400)
@@ -1003,13 +1019,14 @@ export default function ProjectIndex() {
   const mobileContent = (
     <>
       <MobileTopBar
+        title={archiveMode ? 'Archive' : 'Projects'}
         filtersOpen={filtersOpen}
         filterCount={filterCount}
         onToggleFilters={toggleFilters}
         filterPanelId={FILTER_PANEL_ID}
       />
       <AnimatePresence>{!ready && <Splash />}</AnimatePresence>
-      <main className="px-4 pt-24 pb-32">
+      <main className="px-4 pt-4 pb-24">
         {filtersOpen ? (
           <div className="mb-6">
             <FilterBar
@@ -1029,15 +1046,6 @@ export default function ProjectIndex() {
             />
           </div>
         ) : null}
-        <header className="mb-5">
-          <p className="text-[11px] uppercase tracking-[0.25em] text-[var(--text-muted,#6B645B)]">
-            Arciva
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--text,#1F1E1B)]">
-            {headerTitle}
-          </h1>
-          <p className="mt-1 text-[13px] text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
-        </header>
         {stateBlocks}
         {showLoadingSkeleton ? (
           <ProjectGridSkeleton />
@@ -1065,7 +1073,7 @@ export default function ProjectIndex() {
   const layout = isMobileLayout ? mobileContent : desktopContent
 
   return (
-    <div className="min-h-screen bg-[var(--surface-subtle,#FBF7EF)]">
+    <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)]">
       {layout}
       <ProjectSettingsDialog
         open={editOpen}

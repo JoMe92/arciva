@@ -1,3 +1,4 @@
+import { MoreIcon } from './OverflowMenu'
 import React from 'react'
 import type { Project } from '../features/projects/types'
 import {
@@ -336,11 +337,11 @@ const ProjectCard: React.FC<{
             <button
               type="button"
               onClick={() => onEdit(p)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-xl text-[var(--text-muted,#6B645B)] shadow-sm transition hover:border-[var(--text-muted,#6B645B)]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-xl text-[var(--text-muted,#6B645B)] shadow-sm transition hover:border-[var(--text-muted,#6B645B)]"
               aria-label={`Edit ${p.title}`}
               data-testid={`project-card-edit-${p.id}`}
             >
-              ⋯
+              <MoreIcon className="h-4 w-4 rotate-90" aria-hidden="true" />
             </button>
           ) : (
             <div className="flex items-center gap-1" role="group" aria-label="Project actions">

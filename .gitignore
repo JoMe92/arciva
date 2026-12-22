@@ -55,3 +55,6 @@ Thumbs.db
 # Misc Backups & local scratch
 *.bak
 img/*
+
+# UX audit screenshots
+ux-audit-output/

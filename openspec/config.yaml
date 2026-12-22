@@ -1,0 +1,7 @@
+schema: spec-driven
+context: |
+  Arciva is a self-hosted photo application. The reference host is a Raspberry Pi 5
+  (aarch64, 4 cores) and it must also run on amd64.
+  Phone and desktop are equally important targets.
+  CPU-heavy image work belongs in Rust; Python orchestrates.
+  The repository is public: never commit user photos or screenshots that show them.

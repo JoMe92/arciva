@@ -93,7 +93,6 @@ export function InspectorPanel({
   metadataLoading,
   metadataError,
   previewAsset,
-  previewAssetId,
   detailZoom,
   detailMinZoom,
   detailMaxZoom,
@@ -108,6 +107,7 @@ export function InspectorPanel({
   onActiveTabChange,
   viewMode = 'grid',
   onLiveQuickFixChange,
+  hidePreview = false,
 }: {
   collapsed: boolean
   onCollapse: () => void
@@ -141,8 +141,9 @@ export function InspectorPanel({
   activeTab?: InspectorTab
   onActiveTabChange?: (tab: InspectorTab) => void
   viewMode?: 'grid' | 'detail'
-  previewAssetId?: string | null
   onLiveQuickFixChange?: (state: QuickFixState | null) => void
+  /** For layouts that already show the photo next to the panel. */
+  hidePreview?: boolean
 }) {
   const [internalActiveTab, setInternalActiveTab] = useState<InspectorTab>('details')
   const activeTab = activeTabProp ?? internalActiveTab
@@ -181,34 +182,14 @@ export function InspectorPanel({
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
-    ? 'flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-1'
+    ? 'flex h-full min-h-0 flex-col'
     : 'flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--r-lg,20px)] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] p-4 shadow-[0_30px_80px_rgba(31,30,27,0.16)]'
   const panelContentClass = isMobilePanel
-    ? 'flex flex-1 min-h-0 flex-col gap-3 pb-4'
+    ? 'flex flex-1 min-h-0 flex-col gap-3'
     : 'flex flex-1 min-h-0 flex-col gap-3 pr-4'
 
-  const workerAsset = useMemo(() => {
-    if (!previewAssetId || !previewAsset) return null
-    return {
-      id: previewAssetId,
-      preview_url: previewAsset.src,
-      thumb_url: previewAsset.thumbSrc,
-    }
-  }, [previewAssetId, previewAsset])
+  const quickFixPreviewBusy = quickFixControls?.previewBusy ?? false
 
-  const { previewUrl: workerPreviewUrl, isProcessing: workerBusy } = { previewUrl: null, isProcessing: false } // REMOVED LOCAL RENDERER
-
-  // const { previewUrl: workerPreviewUrl, isProcessing: workerBusy } = useQuickFixRenderer(
-  //   workerAsset,
-  //   liveQuickFixState ?? quickFixControls?.quickFixState ?? null
-  // )
-
-  const quickFixPreviewBusy = (quickFixControls?.previewBusy || workerBusy) ?? false
-
-  // We no longer render locally in inspector
-  const finalPreview = useMemo(() => {
-    return previewAsset
-  }, [previewAsset])
   const mergedInspectorFields = useMemo(() => {
     const map = new Map<string, string>()
     generalFields.forEach((field) => {
@@ -319,7 +300,7 @@ export function InspectorPanel({
       id={RIGHT_PANEL_ID}
       role="complementary"
       aria-label="Image Details panel"
-      className={`relative h-full min-h-0 ${isMobilePanel ? 'px-3 py-4' : 'px-2 py-4'} `}
+      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel px-3 pt-3' : 'px-2 py-4'} `}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
       <div
@@ -378,29 +359,26 @@ export function InspectorPanel({
                 </button>
               </div>
             </header>
-          ) : (
-            <div className="flex items-center gap-2 px-1 text-sm font-semibold text-[var(--text,#1F1E1B)]">
-              <InspectorIcon className="h-4 w-4" aria-hidden="true" />
-              Image Details
-            </div>
-          )}
+          ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className={panelContentClass}>
-            <InspectorPreviewCard
-              preview={finalPreview}
-              hasSelection={hasSelection}
-              zoomLevel={detailZoom}
-              minZoom={detailMinZoom}
-              maxZoom={detailMaxZoom}
-              viewport={detailViewport}
-              onZoomIn={onDetailZoomIn}
-              onZoomOut={onDetailZoomOut}
-              onZoomReset={onDetailZoomReset}
-              onPanPreview={onPreviewPan}
-              open={previewOpen}
-              onToggle={() => setPreviewOpen((open) => !open)}
-              optimisticQuickFix={null} // Keep navigator static (no preview effects)
-              committedQuickFix={null}
-            />
+            {hidePreview ? null : (
+              <InspectorPreviewCard
+                preview={previewAsset}
+                hasSelection={hasSelection}
+                zoomLevel={detailZoom}
+                minZoom={detailMinZoom}
+                maxZoom={detailMaxZoom}
+                viewport={detailViewport}
+                onZoomIn={onDetailZoomIn}
+                onZoomOut={onDetailZoomOut}
+                onZoomReset={onDetailZoomReset}
+                onPanPreview={onPreviewPan}
+                open={previewOpen}
+                onToggle={() => setPreviewOpen((open) => !open)}
+                optimisticQuickFix={null} // Keep navigator static (no preview effects)
+                committedQuickFix={null}
+              />
+            )}
             {activeTab === 'details' ? (
               <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden pr-1">
                 <InspectorSection

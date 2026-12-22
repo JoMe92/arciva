@@ -149,4 +149,12 @@ describe('stored crop', () => {
     expect(cropFromDraft(createCropDraft('a', crop, 1))).toEqual(crop)
     expect(cropFromDraft(chooseRatio(square, 'original'))).toEqual(NO_CROP)
   })
+
+  it('follows a diagonal drag on a turned photo', () => {
+    const start = { x: 0.1, y: 0.1, width: 0.35, height: 0.4 }
+    const turned = { ...draft(), angle: 30, frame: start }
+    const frame = resizeFrame(turned, start, 'nw', -0.07, 0.18)
+    expect(frame.x).toBeCloseTo(0.03)
+    expect(frame.y).toBeCloseTo(0.28)
+  })
 })

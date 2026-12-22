@@ -135,14 +135,20 @@ export function resizeFrame(
     return approach(start, target, angle, photoRatio)
   }
 
-  const wide = signX
-    ? { ...start, width, x: signX < 0 ? start.x + start.width - width : start.x }
-    : start
-  const next = approach(start, wide, angle, photoRatio)
-  const tall = signY
-    ? { ...next, height, y: signY < 0 ? start.y + start.height - height : start.y }
-    : next
-  return approach(next, tall, angle, photoRatio)
+  // An edge that is not dragged keeps its size, even one below the minimum.
+  const wide = signX && {
+    width,
+    x: signX < 0 ? start.x + start.width - width : start.x,
+  }
+  const tall = signY && {
+    height,
+    y: signY < 0 ? start.y + start.height - height : start.y,
+  }
+  // Both edges at once first, as one of them can make room for the other. Beyond
+  // the photo each edge goes as far as it can.
+  let frame = approach(start, { ...start, ...wide, ...tall }, angle, photoRatio)
+  frame = approach(frame, { ...frame, ...wide }, angle, photoRatio)
+  return approach(frame, { ...frame, ...tall }, angle, photoRatio)
 }
 
 /** The largest frame of this shape, as close as possible to the given centre. */

@@ -1,0 +1,4 @@
+- [x] 1. Project tiles and matching loading state
+- [x] 2. Library controls in one row
+- [x] 3. Login on low screens
+- [x] 4. Tests and walkthrough

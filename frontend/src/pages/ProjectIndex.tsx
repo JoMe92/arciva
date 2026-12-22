@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
-import ProjectCard from '../components/ProjectCard'
+import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import { Project } from '../features/projects/types'
 import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
@@ -368,34 +368,7 @@ const FilterBar: React.FC<{
   )
 }
 
-const MobileProjectFeed: React.FC<{
-  projects: Project[]
-  onOpen: (id: string) => void
-  onArchive: (id: string) => void
-  onUnarchive: (id: string) => void
-  archiveMode: boolean
-  onEdit: (p: Project) => void
-  onSelectPrimary?: (projectId: string, assetId: string) => Promise<void>
-}> = ({ projects, onOpen, onArchive, onUnarchive, archiveMode, onEdit, onSelectPrimary }) => {
-  if (!projects.length) return null
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-      {projects.map((project) => (
-        <ProjectCard
-          key={project.id}
-          p={project}
-          onOpen={onOpen}
-          onArchive={onArchive}
-          onUnarchive={onUnarchive}
-          archiveMode={archiveMode}
-          onEdit={onEdit}
-          onSelectPrimary={onSelectPrimary}
-          variant="feed"
-        />
-      ))}
-    </div>
-  )
-}
+const TILE_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4'
 
 type ArchiveChange = { projectId: string; archived: boolean }
 type Notice = { message: string; undo?: ArchiveChange }
@@ -869,17 +842,21 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         )}
         {stateBlocks}
         {showLoadingSkeleton ? (
-          <ProjectGridSkeleton />
+          isMobileLayout ? (
+            <div className={TILE_GRID}>
+              {Array.from({ length: 6 }, (_, index) => (
+                <ProjectTileSkeleton key={index} />
+              ))}
+            </div>
+          ) : (
+            <ProjectGridSkeleton />
+          )
         ) : isMobileLayout ? (
-          <MobileProjectFeed
-            projects={filtered}
-            onOpen={onOpen}
-            onArchive={onArchive}
-            onUnarchive={onUnarchive}
-            archiveMode={archiveMode}
-            onEdit={openEditor}
-            onSelectPrimary={handleSelectPrimary}
-          />
+          <div className={TILE_GRID}>
+            {filtered.map((project) => (
+              <ProjectTile key={project.id} project={project} onOpen={onOpen} onEdit={openEditor} />
+            ))}
+          </div>
         ) : (
           <ProjectGrid
             items={filtered}

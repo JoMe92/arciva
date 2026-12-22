@@ -2010,6 +2010,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (currentAssetDetail?.width && currentAssetDetail?.height) {
       return { width: currentAssetDetail.width, height: currentAssetDetail.height }
     }
+    // The list knows the real shape before the details of the photo are loaded.
+    if (currentPhoto?.aspectRatio) return { width: currentPhoto.aspectRatio, height: 1 }
     if (currentPhoto) {
       const ratioSpec = RATIO_DIMENSIONS[currentPhoto.placeholderRatio]
       if (ratioSpec) {
@@ -2017,7 +2019,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
     }
     return null
-  }, [currentAssetDetail?.width, currentAssetDetail?.height, currentPhoto?.placeholderRatio])
+  }, [
+    currentAssetDetail?.width,
+    currentAssetDetail?.height,
+    currentPhoto?.aspectRatio,
+    currentPhoto?.placeholderRatio,
+  ])
   const currentDetailAspectRatio = useMemo(() => {
     const width = currentAssetDimensions?.width
     const height = currentAssetDimensions?.height

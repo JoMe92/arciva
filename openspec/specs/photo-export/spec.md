@@ -20,6 +20,10 @@ An exported photo SHALL contain the edits saved for it in the exported project.
 - **WHEN** a long edge of 1600 px is chosen
 - **THEN** the long edge of the finished, cropped photo is 1600 px
 
+#### Scenario: Social media image
+- **WHEN** a user creates a social media image from an edited photo
+- **THEN** the image shows the edited photo
+
 ### Requirement: Valid export files
 An exported file SHALL match its file type. A photo that cannot be rendered SHALL fail the job and name the photo.
 

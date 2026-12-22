@@ -2792,6 +2792,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         isOpen={socialExportOpen}
         onClose={() => setSocialExportOpen(false)}
         photo={visible[current] ?? null}
+        adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
       />
     </div >
   )

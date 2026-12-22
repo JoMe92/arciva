@@ -2,12 +2,10 @@ import React, { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
+import { refreshWhenProcessed } from '../features/hub/importStatus'
 import { ImportIcon } from '../features/workspace/components/icons'
 import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-
-/** Thumbnails of new photos appear a little later, so the list is read again. */
-const REFRESH_DELAYS_MS = [0, 3000, 10000]
 
 type Upload = { done: number; total: number; failed: string[] }
 
@@ -33,6 +31,7 @@ export default function Library() {
         })
         await putUpload(init.assetId, file, init.uploadToken)
         await completeUpload(init.assetId, init.uploadToken, {})
+        refreshWhenProcessed(init.assetId, queryClient)
       } catch (err) {
         console.error(`Failed to upload ${file.name}:`, err)
         progress = { ...progress, failed: [...progress.failed, file.name] }
@@ -41,13 +40,6 @@ export default function Library() {
       setUpload(progress)
     }
 
-    for (const delay of REFRESH_DELAYS_MS) {
-      setTimeout(() => {
-        void queryClient.invalidateQueries({
-          predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
-        })
-      }, delay)
-    }
     if (!progress.failed.length) {
       // By then another import may be running, which keeps its own progress.
       setTimeout(() => setUpload((current) => (current === progress ? null : current)), 1500)

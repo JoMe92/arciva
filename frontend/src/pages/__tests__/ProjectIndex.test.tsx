@@ -146,10 +146,12 @@ describe('ProjectIndex', () => {
   })
 
   it('moves the archive of an earlier version to the server once', async () => {
-    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['p1', 'deleted']))
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['p1', 'of another account']))
     renderPage()
     await waitFor(() => expect(screen.queryByText('Alps')).not.toBeInTheDocument())
-    await waitFor(() => expect(localStorage.getItem(ARCHIVE_KEY)).toBeNull())
+    await waitFor(() =>
+      expect(localStorage.getItem(ARCHIVE_KEY)).toBe(JSON.stringify(['of another account']))
+    )
     expect(updateProject).toHaveBeenCalledTimes(1)
     expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
   })

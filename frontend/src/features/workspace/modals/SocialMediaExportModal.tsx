@@ -2,40 +2,58 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DialogHeader from '../../../components/DialogHeader';
 import { Photo } from '../types';
+import { quickFixStateToPayload, type QuickFixState } from '../quickFixState';
+import { renderPhoto } from '../worker/client';
 import { SOCIAL_TEMPLATES, calculateCanvasDimensions, renderToCanvas } from '../socialCanvas';
 
 type Props = {
     isOpen: boolean;
     onClose: () => void;
     photo: Photo | null;
+    /** The saved adjustments of the photo. */
+    adjustments: QuickFixState | null;
 };
 
-export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
+async function loadPhoto(
+    url: string,
+    adjustments: QuickFixState | null,
+    signal: AbortSignal
+): Promise<ImageBitmap> {
+    const payload = adjustments && quickFixStateToPayload(adjustments);
+    if (payload) return createImageBitmap(await renderPhoto(url, payload, signal));
+    const response = await fetch(url, { credentials: 'include', signal });
+    if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`);
+    return createImageBitmap(await response.blob());
+}
+
+export const SocialMediaExportModal = ({ isOpen, onClose, photo, adjustments }: Props) => {
     const [templateId, setTemplateId] = useState(SOCIAL_TEMPLATES[0].id);
     const [bgColor, setBgColor] = useState('#ffffff');
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [imageBitmap, setImageBitmap] = useState<ImageBitmap | null>(null);
+    const [failed, setFailed] = useState(false);
 
-    // Reset state when photo changes or modal opens
+    // The preview has up to 2048 px, more than the templates need.
+    const sourceUrl = isOpen ? photo?.previewSrc || photo?.thumbSrc || '' : '';
+
     useEffect(() => {
-        if (isOpen && photo) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setTemplateId(SOCIAL_TEMPLATES[0].id); // Default to IG Portrait
-            // Load image
-            const img = new Image();
-            img.crossOrigin = 'anonymous';
-            // The preview has up to 2048 px, more than the templates need.
-            const sourceUrl = photo.previewSrc || photo.thumbSrc || '';
-            if (sourceUrl) {
-                img.src = sourceUrl;
-                img.onload = () => {
-                    createImageBitmap(img).then(setImageBitmap).catch(console.error);
-                };
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setImageBitmap(null);
+        setFailed(false);
+        if (!sourceUrl) return;
+        const controller = new AbortController();
+        loadPhoto(sourceUrl, adjustments, controller.signal).then(
+            (bitmap) => {
+                if (!controller.signal.aborted) setImageBitmap(bitmap);
+            },
+            (error) => {
+                if (controller.signal.aborted) return;
+                console.error('Failed to load the photo for the social media export', error);
+                setFailed(true);
             }
-        } else {
-            setImageBitmap(null);
-        }
-    }, [isOpen, photo]);
+        );
+        return () => controller.abort();
+    }, [sourceUrl, adjustments]);
 
     // Draw to canvas
     useEffect(() => {
@@ -154,10 +172,17 @@ export const SocialMediaExportModal = ({ isOpen, onClose, photo }: Props) => {
                         {/* Spacer */}
                         <div className="flex-1" />
 
+                        {failed ? (
+                            <p role="alert" className="text-sm">
+                                Could not load the photo. Close this window and try again.
+                            </p>
+                        ) : null}
+
                         {/* Export Button */}
                         <button
                             onClick={handleExport}
-                            className="w-full h-12 flex-shrink-0 rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] font-semibold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                            disabled={!imageBitmap}
+                            className="disabled:opacity-50 w-full h-12 flex-shrink-0 rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] font-semibold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
                         >
                             <span>Download Image</span>
                         </button>

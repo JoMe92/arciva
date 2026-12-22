@@ -231,6 +231,8 @@ const ProjectCard: React.FC<{
             {hasImage ? (
               <img
                 src={currentUrl ?? undefined}
+                srcSet={current?.srcSet}
+                sizes="auto, (min-width: 768px) 50vw, 100vw"
                 alt={`${p.title} – ${p.client}`}
                 className={`absolute inset-0 h-full w-full object-center transition-opacity duration-150 ${
                   shouldCoverCurrent ? 'object-cover' : 'object-contain'

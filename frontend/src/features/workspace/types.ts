@@ -18,7 +18,7 @@ export type Photo = {
   tag: ColorTag
   status: AssetStatus
   thumbSrc?: string | null
-  gridSrc?: string | null
+  gridSrcSet?: string | null
   previewSrc?: string | null
   placeholderRatio: PlaceholderRatio
   /** Width / height of the original, if known. */

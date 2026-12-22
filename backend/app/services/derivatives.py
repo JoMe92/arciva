@@ -15,6 +15,7 @@ from .. import models
 from ..storage import PosixStorage
 
 THUMB_VARIANT = "thumb_256"
+MEDIUM_VARIANT = "thumb_512"
 GRID_VARIANT = "thumb_1024"
 RAW_PREVIEW_VARIANT = "preview_raw"
 LARGE_PREVIEW_VARIANT = "preview_2048"
@@ -22,9 +23,12 @@ LARGE_PREVIEW_VARIANT = "preview_2048"
 # Long edge per generated variant.
 DERIVATIVE_SIZES = {
     THUMB_VARIANT: 256,
+    MEDIUM_VARIANT: 512,
     GRID_VARIANT: 1024,
     LARGE_PREVIEW_VARIANT: 2048,
 }
+# Added after the first releases, so older photos may lack them.
+BACKFILLED_VARIANTS = (MEDIUM_VARIANT, LARGE_PREVIEW_VARIANT)
 # Best choice for the detail view first.
 PREVIEW_VARIANTS = (LARGE_PREVIEW_VARIANT, RAW_PREVIEW_VARIANT, GRID_VARIANT)
 
@@ -42,15 +46,23 @@ def thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
     return None
 
 
+def _derivative_url(
+    asset: models.Asset, storage: PosixStorage, variant: str
+) -> str | None:
+    if asset.sha256 and storage.find_derivative(asset.sha256, variant, "jpg"):
+        url = f"/v1/assets/{asset.id}/derivatives/{variant}"
+        return _versioned(url, asset.sha256, variant)
+    return None
+
+
+def medium_url(asset: models.Asset, storage: PosixStorage) -> str | None:
+    """Grid image for tiles on phones, which have two or three pixels per point."""
+    return _derivative_url(asset, storage, MEDIUM_VARIANT)
+
+
 def grid_url(asset: models.Asset, storage: PosixStorage) -> str | None:
     """Sharp grid image for large tiles and high-density screens."""
-    if asset.sha256 and storage.find_derivative(asset.sha256, GRID_VARIANT, "jpg"):
-        return _versioned(
-            f"/v1/assets/{asset.id}/derivatives/{GRID_VARIANT}",
-            asset.sha256,
-            GRID_VARIANT,
-        )
-    return None
+    return _derivative_url(asset, storage, GRID_VARIANT)
 
 
 def find_preview(sha256: str, storage: PosixStorage) -> tuple[str, Path] | None:
@@ -108,31 +120,42 @@ async def store_derivative(
     )
 
 
-async def create_missing_preview(
+async def create_missing_derivatives(
     db: AsyncSession, asset: models.Asset, storage: PosixStorage
 ) -> bool:
-    """Create the large preview for a photo imported before it existed."""
-    if not asset.sha256 or storage.find_derivative(
-        asset.sha256, LARGE_PREVIEW_VARIANT, "jpg"
-    ):
+    """Create the sizes that did not exist when a photo was imported."""
+    if not asset.sha256:
         return False
-    source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    missing = [
+        variant
+        for variant in BACKFILLED_VARIANTS
+        if not storage.find_derivative(asset.sha256, variant, "jpg")
+    ]
+    if not missing:
+        return False
+    source = None
+    if LARGE_PREVIEW_VARIANT not in missing:
+        # Much faster to read than the original.
+        source = storage.find_derivative(asset.sha256, LARGE_PREVIEW_VARIANT, "jpg")
+    if source is None:
+        source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
     if source is None:
         source = storage.path_from_key(asset.storage_uri)
     if source is None or not source.exists():
         return False
-    _, _, _, [(data, width, height)] = await asyncio.to_thread(
+    _, _, _, images = await asyncio.to_thread(
         arciva_imaging.process_photo,
         str(source),
-        [DERIVATIVE_SIZES[LARGE_PREVIEW_VARIANT]],
+        [DERIVATIVE_SIZES[variant] for variant in missing],
     )
-    await store_derivative(
-        db,
-        asset,
-        storage,
-        sha256=asset.sha256,
-        variant=LARGE_PREVIEW_VARIANT,
-        data=data,
-        size=(width, height),
-    )
+    for variant, (data, width, height) in zip(missing, images):
+        await store_derivative(
+            db,
+            asset,
+            storage,
+            sha256=asset.sha256,
+            variant=variant,
+            data=data,
+            size=(width, height),
+        )
     return True

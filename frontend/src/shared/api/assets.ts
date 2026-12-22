@@ -11,6 +11,7 @@ export type AssetListItem = {
   status: AssetStatus
   thumb_url?: string | null
   /** About 1024 px, for large tiles and high-density screens. */
+  medium_url?: string | null
   grid_url?: string | null
   preview_url?: string | null
   original_filename?: string | null
@@ -115,10 +116,6 @@ export type AssetInteractionUpdateResponse = {
 
 export function assetThumbUrl(item: AssetListItem): string | null {
   return withBase(item.thumb_url ?? null)
-}
-
-export function assetGridUrl(item: AssetListItem): string | null {
-  return withBase(item.grid_url ?? null)
 }
 
 export function assetPreviewUrl(item: AssetListItem): string | null {

@@ -1,6 +1,7 @@
 import type { Project } from './types'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import { withBase } from '../../shared/api/base'
+import { gridSrcSet } from '../../shared/api/gridImages'
 export { placeholderRatioForAspect } from '../../shared/placeholder'
 export type { PlaceholderRatio } from '../../shared/placeholder'
 
@@ -100,6 +101,7 @@ export function projectFromApi(proj: ProjectApiResponse): Project {
       return {
         assetId: img.asset_id,
         url,
+        srcSet: gridSrcSet(img),
         order: idx,
         width: img.width ?? null,
         height: img.height ?? null,

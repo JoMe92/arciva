@@ -11,7 +11,7 @@ from uuid import UUID
 
 import arciva_imaging
 from arq.connections import RedisSettings
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from backend.app import models
 from backend.app.deps import get_settings
@@ -24,9 +24,9 @@ from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
-    LARGE_PREVIEW_VARIANT,
+    BACKFILLED_VARIANTS,
     RAW_PREVIEW_VARIANT,
-    create_missing_preview,
+    create_missing_derivatives,
     store_derivative,
 )
 from backend.app.utils.assets import detect_asset_format
@@ -426,20 +426,23 @@ async def ingest_asset(ctx, asset_id: str):
 
 
 async def create_missing_previews(ctx, after: str | None = None):
-    """Create large previews for older photos, one small batch per job."""
+    """Create newer sizes for older photos, one small batch per job."""
     storage = PosixStorage.from_env()
     async with SessionLocal() as db:
-        has_preview = (
-            select(models.Derivative.asset_id)
+        existing = (
+            select(func.count())
             .where(
                 models.Derivative.asset_id == models.Asset.id,
-                models.Derivative.variant == LARGE_PREVIEW_VARIANT,
+                models.Derivative.variant.in_(BACKFILLED_VARIANTS),
             )
-            .exists()
+            .scalar_subquery()
         )
         query = (
             select(models.Asset.id)
-            .where(models.Asset.status == models.AssetStatus.READY, ~has_preview)
+            .where(
+                models.Asset.status == models.AssetStatus.READY,
+                existing < len(BACKFILLED_VARIANTS),
+            )
             .order_by(models.Asset.id)
             .limit(PREVIEW_BACKFILL_BATCH)
         )
@@ -453,7 +456,7 @@ async def create_missing_previews(ctx, after: str | None = None):
             if asset is None:
                 continue
             try:
-                created += await create_missing_preview(db, asset, storage)
+                created += await create_missing_derivatives(db, asset, storage)
                 await db.commit()
             except (OSError, ValueError) as exc:
                 await db.rollback()

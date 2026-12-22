@@ -1,0 +1,5 @@
+- [x] 1. New size on import and in the API
+- [x] 2. Create it for older photos from the existing preview
+- [x] 3. Use it in the project grid and the library
+- [x] 4. Sharp covers on the start page
+- [x] 5. Tests, and measure on a phone screen before and after

@@ -138,6 +138,8 @@ class ProjectCreate(BaseModel):
 class ProjectPreviewImage(BaseModel):
     asset_id: UUID
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
+    grid_url: Optional[str] = None
     order: int = 0
     width: Optional[int] = None
     height: Optional[int] = None
@@ -208,6 +210,7 @@ class AssetListItem(BaseModel):
     status: AssetStatus
     taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
     grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
@@ -434,6 +437,7 @@ class HubAsset(BaseModel):
     created_at: datetime
     taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
     grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     is_paired: bool = False

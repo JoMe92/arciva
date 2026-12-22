@@ -1,4 +1,5 @@
 import React from 'react'
+import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import { CheckIcon } from '../../workspace/components/icons'
 import type { HubTile, HubViewMode } from '../types'
@@ -21,14 +22,13 @@ const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({
   className,
 }) => {
   const thumb = withBase(tile.primary.thumb_url)
-  const grid = withBase(tile.primary.grid_url)
   // New photos have no thumbnail until the server has processed them.
   if (!thumb) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
   return (
     <img
       src={thumb}
       // The browser picks the smallest size that looks sharp on this screen.
-      srcSet={grid ? `${thumb} 256w, ${grid} 1024w` : undefined}
+      srcSet={gridSrcSet(tile.primary)}
       sizes={`${width}px`}
       alt=""
       loading="lazy"

@@ -69,6 +69,18 @@ describe('crop frame', () => {
     }
   })
 
+  it('resizes a fixed ratio by dragging in any direction', () => {
+    const square = chooseRatio(draft(), '1:1')
+    const start = { x: 0.3, y: 0.275, width: 0.3, height: 0.45 }
+    const width = (dx: number, dy: number) => resizeFrame(square, start, 'se', dx, dy).width
+    expect(width(-0.1, 0)).toBeLessThan(0.29)
+    expect(width(0, -0.1)).toBeLessThan(0.29)
+    expect(width(0.1, 0)).toBeGreaterThan(0.31)
+    expect(width(0, 0.1)).toBeGreaterThan(0.31)
+    // Along the diagonal, the corner stays under the pointer.
+    expect(width(-0.1, -0.15)).toBeCloseTo(0.2)
+  })
+
   it('never contains empty corners of a turned photo', () => {
     for (const photoRatio of [1.5, 0.67]) {
       for (const angle of [-45, -7, 3, 30]) {

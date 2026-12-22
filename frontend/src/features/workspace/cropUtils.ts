@@ -120,11 +120,11 @@ export function resizeFrame(
   const height = Math.max(MIN_FRAME_EDGE, start.height + signY * dy)
 
   if (ratio) {
-    const wanted = Math.max(
-      signX ? width / start.width : 0,
-      signY ? height / start.height : 0,
-      MIN_FRAME_EDGE / Math.min(start.width, start.height)
-    )
+    // A corner follows the drag along the diagonal, an edge along its own axis.
+    const w = signX ? start.width * photoRatio : 0
+    const h = signY ? start.height : 0
+    const grown = (w * signX * dx * photoRatio + h * signY * dy) / (w * w + h * h)
+    const wanted = Math.max(1 + grown, MIN_FRAME_EDGE / Math.min(start.width, start.height))
     const next = { width: start.width * wanted, height: start.height * wanted }
     // 0 keeps the left or top edge, 1 the right or bottom one, 0.5 the centre.
     const target = {

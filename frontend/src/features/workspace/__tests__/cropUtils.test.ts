@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import type { CropRect } from '../types'
+import {
+  chooseRatio,
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  moveFrame,
+  resizeFrame,
+  turnFrame,
+  visibleFrame,
+  type CropDraft,
+} from '../cropUtils'
+
+const NO_CROP = { rotation: 0, aspectRatio: null, rect: null }
+const draft = (changes: Partial<CropDraft> = {}, photoRatio = 1.5): CropDraft => ({
+  ...createCropDraft('photo', NO_CROP, photoRatio),
+  ...changes,
+})
+const shape = (frame: CropRect, photoRatio: number) => (frame.width / frame.height) * photoRatio
+
+/** Distance of the farthest corner from the turned photo, 0 if all are inside. */
+function outside(frame: CropRect, angle: number, photoRatio: number) {
+  const radians = (angle * Math.PI) / 180
+  let result = 0
+  for (const x of [frame.x, frame.x + frame.width]) {
+    for (const y of [frame.y, frame.y + frame.height]) {
+      const px = (x - 0.5) * photoRatio
+      const py = y - 0.5
+      const localX = px * Math.cos(radians) + py * Math.sin(radians)
+      const localY = py * Math.cos(radians) - px * Math.sin(radians)
+      result = Math.max(result, Math.abs(localX) - photoRatio / 2, Math.abs(localY) - 0.5)
+    }
+  }
+  return result
+}
+
+describe('crop frame', () => {
+  it('keeps the opposite corner while resizing', () => {
+    const start = { x: 0.2, y: 0.2, width: 0.4, height: 0.4 }
+    const frame = resizeFrame(draft(), start, 'nw', 0.1, 0.05)
+    expect(frame.x + frame.width).toBeCloseTo(0.6)
+    expect(frame.y + frame.height).toBeCloseTo(0.6)
+    expect(frame.x).toBeCloseTo(0.3)
+    expect(frame.y).toBeCloseTo(0.25)
+  })
+
+  it('keeps its size at the edge of the photo', () => {
+    const start = { x: 0.2, y: 0.2, width: 0.4, height: 0.4 }
+    const frame = moveFrame(draft(), start, 2, 0.1)
+    expect(frame.x).toBeCloseTo(0.6, 4)
+    expect(frame.y).toBeCloseTo(0.3)
+    expect(frame.width).toBe(0.4)
+  })
+
+  it('keeps the aspect ratio with every handle', () => {
+    const square = chooseRatio(draft(), '1:1')
+    const start = { x: 0.3, y: 0.275, width: 0.3, height: 0.45 }
+    for (const handle of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const) {
+      for (const [dx, dy] of [
+        [0.1, 0.05],
+        [-3, -3],
+        [3, 3],
+      ]) {
+        const frame = resizeFrame(square, start, handle, dx, dy)
+        expect(shape(frame, 1.5)).toBeCloseTo(1)
+        expect(outside(frame, 0, 1.5)).toBeLessThan(1e-5)
+      }
+    }
+  })
+
+  it('never contains empty corners of a turned photo', () => {
+    for (const photoRatio of [1.5, 0.67]) {
+      for (const angle of [-45, -7, 3, 30]) {
+        const turned = draft({ angle }, photoRatio)
+        const start = visibleFrame(turned)
+        const frames = [
+          start,
+          moveFrame(turned, start, 0.3, -0.2),
+          resizeFrame(turned, start, 'se', 1, 1),
+          resizeFrame(turned, resizeFrame(turned, start, 'nw', 0.3, 0.3), 'n', 0, -1),
+        ]
+        for (const frame of frames) {
+          expect(outside(frame, angle, photoRatio)).toBeLessThan(1e-5)
+          expect(frame.width).toBeGreaterThan(0.05)
+        }
+      }
+    }
+  })
+
+  it('grows again when the angle goes back', () => {
+    const turned = draft({ angle: 20 })
+    expect(visibleFrame(turned).width).toBeLessThan(0.8)
+    expect(visibleFrame({ ...turned, angle: 0 }).width).toBe(1)
+  })
+
+  it('follows the orientation of the photo and can be turned', () => {
+    const portrait = chooseRatio(draft({}, 2 / 3), '4:3')
+    expect(shape(visibleFrame(portrait), 2 / 3)).toBeCloseTo(3 / 4)
+    expect(shape(visibleFrame(turnFrame(portrait)), 2 / 3)).toBeCloseTo(4 / 3)
+  })
+})
+
+describe('stored crop', () => {
+  it('stores nothing if nothing is cut off', () => {
+    expect(cropFromDraft(chooseRatio(draft(), 'original'))).toEqual(NO_CROP)
+  })
+
+  it('is the same after opening it again', () => {
+    const crop = cropFromDraft({ ...chooseRatio(draft(), '4:3'), angle: 5 })
+    const reopened = createCropDraft('photo', crop, 1.5)
+    expect(crop.rotation).toBe(-5)
+    expect(reopened.angle).toBe(5)
+    expect(reopened.ratioId).toBe('4:3')
+    expect(cropFromDraft(reopened)).toEqual(crop)
+  })
+
+  it('opens crops from earlier versions, which have no frame', () => {
+    const { frame } = createCropDraft('photo', { ...NO_CROP, aspectRatio: 1 }, 1.5)
+    expect(frame.width).toBeCloseTo(2 / 3)
+    expect(frame.x).toBeCloseTo(1 / 6)
+  })
+
+  it('keeps the shape on photos of another shape', () => {
+    const crop = cropFromDraft({ ...chooseRatio(draft(), '1:1'), angle: 5 })
+    const other = cropForPhoto(crop, 1.5, 2 / 3)
+    expect(shape(other.rect!, 2 / 3)).toBeCloseTo(1, 3)
+    expect(outside(other.rect!, 5, 2 / 3)).toBeLessThan(1e-4)
+    expect(cropForPhoto(crop, 1.5, 1.5)).toBe(crop)
+  })
+})

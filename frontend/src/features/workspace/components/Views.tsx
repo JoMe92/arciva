@@ -4,18 +4,19 @@ import {
   GridSelectOptions,
   InspectorViewportRect,
   InspectorPreviewPanCommand,
-  CropSettings,
-  CropRect,
-  CropAspectRatioId,
 } from '../types'
-import { QuickFixState, quickFixStateToPayload } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  QuickFixState,
+  quickFixStateToPayload,
+} from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
 import { computeCols, COLOR_MAP } from '../utils'
-import { resolveAspectRatioValue } from '../cropUtils'
+import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { StarIcon, StarRow, ColorSwatch, Badge, BadgeConfig } from './Common'
-import { CropOverlay } from './CropOverlay'
+import { CropFrame } from './CropFrame'
 
 export function GridView({
   items,
@@ -205,9 +206,8 @@ export function DetailView({
   previewPanRequest,
   showFilmstrip = true,
   enableSwipeNavigation = false,
-  cropSettings,
-  onCropRectChange,
-  cropModeActive = false,
+  cropDraft,
+  onCropDraftChange,
   quickFixState,
   compact = false,
 }: {
@@ -229,13 +229,14 @@ export function DetailView({
   previewPanRequest?: InspectorPreviewPanCommand | null
   showFilmstrip?: boolean
   enableSwipeNavigation?: boolean
-  cropSettings?: CropSettings | null
-  onCropRectChange?: (rect: CropRect) => void
-  cropModeActive?: boolean
+  /** Shows the whole photo with this frame on it. */
+  cropDraft?: CropDraft | null
+  onCropDraftChange?: (draft: CropDraft) => void
   quickFixState?: QuickFixState | null
   compact?: boolean
 }) {
   const cur = items[index]
+  const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
   const canNext = index < items.length - 1
   const THUMB = compact ? 56 : 88
@@ -298,9 +299,8 @@ export function DetailView({
   )
 
   const zoomValue = useMemo(() => {
-    return clampZoomValue(zoom)
-  }, [zoom, clampZoomValue])
-  const cropAngle = cropSettings?.angle ?? 0
+    return cropModeActive ? 1 : clampZoomValue(zoom)
+  }, [zoom, clampZoomValue, cropModeActive])
   const SWIPE_DISTANCE = 40
   const SWIPE_MAX_DURATION = 800
 
@@ -396,7 +396,9 @@ export function DetailView({
   // The decoded image knows its real ratio; the placeholder ratio is only a guess.
   const [loadedRatio, setLoadedRatio] = useState<{ id: string; ratio: number } | null>(null)
 
+  const cropPhotoRatio = cropDraft?.photoRatio
   const detailAspectRatio = useMemo(() => {
+    if (cropPhotoRatio) return cropPhotoRatio
     if (loadedRatio && loadedRatio.id === cur?.id) return loadedRatio.ratio
     const width = assetDimensions?.width
     const height = assetDimensions?.height
@@ -405,19 +407,14 @@ export function DetailView({
       if (ratio > 0) return ratio
     }
     return fallbackRatio || 1
-  }, [assetDimensions?.width, assetDimensions?.height, cur?.id, fallbackRatio, loadedRatio])
-  const cropAspectRatioPreference: CropAspectRatioId = cropSettings?.aspectRatioId ?? 'original'
-  const cropOrientation = cropSettings?.orientation ?? 'horizontal'
-  const overlayAspectRatio = useMemo(() => {
-    const ratio = resolveAspectRatioValue(cropAspectRatioPreference, detailAspectRatio)
-    if (!ratio) return null
-    if (cropOrientation === 'vertical') {
-      if (ratio === 0) return null
-      return 1 / ratio
-    }
-    return ratio
-  }, [cropAspectRatioPreference, cropOrientation, detailAspectRatio])
-
+  }, [
+    assetDimensions?.width,
+    assetDimensions?.height,
+    cropPhotoRatio,
+    cur?.id,
+    fallbackRatio,
+    loadedRatio,
+  ])
   const baseSize = useMemo(() => {
     if (!containerSize.width || !containerSize.height) return { width: 0, height: 0 }
     const ratio = detailAspectRatio || 1
@@ -431,10 +428,6 @@ export function DetailView({
     const width = height * ratio
     return { width, height }
   }, [containerSize.width, containerSize.height, detailAspectRatio])
-  const canShowCropOverlay =
-    cropModeActive &&
-    Boolean(cropSettings && onCropRectChange && baseSize.width && baseSize.height)
-
   const scaledWidth = baseSize.width * zoomValue
   const scaledHeight = baseSize.height * zoomValue
   const maxOffsetX = Math.max(0, (scaledWidth - containerSize.width) / 2)
@@ -618,13 +611,14 @@ export function DetailView({
   // Use the renderer hook
   // Convert state to payload format expected by the worker
   const quickFixPayload = useMemo(() => {
-    return quickFixState ? quickFixStateToPayload(quickFixState) : null
-  }, [quickFixState])
+    if (!quickFixState) return null
+    // While cropping, the frame shows on the whole photo.
+    const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
+    return quickFixStateToPayload({ ...quickFixState, crop })
+  }, [cropModeActive, quickFixState])
 
-  const { rendered } = useQuickFixRenderer(
-    workerAsset,
-    cur ? quickFixPayload : null
-  )
+  const { rendered: newest } = useQuickFixRenderer(workerAsset, cur ? quickFixPayload : null)
+  const rendered = cropModeActive && newest?.cropped ? null : newest
 
   const detailImage = useMemo(() => {
     if (!cur) return null
@@ -683,22 +677,6 @@ export function DetailView({
       ratio: rendered.image.width / rendered.image.height,
     })
   }, [rendered])
-  const rotationScale = useMemo(() => {
-    if (!cropAngle || !baseSize.width || !baseSize.height) return 1
-    const radians = Math.abs((cropAngle * Math.PI) / 180)
-    const cos = Math.abs(Math.cos(radians))
-    const sin = Math.abs(Math.sin(radians))
-    if (!Number.isFinite(cos) || !Number.isFinite(sin)) return 1
-    const boundingWidth = baseSize.width * cos + baseSize.height * sin
-    const boundingHeight = baseSize.width * sin + baseSize.height * cos
-    if (!boundingWidth || !boundingHeight) return 1
-    const scaleX = baseSize.width / boundingWidth
-    const scaleY = baseSize.height / boundingHeight
-    const scale = Math.min(scaleX, scaleY)
-    if (!Number.isFinite(scale) || scale <= 0 || scale > 1) return 1
-    return scale
-  }, [baseSize.height, baseSize.width, cropAngle])
-
   useEffect(() => {
     if (!onViewportChange) return
     if (!cur) {
@@ -777,11 +755,12 @@ export function DetailView({
         {cur ? (
           <>
             <div
-              className={`absolute inset-0 bg-[var(--placeholder-bg-beige,#F3EBDD)] ${compact ? '' : 'p-4'}`}
+              className={`absolute inset-0 bg-[var(--placeholder-bg-beige,#F3EBDD)] ${cropModeActive ? 'p-6' : compact ? '' : 'p-4'}`}
             >
               <div
                 ref={viewerRef}
-                className="relative h-full w-full overflow-hidden"
+                // The handles may reach over the edge of the photo.
+                className={`relative h-full w-full ${cropModeActive ? '' : 'overflow-hidden'}`}
               >
                 <div
                   className="absolute inset-0"
@@ -827,32 +806,23 @@ export function DetailView({
                       transition: isDragging ? 'none' : 'transform 120ms ease-out',
                     }}
                   >
-                    <div className="relative h-full w-full overflow-hidden">
-                      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div className="relative h-full w-full">
+                      <div className="pointer-events-none absolute inset-0 overflow-hidden">
                         <div
-                          className="relative h-full w-full"
-                          style={{
-                            transform: cropAngle
-                              ? `rotate(${cropAngle}deg) scale(${rotationScale})`
-                              : `scale(${rotationScale})`,
-                            transformOrigin: 'center',
-                            transition: 'transform 120ms ease-out',
-                          }}
+                          className="h-full w-full"
+                          style={
+                            cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
+                          }
                         >
                           {detailImage}
                         </div>
                       </div>
-                      {canShowCropOverlay && cropSettings && onCropRectChange ? (
-                        <CropOverlay
+                      {cropDraft && onCropDraftChange && baseSize.width && baseSize.height ? (
+                        <CropFrame
                           width={baseSize.width}
                           height={baseSize.height}
-                          scale={zoomValue}
-                          rect={cropSettings.rect}
-                          aspectRatio={overlayAspectRatio}
-                          onChange={onCropRectChange}
-                          active
-                          rotationAngle={cropAngle}
-                          rotationScale={rotationScale}
+                          draft={cropDraft}
+                          onChange={(frame) => onCropDraftChange({ ...cropDraft, frame })}
                         />
                       ) : null}
                     </div>

@@ -296,6 +296,9 @@ body {
   color: var(--text-muted, #6b645b);
 }
 
+/* Phones in landscape: the same height as in useCompactLayout. */
+@custom-variant short (@media (max-height: 499px));
+
 @media (max-width: 600px) {
   .install-hint {
     left: 1rem;

@@ -21,7 +21,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 from ..services.metadata_states import ensure_state_for_link
-from ..services.dedup import adopt_duplicate_asset
+from ..services.dedup import adopt_duplicate_asset, find_content_key
 from ..utils.assets import detect_asset_format
 from ..utils.projects import ensure_project_access
 
@@ -192,15 +192,7 @@ async def upload_file(
     session["duplicate_asset_id"] = None
     session["temp_removed"] = False
 
-    duplicate = (
-        await db.execute(
-            select(models.Asset).where(
-                models.Asset.sha256 == sha,
-                models.Asset.id != asset_id,
-                models.Asset.user_id == current_user.id,
-            )
-        )
-    ).scalar_one_or_none()
+    key, duplicate = await find_content_key(db, asset, sha)
 
     if duplicate:
         session["duplicate_asset_id"] = str(duplicate.id)
@@ -213,20 +205,14 @@ async def upload_file(
         )
         return {"ok": True, "bytes": total, "sha256": sha, "duplicate": True}
 
-    asset.sha256 = sha
+    asset.sha256 = key
     try:
         await db.commit()
     except IntegrityError:
+        # The same photo arrived twice at the same time.
         await db.rollback()
-        duplicate = (
-            await db.execute(
-                select(models.Asset).where(
-                    models.Asset.sha256 == sha,
-                    models.Asset.id != asset_id,
-                    models.Asset.user_id == current_user.id,
-                )
-            )
-        ).scalar_one_or_none()
+        await db.refresh(asset)
+        key, duplicate = await find_content_key(db, asset, sha)
         if duplicate:
             session["duplicate_asset_id"] = str(duplicate.id)
             storage.remove_temp(asset_id)
@@ -242,7 +228,8 @@ async def upload_file(
                 "sha256": sha,
                 "duplicate": True,
             }
-        raise
+        asset.sha256 = key
+        await db.commit()
 
     logger.info(
         "upload_file: asset=%s wrote_bytes=%s sha=%s temp_path=%s",

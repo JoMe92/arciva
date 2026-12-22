@@ -258,7 +258,7 @@ export default function ImageHubBrowser({
           aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
           aria-expanded={filtersOpen}
           onClick={() => setFiltersOpen((open) => !open)}
-          className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold lg:order-last lg:ml-0 lg:h-10 ${
+          className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold sm:order-last sm:ml-0 lg:h-10 ${
             filtersOpen || filterCount
               ? 'border-[var(--text,#1F1E1B)]'
               : 'border-[var(--border,#E1D3B9)]'
@@ -274,7 +274,7 @@ export default function ImageHubBrowser({
         <input
           type="search"
           aria-label="Search photos"
-          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm lg:h-10 lg:w-auto lg:min-w-[240px] lg:flex-1"
+          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[240px] sm:flex-1 lg:h-10"
           placeholder="Search file or project name"
           value={search}
           onChange={(event) => setSearch(event.target.value)}

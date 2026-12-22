@@ -1,9 +1,9 @@
 {
   "name": "arciva-frontend",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "dependencies": {
-    "@JoMe92/quickfix-renderer": "^0.4.2",
+    "@JoMe92/quickfix-renderer": "^0.4.3",
     "@tanstack/react-query": "^5.108.9",
     "framer-motion": "^12.43.0",
     "react": "^19.3.1",

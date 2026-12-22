@@ -26,6 +26,7 @@ export type ImageHubAsset = {
   created_at?: string | null
   taken_at?: string | null
   thumb_url?: string | null
+  medium_url?: string | null
   grid_url?: string | null
   preview_url?: string | null
   is_paired?: boolean

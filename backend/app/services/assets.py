@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
-from .derivatives import grid_url, preview_url, thumb_url
+from .derivatives import grid_url, medium_url, preview_url, thumb_url
 
 logger = logging.getLogger("arciva.assets")
 
@@ -123,6 +123,7 @@ def serialize_asset_item(
         status=schemas.AssetStatus(asset.status.value),
         taken_at=asset.taken_at,
         thumb_url=t_url,
+        medium_url=medium_url(asset, storage),
         grid_url=grid_url(asset, storage),
         preview_url=p_url,
         original_filename=asset.original_filename,

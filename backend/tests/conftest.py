@@ -70,6 +70,7 @@ def test_settings(temp_fs_root):
         worker_concurrency = 1
         logs_dir = str(temp_fs_root / "logs")
         export_retention_hours = 24
+        trash_retention_days = 30
 
     # Ensure env var points to test DB before importing app modules
     os.environ["APP_DB_PATH"] = _S.app_db_path
@@ -83,9 +84,10 @@ async def test_engine(test_settings):
         test_settings.database_url, echo=False, pool_pre_ping=True
     )
     # create schema (ensure models are imported so metadata is populated)
-    from backend.app.db import Base
+    from backend.app.db import Base, configure_sqlite
     import backend.app.models  # noqa: F401
 
+    configure_sqlite(engine)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     try:

@@ -489,6 +489,26 @@ class ImageHubAssetsPage(BaseModel):
     buckets: Optional[List[ImageHubDateBucket]] = None
 
 
+class PhotoIds(BaseModel):
+    asset_ids: List[UUID] = Field(..., min_length=1)
+
+
+class TrashDelete(BaseModel):
+    asset_ids: List[UUID] = Field(default_factory=list)
+    all: bool = False
+
+
+class PhotosChanged(BaseModel):
+    changed: int
+
+
+class TrashPage(BaseModel):
+    assets: List[HubAsset]
+    total: int
+    next_cursor: Optional[str] = None
+    retention_days: int
+
+
 class ImageHubAssetStatus(BaseModel):
     already_linked: bool
     other_projects: List[str]

@@ -1,0 +1,211 @@
+"""Remove photos from projects, move them to the trash, and delete them for good."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Iterable, Sequence
+from uuid import UUID
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from ..storage import PosixStorage
+from .annotations import sidecar_path
+from .pairing import sync_project_pairs
+
+logger = logging.getLogger("arciva.trash")
+
+INCLUDE_DELETED = {"include_deleted": True}
+# SQLite limits the number of values in one statement.
+BATCH = 500
+
+
+def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
+    unique = list(dict.fromkeys(ids))
+    return (unique[i : i + BATCH] for i in range(0, len(unique), BATCH))
+
+
+async def _sync_pairs(db: AsyncSession, project_ids: Iterable[UUID]) -> None:
+    for project_id in set(project_ids):
+        await sync_project_pairs(db, project_id)
+
+
+async def set_removed(
+    db: AsyncSession,
+    *,
+    project_id: UUID,
+    asset_ids: Iterable[UUID],
+    user_id: UUID,
+    removed: bool,
+) -> int:
+    """Remove photos from a project, or bring removed ones back."""
+    changed = 0
+    for batch in _batches(asset_ids):
+        # Links of photos in the trash come back with the photo, not here.
+        in_library = select(models.Asset.id).where(
+            models.Asset.id.in_(batch),
+            models.Asset.user_id == user_id,
+            models.Asset.trashed_at.is_(None),
+        )
+        result = await db.execute(
+            update(models.ProjectAsset)
+            .where(
+                models.ProjectAsset.project_id == project_id,
+                models.ProjectAsset.user_id == user_id,
+                models.ProjectAsset.asset_id.in_(in_library),
+                models.ProjectAsset.removed_at.is_(None) == removed,
+            )
+            .values(removed_at=datetime.now(timezone.utc) if removed else None)
+            .execution_options(synchronize_session=False)
+        )
+        changed += result.rowcount
+    await db.commit()
+    await _sync_pairs(db, [project_id])
+    return changed
+
+
+async def move_to_trash(
+    db: AsyncSession, asset_ids: Iterable[UUID], user_id: UUID
+) -> int:
+    """Hide photos everywhere. Their links are marked with the same time."""
+    now = datetime.now(timezone.utc)
+    moved = 0
+    projects: set[UUID] = set()
+    for batch in _batches(asset_ids):
+        ids = (
+            await db.scalars(
+                select(models.Asset.id).where(
+                    models.Asset.id.in_(batch), models.Asset.user_id == user_id
+                )
+            )
+        ).all()
+        links = models.ProjectAsset.asset_id.in_(ids)
+        projects.update(
+            await db.scalars(select(models.ProjectAsset.project_id).where(links))
+        )
+        await db.execute(
+            update(models.ProjectAsset)
+            .where(links, models.ProjectAsset.removed_at.is_(None))
+            .values(removed_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id.in_(ids))
+            .values(trashed_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        moved += len(ids)
+    await db.commit()
+    await _sync_pairs(db, projects)
+    logger.info("move_to_trash: photos=%s", moved)
+    return moved
+
+
+async def restore_from_trash(
+    db: AsyncSession, asset_ids: Iterable[UUID], user_id: UUID
+) -> int:
+    """Bring photos back to the projects they were in when they were deleted."""
+    restored = 0
+    projects: set[UUID] = set()
+    for batch in _batches(asset_ids):
+        rows = (
+            await db.execute(
+                select(models.Asset.id, models.Asset.trashed_at).where(
+                    models.Asset.id.in_(batch),
+                    models.Asset.user_id == user_id,
+                    models.Asset.trashed_at.is_not(None),
+                ),
+                execution_options=INCLUDE_DELETED,
+            )
+        ).all()
+        for asset_id, trashed_at in rows:
+            links = (
+                models.ProjectAsset.asset_id == asset_id,
+                models.ProjectAsset.removed_at == trashed_at,
+            )
+            projects.update(
+                await db.scalars(
+                    select(models.ProjectAsset.project_id).where(*links),
+                    execution_options=INCLUDE_DELETED,
+                )
+            )
+            await db.execute(
+                update(models.ProjectAsset)
+                .where(*links)
+                .values(removed_at=None)
+                .execution_options(synchronize_session=False)
+            )
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id.in_([row.id for row in rows]))
+            .values(trashed_at=None)
+            .execution_options(synchronize_session=False)
+        )
+        restored += len(rows)
+    await db.commit()
+    await _sync_pairs(db, projects)
+    logger.info("restore_from_trash: photos=%s", restored)
+    return restored
+
+
+async def _delete_for_good(
+    db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
+) -> None:
+    await db.execute(
+        delete(models.Asset)
+        .where(models.Asset.id.in_([asset.id for asset in assets]))
+        .execution_options(synchronize_session=False)
+    )
+    # Files go last: a leftover file is harmless, a photo without its file is not.
+    await db.commit()
+    for asset in assets:
+        storage.remove_temp(asset.id)
+        try:
+            original = storage.path_from_key(asset.storage_uri)
+        except ValueError:
+            original = None
+        if original:
+            sidecar_path(original).unlink(missing_ok=True)
+        storage.remove_original(asset.storage_uri)
+        storage.remove_derivatives(asset.sha256)
+
+
+async def empty_trash(
+    db: AsyncSession,
+    storage: PosixStorage,
+    *,
+    user_id: UUID | None = None,
+    asset_ids: Iterable[UUID] | None = None,
+    before: datetime | None = None,
+) -> int:
+    """Delete photos in the trash for good: all, the given ones, or the old ones."""
+    query = select(models.Asset).where(models.Asset.trashed_at.is_not(None))
+    if user_id:
+        query = query.where(models.Asset.user_id == user_id)
+    if before:
+        query = query.where(models.Asset.trashed_at < before)
+
+    deleted = 0
+    if asset_ids is not None:
+        queries = [query.where(models.Asset.id.in_(ids)) for ids in _batches(asset_ids)]
+    else:
+        queries = None
+    while queries is None or queries:
+        batch = queries.pop() if queries else query.limit(BATCH)
+        assets = (await db.scalars(batch, execution_options=INCLUDE_DELETED)).all()
+        if assets:
+            await _delete_for_good(db, assets, storage)
+            deleted += len(assets)
+        elif queries is None:
+            break
+    logger.info("empty_trash: photos=%s", deleted)
+    return deleted
+
+
+async def delete_expired(db: AsyncSession, storage: PosixStorage, days: int) -> int:
+    """Delete photos that have been in the trash for the given number of days."""
+    before = datetime.now(timezone.utc) - timedelta(days=days)
+    return await empty_trash(db, storage, before=before)

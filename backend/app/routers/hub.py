@@ -257,7 +257,7 @@ async def _load_project_refs(
     return refs, pairs
 
 
-def _hub_asset(
+def hub_asset(
     asset: models.Asset,
     projects: list[schemas.HubAssetProjectRef],
     pair_id: UUID | None,
@@ -350,7 +350,7 @@ async def list_hub_assets(
         by_id = {asset.id: asset for asset in rows.scalars()}
         storage = PosixStorage.from_env()
         assets = [
-            _hub_asset(
+            hub_asset(
                 by_id[asset_id], refs.get(asset_id, []), pairs.get(asset_id), storage
             )
             for asset_id in asset_ids

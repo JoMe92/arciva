@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { refreshWhenProcessed } from '../features/hub/importStatus'
 import { ImportIcon } from '../features/workspace/components/icons'
 import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
+import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 
 type Upload = { done: number; total: number; failed: string[] }
@@ -13,6 +15,7 @@ type Upload = { done: number; total: number; failed: string[] }
 export default function Library() {
   const { compact } = useCompactLayout()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [upload, setUpload] = useState<Upload | null>(null)
   const [dragActive, setDragActive] = useState(false)
@@ -63,7 +66,26 @@ export default function Library() {
         void processFiles(Array.from(event.dataTransfer.files))
       }}
     >
-      <AppHeader title="Library">
+      <AppHeader
+        title="Library"
+        menuItems={[
+          {
+            key: 'trash',
+            label: 'Trash',
+            icon: <TrashIcon className="h-5 w-5" />,
+            onSelect: () => navigate('/trash'),
+          },
+        ]}
+      >
+        {compact ? null : (
+          <Link
+            to="/trash"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-medium hover:border-[var(--text-muted,#6B645B)]"
+          >
+            <TrashIcon className="h-4 w-4" />
+            Trash
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}

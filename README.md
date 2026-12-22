@@ -99,6 +99,7 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 | `MAX_UPLOAD_MB` | `1000` | Max upload size in MB. |
 | `WORKER_CONCURRENCY` | `2` | Number of concurrent worker tasks. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long to keep exports. |
+| `TRASH_RETENTION_DAYS` | `30` | How long photos stay in the trash. |
 | `REDIS_URL` | `redis://redis:6379/0` | Redis connection string. |
 | `ALLOWED_ORIGINS__0` | `http://localhost:8000` | CORS allowed origin. |
 | `POSTGRES_USER` | `arciva` | Postgres username. |

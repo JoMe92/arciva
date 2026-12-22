@@ -13,7 +13,7 @@ type AssetTileProps = {
   /** Undefined if tiles open a photo instead of selecting it. */
   selected?: boolean
   disabled?: boolean
-  onClick: () => void
+  onClick: (event: React.MouseEvent) => void
 }
 
 const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({

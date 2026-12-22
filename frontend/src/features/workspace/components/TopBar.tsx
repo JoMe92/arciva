@@ -9,6 +9,7 @@ import {
   ShortcutIcon,
   StackIcon,
 } from './icons'
+import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
@@ -49,6 +50,7 @@ export function TopBar({
   onCopyEdits,
   onPasteEdits,
   onUndo,
+  onRemove,
 }: {
   projectName: string
   onBack: () => void
@@ -79,6 +81,8 @@ export function TopBar({
   onPasteEdits?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
+  /** Undefined while no photo is open or selected. */
+  onRemove?: (target: 'project' | 'trash') => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -224,6 +228,20 @@ export function TopBar({
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
+    },
+    {
+      key: 'remove',
+      label: 'Remove from project',
+      icon: <FolderMinusIcon className="h-5 w-5" />,
+      onSelect: () => onRemove?.('project'),
+      disabled: !onRemove,
+    },
+    {
+      key: 'trash',
+      label: 'Move to trash',
+      icon: <TrashIcon className="h-5 w-5" />,
+      onSelect: () => onRemove?.('trash'),
+      disabled: !onRemove,
     },
     {
       key: 'stack',
@@ -526,6 +544,14 @@ function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6" />
+    </svg>
+  )
+}
+
 function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -654,6 +680,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Delete', description: 'Remove the selection from the project' },
   { keys: 'Hold B', description: 'Show the photo without edits' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },

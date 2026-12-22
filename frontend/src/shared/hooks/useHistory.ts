@@ -61,6 +61,8 @@ export function useHistory<T>() {
         push,
         undo,
         redo,
+        /** The step that undo would take back. */
+        last: history.past.at(-1),
         canUndo,
         canRedo,
         clear,

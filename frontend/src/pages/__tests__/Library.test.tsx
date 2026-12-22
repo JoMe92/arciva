@@ -6,6 +6,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
 import { getAsset, type AssetDetail } from '../../shared/api/assets'
+import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 
@@ -19,6 +20,7 @@ vi.mock('../../shared/api/uploads', () => ({
   putUpload: vi.fn(),
   completeUpload: vi.fn(),
 }))
+vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../shared/api/assets', () => ({ getAsset: vi.fn() }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
@@ -178,5 +180,41 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
     await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+  })
+
+  it('moves selected photos to the trash and brings them back', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('two'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fetchAssets.mockResolvedValue({ assets: [photo('one')], total: 239, buckets: [] })
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two']))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^two.jpg/ })).toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+  })
+
+  it('selects a range with shift', async () => {
+    fetchAssets.mockResolvedValue({ assets: ['a', 'b', 'c', 'd'].map((id) => photo(id)), total: 4 })
+    renderLibrary()
+    await tile('a')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('a'))
+    fireEvent.click(await tile('c'), { shiftKey: true })
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+  })
+
+  it('shows the photos again if the server refuses', async () => {
+    vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByText(/No connection/)).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    // The next photo is open.
+    expect(screen.getByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
   })
 })

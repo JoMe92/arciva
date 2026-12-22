@@ -1,0 +1,30 @@
+import { requireBase } from './base'
+
+/** The readable part of an API error, which is usually JSON with a `detail` text. */
+function errorDetail(text: string): string {
+  try {
+    const detail = (JSON.parse(text) as { detail?: unknown }).detail
+    return typeof detail === 'string' ? detail : ''
+  } catch {
+    return text
+  }
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(requireBase(path), {
+    credentials: 'include',
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+  })
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(errorDetail(text) || `Request failed with status ${res.status}`)
+  }
+
+  if (res.status === 204 || res.status === 205) {
+    return undefined as T
+  }
+
+  return res.json() as Promise<T>
+}

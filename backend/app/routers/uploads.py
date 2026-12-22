@@ -270,7 +270,8 @@ async def upload_complete(
                 select(models.Asset).where(
                     models.Asset.id == UUID(duplicate_id),
                     models.Asset.user_id == current_user.id,
-                )
+                ),
+                execution_options={"include_deleted": True},
             )
         ).scalar_one_or_none()
         if not existing:

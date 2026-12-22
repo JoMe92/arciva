@@ -75,7 +75,7 @@ import {
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
-import { useHistory } from '../../shared/hooks/useHistory'
+import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 
 const COLOR_SHORTCUT_MAP = {
   '6': 'Red',
@@ -100,6 +100,14 @@ import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
+import NoticeBar from '../../components/NoticeBar'
+import { countLabel } from '../hub/utils'
+import {
+  moveToTrash,
+  removeFromProject,
+  restoreFromTrash,
+  restoreToProject,
+} from '../../shared/api/trash'
 import { CompareButton, useEditShortcuts } from './components/CompareButton'
 import DialogHeader from '../../components/DialogHeader'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
@@ -687,6 +695,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setActiveInspectorTab(tab)
   }, [])
   const history = useHistory<void>()
+  const [notice, setNotice] = useState<{ message: string; step?: HistoryItem<void> } | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
 
   const [liveQuickFix, setLiveQuickFix] = useState<{
     assetId: string | null
@@ -2167,6 +2177,59 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
   )
+  /** Takes the selected photos out of the project, or out of all of them. */
+  const handleRemovePhotos = (target: 'project' | 'trash') => {
+    if (!id) return
+    // A stacked photo stands for its RAW and its JPEG file.
+    const ids = Array.from(
+      new Set(
+        selectedPhotos.flatMap((photo) =>
+          stackPairsEnabled && photo.pairedAssetId ? [photo.id, photo.pairedAssetId] : [photo.id]
+        )
+      )
+    )
+    if (!ids.length) return
+    const fail = async (error: unknown) => {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({ message: `The photos could not be changed. ${reason}`.trim() })
+      await refreshAssets()
+    }
+    const refreshOthers = () => {
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
+      })
+    }
+    const remove = async () => {
+      const gone = new Set(ids)
+      setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
+      setSelectionEmpty(true)
+      try {
+        // Edits that are not saved yet belong to the photos in case they come back.
+        await flushQuickFixSaves()
+        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(id, ids))
+        await refreshAssets()
+        refreshOthers()
+      } catch (error) {
+        await fail(error)
+      }
+    }
+    const restore = async () => {
+      try {
+        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(id, ids))
+        await refreshAssets()
+        refreshOthers()
+      } catch (error) {
+        await fail(error)
+      }
+    }
+    const step = { description: 'Remove photos', undo: restore, redo: remove }
+    history.push(step)
+    setNotice({
+      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash' : 'removed from the project'}.`,
+      step,
+    })
+    void remove()
+  }
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -2361,6 +2424,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEditShortcuts({
     onCopy: copyEdits,
     onPaste: pasteEdits,
+    onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
   })
 
@@ -2537,6 +2601,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onCopyEdits={canCopyEdits ? copyEdits : undefined}
         onPasteEdits={canPasteEdits ? pasteEdits : undefined}
         onUndo={history.canUndo ? history.undo : undefined}
+        onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
         backLabel={
           !isMobileLayout || compactAtRoot
@@ -2611,6 +2676,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </div>
         )
       }
+      {notice ? (
+        <NoticeBar
+          notice={notice}
+          onClose={closeNotice}
+          // Only while nothing else was done, which undo would take back instead.
+          onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
+        />
+      ) : null}
       {
         uploadInfo && (
           <div className={`fixed left-3 z-50 w-80 max-w-[calc(100vw-1.5rem)] ${isMobileLayout ? 'bottom-24' : 'bottom-6'} rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg`}>

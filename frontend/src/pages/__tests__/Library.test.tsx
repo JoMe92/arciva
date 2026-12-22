@@ -131,6 +131,7 @@ describe('Library', () => {
     vi.mocked(getAsset)
       .mockResolvedValueOnce(status('PROCESSING'))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }))
       .mockResolvedValue(status('READY'))
     renderLibrary()
     await tile('one')
@@ -144,7 +145,7 @@ describe('Library', () => {
       expect(fetchAssets).toHaveBeenCalledTimes(1)
       await vi.advanceTimersByTimeAsync(60000)
       expect(fetchAssets).toHaveBeenCalledTimes(2)
-      expect(getAsset).toHaveBeenCalledTimes(3)
+      expect(getAsset).toHaveBeenCalledTimes(4)
     } finally {
       vi.useRealTimers()
     }

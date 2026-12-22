@@ -170,7 +170,7 @@ export async function getAsset(
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw Object.assign(new Error(await res.text()), { status: res.status })
   }
   return (await res.json()) as AssetDetail
 }

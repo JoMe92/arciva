@@ -18,8 +18,8 @@ async function isProcessed(assetId: string): Promise<boolean> {
   try {
     return !UNFINISHED.has((await getAsset(assetId)).status)
   } catch (error) {
-    // Without a connection the state is unknown. Any other answer is final.
-    return !(error instanceof TypeError)
+    // Merged photos are gone. Any other failure says nothing about the photo.
+    return (error as { status?: number }).status === 404
   }
 }
 

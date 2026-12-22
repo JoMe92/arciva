@@ -141,7 +141,9 @@ def _parse_day(value: str) -> datetime:
         raise HTTPException(422, f"invalid date: {value}") from exc
 
 
-def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
+async def _filter_conditions(
+    db: AsyncSession, filters: str | None, user_id: UUID
+) -> list[ColumnElement[bool]]:
     """Translate the JSON filters of the client into conditions."""
     try:
         data = json.loads(filters) if filters else {}
@@ -152,7 +154,14 @@ def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
 
     conditions: list[ColumnElement[bool]] = []
     if search := data.get("search"):
-        conditions.extend(search_condition(str(search), PHOTO_DATE))
+        rows = await db.execute(
+            select(models.Project.id, models.Project.title, models.Project.tags).where(
+                models.Project.user_id == user_id
+            )
+        )
+        conditions.extend(
+            search_condition(str(search), PHOTO_DATE, [tuple(row) for row in rows])
+        )
     if cameras := data.get("cameras"):
         conditions.append(models.Asset.camera.in_(cameras))
     if lenses := data.get("lenses"):
@@ -341,7 +350,6 @@ async def list_hub_assets(
     photos = (
         select(models.Asset.id)
         .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
-        .outerjoin(models.Project, models.Project.id == models.ProjectAsset.project_id)
         .outerjoin(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
@@ -349,7 +357,7 @@ async def list_hub_assets(
         .where(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.user_id == current_user.id,
-            *_filter_conditions(filters),
+            *await _filter_conditions(db, filters, current_user.id),
         )
     )
     if project_id:

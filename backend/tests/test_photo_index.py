@@ -47,7 +47,7 @@ async def photos(client, TestSessionLocal):
     """Three photos of an own project, so that other photos do not matter."""
     word = f"zebra{uuid.uuid4().hex[:8]}"
     project = await client.post(
-        "/v1/projects", json={"title": f"{word} trip", "tags": ["Wedding"]}
+        "/v1/projects", json={"title": f"{word} trip", "tags": ["Wedding", "Été"]}
     )
     async with TestSessionLocal() as db:
         for name, make, model, lens, taken_at in (
@@ -90,6 +90,7 @@ async def photos(client, TestSessionLocal):
         assert response.status_code == 200, response.text
         return {photo["original_filename"][0] for photo in response.json()["assets"]}
 
+    find.word = word
     return find
 
 
@@ -104,6 +105,22 @@ async def test_search(photos):
     assert await photos("wedding 90mm") == {"b"}
     assert await photos("0%b") == {"b"}
     assert await photos("canon fujifilm") == set()
+
+
+@pytest.mark.asyncio
+async def test_search_in_projects(client, photos):
+    assert await photos("été") == await photos("ÉTÉ wedding") == {"a", "b", "c"}
+
+    params = {"mode": "all", "filters": json.dumps({"search": photos.word})}
+    found = await client.get(URL, params=params)
+    ids = {p["original_filename"]: p["asset_id"] for p in found.json()["assets"]}
+    other = (await client.post("/v1/projects", json={"title": "Größe"})).json()["id"]
+    body = {"asset_ids": [ids["a.jpg"]]}
+    await client.post(f"/v1/projects/{other}/assets:link", json=body)
+    assert await photos("trip GRÖSSE") == {"a"}
+
+    await client.post(f"/v1/projects/{other}/assets:remove", json=body)
+    assert await photos("größe") == set()
 
 
 @pytest.mark.asyncio

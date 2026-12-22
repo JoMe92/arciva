@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import calendar
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
+from uuid import UUID
 
-from sqlalchemy import ColumnElement, String, cast, func, or_
+from sqlalchemy import ColumnElement, func, or_, select
 
 from .. import models
 
@@ -71,20 +72,37 @@ def index_photo(asset: models.Asset) -> None:
 
 
 def search_condition(
-    text: str, photo_date: ColumnElement[Any]
+    text: str,
+    photo_date: ColumnElement[Any],
+    projects: Sequence[tuple[UUID, str, list[str] | None]],
 ) -> list[ColumnElement[bool]]:
-    """Every word must match something: a name, a word of the metadata or the date."""
+    """Every word must match something: a name, a word of the metadata or the date.
+
+    The projects are those of the user, with title and tags. Words may match
+    different projects of a photo.
+    """
     columns = (
         models.Asset.original_filename,
         models.Asset.camera,
         models.Asset.lens,
         models.Asset.search_terms,
-        models.Project.title,
-        cast(models.Project.tags, String),
     )
+    names = [
+        (id_, "\n".join([title, *(tags or [])]).casefold())
+        for id_, title, tags in projects
+    ]
     conditions = []
     for word in text.split()[:_MAX_WORDS]:
         matches = [column.icontains(word, autoescape=True) for column in columns]
+        if found := [id_ for id_, name in names if word.casefold() in name]:
+            matches.append(
+                models.Asset.id.in_(
+                    select(models.ProjectAsset.asset_id).where(
+                        models.ProjectAsset.project_id.in_(found),
+                        models.ProjectAsset.removed_at.is_(None),
+                    )
+                )
+            )
         if month := _MONTHS.get(word.lower().rstrip(".,")):
             matches.append(func.extract("month", photo_date) == month)
         if len(word) == 4 and word.isascii() and word.isdigit():

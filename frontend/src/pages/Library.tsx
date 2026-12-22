@@ -1,27 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
+import { refreshWhenProcessed } from '../features/hub/importStatus'
 import { ImportIcon } from '../features/workspace/components/icons'
-import { getAsset } from '../shared/api/assets'
 import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-
-const FIRST_CHECK_MS = 1500
-const SLOWEST_CHECK_MS = 15000
-/** Status requests per check. The worker takes photos in this order. */
-const CHECK_COUNT = 10
-const UNFINISHED = new Set(['UPLOADING', 'QUEUED', 'PROCESSING'])
-
-/** The photo is ready, failed, or was merged with an existing one. */
-async function isProcessed(assetId: string): Promise<boolean> {
-  try {
-    return !UNFINISHED.has((await getAsset(assetId)).status)
-  } catch (error) {
-    // Merged photos are gone. Any other failure says nothing about the photo.
-    return (error as { status?: number }).status === 404
-  }
-}
 
 type Upload = { done: number; total: number; failed: string[] }
 
@@ -32,40 +16,7 @@ export default function Library() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [upload, setUpload] = useState<Upload | null>(null)
   const [dragActive, setDragActive] = useState(false)
-  // Photos the server still works on. They appear in the library afterwards.
-  const waitingRef = useRef<string[]>([])
-  const [waiting, setWaiting] = useState(false)
   const uploading = upload !== null && upload.done < upload.total
-
-  useEffect(() => {
-    if (!waiting) return
-    let timer: number
-    let active = true
-    let delay = FIRST_CHECK_MS
-    const check = async () => {
-      const ids = waitingRef.current.slice(0, CHECK_COUNT)
-      const results = await Promise.all(ids.map(isProcessed))
-      if (!active) return
-      const finished = new Set(ids.filter((_, index) => results[index]))
-      if (finished.size) {
-        waitingRef.current = waitingRef.current.filter((id) => !finished.has(id))
-        void queryClient.invalidateQueries({
-          predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
-        })
-      }
-      if (!waitingRef.current.length) {
-        setWaiting(false)
-        return
-      }
-      delay = finished.size ? FIRST_CHECK_MS : Math.min(SLOWEST_CHECK_MS, delay * 1.5)
-      timer = window.setTimeout(check, delay)
-    }
-    timer = window.setTimeout(check, delay)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [queryClient, waiting])
 
   const processFiles = async (files: File[]) => {
     if (!files.length || uploading) return
@@ -80,8 +31,7 @@ export default function Library() {
         })
         await putUpload(init.assetId, file, init.uploadToken)
         await completeUpload(init.assetId, init.uploadToken, {})
-        waitingRef.current.push(init.assetId)
-        setWaiting(true)
+        refreshWhenProcessed(init.assetId, queryClient)
       } catch (err) {
         console.error(`Failed to upload ${file.name}:`, err)
         progress = { ...progress, failed: [...progress.failed, file.name] }

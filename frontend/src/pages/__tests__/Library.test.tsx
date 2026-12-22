@@ -2,7 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
 import { getAsset, type AssetDetail } from '../../shared/api/assets'
@@ -45,7 +45,14 @@ function renderLibrary() {
         <MemoryRouter initialEntries={['/library']}>
           <Routes>
             <Route path="/library" element={<Library />} />
-            <Route path="/projects/:id" element={<p>Workspace</p>} />
+            <Route
+              path="/projects/:id"
+              element={
+                <p>
+                  Workspace <Link to="/library">Library</Link>
+                </p>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -123,7 +130,7 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
-    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+    expect(await screen.findByText(/Workspace/)).toBeInTheDocument()
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {
@@ -149,5 +156,23 @@ describe('Library', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('shows an import that was processed while another page was open', async () => {
+    vi.mocked(getAsset).mockReset()
+    vi.mocked(getAsset).mockResolvedValue({ status: 'READY' } as AssetDetail)
+    renderLibrary()
+    await tile('one')
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+    await screen.findByText('Import finished')
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
+    await screen.findByText(/Workspace/)
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    fireEvent.click(screen.getByRole('link', { name: 'Library' }))
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
   })
 })

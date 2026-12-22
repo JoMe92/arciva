@@ -20,9 +20,16 @@ from sqlalchemy import (
     JSON,
     UniqueConstraint,
     TypeDecorator,
+    event,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import (
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    with_loader_criteria,
+)
 from sqlalchemy.sql import func
 
 from .db import Base
@@ -195,6 +202,10 @@ class Asset(Base):
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Set while the photo is in the trash.
+    trashed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -265,6 +276,11 @@ class ProjectAsset(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     preview_order: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Set while the photo is removed from the project. If it went to the trash with
+    # the photo, this is the same time as Asset.trashed_at.
+    removed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     pair_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("project_asset_pairs.id", ondelete="SET NULL"),
         nullable=True,
@@ -458,3 +474,24 @@ class BulkImageExport(Base):
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_deleted(state: ORMExecuteState) -> None:
+    """Leave out photos in the trash and links of removed photos in every select.
+
+    Queries that need them set the execution option `include_deleted`.
+    """
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.execution_options.get("include_deleted")
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(
+                Asset, Asset.trashed_at.is_(None), include_aliases=True
+            ),
+            with_loader_criteria(
+                ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
+            ),
+        )

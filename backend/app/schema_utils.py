@@ -23,6 +23,14 @@ _base_schema_lock = asyncio.Lock()
 _SCHEMA_LOCK_ID = 727_482
 
 
+# Columns that tables from earlier versions may lack.
+ADDED_COLUMNS = {
+    "projects": ("tags", "archived_at"),
+    "assets": ("trashed_at",),
+    "project_assets": ("removed_at",),
+}
+
+
 def _lock_schema(conn: Connection) -> None:
     """Let one process at a time update the schema, until the transaction ends.
 
@@ -36,21 +44,47 @@ def _lock_schema(conn: Connection) -> None:
 
 def _add_missing_columns(conn: Connection) -> None:
     """Bring tables from earlier versions up to date."""
-    from .models import Project
+    for table, names in ADDED_COLUMNS.items():
+        present = {column["name"] for column in inspect(conn).get_columns(table)}
+        for name in names:
+            if name in present:
+                continue
+            column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
+            logger.info("ensure_base_schema: added %s.%s", table, name)
 
-    present = {column["name"] for column in inspect(conn).get_columns("projects")}
-    for name in ("tags", "archived_at"):
-        if name not in present:
-            column_type = Project.__table__.c[name].type.compile(conn.dialect)
-            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {name} {column_type}"))
-            logger.info("ensure_base_schema: added projects.%s", name)
+
+def _repair_references(conn: Connection) -> None:
+    """Apply deletions that SQLite did not pass on while it ignored references."""
+    if conn.dialect.name != "sqlite":
+        return
+    for table in Base.metadata.sorted_tables:
+        for key in table.foreign_keys:
+            lost = key.parent.is_not(None) & key.parent.not_in(select(key.column))
+            if key.ondelete == "CASCADE":
+                result = conn.execute(table.delete().where(lost))
+            elif key.ondelete == "SET NULL":
+                result = conn.execute(
+                    table.update().where(lost).values({key.parent: None})
+                )
+            else:
+                continue
+            if result.rowcount:
+                logger.info(
+                    "ensure_base_schema: repaired %s rows of %s",
+                    result.rowcount,
+                    key.parent,
+                )
 
 
 async def _create_base_schema(engine: AsyncEngine) -> None:
+    from . import models  # noqa: F401  registers the tables
+
     async with engine.begin() as conn:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 
 

@@ -1,4 +1,5 @@
-import type { ImageHubAsset, ImageHubAssetFilters } from '../../shared/api/hub'
+import type { InfiniteData } from '@tanstack/react-query'
+import type { ImageHubAsset, ImageHubAssetFilters, ImageHubAssetsPage } from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
 
 export function createDefaultFilters(): HubFilterState {
@@ -13,6 +14,8 @@ export function formatCount(count: number) {
   if (count >= 1000) return `${(count / 1000).toFixed(1)}k`
   return String(count)
 }
+
+export const countLabel = (count: number) => `${count} ${count === 1 ? 'photo' : 'photos'}`
 
 export function buildFilters(
   filters: HubFilterState,
@@ -70,6 +73,22 @@ export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
     }
   })
   return orderedTiles
+}
+
+/** Loaded pages of the library without the given photos. */
+export function withoutAssets(
+  data: InfiniteData<ImageHubAssetsPage>,
+  ids: Set<string>
+): InfiniteData<ImageHubAssetsPage> {
+  const pages = data.pages.map((page) => ({
+    ...page,
+    assets: page.assets.filter((asset) => !ids.has(asset.asset_id)),
+  }))
+  const removed = data.pages.reduce(
+    (count, page, index) => count + page.assets.length - pages[index].assets.length,
+    0
+  )
+  return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
 }
 
 /** Photos of the tile that a project does not contain yet. */

@@ -1,19 +1,30 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   fetchImageHubProjects,
   fetchImageHubAssets,
+  type ImageHubAssetsPage,
   type ImageHubProject,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
-import { buildFilters, createDefaultFilters, groupAssetsByPair, photosNotInProject } from './utils'
+import {
+  buildFilters,
+  countLabel,
+  createDefaultFilters,
+  groupAssetsByPair,
+  photosNotInProject,
+  withoutAssets,
+} from './utils'
 import { useDebouncedValue } from './hooks'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
+import NoticeBar from '../../components/NoticeBar'
+import TrashIcon from '../../shared/icons/TrashIcon'
+import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import PhotoViewer from './components/PhotoViewer'
 import { ChevronRightIcon, FilterIcon } from '../workspace/components/icons'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -199,6 +210,70 @@ export default function ImageHubBrowser({
   const openIndex = openPhotoId ? tiles.findIndex((tile) => tile.id === openPhotoId) : -1
   const showPhoto = (tile: HubTile, replace = false) =>
     navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
+
+  // Photos picked on the library page, to move them to the trash.
+  const queryClient = useQueryClient()
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const lastPickedRef = useRef<string | null>(null)
+  const [notice, setNotice] = useState<{ message: string; undoIds?: string[] } | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
+  const pickedTiles = picked ? tiles.filter((tile) => picked.has(tile.id)) : []
+
+  const pick = (tile: HubTile, range: boolean) => {
+    const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
+    const to = tiles.indexOf(tile)
+    lastPickedRef.current = tile.id
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (from >= 0) {
+        for (const other of tiles.slice(Math.min(from, to), Math.max(from, to) + 1))
+          next.add(other.id)
+      } else if (!next.delete(tile.id)) next.add(tile.id)
+      return next
+    })
+  }
+
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
+    })
+  }
+
+  const trashTiles = async (removed: HubTile[]) => {
+    const ids = removed.flatMap((tile) => tile.assetIds)
+    // They disappear at once. A list that is still loading would bring them back.
+    await queryClient.cancelQueries({ queryKey: ['imagehub-assets'] })
+    queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
+      { queryKey: ['imagehub-assets'] },
+      (data) => data && withoutAssets(data, new Set(ids))
+    )
+    setPicked(null)
+    try {
+      await moveToTrash(ids)
+      setNotice({ message: `${countLabel(ids.length)} moved to the trash.`, undoIds: ids })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({ message: `Could not move the photos to the trash. ${reason}`.trim() })
+    }
+    refreshAll()
+  }
+
+  const undoTrash = async (ids: string[]) => {
+    try {
+      await restoreFromTrash(ids)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({ message: `Could not restore the photos. ${reason}`.trim() })
+    }
+    refreshAll()
+  }
+
+  const trashOpenPhoto = () => {
+    const neighbour = tiles[openIndex + 1] ?? tiles[openIndex - 1]
+    if (neighbour) showPhoto(neighbour, true)
+    else navigate(-1)
+    void trashTiles([tiles[openIndex]])
+  }
 
   const filterCount =
     filters.types.size +
@@ -428,10 +503,38 @@ export default function ImageHubBrowser({
             ) : (
               <h2 className="truncate font-semibold">{sourceLabel}</h2>
             )}
-            <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)]">
-              {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
-              {total} {total === 1 ? 'photo' : 'photos'}
-            </span>
+            <div className="flex flex-shrink-0 items-center gap-1">
+              <span className="text-xs text-[var(--text-muted,#6B645B)]" aria-live="polite">
+                {picked ? `${pickedTiles.length} selected` : null}
+                {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
+                {picked ? null : countLabel(total)}
+              </span>
+              {pickedTiles.length ? (
+                <button
+                  type="button"
+                  onClick={() => void trashTiles(pickedTiles)}
+                  aria-label="Move to trash"
+                  title="Move to trash"
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[var(--danger,#C73A37)] hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
+                >
+                  <TrashIcon className="h-5 w-5" />
+                  {compact ? null : 'Move to trash'}
+                </button>
+              ) : null}
+              {mode === 'page' && tiles.length ? (
+                <button
+                  type="button"
+                  aria-pressed={picked !== null}
+                  onClick={() => {
+                    lastPickedRef.current = null
+                    setPicked(picked ? null : new Set())
+                  }}
+                  className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
+                >
+                  {picked ? 'Done' : 'Select'}
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="min-h-0 flex-1">
@@ -467,13 +570,17 @@ export default function ImageHubBrowser({
                     tile={tile}
                     viewMode={viewMode}
                     compact={compact}
-                    selected={mode === 'select' ? !!selectedIds?.has(tile.id) : undefined}
+                    selected={
+                      mode === 'select' ? !!selectedIds?.has(tile.id) : picked?.has(tile.id)
+                    }
                     disabled={
                       mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                     }
-                    onClick={() =>
-                      mode === 'select' ? onToggleSelection?.(tile.id, tile) : showPhoto(tile)
-                    }
+                    onClick={(event) => {
+                      if (mode === 'select') onToggleSelection?.(tile.id, tile)
+                      else if (picked) pick(tile, event.shiftKey)
+                      else showPhoto(tile)
+                    }}
                   />
                 )}
                 onScrollMetrics={handleScrollMetrics}
@@ -510,7 +617,15 @@ export default function ImageHubBrowser({
             showPhoto(tiles[index], true)
             if (index >= tiles.length - LOAD_AHEAD) loadMore()
           }}
+          onDelete={trashOpenPhoto}
           onClose={() => navigate(-1)}
+        />
+      ) : null}
+      {notice ? (
+        <NoticeBar
+          notice={notice}
+          onClose={closeNotice}
+          onUndo={notice.undoIds ? () => void undoTrash(notice.undoIds!) : undefined}
         />
       ) : null}
     </div>

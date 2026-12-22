@@ -10,6 +10,7 @@ from typing import Any, Iterable, List, Optional, Tuple
 from uuid import UUID
 
 import arciva_imaging
+from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import func, select
 
@@ -29,6 +30,7 @@ from backend.app.services.derivatives import (
     create_missing_derivatives,
     store_derivative,
 )
+from backend.app.services.trash import delete_expired
 from backend.app.utils.assets import detect_asset_format
 
 # OpenTelemetry Imports
@@ -147,7 +149,11 @@ async def ingest_asset(ctx, asset_id: str):
 
     async with SessionLocal() as db:  # type: AsyncSession
         asset = (
-            await db.execute(select(models.Asset).where(models.Asset.id == asset_uuid))
+            await db.execute(
+                select(models.Asset).where(models.Asset.id == asset_uuid),
+                # Processing goes on in the trash, so that a restored photo is ready.
+                execution_options={"include_deleted": True},
+            )
         ).scalar_one_or_none()
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
@@ -338,7 +344,8 @@ async def ingest_asset(ctx, asset_id: str):
                                 models.Asset.pixel_hash == pixel_hash,
                                 models.Asset.id != asset.id,
                             )
-                            .limit(1)
+                            .limit(1),
+                            execution_options={"include_deleted": True},
                         )
                     )
                     .scalars()
@@ -469,10 +476,20 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+async def delete_expired_photos(ctx):
+    """Delete photos that have been in the trash for too long."""
+    async with SessionLocal() as db:
+        await delete_expired(
+            db, PosixStorage.from_env(), get_settings().trash_retention_days
+        )
+
+
 async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
+    # The computer may be off at the time of the daily job.
+    await ctx["redis"].enqueue_job("delete_expired_photos")
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -488,6 +505,7 @@ async def startup(ctx):
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
-    functions = [ingest_asset, create_missing_previews]
+    functions = [ingest_asset, create_missing_previews, delete_expired_photos]
     max_jobs = SETTINGS.worker_concurrency
+    cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
     on_startup = startup

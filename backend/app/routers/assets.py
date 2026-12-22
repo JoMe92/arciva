@@ -228,7 +228,9 @@ async def _ready_asset(db: AsyncSession, asset_id: UUID, user: models.User):
             select(models.Asset).where(
                 models.Asset.id == asset_id,
                 models.Asset.user_id == user.id,
-            )
+            ),
+            # The trash shows its photos too.
+            execution_options={"include_deleted": True},
         )
     ).scalar_one_or_none()
     if not asset or not asset.sha256:

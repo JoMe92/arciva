@@ -1,5 +1,5 @@
 import React from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import UserMenu from '../features/auth/UserMenu'
@@ -38,34 +38,43 @@ const ArchiveIcon = ({ className }: { className?: string }) => (
 
 const PAGES = [
   { to: '/', label: 'Projects', Icon: FolderIcon },
-  { to: '/library', label: 'Library', Icon: LibraryIcon },
+  // The trash belongs to the library.
+  { to: '/library', label: 'Library', Icon: LibraryIcon, also: '/trash' },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]
 
+function usePages() {
+  const { pathname } = useLocation()
+  return PAGES.map((page) => ({
+    ...page,
+    active: pathname === page.to || pathname === page.also,
+    current: pathname === page.to ? ('page' as const) : undefined,
+  }))
+}
+
 /** Main navigation of compact layouts, at the bottom of the screen. */
 export function BottomNav({ className = '' }: { className?: string }) {
+  const pages = usePages()
   return (
     <nav
       aria-label="Main"
       className={`safe-bottom safe-x flex-shrink-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${className}`}
     >
       <div className="mx-auto flex max-w-xl gap-1 p-1">
-        {PAGES.map(({ to, label, Icon }) => (
-          <NavLink
+        {pages.map(({ to, label, Icon, active, current }) => (
+          <Link
             key={to}
             to={to}
-            end
-            className={({ isActive }) =>
-              `flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
-                isActive
-                  ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                  : 'text-[var(--text-muted,#6B645B)]'
-              }`
-            }
+            aria-current={current}
+            className={`flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+              active
+                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+                : 'text-[var(--text-muted,#6B645B)]'
+            }`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
             <span>{label}</span>
-          </NavLink>
+          </Link>
         ))}
       </div>
     </nav>
@@ -89,6 +98,7 @@ export function AppHeader({
   const { mode, toggle } = useTheme()
   const { logout } = useAuth()
   const { compact } = useCompactLayout()
+  const pages = usePages()
 
   return (
     <header className="safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
@@ -103,21 +113,19 @@ export function AppHeader({
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
           <nav aria-label="Main" className="flex flex-1 gap-1">
-            {PAGES.map(({ to, label }) => (
-              <NavLink
+            {pages.map(({ to, label, active, current }) => (
+              <Link
                 key={to}
                 to={to}
-                end
-                className={({ isActive }) =>
-                  `inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${
-                    isActive
-                      ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                  }`
-                }
+                aria-current={current}
+                className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
+                    : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
+                }`}
               >
                 {label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
         )}

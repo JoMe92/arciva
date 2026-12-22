@@ -1,0 +1,56 @@
+## ADDED Requirements
+
+### Requirement: Remove photos from a project
+A user SHALL be able to remove the open or selected photos from a project. The photos SHALL stay in the library and in other projects.
+
+#### Scenario: Remove and undo
+- **WHEN** a user removes three selected photos and chooses "Undo"
+- **THEN** the three photos are back with their rating and edits
+
+#### Scenario: Add again later
+- **WHEN** a removed photo is added to the project from the library again
+- **THEN** it has the edits it had before
+
+### Requirement: Move photos to the trash
+A user SHALL be able to move photos to the trash from a project, from the library and from the large view. Photos in the trash SHALL NOT appear in projects, covers, counts, the library or exports.
+
+#### Scenario: From the library on a phone
+- **WHEN** a user selects photos in the library and moves them to the trash
+- **THEN** they disappear at once and a message offers "Undo"
+
+#### Scenario: RAW and JPEG of one shot
+- **WHEN** a user moves a tile with a RAW and a JPEG file to the trash
+- **THEN** both files are moved
+
+#### Scenario: Import again
+- **WHEN** a photo in the trash is imported again
+- **THEN** it is taken out of the trash
+
+### Requirement: Restore from the trash
+The trash SHALL be reachable from the library and SHALL restore photos to the projects they were in, with their edits.
+
+#### Scenario: Restore
+- **WHEN** a user restores a photo that belonged to two projects
+- **THEN** both projects show it again with their own edits
+
+#### Scenario: Removed before
+- **WHEN** a photo had been removed from a project before it was moved to the trash
+- **THEN** restoring does not bring it back to that project
+
+### Requirement: Delete for good
+A user SHALL be able to delete selected photos or the whole trash for good after a confirmation. The server SHALL delete photos that have been in the trash for 30 days, or for the configured time.
+
+#### Scenario: Empty the trash
+- **WHEN** a user confirms emptying the trash
+- **THEN** the photos, their edits and all their files are deleted
+
+#### Scenario: Photo of someone else
+- **WHEN** a request names a photo of another account
+- **THEN** that photo is not changed
+
+### Requirement: Deleted projects leave nothing behind
+Deleting a project SHALL delete its links to photos. If the user chooses to delete its photos too, those that no other project uses SHALL move to the trash.
+
+#### Scenario: Photo in another project
+- **WHEN** a project is deleted with its photos and one of them is also in another project
+- **THEN** that photo stays

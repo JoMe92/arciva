@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { withBase } from '../../../shared/api/base'
+import TrashIcon from '../../../shared/icons/TrashIcon'
 import { ChevronLeftIcon, ChevronRightIcon, FolderIcon } from '../../workspace/components/icons'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
@@ -14,6 +15,7 @@ type PhotoViewerProps = {
   /** Photos in the source, including those that are not loaded yet. */
   total: number
   onIndexChange: (index: number) => void
+  onDelete: () => void
   onClose: () => void
 }
 
@@ -23,6 +25,7 @@ export default function PhotoViewer({
   index,
   total,
   onIndexChange,
+  onDelete,
   onClose,
 }: PhotoViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -54,6 +57,7 @@ export default function PhotoViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
+    else if (event.key === 'Delete') onDelete()
     else if (event.key === 'Tab') {
       const targets = Array.from(
         dialogRef.current?.querySelectorAll<HTMLElement>('a, button:not(:disabled)') ?? []
@@ -111,6 +115,15 @@ export default function PhotoViewer({
         <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">
           {index + 1} / {total}
         </span>
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label="Move to trash"
+          title="Move to trash (Delete)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <TrashIcon className="h-5 w-5" />
+        </button>
       </div>
 
       <div

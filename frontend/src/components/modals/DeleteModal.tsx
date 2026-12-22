@@ -67,7 +67,7 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
         </div>
         <fieldset className="space-y-2">
           <legend className="text-[12px] font-medium text-[var(--text,#1F1E1B)]">
-            Images linked to this project
+            Photos of this project
           </legend>
           <label className="flex items-start gap-2 rounded-lg border border-[var(--border,#E1D3B9)] px-3 py-2 text-[12px] hover:border-[var(--text-muted,#6B645B)]">
             <input
@@ -81,7 +81,7 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
             />
             <div>
               <div className="font-medium text-[var(--text,#1F1E1B)]">
-                Keep images in the image hub
+                Keep photos in the library
               </div>
               <div className="text-[11px] text-[var(--text-muted,#6B645B)]">
                 You can still reuse them in other projects later.
@@ -99,9 +99,9 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
               className="mt-0.5"
             />
             <div>
-              <div className="font-medium text-red-700">Delete images permanently</div>
+              <div className="font-medium text-red-700">Move photos to the trash</div>
               <div className="text-[11px] text-red-600">
-                Images will be removed from the hub when no other project uses them.
+                Photos that another project uses stay. The trash is emptied after a while.
               </div>
             </div>
           </label>

@@ -17,6 +17,7 @@ type RenderRequest = {
 export type RenderedPreview = {
   assetId: string
   image: ImageData
+  cropped: boolean
 }
 
 /**
@@ -71,7 +72,11 @@ export function useQuickFixRenderer(
         try {
           const image = await renderPhoto(request.url, request.adjustments, signal)
           if (signal.aborted) return
-          setRendered({ assetId: request.asset.id, image })
+          setRendered({
+            assetId: request.asset.id,
+            image,
+            cropped: Boolean(request.adjustments.crop),
+          })
           setError(null)
         } catch (err) {
           if (signal.aborted) return

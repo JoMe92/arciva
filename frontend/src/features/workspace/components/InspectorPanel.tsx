@@ -31,9 +31,6 @@ import {
   CURRENT_CONFIG_SOURCE_ID,
   ColorTag,
   InspectorViewportRect,
-  CropSettings,
-  CropAspectRatioId,
-  CropOrientation,
 } from '../types'
 import { COLOR_MAP } from '../utils'
 
@@ -51,12 +48,8 @@ type RightPanelTarget = 'keyData' | 'projects' | 'metadata'
 export type InspectorTab = 'details' | 'quick-fix'
 
 type QuickFixControlsProps = {
-  cropSettings: CropSettings | null
-  onAspectRatioChange: (ratio: CropAspectRatioId) => void
-  onAngleChange: (angle: number) => void
-  onReset: () => void
-  onOrientationChange: (orientation: CropOrientation) => void
-  onCropApplyChange: (applied: boolean) => void
+  onStartCrop: () => void
+  cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
@@ -105,7 +98,6 @@ export function InspectorPanel({
   quickFixControls,
   activeTab: activeTabProp,
   onActiveTabChange,
-  viewMode = 'grid',
   onLiveQuickFixChange,
   hidePreview = false,
 }: {
@@ -140,7 +132,6 @@ export function InspectorPanel({
   quickFixControls?: QuickFixControlsProps | null
   activeTab?: InspectorTab
   onActiveTabChange?: (tab: InspectorTab) => void
-  viewMode?: 'grid' | 'detail'
   onLiveQuickFixChange?: (state: QuickFixState | null) => void
   /** For layouts that already show the photo next to the panel. */
   hidePreview?: boolean
@@ -464,12 +455,8 @@ export function InspectorPanel({
               <QuickFixPanel
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
-                cropSettings={quickFixControls?.cropSettings ?? null}
-                onAspectRatioChange={quickFixControls?.onAspectRatioChange ?? (() => { })}
-                onAngleChange={quickFixControls?.onAngleChange ?? (() => { })}
-                onOrientationChange={quickFixControls?.onOrientationChange ?? (() => { })}
-                onReset={quickFixControls?.onReset ?? (() => { })}
-                onCropApplyChange={quickFixControls?.onCropApplyChange ?? (() => { })}
+                onStartCrop={quickFixControls?.onStartCrop ?? (() => { })}
+                cropping={quickFixControls?.cropping ?? false}
                 quickFixState={quickFixControls?.quickFixState ?? null}
                 onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => { })}
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => { })}
@@ -479,7 +466,6 @@ export function InspectorPanel({
                 errorMessage={quickFixControls?.errorMessage ?? null}
                 onLiveStateChange={handleLiveQuickFixState}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
-                viewMode={viewMode}
                 applyToSelection={quickFixControls?.applyToSelection}
                 onApplyToSelectionChange={quickFixControls?.onApplyToSelectionChange}
                 canUndo={quickFixControls?.canUndo}

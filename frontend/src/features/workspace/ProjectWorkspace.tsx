@@ -37,16 +37,13 @@ import type {
   Photo,
   ImgType,
   ColorTag,
-  CropSettings,
-  CropAspectRatioId,
-  CropRect,
-  CropOrientation,
 } from './types'
 import type { PendingItem } from './importTypes'
 import { TopBar } from './components/TopBar'
 import { QuickFixAction } from './components/QuickFixMenu'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
+import { CropControls } from './components/CropControls'
 import { GridView, DetailView } from './components/Views'
 import { CullingBar, MobileGridToolbar, MobileNav } from './components/MobileComponents'
 import { EmptyState, NoResults, StarRow } from './components/Common'
@@ -62,23 +59,17 @@ import {
   type InspectorPreviewPanCommand,
   type MobileWorkspacePanel,
 } from './types'
-import {
-  clampCropRect,
-  fitRectToAspect,
-  resolveAspectRatioValue,
-  createDefaultCropSettings,
-  clamp,
-  applyOrientationToRatio,
-  inferAspectRatioSelection,
-} from './cropUtils'
+import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
   cloneQuickFixState,
+  cropEqual,
   quickFixStateFromApi,
   quickFixStateToPayload,
   hasQuickFixAdjustments,
   areQuickFixStatesEqual,
+  copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
@@ -448,6 +439,8 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     gridSrc,
     previewSrc,
     placeholderRatio,
+    aspectRatio:
+      item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -660,11 +653,12 @@ export default function ProjectWorkspace() {
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
-  const [cropSettingsByPhoto, setCropSettingsByPhoto] = useState<Record<string, CropSettings>>({})
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
   const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
-  const quickFixSaveSeqRef = useRef(0)
+  const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
+  const quickFixSavingRef = useRef(false)
   const [quickFixSaving, setQuickFixSaving] = useState(false)
   const [quickFixError, setQuickFixError] = useState<string | null>(null)
   const quickFixAdjustingRef = useRef(false)
@@ -673,8 +667,6 @@ export default function ProjectWorkspace() {
     hash: null,
   })
   const [applyToSelection, setApplyToSelection] = useState(true)
-  const quickFixBatchSaveTimeoutRef = useRef<number | null>(null)
-  const quickFixBatchSaveSeqRef = useRef(0)
   const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTab>('details')
   const handleInspectorTabChange = useCallback((tab: InspectorTab) => {
     setActiveInspectorTab(tab)
@@ -688,15 +680,6 @@ export default function ProjectWorkspace() {
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
     setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (quickFixSaveTimeoutRef.current !== null) {
-        window.clearTimeout(quickFixSaveTimeoutRef.current)
-        quickFixSaveTimeoutRef.current = null
-      }
-    }
   }, [])
 
   const [detailViewportResetKey, setDetailViewportResetKey] = useState(0)
@@ -814,22 +797,6 @@ export default function ProjectWorkspace() {
         })
 
         setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
-
-        setCropSettingsByPhoto(prev => {
-          const next = { ...prev }
-          items.forEach(item => {
-            const state = nextQuickFixStates[item.id]
-            const existingCrop = next[item.id] ?? createDefaultCropSettings()
-            const ratioInfo = inferAspectRatioSelection(state.crop.aspectRatio, 1)
-            next[item.id] = {
-              ...existingCrop,
-              angle: state.crop.rotation,
-              aspectRatioId: ratioInfo.id,
-              orientation: ratioInfo.orientation,
-            }
-          })
-          return next
-        })
 
         setCurrent(nextIndex)
       } catch (err) {
@@ -1753,14 +1720,6 @@ export default function ProjectWorkspace() {
 
   useEffect(() => {
     if (!currentPhoto?.id) return
-    setCropSettingsByPhoto((prev) => {
-      if (prev[currentPhoto.id]) return prev
-      return { ...prev, [currentPhoto.id]: createDefaultCropSettings() }
-    })
-  }, [currentPhoto?.id])
-
-  useEffect(() => {
-    if (!currentPhoto?.id) return
     setQuickFixStateByPhoto((prev) => {
       if (prev[currentPhoto.id]) return prev
       return { ...prev, [currentPhoto.id]: createDefaultQuickFixState() }
@@ -1776,6 +1735,8 @@ export default function ProjectWorkspace() {
   }, [currentAssetId])
   useEffect(() => {
     quickFixAdjustingRef.current = false
+    // A crop that was not confirmed belongs to the photo that was left.
+    setCropDraft(null)
   }, [currentAssetId])
 
   const handlePhotoSelect = useCallback(
@@ -1876,90 +1837,56 @@ export default function ProjectWorkspace() {
     setPreviewPanRequest({ ...position, token: Date.now() })
   }, [])
 
-  const requestQuickFixSave = useCallback(
-    async (assetId: string, state: QuickFixState) => {
-      if (!projectId) return
-      const payload = quickFixStateToPayload(state) ?? {}
-      const seq = ++quickFixSaveSeqRef.current
-      setQuickFixSaving(true)
+  /** Saves waiting adjustments one photo after the other, each with its newest state. */
+  const flushQuickFixSaves = useCallback(async () => {
+    if (quickFixSaveTimeoutRef.current !== null) {
+      window.clearTimeout(quickFixSaveTimeoutRef.current)
+      quickFixSaveTimeoutRef.current = null
+    }
+    const pending = quickFixPendingRef.current
+    if (!projectId || quickFixSavingRef.current || !pending.size) return
+    quickFixSavingRef.current = true
+    setQuickFixSaving(true)
+    let failed = false
+    for (let next = pending.entries().next(); !next.done; next = pending.entries().next()) {
+      const [assetId, state] = next.value
+      pending.delete(assetId)
       try {
-        const updated = await saveQuickFixAdjustments(projectId, assetId, payload)
-        if (quickFixSaveSeqRef.current !== seq) return
+        const updated = await saveQuickFixAdjustments(
+          projectId,
+          assetId,
+          quickFixStateToPayload(state) ?? {}
+        )
         quickFixPersistedRef.current[assetId] = cloneQuickFixState(state)
+        // A newer change is waiting, so this answer is already out of date.
+        if (pending.has(assetId)) continue
         queryClient.setQueryData(['asset-detail', assetId, projectId], updated)
         setPhotos((prev) => mergePhotosFromItems(prev, [updated as unknown as AssetListItem]))
-        setQuickFixSaving(false)
-        setQuickFixError(null)
       } catch (error) {
-        if (quickFixSaveSeqRef.current === seq) {
-          setQuickFixSaving(false)
-        }
+        failed = true
         console.error('Failed to save Quick Fix adjustments', error)
-        setQuickFixError('Saving adjustments failed. Please check your connection and try again.')
       }
-    },
-    [projectId, queryClient]
-  )
-  const scheduleQuickFixSave = useCallback(
-    (assetId: string, state: QuickFixState) => {
-      if (!projectId) return
-      const persisted = quickFixPersistedRef.current[assetId]
-      if (areQuickFixStatesEqual(state, persisted)) return
+    }
+    quickFixSavingRef.current = false
+    setQuickFixSaving(false)
+    setQuickFixError(
+      failed ? 'Saving adjustments failed. Please check your connection and try again.' : null
+    )
+  }, [projectId, queryClient])
+  const scheduleQuickFixSaves = useCallback(
+    (states: Record<string, QuickFixState>) => {
+      for (const [assetId, state] of Object.entries(states)) {
+        quickFixPendingRef.current.set(assetId, state)
+      }
       if (quickFixSaveTimeoutRef.current !== null) {
         window.clearTimeout(quickFixSaveTimeoutRef.current)
       }
-      quickFixSaveTimeoutRef.current = window.setTimeout(() => {
-        quickFixSaveTimeoutRef.current = null
-        requestQuickFixSave(assetId, state)
-      }, 800)
+      quickFixSaveTimeoutRef.current = window.setTimeout(() => void flushQuickFixSaves(), 800)
     },
-    [projectId, requestQuickFixSave]
+    [flushQuickFixSaves]
   )
-  const requestQuickFixBatchSave = useCallback(
-    async (assetIds: string[], state: QuickFixState) => {
-      if (!projectId) return
-      const payload = quickFixStateToPayload(state) ?? {}
-      const seq = ++quickFixBatchSaveSeqRef.current
-      setQuickFixSaving(true)
-      try {
-        const results: AssetDetail[] = []
-        for (const id of assetIds) {
-          results.push(await saveQuickFixAdjustments(projectId, id, payload))
-        }
-
-        if (quickFixBatchSaveSeqRef.current !== seq) return
-
-        results.forEach((updated) => {
-          quickFixPersistedRef.current[updated.id] = cloneQuickFixState(state)
-          queryClient.setQueryData(['asset-detail', updated.id, projectId], updated)
-        })
-
-        setPhotos((prev) => mergePhotosFromItems(prev, results as unknown as AssetListItem[]))
-        setQuickFixSaving(false)
-        setQuickFixError(null)
-      } catch (error) {
-        if (quickFixBatchSaveSeqRef.current === seq) {
-          setQuickFixSaving(false)
-        }
-        console.error('Failed to save batch Quick Fix adjustments', error)
-        setQuickFixError('Saving adjustments failed. Please check your connection and try again.')
-      }
-    },
-    [projectId, queryClient]
-  )
-  const scheduleQuickFixBatchSave = useCallback(
-    (assetIds: string[], state: QuickFixState) => {
-      if (!projectId) return
-      if (quickFixBatchSaveTimeoutRef.current !== null) {
-        window.clearTimeout(quickFixBatchSaveTimeoutRef.current)
-      }
-      quickFixBatchSaveTimeoutRef.current = window.setTimeout(() => {
-        quickFixBatchSaveTimeoutRef.current = null
-        requestQuickFixBatchSave(assetIds, state)
-      }, 800)
-    },
-    [projectId, requestQuickFixBatchSave]
-  )
+  // Leaving the project saves what is still waiting.
+  useEffect(() => () => void flushQuickFixSaves(), [flushQuickFixSaves])
   const {
     data: currentAssetDetail,
     isFetching: assetDetailFetching,
@@ -2095,334 +2022,116 @@ export default function ProjectWorkspace() {
     const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
     quickFixPersistedRef.current[currentAssetId] = cloneQuickFixState(serverState)
     setQuickFixStateByPhoto((prev) => ({ ...prev, [currentAssetId]: serverState }))
-    setCropSettingsByPhoto((prev) => {
-      const existing = prev[currentAssetId] ?? createDefaultCropSettings()
-      const ratioInfo = inferAspectRatioSelection(serverState.crop.aspectRatio, currentDetailAspectRatio)
-      const nextValue = {
-        ...existing,
-        angle: serverState.crop.rotation,
-        aspectRatioId: ratioInfo.id,
-        orientation: ratioInfo.orientation,
-      }
-      return { ...prev, [currentAssetId]: nextValue }
-    })
     setQuickFixError(null)
-  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId, currentDetailAspectRatio])
-  const currentCropSettings = currentPhoto?.id ? cropSettingsByPhoto[currentPhoto.id] ?? null : null
+  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
   const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
-  const cropModeActive = activeInspectorTab === 'quick-fix' && !(currentCropSettings?.applied ?? false)
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
+  const setQuickFixStates = useCallback(
+    (states: Record<string, QuickFixState>) => {
+      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+      scheduleQuickFixSaves(states)
+    },
+    [scheduleQuickFixSaves]
+  )
   const applyQuickFixChange = useCallback(
-    (updater: (prev: QuickFixState) => QuickFixState) => {
+    (
+      updater: (prev: QuickFixState) => QuickFixState,
+      description = 'Quick Fix Adjustment',
+      scope: 'changed' | 'everything' = 'changed'
+    ) => {
       if (!currentAssetId) return
-      const targetIds =
+      const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      const after = updater(before)
+      const others =
         applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds)
-          : [currentAssetId]
+          ? Array.from(selectedPhotoIds).filter((id) => id !== currentAssetId)
+          : []
+      const cropChanged = !cropEqual(before.crop, after.crop)
+      const ratioOf = (id: string) => photos.find((photo) => photo.id === id)?.aspectRatio
 
-      const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
-      const nextState = updater(currentPrevState)
-      if (areQuickFixStatesEqual(currentPrevState, nextState)) return
-
-      // Capture undo state
-      const undoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-      })
-
-      // Capture redo state
-      const redoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        redoStateMap[id] = nextState
-      })
-
-      const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-        setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-        if (stateMap[currentAssetId]) {
-          // Preview handled by client-side worker
+      const undoStates: Record<string, QuickFixState> = { [currentAssetId]: before }
+      const redoStates: Record<string, QuickFixState> = { [currentAssetId]: after }
+      for (const id of others) {
+        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const next =
+          scope === 'everything' ? cloneQuickFixState(after) : copyChangedGroups(before, after, own)
+        if (cropChanged) {
+          next.crop = cropForPhoto(after.crop, ratioOf(currentAssetId), ratioOf(id))
         }
-
-        const ids = Object.keys(stateMap)
-        // Check if all states are the same for batch optimization
-        const firstState = stateMap[ids[0]]
-        const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-        if (allSame && ids.length > 1) {
-          scheduleQuickFixBatchSave(ids, firstState)
-        } else {
-          ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-        }
+        undoStates[id] = own
+        redoStates[id] = next
       }
+      const changed = Object.keys(redoStates).some(
+        (id) => !areQuickFixStatesEqual(undoStates[id], redoStates[id])
+      )
+      if (!changed) return
 
       history.push({
-        description: 'Quick Fix Adjustment',
-        undo: () => applyStateMap(undoStateMap),
-        redo: () => applyStateMap(redoStateMap),
+        description,
+        undo: () => setQuickFixStates(undoStates),
+        redo: () => setQuickFixStates(redoStates),
       })
-
-      applyStateMap(redoStateMap)
+      setQuickFixStates(redoStates)
     },
     [
-      currentAssetId,
       applyToSelection,
-      selectedPhotoIds,
-      scheduleQuickFixSave,
-      scheduleQuickFixBatchSave,
-      quickFixStateByPhoto,
+      currentAssetId,
       history,
+      photos,
+      quickFixStateByPhoto,
+      selectedPhotoIds,
+      setQuickFixStates,
     ]
-  )
-  const updateCropSettings = useCallback(
-    (updater: (prev: CropSettings) => CropSettings) => {
-      const photoId = currentPhoto?.id
-      if (!photoId) return
-      setCropSettingsByPhoto((prev) => {
-        const prevValue = prev[photoId] ?? createDefaultCropSettings()
-        const nextValue = updater(prevValue)
-        if (nextValue === prevValue) return prev
-        return { ...prev, [photoId]: nextValue }
-      })
-    },
-    [currentPhoto?.id]
-  )
-  const handleCropRectChange = useCallback(
-    (nextRect: CropRect) => {
-      updateCropSettings((prev) => ({
-        ...prev,
-        rect: clampCropRect(nextRect),
-        applied: false,
-      }))
-    },
-    [updateCropSettings]
-  )
-  const handleCropAngleChange = useCallback(
-    (nextAngle: number) => {
-      const clampedAngle = clamp(nextAngle, -45, 45)
-      updateCropSettings((prev) => ({
-        ...prev,
-        angle: clampedAngle,
-        applied: false,
-      }))
-      applyQuickFixChange((prev) => ({
-        ...prev,
-        crop: { ...prev.crop, rotation: clampedAngle },
-      }))
-    },
-    [applyQuickFixChange, updateCropSettings]
-  )
-  const handleCropReset = useCallback(() => {
-    updateCropSettings(() => createDefaultCropSettings())
-    applyQuickFixChange((prev) => ({
-      ...prev,
-      crop: { rotation: 0, aspectRatio: null },
-    }))
-  }, [applyQuickFixChange, updateCropSettings])
-  const handleCropAspectRatioChange = useCallback(
-    (ratioId: CropAspectRatioId) => {
-      updateCropSettings((prev) => {
-        if (prev.aspectRatioId === ratioId) return prev
-        const ratioValue = resolveAspectRatioValue(ratioId, currentDetailAspectRatio)
-        const orientedRatio = applyOrientationToRatio(ratioValue, prev.orientation)
-        applyQuickFixChange((state) => ({
-          ...state,
-          crop: { ...state.crop, aspectRatio: orientedRatio },
-        }))
-        const ratioBase = currentDetailAspectRatio || 1
-        const nextRect = orientedRatio
-          ? fitRectToAspect(prev.rect, orientedRatio, undefined, ratioBase)
-          : clampCropRect(prev.rect)
-        return {
-          ...prev,
-          rect: nextRect,
-          aspectRatioId: ratioId,
-          applied: false,
-        }
-      })
-    },
-    [applyQuickFixChange, currentDetailAspectRatio, updateCropSettings]
-  )
-  const handleCropOrientationChange = useCallback(
-    (orientation: CropOrientation) => {
-      updateCropSettings((prev) => {
-        if (prev.orientation === orientation) return prev
-        const ratioValue = resolveAspectRatioValue(prev.aspectRatioId, currentDetailAspectRatio)
-        const orientedRatio = applyOrientationToRatio(ratioValue, orientation)
-        applyQuickFixChange((state) => ({
-          ...state,
-          crop: { ...state.crop, aspectRatio: orientedRatio },
-        }))
-        const ratioBase = currentDetailAspectRatio || 1
-        const rect = orientedRatio
-          ? fitRectToAspect(prev.rect, orientedRatio, undefined, ratioBase)
-          : rotateRectDimensions(prev.rect)
-        return {
-          ...prev,
-          rect,
-          orientation,
-          applied: false,
-        }
-      })
-    },
-    [applyQuickFixChange, currentDetailAspectRatio, updateCropSettings]
-  )
-  const handleCropApplyChange = useCallback(
-    (applied: boolean) => {
-      updateCropSettings((prev) => {
-        if (prev.applied === applied) return prev
-        return { ...prev, applied }
-      })
-    },
-    [updateCropSettings]
   )
   const handleQuickFixGroupReset = useCallback(
-    (group: QuickFixGroupKey) => {
-      if (!currentAssetId) return
-      const targetIds =
-        applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds)
-          : [currentAssetId]
-
-      const undoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-      })
-
-      const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
-      const nextState = resetQuickFixGroup(currentPrevState, group)
-      if (areQuickFixStatesEqual(currentPrevState, nextState)) return
-
-      const redoStateMap: Record<string, QuickFixState> = {}
-      targetIds.forEach((id) => {
-        redoStateMap[id] = nextState
-      })
-
-      const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-        let shouldResetCrop = false
-        if (group === 'crop') {
-          // Check if we are resetting crop, we need to reset UI crop settings too
-          // But wait, resetQuickFixGroup resets the state.
-          shouldResetCrop = true
-        }
-
-        setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-        if (stateMap[currentAssetId]) {
-          // Preview handled by client-side worker
-        }
-
-        const ids = Object.keys(stateMap)
-        const firstState = stateMap[ids[0]]
-        const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-        if (allSame && ids.length > 1) {
-          scheduleQuickFixBatchSave(ids, firstState)
-        } else {
-          ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-        }
-
-        if (shouldResetCrop) {
-          setCropSettingsByPhoto((prev) => {
-            const nextMap = { ...prev }
-            ids.forEach((id) => {
-              nextMap[id] = createDefaultCropSettings()
-            })
-            return nextMap
-          })
-        }
-      }
-
-      history.push({
-        description: `Reset ${group}`,
-        undo: () => applyStateMap(undoStateMap),
-        redo: () => applyStateMap(redoStateMap),
-      })
-
-      applyStateMap(redoStateMap)
-    },
-    [
-      currentAssetId,
-      applyToSelection,
-      selectedPhotoIds,
-      scheduleQuickFixSave,
-      scheduleQuickFixBatchSave,
-      quickFixStateByPhoto,
-      history,
-    ]
+    (group: QuickFixGroupKey) =>
+      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), `Reset ${group}`),
+    [applyQuickFixChange]
   )
-  const handleQuickFixGlobalReset = useCallback(() => {
-    if (!currentAssetId) return
-    const targetIds =
-      applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-        ? Array.from(selectedPhotoIds)
-        : [currentAssetId]
-    const defaults = createDefaultQuickFixState()
+  const handleQuickFixGlobalReset = useCallback(
+    () => applyQuickFixChange(createDefaultQuickFixState, 'Reset Quick Fix', 'everything'),
+    [applyQuickFixChange]
+  )
+  const handleStartCrop = useCallback(() => {
+    if (!currentAssetId || !currentQuickFixState) return
+    setView('detail')
+    setDetailZoom(1)
+    setCropDraft(
+      createCropDraft(currentAssetId, currentQuickFixState.crop, currentDetailAspectRatio)
+    )
+  }, [currentAssetId, currentDetailAspectRatio, currentQuickFixState, setView])
+  const cropping = Boolean(
+    cropDraft &&
+    cropDraft.assetId === currentAssetId &&
+    view === 'detail' &&
+    (!isMobileLayout || activeMobilePanel === 'edit')
+  )
+  const cancelCrop = useCallback(() => setCropDraft(null), [])
+  const confirmCrop = useCallback(() => {
+    if (cropDraft) applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
+    setCropDraft(null)
+  }, [applyQuickFixChange, cropDraft])
 
-    const undoStateMap: Record<string, QuickFixState> = {}
-    targetIds.forEach((id) => {
-      undoStateMap[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-    })
-
-    const currentPrevState = quickFixStateByPhoto[currentAssetId] ?? defaults
-    if (areQuickFixStatesEqual(currentPrevState, defaults)) return
-
-    const redoStateMap: Record<string, QuickFixState> = {}
-    targetIds.forEach((id) => {
-      redoStateMap[id] = defaults
-    })
-
-    const applyStateMap = (stateMap: Record<string, QuickFixState>) => {
-      setQuickFixStateByPhoto((prev) => ({ ...prev, ...stateMap }))
-
-      if (stateMap[currentAssetId]) {
-        // Preview handled by client-side worker
-      }
-
-      const ids = Object.keys(stateMap)
-      const firstState = stateMap[ids[0]]
-      const allSame = ids.every(id => areQuickFixStatesEqual(stateMap[id], firstState))
-
-      if (allSame && ids.length > 1) {
-        scheduleQuickFixBatchSave(ids, firstState)
-      } else {
-        ids.forEach(id => scheduleQuickFixSave(id, stateMap[id]))
-      }
-
-      setCropSettingsByPhoto((prev) => {
-        const nextMap = { ...prev }
-        ids.forEach((id) => {
-          nextMap[id] = createDefaultCropSettings()
-        })
-        return nextMap
-      })
+  useEffect(() => {
+    if (!cropping) return
+    // The shortcuts of the workspace would leave the photo.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const onButton = event.target instanceof HTMLButtonElement
+      if (event.key === 'Escape') cancelCrop()
+      else if (event.key === 'Enter' && !onButton) confirmCrop()
+      else if (event.key === 'Tab' || onButton || event.target instanceof HTMLInputElement) return
+      event.stopImmediatePropagation()
     }
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [cancelCrop, confirmCrop, cropping])
 
-    history.push({
-      description: 'Reset Quick Fix',
-      undo: () => applyStateMap(undoStateMap),
-      redo: () => applyStateMap(redoStateMap),
-    })
-
-    applyStateMap(redoStateMap)
-  }, [
-    currentAssetId,
-    applyToSelection,
-    selectedPhotoIds,
-    scheduleQuickFixSave,
-    scheduleQuickFixBatchSave,
-    quickFixStateByPhoto,
-    history,
-  ])
   const quickFixControls = useMemo(
     () => ({
-      cropSettings: currentCropSettings,
-      onAspectRatioChange: handleCropAspectRatioChange,
-      onAngleChange: handleCropAngleChange,
-      onOrientationChange: handleCropOrientationChange,
-      onReset: handleCropReset,
-      onCropApplyChange: handleCropApplyChange,
+      onStartCrop: handleStartCrop,
+      cropping,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
@@ -2440,16 +2149,12 @@ export default function ProjectWorkspace() {
     }),
     [
       applyQuickFixChange,
-      currentCropSettings,
+      cropping,
       currentQuickFixState,
-      handleCropAngleChange,
-      handleCropAspectRatioChange,
-      handleCropApplyChange,
-      handleCropOrientationChange,
-      handleCropReset,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
+      handleStartCrop,
       quickFixError,
       quickFixSaving,
       applyToSelection,
@@ -2579,9 +2284,22 @@ export default function ProjectWorkspace() {
       previewPanRequest={previewPanRequest}
       enableSwipeNavigation={isMobileLayout}
       compact={isMobileLayout}
-      showFilmstrip={showFilmstrip}
+      showFilmstrip={showFilmstrip && !cropping}
+      assetDimensions={currentAssetDimensions}
+      cropDraft={cropping ? cropDraft : null}
+      onCropDraftChange={setCropDraft}
     />
   )
+  const cropControls =
+    cropping && cropDraft ? (
+      <CropControls
+        draft={cropDraft}
+        onChange={setCropDraft}
+        onCancel={cancelCrop}
+        onDone={confirmCrop}
+        side={isShortLayout}
+      />
+    ) : null
 
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
@@ -2619,7 +2337,6 @@ export default function ProjectWorkspace() {
       quickFixControls={quickFixControls}
       activeTab={tab}
       hidePreview
-      viewMode="detail"
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
@@ -2807,7 +2524,7 @@ export default function ProjectWorkspace() {
       {
         isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
-            {isShortLayout ? mobileNav : null}
+            {isShortLayout && !cropping ? mobileNav : null}
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
               {activeMobilePanel === 'project' ? (
                 <div className="h-full overflow-y-auto">
@@ -2835,18 +2552,28 @@ export default function ProjectWorkspace() {
                 renderMobileInspector('details')
               ) : activeMobilePanel === 'edit' && currentPhoto ? (
                 <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
-                  <div className={isShortLayout ? 'min-w-0 flex-1' : 'h-[42%] flex-shrink-0'}>
-                    {renderDetailView(false)}
-                  </div>
                   <div
                     className={
-                      isShortLayout
-                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
-                        : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                      cropping
+                        ? 'min-h-0 min-w-0 flex-1'
+                        : isShortLayout
+                          ? 'min-w-0 flex-1'
+                          : 'h-[42%] flex-shrink-0'
                     }
                   >
-                    {renderMobileInspector('quick-fix')}
+                    {renderDetailView(false)}
                   </div>
+                  {cropControls ?? (
+                    <div
+                      className={
+                        isShortLayout
+                          ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
+                          : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                      }
+                    >
+                      {renderMobileInspector('quick-fix')}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="flex h-full flex-col">
@@ -2865,7 +2592,7 @@ export default function ProjectWorkspace() {
                 </div>
               )}
             </main>
-            {isShortLayout ? null : mobileNav}
+            {isShortLayout || cropping ? null : mobileNav}
           </div>
         ) : (
           <div
@@ -2921,6 +2648,7 @@ export default function ProjectWorkspace() {
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
+              {cropControls}
             </main>
 
             <button
@@ -2978,7 +2706,6 @@ export default function ProjectWorkspace() {
               detailViewport={detailViewportRect}
               onPreviewPan={handlePreviewPan}
               quickFixControls={quickFixControls}
-              viewMode={view}
               activeTab={activeInspectorTab}
               onActiveTabChange={handleInspectorTabChange}
               onLiveQuickFixChange={handleLiveQuickFixChange}
@@ -3055,16 +2782,6 @@ const RAW_LIKE_EXTENSIONS = new Set([
   'sr2',
   'pef',
 ])
-
-function rotateRectDimensions(rect: CropRect): CropRect {
-  const centerX = rect.x + rect.width / 2
-  const centerY = rect.y + rect.height / 2
-  const width = rect.height
-  const height = rect.width
-  const x = clamp(centerX - width / 2, 0, 1 - width)
-  const y = clamp(centerY - height / 2, 0, 1 - height)
-  return clampCropRect({ x, y, width, height })
-}
 
 function inferTypeFromName(name: string): ImgType {
   const ext = name.split('.').pop()?.toLowerCase()

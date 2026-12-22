@@ -1,6 +1,4 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CropAspectRatioId, CropOrientation, CropSettings } from '../types'
-import { CROP_RATIO_OPTIONS } from '../cropUtils'
 import { QuickFixGroup } from './QuickFixGroup'
 import {
   QuickFixGroupKey,
@@ -9,6 +7,7 @@ import {
   cloneQuickFixState,
   createDefaultQuickFixState,
   hasQuickFixAdjustments,
+  isQuickFixGroupDefault,
 } from '../quickFixState'
 import { SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
@@ -18,12 +17,8 @@ import { QuickFixSplitToning } from './QuickFixSplitToning'
 type QuickFixPanelProps = {
   hasSelection: boolean
   selectionCount: number
-  cropSettings: CropSettings | null
-  onAspectRatioChange: (ratio: CropAspectRatioId) => void
-  onAngleChange: (angle: number) => void
-  onReset: () => void
-  onOrientationChange: (orientation: CropOrientation) => void
-  onCropApplyChange: (applied: boolean) => void
+  onStartCrop: () => void
+  cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
@@ -33,7 +28,6 @@ type QuickFixPanelProps = {
   errorMessage: string | null
   onLiveStateChange?: (state: QuickFixState | null) => void
   onAdjustingChange?: (isAdjusting: boolean) => void
-  viewMode?: 'grid' | 'detail'
   applyToSelection?: boolean
   onApplyToSelectionChange?: (apply: boolean) => void
   canUndo?: boolean
@@ -63,12 +57,8 @@ function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
 function QuickFixPanelComponent({
   hasSelection,
   selectionCount,
-  cropSettings,
-  onAspectRatioChange,
-  onAngleChange,
-  onReset,
-  onOrientationChange,
-  onCropApplyChange,
+  onStartCrop,
+  cropping,
   quickFixState,
   onQuickFixChange,
   onQuickFixGroupReset,
@@ -78,7 +68,6 @@ function QuickFixPanelComponent({
   errorMessage,
   onLiveStateChange,
   onAdjustingChange,
-  viewMode = 'grid',
   applyToSelection = false,
   onApplyToSelectionChange,
   canUndo,
@@ -101,17 +90,12 @@ function QuickFixPanelComponent({
   useEffect(() => {
     liveStateRef.current = liveState
   }, [liveState])
-  const selectedRatio = cropSettings?.aspectRatioId ?? 'original'
-  const angle = cropSettings?.angle ?? 0
-  const orientation = cropSettings?.orientation ?? 'horizontal'
-  const cropApplied = cropSettings?.applied ?? false
   const controlsDisabled = !hasSelection || !quickFixState
-  const isGridMode = viewMode === 'grid'
-  const cropControlsDisabled = controlsDisabled || !cropSettings || cropApplied || isGridMode
   const disableMessage = !hasSelection
     ? 'Select a photo to start adjusting it.'
     : null
   const hasAdjustments = quickFixState ? hasQuickFixAdjustments(quickFixState) : false
+  const cropped = quickFixState ? !isQuickFixGroupDefault(quickFixState, 'crop') : false
   const displayedState = liveState ?? quickFix
   const commitTimeoutRef = useRef<number | null>(null)
   const activePointerRef = useRef<number | null>(null)
@@ -264,7 +248,7 @@ function QuickFixPanelComponent({
   )
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden pr-4">
+    <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden lg:pr-4">
       {disableMessage ? (
         <div className="rounded-lg border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
           {disableMessage}
@@ -303,7 +287,6 @@ function QuickFixPanelComponent({
                 {onUndo ? (
                   <button
                     type="button"
-                    ref={firstControlRef}
                     disabled={!canUndo}
                     onClick={onUndo}
                     aria-label="Undo"
@@ -346,102 +329,26 @@ function QuickFixPanelComponent({
         )}
 
       <QuickFixGroup title="Crop & Align">
-        <div className="space-y-4">
-          <p className="text-xs text-[var(--text-muted,#6B645B)]">
-            Pick an aspect ratio and straighten the photo with the angle slider.
-          </p>
-          <div className="space-y-2">
-            <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">Aspect Ratio</span>
-            <div className="grid grid-cols-3 gap-2">
-              {CROP_RATIO_OPTIONS.map(({ id, label }) => {
-                const selected = selectedRatio === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={cropControlsDisabled}
-                    aria-pressed={selected}
-                    onClick={() => onAspectRatioChange(id)}
-                    className={`rounded border px-2 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] ${selected
-                      ? 'border-[var(--text,#1F1E1B)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)]'
-                      : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]'
-                      } ${cropControlsDisabled ? 'opacity-60' : ''}`}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">Orientation</span>
-            <div className="flex rounded-lg border border-[var(--border,#EDE1C6)] bg-[var(--surface-muted,#F3EBDD)] p-1">
-              {(['horizontal', 'vertical'] as const).map((opt) => {
-                const selected = orientation === opt
-                const label = opt === 'horizontal' ? 'Horizontal' : 'Vertical'
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    disabled={cropControlsDisabled}
-                    aria-pressed={selected}
-                    onClick={() => onOrientationChange(opt)}
-                    className={`flex-1 rounded-md py-1 text-xs font-medium transition ${selected
-                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                      } ${cropControlsDisabled ? 'opacity-60' : ''}`}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">Angle</span>
-              <span className="text-xs text-[var(--text-muted,#6B645B)]">{angle.toFixed(2)}°</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min="-45"
-                max="45"
-                step="0.1"
-                value={angle}
-                disabled={cropControlsDisabled}
-                onChange={(event) => onAngleChange(Number(event.target.value))}
-                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)]"
-              />
-              <button
-                type="button"
-                disabled={cropControlsDisabled}
-                onClick={onReset}
-                className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
-          <div className="space-y-2">
-            {cropApplied ? (
-              <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                Crop applied. Choose Re-Crop to adjust the original frame again.
-              </p>
-            ) : isGridMode ? (
-              <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                Switch to Detail view to use crop tools.
-              </p>
-            ) : null}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            ref={firstControlRef}
+            disabled={controlsDisabled || cropping}
+            onClick={onStartCrop}
+            className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+          >
+            {cropped ? 'Change crop' : 'Crop photo'}
+          </button>
+          {cropped ? (
             <button
               type="button"
-              disabled={controlsDisabled || !cropSettings}
-              onClick={() => onCropApplyChange(!cropApplied)}
-              className="w-full rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              disabled={controlsDisabled || cropping}
+              onClick={() => onQuickFixGroupReset('crop')}
+              className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
             >
-              {cropApplied ? 'Re-Crop' : 'Apply Crop'}
+              Reset
             </button>
-          </div>
+          ) : null}
         </div>
       </QuickFixGroup>
 

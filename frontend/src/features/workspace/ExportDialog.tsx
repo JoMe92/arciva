@@ -394,7 +394,7 @@ export function ExportDialog({ isOpen, photos, projectId, onClose }: ExportDialo
                     File format
                   </p>
                   <label
-                    className="text-sm font-medium text-[var(--text,#1F1E1B)]"
+                    className="mr-3 text-sm font-medium text-[var(--text,#1F1E1B)]"
                     htmlFor="export-format-select"
                   >
                     Output format

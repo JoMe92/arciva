@@ -1,5 +1,8 @@
-import React, { useState } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { ChevronRightIcon } from './icons'
+
+/** The title of the only group to show, without a card. Null shows all groups. */
+export const ActiveGroupContext = createContext<string | null>(null)
 
 type QuickFixGroupProps = {
     title: string
@@ -17,6 +20,11 @@ export function QuickFixGroup({
     defaultOpen = true,
 }: QuickFixGroupProps) {
     const [open, setOpen] = useState(defaultOpen)
+    const activeGroup = useContext(ActiveGroupContext)
+
+    if (activeGroup !== null) {
+        return activeGroup === title ? <section aria-label={title}>{children}</section> : null
+    }
 
     return (
         <section className="flex shrink-0 flex-col rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] shadow-[0_18px_40px_rgba(31,30,27,0.12)]">

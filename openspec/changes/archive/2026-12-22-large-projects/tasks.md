@@ -1,0 +1,5 @@
+- [x] 1. Index on the photos of projects, also for existing databases
+- [x] 2. Complete and fast list of a project
+- [x] 3. Virtual grid and filmstrip
+- [x] 4. Request the list repeatedly only while photos are processed
+- [x] 5. Tests, measurements and walkthrough with 5,000 photos

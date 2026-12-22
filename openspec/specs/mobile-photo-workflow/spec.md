@@ -87,3 +87,21 @@ The project panel SHALL start with the date filter, followed by the data of the 
 #### Scenario: Add a tag on a phone
 - **WHEN** a user adds a tag on a 360×640 phone
 - **THEN** the field and its button are on the same line
+
+### Requirement: Only visible photos are rendered
+Grid and filmstrip SHALL create elements only for photos on the screen and close to it, while the scroll bar reflects all photos.
+
+#### Scenario: Scroll through a large project
+- **WHEN** a user scrolls to the end of a project with 5,000 photos
+- **THEN** the last photo is shown and the page has elements for less than 200 photos
+
+#### Scenario: Back from a photo
+- **WHEN** a user opens a photo far down in the grid and goes back on a phone
+- **THEN** the grid is at the same position
+
+### Requirement: Incomplete photo lists are visible
+If the photos of a project cannot be loaded completely, the workspace SHALL say so, offer to try again, and keep trying on its own.
+
+#### Scenario: Connection lost while loading
+- **WHEN** the newest photos of a project are shown and loading the older ones fails
+- **THEN** a message says that older photos are missing, and it disappears once all photos are loaded

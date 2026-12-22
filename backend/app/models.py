@@ -264,7 +264,7 @@ class ProjectAsset(Base):
         ForeignKey("projects.id", ondelete="CASCADE")
     )
     asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE")
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
     )
     added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

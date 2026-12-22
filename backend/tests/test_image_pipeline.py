@@ -264,7 +264,7 @@ async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLoca
     storage = PosixStorage.from_env()
     fallback = storage.derivative_path(asset.sha256, "thumb_1024", "jpg")
     fallback.write_bytes(_jpeg(size=(1024, 683)))
-    old_url = derivatives.preview_url(asset, storage)
+    old_url = derivatives.derivative_urls(asset, storage).preview_url
 
     async with TestSessionLocal() as db:
         merged = await db.merge(asset)
@@ -272,7 +272,7 @@ async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLoca
         assert not await derivatives.create_missing_derivatives(db, merged, storage)
         await db.commit()
 
-    url = derivatives.preview_url(asset, storage)
+    url = derivatives.derivative_urls(asset, storage).preview_url
     assert url != old_url
     response = await client.get(url)
     assert Image.open(BytesIO(response.content)).size == (2048, 1365)
@@ -358,7 +358,7 @@ async def test_medium_size_is_made_from_the_preview(
 
     async def medium():
         items = (await client.get(url)).json()
-        return next(i["medium_url"] for i in items if i["id"] == str(photo.id))
+        return next(i.get("medium_url") for i in items if i["id"] == str(photo.id))
 
     async with TestSessionLocal() as db:
         asset = await db.get(models.Asset, photo.id)
@@ -518,3 +518,38 @@ async def test_two_accounts_import_the_same_photo(
 
     _, repeated = await upload()
     assert repeated == {"status": "DUPLICATE", "asset_id": mine}
+
+
+@pytest.mark.asyncio
+async def test_project_lists_all_photos(client, add_photo, TestSessionLocal):
+    async with TestSessionLocal() as db:
+        ids = [uuid.uuid4() for _ in range(1200)]
+        db.add_all(
+            models.Asset(
+                id=asset_id,
+                user_id=USER_ID,
+                original_filename=f"{number}.jpg",
+                mime="image/jpeg",
+                size_bytes=1,
+                status=models.AssetStatus.READY,
+            )
+            for number, asset_id in enumerate(ids)
+        )
+        await db.flush()
+        db.add_all(
+            models.ProjectAsset(
+                project_id=add_photo.project_id, asset_id=asset_id, user_id=USER_ID
+            )
+            for asset_id in ids
+        )
+        await db.commit()
+
+    url = f"/v1/projects/{add_photo.project_id}/assets"
+    photos = (await client.get(url)).json()
+    assert {photo["id"] for photo in photos} == {str(asset_id) for asset_id in ids}
+    assert len((await client.get(url, params={"limit": 200})).json()) == 200
+    await client.request(
+        "DELETE",
+        f"/v1/projects/{add_photo.project_id}",
+        json={"confirm_title": "Pipeline", "delete_assets": True},
+    )

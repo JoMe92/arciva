@@ -142,6 +142,7 @@ function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
   return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
 }
+const FIRST_PHOTOS = 200
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
@@ -468,12 +469,11 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
 
 function mergePhotosFromItems(current: Photo[], items: AssetListItem[]): Photo[] {
   if (!items.length) return current
-  const nextMap = new Map<string, Photo>()
-  items.forEach((item) => {
-    const existing = current.find((photo) => photo.id === item.id)
-    nextMap.set(item.id, mapAssetToPhoto(item, existing))
+  const changed = new Map(items.map((item) => [item.id, item]))
+  return current.map((photo) => {
+    const item = changed.get(photo.id)
+    return item ? mapAssetToPhoto(item, photo) : photo
   })
-  return current.map((photo) => nextMap.get(photo.id) ?? photo)
 }
 
 type InteractionPatch = {
@@ -771,12 +771,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, projectInfoMutation]
   )
 
+  const completeListRef = useRef<string | null>(null)
+  const [photosMissing, setPhotosMissing] = useState(false)
+
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
-      const requestedAt = performance.now()
-      try {
-        const items = await listProjectAssets(id)
+      const showAll = (items: AssetListItem[]) => {
+        show(items)
+        completeListRef.current = id
+        setPhotosMissing(false)
+      }
+      let requestedAt = performance.now()
+      const show = (items: AssetListItem[]) => {
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
         const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
@@ -825,8 +832,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
 
         setCurrent(nextIndex)
+      }
+      try {
+        if (!prevPhotosRef.current.length) {
+          // A large project takes a moment, its newest photos do not.
+          const newest = await listProjectAssets(id, FIRST_PHOTOS)
+          if (newest.length < FIRST_PHOTOS) {
+            showAll(newest)
+            return
+          }
+          show(newest)
+          requestedAt = performance.now()
+        }
+        showAll(await listProjectAssets(id))
       } catch (err) {
         console.error(err)
+        // Later requests only bring news about photos that are already shown.
+        if (completeListRef.current !== id) setPhotosMissing(true)
       }
     },
     [id]
@@ -1587,12 +1609,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     if (!id) return
-    if (!photos.some((p) => !p.thumbSrc)) return
+    // Photos that failed stay without an image, asking again does not help.
+    const waiting = (photo: Photo) =>
+      !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
+    if (!photos.some(waiting)) return
     const timer = window.setInterval(() => {
       refreshAssets()
     }, 4000)
     return () => window.clearInterval(timer)
   }, [id, photos, refreshAssets])
+
+  useEffect(() => {
+    if (!photosMissing) return
+    const timer = window.setInterval(() => refreshAssets(), 10000)
+    return () => window.clearInterval(timer)
+  }, [photosMissing, refreshAssets])
 
   // Import Sheet
   const [importOpen, setImportOpen] = useState(false)
@@ -2591,6 +2622,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </div>
         )
       }
+
+      {photosMissing ? (
+        <div
+          role="alert"
+          className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
+        >
+          <span className="flex-1 py-2 pl-4">
+            {photos.length ? 'Older photos could not be loaded.' : 'The photos could not be loaded.'}
+          </span>
+          <button
+            type="button"
+            className="h-11 px-4 font-semibold underline"
+            onClick={() => refreshAssets()}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
 
       {
         isMobileLayout ? (

@@ -659,6 +659,9 @@ export default function ProjectWorkspace() {
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
   const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
   const quickFixSavingRef = useRef(false)
+  // Photos whose newest adjustments are not on the server yet, and when each was last saved.
+  const quickFixUnsavedRef = useRef(new Set<string>())
+  const quickFixSavedAtRef = useRef(new Map<string, number>())
   const [quickFixSaving, setQuickFixSaving] = useState(false)
   const [quickFixError, setQuickFixError] = useState<string | null>(null)
   const quickFixAdjustingRef = useRef(false)
@@ -752,6 +755,7 @@ export default function ProjectWorkspace() {
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
+      const requestedAt = performance.now()
       try {
         const items = await listProjectAssets(id)
         const prevPhotos = prevPhotosRef.current
@@ -792,6 +796,9 @@ export default function ProjectWorkspace() {
         // Pre-populate quick fix states from the list response to prevent flickering
         const nextQuickFixStates: Record<string, QuickFixState> = {}
         items.forEach(item => {
+          // The answer may be older than the adjustments made here.
+          if (quickFixUnsavedRef.current.has(item.id)) return
+          if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
           const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
           nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
         })
@@ -1860,6 +1867,8 @@ export default function ProjectWorkspace() {
         quickFixPersistedRef.current[assetId] = cloneQuickFixState(state)
         // A newer change is waiting, so this answer is already out of date.
         if (pending.has(assetId)) continue
+        quickFixUnsavedRef.current.delete(assetId)
+        quickFixSavedAtRef.current.set(assetId, performance.now())
         queryClient.setQueryData(['asset-detail', assetId, projectId], updated)
         setPhotos((prev) => mergePhotosFromItems(prev, [updated as unknown as AssetListItem]))
       } catch (error) {
@@ -1877,6 +1886,7 @@ export default function ProjectWorkspace() {
     (states: Record<string, QuickFixState>) => {
       for (const [assetId, state] of Object.entries(states)) {
         quickFixPendingRef.current.set(assetId, state)
+        quickFixUnsavedRef.current.add(assetId)
       }
       if (quickFixSaveTimeoutRef.current !== null) {
         window.clearTimeout(quickFixSaveTimeoutRef.current)
@@ -2013,7 +2023,8 @@ export default function ProjectWorkspace() {
     return 1
   }, [currentAssetDimensions?.width, currentAssetDimensions?.height])
   useEffect(() => {
-    if (!currentAssetId) return
+    // Saving the local adjustments updates the details, which leads back here.
+    if (!currentAssetId || quickFixUnsavedRef.current.has(currentAssetId)) return
     const serverPayload = currentAssetDetail?.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2122,6 +2133,10 @@ export default function ProjectWorkspace() {
       if (event.key === 'Escape') cancelCrop()
       else if (event.key === 'Enter' && !onButton) confirmCrop()
       else if (event.key === 'Tab' || onButton || event.target instanceof HTMLInputElement) return
+      // The frame handles its arrow keys itself.
+      else if (event.key.startsWith('Arrow') && event.target instanceof HTMLElement) {
+        if (event.target.closest('[data-testid="crop-frame"]')) return
+      }
       event.stopImmediatePropagation()
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })

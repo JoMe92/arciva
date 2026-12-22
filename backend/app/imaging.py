@@ -1,18 +1,21 @@
 from __future__ import annotations
 
+import atexit
 import hashlib
-import json
+import logging
 import os
 import shlex
 import shutil
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Tuple
+from typing import Any, Iterable, Mapping, Optional, Tuple
 
-from PIL import Image
+from PIL import ExifTags, Image
 
 from .deps import get_settings
+from .exiftool import ExifTool, ExifToolError
+
+logger = logging.getLogger("arciva.imaging")
 
 
 def upright_size(image: Image.Image) -> tuple[int, int]:
@@ -49,9 +52,9 @@ def _parse_exif_datetime(value: Optional[Any]) -> Optional[datetime]:
         dt = datetime.fromisoformat(value)
     except ValueError:
         return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+    # The time on the camera's clock, whatever its time zone was. Stored as UTC, and
+    # shown without converting it.
+    return dt.replace(tzinfo=timezone.utc)
 
 
 def _command_from_raw(raw: str) -> Optional[list[str]]:
@@ -108,6 +111,29 @@ def _get_exiftool_cmd() -> list[str]:
     return list(_EXIFTOOL_CMD)
 
 
+_EXIFTOOL = ExifTool(_get_exiftool_cmd)
+atexit.register(_EXIFTOOL.close)
+
+# From the time the camera noted to dates that programs may have written.
+CAPTURE_DATE_TAGS = (
+    "EXIF:DateTimeOriginal",
+    "EXIF:CreateDate",
+    "MakerNotes:DateTimeOriginal",
+    "XMP:DateTimeOriginal",
+    "QuickTime:CreateDate",
+    "XMP:CreateDate",
+    "IPTC:DateCreated",
+    # The last change. Some programs write no other date.
+    "EXIF:ModifyDate",
+)
+
+
+def capture_date(metadata: Mapping[str, Any]) -> Optional[datetime]:
+    """When a photo was taken, from the tags exiftool found."""
+    dates = (_parse_exif_datetime(metadata.get(tag)) for tag in CAPTURE_DATE_TAGS)
+    return next((date for date in dates if date), None)
+
+
 def read_exif(
     path: Path,
 ) -> tuple[
@@ -131,58 +157,25 @@ def read_exif(
     try:
         with Image.open(path) as im:
             width, height = upright_size(im)
-            if taken_at is None:
-                try:
-                    exif = im.getexif()
-                    dt = exif.get(36867) or exif.get(
-                        306
-                    )  # DateTimeOriginal or DateTime
-                    taken_at = _parse_exif_datetime(dt)
-                except Exception:  # pragma: no cover - best effort
-                    warnings.append("EXIF_PIL_PARSE_FAILED")
+            exif = im.getexif()
+            details = exif.get_ifd(ExifTags.IFD.Exif)
+            taken_at = (
+                _parse_exif_datetime(details.get(ExifTags.Base.DateTimeOriginal))
+                or _parse_exif_datetime(details.get(ExifTags.Base.DateTimeDigitized))
+                or _parse_exif_datetime(exif.get(ExifTags.Base.DateTime))
+            )
     except Exception:  # pragma: no cover - best effort
         warnings.append("EXIF_PIL_LOAD_FAILED")
 
-    cmd: Sequence[str] = _get_exiftool_cmd() + [
-        "-json",
-        "-G",
-        "-n",
-        str(path),
-    ]
     try:
-        proc = subprocess.run(
-            cmd,
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        parsed = json.loads(proc.stdout or "[]")
-        if isinstance(parsed, list) and parsed:
-            entry = parsed[0]
-            if isinstance(entry, dict):
-                # Remove the absolute path to avoid leaking server filesystem
-                # details
-                entry.pop("SourceFile", None)
-                metadata = entry
-                if taken_at is None:
-                    taken_at = (
-                        _parse_exif_datetime(entry.get("EXIF:DateTimeOriginal"))
-                        or _parse_exif_datetime(entry.get("EXIF:CreateDate"))
-                        or _parse_exif_datetime(
-                            entry.get("MakerNotes:DateTimeOriginal")
-                        )
-                        or _parse_exif_datetime(entry.get("QuickTime:CreateDate"))
-                        or _parse_exif_datetime(entry.get("XMP:CreateDate"))
-                        or _parse_exif_datetime(entry.get("IPTC:DateCreated"))
-                    )
-        else:
-            warnings.append("EXIF_NO_DATA")
+        metadata = _EXIFTOOL.read(path)
+        # The absolute path is a detail of the server.
+        metadata.pop("SourceFile", None)
+        taken_at = capture_date(metadata) or taken_at
     except FileNotFoundError:
         warnings.append("EXIFTOOL_NOT_INSTALLED")
-    except subprocess.CalledProcessError:  # pragma: no cover - best effort
+    except (OSError, ExifToolError) as exc:
+        logger.warning("exiftool cannot read %s: %s", path, exc)
         warnings.append("EXIFTOOL_ERROR")
-    except json.JSONDecodeError:  # pragma: no cover - best effort
-        warnings.append("EXIFTOOL_JSON_ERROR")
 
     return taken_at, (width, height), metadata, warnings

@@ -97,8 +97,11 @@ def _render_image(
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
         return True
-    mode, pixels, width, height, icc_profile = arciva_imaging.render_photo(
+    arciva_imaging.export_photo(
         source,
+        str(dest_path),
+        settings.output_format.value,
+        settings.jpeg_quality or 90,
         adjustments,
         (
             settings.long_edge
@@ -106,21 +109,6 @@ def _render_image(
             else None
         ),
     )
-    image = Image.frombuffer(mode, (width, height), pixels, "raw", mode, 0, 1)
-    save_kwargs: dict[str, object] = {}
-    if settings.output_format == schemas.ExportOutputFormat.JPEG:
-        if mode == "RGBA":
-            background = Image.new("RGB", image.size, "white")
-            background.paste(image, mask=image.getchannel("A"))
-            image = background
-        save_kwargs["quality"] = settings.jpeg_quality or 90
-        save_kwargs["optimize"] = True
-        save_kwargs["subsampling"] = 0
-    elif settings.output_format == schemas.ExportOutputFormat.TIFF:
-        save_kwargs["compression"] = "tiff_deflate"
-    if icc_profile:
-        save_kwargs["icc_profile"] = icc_profile
-    image.save(dest_path, format=settings.output_format.value, **save_kwargs)
     return False
 
 

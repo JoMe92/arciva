@@ -641,6 +641,41 @@ class QuickFixAdjustments(BaseModel):
     distortion: Optional[LensDistortionSettings] = None
 
 
+class LookAdjustments(QuickFixAdjustments):
+    """Crop, geometry and distortion depend on the single photo."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_framing(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        framing = {"crop", "geometry", "distortion"}
+        return {key: item for key, item in value.items() if key not in framing}
+
+
+class LookIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    adjustments: LookAdjustments
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("adjustments")
+    @classmethod
+    def _not_empty(cls, value: LookAdjustments) -> LookAdjustments:
+        if not value.model_dump(exclude_none=True):
+            raise ValueError("A look needs at least one adjustment")
+        return value
+
+
+class LookOut(BaseModel):
+    id: UUID
+    name: str
+    adjustments: dict[str, Any]
+
+
 class QuickFixBatchApply(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1)
     auto_exposure: bool = False

@@ -12,6 +12,7 @@ TABLE_DELETE_ORDER = [
     "project_assets",
     "assets",
     "projects",
+    "looks",
 ]
 
 

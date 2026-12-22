@@ -69,6 +69,8 @@ export default function VirtualizedAssetGrid<T>({
     handleScroll()
     return () => {
       clearTimeout(timer)
+      // The next listener would not know that photos are still hidden.
+      if (timer) setPassing(false)
       node.removeEventListener('scroll', handleScroll)
     }
   }, [onScrollMetrics])

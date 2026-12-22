@@ -27,7 +27,8 @@ router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
 PHOTO_DATE = func.coalesce(
     models.Asset.taken_at,
     (
-        func.datetime(models.Asset.created_at, "localtime")
+        # Text in the form of the other column, so that both compare correctly.
+        func.strftime("%Y-%m-%d %H:%M:%f000", models.Asset.created_at, "localtime")
         if engine.dialect.name == "sqlite"
         else models.Asset.created_at
     ),

@@ -606,8 +606,8 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
                     format="JPEG",
                     status=models.AssetStatus.READY,
                     size_bytes=1,
-                    # 1 January 1999, 00:10 in Berlin
-                    created_at=datetime(1998, 12, 31, 23, 10),
+                    # 1 January 1999, 00:00 in Berlin
+                    created_at=datetime(1998, 12, 31, 23, 0),
                 )
             )
             await db.commit()

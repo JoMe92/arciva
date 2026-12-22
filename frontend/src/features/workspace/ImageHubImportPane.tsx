@@ -3,6 +3,7 @@ import type { ImageHubAsset, ImageHubProject } from '../../shared/api/hub'
 import { withBase } from '../../shared/api/base'
 import type { PendingItem } from './importTypes'
 import type { HubTile, ImgType } from '../hub/types'
+import { photosNotInProject } from '../hub/utils'
 import ImageHubBrowser from '../hub/ImageHubBrowser'
 
 type ImageHubImportPaneProps = {
@@ -13,12 +14,11 @@ type ImageHubImportPaneProps = {
   onBack?: () => void
 }
 
-function createPendingItems(tile: HubTile, folderLabel: string): PendingItem[] {
-  const entries: PendingItem[] = []
+function createPendingItems(photos: ImageHubAsset[], folderLabel: string): PendingItem[] {
   const approximateSize = (type: ImgType) => (type === 'RAW' ? 48 * 1024 * 1024 : 12 * 1024 * 1024)
-  const pushItem = (asset: ImageHubAsset) => {
+  return photos.map((asset) => {
     const imgType = asset.type === 'RAW' ? 'RAW' : 'JPEG'
-    entries.push({
+    return {
       id: asset.asset_id,
       name: asset.original_filename,
       type: imgType,
@@ -27,11 +27,8 @@ function createPendingItems(tile: HubTile, folderLabel: string): PendingItem[] {
       selected: true,
       size: approximateSize(imgType),
       meta: { folder: folderLabel },
-    })
-  }
-  pushItem(tile.primary)
-  if (tile.secondary) pushItem(tile.secondary)
-  return entries
+    }
+  })
 }
 
 export default function ImageHubImportPane({
@@ -73,12 +70,14 @@ export default function ImageHubImportPane({
         if (next.has(tileId)) {
           next.delete(tileId)
         } else {
-          next.set(tileId, createPendingItems(tile, currentFolderLabel))
+          // Of a pair, only the photo that is still missing is added.
+          const photos = photosNotInProject(tile, currentProjectId)
+          next.set(tileId, createPendingItems(photos, currentFolderLabel))
         }
         return next
       })
     },
-    [currentFolderLabel, onProjectDirectoryChange]
+    [currentFolderLabel, currentProjectId, onProjectDirectoryChange]
   )
 
   const selectedIds = useMemo(() => new Set(selectedItemsMap.keys()), [selectedItemsMap])

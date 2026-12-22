@@ -8,7 +8,7 @@ import {
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
-import { buildFilters, createDefaultFilters, groupAssetsByPair } from './utils'
+import { buildFilters, createDefaultFilters, groupAssetsByPair, photosNotInProject } from './utils'
 import { useDebouncedValue } from './hooks'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
@@ -463,11 +463,7 @@ export default function ImageHubBrowser({
                     compact={compact}
                     selected={mode === 'select' ? !!selectedIds?.has(tile.id) : undefined}
                     disabled={
-                      mode === 'select' &&
-                      !!currentProjectId &&
-                      !!tile.primary.projects?.some(
-                        (project) => project.project_id === currentProjectId
-                      )
+                      mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                     }
                     onClick={() =>
                       mode === 'select' ? onToggleSelection?.(tile.id, tile) : showPhoto(tile)

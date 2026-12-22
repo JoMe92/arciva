@@ -72,6 +72,15 @@ export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   return orderedTiles
 }
 
+/** Photos of the tile that a project does not contain yet. */
+export function photosNotInProject(tile: HubTile, projectId?: string | null): ImageHubAsset[] {
+  const photos = tile.secondary ? [tile.primary, tile.secondary] : [tile.primary]
+  if (!projectId) return photos
+  return photos.filter(
+    (photo) => !photo.projects?.some((project) => project.project_id === projectId)
+  )
+}
+
 export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   month: 'short',

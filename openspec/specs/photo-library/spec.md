@@ -53,3 +53,14 @@ A photo in the library SHALL open in a large view that names its projects and le
 #### Scenario: Back on a phone
 - **WHEN** a user uses the back gesture in the large view
 - **THEN** the library is shown at the same position
+
+### Requirement: Add library photos to a project
+When a user adds photos from the library to a project, the library SHALL offer every photo that the project does not contain yet.
+
+#### Scenario: Photo already in the project
+- **WHEN** the project contains a photo
+- **THEN** the photo is marked as added and cannot be selected
+
+#### Scenario: Half of a pair is missing
+- **WHEN** the project contains only the RAW or only the JPEG file of a pair
+- **THEN** the pair can be selected and only the missing file is added

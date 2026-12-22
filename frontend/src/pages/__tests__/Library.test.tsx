@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -160,7 +160,9 @@ describe('Library', () => {
 
   it('shows an import that was processed while another page was open', async () => {
     vi.mocked(getAsset).mockReset()
-    vi.mocked(getAsset).mockResolvedValue({ status: 'READY' } as AssetDetail)
+    // The server answers only once the other page is open, however slow the machine is.
+    let finish: (asset: AssetDetail) => void = () => {}
+    vi.mocked(getAsset).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     renderLibrary()
     await tile('one')
     const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
@@ -171,7 +173,9 @@ describe('Library', () => {
     await screen.findByText(/Workspace/)
     expect(fetchAssets).toHaveBeenCalledTimes(1)
 
-    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    await act(async () => finish({ status: 'READY' } as AssetDetail))
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
     await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
   })

@@ -96,6 +96,8 @@ describe('TopBar layout', () => {
     expect(names).toEqual([
       'Auto enhance',
       'Social media canvas',
+      'Copy edits',
+      'Paste edits',
       'Stack JPEG + RAW',
       'Dark theme',
       'Settings',
@@ -104,5 +106,20 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media canvas' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('offers undo in the mobile menu once there is something to undo', () => {
+    const onUndo = vi.fn()
+    const bar = (undo?: () => void) => (
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout="mobile" onUndo={undo} />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar())
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: 'Undo last edit' })).not.toBeInTheDocument()
+    rerender(bar(onUndo))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo last edit' }))
+    expect(onUndo).toHaveBeenCalledOnce()
   })
 })

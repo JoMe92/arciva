@@ -21,7 +21,7 @@ from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
-from backend.app.services.dedup import adopt_duplicate_asset
+from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
     LARGE_PREVIEW_VARIANT,
@@ -212,15 +212,8 @@ async def ingest_asset(ctx, asset_id: str):
                 source_path,
             )
 
+            sha, duplicate = await find_content_key(db, asset, sha)
             if temp_exists:
-                duplicate = (
-                    await db.execute(
-                        select(models.Asset).where(
-                            models.Asset.sha256 == sha,
-                            models.Asset.id != asset.id,
-                        )
-                    )
-                ).scalar_one_or_none()
                 if duplicate:
                     logger.info(
                         "ingest_asset: asset=%s duplicate_of=%s",

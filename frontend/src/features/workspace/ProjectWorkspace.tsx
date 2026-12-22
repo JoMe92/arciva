@@ -4499,21 +4499,22 @@ export function ImportSheet({
   ) {
     return (
       <aside
-        className={`${wrapperClass} flex h-full min-h-0 flex-col gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] p-3 text-[11px] leading-tight`}
+        className={`${wrapperClass} flex min-h-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2 text-[11px] leading-tight lg:h-full lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-3 lg:p-3`}
       >
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Destination
           </div>
-          <div className="mt-1 truncate text-sm font-medium text-[var(--text,#1F1E1B)]">
+          <div className="truncate text-sm lg:mt-1 font-medium text-[var(--text,#1F1E1B)]">
+            <span className="font-normal text-[var(--text-muted,#6B645B)] lg:hidden">To </span>
             {destination}
           </div>
         </div>
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Duplicates
           </div>
-          <label className="mt-1 flex items-center gap-2 text-[11px]">
+          <label className="flex min-h-9 items-center gap-2 text-[11px] lg:mt-1 lg:min-h-0">
             <input
               type="checkbox"
               checked={ignoreDup}
@@ -4524,22 +4525,22 @@ export function ImportSheet({
           </label>
         </div>
         <div>
-          <div className="font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)]">
+          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
             Selection
           </div>
-          <div className="mt-1 text-sm font-medium text-[var(--text,#1F1E1B)]">
+          <div className="text-sm font-medium lg:mt-1 text-[var(--text,#1F1E1B)]">
             {selectedItems.length
               ? `${selectedItems.length} asset${selectedItems.length === 1 ? '' : 's'} selected`
               : 'Nothing selected yet'}
           </div>
-          <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
             {selectedTypes.length ? selectedTypes.join(' / ') : 'Waiting for selection'}
           </div>
-          <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
             {selectionSummaryText}
           </div>
           {includeHubSelection && hubSelectionList.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[11px] text-[var(--text-muted,#6B645B)]">
+            <ul className="mt-2 hidden space-y-1 text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
               {hubSelectionList.slice(0, 4).map((name) => (
                 <li key={name} className="truncate">
                   - {name}

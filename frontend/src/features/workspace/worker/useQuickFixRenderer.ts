@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getQuickFixClient } from './client'
+import { renderPhoto } from './client'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 type WorkerAsset = {
@@ -36,14 +36,15 @@ export function useQuickFixRenderer(
 
   const pendingRef = useRef<RenderRequest | null>(null)
   const runningRef = useRef(false)
-  const loadedUrlRef = useRef<string | null>(null)
-  const mountedRef = useRef(true)
+  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    mountedRef.current = true
+    const controller = new AbortController()
+    abortRef.current = controller
     return () => {
-      mountedRef.current = false
+      controller.abort()
       pendingRef.current = null
+      runningRef.current = false
     }
   }, [])
 
@@ -57,46 +58,30 @@ export function useQuickFixRenderer(
     }
     pendingRef.current = { asset, url, adjustments }
 
+    const signal = abortRef.current?.signal
+    if (!signal) return
+
     const run = async () => {
       if (runningRef.current) return
       runningRef.current = true
       setIsProcessing(true)
-      try {
-        while (pendingRef.current && mountedRef.current) {
-          const request = pendingRef.current
-          pendingRef.current = null
-          try {
-            const client = await getQuickFixClient()
-            if (loadedUrlRef.current !== request.url) {
-              loadedUrlRef.current = null
-              const response = await fetch(request.url, { credentials: 'include' })
-              if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-              const bitmap = await createImageBitmap(await response.blob())
-              await client.setImage(bitmap, bitmap.width, bitmap.height)
-              loadedUrlRef.current = request.url
-            }
-            const result = await client.render(null, 0, 0, request.adjustments)
-            const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
-            if (!result.width || pixels.length !== result.width * result.height * 4) {
-              throw new Error('Renderer returned an invalid image')
-            }
-            if (!mountedRef.current) return
-            setRendered({
-              assetId: request.asset.id,
-              image: new ImageData(pixels, result.width, result.height),
-            })
-            setError(null)
-          } catch (err) {
-            // Reload the source next time in case the worker lost its image.
-            loadedUrlRef.current = null
-            console.error('Quick Fix render failed:', err)
-            if (mountedRef.current) setError(err instanceof Error ? err.message : String(err))
-          }
+      while (pendingRef.current && !signal.aborted) {
+        const request = pendingRef.current
+        pendingRef.current = null
+        try {
+          const image = await renderPhoto(request.url, request.adjustments, signal)
+          if (signal.aborted) return
+          setRendered({ assetId: request.asset.id, image })
+          setError(null)
+        } catch (err) {
+          if (signal.aborted) return
+          console.error('Quick Fix render failed:', err)
+          setError(err instanceof Error ? err.message : String(err))
         }
-      } finally {
-        runningRef.current = false
-        if (mountedRef.current) setIsProcessing(false)
       }
+      if (signal.aborted) return
+      runningRef.current = false
+      setIsProcessing(false)
     }
     void run()
     // `asset` is rebuilt whenever photo data changes; its id and url identify the image.

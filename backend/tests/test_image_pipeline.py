@@ -6,7 +6,7 @@ import subprocess
 import uuid
 import zipfile
 from io import BytesIO
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
@@ -369,6 +369,27 @@ async def test_medium_size_is_made_from_the_preview(
         assert await derivatives.create_missing_derivatives(db, asset, storage)
         await db.commit()
     assert (await client.get(await medium())).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_metadata_is_read_once_without_a_capture_date(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import assets as assets_service
+
+    photo = await add_photo(_jpeg(color=(77, 1, 90)))
+    async with TestSessionLocal() as db:
+        asset = await db.get(models.Asset, photo.id)
+        asset.taken_at, asset.width, asset.height = None, 40, 30
+        asset.metadata_json = {"File:FileType": "JPEG"}
+        await db.commit()
+
+    read_exif = MagicMock(return_value=(None, (40, 30), None, []))
+    monkeypatch.setattr(assets_service, "read_exif", read_exif)
+    response = await client.get(f"/v1/assets/{photo.id}")
+    assert response.status_code == 200
+    assert response.json()["metadata"] == {"File:FileType": "JPEG"}
+    read_exif.assert_not_called()
 
 
 @pytest.mark.asyncio

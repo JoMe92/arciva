@@ -365,7 +365,8 @@ async def ensure_asset_metadata_populated(
         await db.commit()
         await db.refresh(asset)
 
-    if asset.metadata_json and asset.taken_at and asset.width and asset.height:
+    # Many photos have no capture date, so a missing one is no reason to look again.
+    if asset.metadata_json and asset.width and asset.height:
         if not cache_payload:
             write_metadata_cache(
                 storage,

@@ -17,6 +17,7 @@ from .routers import (
     assets,
     settings,
     hub,
+    looks,
     export_jobs,
     bulk_image_exports,
     auth,
@@ -113,7 +114,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         yield
 
-    app = FastAPI(title="Arciva API", version="0.7.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.8.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -132,6 +133,7 @@ def create_app() -> FastAPI:
     app.include_router(assets.router)
     app.include_router(settings.router)
     app.include_router(hub.router)
+    app.include_router(looks.router)
     app.include_router(export_jobs.router)
     app.include_router(bulk_image_exports.router)
 

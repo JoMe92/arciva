@@ -2127,6 +2127,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => applyQuickFixChange(createDefaultQuickFixState, 'Reset Quick Fix', 'everything'),
     [applyQuickFixChange]
   )
+  /** Gives photos the edits of another one. Crop and geometry stay their own. */
+  const transferLook = useCallback(
+    (look: QuickFixState, ids: Iterable<string>, description: string) => {
+      const undoStates: Record<string, QuickFixState> = {}
+      const redoStates: Record<string, QuickFixState> = {}
+      for (const id of ids) {
+        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const next = withFraming(look, own)
+        if (areQuickFixStatesEqual(own, next)) continue
+        undoStates[id] = own
+        redoStates[id] = next
+      }
+      if (!Object.keys(redoStates).length) return
+      history.push({
+        description,
+        undo: () => setQuickFixStates(undoStates),
+        redo: () => setQuickFixStates(redoStates),
+      })
+      setQuickFixStates(redoStates)
+    },
+    [history, quickFixStateByPhoto, setQuickFixStates]
+  )
+  const handleApplyLook = useCallback(
+    (look: QuickFixState) => {
+      if (!currentAssetId) return
+      const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
+      transferLook(look, new Set(ids), 'Apply look')
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
+  )
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -2173,6 +2203,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
+      onApplyLook: handleApplyLook,
       previewBusy: false,
       saving: quickFixSaving,
       errorMessage: quickFixError,
@@ -2188,6 +2219,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       applyQuickFixChange,
       cropping,
       currentQuickFixState,
+      handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
@@ -2314,23 +2346,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   const canPasteEdits = actionCount > 0 && copiedEdits !== null
   const pasteEdits = () => {
-    if (!canPasteEdits) return
-    const undoStates: Record<string, QuickFixState> = {}
-    const redoStates: Record<string, QuickFixState> = {}
-    for (const id of selectedPhotoIds) {
-      const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-      const next = withFraming(copiedEdits, own)
-      if (areQuickFixStatesEqual(own, next)) continue
-      undoStates[id] = own
-      redoStates[id] = next
-    }
-    if (!Object.keys(redoStates).length) return
-    history.push({
-      description: 'Paste edits',
-      undo: () => setQuickFixStates(undoStates),
-      redo: () => setQuickFixStates(redoStates),
-    })
-    setQuickFixStates(redoStates)
+    if (canPasteEdits) transferLook(copiedEdits, selectedPhotoIds, 'Paste edits')
   }
   useEditShortcuts({
     onCopy: copyEdits,

@@ -340,6 +340,22 @@ class AppSetting(Base):
     )
 
 
+class Look(Base):
+    """Edits a user saved under a name, without crop and geometry."""
+
+    __tablename__ = "looks"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_looks_user_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    adjustments: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
 class ExportJobStatus(str, enum.Enum):
     QUEUED = "queued"
     RUNNING = "running"

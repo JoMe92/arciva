@@ -1,6 +1,7 @@
 import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
+import { countLabel } from '../utils'
 
 const DATE_FULL_FORMAT = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
@@ -65,7 +66,7 @@ export default function ProjectList({
                 <div className="min-w-0 flex-1">
                   <div className="truncate">{project.name}</div>
                   <div className="text-xs text-[var(--text-muted,#6B645B)]">
-                    {project.asset_count} photos • Updated{' '}
+                    {countLabel(project.asset_count)} • Updated{' '}
                     {project.updated_at
                       ? DATE_FULL_FORMAT.format(new Date(project.updated_at))
                       : '—'}

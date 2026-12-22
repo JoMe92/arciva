@@ -218,6 +218,9 @@ async def _ready_asset(db: AsyncSession, asset_id: UUID, user: models.User):
     return asset
 
 
+SMALL_IMAGE_BYTES = 256 * 1024
+
+
 def _image_response(
     request: Request, sha256: str, variant: str, path: Path
 ) -> Response:
@@ -235,6 +238,9 @@ def _image_response(
     known = request.headers.get("if-none-match", "")
     if etag in (tag.strip().removeprefix("W/") for tag in known.split(",")):
         return Response(status_code=304, headers=headers)
+    if stat.st_size <= SMALL_IMAGE_BYTES:
+        # Reading at once takes less time than handing the file to a thread.
+        return Response(path.read_bytes(), media_type="image/jpeg", headers=headers)
     return FileResponse(path, media_type="image/jpeg", headers=headers)
 
 

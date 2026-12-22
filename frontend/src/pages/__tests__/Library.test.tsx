@@ -112,6 +112,26 @@ describe('Library', () => {
     expect(await tile('one')).toBeInTheDocument()
   })
 
+  it('keeps the photos and stops asking when older ones cannot be loaded', async () => {
+    const page = { assets: [photo('one')], total: 2, next_cursor: 'next', buckets: [] }
+    let broken = true
+    fetchAssets.mockImplementation(async ({ cursor }) => {
+      if (!cursor) return page
+      if (broken) throw new Error('offline')
+      return { ...page, assets: [photo('two')], next_cursor: null }
+    })
+    renderLibrary()
+    expect(await screen.findByText('Older photos could not be loaded.')).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(fetchAssets).toHaveBeenCalledTimes(2)
+
+    broken = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await tile('two')).toBeInTheDocument()
+    expect(screen.queryByText('Older photos could not be loaded.')).toBeNull()
+  })
+
   it('opens a photo, steps on and closes it by going back', async () => {
     renderLibrary()
     fireEvent.click(await tile('one'))

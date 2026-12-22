@@ -5,6 +5,7 @@ import * as assetsApi from '../../../shared/api/assets'
 // Mock dependencies of mapAssetToPhoto
 vi.mock('../../../shared/api/assets', () => ({
     assetThumbUrl: vi.fn((item) => `thumb-${item.id}.jpg`),
+    assetGridUrl: () => null,
     assetPreviewUrl: vi.fn((item) => `preview-${item.id}.jpg`),
 }))
 

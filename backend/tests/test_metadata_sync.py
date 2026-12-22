@@ -1,57 +1,8 @@
 from uuid import uuid4
 from datetime import datetime
 from unittest.mock import MagicMock, patch
-from PIL import Image
 from backend.app import schemas, models
-from backend.app.services.adjustments import apply_crop_rotate
 from backend.app.services.assets import serialize_asset_item
-
-
-def test_apply_crop_rotate_float_ratio():
-    # Square 100x100
-    img = Image.new("RGB", (100, 100), color="red")
-    # Request 4:3 (1.333)
-    settings = schemas.CropSettings(aspect_ratio=4 / 3)
-    result = apply_crop_rotate(img, settings)
-
-    # 4:3 on square should crop height
-    # new_height = 100 / (4/3) = 75
-    assert result.width == 100
-    assert result.height == 75
-
-
-def test_apply_crop_rotate_string_ratio():
-    # Square 100x100
-    img = Image.new("RGB", (100, 100), color="red")
-    # Request "16:9"
-    settings = schemas.CropSettings(aspect_ratio="16:9")
-    result = apply_crop_rotate(img, settings)
-
-    # 16:9 on square should crop height
-    # new_height = 100 / (16/9) = 56.25 -> 56
-    assert result.width == 100
-    assert result.height == 56
-
-
-def test_apply_crop_rotate_invalid_string_ratio():
-    img = Image.new("RGB", (100, 100), color="red")
-    # Request "invalid"
-    settings = schemas.CropSettings(aspect_ratio="invalid")
-    result = apply_crop_rotate(img, settings)
-
-    # Should fall back to no crop (100x100)
-    assert result.width == 100
-    assert result.height == 100
-
-
-def test_apply_crop_rotate_zero_ratio():
-    img = Image.new("RGB", (100, 100), color="red")
-    # Request 0.0 (Original/Free)
-    settings = schemas.CropSettings(aspect_ratio=0.0)
-    result = apply_crop_rotate(img, settings)
-
-    assert result.width == 100
-    assert result.height == 100
 
 
 def test_quick_fix_adjustments_schema_validation():
@@ -59,9 +10,10 @@ def test_quick_fix_adjustments_schema_validation():
     adj = schemas.QuickFixAdjustments(crop=schemas.CropSettings(aspect_ratio=1.5))
     assert adj.crop.aspect_ratio == 1.5
 
-    # Test string
+    # Ratios may be written as text; unusable text means no crop
     adj = schemas.QuickFixAdjustments(crop=schemas.CropSettings(aspect_ratio="16:9"))
-    assert adj.crop.aspect_ratio == "16:9"
+    assert adj.crop.aspect_ratio == 16 / 9
+    assert schemas.CropSettings(aspect_ratio="invalid").aspect_ratio == 0.0
 
     # Test None/Default
     adj = schemas.QuickFixAdjustments(crop=schemas.CropSettings())

@@ -13,8 +13,8 @@ importers:
   frontend:
     dependencies:
       '@JoMe92/quickfix-renderer':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -109,8 +109,8 @@ importers:
 
 packages:
 
-  '@JoMe92/quickfix-renderer@0.3.0':
-    resolution: {integrity: sha512-PpQ4wy87MWV3udWwACTEmTgundyhsVv0K2KJnmfM0tuE02aHfUgydXcOSaxyFMmwbfusdn27aTY+HgWrbFW12g==, tarball: https://npm.pkg.github.com/download/@JoMe92/quickfix-renderer/0.3.0/ab76227f0f0ecb5c9bdc7c3700325cfec0981fff}
+  '@JoMe92/quickfix-renderer@0.4.0':
+    resolution: {integrity: sha512-BwEJ18zMK4WtQHv/TaoBLUrH9PuS/Q7gpVqI54kkIxnmF+d1BkkqrgeaouJHJXiI8O3pKdF2euPDJ6DZBNlCMw==, tarball: https://npm.pkg.github.com/download/@JoMe92/quickfix-renderer/0.4.0/4bc6de9f3060f5d5ceac474fbb96a50ffd4a1635}
 
   '@acemir/cssom@0.9.33':
     resolution: {integrity: sha512-52IMmrBsIsDZLp/KFM+KmaMLJ8GTj113K+iFGFCoOjstZSZbsAxMJE8KYtwao7bz1LsEG810ts1m5wvkVEqPlg==}
@@ -3034,7 +3034,7 @@ packages:
 
 snapshots:
 
-  '@JoMe92/quickfix-renderer@0.3.0': {}
+  '@JoMe92/quickfix-renderer@0.4.0': {}
 
   '@acemir/cssom@0.9.33': {}
 

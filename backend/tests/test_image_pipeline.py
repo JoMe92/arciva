@@ -1,0 +1,292 @@
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import uuid
+import zipfile
+from io import BytesIO
+from unittest.mock import AsyncMock
+
+import pytest
+import pytest_asyncio
+from PIL import Image, ImageStat
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from backend.app import models
+from backend.app.adapters.raw_py import RawPyAdapter
+from backend.app.db import configure_sqlite
+from backend.app.services import derivatives
+from backend.app.storage import PosixStorage
+
+USER_ID = uuid.UUID("12345678-1234-5678-1234-567812345678")
+
+
+def _jpeg(size=(600, 400), color=(90, 80, 70), **kwargs) -> bytes:
+    with BytesIO() as buffer:
+        Image.new("RGB", size, color).save(buffer, format="JPEG", **kwargs)
+        return buffer.getvalue()
+
+
+@pytest_asyncio.fixture
+async def add_photo(client, TestSessionLocal):
+    response = await client.post("/v1/projects", json={"title": "Pipeline"})
+    project_id = uuid.UUID(response.json()["id"])
+
+    async def _add(data: bytes, name: str = "photo.jpg", *, imported: bool = True):
+        storage = PosixStorage.from_env()
+        sha = hashlib.sha256(data + uuid.uuid4().bytes).hexdigest()
+        asset = models.Asset(
+            id=uuid.uuid4(),
+            user_id=USER_ID,
+            format="JPEG",
+            original_filename=name,
+            mime="image/jpeg",
+            size_bytes=len(data),
+            status=models.AssetStatus.QUEUED,
+        )
+        if imported:
+            path = storage.original_path_for(sha, "." + name.rsplit(".", 1)[1])
+            path.write_bytes(data)
+            asset.sha256 = sha
+            asset.storage_uri = storage.storage_key_for(path)
+            asset.status = models.AssetStatus.READY
+        else:
+            path = storage.temp_path_for(str(asset.id))
+            path.write_bytes(data)
+        async with TestSessionLocal() as db:
+            db.add(asset)
+            link = models.ProjectAsset(
+                user_id=USER_ID, project_id=project_id, asset_id=asset.id
+            )
+            db.add(link)
+            await db.flush()
+            db.add(models.MetadataState(link_id=link.id))
+            await db.commit()
+        return asset
+
+    _add.project_id = project_id
+    return _add
+
+
+async def _export(client, project_id, asset, **settings):
+    response = await client.post(
+        "/v1/export-jobs",
+        json={
+            "project_id": str(project_id),
+            "photo_ids": [str(asset.id)],
+            "settings": settings,
+        },
+    )
+    assert response.status_code in {200, 201, 202}, response.text
+    job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+    if job["status"] != "completed":
+        return job, None
+    archive = await client.get(job["download_url"])
+    with zipfile.ZipFile(BytesIO(archive.content)) as files:
+        with Image.open(BytesIO(files.read(files.namelist()[0]))) as image:
+            image.load()
+            return job, image
+
+
+@pytest.mark.asyncio
+async def test_export_contains_saved_edits(client, add_photo):
+    asset = await add_photo(_jpeg())
+    url = f"/v1/projects/{add_photo.project_id}/assets/{asset.id}/quick-fix"
+    edits = {
+        "crop": {"aspect_ratio": 1.0},
+        "exposure": {"exposure": 1.0},
+        "geometry": {"flipHorizontal": True},
+    }
+    saved = await client.patch(url, json=edits)
+    assert saved.status_code == 200
+    stored = saved.json()["metadata_state"]["edits"]["quick_fix"]
+    assert stored["geometry"]["flipHorizontal"] is True
+
+    _, image = await _export(client, add_photo.project_id, asset)
+    assert image.size == (400, 400)
+    assert ImageStat.Stat(image).mean[0] > 120
+
+    _, image = await _export(
+        client, add_photo.project_id, asset, size_mode="resize", long_edge=100
+    )
+    assert image.size == (100, 100)
+
+
+@pytest.mark.asyncio
+async def test_unedited_export_keeps_size_and_profile(client, add_photo):
+    asset = await add_photo(_jpeg(icc_profile=b"display-p3"))
+    _, image = await _export(client, add_photo.project_id, asset)
+    assert image.size == (600, 400)
+    assert image.info["icc_profile"] == b"display-p3"
+
+
+@pytest.mark.asyncio
+async def test_transparency_survives_export(client, add_photo):
+    with BytesIO() as buffer:
+        Image.new("RGBA", (60, 40), (200, 0, 0, 0)).save(buffer, format="PNG")
+        asset = await add_photo(buffer.getvalue(), "logo.png")
+
+    for output_format in ("PNG", "TIFF"):
+        _, image = await _export(
+            client, add_photo.project_id, asset, output_format=output_format
+        )
+        assert (image.mode, image.getpixel((5, 5))[3]) == ("RGBA", 0)
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="JPEG")
+    assert min(image.convert("RGB").getpixel((5, 5))) > 250
+
+
+@pytest.mark.asyncio
+async def test_unedited_tiff_export_keeps_bit_depth(client, add_photo):
+    with BytesIO() as buffer:
+        Image.new("I;16", (60, 40), 12345).save(buffer, format="TIFF")
+        asset = await add_photo(buffer.getvalue(), "scan.tif")
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="TIFF")
+    assert (image.mode, image.getpixel((5, 5))) == ("I;16", 12345)
+
+
+@pytest.mark.asyncio
+async def test_raw_photo_is_developed_for_export(client, add_photo, monkeypatch):
+    developed = b"P6 300 200 255\n" + bytes((200, 40, 40)) * (300 * 200)
+    monkeypatch.setattr(RawPyAdapter, "develop", lambda self, path: developed)
+    asset = await add_photo(b"sensor data", "photo.arw")
+    job, image = await _export(client, add_photo.project_id, asset)
+    assert job["status"] == "completed"
+    assert (image.format, image.size) == ("JPEG", (300, 200))
+    assert ImageStat.Stat(image).mean[0] > 180
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["broken.jpg", "broken.arw"])
+async def test_unreadable_photo_fails_the_job(client, add_photo, name):
+    asset = await add_photo(b"damaged", name)
+    job, _ = await _export(client, add_photo.project_id, asset)
+    assert job["status"] == "failed"
+    assert name in job["error_message"]
+
+
+@pytest.mark.asyncio
+async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLocal):
+    asset = await add_photo(_jpeg(size=(3000, 2000)))
+    storage = PosixStorage.from_env()
+    fallback = storage.derivative_path(asset.sha256, "thumb_1024", "jpg")
+    fallback.write_bytes(_jpeg(size=(1024, 683)))
+    old_url = derivatives.preview_url(asset, storage)
+
+    async with TestSessionLocal() as db:
+        merged = await db.merge(asset)
+        assert await derivatives.create_missing_preview(db, merged, storage)
+        assert not await derivatives.create_missing_preview(db, merged, storage)
+        await db.commit()
+
+    url = derivatives.preview_url(asset, storage)
+    assert url != old_url
+    response = await client.get(url)
+    assert Image.open(BytesIO(response.content)).size == (2048, 1365)
+    assert "immutable" in response.headers["cache-control"]
+
+    plain = url.split("?")[0]
+    response = await client.get(plain)
+    assert response.headers["cache-control"] == "private, no-cache"
+    again = await client.get(plain, headers={"If-None-Match": response.headers["etag"]})
+    assert again.status_code == 304
+    assert again.content == b""
+
+
+@pytest.mark.asyncio
+async def test_same_derivative_can_be_stored_concurrently(add_photo, TestSessionLocal):
+    asset = await add_photo(_jpeg())
+    storage = PosixStorage.from_env()
+
+    async def store(data: bytes) -> None:
+        async with TestSessionLocal() as db:
+            await derivatives.store_derivative(
+                db,
+                asset,
+                storage,
+                sha256=asset.sha256,
+                variant="thumb_256",
+                data=data,
+                size=(256, 171),
+            )
+            await db.commit()
+
+    contents = [bytes([i]) * 100_000 for i in range(8)]
+    await asyncio.gather(*(store(data) for data in contents))
+
+    path = storage.derivative_path(asset.sha256, "thumb_256", "jpg")
+    assert path.read_bytes() in contents
+    assert not list(path.parent.glob("*.tmp"))
+
+
+@pytest.mark.asyncio
+async def test_damaged_photo_does_not_stop_the_preview_job(
+    add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.worker import worker
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    storage = PosixStorage.from_env()
+    photos = [await add_photo(_jpeg()) for _ in range(3)]
+    first, *others = sorted(photos, key=lambda photo: photo.id.hex)
+    storage.path_from_key(first.storage_uri).write_bytes(b"damaged")
+
+    # Small batches, so the job also has to continue after a full one.
+    monkeypatch.setattr(worker, "PREVIEW_BACKFILL_BATCH", 2)
+    redis = AsyncMock()
+    batch: tuple = ()
+    while batch is not None:
+        redis.enqueue_job.reset_mock()
+        await worker.create_missing_previews({"redis": redis}, *batch)
+        queued = redis.enqueue_job.await_args
+        batch = queued.args[1:] if queued else None
+
+    def has_preview(photo):
+        return storage.find_derivative(photo.sha256, "preview_2048", "jpg") is not None
+
+    assert not has_preview(first)
+    assert all(has_preview(photo) for photo in others)
+
+
+@pytest.mark.asyncio
+async def test_import_keeps_similar_photos(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.worker import worker
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    # Flat images of nearly the same colour, like two shots of a burst.
+    shots = [
+        await add_photo(_jpeg(color=(50, 60, blue)), imported=False)
+        for blue in (100, 110)
+    ]
+    for shot in shots:
+        result = await worker.ingest_asset({}, str(shot.id))
+        assert result.get("ok"), result
+
+    copy = await add_photo(_jpeg(color=(50, 60, 100), comment=b"copy"), imported=False)
+    result = await worker.ingest_asset({}, str(copy.id))
+    assert result == {"duplicate_of": str(shots[0].id), "pixel": True}
+
+    async with TestSessionLocal() as db:
+        rows = await db.execute(
+            select(models.Derivative.variant).where(
+                models.Derivative.asset_id == shots[0].id
+            )
+        )
+        assert set(rows.scalars()) == set(derivatives.DERIVATIVE_SIZES)
+
+
+@pytest.mark.asyncio
+async def test_sqlite_reads_do_not_wait_for_writers(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'wal.db'}")
+    configure_sqlite(engine)
+    async with engine.begin() as setup:
+        await setup.execute(text("CREATE TABLE t (n INTEGER)"))
+    async with engine.connect() as writer, engine.connect() as reader:
+        await writer.execute(text("INSERT INTO t VALUES (1)"))
+        assert (await reader.execute(text("SELECT count(*) FROM t"))).scalar() == 0
+        await writer.commit()
+    await engine.dispose()

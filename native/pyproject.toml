@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "arciva-imaging"
+version = "0.2.0"
+description = "Native image pipeline for Arciva"
+requires-python = ">=3.11"
+
+[tool.maturin]
+features = ["extension-module"]

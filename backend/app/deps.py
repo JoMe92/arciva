@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     photo_store_state: dict[str, Any] | None = None
     experimental_photo_store_enabled: bool = False
 
-    thumb_sizes: List[int] = [256]
     max_upload_mb: int = 200
     worker_concurrency: int = 2
     logs_dir: str = "logs"
@@ -59,21 +58,6 @@ class Settings(BaseSettings):
             if s.startswith("[") and s.endswith("]"):
                 return json.loads(s)
             return [p.strip() for p in s.split(",") if p.strip()]
-        return v
-
-    @field_validator("thumb_sizes", mode="before")
-    @classmethod
-    def parse_thumb_sizes(cls, v):
-        # Accept [256], "256", "128,256"
-        if isinstance(v, list):
-            return [int(x) for x in v]
-        if isinstance(v, str):
-            s = v.strip()
-            if s.startswith("[") and s.endswith("]"):
-                return [int(x) for x in json.loads(s)]
-            return [int(x.strip()) for x in s.split(",") if x.strip()]
-        if isinstance(v, int):
-            return [v]
         return v
 
 

@@ -10,6 +10,7 @@ import { TOKENS } from './utils'
 import {
   listProjectAssets,
   assetThumbUrl,
+  assetGridUrl,
   assetPreviewUrl,
   updateAssetInteractions,
   getAsset,
@@ -405,6 +406,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
+  const gridSrc = assetGridUrl(item) ?? existing?.gridSrc ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -443,6 +445,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     rejected,
     tag: colorLabel,
     thumbSrc,
+    gridSrc,
     previewSrc,
     placeholderRatio,
     isPreview,

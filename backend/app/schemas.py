@@ -190,6 +190,7 @@ class AssetListItem(BaseModel):
     status: AssetStatus
     taken_at: Optional[datetime] = None
     thumb_url: Optional[str] = None
+    grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
     size_bytes: Optional[int] = None
@@ -475,11 +476,33 @@ class ImageHubAssetsResponse(BaseModel):
 
 
 # Quick-Fix Adjustments
+class CropRect(BaseModel):
+    """Visible part of the photo, as fractions of its size."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+
 class CropSettings(BaseModel):
     aspect_ratio: Optional[Union[float, str]] = (
         0.0  # 0.0 = Original/Free? Or use specific values like "1:1".
     )
     rotation: float = 0.0
+    rect: Optional[CropRect] = None
+
+    @field_validator("aspect_ratio")
+    @classmethod
+    def parse_ratio(cls, value):
+        """Accept "3:2" as well as 1.5; anything unusable means no crop."""
+        if not isinstance(value, str):
+            return value
+        width, _, height = value.partition(":")
+        try:
+            return float(width) / float(height or 1)
+        except (ValueError, ZeroDivisionError):
+            return 0.0
 
 
 class ExposureSettings(BaseModel):
@@ -502,6 +525,8 @@ class GrainSettings(BaseModel):
 class GeometrySettings(BaseModel):
     vertical: float = 0.0
     horizontal: float = 0.0
+    flipVertical: bool = False
+    flipHorizontal: bool = False
 
 
 class CurvePoint(BaseModel):

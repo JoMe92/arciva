@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
+from ..services.derivatives import preview_url, thumb_url
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.image_hub")
@@ -29,24 +30,6 @@ def _color_label_to_schema(
         except ValueError:
             return schemas.ColorLabel.NONE
     return schemas.ColorLabel.NONE
-
-
-def _thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "thumb_256", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/thumbs/256"
-    return None
-
-
-def _preview_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if not asset.sha256:
-        return None
-    path = storage.find_derivative(asset.sha256, "preview_raw", "jpg")
-    if path:
-        return f"/v1/assets/{asset.id}/preview"
-    return None
 
 
 @router.get("/projects", response_model=schemas.ImageHubProjectListResponse)
@@ -401,8 +384,8 @@ async def list_hub_assets(
                     width=asset.width,
                     height=asset.height,
                     created_at=asset.created_at,
-                    thumb_url=_thumb_url(asset, storage),
-                    preview_url=_preview_url(asset, storage),
+                    thumb_url=thumb_url(asset, storage),
+                    preview_url=preview_url(asset, storage),
                     is_paired=False,
                     pair_id=None,
                     rating=(

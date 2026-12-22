@@ -14,6 +14,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.77.0'
   - '@typescript-eslint/visitor-keys@8.77.0'
   - typescript-eslint@8.77.0
+  - '@JoMe92/quickfix-renderer@0.4.0'
 overrides:
   'glob@11': '>=14.0.0 <15'
   'minimatch@10': '>=11.0.8 <12'

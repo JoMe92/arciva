@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import NoticeBar from '../components/NoticeBar'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import { Project } from '../features/projects/types'
 import { unique, projectFromApi } from '../features/projects/utils'
@@ -404,11 +405,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   )
   const isMobileLayout = useCompactLayout().compact
 
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 6000)
-    return () => clearTimeout(timer)
-  }, [notice])
+  const closeNotice = useCallback(() => setNotice(null), [])
 
   const {
     data: apiProjects,
@@ -872,21 +869,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       </main>
       {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
       {notice ? (
-        <div
-          role="status"
-          className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
-        >
-          <span className="flex-1 py-2">{notice.message}</span>
-          {notice.undo ? (
-            <button
-              type="button"
-              onClick={() => notice.undo && void setArchived(notice.undo)}
-              className="h-11 px-2 font-semibold underline"
-            >
-              Undo
-            </button>
-          ) : null}
-        </div>
+        <NoticeBar
+          notice={notice}
+          onClose={closeNotice}
+          onUndo={notice.undo ? () => void setArchived(notice.undo!) : undefined}
+        />
       ) : null}
       <ProjectSettingsDialog
         open={editOpen}

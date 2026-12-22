@@ -30,7 +30,8 @@ async def find_content_key(
             await db.execute(
                 select(models.Asset).where(
                     models.Asset.sha256.in_(keys), models.Asset.id != asset.id
-                )
+                ),
+                execution_options={"include_deleted": True},
             )
         )
         .scalars()
@@ -68,6 +69,8 @@ async def adopt_duplicate_asset(
         return
 
     ts = timestamp or datetime.now(timezone.utc)
+    # Importing a photo again takes it out of the trash.
+    existing_asset.trashed_at = None
     link_rows = (
         await db.execute(
             select(models.ProjectAsset, models.MetadataState)

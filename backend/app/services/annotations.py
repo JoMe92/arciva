@@ -57,7 +57,7 @@ def _should_use_sidecar(path: Path) -> bool:
     return ext in RAW_EXTENSIONS
 
 
-def _sidecar_path(path: Path) -> Path:
+def sidecar_path(path: Path) -> Path:
     return path.with_suffix(f"{path.suffix}.xmp")
 
 
@@ -138,7 +138,7 @@ def _write_sidecar(
     *,
     explicit_path: Path | None = None,
 ) -> None:
-    target = explicit_path or _sidecar_path(path)
+    target = explicit_path or sidecar_path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     xml = _render_sidecar_xml(state)
     target.write_text(xml, encoding="utf-8")
@@ -148,7 +148,7 @@ def _write_annotations_sync(
     path: Path, asset: models.Asset, state: models.MetadataState
 ) -> None:
     prefer_sidecar = _should_use_sidecar(path)
-    sidecar_target = _sidecar_path(path) if prefer_sidecar else None
+    sidecar_target = sidecar_path(path) if prefer_sidecar else None
 
     if not prefer_sidecar:
         wrote = _write_with_exiftool(path, state, sidecar=None)

@@ -1,0 +1,5 @@
+- [x] 1. Columns, hidden rows and reference checks
+- [x] 2. Endpoints and daily job
+- [x] 3. Selection in the library, trash page, large view
+- [x] 4. Remove and trash in the project, with undo
+- [x] 5. Tests and walkthrough on phone and desktop

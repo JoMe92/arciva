@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     logs_dir: str = "logs"
     exiftool_path: str = "exiftool"
     export_retention_hours: int = 24
+    trash_retention_days: int = 30
     allow_lan_frontend_origins: bool = True
     dev_frontend_port: int = 5173
 

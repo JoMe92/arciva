@@ -1,4 +1,4 @@
-import { withBase } from './base'
+import { request } from './request'
 
 export type ProjectCreatePayload = {
   title: string
@@ -38,39 +38,6 @@ export type ProjectUpdatePayload = {
   tags?: string[]
   archived?: boolean
   stack_pairs_enabled?: boolean
-}
-
-/** The readable part of an API error, which is usually JSON with a `detail` text. */
-function errorDetail(text: string): string {
-  try {
-    const detail = (JSON.parse(text) as { detail?: unknown }).detail
-    return typeof detail === 'string' ? detail : ''
-  } catch {
-    return text
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const url = withBase(path)
-  if (!url) {
-    throw new Error(`Failed to resolve API path for ${path}`)
-  }
-  const res = await fetch(url, {
-    credentials: 'include',
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
-  })
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(errorDetail(text) || `Request failed with status ${res.status}`)
-  }
-
-  if (res.status === 204 || res.status === 205) {
-    return undefined as T
-  }
-
-  return res.json() as Promise<T>
 }
 
 export function listProjects() {

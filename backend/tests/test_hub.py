@@ -348,6 +348,7 @@ async def test_list_hub_projects(client, app, TestSessionLocal):
                 password_hash="mock",
             )
             session.add(u)
+            await session.flush()
 
             # Proj 1: 2 assets
             p1 = models.Project(

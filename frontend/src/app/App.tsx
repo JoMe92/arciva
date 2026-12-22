@@ -11,6 +11,7 @@ import Splash from '../components/Splash'
 const ProjectIndex = lazy(() => import('../pages/ProjectIndex'))
 const ProjectWorkspace = lazy(() => import('../features/workspace'))
 const Library = lazy(() => import('../pages/Library'))
+const Trash = lazy(() => import('../pages/Trash'))
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -20,6 +21,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
         <Route path="/projects/:id" element={<ProjectWorkspace />} />
         <Route path="/library" element={<Library />} />
+        <Route path="/trash" element={<Trash />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

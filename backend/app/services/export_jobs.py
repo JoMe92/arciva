@@ -21,6 +21,7 @@ from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
+from .export_metadata import ExportedFile, write_metadata
 from .raw_reader import RawReaderService
 
 logger = logging.getLogger("arciva.exports")
@@ -81,7 +82,8 @@ def _render_image(
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
-) -> None:
+) -> bool:
+    """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     adjustments = _adjustments_json(edits)
     source: str | bytes = str(source_path)
@@ -94,7 +96,7 @@ def _render_image(
     ):
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
-        return
+        return True
     mode, pixels, width, height, icc_profile = arciva_imaging.render_photo(
         source,
         adjustments,
@@ -119,6 +121,7 @@ def _render_image(
     if icc_profile:
         save_kwargs["icc_profile"] = icc_profile
     image.save(dest_path, format=settings.output_format.value, **save_kwargs)
+    return False
 
 
 async def _load_edits(
@@ -280,7 +283,7 @@ async def process_export_job(job_id: UUID) -> None:
         shutil.rmtree(job_dir, ignore_errors=True)
         files_dir.mkdir(parents=True, exist_ok=True)
 
-        exported_paths: list[Path] = []
+        exported: list[ExportedFile] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
 
@@ -311,7 +314,7 @@ async def process_export_job(job_id: UUID) -> None:
                 )
                 dest_path = files_dir / dest_name
                 try:
-                    await asyncio.to_thread(
+                    copied = await asyncio.to_thread(
                         _render_image,
                         source_path,
                         dest_path,
@@ -323,11 +326,13 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError(
                         f"Could not render {asset.original_filename}: {exc}"
                     ) from exc
-                exported_paths.append(dest_path)
+                exported.append(ExportedFile(source_path, dest_path, copied))
 
                 job.exported_files = index
                 job.progress = min(90, int((index / max(total, 1)) * 90))
                 await db.commit()
+
+            await asyncio.to_thread(write_metadata, exported, settings.include_location)
 
             if settings.contact_sheet_enabled:
                 sheet_ext = _contact_sheet_extension(settings.contact_sheet_format)
@@ -335,26 +340,30 @@ async def process_export_job(job_id: UUID) -> None:
                 sheet_path = files_dir / sheet_name
                 await asyncio.to_thread(
                     _build_contact_sheet,
-                    exported_paths,
+                    [file.path for file in exported],
                     sheet_path,
                     settings.contact_sheet_format,
                 )
-                if sheet_path.exists():
-                    exported_paths.append(sheet_path)
 
-            slug = _slugify(project.title or "project")
-            archive_name = f"{slug}-{job.id.hex[:8]}.zip"
-            archive_path = job_dir / archive_name
-            await asyncio.to_thread(_make_zip_archive, files_dir, archive_path)
+            if len(exported) == 1 and not settings.contact_sheet_enabled:
+                # A phone can use the image right away, but not an archive.
+                artifact_name = exported[0].path.name
+                artifact_path = job_dir / artifact_name
+                exported[0].path.replace(artifact_path)
+            else:
+                slug = _slugify(project.title or "project")
+                artifact_name = f"{slug}-{job.id.hex[:8]}.zip"
+                artifact_path = job_dir / artifact_name
+                await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)
             shutil.rmtree(files_dir, ignore_errors=True)
 
             try:
-                job.artifact_path = storage.storage_key_for(archive_path)
+                job.artifact_path = storage.storage_key_for(artifact_path)
             except ValueError:
-                job.artifact_path = str(archive_path)
-            job.artifact_filename = archive_name
+                job.artifact_path = str(artifact_path)
+            job.artifact_filename = artifact_name
             job.artifact_size = (
-                archive_path.stat().st_size if archive_path.exists() else None
+                artifact_path.stat().st_size if artifact_path.exists() else None
             )
             job.status = models.ExportJobStatus.COMPLETED
             job.progress = 100
@@ -376,7 +385,8 @@ async def process_export_job(job_id: UUID) -> None:
 
 def _make_zip_archive(source_dir: Path, archive_path: Path) -> None:
     archive_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    # The files are compressed images already; deflating them again only costs time.
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as zf:
         for path in source_dir.rglob("*"):
             if path.is_file():
                 zf.write(path, path.relative_to(source_dir))

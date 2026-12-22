@@ -439,6 +439,10 @@ body {
     min-height: 2.75rem;
   }
 
+  .touch-panel .touch-row {
+    min-height: 2.75rem;
+  }
+
   .touch-panel input[type='range'] {
     box-sizing: content-box;
     margin-block: -0.5rem;

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import subprocess
 import uuid
 import zipfile
 from io import BytesIO
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from backend.app import models
 from backend.app.adapters.raw_py import RawPyAdapter
 from backend.app.db import configure_sqlite
+from backend.app.imaging import _get_exiftool_cmd
 from backend.app.services import derivatives
 from backend.app.storage import PosixStorage
 
@@ -82,11 +84,31 @@ async def _export(client, project_id, asset, **settings):
     job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
     if job["status"] != "completed":
         return job, None
-    archive = await client.get(job["download_url"])
-    with zipfile.ZipFile(BytesIO(archive.content)) as files:
-        with Image.open(BytesIO(files.read(files.namelist()[0]))) as image:
-            image.load()
-            return job, image
+    download = await client.get(job["download_url"])
+    with Image.open(BytesIO(download.content)) as image:
+        image.load()
+        assert download.headers["content-type"] == image.get_format_mimetype()
+        return job, image
+
+
+@pytest.mark.asyncio
+async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
+    asset = await add_photo(_jpeg())
+    response = await client.post(
+        "/v1/export-jobs",
+        json={
+            "project_id": str(add_photo.project_id),
+            "photo_ids": [str(asset.id)],
+            "settings": {"contact_sheet_enabled": True},
+        },
+    )
+    job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+    download = await client.get(job["download_url"])
+    assert job["artifact_filename"].endswith(".zip")
+    assert download.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(BytesIO(download.content)) as files:
+        assert len(files.namelist()) == 2
+        assert files.testzip() is None
 
 
 @pytest.mark.asyncio
@@ -145,6 +167,75 @@ async def test_unedited_tiff_export_keeps_bit_depth(client, add_photo):
 
     _, image = await _export(client, add_photo.project_id, asset, output_format="TIFF")
     assert (image.mode, image.getpixel((5, 5))) == ("I;16", 12345)
+
+
+def _camera_exif() -> Image.Exif:
+    exif = Image.Exif()
+    exif[0x010F] = "Fujifilm"
+    exif[0x0112] = 6  # rotated by 90 degrees
+    exif[0x8298] = "Someone"
+    exif.get_ifd(0x8769)[0x9003] = "2024:05:01 10:20:30"
+    exif.get_ifd(0x8769)[0xA002] = 600
+    exif.get_ifd(0x8825).update({1: "N", 2: (52.0, 30.0, 0.0), 3: "E", 4: (13.0, 0, 0)})
+    return exif
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("output_format", ["JPEG", "PNG", "TIFF"])
+async def test_export_keeps_capture_data(client, add_photo, output_format):
+    asset = await add_photo(_jpeg(exif=_camera_exif()))
+    for include_location in (False, True):
+        _, image = await _export(
+            client,
+            add_photo.project_id,
+            asset,
+            output_format=output_format,
+            include_location=include_location,
+        )
+        exif = image.getexif()
+        assert image.size == (400, 600)
+        assert exif.get(0x0112, 1) == 1
+        assert (exif[0x010F], exif[0x8298]) == ("Fujifilm", "Someone")
+        assert exif.get_ifd(0x8769)[0x9003] == "2024:05:01 10:20:30"
+        assert 0xA002 not in exif.get_ifd(0x8769)
+        assert (2 in exif.get_ifd(0x8825)) == include_location
+
+
+@pytest.mark.asyncio
+async def test_copied_export_loses_the_location(
+    client, add_photo, monkeypatch, tmp_path
+):
+    scan = tmp_path / "scan.tif"
+    Image.new("I;16", (60, 40), 12345).save(scan)
+    tags = ["-Make=Fujifilm", "-GPSLatitude=52.5", "-GPSLatitudeRef=N", "-IPTC:City=B"]
+    subprocess.run([*_get_exiftool_cmd(), "-q", *tags, str(scan)], check=True)
+    asset = await add_photo(scan.read_bytes(), "scan.tif")
+
+    _, image = await _export(client, add_photo.project_id, asset, output_format="TIFF")
+    assert not image.getexif().get_ifd(0x8825)
+    assert image.getexif()[0x010F] == "Fujifilm"
+    assert (image.mode, image.getpixel((5, 5))) == ("I;16", 12345)
+
+    _, image = await _export(
+        client,
+        add_photo.project_id,
+        asset,
+        output_format="TIFF",
+        include_location=True,
+    )
+    assert image.getexif().get_ifd(0x8825)
+
+    # Without exiftool the location must not slip through.
+    monkeypatch.setattr(
+        "backend.app.services.export_metadata._get_exiftool_cmd", lambda: ["missing"]
+    )
+    job, _ = await _export(client, add_photo.project_id, asset, output_format="TIFF")
+    assert job["status"] == "failed"
+    assert "location" in job["error_message"]
+
+    photo = await add_photo(_jpeg(exif=_camera_exif()))
+    job, _ = await _export(client, add_photo.project_id, photo)
+    assert job["status"] == "completed"
 
 
 @pytest.mark.asyncio

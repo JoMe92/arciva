@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 from typing import List, Optional
 from uuid import UUID
 
@@ -175,6 +176,6 @@ async def download_export_job(
     filename = job.artifact_filename or f"arciva-export-{job.id.hex[:8]}.zip"
     return FileResponse(
         path,
-        media_type="application/zip",
+        media_type=mimetypes.guess_type(filename)[0] or "application/octet-stream",
         filename=filename,
     )

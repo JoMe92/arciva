@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # The frontend output is the same for every platform, so it is built once.
-FROM --platform=$BUILDPLATFORM node:20-bookworm-slim AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS frontend-builder
 WORKDIR /workspace
 RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./

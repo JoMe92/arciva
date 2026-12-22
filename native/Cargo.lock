@@ -40,7 +40,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "arciva-imaging"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "fast_image_resize",
@@ -970,8 +970,8 @@ checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
 
 [[package]]
 name = "quickfix-renderer"
-version = "0.4.0"
-source = "git+https://github.com/JoMe92/arciva-chroma-lab?tag=v0.4.0#1d51eaac06104a8d927b3c3094850b5178e5e996"
+version = "0.4.1"
+source = "git+https://github.com/JoMe92/arciva-chroma-lab?tag=v0.4.1#26b1fc0acf62d9de3025b86cfcffae122efe6fd5"
 dependencies = [
  "async-trait",
  "bytemuck",

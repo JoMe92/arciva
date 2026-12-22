@@ -43,3 +43,18 @@ Quick Fix SHALL be reachable from the compact navigation with the edited photo v
 #### Scenario: Adjust exposure on a phone
 - **WHEN** a user opens Edit at 390x844 and moves a slider
 - **THEN** the photo above the controls shows the adjustment
+
+### Requirement: Adjustment tools within one tap
+On a phone every adjustment tool SHALL be reachable from a bar that stays visible in the Edit tab, and only the controls of the chosen tool SHALL be shown.
+
+#### Scenario: Open the Edit tab
+- **WHEN** a user opens the Edit tab on a 360×640 phone
+- **THEN** the photo, the tool bar and the first slider are visible without scrolling
+
+#### Scenario: Change the tool
+- **WHEN** a user taps another tool
+- **THEN** its controls replace the previous ones at the same place
+
+#### Scenario: Find changes
+- **WHEN** a tool changes the photo
+- **THEN** its entry in the bar is marked

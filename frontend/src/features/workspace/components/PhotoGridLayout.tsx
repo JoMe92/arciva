@@ -33,7 +33,8 @@ export function PhotoGridLayout<Item>({
 
   useLayoutEffect(() => {
     if (!grid) return
-    const update = () => setWidth(grid.clientWidth)
+    // Not rounded: over thousands of rows, fractions add up.
+    const update = () => setWidth(grid.getBoundingClientRect().width)
     update()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(update)
@@ -61,7 +62,7 @@ export function PhotoGridLayout<Item>({
     const caption = Math.max(0, height - tile)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the height is only known after layout
     setMeasured((prev) =>
-      prev.tile === minTileWidth && Math.abs(prev.caption - caption) < 0.5
+      prev.tile === minTileWidth && Math.abs(prev.caption - caption) < 0.01
         ? prev
         : { tile: minTileWidth, caption }
     )

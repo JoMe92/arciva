@@ -1050,7 +1050,7 @@ export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
       case 'ERROR':
         return { label: 'Error', tone: 'danger', icon: '!', ariaLabel: 'Processing error' }
       case 'MISSING_SOURCE':
-        return { label: 'Missing source', tone: 'danger', icon: '!', ariaLabel: 'Missing source' }
+        return { label: 'Missing', tone: 'danger', icon: '!', ariaLabel: 'Missing source' }
       case 'DUPLICATE':
         return { label: 'Duplicate', tone: 'muted', icon: null, ariaLabel: 'Duplicate asset' }
       default:
@@ -1065,13 +1065,13 @@ export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
 
   return (
     <div className="border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 text-[11px]">
-      <div className="flex items-start justify-between gap-3">
+      {/* The grid relies on all captions having the same height. */}
+      <div className="flex h-5 items-center justify-between gap-3">
         <span className="min-w-0 text-[12px] font-semibold text-[var(--text,#1F1E1B)] truncate">
           {p.name}
         </span>
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          <Badge {...pickBadge} />
-          {statusBadge ? <Badge {...statusBadge} /> : null}
+        <div className="flex flex-none items-center whitespace-nowrap">
+          <Badge {...(statusBadge ?? pickBadge)} />
         </div>
       </div>
       {twoLine ? (

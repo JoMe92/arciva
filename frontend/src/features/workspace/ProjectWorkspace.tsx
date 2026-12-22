@@ -10,7 +10,6 @@ import { TOKENS } from './utils'
 import {
   listProjectAssets,
   assetThumbUrl,
-  assetGridUrl,
   assetPreviewUrl,
   updateAssetInteractions,
   getAsset,
@@ -106,6 +105,7 @@ import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog
 import { useGeneralSettings } from '../../shared/settings/general'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import type { GeneralSettings } from '../../shared/settings/general'
+import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
 import { CheckIcon } from './components/icons'
@@ -401,7 +401,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
-  const gridSrc = assetGridUrl(item) ?? existing?.gridSrc ?? null
+  const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -440,7 +440,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     rejected,
     tag: colorLabel,
     thumbSrc,
-    gridSrc,
+    gridSrcSet,
     previewSrc,
     placeholderRatio,
     aspectRatio:

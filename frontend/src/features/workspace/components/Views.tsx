@@ -140,7 +140,7 @@ export function GridView({
 function gridImage(photo: Photo, sizes: string) {
   return {
     src: photo.thumbSrc ?? undefined,
-    srcSet: photo.gridSrc ? `${photo.thumbSrc} 256w, ${photo.gridSrc} 1024w` : undefined,
+    srcSet: photo.gridSrcSet ?? undefined,
     sizes,
   }
 }

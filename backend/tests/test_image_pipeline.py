@@ -268,8 +268,8 @@ async def test_preview_improves_and_is_cached(client, add_photo, TestSessionLoca
 
     async with TestSessionLocal() as db:
         merged = await db.merge(asset)
-        assert await derivatives.create_missing_preview(db, merged, storage)
-        assert not await derivatives.create_missing_preview(db, merged, storage)
+        assert await derivatives.create_missing_derivatives(db, merged, storage)
+        assert not await derivatives.create_missing_derivatives(db, merged, storage)
         await db.commit()
 
     url = derivatives.preview_url(asset, storage)
@@ -335,10 +335,40 @@ async def test_damaged_photo_does_not_stop_the_preview_job(
         batch = queued.args[1:] if queued else None
 
     def has_preview(photo):
-        return storage.find_derivative(photo.sha256, "preview_2048", "jpg") is not None
+        return all(
+            storage.find_derivative(photo.sha256, variant, "jpg")
+            for variant in derivatives.BACKFILLED_VARIANTS
+        )
 
     assert not has_preview(first)
     assert all(has_preview(photo) for photo in others)
+
+
+@pytest.mark.asyncio
+async def test_medium_size_is_made_from_the_preview(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.worker import worker
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    photo = await add_photo(_jpeg(color=(5, 60, 90)), imported=False)
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    storage = PosixStorage.from_env()
+    url = f"/v1/projects/{add_photo.project_id}/assets"
+
+    async def medium():
+        items = (await client.get(url)).json()
+        return next(i["medium_url"] for i in items if i["id"] == str(photo.id))
+
+    async with TestSessionLocal() as db:
+        asset = await db.get(models.Asset, photo.id)
+        # As before the update, and with an original that cannot be read.
+        storage.find_derivative(asset.sha256, "thumb_512", "jpg").unlink()
+        storage.path_from_key(asset.storage_uri).write_bytes(b"damaged")
+        assert await medium() is None
+        assert await derivatives.create_missing_derivatives(db, asset, storage)
+        await db.commit()
+    assert (await client.get(await medium())).status_code == 200
 
 
 @pytest.mark.asyncio

@@ -24,6 +24,8 @@ export type Project = {
 export type ProjectPreviewImage = {
   assetId?: string
   url: string
+  /** The same photo in all sizes, for the browser to choose from. */
+  srcSet?: string
   order: number
   width?: number | null
   height?: number | null

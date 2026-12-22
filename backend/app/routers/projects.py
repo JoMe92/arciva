@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services.derivatives import thumb_url
+from ..services.derivatives import grid_url, medium_url, thumb_url
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
@@ -46,9 +46,9 @@ async def load_preview_map(
     ).all()
 
     storage = PosixStorage.from_env()
-    preview_map: dict[
-        UUID, list[tuple[int, UUID, str | None, int | None, int | None]]
-    ] = {pid: [] for pid in project_ids}
+    preview_map: dict[UUID, list[tuple[int, models.Asset]]] = {
+        pid: [] for pid in project_ids
+    }
     seen_assets: dict[UUID, set[UUID]] = {pid: set() for pid in project_ids}
     for project_asset, asset in rows:
         order = (
@@ -57,15 +57,7 @@ async def load_preview_map(
             else 10_000
         )
         project_id = project_asset.project_id
-        preview_map.setdefault(project_id, []).append(
-            (
-                order,
-                asset.id,
-                thumb_url(asset, storage),
-                asset.width,
-                asset.height,
-            )
-        )
+        preview_map.setdefault(project_id, []).append((order, asset))
         seen_assets.setdefault(project_id, set()).add(asset.id)
 
     max_order_by_project: dict[UUID, int] = {
@@ -127,15 +119,7 @@ async def load_preview_map(
                 continue
             next_order = max_order_by_project.get(project_id, -1) + 1
             max_order_by_project[project_id] = next_order
-            preview_map.setdefault(project_id, []).append(
-                (
-                    next_order,
-                    asset.id,
-                    thumb_url(asset, storage),
-                    asset.width,
-                    asset.height,
-                )
-            )
+            preview_map.setdefault(project_id, []).append((next_order, asset))
             project_seen.add(asset.id)
             slots_remaining[project_id] -= 1
 
@@ -144,13 +128,15 @@ async def load_preview_map(
         entries.sort(key=lambda item: item[0])
         normalized_map[project_id] = [
             schemas.ProjectPreviewImage(
-                asset_id=asset_id,
-                thumb_url=thumb_url,
+                asset_id=asset.id,
+                thumb_url=thumb_url(asset, storage),
+                medium_url=medium_url(asset, storage),
+                grid_url=grid_url(asset, storage),
                 order=index,
-                width=width,
-                height=height,
+                width=asset.width,
+                height=asset.height,
             )
-            for index, (_, asset_id, thumb_url, width, height) in enumerate(entries)
+            for index, (_, asset) in enumerate(entries)
         ]
 
     return normalized_map

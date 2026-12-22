@@ -29,6 +29,9 @@ export default function ProjectTile({
           {cover ? (
             <img
               src={cover}
+              srcSet={project.previewImages?.[0]?.srcSet}
+              // Browsers that know "auto" use the real width of the tile.
+              sizes="auto, (min-width: 768px) 25vw, 50vw"
               alt=""
               className="h-full w-full object-cover"
               loading="lazy"

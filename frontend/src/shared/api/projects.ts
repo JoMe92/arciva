@@ -24,6 +24,8 @@ export type ProjectApiResponse = {
 export type ProjectPreviewImageApi = {
   asset_id: string
   thumb_url: string | null
+  medium_url?: string | null
+  grid_url?: string | null
   order: number
   width: number | null
   height: number | null

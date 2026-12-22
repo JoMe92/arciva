@@ -664,6 +664,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
+  const latestQuickFixRef = useRef(quickFixStateByPhoto)
+  useEffect(() => {
+    latestQuickFixRef.current = quickFixStateByPhoto
+  }, [quickFixStateByPhoto])
   const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
   const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
@@ -2085,7 +2089,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const next =
         quickFixStateFromApi(detail.metadata_state?.edits?.quick_fix ?? null) ??
         createDefaultQuickFixState()
-      const before = quickFixStateByPhoto[assetId] ?? createDefaultQuickFixState()
+      // The photo may have been changed while the other adjustments were loading.
+      const before = latestQuickFixRef.current[assetId] ?? createDefaultQuickFixState()
       if (areQuickFixStatesEqual(before, next)) {
         setNotice({ message: `The adjustments in “${source.name}” are the same.` })
         return

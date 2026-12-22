@@ -52,3 +52,26 @@ The system SHALL provide grid images with a long edge of 256, 512 and 1024 px fo
 #### Scenario: Cover of a project
 - **WHEN** a cover is shown 435 px wide on a screen with one pixel per CSS pixel
 - **THEN** the 512 px image is loaded instead of enlarging the 256 px one
+
+### Requirement: The opened photo comes first
+When a photo is opened, nothing else SHALL compete with loading it.
+
+#### Scenario: From the grid
+- **WHEN** a photo is opened from the grid
+- **THEN** its placeholder and the strip show the images already loaded for the grid without new requests
+
+#### Scenario: Neighbours
+- **WHEN** the opened photo is still loading
+- **THEN** its neighbours are not requested yet, and are loaded ahead afterwards
+
+#### Scenario: Edited photos
+- **WHEN** a project with edited photos is open
+- **THEN** the renderer is started before one of them is opened
+
+#### Scenario: Details arrive later
+- **WHEN** an edited photo is opened and its details are still loading
+- **THEN** it is drawn with the edits known from the list, never without them
+
+#### Scenario: Photo without a capture date
+- **WHEN** such a photo is opened again
+- **THEN** its original file is not read again

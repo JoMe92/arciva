@@ -180,8 +180,9 @@ def read_exif(
                 or _parse_exif_datetime(details.get(ExifTags.Base.DateTimeDigitized))
                 or _parse_exif_datetime(exif.get(ExifTags.Base.DateTime))
             )
+        readable = True
     except Exception:  # pragma: no cover - best effort
-        warnings.append("EXIF_PIL_LOAD_FAILED")
+        readable = False
 
     try:
         metadata = _EXIFTOOL.read(path)
@@ -193,5 +194,8 @@ def read_exif(
     except (OSError, ExifToolError) as exc:
         logger.warning("exiftool cannot read %s: %s", path, exc)
         warnings.append("EXIFTOOL_ERROR")
+    # Pillow does not know RAW files, which is no problem as long as exiftool does.
+    if not readable and not metadata:
+        warnings.append("EXIF_PIL_LOAD_FAILED")
 
     return taken_at, (width, height), metadata, warnings

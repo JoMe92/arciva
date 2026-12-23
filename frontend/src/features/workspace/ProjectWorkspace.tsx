@@ -26,6 +26,7 @@ import {
   type ProjectApiResponse,
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
+import { isRawFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
@@ -2966,25 +2967,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
 const NO_SUGGESTIONS: Suggestions = {}
 
-const RAW_LIKE_EXTENSIONS = new Set([
-  'arw',
-  'cr2',
-  'cr3',
-  'nef',
-  'raf',
-  'orf',
-  'rw2',
-  'dng',
-  'sr2',
-  'pef',
-])
-
-function inferTypeFromName(name: string): ImgType {
-  const ext = name.split('.').pop()?.toLowerCase()
-  if (!ext) return 'JPEG'
-  if (RAW_LIKE_EXTENSIONS.has(ext)) return 'RAW'
-  return 'JPEG'
-}
+const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min

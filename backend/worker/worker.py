@@ -85,6 +85,8 @@ PREVIEW_BACKFILL_BATCH = 25
 INDEX_BATCH = 500
 
 RAW_READER = RawReaderService()
+# Seen when a photo is magnified, and the source for the smaller sizes.
+DEVELOPED_QUALITY = 92
 
 
 async def _sha256_async(path: Path) -> str:
@@ -102,13 +104,16 @@ async def _read_exif_async(
     return await asyncio.to_thread(read_exif, path)
 
 
-async def _process_photo_async(source: Path | bytes, turn: int = 0):
+async def _process_photo_async(
+    source: Path | bytes, turn: int = 0, whole: int | None = None
+):
     """Return (width, height, fingerprint, derivatives) from a single decode."""
     return await asyncio.to_thread(
         arciva_imaging.process_photo,
         source if isinstance(source, bytes) else str(source),
         list(DERIVATIVE_SIZES.values()),
         turn,
+        whole,
     )
 
 
@@ -305,6 +310,17 @@ async def ingest_asset(ctx, asset_id: str):
             async def _pixels():
                 nonlocal raw_preview_bytes
                 try:
+                    if is_raw_candidate:
+                        # Exports are developed the same way, so they look like this.
+                        developed = await asyncio.to_thread(
+                            RAW_READER.develop, source_path
+                        )
+                        if developed:
+                            *photo, (whole, *smaller) = await _process_photo_async(
+                                developed, asset.turn or 0, DEVELOPED_QUALITY
+                            )
+                            raw_preview_bytes = whole[0]
+                            return *photo, smaller
                     if is_modern:
                         raw_preview_bytes = await asyncio.to_thread(
                             modern_photos.to_jpeg, source_path
@@ -354,7 +370,8 @@ async def ingest_asset(ctx, asset_id: str):
             derivatives: list[tuple[bytes, int, int]] = []
             if processed:
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
-                if width is None or height is None:
+                # What other programs find in RAW files is often the size of a thumbnail.
+                if width is None or height is None or is_raw_candidate:
                     width, height = pixel_width, pixel_height
                 elif (width > height) != (pixel_width > pixel_height):
                     # A photo that is processed again stays the way it was turned.

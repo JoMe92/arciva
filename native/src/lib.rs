@@ -6,10 +6,13 @@
 mod auto;
 mod export;
 mod jpeg;
+mod lens;
 mod list;
 mod photo;
+mod raw;
 mod similar;
 
+use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -40,17 +43,19 @@ type PyDerivative = (Py<PyBytes>, u32, u32);
 ///
 /// There is one upright JPEG per entry in `sizes`, which limits its long edge.
 /// Photos are never enlarged. `quarters` turns the photo clockwise; the fingerprint
-/// stays that of the file.
+/// stays that of the file. If `whole` is given, a JPEG of this quality with all pixels,
+/// not turned, comes first.
 #[pyfunction]
-#[pyo3(signature = (source, sizes, quarters=0))]
+#[pyo3(signature = (source, sizes, quarters=0, whole=None))]
 fn process_photo(
     py: Python<'_>,
     source: Source,
     sizes: Vec<u32>,
     quarters: u8,
+    whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| photo::process(&source.read()?, &sizes, quarters))
+        .detach(|| photo::process(&source.read()?, &sizes, quarters, whole))
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -137,6 +142,105 @@ impl FinishedPhoto {
     }
 }
 
+/// A RAW photo in linear Rec. 2020 with 16 bits per color, see `raw::Linear`.
+#[pyclass(frozen)]
+struct LinearPhoto(raw::Linear);
+
+#[pymethods]
+impl LinearPhoto {
+    /// From the `values` of a sensor with `stride` values per row. The photo is the
+    /// `area` (left, top, width, height), from whose corner the color `pattern`
+    /// repeats. `matrix` leads from the balanced colors of the camera to Rec. 2020.
+    #[staticmethod]
+    #[allow(clippy::too_many_arguments)]
+    fn from_mosaic(
+        py: Python<'_>,
+        values: PyBuffer<u16>,
+        stride: usize,
+        area: [usize; 4],
+        pattern: Vec<u8>,
+        black: [f32; 3],
+        white: f32,
+        balance: [f32; 3],
+        matrix: [[f32; 3]; 3],
+        flip: u8,
+    ) -> PyResult<Self> {
+        let values = values.to_vec(py)?;
+        let sensor = raw::Sensor {
+            stride,
+            area,
+            pattern,
+            black,
+            white,
+            balance,
+            matrix,
+        };
+        py.detach(|| raw::Linear::from_mosaic(&values, &sensor))
+            .map(|photo| Self(photo.upright(flip)))
+            .map_err(PyValueError::new_err)
+    }
+
+    /// From pixels that already are in linear Rec. 2020.
+    #[staticmethod]
+    fn from_pixels(
+        py: Python<'_>,
+        pixels: PyBuffer<u16>,
+        width: usize,
+        height: usize,
+    ) -> PyResult<Self> {
+        let pixels = pixels.to_vec(py)?;
+        if pixels.len() != width * height * 3 {
+            return Err(PyValueError::new_err("unexpected image size"));
+        }
+        Ok(Self(raw::Linear {
+            width,
+            height,
+            pixels,
+        }))
+    }
+
+    /// `(width, height)`
+    #[getter]
+    fn size(&self) -> (usize, usize) {
+        (self.0.width, self.0.height)
+    }
+
+    /// The photo with straight lines and bright corners, as far as the camera corrected
+    /// them in `reference`, its picture. None if there is nothing to correct.
+    fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
+        py.detach(|| {
+            let reference = photo::open(&reference, 0)?.image.into_rgb8();
+            let lens = lens::Lens::find(&self.0, &reference);
+            Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+        })
+        .map_err(|e: String| PyValueError::new_err(e))
+    }
+
+    /// The photo in sRGB as a PPM file, with 16 bits per color if `deep`. It becomes as
+    /// bright as `reference`, the picture the camera made of it.
+    #[pyo3(signature = (reference=None, deep=false))]
+    fn finish(
+        &self,
+        py: Python<'_>,
+        reference: Option<Vec<u8>>,
+        deep: bool,
+    ) -> PyResult<Py<PyBytes>> {
+        let file = py
+            .detach(|| {
+                let curve = match reference {
+                    Some(bytes) => {
+                        let reference = photo::open(&bytes, 0)?.image.into_rgb8();
+                        raw::Curve::like(&self.0, &reference)
+                    }
+                    None => raw::Curve::standard(),
+                };
+                Ok(curve.apply(&self.0, deep))
+            })
+            .map_err(|e: String| PyValueError::new_err(e))?;
+        Ok(PyBytes::new(py, &file).unbind())
+    }
+}
+
 /// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
 /// fine or cannot be judged is missing.
 #[pyfunction]
@@ -180,6 +284,7 @@ fn similar_photos(
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<FinishedPhoto>()?;
+    module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;

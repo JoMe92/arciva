@@ -83,6 +83,8 @@ describe('Share', () => {
     vi.mocked(putUpload).mockResolvedValue({ ok: true, bytes: 1 })
     fireEvent.click(screen.getByRole('button', { name: 'Only to the library' }))
     expect(await screen.findByText('Library page')).toBeInTheDocument()
-    await waitFor(() => expect(initDirectUpload).toHaveBeenCalledTimes(3))
+    // The photo that failed goes on where it broke off.
+    await waitFor(() => expect(putUpload).toHaveBeenCalledTimes(3))
+    expect(initDirectUpload).toHaveBeenCalledTimes(2)
   })
 })

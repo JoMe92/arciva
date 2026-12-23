@@ -145,6 +145,13 @@ class PosixStorage:
                 continue
         return names
 
+    def has_original(self, storage_key: str | None) -> bool:
+        try:
+            path = self.path_from_key(storage_key)
+        except ValueError:
+            return False
+        return path is not None and path.is_file()
+
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:
             return

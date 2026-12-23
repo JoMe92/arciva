@@ -115,8 +115,10 @@ async def adopt_duplicate_asset(
         )
     ).scalar_one()
     existing_asset.reference_count = max(int(count), 1)
-    existing_asset.completed_at = existing_asset.completed_at or ts
-    existing_asset.status = models.AssetStatus.READY
+    # Without its file, the photo is still to be processed.
+    if storage.has_original(existing_asset.storage_uri):
+        existing_asset.completed_at = existing_asset.completed_at or ts
+        existing_asset.status = models.AssetStatus.READY
 
     if cleanup_temp and temp_path is not None:
         storage.remove_temp(duplicate_asset.id)

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
+import { forgetImport } from '../hub/importPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 
 export type AuthContextValue = {
@@ -79,6 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
+    forgetImport()
     queryClient.clear()
     setUser(null)
   }, [queryClient])

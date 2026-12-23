@@ -3,13 +3,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
-import { importPhotos } from '../features/hub/importPhotos'
+import { startImport } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { photoFiles } from '../shared/photoFiles'
-
-type Upload = { done: number; total: number; failed: string[] }
+import { droppedFiles } from '../shared/droppedFiles'
+import { isPhotoFile, photoFiles } from '../shared/photoFiles'
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
@@ -17,27 +16,10 @@ export default function Library() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [upload, setUpload] = useState<Upload | null>(null)
   const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
-  const uploading = upload !== null && upload.done < upload.total
 
-  const processFiles = async (files: File[]) => {
-    if (!files.length || uploading) return
-    let progress: Upload = { done: 0, total: files.length, failed: [] }
-    setUpload(progress)
-    await importPhotos(files, queryClient, {
-      onProgress: (done, failed) => {
-        progress = { done, total: files.length, failed: failed.map((file) => file.name) }
-        setUpload(progress)
-      },
-    })
-
-    if (!progress.failed.length) {
-      // By then another import may be running, which keeps its own progress.
-      setTimeout(() => setUpload((current) => (current === progress ? null : current)), 1500)
-    }
-  }
+  const importFiles = (files: File[]) => startImport(files.filter(isPhotoFile), queryClient)
 
   return (
     <div
@@ -53,7 +35,7 @@ export default function Library() {
       onDrop={(event) => {
         event.preventDefault()
         setDragActive(false)
-        void processFiles(Array.from(event.dataTransfer.files))
+        void droppedFiles(event.dataTransfer).then(importFiles)
       }}
     >
       <AppHeader
@@ -79,13 +61,12 @@ export default function Library() {
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
           aria-label="Import photos"
           title="Import photos"
           className={
             compact
               ? 'icon-button'
-              : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)] disabled:opacity-50'
+              : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
           }
         >
           <ImportIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
@@ -106,43 +87,6 @@ export default function Library() {
       </main>
       {compact && !picking ? <BottomNav /> : null}
 
-      {upload ? (
-        <div
-          role="status"
-          className="fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-80"
-        >
-          <div className="mb-2 flex items-center justify-between font-semibold">
-            <span>{uploading ? 'Importing photos…' : 'Import finished'}</span>
-            <span className="text-xs text-[var(--text-muted,#6B645B)]">
-              {upload.done} / {upload.total}
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
-            <div
-              className="h-full bg-[var(--primary,#A56A4A)] transition-all"
-              style={{ width: `${(upload.done / upload.total) * 100}%` }}
-            />
-          </div>
-          {upload.failed.length ? (
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <p className="min-w-0 break-words text-xs">
-                Not imported: {upload.failed.slice(0, 3).join(', ')}
-                {upload.failed.length > 3 ? ` and ${upload.failed.length - 3} more` : ''}
-              </p>
-              {uploading ? null : (
-                <button
-                  type="button"
-                  onClick={() => setUpload(null)}
-                  className="h-11 flex-shrink-0 px-2 font-semibold underline"
-                >
-                  Close
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
       <input
         ref={fileInputRef}
         type="file"
@@ -151,7 +95,7 @@ export default function Library() {
         aria-label="Photos to import"
         className="hidden"
         onChange={(event) => {
-          void processFiles(Array.from(event.target.files ?? []))
+          importFiles(Array.from(event.target.files ?? []))
           event.target.value = ''
         }}
       />

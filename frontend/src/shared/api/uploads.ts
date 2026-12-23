@@ -18,10 +18,6 @@ export type PutUploadResponse = {
   bytes: number
 }
 
-export type CompleteUploadOptions = {
-  ignoreDuplicates?: boolean
-}
-
 export type CompleteUploadResponse = {
   status: string
   assetId?: string
@@ -117,8 +113,7 @@ export function putUpload(
 
 export async function completeUpload(
   assetId: string,
-  token: string,
-  options: CompleteUploadOptions
+  token: string
 ): Promise<CompleteUploadResponse> {
   const res = await fetch(requireBase('/v1/uploads/complete'), {
     method: 'POST',
@@ -127,10 +122,7 @@ export async function completeUpload(
       'X-Upload-Token': token,
     },
     credentials: 'include',
-    body: JSON.stringify({
-      asset_id: assetId,
-      ignore_duplicates: options.ignoreDuplicates ?? false,
-    }),
+    body: JSON.stringify({ asset_id: assetId }),
   })
 
   if (!res.ok) throw await errorFrom(res)

@@ -205,6 +205,22 @@ export function FolderIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+export function FolderPlusIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M2.5 4.5h4l1.5 2h5.5v5A1.5 1.5 0 0 1 12 13h-9A1.5 1.5 0 0 1 1.5 11.5v-6A1 1 0 0 1 2.5 4.5ZM7.5 8v3.5M5.75 9.75h3.5" />
+    </svg>
+  )
+}
+
 export function InspectorIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg

@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import DialogHeader from '../DialogHeader'
+import { trapTab } from '../../shared/trapTab'
 
 export interface ModalShellProps {
   title: string
@@ -33,6 +34,16 @@ const ModalShell: React.FC<ModalShellProps> = ({
   footerRight,
   children,
 }) => {
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  // Read before a field of the dialog takes the focus on its own.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  // Focus moves into the dialog and back to where it was afterwards.
+  useEffect(() => {
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
+    return () => opener?.focus({ preventScroll: true })
+  }, [opener])
+
   const renderFooterRight = () => {
     if (footerRight) return footerRight
     if (!primaryLabel || !onPrimary) {
@@ -72,12 +83,20 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[60]">
+    <div className="dialog-backdrop z-[72]">
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="dialog-panel w-full max-w-2xl shadow-2xl"
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          trapTab(event, panelRef.current)
+          if (event.key !== 'Escape' || closeDisabled) return
+          event.stopPropagation()
+          onClose()
+        }}
+        className="dialog-panel w-full max-w-2xl shadow-2xl outline-none"
       >
         <DialogHeader
           title={title}

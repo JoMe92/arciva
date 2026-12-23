@@ -94,6 +94,28 @@ export function withoutAssets(
   return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
 }
 
+/** Loaded pages of the library after photos were added to a project. */
+export function withProject(
+  data: InfiniteData<ImageHubAssetsPage>,
+  ids: Set<string>,
+  project: { id: string; title: string }
+): InfiniteData<ImageHubAssetsPage> {
+  const added = {
+    project_id: project.id,
+    title: project.title,
+    linked_at: new Date().toISOString(),
+  }
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) =>
+        ids.has(asset.asset_id) ? { ...asset, projects: [...(asset.projects ?? []), added] } : asset
+      ),
+    })),
+  }
+}
+
 /** Photos of the tile that a project does not contain yet. */
 export function photosNotInProject(tile: HubTile, projectId?: string | null): ImageHubAsset[] {
   const photos = tile.secondary ? [tile.primary, tile.secondary] : [tile.primary]

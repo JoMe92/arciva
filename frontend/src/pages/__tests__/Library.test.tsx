@@ -9,7 +9,9 @@ import {
   fetchImageHubFacets,
   fetchImageHubProjects,
 } from '../../shared/api/hub'
-import { getAsset, type AssetDetail } from '../../shared/api/assets'
+import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
+import { createProject, listProjects } from '../../shared/api/projects'
+import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
@@ -26,7 +28,14 @@ vi.mock('../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
-vi.mock('../../shared/api/assets', () => ({ getAsset: vi.fn() }))
+vi.mock('../../shared/api/assets', () => ({
+  getAsset: vi.fn(),
+  linkAssetsToProject: vi.fn(async () => ({ items: [] })),
+}))
+vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
+vi.mock('../../shared/api/settings', () => ({
+  getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
+}))
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -154,6 +163,103 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
   })
 
+  it('adds selected photos to a project and offers to open it', async () => {
+    const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
+    vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    const open = screen.getByRole('button', { name: 'Add to project' })
+    open.focus()
+    fireEvent.click(open)
+
+    const dialog = await screen.findByRole('dialog', { name: 'Add to project' })
+    expect(dialog).toHaveFocus()
+    expect(await screen.findByRole('button', { name: /Alps.*Already added/ })).toBeDisabled()
+    // Tab goes round inside the dialog.
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(screen.getByLabelText('Keep ratings and edits from other projects')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    expect(screen.getByRole('button', { name: 'Close Add to project' })).toHaveFocus()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(open).toHaveFocus()
+
+    fireEvent.click(open)
+    const calls = fetchAssets.mock.calls.length
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(await screen.findByText('1 photo added to Coast.')).toBeInTheDocument()
+    expect(linkAssetsToProject).toHaveBeenCalledWith('Coast', {
+      assetIds: ['one'],
+      inheritLatest: true,
+    })
+    expect(fetchAssets).toHaveBeenCalledTimes(calls)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+
+  it('shows a new pair at once, also while its photo is open', async () => {
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    vi.mocked(linkAssetsToProject).mockResolvedValueOnce({
+      items: [{ id: 'one', pair_id: 'x' }],
+    } as never)
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fetchAssets.mockResolvedValue({
+      assets: ['one', 'two'].map((id) => ({ ...photo(id), is_paired: true, pair_id: 'x' })),
+      total: 2,
+      next_cursor: null,
+      buckets: [],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(await screen.findByText('1 / 1')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
+  })
+
+  it('waits for the setting before it takes over edits', async () => {
+    let answer = (_: { metadata_inheritance: 'never' }) => {}
+    vi.mocked(getImageHubSettings).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(linkAssetsToProject).not.toHaveBeenCalled()
+    answer({ metadata_inheritance: 'never' })
+    await waitFor(() =>
+      expect(linkAssetsToProject).toHaveBeenCalledWith('Coast', {
+        assetIds: ['one'],
+        inheritLatest: false,
+      })
+    )
+  })
+
+  it('creates a project once, even if adding the open photo fails at first', async () => {
+    vi.mocked(listProjects).mockResolvedValue([])
+    vi.mocked(createProject).mockResolvedValue({ id: 'new', title: 'New' } as never)
+    vi.mocked(linkAssetsToProject).mockRejectedValueOnce(new Error('offline'))
+    renderLibrary()
+    fireEvent.click(await tile('two'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    for (const result of [/Could not add the photos. offline/, '1 photo added to New.']) {
+      fireEvent.change(await screen.findByLabelText('Name of a new project'), {
+        target: { value: 'New' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+      expect(await screen.findByText(result)).toBeInTheDocument()
+    }
+    expect(createProject).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('link', { name: 'New' })).toHaveAttribute(
+      'href',
+      '/projects/new'
+    )
+  })
+
   it('opens a photo, steps on and closes it by going back', async () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
@@ -163,7 +269,8 @@ describe('Library', () => {
 
     fireEvent.keyDown(viewer, { key: 'ArrowRight' })
     expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
-    expect(screen.getByText(/Not in a project yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Alps' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add to project' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

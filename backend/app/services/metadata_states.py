@@ -38,6 +38,30 @@ async def get_state_for_link(
     ).scalar_one_or_none()
 
 
+def new_state(
+    link: models.ProjectAsset,
+    template: models.MetadataState | None = None,
+    source_project_id: uuid.UUID | None = None,
+) -> models.MetadataState:
+    """Rating and edits of a new link, taken from the template if there is one."""
+    color_label = _coerce_color_label(template.color_label if template else None)
+    rating = _clamp_rating(getattr(template, "rating", None))
+    picked = bool(getattr(template, "picked", False)) if template else False
+    rejected = bool(getattr(template, "rejected", False)) if template else False
+    edits = getattr(template, "edits", None) if template else None
+    inherit_source = source_project_id or getattr(template, "source_project_id", None)
+
+    return models.MetadataState(
+        link_id=link.id,
+        rating=rating,
+        color_label=color_label,
+        picked=picked,
+        rejected=rejected,
+        edits=edits,
+        source_project_id=inherit_source,
+    )
+
+
 async def ensure_state_for_link(
     db: AsyncSession,
     link: models.ProjectAsset,
@@ -49,22 +73,7 @@ async def ensure_state_for_link(
     if existing:
         return existing
 
-    color_label = _coerce_color_label(template.color_label if template else None)
-    rating = _clamp_rating(getattr(template, "rating", None))
-    picked = bool(getattr(template, "picked", False)) if template else False
-    rejected = bool(getattr(template, "rejected", False)) if template else False
-    edits = getattr(template, "edits", None) if template else None
-    inherit_source = source_project_id or getattr(template, "source_project_id", None)
-
-    state = models.MetadataState(
-        link_id=link.id,
-        rating=rating,
-        color_label=color_label,
-        picked=picked,
-        rejected=rejected,
-        edits=edits,
-        source_project_id=inherit_source,
-    )
+    state = new_state(link, template, source_project_id)
     db.add(state)
     await db.flush()
     return state

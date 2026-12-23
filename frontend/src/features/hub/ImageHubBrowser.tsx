@@ -51,6 +51,9 @@ import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { useKeptView } from '../../shared/hooks/useKeptView'
+import { newPlace, type GridPlace } from '../../shared/gridPlace'
+import { useThumbSize } from '../../shared/thumbSize'
 
 const PAGE_SIZE = 100
 /** The rest follows in larger steps once the first photos are shown. */
@@ -77,6 +80,17 @@ const RATING_OPTIONS = [
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
 
 type DateSelection = { year?: number; month?: number; day?: number }
+
+/** What the library shows, for coming back to it. */
+type LibraryView = {
+  tab: HubBrowserTab
+  viewMode: HubViewMode
+  search: string
+  filters: HubFilterState
+  selectedProjectId: string | null
+  dateSelection: DateSelection
+  place: GridPlace
+}
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return 'All dates'
@@ -153,16 +167,34 @@ export default function ImageHubBrowser({
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [tab, setTab] = useState<HubBrowserTab>('all')
-  const [viewMode, setViewMode] = useState<HubViewMode>('grid')
-  const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState<HubFilterState>(() => createDefaultFilters())
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
-  const [dateSelection, setDateSelection] = useState<DateSelection>({})
+  const [last, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
+  const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
+  const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
+  const [search, setSearch] = useState(last?.search ?? '')
+  const [filters, setFilters] = useState<HubFilterState>(
+    () => last?.filters ?? createDefaultFilters()
+  )
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    last?.selectedProjectId ?? null
+  )
+  const [dateSelection, setDateSelection] = useState<DateSelection>(last?.dateSelection ?? {})
+  const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const { compact, short } = useCompactLayout()
+  const thumbSize = useThumbSize()
   const debouncedSearch = useDebouncedValue(search, 300)
+  useEffect(() => {
+    readViewRef.current = () => ({
+      tab,
+      viewMode,
+      search,
+      filters,
+      selectedProjectId,
+      dateSelection,
+      place: place.current,
+    })
+  })
 
   const projectQuery = useInfiniteQuery({
     queryKey: ['imagehub-projects'],
@@ -202,6 +234,7 @@ export default function ImageHubBrowser({
     enabled: filtersOpen,
   })
   const assetQueryKey = ['imagehub-assets', source, filtersPayload]
+  const listKey = JSON.stringify(assetQueryKey)
 
   const assetQuery = useInfiniteQuery({
     queryKey: assetQueryKey,
@@ -811,21 +844,26 @@ export default function ImageHubBrowser({
               ) : tiles.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
-                  key={JSON.stringify(assetQueryKey)}
+                  key={listKey}
                   items={tiles}
                   viewMode={viewMode}
                   rowHeight={
                     viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
                   }
-                  columnWidth={compact ? 96 : 220}
+                  columnWidth={compact ? thumbSize : 220}
+                  pinch={compact}
+                  place={place}
+                  listKey={listKey}
+                  openIndex={openIndex}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
-                  renderItem={(tile, passing) => (
+                  renderItem={(tile, passing, width) => (
                     <AssetTile
                       key={tile.id}
                       tile={tile}
                       passing={passing}
                       viewMode={viewMode}
                       compact={compact}
+                      width={compact ? Math.round(width) : undefined}
                       selected={
                         mode === 'select' ? !!selectedIds?.has(tile.id) : picked?.has(tile.id)
                       }

@@ -17,6 +17,8 @@ import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
 import { PhotoGridLayout } from './PhotoGridLayout'
+import type { GridPlace } from '../../../shared/gridPlace'
+import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
 export function GridView({
@@ -29,6 +31,8 @@ export function GridView({
   compact = false,
   selecting = false,
   dateLabel,
+  place,
+  listKey,
 }: {
   items: Photo[]
   size: number
@@ -41,11 +45,24 @@ export function GridView({
   selecting?: boolean
   /** Only for photos sorted by date. */
   dateLabel?: (photo: Photo) => string
+  place?: React.RefObject<GridPlace>
+  listKey?: string
 }) {
+  const thumbSize = useThumbSize()
   if (compact) {
     return (
-      <PhotoGridLayout items={items} minTileWidth={108} gap={4} padding={4} dateLabel={dateLabel}>
-        {(p, idx, passing) => {
+      <PhotoGridLayout
+        items={items}
+        minTileWidth={thumbSize}
+        minColumns={MIN_COLUMNS}
+        gap={4}
+        padding={4}
+        dateLabel={dateLabel}
+        place={place}
+        listKey={listKey}
+        pinch
+      >
+        {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           return (
             <button
@@ -58,7 +75,7 @@ export function GridView({
             >
               {passing ? null : p.thumbSrc ? (
                 <img
-                  {...gridImage(p, '(min-width: 640px) 160px, 33vw')}
+                  {...gridImage(p, `${Math.round(tileWidth)}px`)}
                   alt=""
                   loading="lazy"
                   decoding="async"
@@ -94,6 +111,8 @@ export function GridView({
       padding={12}
       captionHeight={30}
       dateLabel={dateLabel}
+      place={place}
+      listKey={listKey}
     >
       {(p, idx, passing) => (
         <div

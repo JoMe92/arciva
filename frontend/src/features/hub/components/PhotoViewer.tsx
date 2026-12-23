@@ -23,6 +23,7 @@ type PhotoViewerProps = {
   onIndexChange: (index: number) => void
   onAdd: () => void
   onTurn: (quarters: 1 | 3) => void
+  onChangeDate: () => void
   onDelete: () => void
   onClose: () => void
 }
@@ -35,6 +36,7 @@ export default function PhotoViewer({
   onIndexChange,
   onAdd,
   onTurn,
+  onChangeDate,
   onDelete,
   onClose,
 }: PhotoViewerProps) {
@@ -117,13 +119,20 @@ export default function PhotoViewer({
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onChangeDate}
+          title="Change capture date"
+          className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
+        >
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
           <p className="truncate text-xs text-white/70">
-            {photoDateLabel(photo)}
+            <span className="underline decoration-dotted underline-offset-2">
+              {photoDateLabel(photo)}
+            </span>
             {photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
           </p>
-        </div>
+        </button>
         <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">
           {index + 1} / {total}
         </span>

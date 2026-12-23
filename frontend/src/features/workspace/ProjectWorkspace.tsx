@@ -102,6 +102,8 @@ import ImageHubImportPane from './ImageHubImportPane'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { photoMonth, usePhotoFinder } from './photoFinder'
+import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { getImageHubSettings } from '../../shared/api/settings'
@@ -408,7 +410,7 @@ function detectAspect(
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
-  const capturedAt = captureTime(item.taken_at) ?? existing?.capturedAt ?? null
+  const capturedAt = captureTime(item.taken_at)
   const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
@@ -2245,6 +2247,25 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     void remove()
   }
+  const refreshAfterDates = useCallback(async () => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|imagehub-|project-matches|projects$)/.test(String(queryKey[0])),
+    })
+    await refreshAssets()
+  }, [queryClient, refreshAssets])
+  const changeDates = usePhotoDates({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [dating, setDating] = useState<Photo[] | null>(null)
+  const askForDate = (list: Photo[]) => {
+    // A message would cover the dialog.
+    setNotice(null)
+    setDating(list)
+  }
+  const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -2426,6 +2447,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       selectionCount={selectedPhotoIds.size}
       otherProjects={otherProjects}
       onUseAdjustments={applyAdjustmentsOf}
+      onChangeDate={changeOpenDate}
       facts={photoFacts}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
@@ -2589,6 +2611,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onUndo={history.canUndo ? history.undo : undefined}
         onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
         onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
+        onChangeDate={actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
         backLabel={
           !isMobileLayout || compactAtRoot
@@ -2869,6 +2892,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               selectionCount={selectedPhotoIds.size}
               otherProjects={otherProjects}
               onUseAdjustments={applyAdjustmentsOf}
+              onChangeDate={changeOpenDate}
               facts={photoFacts}
               metadataSummary={metadataSummary}
               metadataRows={metadataRows}
@@ -2919,6 +2943,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </ErrorBoundary>
         )
       }
+      {dating ? (
+        <PhotoDateDialog
+          count={dating.length}
+          takenAt={dating.find((photo) => photo.capturedAt)?.capturedAt}
+          onChange={(change) =>
+            changeDates(
+              dating.map((photo) => photo.id),
+              change
+            )
+          }
+          onClose={() => setDating(null)}
+        />
+      ) : null}
       <GeneralSettingsDialog
         open={generalSettingsOpen}
         onClose={closeGeneralSettings}

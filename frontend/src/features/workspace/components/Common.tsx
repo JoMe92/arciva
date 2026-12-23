@@ -221,24 +221,6 @@ export function Badge({
   )
 }
 
-export function EmptyState({ onImport }: { onImport: () => void }) {
-  return (
-    <div className="flex max-w-sm flex-col items-center gap-3 p-6 text-center">
-      <div className="text-base font-semibold">No photos in this project yet</div>
-      <p className="text-sm text-[var(--text-muted,#6B645B)]">
-        Import photos from this device, or add some from your library.
-      </p>
-      <button
-        type="button"
-        onClick={onImport}
-        className="mt-1 h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-sm font-semibold text-[var(--primary-contrast,#FFFFFF)]"
-      >
-        Import photos
-      </button>
-    </div>
-  )
-}
-
 export function NoResults({ onReset }: { onReset: () => void }) {
   return (
     <div className="grid place-items-center h-[60vh] text-center">

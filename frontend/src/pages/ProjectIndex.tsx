@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
@@ -9,7 +9,11 @@ import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
+import EmptyState from '../components/EmptyState'
 import StateHint from '../components/StateHint'
+import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import { startImport } from '../features/hub/importPhotos'
+import { isPhotoFile, photoFiles } from '../shared/photoFiles'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
 import {
@@ -21,7 +25,7 @@ import {
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
-import { FilterIcon, PlusIcon } from '../features/workspace/components/icons'
+import { FilterIcon, FolderIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 
 const MONTHS = [
@@ -371,6 +375,7 @@ type Notice = { message: string; undo?: ArchiveChange }
 /** The start page with all current projects, or the archive. */
 export default function ProjectIndex({ archiveMode = false }: { archiveMode?: boolean }) {
   const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const { update } = useLastOpened()
   const queryClient = useQueryClient()
 
@@ -699,17 +704,25 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             onAction={clearFilters}
           />
         ) : archiveMode ? (
-          <StateHint message="The archive is empty. To archive a project, open its settings on the start page and choose Archive." />
+          <EmptyState icon={<ArchiveIcon />} title="The archive is empty">
+            Archive projects that are done. They leave the start page and keep their photos. Open
+            the settings of a project on the start page and choose Archive.
+          </EmptyState>
         ) : (
-          <StateHint
-            message={
+          <EmptyState
+            icon={<FolderIcon />}
+            title={baseProjects.length ? 'All projects are in the archive' : 'No projects yet'}
+            action={{ label: 'Create project', onSelect: openCreateModal }}
+            secondAction={
               baseProjects.length
-                ? 'All projects are in the archive.'
-                : 'No projects yet — create one to get started.'
+                ? undefined
+                : { label: 'Import photos', onSelect: () => fileInputRef.current?.click() }
             }
-            actionLabel="Create project"
-            onAction={openCreateModal}
-          />
+          >
+            {baseProjects.length
+              ? null
+              : 'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'}
+          </EmptyState>
         )
       ) : null}
     </>
@@ -806,6 +819,21 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           </header>
         )}
         {stateBlocks}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={photoFiles()}
+          aria-label="Photos to import"
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []).filter(isPhotoFile)
+            event.target.value = ''
+            if (!files.length) return
+            startImport(files, queryClient)
+            navigate('/library')
+          }}
+        />
         {showLoadingSkeleton ? (
           <div className={TILE_GRID}>
             {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (

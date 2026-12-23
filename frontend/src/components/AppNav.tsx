@@ -11,6 +11,8 @@ import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
 import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { FolderIcon } from '../features/workspace/components/icons'
+import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import LibraryIcon from '../shared/icons/LibraryIcon'
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -21,23 +23,6 @@ const iconProps = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const
-
-const LibraryIcon = ({ className }: { className?: string }) => (
-  <svg {...iconProps} className={className}>
-    <rect x="3.5" y="6.5" width="14" height="13" rx="2" />
-    <path d="M7 3.5h11.5a2 2 0 0 1 2 2V16" />
-    <path d="m4 16.5 3.8-3.8a1.5 1.5 0 0 1 2.1 0l5.6 5.8" />
-    <circle cx="13" cy="10.5" r="1" />
-  </svg>
-)
-
-const ArchiveIcon = ({ className }: { className?: string }) => (
-  <svg {...iconProps} className={className}>
-    <rect x="3.5" y="5" width="17" height="4.5" rx="1.8" />
-    <path d="M5 9.5V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9.5" />
-    <path d="M9 14h6" />
-  </svg>
-)
 
 const PAGES = [
   { to: '/', label: 'Projects', Icon: FolderIcon },

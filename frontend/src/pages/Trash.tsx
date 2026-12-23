@@ -2,6 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
+import EmptyState from '../components/EmptyState'
+import TrashIcon from '../shared/icons/TrashIcon'
 import ModalShell from '../components/modals/ModalShell'
 import AssetTile from '../features/hub/components/AssetTile'
 import VirtualizedAssetGrid from '../features/hub/components/VirtualizedAssetGrid'
@@ -161,7 +163,13 @@ export default function Trash() {
                 )}
               />
             ) : (
-              message('The trash is empty.')
+              <div className="flex h-full items-center justify-center overflow-auto">
+                <EmptyState icon={<TrashIcon />} title="The trash is empty">
+                  {days
+                    ? `Deleted photos stay here for ${days} days, so that you can bring them back.`
+                    : 'Deleted photos stay here, so that you can bring them back.'}
+                </EmptyState>
+              </div>
             )}
           </section>
         </div>

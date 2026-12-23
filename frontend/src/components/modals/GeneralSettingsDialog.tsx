@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
 import { requireBase } from '../../shared/api/base'
+import { request } from '../../shared/api/request'
+import AccountSettings from '../../features/auth/AccountSettings'
 import { formatBytes } from '../../shared/formatBytes'
 import type { ExperimentalStorageStatus } from '../../shared/api/settings'
 import {
@@ -195,11 +197,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
   const { data: originals } = useQuery({
     queryKey: ['originals-size'],
     enabled: open,
-    queryFn: async (): Promise<{ photos: number; bytes: number }> => {
-      const res = await fetch(requireBase('/v1/image-hub/originals'), { credentials: 'include' })
-      if (!res.ok) throw new Error(await res.text())
-      return res.json()
-    },
+    queryFn: () => request<{ photos: number; bytes: number }>('/v1/image-hub/originals'),
   })
 
   if (!open) return null
@@ -207,7 +205,8 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
   return (
     <ModalShell title="Settings" onClose={onClose}>
       <div className="space-y-6">
-        <section className="space-y-3">
+        <AccountSettings />
+        <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
             One ZIP archive with every photo of the library as it was imported, in a folder for each

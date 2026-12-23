@@ -41,6 +41,15 @@ class AuthLoginRequest(BaseModel):
     password: str = Field(..., min_length=8)
 
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8)
+
+
+class SignupState(BaseModel):
+    open: bool
+
+
 class AssetStatus(str, Enum):
     UPLOADING = "UPLOADING"
     QUEUED = "QUEUED"

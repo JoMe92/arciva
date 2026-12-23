@@ -1,4 +1,5 @@
 import { requireBase } from './base'
+import { errorFrom } from './request'
 
 export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG'
 export type RawHandlingStrategy = 'raw' | 'developed'
@@ -84,9 +85,7 @@ export async function exportSelectedPhotos(
     body: JSON.stringify(body),
     signal: options.signal,
   })
-  if (!createRes.ok) {
-    throw new Error(await createRes.text())
-  }
+  if (!createRes.ok) throw await errorFrom(createRes)
   let job: ExportJobRecord = await createRes.json()
   const normalizedTotal = job.total_photos ?? totalPhotos
   options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })
@@ -118,7 +117,7 @@ export async function exportAsImages(
         { signal: stop.signal }
       )
       const res = await fetch(url, { credentials: 'include', signal: stop.signal })
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw await errorFrom(res)
       const blob = await res.blob()
       images[index] = new File([blob], filename, { type: blob.type })
       completed += 1
@@ -183,7 +182,7 @@ async function fetchJob(jobId: string, signal?: AbortSignal): Promise<ExportJobR
     signal,
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ExportJobRecord
 }

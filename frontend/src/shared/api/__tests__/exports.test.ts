@@ -13,6 +13,10 @@ const payload: ExportPhotosPayload = {
   contactSheetFormat: 'PDF',
   includeLocation: false,
   includeEdits: true,
+  namePattern: ' {date}-{number} ',
+  sharpening: 'low',
+  watermark: { text: '', place: 'center', size: 0.5, opacity: 1, tone: 'dark' },
+  maxFileKb: 300,
 }
 
 describe('exports', () => {
@@ -39,6 +43,28 @@ describe('exports', () => {
     const images = await exportAsImages(payload, { onProgress })
     expect(images.map((image) => image.name)).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
     expect(onProgress).toHaveBeenLastCalledWith({ completed: 3, total: 3 })
+  })
+
+  it('sends the finish and numbers photos that are exported one by one', async () => {
+    const sent: { photo_ids: string[]; settings: Record<string, unknown> }[] = []
+    vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return new Response('x')
+      sent.push(JSON.parse(String(init.body)))
+      return Response.json({ id: 'job', status: 'completed', download_url: '/file' })
+    })
+    await exportAsImages(payload)
+    expect(sent.map(({ settings }) => settings.first_number).sort()).toEqual([1, 2, 3])
+    expect(sent[0].settings).toMatchObject({
+      name_pattern: '{date}-{number}',
+      sharpening: 'low',
+      max_file_kb: 300,
+    })
+    expect(sent[0].settings).not.toHaveProperty('watermark')
+
+    const watermark = { ...payload.watermark, text: '© Ada' }
+    await exportSelectedPhotos({ ...payload, outputFormat: 'PNG', watermark })
+    expect(sent[3].settings).toMatchObject({ watermark })
+    expect(sent[3].settings).not.toHaveProperty('max_file_kb')
   })
 
   it('stops the other photo and reports nothing more after a failure', async () => {

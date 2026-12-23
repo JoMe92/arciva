@@ -61,7 +61,7 @@ export const AuthGate: React.FC = () => {
       <div className="relative flex min-h-dvh flex-col">
         <div className="mx-auto w-full max-w-7xl px-6 pt-8 sm:px-8 lg:px-10 short:pt-3">
           <StoneTrailLogo
-            title="Archiver"
+            title="Arciva"
             slogan="Organize once, find forever."
             className="drop-shadow-sm"
           />
@@ -75,7 +75,7 @@ export const AuthGate: React.FC = () => {
               <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
               <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
                 {mode === 'login'
-                  ? 'Access your Archiver library.'
+                  ? 'Access your Arciva library.'
                   : 'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.'}
               </p>
             </div>

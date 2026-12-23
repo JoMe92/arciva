@@ -16,6 +16,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
+from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
 
@@ -91,6 +92,12 @@ async def start_export_job(
         place = "project" if body.project_id else "library"
         raise HTTPException(
             status_code=400, detail=f"Photo(s) not part of {place}: {missing}"
+        )
+    mark = body.settings.watermark
+    if mark and (missing := missing_letters(mark.text)):
+        raise HTTPException(
+            status_code=422,
+            detail=f"The watermark cannot show these characters: {missing}",
         )
     job = models.ExportJob(
         user_id=current_user.id,

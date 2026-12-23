@@ -1,0 +1,154 @@
+# Foundations
+
+Every value has a name, a *token*. Most work as Tailwind classes: `--surface` is `bg-surface`, `--text-muted` is `text-text-muted`, `--border` is `border-border`. All others are used with `var()`.
+
+Older code writes `bg-[var(--surface,#FFFFFF)]`. The value after the comma is never used and often wrong. Write `bg-surface` in new code.
+
+## Colours
+
+Choose by meaning, never by look. The dark theme then works on its own.
+
+| Token | For |
+| --- | --- |
+| `--text` | Text and icons |
+| `--text-muted` | Secondary text, help, icons that are not chosen |
+| `--surface` | Bars, cards, panels, dialogs, fields |
+| `--surface-subtle` | The page behind them, footers of dialogs |
+| `--surface-muted` | Chosen tab or segment, badges, own messages in the chat |
+| `--surface-hover` | Rows and quiet buttons under the pointer |
+| `--border` | Lines and outlines |
+| `--border-strong` | Marks that need more weight, such as stars that are not set |
+| `--primary` | The main action, what is chosen, progress |
+| `--primary-strong` | The main action under the pointer or pressed |
+| `--primary-contrast` | Text on `--primary` |
+| `--danger` | Text and icons for deleting and errors |
+| `--danger-fill` | Filled button for what cannot be undone, with white text |
+| `--danger-surface`, `--danger-border` | Error message |
+| `--warning-surface`, `--warning-border`, `--warning-text` | Warning |
+| `--success-surface`, `--success-border`, `--success-text` | Success |
+| `--ai` | [Everything the AI suggests](patterns.md#suggestions-of-the-ai), nothing else |
+| `--focus` | Focus ring |
+| `--on-photo`, `--photo-control`, `--photo-backdrop` | [On photos](#on-photos) |
+| `--backdrop` | Behind dialogs |
+
+**Not in new code:** `--sand-100`, `--river-500` and the other tokens named after a colour, and `--focus-ring`, which is too pale in the light theme. `--stone-trail-mark-surface`, `--placeholder-bg-beige` and their relatives belong to the logo and to the pictures of empty projects.
+
+Text needs a contrast of 4.5 to 1, icons, marks and the focus ring 3 to 1. All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts), and a test measures them. Add a pair there before you use a new one. `--success` and `--warning` are for shapes, not for text.
+
+**The colour labels** (red, yellow, green, blue, purple) are data of the user. Do not use them for the interface.
+
+## Text
+
+The font is that of the device. One style is size, line height and weight together.
+
+| Class | Size / line | Weight | For | Apple |
+| --- | --- | --- | --- | --- |
+| `text-title` | 24 / 30 | 600 | Title of a page on a desktop | Title 2 |
+| `text-title2` | 18 / 24 | 600 | Title of a page on a phone | Title 3 |
+| `text-headline` | 16 / 20 | 600 | Title of a dialog or an empty page | Headline |
+| `text-subhead` | 15 / 20 | 600 | Section in a dialog | Subheadline |
+| `text-body` | 14 / 20 | 400 | Text, buttons, fields, menus | Body |
+| `text-footnote` | 13 / 18 | 400 | Help text, labels of fields, controls in bars | Footnote |
+| `text-caption` | 12 / 16 | 400 | Second line of a tile, sliders | Caption 1 |
+| `text-caption2` | 11 / 14 | 600 | Navigation at the bottom, badges | Caption 2 |
+
+The column "Apple" names the style with the same role. Apple uses 17 for text on a phone and 13 on a computer; Arciva uses 14 on both, because the photos need the room.
+
+- Nothing is smaller than 11 px.
+- Two weights are enough: 400 for reading, 600 for titles and actions. 500 is for labels of fields and chips.
+- No capitals for emphasis, no italics, no other fonts. `font-mono` is only for commands, addresses and keys.
+- Numbers that change use `tabular-nums`, so that nothing jumps.
+- Names are cut with `truncate`, and the full name is in the `title`. Messages and buttons are never cut.
+- On touch screens the text in fields is 16 px, or iOS zooms in. `index.css` does this.
+
+## Distances
+
+Multiples of 4 px: 4, 8, 12, 16, 24, 32. Use 2 and 6 px only inside a control.
+
+| Distance | Between |
+| --- | --- |
+| 8 px (`gap-2`) | Icon and text, buttons in a group |
+| 12 px (`gap-3`) | Tiles on a desktop, elements that belong together |
+| 16 px (`space-y-4`) | Fields of a form, edge of a card |
+| 24 px (`space-y-6`) | Sections |
+| 4 px (`gap-1`) | Photos in a grid on a phone |
+
+The edge of a page is 12 px on a phone (`px-3`) and 24 px on a desktop (`lg:px-6`).
+
+| Token | Class | Size | For |
+| --- | --- | --- | --- |
+| `--spacing-control` | `h-control` | 44 px | Everything for a finger, and all buttons in dialogs |
+| `--spacing-control-compact` | `h-control-compact` | 36 px | Bars and panels for a mouse |
+| `--spacing-bar` | `h-bar` | 56 px | Header on a phone |
+| `--spacing-bar-wide` | `h-bar-wide` | 64 px | Header on a desktop |
+
+A control may look smaller than 44 px if its touch area is large enough, for example the whole row around a switch.
+
+## Shapes
+
+| Token | Class | Radius | For |
+| --- | --- | --- | --- |
+| – | `rounded-full` | pill | Buttons, chips, badges, search, switches |
+| `--radius-dialog` | `rounded-dialog` | 24 px | Dialogs and sheets |
+| `--radius-card` | `rounded-card` | 16 px | Cards, menus, fields, messages |
+| `--radius-item` | `rounded-item` | 12 px | Items inside a card, menu or bar |
+| `--radius-tile` | `rounded-tile` | 8 px | Photos in a grid, small pictures |
+
+What is inside has a smaller radius than what is around it. Open photos have square corners: rounding would hide a part of them.
+
+## Levels
+
+A line separates what lies on the page. Only what floats above it has a shadow.
+
+| Token | For |
+| --- | --- |
+| `--shadow-raised` | Small controls that float above a list |
+| `--shadow-popover` | Menus, popovers, notices |
+| `--shadow-dialog` | Dialogs, the assistant |
+
+What lies above what, from low to high. Write `z-(--layer-dialog)`, never a number.
+
+| Token | For |
+| --- | --- |
+| `--layer-raised` | Marks and controls on photos |
+| `--layer-bar` | Header and navigation |
+| `--layer-status` | Progress of the import |
+| `--layer-assistant` | The assistant |
+| `--layer-popover` | Popovers, small dialogs, photo viewer |
+| `--layer-dialog` | Dialogs |
+| `--layer-drop` | Area to drop files |
+| `--layer-notice` | Notices with undo |
+| `--layer-menu` | Menus |
+| `--layer-pointer` | What the assistant points at |
+
+## Motion
+
+Motion shows where something comes from or that something works. It is never decoration.
+
+| Token | Time | For |
+| --- | --- | --- |
+| `--duration-fast` | 120 ms | Hover, press, switch |
+| `--duration-medium` | 180 ms | Sheet, menu, section that opens |
+| `--duration-slow` | 300 ms | Progress |
+
+Write `duration-(--duration-fast)`, with `--ease-standard` (`ease-standard`) for what moves. With reduced motion these times are 0. Animations with other times need their own `prefers-reduced-motion` rule. While a finger drags, the element follows it without delay.
+
+## Icons
+
+Icons are drawn in the code, as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state, such as a star that is set.
+
+- Search in `frontend/src/features/workspace/components/icons.tsx` and `frontend/src/shared/icons/` first. New icons belong in `shared/icons/`.
+- 20 px (`h-5 w-5`) in round buttons and navigation, 16 px (`h-4 w-4`) beside text.
+- One icon has one meaning everywhere. The spark of `SparkIcon.tsx` only marks the AI.
+- An icon alone is enough for what everybody knows: back, close, more, turn, zoom. Everything else needs a word.
+- Beside a text, an icon is `aria-hidden`. Alone, its button has an `aria-label` and the same `title`.
+
+## On photos
+
+A photo can have any colour, so the theme does not help. These tokens are the same in both themes:
+
+- `--photo-backdrop` is the ground of the full-screen viewer: dark and neutral.
+- `--on-photo` is white, for text and icons.
+- `--photo-control` is black at 60 %. This is the least at which white text can be read on a white photo. Without it, do not put text on a photo.
+
+Inside the viewer, buttons need no ground of their own: they are white, with `hover:bg-white/10`.

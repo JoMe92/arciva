@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import './design-system/tokens.css';
+@import './design-system/components.css';
 
 html,
 body,
@@ -635,7 +637,7 @@ body:has(.nav-rail) #root .safe-x {
   }
 
   input[type='radio'],
-  input[type='checkbox'] {
+  input[type='checkbox']:not(.switch) {
     width: 1.25rem;
     height: 1.25rem;
     flex: none;

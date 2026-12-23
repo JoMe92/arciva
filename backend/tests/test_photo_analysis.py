@@ -508,6 +508,24 @@ async def test_search_with_embeddings(
     assert answer.json()["photos"] == [str(beach.id)]
 
 
+@pytest.mark.asyncio
+async def test_long_descriptions_keep_their_end_and_the_search_words(
+    app, add_photo, db_session  # noqa: F811
+):
+    asset = await add_photo(_photo((780, 300)))
+    detailed = "Wet stones lie on the shore. " * 45 + "A red kite is far away."
+    for description, end in (
+        (detailed, "A red kite is far away. seaside, toy"),
+        (detailed * 3, " seaside, toy"),
+    ):
+        await _analyzed(db_session, asset.id, 50, description, ["seaside", "toy"])
+        [document] = await photo_search.load_documents(
+            db_session, USER, asset_ids=[asset.id]
+        )
+        assert document.text.endswith(end)
+        assert len(document.text) <= photo_search._MAX_TEXT
+
+
 def test_ranking_prefers_photos_with_more_ideas():
     def document(text):
         return photo_search.Document(uuid.uuid4(), text)

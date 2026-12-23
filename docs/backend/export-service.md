@@ -6,8 +6,10 @@ Creates image files with the saved edits. For the view of a user, see [Exporting
 | --- | --- |
 | Routes | `backend/app/routers/export_jobs.py` |
 | Job and files | `backend/app/services/export_jobs.py` |
+| Drawing of the watermark | `backend/app/services/watermark.py` |
 | Metadata | `backend/app/services/export_metadata.py` |
 | Decoding, edits, encoding | `native/src/export.rs` |
+| Sharpening, watermark | `native/src/finish.rs` |
 | Table | `ExportJob` in `backend/app/models.py` |
 
 ## Requests
@@ -41,6 +43,11 @@ Without `project_id`, the photos come from the library, with the edits of the pr
 | `contact_sheet_format` | PDF, JPEG, TIFF | PDF |
 | `include_location` | true, false | false |
 | `include_edits` | true, false | true |
+| `name_pattern` | Text with `{name}`, `{number}`, `{date}`, `{time}`, `{project}`, `{camera}` | – (names of the originals) |
+| `first_number` | The first `{number}`, for clients that export photos one by one | 1 |
+| `sharpening` | none, low, standard, high | none |
+| `watermark` | `text`, `place` (a corner like `bottom-right`, or `center`), `size` and `opacity` (up to 1), `tone` (light, dark) | – |
+| `max_file_kb`, for JPEG | 50 to 100000 | – |
 
 `/docs` on a running server lists the exact spelling of the values.
 
@@ -48,9 +55,11 @@ Without `project_id`, the photos come from the library, with the edits of the pr
 
 1. The route checks that all photos belong to the user, stores the job and answers at once.
 2. The job runs as a background task **in the API process**, not in the worker. Two photos are rendered at the same time.
-3. Rust decodes the original, applies the edits with the same renderer as the browser preview, and encodes the result with the colour profile of the original.
+3. Rust decodes the original, applies the edits with the same renderer as the browser preview, sharpens for the output, adds the watermark, and encodes the result with the colour profile of the original. If a JPEG is larger than allowed, it is encoded again with a lower quality, down to 20.
 4. exiftool writes date, camera data, copyright, title and keywords. The location is written only if requested.
 5. One photo stays an image file. Several files, or a contact sheet, become an uncompressed ZIP.
+
+The font of the watermark (DejaVu Sans) has Latin, Greek and Cyrillic letters. Requests with other characters are refused.
 
 If one photo cannot be rendered, the job fails and names it. A restart of the API ends running jobs.
 

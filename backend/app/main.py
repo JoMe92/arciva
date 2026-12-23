@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 import os
 import time
 from contextlib import asynccontextmanager
@@ -53,11 +54,26 @@ except ModuleNotFoundError:  # pragma: no cover - optional dependency
 api_logger = logging.getLogger("arciva.api")
 startup_logger = logging.getLogger("arciva.startup")
 
+# Windows takes these from its registry, where other programs change them. Browsers run
+# no script that is sent as text.
+for _type, _suffix in (
+    ("text/javascript", ".js"),
+    ("text/css", ".css"),
+    ("application/wasm", ".wasm"),
+    ("image/svg+xml", ".svg"),
+    ("application/manifest+json", ".webmanifest"),
+    ("application/zip", ".zip"),
+):
+    mimetypes.add_type(_type, _suffix)
+
 
 class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):  # type: ignore[override]
+        file = path
+        # Starlette uses the separator of the system.
+        path = path.replace(os.sep, "/")
         try:
-            response = await super().get_response(path, scope)
+            response = await super().get_response(file, scope)
         except HTTPException as exc:
             accept = Headers(scope=scope).get("accept", "")
             is_page = "text/html" in accept and not path.startswith("v1/")

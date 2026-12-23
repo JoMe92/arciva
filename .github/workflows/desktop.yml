@@ -122,8 +122,6 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux)
-              # The runner does not let Chromium create its sandbox.
-              export QTWEBENGINE_DISABLE_SANDBOX=1
               xvfb-run -a dist/arciva/arciva --check-window --data-dir "$RUNNER_TEMP/window" ;;
             Windows) dist/arciva/arciva-server.exe --check-window --data-dir "$RUNNER_TEMP/window" ;;
             macOS) dist/arciva/arciva --check-window --data-dir "$RUNNER_TEMP/window" ;;
@@ -136,10 +134,29 @@ jobs:
             Windows) (cd dist && 7z a -bso0 "../arciva-${{ matrix.name }}.zip" arciva) ;;
             macOS) ditto -c -k --keepParent dist/Arciva.app "arciva-${{ matrix.name }}.zip" ;;
           esac
+      - name: Build and try the installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path native/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $compiler /Qp "/DVersion=$version" packaging/arciva.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Start-Process -Wait -PassThru ./arciva-windows-x64-setup.exe '/VERYSILENT', '/SUPPRESSMSGBOXES'
+          if ($setup.ExitCode) { throw "The installer ended with $($setup.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\Arciva"
+          & "$folder\arciva-server.exe" --check-window --data-dir "$env:RUNNER_TEMP\installed"
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Arciva.lnk")) {
+            throw 'No entry in the start menu'
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: arciva-${{ matrix.name }}
-          path: arciva-${{ matrix.name }}.*
+          path: |
+            arciva-${{ matrix.name }}.*
+            arciva-${{ matrix.name }}-setup.exe
           retention-days: 7
 
   release:

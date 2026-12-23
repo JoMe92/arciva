@@ -8,7 +8,7 @@ import shutil
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import UUID
 
@@ -46,7 +46,7 @@ def _slugify(value: str) -> str:
 
 def _file_stem(name: str) -> str:
     """The name of a photo without its ending, usable on every system."""
-    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", Path(name).stem)
+    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
     # File systems allow 255 bytes, including ending and number.
     stem = stem.encode()[:200].decode(errors="ignore")
     return stem.strip(" .") or "photo"

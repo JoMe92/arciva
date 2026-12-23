@@ -592,6 +592,7 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
         }
 
 
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="Needs another time zone")
 @pytest.mark.asyncio
 async def test_import_day_is_in_the_time_zone_of_the_server(
     client, TestSessionLocal, monkeypatch

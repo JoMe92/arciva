@@ -72,6 +72,18 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
     return 0
 
 
+def _can_isolate_pages() -> bool:
+    """Whether Linux lets Chromium create the sandbox for its pages."""
+    if os.geteuid() == 0:
+        return False
+    # Ubuntu allows it only for programs it knows, and Chromium ends without it.
+    restricted = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+    try:
+        return restricted.read_text().strip() != "1"
+    except OSError:
+        return True
+
+
 def _show(url: str, data_dir: Path, check: bool) -> bool:
     """Returns False if this computer cannot show a window."""
     try:
@@ -79,6 +91,9 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
     except ImportError:
         return False
     webview.settings["ALLOW_DOWNLOADS"] = True
+    if sys.platform == "linux" and not _can_isolate_pages():
+        # The window shows nothing but the pages of this program.
+        os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     window = webview.create_window(
         "Arciva", url, width=1360, height=880, min_size=(380, 560)
     )

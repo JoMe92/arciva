@@ -12,8 +12,9 @@
 ## 3. Packages
 - [x] 3.1 Build script and tools with fixed versions
 - [ ] 3.2 Linux x64, Linux ARM64, Windows and macOS built and tested by the workflow
-- [ ] 3.3 Installer and start menu entry
-- [ ] 3.4 Signed packages (needs certificates)
+- [x] 3.3 Installer for Windows with an entry in the start menu
+- [ ] 3.4 Menu entry on Linux
+- [ ] 3.5 Signed packages (needs certificates)
 
 ## 4. Devices
 - [x] 4.1 Instructions for WSL and iPhone

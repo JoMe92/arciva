@@ -9,8 +9,6 @@ import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
-import ProjectGrid from '../components/ProjectGrid'
-import ProjectGridSkeleton from '../components/ProjectGridSkeleton'
 import StateHint from '../components/StateHint'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
@@ -369,7 +367,8 @@ const FilterBar: React.FC<{
   )
 }
 
-const TILE_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4'
+const TILE_GRID =
+  'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
 
 type ArchiveChange = { projectId: string; archived: boolean }
 type Notice = { message: string; undo?: ArchiveChange }
@@ -699,7 +698,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const title = archiveMode ? 'Archive' : 'Projects'
   const headerCopy = archiveMode
     ? 'Archived projects are hidden from the start page. Their photos stay in the library.'
-    : 'Archive organized once, find forever.'
+    : `${filtered.length} ${filtered.length === 1 ? 'project' : 'projects'}`
   const stateBlocks = (
     <>
       {projectsError && (
@@ -804,7 +803,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   return (
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
-      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-7xl px-6 py-8 lg:px-8'}>
+      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-[1800px] px-6 py-6'}>
         {filtersOpen ? (
           <FilterBar
             id={FILTER_PANEL_ID}
@@ -828,37 +827,24 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         {isMobileLayout ? null : (
           <header className="mb-4">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
+            {apiProjects ? (
+              <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
+            ) : null}
           </header>
         )}
         {stateBlocks}
         {showLoadingSkeleton ? (
-          isMobileLayout ? (
-            <div className={TILE_GRID}>
-              {Array.from({ length: 6 }, (_, index) => (
-                <ProjectTileSkeleton key={index} />
-              ))}
-            </div>
-          ) : (
-            <ProjectGridSkeleton />
-          )
-        ) : isMobileLayout ? (
+          <div className={TILE_GRID}>
+            {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
+              <ProjectTileSkeleton key={index} />
+            ))}
+          </div>
+        ) : (
           <div className={TILE_GRID}>
             {filtered.map((project) => (
               <ProjectTile key={project.id} project={project} onOpen={onOpen} onEdit={openEditor} />
             ))}
           </div>
-        ) : (
-          <ProjectGrid
-            items={filtered}
-            onOpen={onOpen}
-            onArchive={onArchive}
-            onUnarchive={onUnarchive}
-            onCreate={openCreateModal}
-            archiveMode={archiveMode}
-            onEdit={openEditor}
-            onSelectPrimary={handleSelectPrimary}
-          />
         )}
       </main>
       {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
@@ -884,6 +870,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           onUnarchive(id)
         }}
         existingTags={allTags}
+        onSelectCover={handleSelectPrimary}
         onRequestDelete={handleRequestDelete}
       />
       <CreateModal

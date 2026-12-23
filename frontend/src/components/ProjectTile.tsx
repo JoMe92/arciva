@@ -3,7 +3,7 @@ import { placeholderRatioForAspect } from '../features/projects/utils'
 import { MoreIcon } from './OverflowMenu'
 import { RawPlaceholder } from './RawPlaceholder'
 
-/** A project on compact screens. All tiles have the same height. */
+/** A project on the start page and in the archive. All tiles have the same height. */
 export default function ProjectTile({
   project,
   onOpen,
@@ -17,7 +17,7 @@ export default function ProjectTile({
   const count = project.assetCount ?? 0
   const client = project.client && project.client !== 'Unassigned' ? project.client : null
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <article className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]">
       <button
         type="button"
         onClick={() => onOpen(project.id)}
@@ -31,7 +31,7 @@ export default function ProjectTile({
               src={cover}
               srcSet={project.previewImages?.[0]?.srcSet}
               // Browsers that know "auto" use the real width of the tile.
-              sizes="auto, (min-width: 768px) 25vw, 50vw"
+              sizes="auto, (min-width: 1024px) 300px, (min-width: 768px) 25vw, 50vw"
               alt=""
               className="h-full w-full object-cover"
               loading="lazy"
@@ -56,8 +56,9 @@ export default function ProjectTile({
         type="button"
         onClick={() => onEdit(project)}
         aria-label={`Edit ${project.title}`}
+        title="Project settings"
         data-testid={`project-card-edit-${project.id}`}
-        className="absolute bottom-1.5 right-0 inline-flex h-11 w-11 items-center justify-center text-[var(--text-muted,#6B645B)]"
+        className="absolute bottom-1.5 right-0 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
       >
         <MoreIcon className="h-5 w-5" aria-hidden="true" />
       </button>

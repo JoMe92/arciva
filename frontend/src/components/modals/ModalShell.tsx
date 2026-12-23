@@ -46,6 +46,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
     if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
     return () => opener?.focus({ preventScroll: true })
   }, [opener])
+  // A focused button that gets disabled while saving drops the focus, and with it Escape.
+  useEffect(() => {
+    if (document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true })
+  })
 
   const renderFooterRight = () => {
     if (footerRight) return footerRight

@@ -339,6 +339,17 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
+class PhotosToCheck(BaseModel):
+    # Each one takes up to a few seconds.
+    asset_ids: List[UUID] = Field(min_length=1, max_length=8)
+
+
+class PhotoToTurn(BaseModel):
+    asset_id: UUID
+    # Quarters of a full turn, clockwise, that make the photo upright.
+    quarters: int
+
+
 class TurnedPhoto(BaseModel):
     asset_id: UUID
     width: Optional[int]

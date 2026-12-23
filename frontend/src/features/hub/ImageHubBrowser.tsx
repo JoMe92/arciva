@@ -13,6 +13,7 @@ import {
   turnLibraryPhotos,
   type ImageHubAssetsPage,
   type ImageHubProject,
+  type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
@@ -39,6 +40,7 @@ import NoticeBar from '../../components/NoticeBar'
 import EmptyState from '../../components/EmptyState'
 import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
+import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
@@ -400,7 +402,7 @@ export default function ImageHubBrowser({
   }
 
   const turnBatch = useCallback(
-    async (ids: string[], quarters: 1 | 3) => {
+    async (ids: string[], quarters: Quarters) => {
       const turned = await turnLibraryPhotos(ids, quarters)
       // A list that is still loading would bring the old pictures back.
       await queryClient.cancelQueries({ queryKey: ['imagehub-assets'] })
@@ -423,7 +425,7 @@ export default function ImageHubBrowser({
       setNotice({ message, action: step?.undo }),
     []
   )
-  const { turn } = useTurnPhotos({
+  const { turn, turnUpright } = useTurnPhotos({
     turnBatch,
     onFinished: refreshAfterTurn,
     notify: notifyStep,
@@ -475,6 +477,13 @@ export default function ImageHubBrowser({
       label: 'Turn right',
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(pickedTiles, 1),
+    },
+    {
+      key: 'upright',
+      label: 'Turn upright',
+      shortLabel: 'Upright',
+      icon: <UprightIcon className="h-5 w-5" />,
+      onSelect: () => turnUpright(pickedTiles.map((tile) => tile.assetIds)),
     },
     {
       key: 'date',

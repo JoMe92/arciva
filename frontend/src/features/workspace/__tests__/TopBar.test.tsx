@@ -93,6 +93,7 @@ describe('TopBar layout', () => {
           onCopyEdits={vi.fn()}
           onPasteEdits={vi.fn()}
           onTurn={vi.fn()}
+          onUpright={vi.fn()}
           onChangeDate={vi.fn()}
           onRemove={vi.fn()}
         />
@@ -109,6 +110,7 @@ describe('TopBar layout', () => {
       'Paste edits to 3 photos',
       'Turn left',
       'Turn right',
+      'Turn upright',
       'Change capture date',
       'Remove from project',
       'Move to trash',

@@ -8,6 +8,8 @@ export interface ModalShellProps {
   onClose: () => void
   closeDisabled?: boolean
   onPrimary?: () => void
+  /** The primary button submits this form instead of calling `onPrimary`. */
+  formId?: string
   primaryLabel?: string
   primaryDisabled?: boolean
   headerRight?: React.ReactNode
@@ -27,6 +29,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   onClose,
   closeDisabled,
   onPrimary,
+  formId,
   primaryLabel,
   primaryDisabled,
   headerRight,
@@ -46,7 +49,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
   const renderFooterRight = () => {
     if (footerRight) return footerRight
-    if (!primaryLabel || !onPrimary) {
+    if (!primaryLabel || !(onPrimary || formId)) {
       return (
         <button
           type="button"
@@ -67,7 +70,8 @@ const ModalShell: React.FC<ModalShellProps> = ({
           Cancel
         </button>
         <button
-          type="button"
+          type={formId ? 'submit' : 'button'}
+          form={formId}
           onClick={onPrimary}
           disabled={primaryDisabled}
           className={`h-11 rounded-full px-5 text-[14px] transition-colors ${
@@ -108,7 +112,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         />
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
-          <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div>
+          {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}
           </div>

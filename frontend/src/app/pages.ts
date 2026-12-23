@@ -14,7 +14,8 @@ export const pages = {
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
 export function startPage(pathname: string) {
-  requestEarly('/auth/me')
+  // Nobody can have logged in since, so "not logged in" shows the login at once.
+  requestEarly('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
   let code = pages.projects
   if (project) {

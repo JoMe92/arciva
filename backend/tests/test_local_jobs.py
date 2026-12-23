@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 import pytest
@@ -52,6 +53,19 @@ async def test_new_start_continues(
     async with TestSessionLocal() as db:
         stored = await db.get(models.Asset, asset.id)
         assert stored.status == models.AssetStatus.READY
+
+
+@pytest.mark.asyncio
+async def test_endless_work_ends_with_the_program(client, local_jobs, monkeypatch):
+    async def startup(ctx):
+        for name in ("analysis", "vectors"):
+            ctx[name] = asyncio.create_task(asyncio.sleep(3600))
+
+    monkeypatch.setattr(worker, "startup", startup)
+    await local_jobs.start()
+    await local_jobs.stop()
+    assert local_jobs._context["analysis"].cancelled()
+    assert local_jobs._context["vectors"].cancelled()
 
 
 @pytest.mark.asyncio

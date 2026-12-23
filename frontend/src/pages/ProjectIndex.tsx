@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import AskBar from '../features/agent/AskBar'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
@@ -790,6 +791,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
       <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-[1800px] px-6 py-6'}>
+        <AskBar className="mb-5" />
         {filtersOpen ? (
           <FilterBar
             id={FILTER_PANEL_ID}

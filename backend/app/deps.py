@@ -1,8 +1,8 @@
 # backend/app/deps.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, field_validator
+from pydantic import SecretStr, Field, field_validator
 from functools import lru_cache
-from typing import Any, List
+from typing import Any, List, Literal
 from pathlib import Path
 import logging
 import os
@@ -46,6 +46,21 @@ class Settings(BaseSettings):
     worker_concurrency: int = 2
     logs_dir: str = "logs"
     exiftool_path: str = "exiftool"
+    # The program for the AI functions, which each user signs in to.
+    ai_program: Literal["claude", "codex"] = "claude"
+    claude_path: str = "claude"
+    claude_model: str = "claude-opus-5-6"
+    claude_chat_model: str = "claude-sonnet-5-6"
+    codex_path: str = "codex"
+    # The default of Codex if not set.
+    codex_model: str = ""
+    # Holds the sign-ins. Next to the database if not set.
+    ai_config_root: str = ""
+    # With a key, this service searches by meaning instead of the program above.
+    ai_service_url: str = "https://api.tensorx.ai/v1"
+    ai_service_key: SecretStr = SecretStr("")
+    ai_embedding_model: str = "qwen/qwen3-embedding-8b"
+    ai_text_model: str = "z-ai/glm-5.3-flash"
     export_retention_hours: int = 24
     trash_retention_days: int = 30
     allow_lan_frontend_origins: bool = True
@@ -171,6 +186,9 @@ def get_settings() -> Settings:
             )
         s.app_db_path = str(db_path)
         s.database_url = f"sqlite+aiosqlite:///{db_path}"
+
+    if not s.ai_config_root:
+        s.ai_config_root = str(Path(s.app_db_path).parent / "ai")
 
     uploads = _subdir(media_root, "uploads")
     originals = _subdir(media_root, "originals")

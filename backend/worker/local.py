@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 from sqlalchemy import select
 
@@ -27,6 +28,7 @@ class LocalJobs:
         self._functions = {f.__name__: f for f in worker.WorkerSettings.functions}
         self._queue: asyncio.Queue[tuple[str, tuple[str, ...]]] = asyncio.Queue()
         self._tasks: list[asyncio.Task[None]] = []
+        self._context: dict[str, Any] = {"redis": self}
 
     async def enqueue_job(self, function: str, *args: str) -> None:
         if function not in self._functions:
@@ -47,7 +49,7 @@ class LocalJobs:
             )
             for asset_id in waiting:
                 await self.enqueue_job("ingest_asset", str(asset_id))
-        await worker.startup({"redis": self})
+        await worker.startup(self._context)
         self._tasks = [
             asyncio.create_task(self._work()) for _ in range(self._concurrency)
         ]
@@ -58,6 +60,7 @@ class LocalJobs:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         self._tasks = []
+        await worker.shutdown(self._context)
 
     async def join(self) -> None:
         """Wait until nothing is left to do."""
@@ -67,7 +70,7 @@ class LocalJobs:
         while True:
             function, args = await self._queue.get()
             try:
-                await self._functions[function]({"redis": self}, *args)
+                await self._functions[function](self._context, *args)
             except Exception:
                 logger.exception("job failed: %s%s", function, args)
             finally:

@@ -1,0 +1,153 @@
+"""The chat in which an assistant operates Arciva for the user."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models, schemas
+from ..db import get_db
+from ..security import SESSION_COOKIE_NAME, get_current_user
+from ..services import agent, agent_pictures
+from .ai import _require_enabled
+
+router = APIRouter(prefix="/v1/agent", tags=["agent"])
+
+
+async def _own_turn(
+    turn_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> models.AgentTurn:
+    row = await db.get(models.AgentTurn, turn_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "There is no such request.")
+    return row
+
+
+@router.get("/turns", response_model=schemas.AgentChat)
+async def list_turns(
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AgentChat:
+    return schemas.AgentChat(turns=await agent.list_turns(db, user.id))
+
+
+@router.post("/turns", response_model=schemas.AgentTurnOut, status_code=202)
+async def ask(
+    body: schemas.AgentRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AgentTurnOut:
+    """Starts to work on a request. It goes on if the page is closed."""
+    await _require_enabled(db, user)
+    for picture in body.pictures:
+        if not agent_pictures.find(user.id, picture):
+            raise HTTPException(404, "Please attach the picture again.")
+    cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    try:
+        return agent.out(await agent.start(db, user.id, body, request.app, cookie))
+    except agent.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.delete("/turns", status_code=204)
+async def start_over(
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> None:
+    """Forgets the chat. The changes stay."""
+    try:
+        await agent.forget(db, user.id)
+    except agent.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/pictures", response_model=schemas.AgentPicture, status_code=201)
+async def add_picture(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AgentPicture:
+    """Takes an example picture for the chat. The body is the file itself."""
+    await _require_enabled(db, user)
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > agent_pictures.MAX_BYTES:
+            raise HTTPException(413, "This picture is too large.")
+    try:
+        saved = await run_in_threadpool(agent_pictures.save, user.id, bytes(data))
+    except agent_pictures.Unusable as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return schemas.AgentPicture(id=saved)
+
+
+@router.get("/pictures/{picture_id}", response_class=FileResponse)
+async def get_picture(
+    picture_id: UUID, user: models.User = Depends(get_current_user)
+) -> FileResponse:
+    path = agent_pictures.find(user.id, picture_id)
+    if not path:
+        raise HTTPException(404, "There is no such picture.")
+    headers = {"Cache-Control": "private, max-age=86400"}
+    return FileResponse(path, media_type="image/jpeg", headers=headers)
+
+
+@router.get("/turns/{turn_id}/events", response_class=StreamingResponse)
+async def follow(row: models.AgentTurn = Depends(_own_turn)) -> StreamingResponse:
+    """The whole answer after every change, until it is finished."""
+    turn = agent.running(row.id, row.user_id)
+    finished = agent.out(row)
+
+    async def events() -> AsyncIterator[str]:
+        if turn is None:
+            yield f"data: {schemas.AgentAnswer(**finished.model_dump()).model_dump_json()}\n\n"
+            return
+        async for answer in turn.news():
+            yield f"data: {answer.model_dump_json()}\n\n" if answer else ": wait\n\n"
+
+    headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+    return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+
+@router.post("/turns/{turn_id}:stop", status_code=204)
+async def stop(row: models.AgentTurn = Depends(_own_turn)) -> None:
+    if turn := agent.running(row.id, row.user_id):
+        turn.stop()
+
+
+@router.post("/turns/{turn_id}:decide", status_code=204)
+async def decide(
+    body: schemas.AgentDecision, row: models.AgentTurn = Depends(_own_turn)
+) -> None:
+    """Answers a question of the application."""
+    turn = agent.running(row.id, row.user_id)
+    if not turn or not turn.decide(body.question_id, body.agreed):
+        raise HTTPException(409, "This question is no longer open.")
+
+
+@router.post("/turns/{turn_id}:undo", response_model=schemas.AgentTurnOut)
+async def undo(
+    request: Request,
+    row: models.AgentTurn = Depends(_own_turn),
+    db: AsyncSession = Depends(get_db),
+) -> schemas.AgentTurnOut:
+    """Takes all changes of an answer back."""
+    if agent.running(row.id, row.user_id):
+        raise HTTPException(409, "Please stop the current request first.")
+    if not row.undo:
+        raise HTTPException(409, "There is nothing to take back.")
+    cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    with agent.api_of(request.app, cookie) as client:
+        shown = await agent.take_back(row, client)
+    row.answer = shown.model_dump(mode="json")
+    row.undo = []
+    await db.commit()
+    return agent.out(row)

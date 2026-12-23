@@ -12,6 +12,7 @@ import {
   ShortcutIcon,
   StackIcon,
 } from './icons'
+import { AgentButton } from '../../agent/Agent'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -435,6 +436,7 @@ export function TopBar({
                 ) : null}
               </button>
             )}
+            <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
         </div>
@@ -574,6 +576,7 @@ export function TopBar({
           Export
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
+        <AgentButton />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}

@@ -13,6 +13,7 @@ export type HubFilterState = {
   dateTo?: string
   camera?: string
   lens?: string
+  aiPicks?: boolean
 }
 
 export type HubTile = {

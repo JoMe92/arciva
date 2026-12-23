@@ -36,6 +36,8 @@ _TEXT_TAGS = (
     "EXIF:ImageDescription",
     "EXIF:Artist",
 )
+DESCRIPTION_TAG = "XMP:Description"
+_DESCRIPTION_TAGS = (DESCRIPTION_TAG, "IPTC:Caption-Abstract")
 _MAX_NAME = 255
 _MAX_WORDS = 10
 _MONTHS = {
@@ -62,6 +64,28 @@ def _text(value: Any) -> str:
 
 def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
+
+
+def photo_description(metadata: Mapping[str, Any] | None) -> str | None:
+    """Written by a person or by Claude. Cameras use another tag for their name."""
+    for tag in _DESCRIPTION_TAGS:
+        text = (metadata or {}).get(tag)
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return None
+
+
+def keep_description(
+    metadata: dict[str, Any] | None, known: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """The metadata read from a file, with a description only the library has.
+
+    That of a RAW file is in a sidecar, which is not read.
+    """
+    text = photo_description(known)
+    if not text or photo_description(metadata):
+        return metadata
+    return {**(metadata or {}), DESCRIPTION_TAG: text}
 
 
 def build_index(filename: str, metadata: Mapping[str, Any] | None) -> PhotoIndex:

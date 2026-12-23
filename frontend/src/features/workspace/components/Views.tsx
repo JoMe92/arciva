@@ -1,4 +1,12 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from 'react'
+import React, {
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+} from 'react'
 import { Photo, GridSelectOptions } from '../types'
 import { createDefaultQuickFixState, QuickFixState, quickFixStateToPayload } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
@@ -17,6 +25,12 @@ import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
+import {
+  openSuggestion,
+  PhotoSuggestion,
+  SuggestionBadge,
+  SuggestionsContext,
+} from '../../ai/suggestions'
 
 export function GridView({
   items,
@@ -187,7 +201,9 @@ function gridImage(photo: Photo, sizes: string) {
 }
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
-  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits) return null
+  const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
+  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits && !suggestion)
+    return null
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-semibold text-white">
       {photo.rating ? (
@@ -196,6 +212,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
           {photo.rating}
         </span>
       ) : null}
+      <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label="Picked" /> : null}
       {photo.hasEdits ? <span title="Has adjustments">±</span> : null}
       {photo.tag !== 'None' ? (
@@ -1022,6 +1039,7 @@ export function DetailView({
                               {p.rating}
                             </span>
                           ) : null}
+                          <PhotoSuggestion photo={p} />
                           {p.tag !== 'None' ? (
                             <span
                               className="h-2 w-2 rounded-full"
@@ -1108,6 +1126,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
             {p.rating}
           </span>
         ) : null}
+        <PhotoSuggestion photo={p} />
         {p.tag !== 'None' ? (
           <span
             role="img"

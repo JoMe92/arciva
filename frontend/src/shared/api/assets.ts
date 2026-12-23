@@ -66,6 +66,8 @@ export type AssetDetail = {
   preview_url?: string | null
   derivatives: AssetDerivative[]
   metadata?: Record<string, unknown> | null
+  /** What can be seen, from the file or from Claude. */
+  description?: string | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean

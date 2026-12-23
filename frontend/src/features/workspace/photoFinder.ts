@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { fetchImageHubMatches, type ImageHubAssetFilters } from '../../shared/api/hub'
 import type { PhotoOrder } from '../../shared/api/assets'
 import { storedPhotoOrder, storePhotoOrder } from '../../shared/photoOrder'
+import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
 
@@ -28,9 +29,13 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   const [camera, setCamera] = useState('')
   const [lens, setLens] = useState('')
   const words = useDebouncedValue(search, 250).trim()
+  // Set below, as the search by meaning decides whether words are searched.
+  const [noneFor, setNoneFor] = useState('')
+  const meaning = useMeaningSearch(search, projectId, noneFor !== search.trim() || !noneFor)
 
   const filters: ImageHubAssetFilters = {}
-  if (words) filters.search = words
+  // The other conditions still count.
+  if (words && !meaning.active) filters.search = words
   if (camera) filters.cameras = [camera]
   if (lens) filters.lenses = [lens]
   const active = Object.keys(filters).length > 0
@@ -40,7 +45,7 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
     () => photos.filter((photo) => photo.status === 'READY').length,
     [photos]
   )
-  const { data, isError } = useQuery({
+  const { data, isError, isPlaceholderData } = useQuery({
     // The server finds photos once they are processed.
     queryKey: ['project-matches', projectId, query, readyCount],
     queryFn: () => fetchImageHubMatches(projectId!, filters),
@@ -48,7 +53,19 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
     placeholderData: keepPreviousData,
     retry: 1,
   })
-  const matches = useMemo(() => (active && data ? new Set(data) : null), [active, data])
+  const none = Boolean(words && !meaning.active && data && !data.length && !isPlaceholderData)
+  if (none && noneFor !== words) setNoneFor(words)
+  const found = meaning.photos
+  const matches = useMemo(() => {
+    const matching = active && data ? new Set(data) : null
+    if (!found) return matching
+    return new Set(matching ? found.filter((id) => matching.has(id)) : found)
+  }, [active, data, found])
+  /** Places of the photos, the best first. */
+  const ranks = useMemo(
+    () => (found ? new Map(found.map((id, place) => [id, place])) : null),
+    [found]
+  )
 
   const setOrder = useCallback((next: PhotoOrder, failed = false) => {
     storePhotoOrder(next)
@@ -78,11 +95,13 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
     setLens,
     /** Ids of the matching photos, or null without a search. */
     matches,
+    meaning,
+    ranks,
     /** Results from before still count if only asking again fails. */
     failed: active && isError && !data,
     activeCount: (search.trim() ? 1 : 0) + (camera ? 1 : 0) + (lens ? 1 : 0),
     /** Changes with everything that puts other photos at the start of the list. */
-    listKey: `${order} ${query}`,
+    listKey: `${order} ${query} ${ranks ? search.trim() : ''}`,
     reset,
   }
 }

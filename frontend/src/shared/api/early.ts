@@ -5,10 +5,10 @@ const MAX_AGE_MS = 10_000
 
 const answers = new Map<string, { answer: Promise<Response | null>; at: number }>()
 
-/** Requests data before the page that needs it is ready. */
-export function requestEarly(path: string) {
+/** Requests data before the page that needs it is ready. Other answers are asked for again. */
+export function requestEarly(path: string, isAnswer = (response: Response) => response.ok) {
   const answer = fetch(requireBase(path), { credentials: 'include' }).then(
-    (response) => (response.ok ? response : null),
+    (response) => (isAnswer(response) ? response : null),
     () => null
   )
   answers.set(path, { answer, at: performance.now() })

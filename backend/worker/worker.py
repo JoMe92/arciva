@@ -27,7 +27,13 @@ from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import modern_photos
-from backend.app.services.photo_index import build_index, index_photo
+from backend.app.services.photo_analysis import analyze_forever, queue_imported
+from backend.app.services.photo_vectors import store_forever
+from backend.app.services.photo_index import (
+    build_index,
+    index_photo,
+    keep_description,
+)
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
@@ -397,8 +403,8 @@ async def ingest_asset(ctx, asset_id: str):
                 quarters = await turn_for_import(
                     previews[MEDIUM_VARIANT][0], processed[:2], metadata_payload
                 )
+                asset.turn = quarters
                 if quarters:
-                    asset.turn = quarters
                     width, height = height, width
                     processed = await _process_photo_async(
                         raw_preview_bytes or source_path, quarters
@@ -452,7 +458,9 @@ async def ingest_asset(ctx, asset_id: str):
             asset.completed_at = datetime.now(timezone.utc)
             asset.metadata_warnings = _warnings_to_text(warnings)
             if hasattr(asset, "metadata_json"):
-                asset.metadata_json = metadata_payload
+                asset.metadata_json = keep_description(
+                    metadata_payload, asset.metadata_json
+                )
                 index_photo(asset)
             asset.pixel_format = pixel_format
             asset.pixel_hash = pixel_hash
@@ -467,6 +475,12 @@ async def ingest_asset(ctx, asset_id: str):
                 height,
                 warnings,
             )
+            try:
+                await queue_imported(db, asset)
+            except Exception:
+                # The photo itself is imported.
+                logger.exception("ingest_asset: asset=%s not queued", asset_id)
+                await db.rollback()
             return {"ok": True, "sha256": sha}
 
         except Exception as exc:  # pragma: no cover - protection
@@ -607,6 +621,8 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
+    ctx["analysis"] = asyncio.create_task(analyze_forever())
+    ctx["vectors"] = asyncio.create_task(store_forever())
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -618,6 +634,13 @@ async def startup(ctx):
     LoggingInstrumentor().instrument(set_logging_format=True)
     SQLAlchemyInstrumentor().instrument()
     logger.info("OpenTelemetry instrumented for worker")
+
+
+async def shutdown(ctx):
+    tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 class WorkerSettings:
@@ -638,3 +661,4 @@ class WorkerSettings:
     poll_delay = 0.1
     cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
     on_startup = startup
+    on_shutdown = shutdown

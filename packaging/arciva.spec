@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 root = Path(SPECPATH).parent
 tools = root / "packaging" / "tools"
@@ -15,7 +15,9 @@ analysis = Analysis(
     pathex=[str(root)],
     datas=[
         (str(root / "frontend" / "dist"), "frontend_dist"),
+        (str(root / "backend" / "app" / "knowledge"), "backend/app/knowledge"),
         (str(tools / "exiftool"), "exiftool"),
+        *copy_metadata("mcp"),
         (str(tools / "models"), "models"),
     ],
     # Found by name while the program runs, so PyInstaller does not see them.

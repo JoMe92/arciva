@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..storage import PosixStorage
 from .derivatives import MEDIUM_VARIANT, find_file, find_preview
+from .turning import turn_photos
 
 logger = logging.getLogger("arciva.upright")
 
@@ -102,22 +103,44 @@ def _notes_orientation(metadata: Mapping[str, Any] | None) -> bool:
 
 async def turn_for_import(
     preview: bytes, size: tuple[int, int], metadata: Mapping[str, Any] | None
-) -> int:
-    """Quarters by which a new photo is turned without asking the user.
+) -> int | None:
+    """Quarters by which a new photo is turned without asking, ``None`` if unchecked.
 
     Stricter than `find_turn`: cameras note the orientation, and their sensors are
     wide, so only a wide photo without that note can lie on its side. A photo that is
     upside down is so rare that the model is more likely to be wrong.
     """
     width, height = size
-    if width <= height or _notes_orientation(metadata) or not is_available():
+    if not is_available():
+        return None
+    if width <= height or _notes_orientation(metadata):
         return 0
     try:
         quarters = await asyncio.to_thread(find_turn, preview)
     except Exception:  # An import must not fail because of this.
         logger.exception("turn_for_import: orientation not found")
-        return 0
+        return None
     return quarters if quarters % 2 else 0
+
+
+async def turn_unchecked(db: AsyncSession, asset: models.Asset) -> None:
+    """What the import does for new photos, for one that was there before."""
+    if asset.turn is not None or not asset.width or not asset.height:
+        return
+    storage = PosixStorage.from_env()
+    file = find_file(asset, MEDIUM_VARIANT, storage) or find_preview(asset, storage)
+    if file is None:
+        return
+    preview = await asyncio.to_thread(file[1].read_bytes)
+    size = (asset.width, asset.height)
+    quarters = await turn_for_import(preview, size, asset.metadata_json)
+    if quarters:
+        await turn_photos(db, [asset.id], quarters, user_id=asset.user_id)
+    elif quarters == 0:
+        await db.refresh(asset, ["turn"])
+        if asset.turn is None:
+            asset.turn = 0
+            await db.commit()
 
 
 async def find_turns(

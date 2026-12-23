@@ -10,6 +10,7 @@ import SettingsIcon from '../shared/icons/SettingsIcon'
 import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
 import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { AgentButton } from '../features/agent/Agent'
 import { FolderIcon } from '../features/workspace/components/icons'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
@@ -122,6 +123,7 @@ export function AppHeader({
         )}
         <div className="flex flex-shrink-0 items-center gap-2">
           {children}
+          <AgentButton compact={compact} />
           {compact ? (
             <OverflowMenu
               items={[

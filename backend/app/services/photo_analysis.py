@@ -1,0 +1,283 @@
+"""Describes, turns and judges imported photos with the help of an assistant."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Sequence
+from datetime import datetime, timezone
+from typing import NamedTuple
+from uuid import UUID
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from ..db import SessionLocal
+from ..storage import PosixStorage
+from . import assistants
+from .annotations import write_photo_metadata
+from .app_settings import get_app_setting, set_app_setting
+from .derivatives import GRID_VARIANT, find_file, find_preview
+from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
+from .photo_opinion import SCORES, PhotoOpinion, look_at
+from .turning import turn_photos
+from .upright import turn_unchecked
+
+logger = logging.getLogger("arciva.analysis")
+
+AT_ONCE = 2
+MAX_ATTEMPTS = 3
+POLL_SECONDS = 2
+#: How long all photos of an account wait after the assistant was not available.
+PAUSE_SECONDS = {assistants.SignedOut: 30, assistants.LimitReached: 900}
+OTHER_PAUSE_SECONDS = 60
+
+_WEIGHTS = {"technique": 0.30, "composition": 0.35, "subject": 0.35}
+
+
+class AnalysisSettings(NamedTuple):
+    enabled: bool = False
+    #: Why the photos wait, for the settings page.
+    problem: str | None = None
+
+
+def _key(user_id: UUID) -> str:
+    return f"photo_analysis:{user_id}"
+
+
+async def load_settings(db: AsyncSession, user_id: UUID) -> AnalysisSettings:
+    return AnalysisSettings(**await get_app_setting(db, _key(user_id), {}))
+
+
+async def save_settings(
+    db: AsyncSession, user_id: UUID, settings: AnalysisSettings
+) -> None:
+    await set_app_setting(db, _key(user_id), settings._asdict())
+
+
+def score(opinion: PhotoOpinion) -> int:
+    return round(sum(getattr(opinion, name) * w for name, w in _WEIGHTS.items()))
+
+
+async def queue_photos(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID] | None = None
+) -> int:
+    """Let the assistant look at these photos, or at all it has not seen yet."""
+    query = select(models.Asset.id).where(
+        models.Asset.user_id == user_id,
+        models.Asset.status == models.AssetStatus.READY,
+        models.Asset.id.not_in(
+            select(models.PhotoAnalysis.asset_id).where(
+                models.PhotoAnalysis.status != models.AnalysisStatus.FAILED
+            )
+        ),
+    )
+    if asset_ids is not None:
+        query = query.where(models.Asset.id.in_(asset_ids))
+    wanted = list(await db.scalars(query))
+    if wanted:
+        await db.execute(
+            delete(models.PhotoAnalysis).where(
+                models.PhotoAnalysis.user_id == user_id,
+                models.PhotoAnalysis.status == models.AnalysisStatus.FAILED,
+                models.PhotoAnalysis.asset_id.in_(wanted),
+            )
+        )
+        db.add_all(
+            [models.PhotoAnalysis(asset_id=id_, user_id=user_id) for id_ in wanted]
+        )
+    return len(wanted)
+
+
+async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
+    if (await load_settings(db, asset.user_id)).enabled:
+        await queue_photos(db, asset.user_id, [asset.id])
+        await db.commit()
+
+
+async def forget_waiting(db: AsyncSession, user_id: UUID) -> None:
+    await db.execute(
+        delete(models.PhotoAnalysis).where(
+            models.PhotoAnalysis.user_id == user_id,
+            models.PhotoAnalysis.status == models.AnalysisStatus.WAITING,
+        )
+    )
+
+
+async def count_photos(
+    db: AsyncSession, user_id: UUID
+) -> dict[models.AnalysisStatus | None, int]:
+    """Photos by the state of their analysis; ``None`` are those without one."""
+    rows = await db.execute(
+        select(models.PhotoAnalysis.status, func.count())
+        .select_from(models.Asset)
+        .outerjoin(
+            models.PhotoAnalysis, models.PhotoAnalysis.asset_id == models.Asset.id
+        )
+        .where(
+            models.Asset.user_id == user_id,
+            models.Asset.status == models.AssetStatus.READY,
+        )
+        .group_by(models.PhotoAnalysis.status)
+    )
+    return {status: count for status, count in rows}
+
+
+async def _was_edited(db: AsyncSession, asset_id: UUID) -> bool:
+    edits = await db.scalars(
+        select(models.MetadataState.edits)
+        .join(
+            models.ProjectAsset,
+            models.ProjectAsset.id == models.MetadataState.link_id,
+        )
+        .where(models.ProjectAsset.asset_id == asset_id)
+    )
+    return any(edits)
+
+
+async def apply_opinion(
+    db: AsyncSession, asset_id: UUID, opinion: PhotoOpinion
+) -> None:
+    """Store what the assistant found, without replacing anything a person did."""
+    analysis = await db.get_one(models.PhotoAnalysis, asset_id)
+    asset = await db.get_one(models.Asset, asset_id, populate_existing=True)
+    turned = 0
+    # Whoever turned or edited the photo looked at it.
+    if opinion.quarters and not asset.turn and not await _was_edited(db, asset_id):
+        if await turn_photos(db, [asset_id], opinion.quarters, user_id=asset.user_id):
+            turned = opinion.quarters
+        asset = await db.get_one(models.Asset, asset_id, populate_existing=True)
+
+    new_description = None
+    if not photo_description(asset.metadata_json):
+        new_description = opinion.description
+        asset.metadata_json = {
+            **(asset.metadata_json or {}),
+            DESCRIPTION_TAG: new_description,
+        }
+        index_photo(asset)
+    analysis.status = models.AnalysisStatus.DONE
+    analysis.description = opinion.description
+    analysis.search_words = opinion.search_words
+    # A suggestion. The ratings themselves belong to the user.
+    analysis.score = score(opinion)
+    analysis.details = {name: getattr(opinion, name) for name in SCORES}
+    analysis.turned = turned
+    analysis.error = None
+    analysis.finished_at = datetime.now(timezone.utc)
+    await db.commit()
+    await write_photo_metadata(asset, None, new_description)
+
+
+async def analyze(asset_id: UUID) -> None:
+    """Raises ``NotReady`` if the photo should wait."""
+    async with SessionLocal() as db:
+        asset = await db.get(models.Asset, asset_id)
+        if asset is None:
+            return
+        user_id = asset.user_id
+        # The model here finds more than the assistant, which then sees an upright photo.
+        if not await _was_edited(db, asset_id):
+            await turn_unchecked(db, asset)
+            await db.refresh(asset)
+        storage = PosixStorage.from_env()
+        file = find_file(asset, GRID_VARIANT, storage) or find_preview(asset, storage)
+    error = "The photo has no preview."
+    opinion = None
+    if file:
+        try:
+            jpeg = await asyncio.to_thread(file[1].read_bytes)
+            opinion = await look_at(jpeg, user_id=user_id)
+        except (OSError, ValueError, asyncio.TimeoutError) as exc:
+            error = str(exc) or "The answer took too long."
+            logger.warning("analyze: asset=%s failed: %s", asset_id, error)
+    async with SessionLocal() as db:
+        analysis = await db.get(models.PhotoAnalysis, asset_id)
+        # Switched off, or deleted in the meantime.
+        if analysis is None or await db.get(models.Asset, asset_id) is None:
+            return
+        if opinion:
+            try:
+                await apply_opinion(db, asset_id, opinion)
+                return
+            except Exception:
+                # Counts as an attempt, or the photo would use up the plan forever.
+                logger.exception("analyze: asset=%s not stored", asset_id)
+                await db.rollback()
+                await db.refresh(analysis)
+                error = "The result could not be stored."
+        analysis.attempts += 1
+        analysis.error = error
+        if analysis.attempts >= MAX_ATTEMPTS or not file:
+            analysis.status = models.AnalysisStatus.FAILED
+        await db.commit()
+
+
+async def _set_problem(user_id: UUID, problem: str | None) -> None:
+    async with SessionLocal() as db:
+        settings = await load_settings(db, user_id)
+        if settings.problem != problem:
+            await save_settings(db, user_id, settings._replace(problem=problem))
+            await db.commit()
+
+
+async def _next_photos(paused: set[UUID]) -> list[tuple[UUID, UUID]]:
+    async with SessionLocal() as db:
+        users = await db.scalars(select(models.PhotoAnalysis.user_id).where(_WAITING))
+        for user_id in set(users) - paused:
+            settings = await load_settings(db, user_id)
+            if not settings.enabled:
+                continue
+            ids = await db.scalars(
+                select(models.PhotoAnalysis.asset_id)
+                .join(models.Asset, models.Asset.id == models.PhotoAnalysis.asset_id)
+                .where(_WAITING, models.PhotoAnalysis.user_id == user_id)
+                .order_by(models.PhotoAnalysis.attempts, models.PhotoAnalysis.queued_at)
+                .limit(AT_ONCE)
+            )
+            if photos := [(user_id, id_) for id_ in ids]:
+                return photos
+    return []
+
+
+_WAITING = models.PhotoAnalysis.status == models.AnalysisStatus.WAITING
+
+
+async def analyze_waiting(paused_until: dict[UUID, float]) -> bool:
+    """Look at the next photos. Returns whether there were any."""
+    now = asyncio.get_running_loop().time()
+    photos = await _next_photos({u for u, until in paused_until.items() if until > now})
+    if not photos:
+        return False
+    results = await asyncio.gather(
+        *(analyze(asset_id) for _, asset_id in photos),
+        return_exceptions=True,
+    )
+    user_id = photos[0][0]
+    problem = None
+    for result in results:
+        if isinstance(result, assistants.NotReady):
+            pause = PAUSE_SECONDS.get(type(result), OTHER_PAUSE_SECONDS)
+            problem = str(result)
+        elif isinstance(result, BaseException):
+            logger.error("analyze_waiting failed", exc_info=result)
+            pause = OTHER_PAUSE_SECONDS
+        else:
+            continue
+        paused_until[user_id] = now + pause
+    await _set_problem(user_id, problem)
+    return True
+
+
+async def analyze_forever() -> None:
+    """Runs beside the jobs of the worker, so that imports never wait for an answer."""
+    paused_until: dict[UUID, float] = {}
+    while True:
+        try:
+            busy = await analyze_waiting(paused_until)
+        except Exception:
+            logger.exception("analyze_forever: next attempt follows")
+            busy = False
+        if not busy:
+            await asyncio.sleep(POLL_SECONDS)

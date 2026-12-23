@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     BigInteger,
     Integer,
+    LargeBinary,
     DateTime,
     PrimaryKeyConstraint,
     Boolean,
@@ -380,6 +381,87 @@ class Look(Base):
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
+
+
+class AnalysisStatus(str, enum.Enum):
+    WAITING = "waiting"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class AgentTurn(Base):
+    """A request in the chat, and what the assistant did."""
+
+    __tablename__ = "agent_turns"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    request: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the page shows, see schemas.AgentAnswer.
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # How each change is taken back, the first change first.
+    undo: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+
+
+class PhotoAnalysis(Base):
+    """What the AI found in a photo, or that it still has to look at it."""
+
+    __tablename__ = "photo_analyses"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SAEnum(
+            AnalysisStatus,
+            name="analysisstatus",
+            native_enum=False,
+            values_callable=lambda enum_cls: [entry.value for entry in enum_cls],
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AnalysisStatus.WAITING,
+        index=True,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # What somebody may search for, beside the words of the description.
+    search_words: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Technique, composition and subject, 0 to 100 each.
+    details: Mapped[Optional[dict[str, int]]] = mapped_column(JSON, nullable=True)
+    # Quarters of a full turn, clockwise.
+    turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    finished_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PhotoVector(Base):
+    """The meaning of a description, as numbers for the search."""
+
+    __tablename__ = "photo_vectors"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Tells whether the description has changed since.
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 16-bit floats, of length 1 together.
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class ExportJobStatus(str, enum.Enum):

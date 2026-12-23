@@ -33,12 +33,18 @@ export type ImageHubAsset = {
   is_paired?: boolean
   pair_id?: string | null
   rating?: number | null
+  ai_rating?: number | null
+  ai_pick?: boolean
   label?: ColorLabelValue | null
   projects?: {
     project_id: string
     title: string
     linked_at: string
-    metadata_state?: { edits?: Record<string, unknown> | null } | null
+    metadata_state?: {
+      edits?: Record<string, unknown> | null
+      picked?: boolean
+      rejected?: boolean
+    } | null
   }[]
 }
 
@@ -68,6 +74,10 @@ export type ImageHubAssetFilters = {
   cameras?: string[]
   lenses?: string[]
   search?: string
+  /** Only what the AI finds good enough for a portfolio. */
+  aiPicks?: boolean
+  /** Only these photos, in this order. */
+  ids?: string[]
 }
 
 export type FetchImageHubProjectParams = {
@@ -109,6 +119,8 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
+  if (filters.aiPicks) payload.aiPicks = true
+  if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
 }

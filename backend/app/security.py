@@ -24,7 +24,9 @@ _PASSWORD_HASHER = PasswordHasher(
     time_cost=2, memory_cost=102400, parallelism=8, hash_len=32, salt_len=16
 )
 SESSION_COOKIE_NAME = "arciva_session"
-SESSION_TTL_SECONDS = 60 * 60 * 24 * 14  # two weeks
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 14  # two weeks without use
+SESSION_MAX_AGE = timedelta(days=90)
+SESSION_RENEWAL_INTERVAL = timedelta(days=1)
 LAST_SEEN_INTERVAL = timedelta(minutes=5)
 
 
@@ -213,6 +215,30 @@ async def _load_session(
         session.last_seen_at = now
         await db.commit()
     return SessionContext(user=user, session=session)
+
+
+async def renew_session(
+    request: Request, response: Response, db: AsyncSession, session: models.UserSession
+) -> None:
+    """Start the two weeks again, so that nobody who uses the app has to log in.
+
+    Ninety days after the login, the session ends anyway.
+    """
+    now = datetime.now(timezone.utc)
+    settings = get_settings()
+    expires_at = min(
+        now + timedelta(seconds=SESSION_TTL_SECONDS),
+        _ensure_aware(session.created_at) + SESSION_MAX_AGE,
+    )
+    if expires_at - _ensure_aware(session.expires_at) < SESSION_RENEWAL_INTERVAL:
+        return
+    signer = _signer(settings)
+    payload = signer.unsign(request.cookies[SESSION_COOKIE_NAME])
+    session.expires_at = expires_at
+    await db.commit()
+    set_session_cookie(
+        response, signer.sign(payload).decode("utf-8"), expires_at=expires_at
+    )
 
 
 async def resolve_session(

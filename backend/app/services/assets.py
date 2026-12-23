@@ -13,7 +13,13 @@ from sqlalchemy.orm import Bundle
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
-from .photo_index import PHOTO_DATE, index_photo
+from .photo_index import (
+    PHOTO_DATE,
+    index_photo,
+    keep_description,
+    photo_description,
+)
+from .photo_suggestions import load_suggestions
 from .derivatives import derivative_urls, listed_images
 
 logger = logging.getLogger("arciva.assets")
@@ -308,6 +314,7 @@ async def asset_detail(
     picked = bool(metadata.picked) if metadata else False
     rejected = bool(metadata.rejected) if metadata else False
 
+    suggestion = (await load_suggestions(db, asset.user_id, [asset.id])).get(asset.id)
     metadata_state_out: schemas.MetadataStateOut | None = None
     if metadata and link:
         metadata_state_out = schemas.MetadataStateOut(
@@ -344,6 +351,9 @@ async def asset_detail(
         preview_url=urls.preview_url,
         derivatives=derivatives,
         metadata=public_metadata(asset.metadata_json),
+        description=photo_description(asset.metadata_json),
+        ai_rating=suggestion.rating if suggestion else None,
+        ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,
         color_label=color_label,
         picked=picked,
@@ -486,6 +496,7 @@ async def ensure_asset_metadata_populated(
     changed = False
     existing = warnings_from_text(asset.metadata_warnings)
 
+    metadata = keep_description(metadata, asset.metadata_json)
     if metadata and metadata != getattr(asset, "metadata_json", None):
         asset.metadata_json = metadata
         index_photo(asset)

@@ -16,7 +16,7 @@ from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import sync_project_pairs
 from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
-from ..services.links import link_asset_to_project
+from ..services.links import link_assets_to_project
 from ..services import assets as assets_service, derivatives
 from ..utils.projects import ensure_project_access
 
@@ -309,23 +309,17 @@ async def link_existing_assets(
     logger.info(
         "link_existing_assets: project=%s requested=%s",
         project_id,
-        want_ids,
+        len(want_ids),
     )
 
-    # fetch existing assets
-    assets = (
-        (
-            await db.execute(
-                select(models.Asset).where(
-                    models.Asset.id.in_(want_ids),
-                    models.Asset.user_id == current_user.id,
-                )
+    found_ids = set(
+        await db.scalars(
+            select(models.Asset.id).where(
+                models.Asset.id.in_(want_ids),
+                models.Asset.user_id == current_user.id,
             )
         )
-        .scalars()
-        .all()
     )
-    found_ids = {a.id for a in assets}
     missing = [aid for aid in want_ids if aid not in found_ids]
     if missing:
         logger.warning(
@@ -335,53 +329,17 @@ async def link_existing_assets(
         )
         raise HTTPException(404, f"assets not found: {missing}")
 
-    # link, ignoring duplicates
-    linked = 0
-    duplicates = 0
-    inherit_map = body.inheritance or {}
-
-    for a in assets:
-        inherit_source = inherit_map.get(a.id)
-        template = None
-        if inherit_source:
-            await ensure_project_access(
-                db, project_id=inherit_source, user_id=current_user.id
-            )
-            template = await assets_service.load_metadata_template(
-                db,
-                asset_id=a.id,
-                project_id=inherit_source,
-                user_id=current_user.id,
-            )
-            if not template:
-                logger.warning(
-                    "link_existing_assets: inheritance template missing "
-                    "asset=%s source_project=%s",
-                    a.id,
-                    inherit_source,
-                )
-        link, created = await link_asset_to_project(
-            db,
-            project_id=project_id,
-            asset=a,
-            user_id=current_user.id,
-            metadata_template=template,
-            source_project_id=inherit_source,
-        )
-        if not created:
-            duplicates += 1
-            logger.info(
-                "link_existing_assets: project=%s asset=%s already linked",
-                project_id,
-                a.id,
-            )
-            continue
-        linked += 1
-        logger.info(
-            "link_existing_assets: project=%s linked asset=%s",
-            project_id,
-            a.id,
-        )
+    for source_id in {source for source in body.inheritance.values() if source}:
+        await ensure_project_access(db, project_id=source_id, user_id=current_user.id)
+    linked = await link_assets_to_project(
+        db,
+        project_id=project_id,
+        asset_ids=want_ids,
+        user_id=current_user.id,
+        inheritance=body.inheritance,
+        inherit_latest=body.inherit_latest,
+    )
+    duplicates = len(want_ids) - linked
     await db.commit()
 
     logger.info(
@@ -391,30 +349,9 @@ async def link_existing_assets(
         duplicates,
     )
 
-    # update reference counts for linked assets
-    if linked:
-        for a in assets:
-            count = (
-                await db.execute(
-                    select(func.count())
-                    .select_from(models.ProjectAsset)
-                    .where(
-                        models.ProjectAsset.asset_id == a.id,
-                        models.ProjectAsset.user_id == current_user.id,
-                    )
-                )
-            ).scalar_one()
-            a.reference_count = max(int(count), 1)
-        await db.commit()
-
     await sync_project_pairs(db, project_id)
     ordered_items = await assets_service.load_asset_items(
         db, project_id, want_ids, user_id=current_user.id
-    )
-    logger.info(
-        "link_existing_assets: project=%s response_items=%s",
-        project_id,
-        [item.id for item in ordered_items],
     )
     return schemas.ProjectAssetsLinkOut(
         linked=linked, duplicates=duplicates, items=ordered_items

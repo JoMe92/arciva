@@ -223,30 +223,6 @@ async def load_asset_items(
     return items
 
 
-async def load_metadata_template(
-    db: AsyncSession,
-    *,
-    asset_id: UUID,
-    project_id: UUID,
-    user_id: UUID,
-) -> models.MetadataState | None:
-    return (
-        await db.execute(
-            select(models.MetadataState)
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.id == models.MetadataState.link_id,
-            )
-            .where(
-                models.ProjectAsset.project_id == project_id,
-                models.ProjectAsset.user_id == user_id,
-                models.ProjectAsset.asset_id == asset_id,
-            )
-            .order_by(models.MetadataState.updated_at.desc())
-        )
-    ).scalar_one_or_none()
-
-
 # Where and how the file is stored is nobody's business outside the server.
 _INTERNAL_METADATA = {
     "SourceFile",

@@ -20,7 +20,7 @@ import {
   type AssetDetail,
   type AssetProjectUsage,
   saveQuickFixAdjustments,
-  applyQuickFixBatch,
+  suggestAdjustments,
   turnPhotos,
   type AssetInteractionUpdateResponse,
 } from '../../shared/api/assets'
@@ -106,6 +106,7 @@ import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import { useAutoAdjust } from './useAutoAdjust'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import ExportDialog from './ExportDialog'
@@ -875,60 +876,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }, [id, photoOrder, photosComplete, rejectOrder])
 
-  const handleQuickFix = useCallback(
-    async (action: QuickFixAction) => {
-      if (!id || selectedPhotoIds.size === 0) return
-      const assetIds = Array.from(selectedPhotoIds)
-
-      // Capture state for undo
-      const undoStateMap: Record<string, QuickFixState> = {}
-      assetIds.forEach((assetId) => {
-        undoStateMap[assetId] = quickFixStateByPhoto[assetId] ?? createDefaultQuickFixState()
-      })
-
-      const performAction = async () => {
-        try {
-          await applyQuickFixBatch(id, {
-            assetIds,
-            autoExposure: action === 'auto_exposure' || action === 'all',
-            autoWhiteBalance: action === 'auto_white_balance' || action === 'all',
-            autoCrop: action === 'auto_crop' || action === 'all',
-          })
-          await refreshAssets()
-          queryClient.invalidateQueries({ queryKey: ['asset-detail'] })
-        } catch (err) {
-          console.error('Failed to apply quick fix batch', err)
-        }
-      }
-
-      const restoreState = async () => {
-        try {
-          // Restore previous states
-          // We can use applyQuickFixBatch if we had a way to pass state, but we don't.
-          // We have to save individually or use a bulk update if available.
-          // For now, iterate and save.
-          for (const assetId of assetIds) {
-            const state = undoStateMap[assetId]
-            const payload = quickFixStateToPayload(state) ?? {}
-            await saveQuickFixAdjustments(id, assetId, payload)
-          }
-          await refreshAssets()
-          queryClient.invalidateQueries({ queryKey: ['asset-detail'] })
-        } catch (err) {
-          console.error('Failed to undo quick fix batch', err)
-        }
-      }
-
-      history.push({
-        description: `Auto Quick Fix: ${action}`,
-        undo: restoreState,
-        redo: performAction,
-      })
-
-      await performAction()
-    },
-    [id, selectedPhotoIds, refreshAssets, quickFixStateByPhoto, queryClient, history]
-  )
+  const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
 
   const interactionMutation = useMutation({
     mutationFn: async ({
@@ -1531,7 +1479,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
         } else if (view === 'grid' && event.shiftKey) {
-          handleQuickFix('all')
+          autoAdjustRef.current('all')
         }
         return
       }
@@ -2079,6 +2027,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
+  const suggest = useCallback(
+    (ids: string[]) => suggestAdjustments(projectId as string, ids),
+    [projectId]
+  )
+  const autoAdjust = useAutoAdjust({
+    suggest,
+    statesRef: latestQuickFixRef,
+    apply: setQuickFixStates,
+    inOrder,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const autoAdjustSelection = (action: QuickFixAction) =>
+    autoAdjust(Array.from(selectedPhotoIds), action)
+  const autoAdjustOpenPhoto = useCallback(
+    (action: QuickFixAction) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      autoAdjust(all ? Array.from(selectedPhotoIds) : [currentAssetId], action, true)
+    },
+    [applyToSelection, autoAdjust, currentAssetId, selectedPhotoIds]
+  )
   /** Takes over adjustments and crop of the same photo in another project. */
   const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
     if (!currentAssetId) return
@@ -2215,6 +2185,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     view === 'detail' &&
     (!isMobileLayout || activeMobilePanel === 'edit')
   )
+  useEffect(() => {
+    autoAdjustRef.current = cropping ? () => {} : autoAdjustSelection
+  })
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
     if (cropDraft) applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
@@ -2243,6 +2216,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => ({
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
+      onAuto: autoAdjustOpenPhoto,
       cropping,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
@@ -2262,6 +2236,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }),
     [
       applyQuickFixChange,
+      autoAdjustOpenPhoto,
       cropping,
       currentQuickFixState,
       handleApplyLook,
@@ -2573,7 +2548,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onOpenExport={() => setExportDialogOpen(true)}
         onOpenSocialExport={() => setSocialExportOpen(true)}
         onOpenSettings={openGeneralSettings}
-        onQuickFix={handleQuickFix}
+        onQuickFix={cropping ? undefined : autoAdjustSelection}
         onCopyEdits={canCopyEdits ? copyEdits : undefined}
         onPasteEdits={canPasteEdits ? pasteEdits : undefined}
         onUndo={history.canUndo ? history.undo : undefined}

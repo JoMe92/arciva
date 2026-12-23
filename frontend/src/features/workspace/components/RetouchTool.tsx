@@ -10,6 +10,11 @@ const CHOSEN = 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
 
 const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
   {
+    type: 'remove',
+    label: 'Remove',
+    hint: 'Paint over something, with its shadow, or tap it. What could be behind it takes its place.',
+  },
+  {
     type: 'heal',
     label: 'Heal',
     hint: 'Paint over spots and small things. A similar place replaces them and is fitted to the light around.',
@@ -45,7 +50,7 @@ export function RetouchTool({
   const chosen = local.step === null ? null : state.retouch[local.step]
   return (
     <div className="space-y-3 text-[var(--text,#1F1E1B)]">
-      <div role="group" aria-label="Retouch tools" className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label="Retouch tools" className="grid grid-cols-3 gap-2">
         {KINDS.map(({ type, label }) => (
           <button
             key={type}
@@ -62,12 +67,33 @@ export function RetouchTool({
       {kind ? (
         <>
           <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{kind.hint}</p>
-          <BrushControls brush={local.brush} onChange={local.setBrush} />
+          {kind.type === 'remove' ? (
+            <div role="group" aria-label="What to remove" className="grid grid-cols-2 gap-2">
+              {(['paint', 'object'] as const).map((by) => (
+                <button
+                  key={by}
+                  type="button"
+                  aria-pressed={local.removeBy === by}
+                  onClick={() => local.setRemoveBy(by)}
+                  className={`${BUTTON} ${local.removeBy === by ? CHOSEN : ''}`}
+                >
+                  {by === 'paint' ? 'Paint' : 'Tap an object'}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {kind.type === 'remove' && local.removeBy === 'object' ? null : (
+            <BrushControls
+              brush={local.brush}
+              onChange={local.setBrush}
+              withSoftness={kind.type !== 'remove'}
+            />
+          )}
         </>
       ) : null}
       {local.working ? (
         <p role="status" className="text-xs">
-          Working…
+          {local.progress ?? 'Working…'}
         </p>
       ) : null}
       {local.error ? (

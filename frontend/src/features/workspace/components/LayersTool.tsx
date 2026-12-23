@@ -13,8 +13,7 @@ const ICON_BUTTON =
   'touch-compact inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-35'
 const HEADING = 'text-xs font-medium text-[var(--text-muted,#6B645B)]'
 
-type NewPart = Exclude<MaskType, 'image'>
-const PARTS: NewPart[] = ['brush', 'linear', 'radial', 'luma', 'color']
+const PARTS: MaskType[] = ['image', 'brush', 'linear', 'radial', 'luma', 'color']
 const OPERATIONS = { add: 'Add', subtract: 'Subtract', intersect: 'Intersect' } as const
 
 function Icon({ path }: { path: string }) {
@@ -144,8 +143,21 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
         </p>
       )}
 
+      {local.tool?.type === 'object' ? (
+        <div className={`flex items-center gap-2 rounded-lg border p-3 ${CHOSEN}`}>
+          <p className="flex-1 text-xs">Tap an object in the photo to choose it.</p>
+          <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
       {layer ? (
         <ChosenLayer key={layer.id} {...{ layer, state, local, disabled, onSlide, sliderEvents }} />
+      ) : null}
+      {local.working ? (
+        <p role="status" className="text-xs">
+          {local.progress ?? 'Working…'}
+        </p>
       ) : null}
       {local.error ? (
         <p role="alert" className="text-xs text-[var(--danger,#B42318)]">
@@ -310,7 +322,7 @@ const HINTS: Record<MaskType, string> = {
   linear: 'Drag the handles on the photo. The first one marks full strength.',
   radial: 'Drag the handles on the photo to move, resize and turn the ellipse.',
   brush: 'Paint on the photo. Two fingers zoom.',
-  image: 'An object that was found in the photo.',
+  image: 'Tap the photo to add places to the object, or to take them away.',
   luma: 'Covers all places of this brightness.',
   color: 'Tap a place in the photo to choose its color.',
 }
@@ -392,6 +404,36 @@ function Part({
               <BrushControls brush={local.brush} onChange={local.setBrush} withOpacity />
             </>
           ) : null}
+          {part.type === 'image' ? (
+            <>
+              <div role="group" aria-label="Tapping" className="grid grid-cols-2 gap-2">
+                {[false, true].map((erase) => (
+                  <button
+                    key={String(erase)}
+                    type="button"
+                    aria-pressed={local.erase === erase}
+                    onClick={() => local.setErase(erase)}
+                    className={`${BUTTON} ${local.erase === erase ? CHOSEN : ''}`}
+                  >
+                    {erase ? 'Take away' : 'Add'}
+                  </button>
+                ))}
+              </div>
+              <div role="group" aria-label="Size of the object" className="grid grid-cols-2 gap-2">
+                {([-1, 1] as const).map((by) => (
+                  <button
+                    key={by}
+                    type="button"
+                    disabled={disabled || local.working || !local.canResize(by)}
+                    onClick={() => local.resizeObject(by)}
+                    className={BUTTON}
+                  >
+                    {by < 0 ? 'Smaller' : 'Larger'}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
           {part.type === 'radial' || part.type === 'image'
             ? slider(
                 'Soft edge',
@@ -418,8 +460,8 @@ function Part({
                 />
                 Chosen color
               </div>
-              {slider('Range', part.tolerance, (tolerance) => ({ tolerance }), 0.15)}
-              {slider('Soft edge', part.feather, (feather) => ({ feather }), 0.15)}
+              {slider('Range', part.tolerance, (tolerance) => ({ tolerance }), 0.07)}
+              {slider('Soft edge', part.feather, (feather) => ({ feather }), 0.06)}
             </>
           ) : null}
           <label className="flex min-h-8 items-center gap-2 text-xs font-medium">

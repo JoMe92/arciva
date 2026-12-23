@@ -5,10 +5,12 @@ export function BrushControls({
   brush,
   onChange,
   withOpacity = false,
+  withSoftness = true,
 }: {
   brush: BrushSettings
   onChange: (brush: BrushSettings) => void
   withOpacity?: boolean
+  withSoftness?: boolean
 }) {
   return (
     <>
@@ -22,15 +24,17 @@ export function BrushControls({
         disabled={false}
         onChange={(size) => onChange({ ...brush, size })}
       />
-      <SliderControl
-        label="Soft edge"
-        value={brush.softness}
-        min={0}
-        max={1}
-        initial={0.5}
-        disabled={false}
-        onChange={(softness) => onChange({ ...brush, softness })}
-      />
+      {withSoftness ? (
+        <SliderControl
+          label="Soft edge"
+          value={brush.softness}
+          min={0}
+          max={1}
+          initial={0.5}
+          disabled={false}
+          onChange={(softness) => onChange({ ...brush, softness })}
+        />
+      ) : null}
       {withOpacity ? (
         <SliderControl
           label="Strength"

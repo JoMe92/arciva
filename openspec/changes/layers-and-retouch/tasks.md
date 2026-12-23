@@ -13,10 +13,10 @@
 - [x] 3.3 Clone and heal
 
 ## 4. Models
-- [ ] 4.1 Find an object by a click
-- [ ] 4.2 Remove an object
-- [ ] 4.3 Server for devices that cannot compute
+- [x] 4.1 Find an object by a click
+- [x] 4.2 Remove an object
+- [x] 4.3 Server for devices that cannot compute
 
 ## 5. Verification
-- [ ] 5.1 Automated tests
-- [ ] 5.2 Editor on a phone and a computer
+- [x] 5.1 Automated tests
+- [x] 5.2 Editor on a phone and a computer

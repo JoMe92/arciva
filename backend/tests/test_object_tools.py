@@ -1,0 +1,184 @@
+"""Finding and removing objects. The models are replaced, as they are large."""
+
+import base64
+import hashlib
+import uuid
+from io import BytesIO
+
+import httpx
+import numpy as np
+import pytest
+from PIL import Image, ImageCms
+
+from backend.app import models
+from backend.app.services import edit_images, edit_models, object_tools
+from backend.app.services.edit_models import ModelFile
+from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT
+from backend.app.storage import PosixStorage
+
+from test_image_pipeline import add_photo  # noqa: F401
+
+
+def _photo(size=(600, 400)) -> bytes:
+    with BytesIO() as buffer:
+        Image.new("RGB", size, (90, 90, 90)).save(buffer, format="JPEG", quality=95)
+        return buffer.getvalue()
+
+
+def _png(image: Image.Image) -> bytes:
+    with BytesIO() as buffer:
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+
+async def _with_preview(add_photo):  # noqa: F811
+    asset = await add_photo(_photo())
+    storage = PosixStorage.from_env()
+    path = storage.derivative_path(asset.sha256, LARGE_PREVIEW_VARIANT, "jpg")
+    path.write_bytes(_photo())
+    return asset
+
+
+class FakeModel:
+    """Remembers what it was asked."""
+
+    asked: list[tuple[str, dict]] = []
+
+    def __init__(self, name):
+        self.name = name
+
+    def run(self, outputs, inputs):
+        self.asked.append((self.name, inputs))
+        if self.name == "vision_encoder.onnx":
+            return [np.zeros((1, 2, 2, 2), np.float32)] * 3
+        if self.name == "migan.onnx":
+            image, keep = inputs["image"], inputs["mask"]
+            return [np.where(keep == 0, 7, image).astype(np.uint8)]
+        masks = np.full((1, 1, 3, 256, 256), -20, np.float32)
+        masks[..., :128] = 4
+        return [np.array([[[0.5, 0.9, 0.7]]], np.float32), masks]
+
+
+@pytest.fixture
+def model(monkeypatch):
+    monkeypatch.setattr(object_tools, "_session", FakeModel)
+    monkeypatch.setattr(FakeModel, "asked", [])
+    object_tools._seen.clear()
+    return FakeModel
+
+
+@pytest.mark.asyncio
+async def test_find_object(client, add_photo, model):  # noqa: F811
+    asset = await _with_preview(add_photo)
+    url = f"/v1/assets/{asset.id}/objects"
+    points = [{"x": 0.25, "y": 0.5}, {"x": 1, "y": 0, "keep": False}]
+    response = await client.post(url, json={"points": points})
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found["scores"] == pytest.approx([0.5, 0.9, 0.7])
+    assert len(found["masks"]) == 3
+    mask = np.frombuffer(base64.b64decode(found["masks"][0]), np.uint8)
+    mask = mask.reshape(256, 256)
+    assert (mask[0, 0], mask[0, 255]) == (191, 0)
+    (_, seen), (_, asked) = model.asked
+    assert seen["pixel_values"].shape == (1, 3, 1024, 1024)
+    assert asked["input_points"].tolist() == [[[[256, 512], [1024, 0]]]]
+    assert asked["input_labels"].tolist() == [[[1, 0]]]
+
+    # The next click does not look at the whole photo again.
+    await client.post(url, json={"points": points[:1]})
+    assert [name for name, _ in model.asked].count("vision_encoder.onnx") == 1
+
+    for wrong in ([], [{"x": 1.5, "y": 0}], points * 21):
+        assert (await client.post(url, json={"points": wrong})).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_objects_of_others(
+    client, add_photo, model, TestSessionLocal  # noqa: F811
+):
+    asset = await _with_preview(add_photo)
+    async with TestSessionLocal() as session:
+        user = models.User(
+            id=uuid.uuid4(), email=f"{uuid.uuid4()}@example.com", password_hash="x"
+        )
+        session.add(user)
+        await session.flush()
+        (await session.get(models.Asset, asset.id)).user_id = user.id
+        await session.commit()
+    body = {"points": [{"x": 0.5, "y": 0.5}]}
+    response = await client.post(f"/v1/assets/{asset.id}/objects", json=body)
+    assert response.status_code == 404
+    assert not model.asked
+
+
+@pytest.mark.asyncio
+async def test_fill(client, model):
+    image = Image.new("RGBA", (40, 30), (100, 110, 120, 255))
+    image.paste((1, 2, 3, 0), (10, 10, 20, 20))
+    response = await client.post("/v1/edit-tools/fill", content=_png(image))
+    assert response.status_code == 200, response.text
+    filled = Image.open(BytesIO(response.content))
+    assert (filled.mode, filled.size) == ("RGB", (40, 30))
+    assert filled.getpixel((5, 5)) == (100, 110, 120)
+    assert filled.getpixel((15, 15)) == (7, 7, 7)
+
+    for wrong in (
+        b"text",
+        _png(Image.new("RGB", (40, 30))),
+        _png(Image.new("RGBA", (1025, 10))),
+    ):
+        response = await client.post("/v1/edit-tools/fill", content=wrong)
+        assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_model_files(client, monkeypatch, tmp_path):
+    content = b"a model"
+    requests = []
+
+    def answer(request):
+        requests.append(request)
+        return httpx.Response(200, content=content)
+
+    class Loading:
+        HTTPError = httpx.HTTPError
+
+        @staticmethod
+        def stream(method, url, **options):
+            loader = httpx.Client(transport=httpx.MockTransport(answer))
+            return loader.stream(method, url)
+
+    monkeypatch.setattr(edit_models, "folder", lambda: tmp_path / "models")
+    monkeypatch.setattr(edit_models, "httpx", Loading)
+    good = ModelFile("https://example.com/a", hashlib.sha256(content).hexdigest())
+    monkeypatch.setitem(edit_models.FILES, "migan.onnx", good)
+    for _ in range(2):
+        response = await client.get("/v1/edit-models/migan.onnx")
+        assert (response.status_code, response.content) == (200, content)
+    assert len(requests) == 1
+
+    # Something else than expected is not kept.
+    name = "vision_encoder.onnx"
+    response = await client.get(f"/v1/edit-models/{name}")
+    assert response.status_code == 503
+    assert [path.name for path in (tmp_path / "models").iterdir()] == ["migan.onnx"]
+    assert (await client.get("/v1/edit-models/other.onnx")).status_code == 404
+
+
+def test_colors_for_the_screen(tmp_path):
+    """Parts of a photo look like the preview, which has a color profile."""
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    preview = tmp_path / "preview.jpg"
+    Image.new("RGB", (8, 8)).save(preview, icc_profile=profile)
+    part = tmp_path / "part.png"
+    # Transparent places keep their colors, as soft edges need them.
+    Image.new("RGBA", (4, 4), (200, 60, 30, 0)).save(part)
+    shown = Image.open(BytesIO(edit_images.for_screen(part, preview)))
+    color = shown.getpixel((1, 1))
+    assert color == pytest.approx((200, 60, 30, 0), abs=2)
+
+    mask = tmp_path / "mask.png"
+    Image.new("L", (4, 4), 99).save(mask)
+    assert edit_images.for_screen(mask, preview) == mask.read_bytes()
+    assert edit_images.for_screen(part, None) == part.read_bytes()

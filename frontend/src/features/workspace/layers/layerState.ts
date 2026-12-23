@@ -25,7 +25,7 @@ export function createMaskPart(type: Exclude<MaskType, 'image'>): MaskPart {
     case 'luma':
       return { type, min: 0.6, max: 1, feather: 0.2 }
     case 'color':
-      return { type, color: [0.3, 0.5, 0.8], tolerance: 0.15, feather: 0.15 }
+      return { type, color: [0.3, 0.5, 0.8], tolerance: 0.07, feather: 0.06 }
   }
 }
 

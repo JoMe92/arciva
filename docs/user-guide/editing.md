@@ -42,9 +42,46 @@ A good order is crop, exposure, colour, and details last.
 
 ![The tools Looks, Crop and Exposure](images/tool-looks.webp "Looks and crop") ![The tools Vignette and Geometry](images/tool-effects.webp "Vignette and geometry")
 
+## Layers: change only a part
+
+A layer has its own exposure, colours, curves, HSL, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
+
+1. Open **Layers** and choose **Add layer**.
+2. Choose where the layer applies:
+
+| Mask | What it covers |
+| --- | --- |
+| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
+| **Brush** | What you paint. **Erase** takes it away again. |
+| **Linear gradient** | One side of the photo with a soft change, good for the sky. |
+| **Radial gradient** | An ellipse, good for faces. |
+| **Brightness** | Only dark, medium or bright places. |
+| **Color** | All places with the colour that you tap. |
+| **Whole photo** | Everything. |
+
+3. Use the other tools as usual. While **Editing** shows the name of a layer, they change only this layer. **Whole photo** leads back.
+
+**Show in red** shows where the layer applies. With **Add**, **Subtract** and **Intersect** a mask can have several parts, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker, and the eye hides it.
+
+## Retouch: remove, heal and clone
+
+| Tool | What it does |
+| --- | --- |
+| **Remove** | Replaces an object with what could be behind it. Paint over it together with its shadow, or choose **Tap an object**. |
+| **Heal** | Covers a spot with a similar place and fits it to the light around. |
+| **Clone** | Covers a place with an exact copy of another one. |
+
+For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo to use another place. Tap the mark of a repair to change its opacity or delete it. The original file never changes.
+
+**Remove** works best for small and medium things in front of an even background. Large areas get a little soft. Choose the camera profile of a RAW photo before you remove something, because the new part keeps the colours of that time.
+
+### Where this is computed
+
+**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds.
+
 ## Your own looks
 
-When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop and geometry are not part of a look, because they belong to a single photo.
+When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
 
 ## Turn photos
 

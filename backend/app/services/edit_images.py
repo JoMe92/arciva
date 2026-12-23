@@ -16,7 +16,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any
 from uuid import UUID
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageCms
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,6 +69,39 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
     os.chmod(file.name, 0o644)
     os.replace(file.name, path)
     return name
+
+
+def for_screen(path: Path, preview: Path | None) -> bytes:
+    """The PNG as the editor needs it.
+
+    Parts of a photo are kept with the color values of the photo, as exports need them.
+    Browsers turn those of the preview into sRGB, and so must be done here.
+    """
+    data = path.read_bytes()
+    if preview is None:
+        return data
+    with Image.open(BytesIO(data)) as file:
+        if file.mode == "L":
+            return data
+        with Image.open(preview) as photo:
+            profile = photo.info.get("icc_profile")
+        if not profile:
+            return data
+        image = file.convert("RGBA")
+    try:
+        colors = ImageCms.profileToProfile(
+            image.convert("RGB"),
+            ImageCms.ImageCmsProfile(BytesIO(profile)),
+            ImageCms.createProfile("sRGB"),
+            renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
+        )
+    except (ImageCms.PyCMSError, OSError):
+        # Browsers ignore profiles that they cannot read.
+        return data
+    colors.putalpha(image.getchannel("A"))
+    with BytesIO() as target:
+        colors.save(target, "PNG", compress_level=1)
+        return target.getvalue()
 
 
 def missing(

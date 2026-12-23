@@ -1,5 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createLayerLook, type QuickFixState } from '../quickFixState'
+import { encodePng } from '../../../shared/png'
+import { storeEditImage } from '../../../shared/api/editImages'
+import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
+import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
+import { findObject } from '../models/objectModels'
+import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
 import {
@@ -12,11 +18,24 @@ import {
   newId,
 } from './layerState'
 import { colorAt, photoPixels } from './photoPixels'
-import type { Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
+import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 
-export type RetouchKind = 'heal' | 'clone'
+export type RetouchKind = 'heal' | 'clone' | 'remove'
 /** What a finger or the mouse does on the photo. */
-export type PhotoTool = { type: 'mask'; part: number } | { type: RetouchKind }
+export type PhotoTool =
+  | { type: 'mask'; part: number }
+  /** Chooses an object for a new layer, or for a new part of the chosen one. */
+  | { type: 'object'; op: MaskPart['op'] | null }
+  | { type: RetouchKind }
+
+/** How an object was found, as long as its mask is the same. */
+type Finding = {
+  /** The name of the mask. */
+  image: string
+  points: ObjectPoint[]
+  found: FoundObject
+  answer: number
+}
 
 type Session = {
   assetId: string | null
@@ -30,6 +49,7 @@ type Session = {
 
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
 type NewPart = Exclude<MaskType, 'image'>
+const PREVIEW_EDGE = 1024
 
 const inPhoto = (value: number) => value >= 0 && value <= 1
 
@@ -60,6 +80,10 @@ export function useLocalEdits({
   const [erase, setErase] = useState(false)
   const [working, setWorking] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
+  const [finding, setFinding] = useState<Finding | null>(null)
+  /** Removes what is painted over, or the object at a place. */
+  const [removeBy, setRemoveBy] = useState<'paint' | 'object'>('paint')
 
   const session = useMemo<Session>(
     () =>
@@ -78,6 +102,10 @@ export function useLocalEdits({
     latest.current = { assetId, state, onChange }
   })
   const jobs = useRef<Promise<unknown>>(Promise.resolve())
+
+  const chosenPart = tool?.type === 'mask' ? layer?.mask[tool.part] : undefined
+  const currentFinding =
+    chosenPart?.type === 'image' && chosenPart.image === finding?.image ? finding : null
 
   const update = useCallback(
     (change: Partial<Session>) => {
@@ -115,9 +143,15 @@ export function useLocalEdits({
         } catch (reason) {
           console.error(`${description} failed`, reason)
           if (latest.current.assetId === forAsset)
-            setError(`${description} did not work. Please try again.`)
+            setError(
+              // The server lacks something and says what.
+              (reason as { status?: number }).status === 503 && reason instanceof Error
+                ? reason.message
+                : `${description} did not work. Please try again.`
+            )
         } finally {
           setWorking((count) => count - 1)
+          setProgress(null)
         }
       })
       jobs.current = run
@@ -127,8 +161,13 @@ export function useLocalEdits({
   )
 
   return useMemo(() => {
-    const addLayer = (type: NewPart | null) => {
+    const addLayer = (type: MaskType | null) => {
       if (!state || state.layers.length >= MAX_LAYERS) return
+      if (type === 'image') {
+        setErase(false)
+        // The layer is made once there is an object.
+        return update({ layerId: null, tool: { type: 'object', op: null }, step: null })
+      }
       const created: Layer = {
         id: newId(),
         name: freeName(type ? MASK_NAMES[type] : 'Layer', state.layers),
@@ -147,8 +186,12 @@ export function useLocalEdits({
       })
     }
 
-    const addPart = (type: NewPart, op: MaskPart['op']) => {
+    const addPart = (type: MaskType, op: MaskPart['op']) => {
       if (!layer || layer.mask.length >= MAX_MASK_PARTS) return
+      if (type === 'image') {
+        setErase(false)
+        return update({ tool: { type: 'object', op } })
+      }
       const part = { ...createMaskPart(type), op }
       changeLayer(layer.id, (prev) => ({ ...prev, mask: [...prev.mask, part] }), 'Change mask')
       setErase(false)
@@ -167,6 +210,11 @@ export function useLocalEdits({
       ...prev,
       retouch: prev.retouch.map((old, at) => (at === index ? step : old)),
     })
+    const storeMask = async (found: FoundObject, answer: number): Promise<string> => {
+      const photo = await photoPixels(source!.url, PREVIEW_EDGE)
+      const mask = await exactMask(found.masks[answer], photo)
+      return storeEditImage(source!.assetId, await encodePng(mask, photo.width, photo.height))
+    }
     /** Shows a change while it is being made, and saves it once it is `done`. */
     const change = (
       updater: (prev: QuickFixState) => QuickFixState,
@@ -188,7 +236,13 @@ export function useLocalEdits({
       brush,
       erase,
       working: working > 0,
+      /** What is being waited for, if that takes long. */
+      progress,
       error,
+      removeBy,
+      setRemoveBy,
+      /** Where the chosen object was tapped. */
+      points: currentFinding?.points ?? [],
       setBrush,
       setErase,
       setShowMask: (showMask: boolean) => update({ showMask }),
@@ -198,7 +252,7 @@ export function useLocalEdits({
       selectTool: (next: PhotoTool | null) =>
         update({
           tool: next,
-          step: next?.type === 'mask' ? null : session.step,
+          step: next?.type === 'mask' || next?.type === 'object' ? null : session.step,
           showMask: next?.type === 'mask' || session.showMask,
         }),
       selectStep: (step: number | null) => update({ step }),
@@ -246,7 +300,103 @@ export function useLocalEdits({
           return withPart(index, { ...part, color } as MaskPart)
         }, 'Choosing a color')
       },
-      addRepair: (type: RetouchKind, stroke: Stroke) => {
+      /** Finds the object at a place, or adds the place to the chosen object. */
+      pickObject: (place: Position) => {
+        if (!source || !state || working || !place.every(inPhoto)) return
+        const index = tool?.type === 'mask' ? tool.part : null
+        const old = index === null ? null : layer?.mask[index]
+        if (index === null ? tool?.type !== 'object' : old?.type !== 'image') return
+        const op = tool?.type === 'object' ? tool.op : null
+        void work(async () => {
+          const before = currentFinding?.points ?? []
+          const [x, y] = place
+          const points = [...before.slice(-39), { x, y, keep: !erase || !before.length }]
+          const found = await findObject(source, points, setProgress)
+          const answer = bestAnswer(found)
+          if (answer === null) {
+            setError('Nothing was found here. Please tap another place.')
+            return null
+          }
+          const image = await storeMask(found, answer)
+          setFinding({ image, points, found, answer })
+          if (index !== null) return withPart(index, { ...(old as ImageMask), image })
+          const part: MaskPart = { type: 'image', image, quarters: 0, feather: 0 }
+          const show = (change: Partial<Session>) =>
+            setSession((prev) => ({
+              ...(prev?.assetId === assetId ? prev : session),
+              showMask: true,
+              ...change,
+            }))
+          if (op && layer) {
+            show({ tool: { type: 'mask', part: layer.mask.length } })
+            const added = { ...part, op }
+            return (prev) => ({
+              ...prev,
+              layers: prev.layers.map((entry) =>
+                entry.id === layer.id ? { ...entry, mask: [...entry.mask, added] } : entry
+              ),
+            })
+          }
+          const created: Layer = {
+            id: newId(),
+            name: freeName(MASK_NAMES.image, state.layers),
+            enabled: true,
+            opacity: 1,
+            look: createLayerLook(),
+            mask: [part],
+          }
+          show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
+          return (prev) => ({ ...prev, layers: [...prev.layers, created] })
+        }, 'Finding the object')
+      },
+      /** If there is an answer that is smaller (-1) or larger (1) than the chosen one. */
+      canResize: (by: 1 | -1) => {
+        if (!currentFinding) return false
+        const answers = answersBySize(currentFinding.found)
+        return answers[answers.indexOf(currentFinding.answer) + by] !== undefined
+      },
+      resizeObject: (by: 1 | -1) => {
+        if (!source || !currentFinding || tool?.type !== 'mask' || working) return
+        const answers = answersBySize(currentFinding.found)
+        const answer = answers[answers.indexOf(currentFinding.answer) + by]
+        const { part: index } = tool
+        if (answer === undefined || chosenPart?.type !== 'image') return
+        void work(async () => {
+          const image = await storeMask(currentFinding.found, answer)
+          setFinding({ ...currentFinding, image, answer })
+          return withPart(index, { ...chosenPart, image })
+        }, 'Changing the object')
+      },
+      /** Removes what a stroke covers, or the object at a place. */
+      remove: (what: Stroke | Position) => {
+        if (!source || !state) return
+        if (Array.isArray(what) && !what.every(inPhoto)) return
+        void work(async () => {
+          const photo = await photoPixels(source.url, PREVIEW_EDGE)
+          let unwanted: Unwanted
+          if (Array.isArray(what)) {
+            const [x, y] = what
+            const found = await findObject(source, [{ x, y, keep: true }], setProgress)
+            const answer = bestAnswer(found)
+            if (answer === null) {
+              setError('Nothing was found here. Please paint over it.')
+              return null
+            }
+            const { width, height } = photo
+            unwanted = { mask: await exactMask(found.masks[answer], photo), width, height }
+          } else unwanted = { strokes: [what] }
+          const current = latest.current.state ?? state
+          const ratio = photo.width / photo.height
+          const patch = await removeFromPhoto(source, current, unwanted, ratio, setProgress)
+          if (!patch) return null
+          setSession((prev) => ({
+            ...(prev?.assetId === assetId ? prev : session),
+            step: latest.current.state?.retouch.length ?? null,
+          }))
+          return (prev) => ({ ...prev, retouch: [...prev.retouch, patch] })
+        }, 'Removing')
+      },
+      addRepair: (type: 'heal' | 'clone', stroke: Stroke) => {
         if (!source || !state) return
         void work(
           async () => {
@@ -276,11 +426,15 @@ export function useLocalEdits({
     assetId,
     brush,
     changeLayer,
+    chosenPart,
+    currentFinding,
     erase,
     error,
     layer,
     onChange,
     onLive,
+    progress,
+    removeBy,
     session,
     source,
     state,

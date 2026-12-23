@@ -47,7 +47,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = layer?.mask[partIndex]
-  const retouching = tool !== null && tool.type !== 'mask'
+  const retouching = tool !== null && tool.type !== 'mask' && tool.type !== 'object'
+  const removing = tool?.type === 'remove' && local.removeBy === 'object'
+  const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
 
   return (
@@ -55,7 +57,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {local.showMask && layer && adjustments && !adjusting ? (
         <MaskShade source={source} adjustments={adjustments} index={layerIndex} />
       ) : null}
-      {part?.type === 'brush' || retouching ? <BrushArea {...props} part={part} /> : null}
+      {part?.type === 'brush' || (retouching && !removing) ? (
+        <BrushArea {...props} part={part} />
+      ) : null}
       {part?.type === 'color' ? (
         <div
           role="button"
@@ -67,6 +71,28 @@ export function PhotoToolOverlay(props: OverlayProps) {
             local.pickColor(partIndex, map.toPhoto(x / width, y / height))
           }}
         />
+      ) : null}
+      {tapping ? (
+        <div
+          role="button"
+          aria-label={removing ? 'Remove the object at a place' : 'Choose the object at a place'}
+          aria-busy={local.working}
+          className={`absolute inset-0 ${local.working ? 'cursor-wait' : 'cursor-crosshair'}`}
+          onClick={(event) => {
+            if (local.working) return
+            const box = event.currentTarget.getBoundingClientRect()
+            const [x, y] = [event.clientX - box.left, event.clientY - box.top]
+            const place = map.toPhoto(x / width, y / height)
+            if (removing) local.remove(place)
+            else local.pickObject(place)
+          }}
+        />
+      ) : null}
+      {part?.type === 'image' ? <Points {...{ map, width, height }} points={local.points} /> : null}
+      {local.working && (tapping || retouching) ? (
+        <p className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white">
+          {local.progress ?? 'Working…'}
+        </p>
       ) : null}
       {part?.type === 'linear' ? <LinearHandles {...{ part, map, width, height, change }} /> : null}
       {part?.type === 'radial' ? <RadialHandles {...{ part, map, width, height, change }} /> : null}
@@ -105,6 +131,25 @@ function Lines({
       {children}
     </svg>
   )
+}
+
+/** Where an object was tapped. */
+function Points({ points, ...frame }: FrameProps & { points: LocalEdits['points'] }) {
+  return points.map(({ x, y, keep }, index) => {
+    const [left, top] = screenOf(frame, [x, y])
+    return (
+      <span
+        key={index}
+        aria-hidden="true"
+        className={`pointer-events-none absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-bold leading-none text-white ${
+          keep ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-black/70'
+        }`}
+        style={{ left, top }}
+      >
+        {keep ? '+' : '−'}
+      </span>
+    )
+  })
 }
 
 /** A round mark that can be dragged, also with the arrow keys. */
@@ -375,7 +420,9 @@ function BrushArea({
           setPainted(null)
           const next = mask ? withStroke(current.stroke) : null
           if (mask && next) local.changePart(mask.index, next)
-          else if (tool && tool.type !== 'mask') local.addRepair(tool.type, current.stroke)
+          else if (tool?.type === 'remove') local.remove(current.stroke)
+          else if (tool?.type === 'heal' || tool?.type === 'clone')
+            local.addRepair(tool.type, current.stroke)
         }}
         onPointerCancel={(event) => {
           if (strokeRef.current?.id === event.pointerId) stop()

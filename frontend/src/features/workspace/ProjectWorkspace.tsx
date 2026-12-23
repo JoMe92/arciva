@@ -20,6 +20,7 @@ import {
   type AssetProjectUsage,
   saveQuickFixAdjustments,
   applyQuickFixBatch,
+  turnPhotos,
   type AssetInteractionUpdateResponse,
 } from '../../shared/api/assets'
 import {
@@ -34,6 +35,7 @@ import type {
   Photo,
   ImgType,
   ColorTag,
+  InteractionPatch,
 } from './types'
 import type { PendingItem } from './importTypes'
 import { TopBar } from './components/TopBar'
@@ -42,7 +44,13 @@ import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
 import { GridView, DetailView } from './components/Views'
-import { CullingBar, MobileGridToolbar, MobileNav } from './components/MobileComponents'
+import {
+  commonCulling,
+  CullingBar,
+  MobileGridToolbar,
+  MobileNav,
+  SlidersIcon,
+} from './components/MobileComponents'
 import { EmptyState, NoResults, StarRow } from './components/Common'
 import { computeCols } from './utils'
 import {
@@ -118,7 +126,10 @@ import type { GeneralSettings } from '../../shared/settings/general'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
-import { CheckIcon } from './components/icons'
+import { CheckIcon, ExportIcon } from './components/icons'
+import ActionBar from '../../components/ActionBar'
+import TurnIcon from '../../components/TurnIcon'
+import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
@@ -476,13 +487,6 @@ function mergePhotosFromItems(current: Photo[], items: AssetListItem[]): Photo[]
     const item = changed.get(photo.id)
     return item ? mapAssetToPhoto(item, photo) : photo
   })
-}
-
-type InteractionPatch = {
-  rating?: Photo['rating']
-  tag?: ColorTag
-  picked?: boolean
-  rejected?: boolean
 }
 
 function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
@@ -1334,6 +1338,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return visible.filter((photo) => selectedPhotoIds.has(photo.id))
   }, [visible, selectedPhotoIds])
 
+  useEffect(() => {
+    // Rejected photos may be hidden at once. Another photo must not take their place.
+    if (!selectedPhotos.length) setSelectionEmpty(true)
+  }, [selectedPhotos])
+
   const photoById = useMemo(() => {
     const map = new Map<string, Photo>()
     photos.forEach((photo) => map.set(photo.id, photo))
@@ -2081,10 +2090,41 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
   }, [])
+  const turnBatch = useCallback(
+    async (ids: string[], quarters: 1 | 3) => {
+      const items = await turnPhotos(id!, ids, quarters)
+      for (const item of items) {
+        // The details would show the old picture until they are loaded again.
+        queryClient.setQueryData<AssetDetail>(
+          ['asset-detail', item.id, id],
+          (old) =>
+            old && {
+              ...old,
+              width: item.width,
+              height: item.height,
+              thumb_url: item.thumb_url,
+              preview_url: item.preview_url,
+              metadata_state: old.metadata_state && {
+                ...old.metadata_state,
+                edits: item.metadata_state?.edits ?? null,
+              },
+            }
+        )
+      }
+      showTurned(items)
+      return items.map((item) => item.id)
+    },
+    [id, queryClient, showTurned]
+  )
+  const refreshAfterTurn = useCallback(() => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
+    })
+  }, [queryClient])
   const { turn, turningRef, inOrder } = useTurnPhotos({
-    projectId: id,
+    turnBatch,
+    onFinished: refreshAfterTurn,
     saveEdits,
-    onTurned: showTurned,
     notify: setNotice,
     pushStep: history.push,
   })
@@ -2527,7 +2567,45 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
-  const mobileNav = (
+  const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
+  const mobileNav = selectionBarShown ? (
+    <ActionBar
+      rail={isShortLayout}
+      disabled={!actionCount}
+      actions={[
+        {
+          key: 'edit',
+          label: 'Edit',
+          icon: <SlidersIcon className="h-5 w-5" aria-hidden="true" />,
+          onSelect: () => selectMobilePanel('edit'),
+        },
+        {
+          key: 'left',
+          label: 'Turn left',
+          icon: <TurnIcon left className="h-5 w-5" />,
+          onSelect: () => turnSelection(3),
+        },
+        {
+          key: 'right',
+          label: 'Turn right',
+          icon: <TurnIcon className="h-5 w-5" />,
+          onSelect: () => turnSelection(1),
+        },
+        {
+          key: 'export',
+          label: 'Export',
+          icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
+          onSelect: () => setExportDialogOpen(true),
+        },
+        {
+          key: 'remove',
+          label: 'Remove',
+          icon: <TrashIcon className="h-5 w-5" />,
+          onSelect: () => handleRemovePhotos('project'),
+        },
+      ]}
+    />
+  ) : (
     <MobileNav
       activePanel={activeMobilePanel}
       onSelectPanel={selectMobilePanel}
@@ -2814,7 +2892,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
-                  {view === 'detail' && currentPhoto ? <CullingBar photo={currentPhoto} /> : null}
+                  {view === 'detail' && currentPhoto ? (
+                    <CullingBar
+                      value={currentPhoto}
+                      onChange={(patch) =>
+                        applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)
+                      }
+                    />
+                  ) : selectionBarShown ? (
+                    <CullingBar
+                      value={commonCulling(actionCount ? selectedPhotos : [])}
+                      disabled={!actionCount}
+                      onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
+                    />
+                  ) : null}
                 </div>
               )}
             </main>

@@ -194,3 +194,28 @@ async def test_turned_export_keeps_bit_depth(
     )
     assert (image.mode, image.size) == ("I;16", (40, 60))
     assert image.getpixel((5, 5)) == 12345
+
+
+@pytest.mark.asyncio
+async def test_turn_in_the_library(client, add_photo, TestSessionLocal):  # noqa: F811
+    mine, foreign = [await add_photo(_photo((660, 440))) for _ in range(2)]
+    await worker.ingest_asset({}, str(mine.id))
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        (await db.get(models.Asset, foreign.id)).user_id = other.id
+        await db.commit()
+    response = await client.post(
+        "/v1/image-hub/assets:turn",
+        json={"asset_ids": [str(mine.id), str(foreign.id)], "quarters": 1},
+    )
+    (item,) = response.json()
+    assert (item["asset_id"], item["width"], item["height"]) == (
+        str(mine.id),
+        440,
+        660,
+    )
+    assert _corner((await client.get(item["preview_url"])).content) == "top right"
+    async with TestSessionLocal() as db:
+        assert not (await db.get(models.Asset, foreign.id)).turn

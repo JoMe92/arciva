@@ -16,6 +16,7 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
 from ..services.photo_index import PHOTO_DATE, search_condition
+from ..services.turning import turn_photos
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -354,6 +355,29 @@ async def _matching_photos(
     if project_id:
         photos = photos.where(models.ProjectAsset.project_id == project_id)
     return photos
+
+
+@router.post("/assets:turn", response_model=list[schemas.TurnedPhoto])
+async def turn_library_photos(
+    body: schemas.PhotosTurn,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.TurnedPhoto]:
+    """Turn photos in all projects. The answer lacks those that cannot be turned."""
+    turned = await turn_photos(
+        db, body.asset_ids, body.quarters, user_id=current_user.id
+    )
+    storage = PosixStorage.from_env()
+    assets = await db.scalars(select(models.Asset).where(models.Asset.id.in_(turned)))
+    return [
+        schemas.TurnedPhoto(
+            asset_id=asset.id,
+            width=asset.width,
+            height=asset.height,
+            **derivative_urls(asset, storage)._asdict(),
+        )
+        for asset in assets
+    ]
 
 
 @router.get("/matches", response_model=list[UUID])

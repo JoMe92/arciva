@@ -41,9 +41,15 @@ const Photo: React.FC<{
   )
 }
 
-const SelectedMark = () => (
-  <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]">
-    <CheckIcon className="h-4 w-4" aria-hidden="true" />
+const SelectMark = ({ selected }: { selected: boolean }) => (
+  <span
+    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-white shadow ${
+      selected
+        ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
+        : 'bg-black/25'
+    }`}
+  >
+    {selected ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
   </span>
 )
 
@@ -59,6 +65,7 @@ export default function AssetTile({
   const { primary } = tile
   const date = photoDateLabel(primary)
   const type = tile.isPaired && tile.secondary ? 'JPEG + RAW' : primary.type
+  const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
 
   const typeBadge =
@@ -110,7 +117,7 @@ export default function AssetTile({
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>
-          {selected ? <SelectedMark /> : null}
+          {selectable ? <SelectMark selected={selected} /> : null}
           {disabled ? addedBadge : null}
         </>
       ) : (
@@ -131,9 +138,9 @@ export default function AssetTile({
               <span className="block text-xs text-[var(--text-muted,#6B645B)]">{date}</span>
             </span>
           )}
-          {selected ? (
+          {selectable ? (
             <span className="absolute right-1.5 top-1.5">
-              <SelectedMark />
+              <SelectMark selected={selected} />
             </span>
           ) : null}
         </>

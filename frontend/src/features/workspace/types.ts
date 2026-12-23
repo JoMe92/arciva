@@ -152,3 +152,11 @@ export type CropRect = {
   width: number
   height: number
 }
+
+/** Changes to rating, color label, pick and reject. */
+export type InteractionPatch = {
+  rating?: Photo['rating']
+  tag?: ColorTag
+  picked?: boolean
+  rejected?: boolean
+}

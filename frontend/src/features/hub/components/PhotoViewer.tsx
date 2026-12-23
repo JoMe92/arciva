@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { withBase } from '../../../shared/api/base'
+import TurnIcon from '../../../components/TurnIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   ChevronLeftIcon,
@@ -21,6 +22,7 @@ type PhotoViewerProps = {
   total: number
   onIndexChange: (index: number) => void
   onAdd: () => void
+  onTurn: (quarters: 1 | 3) => void
   onDelete: () => void
   onClose: () => void
 }
@@ -32,6 +34,7 @@ export default function PhotoViewer({
   total,
   onIndexChange,
   onAdd,
+  onTurn,
   onDelete,
   onClose,
 }: PhotoViewerProps) {
@@ -64,6 +67,8 @@ export default function PhotoViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
+    else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
+      onTurn(event.shiftKey ? 3 : 1)
     else if (event.key === 'Delete') onDelete()
     else if (event.key === 'Tab') {
       const targets = Array.from(
@@ -122,6 +127,24 @@ export default function PhotoViewer({
         <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">
           {index + 1} / {total}
         </span>
+        <button
+          type="button"
+          onClick={() => onTurn(3)}
+          aria-label="Turn left"
+          title="Turn left (Shift + R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <TurnIcon left className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onTurn(1)}
+          aria-label="Turn right"
+          title="Turn right (R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <TurnIcon className="h-5 w-5" />
+        </button>
         <button
           type="button"
           onClick={onDelete}

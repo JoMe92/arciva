@@ -8,6 +8,7 @@ import {
   fetchImageHubAssets,
   fetchImageHubFacets,
   fetchImageHubProjects,
+  turnLibraryPhotos,
 } from '../../shared/api/hub'
 import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
@@ -20,6 +21,7 @@ vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
+  turnLibraryPhotos: vi.fn(),
 }))
 
 vi.mock('../../shared/api/uploads', () => ({
@@ -344,6 +346,27 @@ describe('Library', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^two.jpg/ })).toBeNull())
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+  })
+
+  it('turns all photos, keeps them selected and turns them back', async () => {
+    vi.mocked(turnLibraryPhotos).mockImplementation(async (ids, quarters) =>
+      ids.map((id) => ({ asset_id: id, thumb_url: `/thumb/${id}.r${quarters}.jpg` }))
+    )
+    renderLibrary()
+    await tile('one')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    const calls = fetchAssets.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+    expect(await screen.findByText('2 photos turned.')).toBeInTheDocument()
+    expect(turnLibraryPhotos).toHaveBeenCalledWith(['one', 'two'], 1)
+    expect((await tile('one')).querySelector('img')!.src).toContain('/thumb/one.r1.jpg')
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('2 photos turned back.')).toBeInTheDocument()
+    expect(turnLibraryPhotos).toHaveBeenLastCalledWith(['one', 'two'], 3)
+    expect(fetchAssets).toHaveBeenCalledTimes(calls)
   })
 
   it('selects a range with shift', async () => {

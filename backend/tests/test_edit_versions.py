@@ -7,7 +7,6 @@ import pytest
 from PIL import Image
 
 from backend.app import models
-from backend.app.routers import edit_versions
 from backend.app.services import edit_images
 from backend.app.storage import PosixStorage
 
@@ -45,6 +44,9 @@ async def test_versions_are_saved_replaced_and_deleted(
     assert again["id"] == version["id"] and "color" not in again["adjustments"]
     listed = (await client.get(url)).json()
     assert {item["name"] for item in listed} == {"Mono", "Plain"}
+
+    # Imported earlier, the router would not know the user of the tests.
+    from backend.app.routers import edit_versions
 
     monkeypatch.setattr(edit_versions, "MAX_VERSIONS", 2)
     assert (await _save(client, url, "Third", MONO)).status_code == 409

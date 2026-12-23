@@ -1,0 +1,96 @@
+import { useCallback, useMemo, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { fetchImageHubMatches, type ImageHubAssetFilters } from '../../shared/api/hub'
+import type { PhotoOrder } from '../../shared/api/assets'
+import { useDebouncedValue } from '../hub/hooks'
+import type { Photo } from './types'
+
+export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'added', label: 'Last added first' },
+  { value: 'name', label: 'File name' },
+]
+
+const ORDER_KEY = 'arciva-photo-order'
+
+function storedOrder(): PhotoOrder {
+  const stored = window.localStorage.getItem(ORDER_KEY)
+  return PHOTO_ORDERS.find((order) => order.value === stored)?.value ?? 'newest'
+}
+
+const MONTH = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
+
+export function photoMonth(photo: Photo) {
+  const date = photo.capturedAt ?? photo.uploadedAt ?? photo.date
+  return date ? MONTH.format(new Date(date)) : 'Unknown date'
+}
+
+/** Order, search, camera and lens of the photos in a project. The server knows them best. */
+export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
+  const [order, setOrderState] = useState(storedOrder)
+  const [orderFailed, setOrderFailed] = useState(false)
+  const [search, setSearch] = useState('')
+  const [camera, setCamera] = useState('')
+  const [lens, setLens] = useState('')
+  const words = useDebouncedValue(search, 250).trim()
+
+  const filters: ImageHubAssetFilters = {}
+  if (words) filters.search = words
+  if (camera) filters.cameras = [camera]
+  if (lens) filters.lenses = [lens]
+  const active = Object.keys(filters).length > 0
+  const query = active ? JSON.stringify(filters) : ''
+
+  const readyCount = useMemo(
+    () => photos.filter((photo) => photo.status === 'READY').length,
+    [photos]
+  )
+  const { data, isError } = useQuery({
+    // The server finds photos once they are processed.
+    queryKey: ['project-matches', projectId, query, readyCount],
+    queryFn: () => fetchImageHubMatches(projectId!, filters),
+    enabled: active && Boolean(projectId),
+    placeholderData: keepPreviousData,
+    retry: 1,
+  })
+  const matches = useMemo(() => (active && data ? new Set(data) : null), [active, data])
+
+  const setOrder = useCallback((next: PhotoOrder, failed = false) => {
+    window.localStorage.setItem(ORDER_KEY, next)
+    setOrderState(next)
+    setOrderFailed(failed)
+  }, [])
+  /** Goes back to the order that is shown, because the chosen one was not available. */
+  const rejectOrder = useCallback((shown: PhotoOrder) => setOrder(shown, true), [setOrder])
+
+  const reset = useCallback(() => {
+    setSearch('')
+    setCamera('')
+    setLens('')
+  }, [])
+
+  return {
+    projectId,
+    order,
+    setOrder,
+    rejectOrder,
+    orderFailed,
+    search,
+    setSearch,
+    camera,
+    setCamera,
+    lens,
+    setLens,
+    /** Ids of the matching photos, or null without a search. */
+    matches,
+    /** Results from before still count if only asking again fails. */
+    failed: active && isError && !data,
+    activeCount: (search.trim() ? 1 : 0) + (camera ? 1 : 0) + (lens ? 1 : 0),
+    /** Changes with everything that puts other photos at the start of the list. */
+    listKey: `${order} ${query}`,
+    reset,
+  }
+}
+
+export type PhotoFinder = ReturnType<typeof usePhotoFinder>

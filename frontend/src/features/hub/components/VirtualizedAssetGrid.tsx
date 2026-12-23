@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HubViewMode, VirtualMetrics } from '../types'
+import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import TimelineHandle from './TimelineHandle'
 
 type VirtualizedGridProps<T> = {
@@ -19,9 +20,6 @@ type VirtualizedGridProps<T> = {
 const PADDING = 2
 /** Shorter lists are easy to scroll without a handle. */
 const MIN_SCREENS_FOR_HANDLE = 3
-/** Moving more than this in one step is not looking at photos any more. */
-const PASSING_SCREENS = 0.75
-const SETTLED_MS = 120
 
 export default function VirtualizedAssetGrid<T>({
   items,
@@ -34,29 +32,21 @@ export default function VirtualizedAssetGrid<T>({
   dateLabel,
 }: VirtualizedGridProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const setScrollRef = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node
+    setScroller(node)
+  }, [])
   const [scrollTop, setScrollTop] = useState(0)
-  const [passing, setPassing] = useState(false)
+  const passing = useFastScroll(scroller)
   const [viewportHeight, setViewportHeight] = useState(0)
   const [viewportWidth, setViewportWidth] = useState(0)
 
   useEffect(() => {
     const node = scrollRef.current
     if (!node) return
-    let previous = node.scrollTop
-    let timer: ReturnType<typeof setTimeout> | undefined
     const handleScroll = () => {
       setScrollTop(node.scrollTop)
-      const passed = Math.abs(node.scrollTop - previous) > PASSING_SCREENS * node.clientHeight
-      previous = node.scrollTop
-      if (passed || timer) {
-        // Loading hundreds of photos on the way would delay those at the destination.
-        clearTimeout(timer)
-        timer = setTimeout(() => {
-          timer = undefined
-          setPassing(false)
-        }, SETTLED_MS)
-        setPassing(true)
-      }
       if (onScrollMetrics) {
         onScrollMetrics({
           scrollTop: node.scrollTop,
@@ -67,12 +57,7 @@ export default function VirtualizedAssetGrid<T>({
     }
     node.addEventListener('scroll', handleScroll)
     handleScroll()
-    return () => {
-      clearTimeout(timer)
-      // The next listener would not know that photos are still hidden.
-      if (timer) setPassing(false)
-      node.removeEventListener('scroll', handleScroll)
-    }
+    return () => node.removeEventListener('scroll', handleScroll)
   }, [onScrollMetrics])
 
   useEffect(() => {
@@ -120,7 +105,7 @@ export default function VirtualizedAssetGrid<T>({
 
   return (
     <div className="relative h-full">
-      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
+      <div ref={setScrollRef} className="h-full overflow-y-auto overscroll-contain">
         <div
           style={{
             paddingTop,

@@ -1,10 +1,14 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import ScrollTimeline from '../../hub/components/ScrollTimeline'
+import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 import { computeCols } from '../utils'
 
 /**
  * A grid that only creates the tiles on the screen and close to it. All rows must have
- * the same height, and the parent element must be the one that scrolls.
+ * the same height, and the parent element must be the one that scrolls. The handle for
+ * dates goes into the element around it, which must have a position.
  */
 export function PhotoGridLayout<Item>({
   items,
@@ -13,6 +17,8 @@ export function PhotoGridLayout<Item>({
   padding,
   /** Height of a row without its image, until the first one has been measured. */
   captionHeight = 0,
+  /** Date of an item, for lists sorted by date. Long lists then get a handle. */
+  dateLabel,
   children,
 }: {
   items: Item[]
@@ -20,7 +26,9 @@ export function PhotoGridLayout<Item>({
   gap: number
   padding: number
   captionHeight?: number
-  children: (item: Item, index: number) => React.ReactNode
+  dateLabel?: (item: Item) => string
+  /** `passing` is true while the grid moves too fast to look at photos. */
+  children: (item: Item, index: number, passing: boolean) => React.ReactNode
 }) {
   const [grid, setGrid] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
@@ -54,6 +62,14 @@ export function PhotoGridLayout<Item>({
     offset: padding,
   })
 
+  const scroller = grid?.parentElement ?? null
+  const passing = useFastScroll(scroller)
+  const labelAt = (scrollTop: number) => {
+    const row = Math.max(0, Math.floor((scrollTop - padding) / stride))
+    const item = items[Math.min(items.length - 1, row * columns)]
+    return item && dateLabel ? dateLabel(item) : ''
+  }
+
   useLayoutEffect(() => {
     const first = tilesRef.current?.firstElementChild
     if (!width || !first) return
@@ -82,7 +98,13 @@ export function PhotoGridLayout<Item>({
     >
       {items
         .slice(start * columns, end * columns)
-        .map((item, index) => children(item, start * columns + index))}
+        .map((item, index) => children(item, start * columns + index, passing))}
+      {dateLabel && scroller?.parentElement
+        ? createPortal(
+            <ScrollTimeline scroller={scroller} labelAt={labelAt} />,
+            scroller.parentElement
+          )
+        : null}
     </div>
   )
 }

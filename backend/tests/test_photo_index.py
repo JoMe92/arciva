@@ -48,7 +48,7 @@ def test_index_of_a_photo():
 @pytest_asyncio.fixture
 async def photos(client, TestSessionLocal):
     """Three photos of an own project, so that other photos do not matter."""
-    word = f"zebra{uuid.uuid4().hex[:8]}"
+    word = f"zebra{uuid.uuid4().int % 10**8}"
     project = await client.post(
         "/v1/projects", json={"title": f"{word} trip", "tags": ["Wedding", "Été"]}
     )

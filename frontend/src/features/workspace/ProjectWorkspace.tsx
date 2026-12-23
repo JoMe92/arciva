@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
+import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   useMutation,
@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { TOKENS } from './utils'
 import {
+  fetchPhotoOrder,
   listProjectAssets,
   assetThumbUrl,
   assetPreviewUrl,
@@ -93,6 +94,8 @@ const isTextInputTarget = (target: EventTarget | null): boolean => {
 import ImageHubImportPane from './ImageHubImportPane'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
+import { photoMonth, usePhotoFinder } from './photoFinder'
+import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
@@ -398,7 +401,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
   const capturedAt = captureTime(item.taken_at) ?? existing?.capturedAt ?? null
-  const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
+  const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
   const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
@@ -425,8 +428,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const pairedAssetId = item.paired_asset_id ?? existing?.pairedAssetId ?? null
   const pairedAssetType = item.paired_asset_type ?? existing?.pairedAssetType ?? null
   const basename = item.basename ?? existing?.basename ?? null
-  const metadataSourceProjectId =
-    item.metadata_source_project_id ?? existing?.metadataSourceProjectId ?? null
 
   return {
     id: item.id,
@@ -459,7 +460,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     pairedAssetId,
     pairedAssetType,
     stackPrimaryAssetId,
-    metadataSourceProjectId,
     hasEdits: Boolean(
       item.metadata_state?.edits &&
       typeof item.metadata_state.edits === 'object' &&
@@ -612,7 +612,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const anyEdited = photos.some((photo) => photo.hasEdits)
   useEffect(() => (anyEdited ? warmUpRenderer() : undefined), [anyEdited])
   const prevPhotosRef = useRef<Photo[]>([])
-  const currentIndexRef = useRef(0)
   const currentPhotoIdRef = useRef<string | null>(null)
   const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
   const compactNav =
@@ -772,19 +771,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, projectInfoMutation]
   )
 
-  const completeListRef = useRef<string | null>(null)
+  const finder = usePhotoFinder(id, photos)
+  const photoOrder = finder.order
+  const photoOrderRef = useRef(photoOrder)
+  useLayoutEffect(() => {
+    photoOrderRef.current = photoOrder
+  }, [photoOrder])
+  const shownOrderRef = useRef(photoOrder)
+  const [completeListOf, setCompleteListOf] = useState<string | null>(null)
+  const photosComplete = completeListOf === id
+  const photosCompleteRef = useRef(photosComplete)
+  useLayoutEffect(() => {
+    photosCompleteRef.current = photosComplete
+  }, [photosComplete])
   const [photosMissing, setPhotosMissing] = useState(false)
 
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
+      let order = photoOrderRef.current
       const showAll = (items: AssetListItem[]) => {
         show(items)
-        completeListRef.current = id
+        setCompleteListOf(id)
         setPhotosMissing(false)
       }
       let requestedAt = performance.now()
       const show = (items: AssetListItem[]) => {
+        shownOrderRef.current = order
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
         const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
@@ -794,31 +807,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         prevPhotosRef.current = mapped
         setPhotos(mapped)
 
-        let nextIndex = currentIndexRef.current
-        if (focusNewest && newItems.length) {
-          const newestId = newItems[0].id
-          const idx = mapped.findIndex((p) => p.id === newestId)
-          nextIndex = idx >= 0 ? idx : 0
-        } else if (currentPhotoIdRef.current) {
-          const idx = mapped.findIndex((p) => p.id === currentPhotoIdRef.current)
-          if (idx >= 0) {
-            nextIndex = idx
-          } else if (mapped.length) {
-            nextIndex = Math.min(nextIndex, mapped.length - 1)
-          } else {
-            nextIndex = 0
-          }
-        } else if (mapped.length) {
-          nextIndex = 0
-        } else {
-          nextIndex = 0
-        }
-
-        if (mapped.length === 0) {
-          nextIndex = 0
-        } else {
-          nextIndex = Math.max(0, Math.min(nextIndex, mapped.length - 1))
-        }
+        // The open photo keeps its place, see useOpenPhotoPlace.
+        if (focusNewest && newItems.length) currentPhotoIdRef.current = newItems[0].id
 
         // Pre-populate quick fix states from the list response to prevent flickering
         const nextQuickFixStates: Record<string, QuickFixState> = {}
@@ -832,28 +822,55 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
         setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
 
-        setCurrent(nextIndex)
       }
       try {
         if (!prevPhotosRef.current.length) {
-          // A large project takes a moment, its newest photos do not.
-          const newest = await listProjectAssets(id, FIRST_PHOTOS)
+          // A large project takes a moment, its first photos do not.
+          const newest = await listProjectAssets(id, order, FIRST_PHOTOS)
           if (newest.length < FIRST_PHOTOS) {
             showAll(newest)
             return
           }
           show(newest)
-          requestedAt = performance.now()
         }
-        showAll(await listProjectAssets(id))
+        let items: AssetListItem[]
+        do {
+          order = photoOrderRef.current
+          requestedAt = performance.now()
+          items = await listProjectAssets(id, order)
+          // Another order may have been chosen meanwhile.
+        } while (order !== photoOrderRef.current)
+        showAll(items)
       } catch (err) {
         console.error(err)
         // Later requests only bring news about photos that are already shown.
-        if (completeListRef.current !== id) setPhotosMissing(true)
+        if (!photosCompleteRef.current) setPhotosMissing(true)
       }
     },
     [id]
   )
+
+  // The photos are known, so only their order is requested.
+  const { rejectOrder } = finder
+  useEffect(() => {
+    if (!id || !photosComplete || shownOrderRef.current === photoOrder) return
+    let outdated = false
+    fetchPhotoOrder(id, photoOrder)
+      .then((ids) => {
+        if (outdated) return
+        const place = new Map(ids.map((assetId, index) => [assetId, index]))
+        const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
+        shownOrderRef.current = photoOrder
+        setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
+      })
+      .catch((err) => {
+        console.error(err)
+        if (!outdated) rejectOrder(shownOrderRef.current)
+      })
+    return () => {
+      outdated = true
+    }
+  }, [id, photoOrder, photosComplete, rejectOrder])
 
   const handleQuickFix = useCallback(
     async (action: QuickFixAction) => {
@@ -1248,7 +1265,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
+  const { reset: resetFinder } = finder
   const resetFilters = useCallback(() => {
+    resetFinder()
     setMinStars(0)
     setFilterColor('Any')
     setShowJPEG(true)
@@ -1256,7 +1275,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setOnlyPicked(false)
     setHideRejected(true)
     clearDateFilter()
-  }, [clearDateFilter])
+  }, [clearDateFilter, resetFinder])
 
   const displayPhotos: Photo[] = useMemo(() => {
     if (!stackPairsEnabled) return photos
@@ -1273,9 +1292,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }, [])
   }, [photos, stackPairsEnabled])
 
+  const { matches } = finder
   const visible: Photo[] = useMemo(
     () =>
       displayPhotos.filter((p) => {
+        if (
+          matches &&
+          !matches.has(p.id) &&
+          !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
+        )
+          return false
         const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
         const typeOk =
           stackPairsEnabled && p.pairId && p.pairedAssetId
@@ -1289,6 +1315,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }),
     [
       displayPhotos,
+      matches,
       selectedDayKey,
       photoKeyMap,
       showJPEG,
@@ -1374,19 +1401,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }, [exportDialogOpen, visible.length])
 
-  useEffect(() => {
-    currentIndexRef.current = current
-    currentPhotoIdRef.current = visible[current]?.id ?? null
-  }, [visible, current])
-
-  useEffect(() => {
-    const targetId = currentPhotoIdRef.current
-    if (!targetId) return
-    const idx = visible.findIndex((photo) => photo.id === targetId)
-    if (idx >= 0 && idx !== current) {
-      setCurrent(idx)
-    }
-  }, [visible, current])
+  useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {
@@ -1453,7 +1468,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [current, visible, view, selectedPhotoIds])
 
   const activeFilterCount = useMemo(() => {
-    let count = 0
+    let count = finder.activeCount
     if (minStars > 0) count += 1
     if (filterColor !== 'Any') count += 1
     if (!showJPEG) count += 1
@@ -1462,15 +1477,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!hideRejected) count += 1
     if (selectedDayKey) count += 1
     return count
-  }, [minStars, filterColor, showJPEG, showRAW, onlyPicked, hideRejected, selectedDayKey])
+  }, [
+    finder.activeCount,
+    minStars,
+    filterColor,
+    showJPEG,
+    showRAW,
+    onlyPicked,
+    hideRejected,
+    selectedDayKey,
+  ])
 
   const applyChanges = useCallback(() => {
     // Placeholder for future non-destructive edit syncing.
   }, [])
-
-  useEffect(() => {
-    if (current >= visible.length) setCurrent(Math.max(0, visible.length - 1))
-  }, [visible, current])
 
   const visibleCount = visible.length
 
@@ -1839,9 +1859,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handlePhotoSelect(idx, { ctrlKey: true })
     }
   }
-  const restoreMobileGridScroll = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.scrollTop = mobileGridScrollRef.current
-  }, [])
+  const gridListKeyRef = useRef(finder.listKey)
+  const restoreMobileGridScroll = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return
+      if (gridListKeyRef.current !== finder.listKey) {
+        // Other photos, so the list starts at the top.
+        gridListKeyRef.current = finder.listKey
+        mobileGridScrollRef.current = 0
+      }
+      node.scrollTop = mobileGridScrollRef.current
+    },
+    [finder.listKey]
+  )
   useEffect(() => {
     setDetailZoom(1)
     setDetailViewportResetKey((key) => key + 1)
@@ -2451,32 +2481,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       <NoResults onReset={resetFilters} />
     </div>
   ) : view === 'grid' ? (
-    <div
-      ref={isMobileLayout ? restoreMobileGridScroll : undefined}
-      onScroll={
-        isMobileLayout
-          ? (event) => {
-              mobileGridScrollRef.current = event.currentTarget.scrollTop
-            }
-          : undefined
-      }
-      className="h-full overflow-auto"
-    >
-      <GridView
-        items={visible}
-        size={gridSize}
-        gap={GAP}
-        containerWidth={contentW}
-        compact={isMobileLayout}
-        selecting={isMobileLayout && selecting}
-        onOpen={(idx) => {
-          if (isMobileLayout) handlePhotoSelect(idx)
-          else setCurrent(idx)
-          setView('detail')
-        }}
-        onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
-        selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
-      />
+    <div className="relative h-full">
+      <div
+        key={finder.listKey}
+        ref={isMobileLayout ? restoreMobileGridScroll : undefined}
+        onScroll={
+          isMobileLayout
+            ? (event) => {
+                mobileGridScrollRef.current = event.currentTarget.scrollTop
+              }
+            : undefined
+        }
+        className="h-full overflow-auto"
+      >
+        <GridView
+          items={visible}
+          size={gridSize}
+          gap={GAP}
+          containerWidth={contentW}
+          compact={isMobileLayout}
+          selecting={isMobileLayout && selecting}
+          onOpen={(idx) => {
+            if (isMobileLayout) handlePhotoSelect(idx)
+            else setCurrent(idx)
+            setView('detail')
+          }}
+          onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+          selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+          dateLabel={photoOrder === 'newest' || photoOrder === 'oldest' ? photoMonth : undefined}
+        />
+      </div>
     </div>
   ) : (
     renderDetailView(!isShortLayout)
@@ -2510,6 +2544,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
           dateFilterActive: Boolean(selectedDayKey),
           clearDateFilter,
+          finder,
+          resultCount: visible.length,
         }}
         filterCount={activeFilterCount}
         onResetFilters={resetFilters}

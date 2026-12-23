@@ -22,7 +22,7 @@ from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.turning import turn_photos
-from ..services.upright import find_turns, is_available
+from ..services import upright
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -393,9 +393,9 @@ async def find_library_turns(
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoToTurn]:
     """Say which photos are not upright. Nothing is changed."""
-    if not is_available():
+    if not upright.is_available():
         raise HTTPException(503, "The model that finds the top of a photo is missing.")
-    turns = await find_turns(db, body.asset_ids, user_id=current_user.id)
+    turns = await upright.find_turns(db, body.asset_ids, user_id=current_user.id)
     return [
         schemas.PhotoToTurn(asset_id=asset_id, quarters=quarters)
         for asset_id, quarters in turns.items()

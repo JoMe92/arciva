@@ -146,7 +146,6 @@ async def test_find_turns(
     )
     assert (await find()).json() == []
     monkeypatch.setattr(upright, "is_available", lambda: False)
-    monkeypatch.setattr("backend.app.routers.hub.is_available", lambda: False)
     assert (await find()).status_code == 503
 
 

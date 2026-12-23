@@ -1,0 +1,87 @@
+import React from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import PhotoFinderFields from '../components/PhotoFinderFields'
+import { usePhotoFinder } from '../photoFinder'
+import { fetchImageHubFacets, fetchImageHubMatches } from '../../../shared/api/hub'
+
+vi.mock('../../../shared/api/hub', () => ({
+  fetchImageHubFacets: vi.fn(),
+  fetchImageHubMatches: vi.fn(),
+}))
+
+function Finder() {
+  const finder = usePhotoFinder('p1', 3)
+  return (
+    <>
+      <PhotoFinderFields finder={finder} />
+      <output>{finder.matches ? [...finder.matches].join() : 'all'}</output>
+      <button onClick={finder.reset}>Reset</button>
+      <button onClick={() => finder.rejectOrder('newest')}>Reject order</button>
+    </>
+  )
+}
+const renderFinder = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } })}
+    >
+      <Finder />
+    </QueryClientProvider>
+  )
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  window.localStorage.clear()
+  vi.mocked(fetchImageHubFacets).mockResolvedValue({
+    cameras: [{ name: 'Canon', asset_count: 2 }],
+    lenses: [],
+  })
+  vi.mocked(fetchImageHubMatches).mockResolvedValue(['a', 'b'])
+})
+
+it('asks the server for matching photos', async () => {
+  renderFinder()
+  expect(screen.getByText('all')).toBeInTheDocument()
+  fireEvent.change(await screen.findByLabelText('Camera'), { target: { value: 'Canon' } })
+  expect(await screen.findByText('a,b')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Lens')).toBeNull()
+
+  fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: ' may 2024 ' } })
+  await waitFor(() =>
+    expect(fetchImageHubMatches).toHaveBeenLastCalledWith('p1', {
+      search: 'may 2024',
+      cameras: ['Canon'],
+    })
+  )
+  fireEvent.click(screen.getByText('Reset'))
+  await waitFor(() => expect(screen.getByText('all')).toBeInTheDocument())
+})
+
+it('says so if the search fails', async () => {
+  vi.mocked(fetchImageHubMatches).mockRejectedValue(new Error('offline'))
+  renderFinder()
+  fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'x' } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('not applied')
+  expect(screen.getByText('all')).toBeInTheDocument()
+})
+
+it('remembers the order', () => {
+  const { unmount } = renderFinder()
+  expect(screen.getByLabelText('Order')).toHaveValue('newest')
+  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'name' } })
+  unmount()
+  renderFinder()
+  expect(screen.getByLabelText('Order')).toHaveValue('name')
+})
+
+it('goes back to the shown order if the chosen one is not available', () => {
+  renderFinder()
+  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'name' } })
+  fireEvent.click(screen.getByText('Reject order'))
+  expect(screen.getByLabelText('Order')).toHaveValue('newest')
+  expect(screen.getByRole('alert')).toHaveTextContent('could not be changed')
+  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'oldest' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+})

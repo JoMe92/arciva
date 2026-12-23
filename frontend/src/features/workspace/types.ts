@@ -1,5 +1,6 @@
 import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
+import type { PhotoFinder } from './photoFinder'
 
 export type ImgType = 'JPEG' | 'RAW'
 export type ColorTag = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
@@ -32,7 +33,6 @@ export type Photo = {
   stackPrimaryAssetId?: string | null
   displayType?: string
   isStacked?: boolean
-  metadataSourceProjectId?: string | null
   hasEdits?: boolean
 }
 
@@ -101,6 +101,9 @@ export type WorkspaceFilterControls = {
   dateFilterActive: boolean
   selectedDayLabel: string | null
   clearDateFilter: () => void
+  finder: PhotoFinder
+  /** Photos that match all filters. */
+  resultCount: number
 }
 
 export type MobileWorkspacePanel = 'project' | 'photos' | 'edit' | 'details'

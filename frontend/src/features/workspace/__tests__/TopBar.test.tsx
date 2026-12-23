@@ -20,6 +20,8 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   dateFilterActive: false,
   selectedDayLabel: null,
   clearDateFilter: vi.fn(),
+  finder: {} as WorkspaceFilterControls['finder'],
+  resultCount: 0,
 })
 
 const mockMatchMedia = () => {
@@ -92,7 +94,9 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map((item) => item.textContent)
+    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
+      (item) => item.textContent
+    )
     expect(names).toEqual([
       'Auto enhance',
       'Social media canvas',

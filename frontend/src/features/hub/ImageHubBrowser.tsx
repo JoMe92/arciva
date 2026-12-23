@@ -182,7 +182,7 @@ export default function ImageHubBrowser({
   }, [tab, activeProjectId, dateSelection])
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets'],
-    queryFn: fetchImageHubFacets,
+    queryFn: () => fetchImageHubFacets(),
     enabled: filtersOpen,
   })
   const assetQueryKey = ['imagehub-assets', source, filtersPayload]

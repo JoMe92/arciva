@@ -30,6 +30,7 @@ export function GridView({
   selectedIds,
   compact = false,
   selecting = false,
+  dateLabel,
 }: {
   items: Photo[]
   size: number
@@ -41,11 +42,13 @@ export function GridView({
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
   compact?: boolean
   selecting?: boolean
+  /** Only for photos sorted by date. */
+  dateLabel?: (photo: Photo) => string
 }) {
   if (compact) {
     return (
-      <PhotoGridLayout items={items} minTileWidth={108} gap={4} padding={4}>
-        {(p, idx) => {
+      <PhotoGridLayout items={items} minTileWidth={108} gap={4} padding={4} dateLabel={dateLabel}>
+        {(p, idx, passing) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           return (
             <button
@@ -56,7 +59,7 @@ export function GridView({
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
-              {p.thumbSrc ? (
+              {passing ? null : p.thumbSrc ? (
                 <img
                   {...gridImage(p, '(min-width: 640px) 160px, 33vw')}
                   alt=""
@@ -95,8 +98,9 @@ export function GridView({
       gap={gap}
       padding={12}
       captionHeight={twoLine ? 92 : 62}
+      dateLabel={dateLabel}
     >
-      {(p, idx) => (
+      {(p, idx, passing) => (
         <div
           key={p.id}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${selectedIds?.has(p.id)
@@ -118,7 +122,7 @@ export function GridView({
               onDoubleClick={() => onOpen(idx)}
               aria-label={`Open ${p.name || 'photo'}`}
             >
-              {p.thumbSrc ? (
+              {passing ? null : p.thumbSrc ? (
                 <img
                   {...gridImage(p, `${Math.round(size * 1.25)}px`)}
                   alt={p.name}

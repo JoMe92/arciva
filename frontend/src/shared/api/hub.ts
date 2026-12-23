@@ -158,9 +158,17 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
 export type ImageHubFacet = { name: string; asset_count: number }
 export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
 
-/** Cameras and lenses that occur in the library. */
-export function fetchImageHubFacets() {
-  return get<ImageHubFacets>('/v1/image-hub/facets', new URLSearchParams())
+/** Cameras and lenses that occur in the library or in a project. */
+export function fetchImageHubFacets(projectId?: string) {
+  return get<ImageHubFacets>('/v1/image-hub/facets', buildQueryString({ project_id: projectId }))
+}
+
+/** Ids of the photos in a project that match. */
+export function fetchImageHubMatches(projectId: string, filters: ImageHubAssetFilters) {
+  return get<string[]>(
+    '/v1/image-hub/matches',
+    buildQueryString({ project_id: projectId, filters: serializeFilters(filters) })
+  )
 }
 
 export function fetchImageHubAssetStatus(assetId: string, currentProjectId?: string | null) {

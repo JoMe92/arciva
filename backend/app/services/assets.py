@@ -3,17 +3,17 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 from uuid import UUID
 
-from sqlalchemy import select, desc
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
-from .photo_index import index_photo
+from .photo_index import PHOTO_DATE, index_photo
 from .derivatives import derivative_urls
 
 logger = logging.getLogger("arciva.assets")
@@ -99,37 +99,16 @@ def serialize_asset_item(
     color_label = color_label_to_schema(metadata.color_label if metadata else None)
     picked = bool(metadata.picked) if metadata else False
     rejected = bool(metadata.rejected) if metadata else False
-    metadata_state_id = metadata.id if metadata else None
     metadata_source_project_id = metadata.source_project_id if metadata else None
-
-    metadata_state_out = None
-    if metadata and project_asset:
-        metadata_state_out = schemas.MetadataStateOut(
-            id=metadata.id,
-            link_id=project_asset.id,
-            project_id=project_asset.project_id,
-            rating=rating,
-            color_label=color_label,
-            picked=picked,
-            rejected=rejected,
-            edits=metadata.edits,
-            source_project_id=metadata.source_project_id,
-            created_at=metadata.created_at,
-            updated_at=metadata.updated_at,
-        )
+    edits = metadata.edits if metadata else None
 
     return schemas.AssetListItem(
         id=asset.id,
-        link_id=project_asset.id,
         status=schemas.AssetStatus(asset.status.value),
         taken_at=asset.taken_at,
         **urls._asdict(),
         original_filename=asset.original_filename,
-        size_bytes=asset.size_bytes,
-        last_error=asset.last_error,
         metadata_warnings=warnings_from_text(asset.metadata_warnings),
-        queued_at=asset.queued_at,
-        processing_started_at=asset.processing_started_at,
         completed_at=asset.completed_at,
         width=asset.width,
         height=asset.height,
@@ -145,9 +124,8 @@ def serialize_asset_item(
         color_label=color_label,
         picked=picked,
         rejected=rejected,
-        metadata_state_id=metadata_state_id,
         metadata_source_project_id=metadata_source_project_id,
-        metadata_state=metadata_state_out,
+        metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
     )
 
 
@@ -160,8 +138,8 @@ _LIST_COLUMNS = (
     _bundle(
         "asset",
         models.Asset,
-        "id sha256 status taken_at original_filename size_bytes last_error"
-        " metadata_warnings queued_at processing_started_at completed_at width height",
+        "id sha256 status taken_at original_filename metadata_warnings completed_at"
+        " width height",
     ),
     _bundle(
         "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
@@ -170,10 +148,34 @@ _LIST_COLUMNS = (
     _bundle(
         "state",
         models.MetadataState,
-        "id rating color_label picked rejected edits source_project_id"
-        " created_at updated_at",
+        "id rating color_label picked rejected edits source_project_id",
     ),
 )
+
+
+PhotoOrder = Literal["newest", "oldest", "added", "name"]
+_ORDERS = {
+    # Photos of a burst have the same second, so their names decide.
+    "newest": (PHOTO_DATE.desc(), models.Asset.original_filename.desc()),
+    "oldest": (PHOTO_DATE, models.Asset.original_filename),
+    "added": (models.ProjectAsset.added_at.desc(),),
+    "name": (func.lower(models.Asset.original_filename), models.Asset.id),
+}
+
+
+async def photo_ids_in_order(
+    db: AsyncSession, project_id: UUID, *, user_id: UUID, sort: PhotoOrder
+) -> list[UUID]:
+    query = (
+        select(models.ProjectAsset.asset_id)
+        .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+        .where(
+            models.ProjectAsset.project_id == project_id,
+            models.ProjectAsset.user_id == user_id,
+        )
+        .order_by(*_ORDERS[sort])
+    )
+    return list((await db.scalars(query)).all())
 
 
 async def load_asset_items(
@@ -183,6 +185,7 @@ async def load_asset_items(
     *,
     user_id: UUID,
     limit: int | None = None,
+    sort: PhotoOrder = "added",
 ) -> list[schemas.AssetListItem]:
     query = (
         select(*_LIST_COLUMNS)
@@ -200,7 +203,7 @@ async def load_asset_items(
             models.ProjectAsset.project_id == project_id,
             models.ProjectAsset.user_id == user_id,
         )
-        .order_by(desc(models.ProjectAsset.added_at))
+        .order_by(*_ORDERS[sort])
         .limit(limit)
     )
     if asset_ids:

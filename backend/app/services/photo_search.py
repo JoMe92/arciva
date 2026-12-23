@@ -32,7 +32,8 @@ logger = logging.getLogger("arciva.search")
 CANDIDATES = 120
 MAX_RESULTS = 60
 TIMEOUT_SECONDS = 60
-_MAX_TEXT = 900
+#: Room for a detailed description, the search words and what a person wrote.
+_MAX_TEXT = 2400
 
 _UNDERSTAND = """\
 You prepare a search in the photo library of a photographer. The photos have English \
@@ -176,7 +177,10 @@ async def load_documents(
         written = photo_description(metadata)
         # What a person wrote knows more than what can be seen.
         parts = [written] if written and written != seen else []
-        text = " ".join([*parts, seen, ", ".join(words or [])])[:_MAX_TEXT]
+        found_by = ", ".join(words or [])
+        # A long description must not push out the words, which come last.
+        room = max(0, _MAX_TEXT - len(found_by) - 1)
+        text = f"{' '.join([*parts, seen])[:room]} {found_by}"[:_MAX_TEXT]
         stars = f", rated {rating} of 5" if rating else ""
         documents.append(Document(id_, text, f"{str(taken)[:10]}{stars}"))
     return documents

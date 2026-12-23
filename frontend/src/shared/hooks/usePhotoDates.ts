@@ -19,10 +19,11 @@ export function usePhotoDates({
     async (ids: string[], change: PhotoDatesChange) => {
       const changed = await changePhotoDates(ids, change)
       const changedIds = new Set(changed.map((photo) => photo.asset_id))
-      // The answer may have the other file of a pair as well.
-      const count = ids.filter((id) => changedIds.has(id)).length
+      // The answer may have the other file of a pair as well, or only that one.
+      const chosen = ids.filter((id) => changedIds.has(id)).length
+      const count = chosen || changed.length
       // Any other photo had this date before.
-      const undated = change.shift_seconds === undefined ? 0 : ids.length - count
+      const undated = change.shift_seconds === undefined ? 0 : ids.length - chosen
       const missed = undated ? ` ${photos(undated)} without a date stayed the same.` : ''
       if (!count) {
         notify({ message: undated ? `Nothing to move.${missed}` : 'The dates were right already.' })

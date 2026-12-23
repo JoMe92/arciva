@@ -16,6 +16,10 @@ A user SHALL be able to set the capture date and time of one or many own photos.
 - **WHEN** a user selects 40 photos and sets one date
 - **THEN** all of them have it, and one undo restores the previous dates
 
+#### Scenario: Restart
+- **WHEN** the application restarts or is updated, or processes the photo again, after a correction
+- **THEN** the corrected date stays
+
 #### Scenario: Photo of somebody else
 - **WHEN** a request contains a photo of another account
 - **THEN** this photo is not changed

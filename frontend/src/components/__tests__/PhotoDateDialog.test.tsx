@@ -67,6 +67,18 @@ describe('capture date', () => {
     )
   })
 
+  it('offers undo if only the other file of a pair changed', async () => {
+    answer(() => Response.json([{ asset_id: 'raw', taken_at: 'x', previous: null }]))
+    render(<Dates ids={['jpeg']} />)
+    type('Date', '1998-07-12')
+    save()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    const { message, step } = notify.mock.calls[0][0]
+    expect(message).toBe('Date of 1 photo changed.')
+    await step.undo()
+    expect(bodies[1]).toEqual({ dates: [{ asset_id: 'raw', taken_at: null }] })
+  })
+
   it('stays open with the reason if it fails', async () => {
     answer(() => Response.json({ detail: 'The disk is full.' }, { status: 500 }))
     render(<Dates ids={['a']} takenAt="2024-03-31T01:30:00Z" />)

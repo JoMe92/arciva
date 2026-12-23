@@ -83,7 +83,10 @@ async def change_dates(
     if changed:
         await db.execute(
             update(asset),
-            [{"id": photo.asset_id, "taken_at": photo.taken_at} for photo in changed],
+            [
+                {"id": photo.asset_id, "taken_at": photo.taken_at, "date_chosen": True}
+                for photo in changed
+            ],
         )
         await db.commit()
     return changed

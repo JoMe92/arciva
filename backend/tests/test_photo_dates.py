@@ -86,6 +86,24 @@ async def test_set_move_undo_and_return_to_the_file(
 
 
 @pytest.mark.asyncio
+async def test_restart_and_reprocessing_keep_the_chosen_date(
+    client, add_photo, change, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    from backend.worker import worker
+
+    photo = await add_photo(_jpeg(exif=_camera_exif()))
+    await change(photo, taken_at="1998-07-12T10:00:00")
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    # Processing the photo again reads the date in the file.
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    await worker.correct_capture_dates({})
+    assert await _date(client, photo) == "1998-07-12T10:00:00Z"
+    # Reading a file does not depend on the correction.
+    restored = await change(photo, from_file=True)
+    assert restored[str(photo.id)]["taken_at"] == "2024-05-01T10:20:30Z"
+
+
+@pytest.mark.asyncio
 async def test_pairs_and_other_accounts(
     client, add_photo, change, TestSessionLocal  # noqa: F811
 ):

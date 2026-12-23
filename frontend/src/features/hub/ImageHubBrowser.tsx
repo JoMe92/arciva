@@ -302,7 +302,8 @@ export default function ImageHubBrowser({
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|imagehub-|project-matches|projects$|trash$)/.test(String(queryKey[0])),
     })
   }
 

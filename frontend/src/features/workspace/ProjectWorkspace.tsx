@@ -8,6 +8,7 @@ import {
 import { TOKENS } from './utils'
 import {
   fetchPhotoOrder,
+  FIRST_PHOTOS,
   listProjectAssets,
   assetThumbUrl,
   assetPreviewUrl,
@@ -156,7 +157,6 @@ function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
   return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
 }
-const FIRST_PHOTOS = 200
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
@@ -810,12 +810,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
         // Pre-populate quick fix states from the list response to prevent flickering
         const nextQuickFixStates: Record<string, QuickFixState> = {}
+        // States are never changed in place, and most photos have none of their own.
+        const untouched = createDefaultQuickFixState()
         items.forEach(item => {
           // The answer may be older than the adjustments made here.
           if (quickFixUnsavedRef.current.has(item.id)) return
           if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
           const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
-          nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
+          nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
         })
 
         setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
@@ -823,7 +825,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       try {
         if (!prevPhotosRef.current.length) {
-          // A large project takes a moment, its first photos do not.
           const newest = await listProjectAssets(id, order, FIRST_PHOTOS)
           if (newest.length < FIRST_PHOTOS) {
             showAll(newest)

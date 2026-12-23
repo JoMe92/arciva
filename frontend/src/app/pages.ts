@@ -1,0 +1,34 @@
+import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
+import { requestEarly } from '../shared/api/early'
+import { storedPhotoOrder } from '../shared/photoOrder'
+
+/** The code of each page, loaded when it is needed. */
+export const pages = {
+  projects: () => import('../pages/ProjectIndex'),
+  workspace: () => import('../features/workspace'),
+  library: () => import('../pages/Library'),
+  share: () => import('../pages/Share'),
+  trash: () => import('../pages/Trash'),
+}
+
+/** Requests what the opened page needs at once, instead of one thing after the other. */
+export function startPage(pathname: string) {
+  requestEarly('/auth/me')
+  const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
+  let code = pages.projects
+  if (project) {
+    code = pages.workspace
+    requestEarly(`/v1/projects/${project}`)
+    requestEarly(projectAssetsPath(project, storedPhotoOrder(), FIRST_PHOTOS))
+  } else if (pathname === '/' || pathname === '/archive') {
+    requestEarly('/v1/projects')
+  } else if (pathname === '/library' || pathname === '/hub') {
+    code = pages.library
+  } else if (pathname === '/share') {
+    code = pages.share
+  } else if (pathname === '/trash') {
+    code = pages.trash
+  }
+  // The router shows the error when it needs the page.
+  code().catch(() => undefined)
+}

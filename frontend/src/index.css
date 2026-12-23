@@ -389,6 +389,17 @@ body:has(.nav-rail) #root .safe-x {
   display: none;
 }
 
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A start that takes less than this shows no loading screen at all. */
+.splash {
+  animation: appear 0.3s 0.3s backwards;
+}
+
 @keyframes sheet-in {
   from {
     transform: translateY(24px);

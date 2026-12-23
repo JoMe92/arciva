@@ -2,7 +2,6 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from uuid import UUID
@@ -23,7 +22,6 @@ from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
 logger = logging.getLogger("arciva.assets")
-_ASSET_LIST = TypeAdapter(list[schemas.AssetListItem])
 
 
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
@@ -43,13 +41,10 @@ async def list_assets(
     # The start of a large project has to be quick; the complete list follows.
     if limit is None or total <= limit:
         await sync_project_pairs(db, project_id)
-    items = await assets_service.load_asset_items(
+    photos = await assets_service.photo_list_json(
         db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
-    # Going through Python objects again would take longer than everything before.
-    return Response(
-        _ASSET_LIST.dump_json(items, exclude_none=True), media_type="application/json"
-    )
+    return Response(photos, media_type="application/json")
 
 
 @router.get("/projects/{project_id}/assets/order", response_model=list[UUID])

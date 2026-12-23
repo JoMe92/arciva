@@ -124,8 +124,12 @@ class PosixStorage:
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 
+    @property
+    def derivative_roots(self) -> list[Path]:
+        return [self.derivatives, *self._extra_derivative_roots]
+
     def find_derivative(self, sha256_hex: str, variant: str, fmt: str) -> Path | None:
-        for root in [self.derivatives, *self._extra_derivative_roots]:
+        for root in self.derivative_roots:
             candidate = root / sha256_hex / f"{variant}.{fmt}"
             if candidate.exists():
                 return candidate
@@ -134,7 +138,7 @@ class PosixStorage:
     def derivative_names(self, sha256_hex: str) -> set[str]:
         """File names of all derivatives, much faster than asking for each one."""
         names: set[str] = set()
-        for root in [self.derivatives, *self._extra_derivative_roots]:
+        for root in self.derivative_roots:
             try:
                 names.update(os.listdir(f"{root}/{sha256_hex}"))
             except OSError:
@@ -166,5 +170,5 @@ class PosixStorage:
     def remove_derivatives(self, sha256_hex: str | None) -> None:
         if not sha256_hex:
             return
-        for root in [self.derivatives, *self._extra_derivative_roots]:
+        for root in self.derivative_roots:
             shutil.rmtree(root / sha256_hex, ignore_errors=True)

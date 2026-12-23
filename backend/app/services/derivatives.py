@@ -81,6 +81,21 @@ def derivative_urls(asset: models.Asset, storage: PosixStorage) -> DerivativeUrl
     )
 
 
+class ListedImages(NamedTuple):
+    """What `Images` in native/src/list.rs needs for the URLs of `derivative_urls`."""
+
+    roots: list[Path]
+    thumb: str = THUMB_VARIANT
+    medium: str = MEDIUM_VARIANT
+    grid: str = GRID_VARIANT
+    previews: tuple[str, ...] = PREVIEW_VARIANTS
+    raw_preview: str = RAW_PREVIEW_VARIANT
+
+
+def listed_images(storage: PosixStorage) -> ListedImages:
+    return ListedImages(storage.derivative_roots)
+
+
 def find_file(
     asset: models.Asset, variant: str, storage: PosixStorage
 ) -> tuple[str, Path] | None:

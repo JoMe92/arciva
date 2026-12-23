@@ -90,6 +90,11 @@ describe('TopBar layout', () => {
           onQuickFix={vi.fn()}
           onOpenSocialExport={onOpenSocialExport}
           onLogout={vi.fn()}
+          onCopyEdits={vi.fn()}
+          onPasteEdits={vi.fn()}
+          onTurn={vi.fn()}
+          onChangeDate={vi.fn()}
+          onRemove={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -101,13 +106,13 @@ describe('TopBar layout', () => {
       'Auto enhance',
       'Social media image',
       'Copy edits',
-      'Paste edits',
-      'Turn right',
+      'Paste edits to 3 photos',
       'Turn left',
+      'Turn right',
       'Change capture date',
       'Remove from project',
       'Move to trash',
-      'Stack JPEG + RAW',
+      'Stack RAW pairs',
       'Dark theme',
       'Settings',
       'Log out',
@@ -115,6 +120,38 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('leaves out what needs a photo while none is selected', () => {
+    render(
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          selectedCount={0}
+          view="grid"
+          layout="mobile"
+          onQuickFix={vi.fn()}
+          onOpenSocialExport={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
+      (item) => item.textContent
+    )
+    expect(names).toEqual(['Stack RAW pairs', 'Dark theme', 'Settings'])
+  })
+
+  it('starts one automatic correction', () => {
+    const onQuickFix = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="detail" onQuickFix={onQuickFix} />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'White balance' }))
+    expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
   })
 
   it('offers undo in the mobile menu once there is something to undo', () => {

@@ -83,7 +83,7 @@ export function QuickFixCurves({ state, onChange, disabled, onReset, sliderEvent
                     value={state.intensity}
                     min={0}
                     max={1}
-                    step={0.05}
+                    initial={1}
                     disabled={disabled}
                     onChange={(value) =>
                         onChange((prev) => ({ ...prev, intensity: value }))

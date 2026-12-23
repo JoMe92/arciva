@@ -1,9 +1,11 @@
 //! Native image pipeline for Arciva.
 //!
-//! Decoding, resizing and edits run here without holding the Python GIL.
+//! Decoding, resizing and edits run here without holding the Python GIL, and so does
+//! the list of all photos of a project.
 
 mod export;
 mod jpeg;
+mod list;
 mod photo;
 
 use pyo3::exceptions::PyValueError;
@@ -95,8 +97,18 @@ fn export_photo(
     .map_err(|e: String| PyValueError::new_err(e))
 }
 
+/// The JSON of the photos in `rows`, with the URLs of the images that exist.
+#[pyfunction]
+fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyResult<Py<PyBytes>> {
+    let json = py
+        .detach(|| list::to_json(&rows, &images))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &json).unbind())
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
-    module.add_function(wrap_pyfunction!(export_photo, module)?)
+    module.add_function(wrap_pyfunction!(export_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

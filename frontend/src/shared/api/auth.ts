@@ -1,4 +1,5 @@
 import { requireBase } from './base'
+import { read } from './early'
 
 export type AuthUser = {
   id: string
@@ -45,9 +46,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function me(): Promise<AuthUser> {
-  const res = await fetch(requireBase('/auth/me'), {
-    credentials: 'include',
-  })
+  const res = await read('/auth/me')
   if (!res.ok) {
     const message = (await res.text().catch(() => '')) || 'Not authenticated'
     throw new Error(message)

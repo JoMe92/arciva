@@ -1,0 +1,34 @@
+// The pages of the website, in the order of the menu. The texts are the Markdown files in docs/.
+export const SECTIONS = [
+  {
+    title: 'Start here',
+    pages: [
+      { source: 'user-guide/README.md', path: 'guide/', nav: 'First steps' },
+      { source: 'installation.md', path: 'installation/', nav: 'Installation' },
+      { source: 'configuration.md', path: 'configuration/', nav: 'Configuration' },
+    ],
+  },
+  {
+    title: 'Using Arciva',
+    pages: [
+      { source: 'user-guide/projects.md', path: 'guide/projects/', nav: 'Projects' },
+      { source: 'user-guide/importing.md', path: 'guide/importing/', nav: 'Importing photos' },
+      { source: 'user-guide/library.md', path: 'guide/library/', nav: 'Library and trash' },
+      { source: 'user-guide/choosing.md', path: 'guide/choosing/', nav: 'Viewing and choosing' },
+      { source: 'user-guide/editing.md', path: 'guide/editing/', nav: 'Editing' },
+      { source: 'user-guide/suggestions.md', path: 'guide/suggestions/', nav: 'Suggestions and AI' },
+      { source: 'user-guide/exporting.md', path: 'guide/exporting/', nav: 'Exporting' },
+      { source: 'user-guide/phone.md', path: 'guide/phone/', nav: 'On the phone' },
+    ],
+  },
+  {
+    title: 'Help',
+    pages: [
+      { source: 'user-guide/shortcuts.md', path: 'guide/shortcuts/', nav: 'Keyboard shortcuts' },
+      { source: 'user-guide/faq.md', path: 'guide/faq/', nav: 'Questions and problems' },
+      { source: 'self-hosting.md', path: 'operations/', nav: 'Running a server' },
+    ],
+  },
+]
+
+export const PAGES = SECTIONS.flatMap((section) => section.pages)

@@ -14,6 +14,8 @@ export type CameraProfile = {
 export type PhotoProfiles = {
   /** RAW files whose compression cannot be read only have the picture of the camera. */
   available: boolean
+  /** Not for new cameras, which borrow the colors of a similar one. */
+  colors_known: boolean
   camera: string | null
   /** The look the camera was set to. */
   used: string | null

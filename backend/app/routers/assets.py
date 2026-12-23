@@ -312,8 +312,10 @@ async def list_profiles(
     source = _raw_file(asset, PosixStorage.from_env())
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
+    photo = await developer.read(source)
     return schemas.PhotoProfilesOut(
-        available=await developer.can_develop(source),
+        available=photo is not None,
+        colors_known=photo is None or photo.colors_known,
         camera=asset.camera,
         used=camera_profiles.used_look(asset.metadata_json),
         profiles=[

@@ -26,7 +26,7 @@ SIZES = {
 MAX_PHOTOS = 4
 KEEP_SECONDS = 300
 #: Part of the file names. Change it when profiles look different than before.
-REVISION = 1
+REVISION = 2
 
 
 class SmallPhoto(NamedTuple):
@@ -36,6 +36,8 @@ class SmallPhoto(NamedTuple):
     #: Smaller still, as the thumbnails of all profiles are shown at once.
     tiny: arciva_imaging.LinearPhoto
     reference: bytes | None
+    #: False if the camera is so new that a similar one has to stand in.
+    colors_known: bool
 
 
 class Developer:
@@ -63,13 +65,12 @@ class Developer:
             await asyncio.to_thread(derivatives.replace_file, path, jpeg)
         return name, path
 
-    async def can_develop(self, source: Path) -> bool:
-        """Also starts to read the photo, as its images are asked for next."""
+    async def read(self, source: Path) -> SmallPhoto | None:
+        """None if it cannot be developed. The images of the photo are asked for next."""
         try:
-            await self._photo(source)
+            return await self._photo(source)
         except (RawPyAdapterError, OSError):
-            return False
-        return True
+            return None
 
     @staticmethod
     def _render(photo: SmallPhoto, profile: str, long_edge: int, turn: int) -> bytes:
@@ -80,8 +81,8 @@ class Developer:
 
     @staticmethod
     def _read(source: Path) -> SmallPhoto:
-        linear, reference = RawPyAdapter().small(source, SIZES["preview"])
-        return SmallPhoto(linear, linear.small(SIZES["thumb"]), reference)
+        linear, *rest = RawPyAdapter().small(source, SIZES["preview"])
+        return SmallPhoto(linear, linear.small(SIZES["thumb"]), *rest)
 
     async def _photo(self, source: Path) -> SmallPhoto:
         task = self._photos.get(source)

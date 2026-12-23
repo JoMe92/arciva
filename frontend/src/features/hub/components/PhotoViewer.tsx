@@ -14,6 +14,13 @@ import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 
+const neighbour = (tile: HubTile | undefined) => {
+  if (!tile) return null
+  const { asset_id: id, preview_url, grid_url, thumb_url } = tile.primary
+  const placeholder = withBase(grid_url ?? thumb_url)
+  return { id, src: withBase(preview_url) ?? placeholder, placeholder }
+}
+
 type PhotoViewerProps = {
   tiles: HubTile[]
   index: number
@@ -159,7 +166,6 @@ export default function PhotoViewer({
 
       <div className="relative min-h-0 flex-1">
         <ZoomablePhoto
-          key={photo.asset_id}
           ref={zoomRef}
           assetId={photo.asset_id}
           name={photo.original_filename}
@@ -167,6 +173,8 @@ export default function PhotoViewer({
           preview={preview}
           width={photo.width}
           height={photo.height}
+          previous={neighbour(tiles[index - 1])}
+          next={neighbour(tiles[index + 1])}
           onSwipe={step}
         />
         <button

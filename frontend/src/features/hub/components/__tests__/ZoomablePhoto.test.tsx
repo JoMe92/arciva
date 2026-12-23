@@ -22,6 +22,7 @@ const tap = (x: number) => {
   pointer('pointerDown', 1, x)
   pointer('pointerUp', 1, x)
 }
+const track = () => (screen.getByTestId('photo-area').firstElementChild as HTMLElement).style
 const transform = () => screen.getByAltText('a.jpg').parentElement!.style.transform
 
 describe('ZoomablePhoto', () => {
@@ -40,6 +41,7 @@ describe('ZoomablePhoto', () => {
         preview="/a.jpg"
         width={2000}
         height={2000}
+        next={{ id: 'b', src: '/b.jpg' }}
         onSwipe={onSwipe}
       />
     )
@@ -56,10 +58,20 @@ describe('ZoomablePhoto', () => {
   })
 
   it('swipes to another photo only while the whole photo is shown', () => {
+    vi.useFakeTimers()
     pointer('pointerDown', 1, 300)
-    pointer('pointerMove', 1, 200)
-    pointer('pointerUp', 1, 200)
+    pointer('pointerMove', 1, 100)
+    expect(screen.getByTestId('swipe-next')).toBeInTheDocument()
+    expect(track().transform).toBe('translate3d(-200px, 0, 0)')
+    pointer('pointerUp', 1, 100)
+    expect(onSwipe).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(200))
     expect(onSwipe).toHaveBeenCalledExactlyOnceWith(1)
+    // The other photo does not come.
+    act(() => vi.advanceTimersByTime(1000))
+    expect(track().transform).toBe('')
+    expect(screen.queryByTestId('swipe-next')).toBeNull()
+    vi.useRealTimers()
 
     act(() => ref.current?.zoomBy(2))
     pointer('pointerDown', 1, 100)
@@ -68,6 +80,26 @@ describe('ZoomablePhoto', () => {
     expect(onSwipe).toHaveBeenCalledOnce()
     // Up to the edge.
     expect(transform()).toContain('translate3d(200px, 0px, 0) scale(2)')
+  })
+
+  it('gives way where there is no other photo', () => {
+    vi.useFakeTimers()
+    pointer('pointerDown', 1, 100)
+    pointer('pointerMove', 1, 300)
+    expect(track().transform).toBe('translate3d(50px, 0, 0)')
+    pointer('pointerUp', 1, 300)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(track().transform).toBe('')
+    expect(onSwipe).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it('goes on with a second swipe at once', () => {
+    pointer('pointerDown', 1, 300)
+    pointer('pointerMove', 1, 100)
+    pointer('pointerUp', 1, 100)
+    pointer('pointerDown', 1, 300)
+    expect(onSwipe).toHaveBeenCalledExactlyOnceWith(1)
   })
 
   it('follows two fingers, which are no swipe', () => {

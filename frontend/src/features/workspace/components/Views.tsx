@@ -20,6 +20,8 @@ import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
+import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
 export function GridView({
@@ -165,6 +167,17 @@ export function GridView({
 /** What the grid has loaded per photo. Other views show it without a request. */
 const loadedGridImages = new Map<string, string>()
 const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
+
+/** Only the small picture shows the adjustments of a photo without rendering them. */
+const swipeNeighbour = (photo: Photo | undefined) => {
+  if (!photo) return null
+  const placeholder = cachedThumb(photo)
+  return {
+    id: photo.id,
+    src: (photo.hasEdits ? placeholder : photo.previewSrc) ?? placeholder,
+    placeholder,
+  }
+}
 
 /** Lets the browser choose the sharper file only where the tile needs it. */
 function gridImage(photo: Photo, sizes: string) {
@@ -322,9 +335,6 @@ export function DetailView({
   const dragStateRef = useRef<{ pointerId: number | null; lastX: number; lastY: number } | null>(
     null
   )
-  const swipeStateRef = useRef<{ pointerId: number; startX: number; startTime: number } | null>(
-    null
-  )
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
@@ -348,64 +358,16 @@ export function DetailView({
   const zoomValue = useMemo(() => {
     return cropModeActive ? 1 : clampZoomValue(zoom)
   }, [zoom, clampZoomValue, cropModeActive])
-  const SWIPE_DISTANCE = 40
-  const SWIPE_MAX_DURATION = 800
-
-  const handleSwipePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!enableSwipeNavigation || zoomValue > 1 || cropModeActive) return
-      swipeStateRef.current = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startTime: event.timeStamp,
-      }
-    },
-    [cropModeActive, enableSwipeNavigation, zoomValue]
-  )
-
-  const cancelSwipeTracking = useCallback((pointerId?: number) => {
-    if (pointerId === undefined) {
-      swipeStateRef.current = null
-      return
-    }
-    if (swipeStateRef.current && swipeStateRef.current.pointerId === pointerId) {
-      swipeStateRef.current = null
-    }
-  }, [])
-
-  const triggerSwipeNavigation = useCallback(
-    (direction: 'prev' | 'next') => {
-      const currentIndex = indexRef.current
-      if (direction === 'prev' && currentIndex > 0) {
-        setIndex(Math.max(0, currentIndex - 1))
-      } else if (direction === 'next' && currentIndex < itemsLengthRef.current - 1) {
-        setIndex(Math.min(itemsLengthRef.current - 1, currentIndex + 1))
-      }
-    },
-    [setIndex]
-  )
-
-  const handleSwipePointerUp = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!enableSwipeNavigation || zoomValue > 1 || cropModeActive) return
-      const state = swipeStateRef.current
-      if (!state || state.pointerId !== event.pointerId) return
-      const deltaX = event.clientX - state.startX
-      const deltaTime = event.timeStamp - state.startTime
-      if (Math.abs(deltaX) >= SWIPE_DISTANCE && deltaTime <= SWIPE_MAX_DURATION) {
-        if (deltaX < 0) triggerSwipeNavigation('next')
-        else triggerSwipeNavigation('prev')
-      }
-      swipeStateRef.current = null
-    },
-    [cropModeActive, enableSwipeNavigation, triggerSwipeNavigation, zoomValue]
-  )
-  const handleSwipePointerCancel = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      cancelSwipeTracking(event.pointerId)
-    },
-    [cancelSwipeTracking]
-  )
+  const trackRef = useRef<HTMLDivElement>(null)
+  const { swiping, ...swipe } = useSwipeTrack({
+    trackRef,
+    photoId: cur?.id,
+    hasPrevious: canPrev,
+    hasNext: canNext,
+    onStep: (delta) =>
+      setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
+  })
+  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive
 
   useEffect(() => {
     const node = viewerRef.current
@@ -589,6 +551,7 @@ export function DetailView({
   const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
   const [pinching, setPinching] = useState(false)
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
+  const touchStartRef = useRef<Point>({ x: 0, y: 0 })
   const fingers = () => {
     const [a, b] = Array.from(pinchPointersRef.current.values())
     return {
@@ -598,11 +561,12 @@ export function DetailView({
   }
   const handleTouchDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch' || !onZoomChange || cropModeActive) return
-    pinchPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    touchStartRef.current = { x: event.clientX, y: event.clientY }
+    pinchPointersRef.current.set(event.pointerId, touchStartRef.current)
     if (pinchPointersRef.current.size === 2) {
       pinchRef.current = { ...fingers(), zoom: zoomValue }
       setPinching(true)
-      cancelSwipeTracking()
+      swipe.cancel()
       dragStateRef.current = null
     }
   }
@@ -616,9 +580,7 @@ export function DetailView({
     pinch.middle = middle
   }
   const handleTouchEnd = (event: React.PointerEvent<HTMLDivElement>, released: boolean) => {
-    const start = pinchPointersRef.current.get(event.pointerId)
-    if (!start) return
-    pinchPointersRef.current.delete(event.pointerId)
+    if (!pinchPointersRef.current.delete(event.pointerId)) return
     if (pinchRef.current) {
       if (!pinchPointersRef.current.size) {
         pinchRef.current = null
@@ -626,11 +588,12 @@ export function DetailView({
       }
       return
     }
-    const swipe = swipeStateRef.current
-    const moved = swipe ? Math.abs(event.clientX - swipe.startX) > 10 : isDragging && zoomValue <= 1
-    if (!released || moved || !onZoomChange) return
     const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
-    if (tap.time - lastTapRef.current.time < 300) {
+    const distance = (from: Point) => Math.hypot(tap.x - from.x, tap.y - from.y)
+    // Moving the photo is no tap.
+    if (!released || !onZoomChange || distance(touchStartRef.current) > 10) return
+    const last = lastTapRef.current
+    if (tap.time - last.time < 300 && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
       zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
     } else {
@@ -825,80 +788,93 @@ export function DetailView({
                     handleTouchDown(event)
                     if (pinchRef.current) return
                     handlePointerDown(event)
-                    handleSwipePointerDown(event)
+                    if (swipeable)
+                      swipe.start({ x: event.clientX, y: event.clientY }, event.timeStamp)
                   }}
                   onPointerMove={(event) => {
                     handleTouchMove(event)
-                    if (!pinchRef.current) handlePointerMove(event)
+                    if (pinchRef.current) return
+                    handlePointerMove(event)
+                    if (swipeable)
+                      swipe.move({ x: event.clientX, y: event.clientY }, event.timeStamp)
                   }}
                   onPointerUp={(event) => {
                     handleTouchEnd(event, true)
+                    swipe.end({ x: event.clientX, y: event.clientY }, event.timeStamp)
                     endPointerInteraction(event)
-                    handleSwipePointerUp(event)
                   }}
                   onPointerLeave={(event) => {
                     handleTouchEnd(event, false)
                     endPointerInteraction(event)
-                    handleSwipePointerCancel(event)
+                    swipe.cancel()
                   }}
                   onPointerCancel={(event) => {
                     handleTouchEnd(event, false)
                     endPointerInteraction(event)
-                    handleSwipePointerCancel(event)
+                    swipe.cancel()
                   }}
                 >
-                  <div
-                    className="absolute left-1/2 top-1/2"
-                    style={{
-                      width: baseSize.width || undefined,
-                      height: baseSize.height || undefined,
-                      transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
-                      transition: isDragging || pinching ? 'none' : 'transform 120ms ease-out',
-                    }}
-                  >
-                    <div className="relative h-full w-full">
-                      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                        <div
-                          className="h-full w-full"
-                          style={
-                            cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
-                          }
-                        >
-                          {detailImage}
-                        </div>
-                      </div>
-                      {cropDraft && onCropDraftChange && baseSize.width && baseSize.height ? (
-                        <CropFrame
-                          width={baseSize.width}
-                          height={baseSize.height}
-                          draft={cropDraft}
-                          onChange={(frame) => onCropDraftChange({ ...cropDraft, frame })}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                  {sharp ? (
-                    // Not inside of the scaled element, where some browsers blur it.
-                    <img
-                      src={sharp.url}
-                      alt=""
-                      draggable={false}
-                      data-testid="sharp-part"
-                      className="pointer-events-none absolute max-w-none select-none"
+                  <div ref={trackRef} className="absolute inset-0">
+                    <div
+                      key={cur.id}
+                      className="absolute left-1/2 top-1/2"
                       style={{
-                        left: containerSize.width / 2 + pan.x + (sharp.x - 0.5) * scaledWidth,
-                        top: containerSize.height / 2 + pan.y + (sharp.y - 0.5) * scaledHeight,
-                        width: sharp.width * scaledWidth,
-                        height: sharp.height * scaledHeight,
-                        transition:
-                          isDragging || pinching
-                            ? 'none'
-                            : ['left', 'top', 'width', 'height']
-                                .map((name) => `${name} 120ms ease-out`)
-                                .join(', '),
+                        width: baseSize.width || undefined,
+                        height: baseSize.height || undefined,
+                        transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
+                        transition: isDragging || pinching ? 'none' : 'transform 120ms ease-out',
                       }}
-                    />
-                  ) : null}
+                    >
+                      <div className="relative h-full w-full">
+                        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                          <div
+                            className="h-full w-full"
+                            style={
+                              cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
+                            }
+                          >
+                            {detailImage}
+                          </div>
+                        </div>
+                        {cropDraft && onCropDraftChange && baseSize.width && baseSize.height ? (
+                          <CropFrame
+                            width={baseSize.width}
+                            height={baseSize.height}
+                            draft={cropDraft}
+                            onChange={(frame) => onCropDraftChange({ ...cropDraft, frame })}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                    {sharp ? (
+                      // Not inside of the scaled element, where some browsers blur it.
+                      <img
+                        src={sharp.url}
+                        alt=""
+                        draggable={false}
+                        data-testid="sharp-part"
+                        className="pointer-events-none absolute max-w-none select-none"
+                        style={{
+                          left: containerSize.width / 2 + pan.x + (sharp.x - 0.5) * scaledWidth,
+                          top: containerSize.height / 2 + pan.y + (sharp.y - 0.5) * scaledHeight,
+                          width: sharp.width * scaledWidth,
+                          height: sharp.height * scaledHeight,
+                          transition:
+                            isDragging || pinching
+                              ? 'none'
+                              : ['left', 'top', 'width', 'height']
+                                  .map((name) => `${name} 120ms ease-out`)
+                                  .join(', '),
+                        }}
+                      />
+                    ) : null}
+                    {swiping ? (
+                      <SwipeNeighbours
+                        previous={swipeNeighbour(items[index - 1])}
+                        next={swipeNeighbour(items[index + 1])}
+                      />
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </div>

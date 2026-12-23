@@ -145,12 +145,21 @@ export function InspectorPanel({
             }
           : fact
       ),
-      { label: 'Rating', value: formatRatingValue(metadataSummary?.rating) },
-      {
-        label: 'Color Label',
-        value: <ColorLabelValue value={(metadataSummary?.colorLabel ?? 'None') as ColorTag} />,
-      },
-      { label: 'Pick/Reject', value: metadataSummary?.pickRejectLabel ?? '—' },
+      // Only what somebody decided. The controls are below the photo.
+      ...(metadataSummary?.rating
+        ? [{ label: 'Rating', value: `${metadataSummary.rating} / 5` }]
+        : []),
+      ...(metadataSummary && metadataSummary.colorLabel !== 'None'
+        ? [
+            {
+              label: 'Color Label',
+              value: <ColorLabelValue value={metadataSummary.colorLabel} />,
+            },
+          ]
+        : []),
+      ...(metadataSummary?.pickRejectLabel
+        ? [{ label: 'Choice', value: metadataSummary.pickRejectLabel }]
+        : []),
     ],
     [facts, metadataSummary, onChangeDate]
   )
@@ -433,11 +442,6 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
       {value}
     </span>
   )
-}
-
-function formatRatingValue(value?: number | null): string {
-  if (typeof value !== 'number' || Number.isNaN(value) || value <= 0) return 'Unrated'
-  return `${value} / 5`
 }
 
 function InspectorRail({

@@ -8,6 +8,7 @@ mod export;
 mod jpeg;
 mod list;
 mod photo;
+mod similar;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -156,11 +157,33 @@ fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyR
     Ok(PyBytes::new(py, &json).unbind())
 }
 
+/// Short descriptions of what image files show, for `similar_photos`. Files that cannot
+/// be read have none.
+#[pyfunction]
+fn describe_photos(py: Python<'_>, paths: Vec<PathBuf>) -> Vec<Option<Py<PyBytes>>> {
+    let looks = py.detach(|| similar::describe_files(&paths));
+    let bytes = |look: Vec<u8>| PyBytes::new(py, &look).unbind();
+    looks.into_iter().map(|look| look.map(bytes)).collect()
+}
+
+/// Groups of photos that show nearly the same, as positions in `photos`. A photo is its
+/// description and the time it was taken in seconds, if known.
+#[pyfunction]
+fn similar_photos(
+    py: Python<'_>,
+    photos: Vec<(Vec<u8>, Option<f64>)>,
+) -> PyResult<Vec<Vec<usize>>> {
+    py.detach(|| similar::groups(&photos))
+        .map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<FinishedPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
+    module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
+    module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

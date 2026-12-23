@@ -1809,7 +1809,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return {
       rating: currentPhoto.rating,
       colorLabel: currentPhoto.tag,
-      pickRejectLabel: currentPhoto.picked ? 'Picked' : currentPhoto.rejected ? 'Rejected' : '—',
+      pickRejectLabel: currentPhoto.picked ? 'Picked' : currentPhoto.rejected ? 'Rejected' : null,
       picked: currentPhoto.picked,
       rejected: currentPhoto.rejected,
       hasEdits,

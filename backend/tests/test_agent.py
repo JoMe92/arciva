@@ -173,7 +173,9 @@ async def test_the_program_has_only_the_tools(client, program, monkeypatch):
     assert argv[argv.index("--tools") + 1] == ""
     assert argv[argv.index("--allowedTools") + 1] == "mcp__arciva__*"
     assert "--strict-mcp-config" in argv and "Hello" not in " ".join(argv)
-    ours = {name for name in call["env"] if name not in ("LC_CTYPE", "PWD")}
+    # The system adds these to every program, the last one on macOS.
+    added = ("LC_CTYPE", "PWD", "__CF_USER_TEXT_ENCODING")
+    ours = {name for name in call["env"] if name not in added}
     assert ours <= {
         "PATH",
         "HOME",

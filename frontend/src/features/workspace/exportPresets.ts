@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import type {
   ContactSheetFormat,
   ExportFileFormat,
+  ExportFinish,
   RawHandlingStrategy,
   ExportSizeMode,
 } from '../../shared/api/exports'
@@ -9,7 +10,7 @@ import type {
 const STORAGE_KEY = 'workspace-export-presets'
 const LAST_KEY = 'workspace-export-last'
 
-export type ExportSettingsSnapshot = {
+export type ExportSettingsSnapshot = ExportFinish & {
   outputFormat: ExportFileFormat
   rawHandling: RawHandlingStrategy
   sizeMode: ExportSizeMode
@@ -35,6 +36,10 @@ const FULL_SIZE: ExportSettingsSnapshot = {
   contactSheetEnabled: false,
   contactSheetFormat: 'PDF',
   includeLocation: false,
+  namePattern: '',
+  sharpening: 'none',
+  watermark: { text: '', place: 'bottom-right', size: 0.25, opacity: 0.6, tone: 'light' },
+  maxFileKb: null,
 }
 
 export const EXPORT_PURPOSES: (ExportPreset & { hint: string })[] = [
@@ -67,6 +72,10 @@ const effective = (settings: ExportSettingsSnapshot) => {
     settings.sizeMode === 'resize' ? settings.longEdge : null,
     settings.outputFormat === 'JPEG' || sheet === 'JPEG' ? settings.jpegQuality : null,
     sheet,
+    settings.namePattern.trim(),
+    settings.sharpening,
+    settings.watermark.text.trim() ? settings.watermark : null,
+    settings.outputFormat === 'JPEG' ? settings.maxFileKb : null,
   ])
 }
 
@@ -103,13 +112,16 @@ function readPresetsFromStorage(): ExportPreset[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is ExportPreset => {
-      return (
-        typeof item?.id === 'string' &&
-        typeof item?.name === 'string' &&
-        typeof item?.settings === 'object'
-      )
-    })
+    return parsed
+      .filter((item): item is ExportPreset => {
+        return (
+          typeof item?.id === 'string' &&
+          typeof item?.name === 'string' &&
+          typeof item?.settings === 'object'
+        )
+      })
+      // Those of earlier versions have fewer settings.
+      .map((item) => ({ ...item, settings: { ...FULL_SIZE, ...item.settings } }))
   } catch {
     return []
   }

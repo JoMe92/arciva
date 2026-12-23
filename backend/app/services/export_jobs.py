@@ -24,7 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos
+from . import camera_profiles, modern_photos, watermark
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -33,6 +33,15 @@ logger = logging.getLogger("arciva.exports")
 # Decoding uses one core, everything after it all cores. More than two photos at once
 # are no faster and take 250 MB each.
 PARALLEL_PHOTOS = 2
+
+SHARPENING = {
+    schemas.ExportSharpening.NONE: 0.0,
+    schemas.ExportSharpening.LOW: 0.35,
+    schemas.ExportSharpening.STANDARD: 0.7,
+    schemas.ExportSharpening.HIGH: 1.1,
+}
+# Kept free in files of a limited size, because metadata is added after the encoding.
+METADATA_BYTES = 16 * 1024
 
 
 class ExportCancelled(Exception):
@@ -50,6 +59,27 @@ def _file_stem(name: str) -> str:
     # File systems allow 255 bytes, including ending and number.
     stem = stem.encode()[:200].decode(errors="ignore")
     return stem.strip(" .") or "photo"
+
+
+def _file_name(
+    pattern: str | None, asset: models.Asset, number: int, project: str
+) -> str:
+    """The name of an exported file without its ending."""
+    name = _file_stem(asset.original_filename or asset.id.hex)
+    if not pattern:
+        return name
+    parts = {
+        "name": name,
+        "number": f"{number:03}",
+        "date": f"{asset.taken_at:%Y-%m-%d}" if asset.taken_at else "undated",
+        "time": f"{asset.taken_at:%H%M%S}" if asset.taken_at else "",
+        "project": project,
+        "camera": asset.camera or "",
+    }
+    # In one step, so that braces in a title or a name are not taken for parts.
+    filled = re.sub(r"\{(\w+)\}", lambda found: parts[found[1]], pattern)
+    # A point in the pattern is no ending.
+    return _file_stem(f"{filled}.x") if filled.strip(" .") else name
 
 
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
@@ -111,23 +141,26 @@ def _render_image(
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     adjustments = _adjustments_json(edits)
+    sharpen = SHARPENING[settings.sharpening]
+    # Nothing is done to the pixels after the development.
+    untouched = (
+        adjustments is None
+        and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        and not sharpen
+        and not settings.watermark
+    )
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = (
-            adjustments is None
-            and settings.output_format != schemas.ExportOutputFormat.JPEG
-            and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
-        )
+        deep = untouched and settings.output_format != schemas.ExportOutputFormat.JPEG
         source = RawPyAdapter().develop(
             source_path, deep, camera_profiles.chosen(edits)
         )
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (
-        adjustments is None
+        untouched
         and not turn
-        and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
         and _is_lossless_format(source_path, settings.output_format)
     ):
         # Nothing to change: a copy keeps the full bit depth.
@@ -146,6 +179,13 @@ def _render_image(
         ),
         turn,
         images,
+        sharpen,
+        watermark.draw(settings.watermark) if settings.watermark else None,
+        (
+            settings.max_file_kb * 1024 - METADATA_BYTES
+            if settings.max_file_kb
+            else None
+        ),
     )
     return False
 
@@ -323,7 +363,9 @@ async def process_export_job(job_id: UUID) -> None:
 
         try:
             renderings = []
-            for photo_id, asset_id in zip(photo_ids, resolved_ids):
+            for number, (photo_id, asset_id) in enumerate(
+                zip(photo_ids, resolved_ids), start=settings.first_number
+            ):
                 asset = asset_map.get(asset_id)
                 if not asset or not asset.storage_uri:
                     raise RuntimeError(f"Asset {asset_id} missing storage path")
@@ -337,7 +379,7 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError(f"Asset source missing on disk: {source_path}")
 
                 dest_path = files_dir / _generate_file_name(
-                    _file_stem(asset.original_filename or asset.id.hex),
+                    _file_name(settings.name_pattern, asset, number, title),
                     _output_extension(settings.output_format),
                     used_names,
                 )

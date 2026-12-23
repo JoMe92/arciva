@@ -515,16 +515,18 @@ export default function ImageHubBrowser({
     />
   )
 
-  // Low screens have no height to spare for a second row.
-  const oneRow = short && tab === 'all'
+  // Small screens have no height to spare for a row that says "All photos".
+  const summaryOnTop = compact && mode === 'page'
+  const titleRow = !summaryOnTop || tab !== 'all' || !!filtersPayload
   const pickedLabel =
     compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
-  // Phones have no room for both.
-  const countInTitle = picking && compact && tab === 'all' && !oneRow
   const summary = (
     <div className="flex flex-shrink-0 items-center gap-1">
-      <span className="text-xs text-[var(--text-muted,#6B645B)]" aria-live="polite">
-        {picked && !countInTitle ? pickedLabel : null}
+      <span
+        className={`text-xs text-[var(--text-muted,#6B645B)] ${summaryOnTop ? 'max-sm:sr-only' : ''}`}
+        aria-live="polite"
+      >
+        {picked ? pickedLabel : null}
         {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
         {picked ? null : countLabel(total)}
       </span>
@@ -591,21 +593,45 @@ export default function ImageHubBrowser({
               Back
             </button>
           ) : null}
-          <Segmented
-            label="Source"
-            options={SOURCES}
-            value={tab}
-            onChange={(next) => {
-              setTab(next)
-              setSourceOpen(next !== 'all')
-            }}
+          {summaryOnTop && picking ? (
+            // Narrow screens have no room for the source as well, which then stays as it is.
+            <p
+              className="flex h-[46px] items-center text-sm font-semibold sm:hidden"
+              aria-hidden="true"
+            >
+              {pickedLabel}
+            </p>
+          ) : null}
+          <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
+            <Segmented
+              label="Source"
+              options={SOURCES}
+              value={tab}
+              onChange={(next) => {
+                setTab(next)
+                setSourceOpen(next !== 'all')
+              }}
+            />
+          </div>
+          {summaryOnTop && !(short && filtersOpen) ? (
+            <div className="ml-auto sm:order-last sm:ml-0">{summary}</div>
+          ) : null}
+          <input
+            type="search"
+            aria-label="Search photos"
+            // Too wide for the first row of a phone.
+            className="h-11 min-w-[120px] flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm max-sm:basis-3/5 lg:h-10"
+            placeholder="Search name, camera, May 2024…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
           />
+          {compact ? null : viewSwitch}
           <button
             type="button"
             aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
-            className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold sm:order-last sm:ml-0 lg:h-10 ${
+            className={`inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold lg:h-10 ${
               filtersOpen || filterCount
                 ? 'border-[var(--text,#1F1E1B)]'
                 : 'border-[var(--border,#E1D3B9)]'
@@ -618,16 +644,6 @@ export default function ImageHubBrowser({
               <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
             )}
           </button>
-          <input
-            type="search"
-            aria-label="Search photos"
-            className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[120px] sm:flex-1 lg:h-10"
-            placeholder="Search name, camera, May 2024…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {compact ? null : viewSwitch}
-          {oneRow && !filtersOpen ? <div className="order-last ml-auto">{summary}</div> : null}
         </div>
 
         {filtersOpen ? (
@@ -798,8 +814,11 @@ export default function ImageHubBrowser({
             aria-label="Photos"
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           >
-            {oneRow ? null : (
-              <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
+            {titleRow ? (
+              <div
+                // Wider screens show the number of photos next to the search.
+                className={`flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9 ${summaryOnTop && tab === 'all' ? 'sm:hidden' : ''}`}
+              >
                 {compact && tab !== 'all' ? (
                   <button
                     type="button"
@@ -818,12 +837,18 @@ export default function ImageHubBrowser({
                   </button>
                 ) : (
                   <h2 className="truncate font-semibold" aria-live="polite">
-                    {countInTitle ? pickedLabel : sourceLabel}
+                    {sourceLabel}
                   </h2>
                 )}
-                {summary}
+                {summaryOnTop ? (
+                  <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)] sm:hidden">
+                    {countLabel(total)}
+                  </span>
+                ) : (
+                  summary
+                )}
               </div>
-            )}
+            ) : null}
 
             <div className="min-h-0 flex-1">
               {assetQuery.error && !tiles.length ? (

@@ -1,5 +1,7 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { SwipeNeighbours, type SwipeNeighbour } from '../../../shared/components/SwipeNeighbours'
+import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 
@@ -13,7 +15,6 @@ export type ZoomHandle = {
 }
 
 const WHOLE: View = { zoom: 1, x: 0, y: 0 }
-const SWIPE_DISTANCE = 48
 const TAP_DISTANCE = 10
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 40
@@ -28,6 +29,8 @@ export default function ZoomablePhoto({
   preview,
   width,
   height,
+  previous,
+  next,
   onSwipe,
   ref,
 }: {
@@ -38,6 +41,9 @@ export default function ZoomablePhoto({
   /** Pixels of the original. */
   width?: number | null
   height?: number | null
+  /** The photos beside this one. */
+  previous?: SwipeNeighbour | null
+  next?: SwipeNeighbour | null
   onSwipe: (delta: 1 | -1) => void
   ref?: React.Ref<ZoomHandle>
 }) {
@@ -47,6 +53,21 @@ export default function ZoomablePhoto({
   const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
   const [view, setView] = useState(WHOLE)
   const [moving, setMoving] = useState(false)
+  // Another photo is shown as a whole. The fingers may already be on it.
+  const [shownId, setShownId] = useState(assetId)
+  if (shownId !== assetId) {
+    setShownId(assetId)
+    setView(WHOLE)
+    setLoaded(null)
+  }
+  const trackRef = useRef<HTMLDivElement>(null)
+  const { swiping, ...swipe } = useSwipeTrack({
+    trackRef,
+    photoId: assetId,
+    hasPrevious: !!previous,
+    hasNext: !!next,
+    onStep: onSwipe,
+  })
 
   useLayoutEffect(() => {
     const node = areaRef.current
@@ -142,6 +163,8 @@ export default function ZoomablePhoto({
     pointers.current.set(event.pointerId, point)
     single.current = pointers.current.size === 1 ? point : null
     setMoving(true)
+    if (!single.current) swipe.cancel()
+    else if (!zoomed && event.pointerType === 'touch') swipe.start(point, event.timeStamp)
   }
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const before = pointers.current.get(event.pointerId)
@@ -156,31 +179,25 @@ export default function ZoomablePhoto({
     }
     pointers.current.set(event.pointerId, point)
     if (zoomed) zoomBy(1, before, point)
+    else swipe.move(point, event.timeStamp)
   }
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.delete(event.pointerId)) return
     if (!pointers.current.size) setMoving(false)
     const start = single.current
     single.current = null
+    if (event.type !== 'pointerup') swipe.cancel()
     if (!start || event.type !== 'pointerup') return
     const point = { x: event.clientX, y: event.clientY }
-    const dx = point.x - start.x
-    const dy = point.y - start.y
-    if (Math.hypot(dx, dy) <= TAP_DISTANCE) {
-      const last = lastTap.current
-      const twice =
-        last &&
-        event.timeStamp - last.time < DOUBLE_TAP_MS &&
-        Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
-      lastTap.current = twice ? null : { ...point, time: event.timeStamp }
-      if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
-    } else if (
-      event.pointerType === 'touch' &&
-      !zoomed &&
-      Math.abs(dx) >= SWIPE_DISTANCE &&
-      Math.abs(dx) >= 2 * Math.abs(dy)
-    )
-      onSwipe(dx > 0 ? -1 : 1)
+    if (swipe.end(point, event.timeStamp)) return
+    if (Math.hypot(point.x - start.x, point.y - start.y) > TAP_DISTANCE) return
+    const last = lastTap.current
+    const twice =
+      last &&
+      event.timeStamp - last.time < DOUBLE_TAP_MS &&
+      Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
+    lastTap.current = twice ? null : { ...point, time: event.timeStamp }
+    if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
   }
 
   const shownWidth = fitWidth * zoom
@@ -216,53 +233,57 @@ export default function ZoomablePhoto({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
       >
-        <div
-          className="absolute left-1/2 top-1/2"
-          style={{
-            width: fitWidth,
-            height: fitHeight,
-            transform: `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
-            transition: transition(['transform']),
-          }}
-        >
-          {placeholder ? (
+        <div ref={trackRef} className="absolute inset-0">
+          <div
+            key={assetId}
+            className="absolute left-1/2 top-1/2"
+            style={{
+              width: fitWidth,
+              height: fitHeight,
+              transform: `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
+              transition: transition(['transform']),
+            }}
+          >
+            {placeholder ? (
+              <img
+                src={placeholder}
+                alt=""
+                draggable={false}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+            ) : null}
+            {preview ? (
+              <img
+                src={preview}
+                alt={name}
+                draggable={false}
+                onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                  if (naturalWidth && naturalHeight)
+                    setLoaded({ width: naturalWidth, height: naturalHeight })
+                }}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+            ) : null}
+          </div>
+          {sharp ? (
+            // Not inside of the scaled element, where some browsers blur it.
             <img
-              src={placeholder}
+              src={sharp.url}
               alt=""
               draggable={false}
-              className="absolute inset-0 h-full w-full object-contain"
-            />
-          ) : null}
-          {preview ? (
-            <img
-              src={preview}
-              alt={name}
-              draggable={false}
-              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-                if (naturalWidth && naturalHeight)
-                  setLoaded({ width: naturalWidth, height: naturalHeight })
+              data-testid="sharp-part"
+              className="pointer-events-none absolute max-w-none"
+              style={{
+                left: area.width / 2 + x + (sharp.x - 0.5) * shownWidth,
+                top: area.height / 2 + y + (sharp.y - 0.5) * shownHeight,
+                width: sharp.width * shownWidth,
+                height: sharp.height * shownHeight,
+                transition: transition(['left', 'top', 'width', 'height']),
               }}
-              className="absolute inset-0 h-full w-full object-contain"
             />
           ) : null}
+          {swiping ? <SwipeNeighbours previous={previous} next={next} /> : null}
         </div>
-        {sharp ? (
-          // Not inside of the scaled element, where some browsers blur it.
-          <img
-            src={sharp.url}
-            alt=""
-            draggable={false}
-            data-testid="sharp-part"
-            className="pointer-events-none absolute max-w-none"
-            style={{
-              left: area.width / 2 + x + (sharp.x - 0.5) * shownWidth,
-              top: area.height / 2 + y + (sharp.y - 0.5) * shownHeight,
-              width: sharp.width * shownWidth,
-              height: sharp.height * shownHeight,
-              transition: transition(['left', 'top', 'width', 'height']),
-            }}
-          />
-        ) : null}
         {preview ? null : (
           <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
             The preview is not ready yet.

@@ -633,6 +633,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [location.pathname, location.search, navigate]
   )
+  // Hides everything but the open photo, until it is left.
+  const photoShown = view === 'detail' && (!isMobileLayout || activeMobilePanel === 'photos')
+  const [photoOnlyWanted, setPhotoOnly] = useState(false)
+  if (photoOnlyWanted && !photoShown) setPhotoOnly(false)
   const setView = useCallback(
     (next: 'grid' | 'detail') => {
       setDesktopView(next)
@@ -1538,6 +1542,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setView('detail')
         return
       }
+      if (normalizedKey === 'f') {
+        if (photoShown) setPhotoOnly((only) => !only)
+        return
+      }
+      if (event.key === 'Escape') {
+        setPhotoOnly(false)
+        return
+      }
       if (normalizedKey === 'p') {
         paginatorRef.current?.focus({ preventScroll: true })
         togglePickSelection()
@@ -1584,6 +1596,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     applyColorShortcut,
     setCurrent,
     visibleCount,
+    photoShown,
   ])
 
   // Custom events vom Grid
@@ -2334,6 +2347,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onCompareSelected: compareSelected,
   })
 
+  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
       <DetailView
@@ -2353,12 +2367,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !cropping}
+        showFilmstrip={showFilmstrip && !cropping && !photoOnly}
+        photoOnly={photoOnly}
+        onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
       />
-      {comparable ? <CompareButton active={comparing} onChange={setComparing} /> : null}
+      {comparable && !photoOnly ? <CompareButton active={comparing} onChange={setComparing} /> : null}
     </div>
   )
   const cropControls =
@@ -2408,7 +2424,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
       />
     )
-  const mobileNav = selectionBarShown ? (
+  const mobileNav = photoOnly ? null : selectionBarShown ? (
     <ActionBar
       rail={isShortLayout}
       disabled={!actionCount}
@@ -2493,8 +2509,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     renderDetailView(!isShortLayout)
   )
   return (
-    <div className="app-screen flex flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
+    <div
+      className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+    >
+      {photoOnly ? null : (
       <TopBar
+        photoPosition={
+          isMobileLayout && view === 'detail' && currentPhoto
+            ? `${current + 1} of ${visible.length}`
+            : undefined
+        }
         projectName={projectName}
         onBack={goBack}
         onRename={handleRename}
@@ -2553,6 +2577,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           void logout().catch((error) => console.error('Log out failed', error))
         }}
       />
+      )}
       {
         experimentalStorageWarning ? (
           <div className="mx-4 mt-3 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[13px] text-[var(--danger,#C73A37)]">
@@ -2657,7 +2682,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
-                  {view === 'detail' || selectionBarShown ? cullingBar : null}
+                  {(view === 'detail' && !photoOnly) || selectionBarShown ? cullingBar : null}
                 </div>
               )}
             </main>
@@ -2667,9 +2692,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <div
             className="flex-1 min-h-0 grid overflow-hidden"
             style={{
-              gridTemplateColumns: `${effectiveLeftWidth}px ${HANDLE_WIDTH}px minmax(0,1fr) ${HANDLE_WIDTH}px ${effectiveRightWidth}px`,
+              gridTemplateColumns: photoOnly
+                ? 'minmax(0,1fr)'
+                : `${effectiveLeftWidth}px ${HANDLE_WIDTH}px minmax(0,1fr) ${HANDLE_WIDTH}px ${effectiveRightWidth}px`,
             }}
           >
+            {photoOnly ? null : (
             <Sidebar
               dateTree={dateTree}
               projectOverview={projectOverview}
@@ -2688,7 +2716,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onCollapse={() => setLeftPanelCollapsed(true)}
               onExpand={() => setLeftPanelCollapsed(false)}
             />
+            )}
 
+            {photoOnly ? null : (
             <button
               type="button"
               role="separator"
@@ -2711,15 +2741,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 aria-hidden="true"
               />
             </button>
+            )}
 
             <main
               ref={setContentRef}
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
-              {cropping ? cropControls : hasAny ? cullingBar : null}
+              {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
             </main>
 
+            {photoOnly ? null : (
             <button
               type="button"
               role="separator"
@@ -2742,7 +2774,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 aria-hidden="true"
               />
             </button>
+            )}
 
+            {photoOnly ? null : (
             <InspectorPanel
               collapsed={rightPanelCollapsed}
               onCollapse={() => setRightPanelCollapsed(true)}
@@ -2763,6 +2797,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onActiveTabChange={handleInspectorTabChange}
               onLiveQuickFixChange={handleLiveQuickFixChange}
             />
+            )}
           </div>
         )
       }

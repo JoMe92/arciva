@@ -288,6 +288,17 @@ describe('Library', () => {
     expect(await screen.findByText(/Workspace/)).toBeInTheDocument()
   })
 
+  it('shows only the photo until F is pressed again', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    const viewer = await screen.findByRole('dialog')
+    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    fireEvent.keyDown(viewer, { key: 'f' })
+    expect(header).toHaveClass('hidden')
+    fireEvent.keyDown(viewer, { key: 'f' })
+    expect(header).not.toHaveClass('hidden')
+  })
+
   it('shows an imported photo as soon as the server has processed it', async () => {
     const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
     vi.mocked(getAsset)

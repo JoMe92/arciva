@@ -1,13 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from 'react'
-import {
-  Photo,
-  GridSelectOptions,
-} from '../types'
-import {
-  createDefaultQuickFixState,
-  QuickFixState,
-  quickFixStateToPayload,
-} from '../quickFixState'
+import { Photo, GridSelectOptions } from '../types'
+import { createDefaultQuickFixState, QuickFixState, quickFixStateToPayload } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
 import { COLOR_MAP } from '../utils'
 import type { CropDraft } from '../cropUtils'
@@ -21,6 +14,7 @@ import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
+import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
@@ -120,10 +114,11 @@ export function GridView({
       {(p, idx, passing) => (
         <div
           key={p.id}
-          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${selectedIds?.has(p.id)
-            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-            : 'border-[var(--border,#E1D3B9)]'
-            }`}
+          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
+            selectedIds?.has(p.id)
+              ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
+              : 'border-[var(--border,#E1D3B9)]'
+          }`}
         >
           <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
             <button
@@ -256,6 +251,8 @@ export function DetailView({
   quickFixState,
   adjusting = false,
   compact = false,
+  photoOnly = false,
+  onPhotoOnlyChange,
 }: {
   items: Photo[]
   index: number
@@ -279,7 +276,11 @@ export function DetailView({
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
   compact?: boolean
+  /** Everything but the photo is hidden. A tap changes that. */
+  photoOnly?: boolean
+  onPhotoOnlyChange?: (photoOnly: boolean) => void
 }) {
+  const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const cur = items[index]
   const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
@@ -316,21 +317,24 @@ export function DetailView({
   const rootClass = ['grid', 'h-full', 'w-full', 'min-h-0', 'min-w-0', className]
     .filter(Boolean)
     .join(' ')
-  const ensureThumbVisible = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    const container = stripNodeRef.current
-    const total = itemsLengthRef.current
-    if (!container || !total) return
-    const targetIndex = indexRef.current
-    // The image itself may not exist yet, but its place is known.
-    const left = targetIndex * stripStride - container.scrollLeft
-    const right = left + THUMB + 2 * stripPadding - container.clientWidth
-    const distance = left < 0 ? left : right > 0 ? right : 0
-    if (!distance) return
-    container.scrollTo({
-      left: container.scrollLeft + distance,
-      behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
-    })
-  }, [THUMB, stripPadding, stripStride])
+  const ensureThumbVisible = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      const container = stripNodeRef.current
+      const total = itemsLengthRef.current
+      if (!container || !total) return
+      const targetIndex = indexRef.current
+      // The image itself may not exist yet, but its place is known.
+      const left = targetIndex * stripStride - container.scrollLeft
+      const right = left + THUMB + 2 * stripPadding - container.clientWidth
+      const distance = left < 0 ? left : right > 0 ? right : 0
+      if (!distance) return
+      container.scrollTo({
+        left: container.scrollLeft + distance,
+        behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
+      })
+    },
+    [THUMB, stripPadding, stripStride]
+  )
   const viewerRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{ pointerId: number | null; lastX: number; lastY: number } | null>(
     null
@@ -561,6 +565,7 @@ export function DetailView({
   }
   const handleTouchDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch' || !onZoomChange || cropModeActive) return
+    singleTap.cancel()
     touchStartRef.current = { x: event.clientX, y: event.clientY }
     pinchPointersRef.current.set(event.pointerId, touchStartRef.current)
     if (pinchPointersRef.current.size === 2) {
@@ -593,11 +598,12 @@ export function DetailView({
     // Moving the photo is no tap.
     if (!released || !onZoomChange || distance(touchStartRef.current) > 10) return
     const last = lastTapRef.current
-    if (tap.time - last.time < 300 && distance(last) < 40) {
+    if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
       zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
     } else {
       lastTapRef.current = tap
+      singleTap.tapped()
     }
   }
 
@@ -769,7 +775,7 @@ export function DetailView({
         {cur ? (
           <>
             <div
-              className={`absolute inset-0 bg-[var(--placeholder-bg-beige,#F3EBDD)] ${cropModeActive ? 'p-6' : compact ? '' : 'p-4'}`}
+              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
             >
               <div
                 ref={viewerRef}
@@ -782,7 +788,8 @@ export function DetailView({
                     cursor: interactionCursor,
                     touchAction:
                       compact || cropModeActive || zoomValue > 1 || enableSwipeNavigation
-                        ? 'none' : 'auto',
+                        ? 'none'
+                        : 'auto',
                   }}
                   onPointerDown={(event) => {
                     handleTouchDown(event)
@@ -890,6 +897,8 @@ export function DetailView({
                   setPan(clampPanState({ x: (0.5 - x) * scaledWidth, y: (0.5 - y) * scaledHeight }))
                 }
                 ratio={detailAspectRatio}
+                photoOnly={photoOnly}
+                onPhotoOnlyChange={onPhotoOnlyChange}
               >
                 {detailImage}
               </ZoomControls>
@@ -959,73 +968,76 @@ export function DetailView({
                 {items.slice(strip.start, strip.end).map((p, offset) => {
                   const i = strip.start + offset
                   return (
-                  <div
-                    key={p.id}
-                    className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
-                    style={{ width: THUMB }}
-                  >
-                    <button
-                      data-thumb-index={i}
-                      onClick={(event) => {
-                        if (onSelect) {
-                          onSelect(i, {
-                            shiftKey: event.shiftKey,
-                            metaKey: event.metaKey,
-                            ctrlKey: event.ctrlKey,
-                          })
-                        } else {
-                          setIndex(i)
-                        }
-                      }}
-                      className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${selectedIds?.has(p.id)
-                        ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-                        : i === index
-                          ? 'border-[var(--text,#1F1E1B)]'
-                          : 'border-[var(--border,#E1D3B9)]'
-                        }`}
-                      style={{ width: THUMB, height: THUMB }}
-                      aria-label={`View ${p.name}`}
+                    <div
+                      key={p.id}
+                      className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
+                      style={{ width: THUMB }}
                     >
-                      <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                        {p.thumbSrc ? (
-                          <img
-                            src={cachedThumb(p)}
-                            alt={p.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <RawPlaceholder
-                            ratio={p.placeholderRatio}
-                            title={p.name || 'Placeholder image'}
-                            fit="contain"
-                          />
-                        )}
-                      </div>
-                    </button>
-                    {compact ? null : (
-                      <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
-                        {p.rating ? (
-                          <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
-                            <StarIcon filled className="h-3 w-3" />
-                            {p.rating}
-                          </span>
-                        ) : null}
-                        {p.tag !== 'None' ? (
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: COLOR_MAP[p.tag] }}
-                            title={p.tag}
-                          />
-                        ) : null}
-                        {p.picked ? <span className="text-[var(--success,#34B37A)]">Pick</span> : null}
-                        {p.rejected ? (
-                          <span className="text-[var(--danger,#C73A37)]">Reject</span>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
+                      <button
+                        data-thumb-index={i}
+                        onClick={(event) => {
+                          if (onSelect) {
+                            onSelect(i, {
+                              shiftKey: event.shiftKey,
+                              metaKey: event.metaKey,
+                              ctrlKey: event.ctrlKey,
+                            })
+                          } else {
+                            setIndex(i)
+                          }
+                        }}
+                        className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${
+                          selectedIds?.has(p.id)
+                            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
+                            : i === index
+                              ? 'border-[var(--text,#1F1E1B)]'
+                              : 'border-[var(--border,#E1D3B9)]'
+                        }`}
+                        style={{ width: THUMB, height: THUMB }}
+                        aria-label={`View ${p.name}`}
+                      >
+                        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+                          {p.thumbSrc ? (
+                            <img
+                              src={cachedThumb(p)}
+                              alt={p.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <RawPlaceholder
+                              ratio={p.placeholderRatio}
+                              title={p.name || 'Placeholder image'}
+                              fit="contain"
+                            />
+                          )}
+                        </div>
+                      </button>
+                      {compact ? null : (
+                        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
+                          {p.rating ? (
+                            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
+                              <StarIcon filled className="h-3 w-3" />
+                              {p.rating}
+                            </span>
+                          ) : null}
+                          {p.tag !== 'None' ? (
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: COLOR_MAP[p.tag] }}
+                              title={p.tag}
+                            />
+                          ) : null}
+                          {p.picked ? (
+                            <span className="text-[var(--success,#34B37A)]">Pick</span>
+                          ) : null}
+                          {p.rejected ? (
+                            <span className="text-[var(--danger,#C73A37)]">Reject</span>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
                   )
                 })}
               </div>

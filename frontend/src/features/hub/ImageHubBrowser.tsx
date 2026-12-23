@@ -243,7 +243,9 @@ export default function ImageHubBrowser({
   // The open photo is part of the history, so going back closes it.
   const openPhotoId =
     mode === 'page' ? (location.state as { photo?: string } | null)?.photo : undefined
-  const openIndex = openPhotoId ? tiles.findIndex((tile) => tile.id === openPhotoId) : -1
+  const openIndex = openPhotoId
+    ? tiles.findIndex((tile) => tile.id === openPhotoId || tile.assetIds.includes(openPhotoId))
+    : -1
   const showPhoto = (tile: HubTile, replace = false) =>
     navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
 
@@ -309,14 +311,18 @@ export default function ImageHubBrowser({
     refreshAll()
   }
 
-  const showAdded = (project: ProjectApiResponse, assetIds: string[]) => {
+  const showAdded = (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => {
     const ids = new Set(assetIds)
     queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
       { queryKey: ['imagehub-assets'] },
       (data) => data && withProject(data, ids, project)
     )
-    // The photos shown have not changed. Loading all of them again would be a waste.
-    void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'], refetchType: 'none' })
+    // Without new pairs, the photos shown have not changed. Loading all of them again
+    // would be a waste.
+    void queryClient.invalidateQueries({
+      queryKey: ['imagehub-assets'],
+      refetchType: newPairs ? 'active' : 'none',
+    })
     void queryClient.invalidateQueries({ queryKey: ['imagehub-projects'] })
     void queryClient.invalidateQueries({ queryKey: ['projects'] })
     const count = adding?.length ?? 0

@@ -28,7 +28,10 @@ vi.mock('../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
-vi.mock('../../shared/api/assets', () => ({ getAsset: vi.fn(), linkAssetsToProject: vi.fn() }))
+vi.mock('../../shared/api/assets', () => ({
+  getAsset: vi.fn(),
+  linkAssetsToProject: vi.fn(async () => ({ items: [] })),
+}))
 vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
 vi.mock('../../shared/api/settings', () => ({
   getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
@@ -193,6 +196,27 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+
+  it('shows a new pair at once, also while its photo is open', async () => {
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    vi.mocked(linkAssetsToProject).mockResolvedValueOnce({
+      items: [{ id: 'one', pair_id: 'x' }],
+    } as never)
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fetchAssets.mockResolvedValue({
+      assets: ['one', 'two'].map((id) => ({ ...photo(id), is_paired: true, pair_id: 'x' })),
+      total: 2,
+      next_cursor: null,
+      buckets: [],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(await screen.findByText('1 / 1')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
   })
 
   it('waits for the setting before it takes over edits', async () => {

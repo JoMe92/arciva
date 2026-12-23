@@ -17,7 +17,8 @@ const SETTINGS_QUERY = {
 
 type AddToProjectDialogProps = {
   tiles: HubTile[]
-  onAdded: (project: ProjectApiResponse, assetIds: string[]) => void
+  /** `newPairs` tells that photos became a pair of RAW and JPEG by this. */
+  onAdded: (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => void
   onClose: () => void
 }
 
@@ -45,11 +46,15 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
         inheritLatest = metadata_inheritance !== 'never'
       }
       const project = await destination()
-      const assetIds = tiles
-        .flatMap((tile) => photosNotInProject(tile, project.id))
-        .map((photo) => photo.asset_id)
-      await linkAssetsToProject(project.id, { assetIds, inheritLatest })
-      onAdded(project, assetIds)
+      const photos = tiles.flatMap((tile) => photosNotInProject(tile, project.id))
+      const assetIds = photos.map((photo) => photo.asset_id)
+      const { items } = await linkAssetsToProject(project.id, { assetIds, inheritLatest })
+      const single = new Set(photos.filter((p) => !p.is_paired).map((p) => p.asset_id))
+      onAdded(
+        project,
+        assetIds,
+        items.some((item) => item.pair_id && single.has(item.id))
+      )
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '')
       setBusy(false)

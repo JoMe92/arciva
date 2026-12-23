@@ -7,6 +7,7 @@ import { importPhotos } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { photoFiles } from '../shared/photoFiles'
 
 type Upload = { done: number; total: number; failed: string[] }
 
@@ -146,7 +147,7 @@ export default function Library() {
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept={photoFiles()}
         aria-label="Photos to import"
         className="hidden"
         onChange={(event) => {

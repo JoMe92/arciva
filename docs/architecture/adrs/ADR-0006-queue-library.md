@@ -1,5 +1,7 @@
 # ADR-0006 — Queue Library: ARQ (Async) or RQ (Simple) on Redis
 
+**Status**: Accepted. ARQ was chosen, and RQ is not used.
+
 **Context**: FastAPI async stack; need simple, reliable job execution with retries.
 
 **Decision**: Start with ARQ (async-native) on Redis. Allow RQ as fallback if the team prefers sync workers.

@@ -1,13 +1,14 @@
 # backend/app/deps.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, field_validator
+from pydantic import SecretStr, Field, field_validator
 from functools import lru_cache
-from typing import Any, List
+from typing import Any, List, Literal
 from pathlib import Path
 import logging
 import os
 import json
 import socket
+import sys
 
 
 class Settings(BaseSettings):
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     app_db_path: str = "/data/db/app.db"
     app_media_root: str = "/data/media"
     database_url: str = ""
+    # Empty: this process does the work of the worker as well.
     redis_url: str = "redis://127.0.0.1:6379/0"
 
     fs_root: str = ""
@@ -41,9 +43,28 @@ class Settings(BaseSettings):
     experimental_photo_store_enabled: bool = False
 
     max_upload_mb: int = 200
+    # Catalogs of other programs. Those of professionals have several GB.
+    max_catalog_mb: int = 20_000
     worker_concurrency: int = 2
     logs_dir: str = "logs"
     exiftool_path: str = "exiftool"
+    # The program for the AI functions, which each user signs in to.
+    ai_program: Literal["claude", "codex"] = "claude"
+    claude_path: str = "claude"
+    claude_model: str = "claude-opus-5-6"
+    claude_chat_model: str = "claude-sonnet-5-6"
+    codex_path: str = "codex"
+    # The default of Codex if not set.
+    codex_model: str = ""
+    # Holds the sign-ins. Next to the database if not set.
+    ai_config_root: str = ""
+    # With a key, this service searches by meaning instead of the program above.
+    ai_service_url: str = "https://api.tensorx.ai/v1"
+    ai_service_key: SecretStr = SecretStr("")
+    ai_embedding_model: str = "qwen/qwen3-embedding-8b"
+    ai_text_model: str = "z-ai/glm-5.3-flash"
+    # The models that find and remove objects. In the media folder if not set.
+    edit_models_dir: str = ""
     export_retention_hours: int = 24
     trash_retention_days: int = 30
     allow_lan_frontend_origins: bool = True
@@ -117,21 +138,23 @@ def _validate_media_root(raw: str) -> Path:
 
 
 def _detect_local_ipv4_addresses() -> List[str]:
-    """Return non-loopback IPv4 addresses assigned to this host."""
-    ips: set[str] = set()
-    try:
-        host_name = socket.gethostname()
-        for info in socket.getaddrinfo(host_name, None, family=socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
+    """Return non-loopback IPv4 addresses of this host, the one it uses itself first."""
+    ips: list[str] = []
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("8.8.8.8", 80))
-            ips.add(sock.getsockname()[0])
+            ips.append(sock.getsockname()[0])
     except OSError:
         pass
-    return [ip for ip in ips if not ip.startswith("127.")]
+    # macOS asks the network for its own name, which can take longer than half a minute.
+    if not ips or sys.platform != "darwin":
+        try:
+            host_name = socket.gethostname()
+            for info in socket.getaddrinfo(host_name, None, family=socket.AF_INET):
+                ips.append(info[4][0])
+        except OSError:
+            pass
+    return [ip for ip in dict.fromkeys(ips) if not ip.startswith("127.")]
 
 
 def _subdir(root: Path, name: str) -> Path:
@@ -167,6 +190,9 @@ def get_settings() -> Settings:
             )
         s.app_db_path = str(db_path)
         s.database_url = f"sqlite+aiosqlite:///{db_path}"
+
+    if not s.ai_config_root:
+        s.ai_config_root = str(Path(s.app_db_path).parent / "ai")
 
     uploads = _subdir(media_root, "uploads")
     originals = _subdir(media_root, "originals")

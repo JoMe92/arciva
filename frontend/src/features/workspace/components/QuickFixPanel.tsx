@@ -7,20 +7,31 @@ import {
   areQuickFixStatesEqual,
   cloneQuickFixState,
   createDefaultQuickFixState,
+  focusLayer,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
+  LAYER_GROUPS,
+  resetQuickFixGroup,
+  unfocusLayer,
 } from '../quickFixState'
 import { formatSigned, SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
+import { LayersTool } from './LayersTool'
 import { LooksTool } from './LooksTool'
+import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
+import { RetouchTool } from './RetouchTool'
+import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
+  { group: 'profile', title: 'Profile', label: 'Profile' },
   { group: null, title: 'Looks', label: 'Looks' },
   { group: 'crop', title: 'Crop & Align', label: 'Crop' },
+  { group: 'layers', title: 'Layers', label: 'Layers' },
+  { group: 'retouch', title: 'Retouch', label: 'Retouch' },
   { group: 'exposure', title: 'Exposure', label: 'Exposure' },
   { group: 'color', title: 'Color', label: 'Color' },
   { group: 'curves', title: 'Curves', label: 'Curves' },
@@ -31,6 +42,8 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
   { group: 'vignette', title: 'Vignette', label: 'Vignette' },
   { group: 'geometry', title: 'Geometry', label: 'Geometry' },
 ]
+const isLayerTool = (group: QuickFixGroupKey | null) =>
+  group === 'layers' || (LAYER_GROUPS as readonly (string | null)[]).includes(group)
 /** Kept while the panel is closed. */
 let lastTool = 'Exposure'
 
@@ -39,12 +52,16 @@ type QuickFixPanelProps = {
   compact?: boolean
   hasSelection: boolean
   selectionCount: number
+  /** The open photo. RAW photos have camera profiles. */
+  photo?: ProfilePhoto | null
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   /** Sets the values of a tool to those that suit the photo. */
   onAuto?: (action: QuickFixAction) => void
   cropping: boolean
+  /** Layers, masks and repairs. Without it, they are not offered. */
+  local?: LocalEdits
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
@@ -84,13 +101,15 @@ function QuickFixPanelComponent({
   compact = false,
   hasSelection,
   selectionCount,
+  photo = null,
   onStartCrop,
   onTurn,
-  onAuto,
+  onAuto: onAutoPhoto,
   cropping,
+  local,
   quickFixState,
   onQuickFixChange,
-  onQuickFixGroupReset,
+  onQuickFixGroupReset: onPhotoGroupReset,
   onQuickFixGlobalReset,
   onApplyLook,
   previewBusy,
@@ -109,15 +128,29 @@ function QuickFixPanelComponent({
   const [liveState, setLiveState] = useState<QuickFixState | null>(null)
   const liveStateRef = useRef<QuickFixState | null>(null)
   const firstControlRef = useRef<HTMLButtonElement | null>(null)
-  const [tool, setTool] = useState(lastTool)
+  const [chosenTool, setTool] = useState(lastTool)
+  const hasProfiles = photo?.type === 'RAW'
+  // The tool stays chosen for the next RAW photo.
+  const layerId = local?.layer?.id ?? null
+  // The sliders act on the chosen layer. What concerns the whole photo is not offered then.
+  const onLayer = layerId !== null
+  const offered = TOOLS.some(
+    ({ title, group }) =>
+      title === chosenTool &&
+      (group !== 'profile' || hasProfiles) &&
+      (local || (group !== 'layers' && group !== 'retouch')) &&
+      (!onLayer || isLayerTool(group))
+  )
+  const tool = offered ? chosenTool : 'Exposure'
+  const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     setTool(title)
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }
 
   useEffect(() => {
-    lastTool = tool
-  }, [tool])
+    lastTool = chosenTool
+  }, [chosenTool])
 
   useEffect(() => {
     // Focus the first control when the panel mounts
@@ -133,13 +166,21 @@ function QuickFixPanelComponent({
   const disableMessage = !hasSelection ? 'Select a photo to start adjusting it.' : null
   const hasAdjustments = quickFixState ? hasQuickFixAdjustments(quickFixState) : false
   const cropped = quickFixState ? !isQuickFixGroupDefault(quickFixState, 'crop') : false
-  const displayedState = liveState ?? quickFix
+  const wholeState = liveState ?? quickFix
+  const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
   const commitTimeoutRef = useRef<number | null>(null)
   const activePointerRef = useRef<number | null>(null)
 
   const handleQuickFixValueChange = (updater: (state: QuickFixState) => QuickFixState) => {
     if (controlsDisabled) return
     onQuickFixChange(updater)
+  }
+
+  const onQuickFixGroupReset = (group: QuickFixGroupKey) => {
+    if (!onLayer) return onPhotoGroupReset(group)
+    handleQuickFixValueChange((prev) =>
+      unfocusLayer(prev, layerId, resetQuickFixGroup(focusLayer(prev, layerId), group))
+    )
   }
 
   const clearCommitTimeout = useCallback(() => {
@@ -183,7 +224,7 @@ function QuickFixPanelComponent({
     [clearCommitTimeout]
   )
 
-  const updateLiveState = useCallback(
+  const updateWholeState = useCallback(
     (updater: (draft: QuickFixState) => QuickFixState) => {
       if (controlsDisabled) return
       setLiveState((prev) => {
@@ -194,6 +235,12 @@ function QuickFixPanelComponent({
     },
     [controlsDisabled, quickFix, scheduleLiveCommit]
   )
+
+  const updateLiveState = (updater: (draft: QuickFixState) => QuickFixState) => {
+    // The red of the mask would hide what the slider does.
+    if (local?.showMask) local.setShowMask(false)
+    updateWholeState((prev) => unfocusLayer(prev, layerId, updater(focusLayer(prev, layerId))))
+  }
 
   const handleSliderPointerDown = useCallback(
     (event: React.PointerEvent<HTMLInputElement>) => {
@@ -374,12 +421,44 @@ function QuickFixPanelComponent({
             </div>
           )}
 
-      {onApplyLook ? (
+      {onLayer ? (
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
+          <span className="min-w-0 truncate">
+            Editing <strong>{local?.layer?.name}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => local?.selectLayer(null)}
+            className="touch-compact h-8 flex-shrink-0 rounded px-2 font-semibold underline underline-offset-2"
+          >
+            Whole photo
+          </button>
+        </div>
+      ) : null}
+
+      {hasProfiles && !onLayer ? (
+        <QuickFixGroup
+          title="Profile"
+          subtitle={profileTitle(quickFix.profile.id)}
+          defaultOpen={false}
+        >
+          <ProfileTool
+            key={photo.id}
+            photo={photo}
+            value={quickFix.profile.id}
+            disabled={controlsDisabled}
+            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      {onApplyLook && !onLayer ? (
         <QuickFixGroup title="Looks">
           <LooksTool state={quickFixState} disabled={controlsDisabled} onApply={onApplyLook} />
         </QuickFixGroup>
       ) : null}
 
+      {onLayer ? null : (
       <QuickFixGroup title="Crop & Align">
         <div className="flex items-center gap-2">
           <button
@@ -429,6 +508,32 @@ function QuickFixPanelComponent({
           </div>
         ) : null}
       </QuickFixGroup>
+      )}
+
+      {local ? (
+        <QuickFixGroup title="Layers">
+          <LayersTool
+            state={wholeState}
+            local={local}
+            disabled={controlsDisabled || cropping}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      {local && !onLayer ? (
+        <QuickFixGroup title="Retouch">
+          <RetouchTool
+            state={wholeState}
+            local={local}
+            disabled={controlsDisabled || cropping}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+            onReset={() => onPhotoGroupReset('retouch')}
+          />
+        </QuickFixGroup>
+      ) : null}
 
       <QuickFixGroup
         title="Exposure"
@@ -622,7 +727,7 @@ function QuickFixPanelComponent({
         sliderEvents={sliderEvents}
       />
 
-      <QuickFixGroup title="Detail & Denoise">
+      <QuickFixGroup title={onLayer ? 'Detail' : 'Detail & Denoise'}>
         <div className="space-y-4">
           <SliderControl
             label="Sharpen Amount"
@@ -683,6 +788,8 @@ function QuickFixPanelComponent({
             }
             {...sliderEvents}
           />
+          {onLayer ? null : (
+          <>
           <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
           <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">Denoise</h4>
           <SliderControl
@@ -713,6 +820,8 @@ function QuickFixPanelComponent({
             }
             {...sliderEvents}
           />
+          </>
+          )}
 
           <div className="flex justify-end">
             <button
@@ -727,6 +836,8 @@ function QuickFixPanelComponent({
         </div>
       </QuickFixGroup>
 
+      {onLayer ? null : (
+      <>
       <QuickFixGroup title="Grain">
         <div className="space-y-4">
           <SliderControl
@@ -951,6 +1062,8 @@ function QuickFixPanelComponent({
           </button>
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 
@@ -966,6 +1079,9 @@ function QuickFixPanelComponent({
         >
           {TOOLS.map(({ group, title, label }) => {
             if (!group && !onApplyLook) return null
+            if (group === 'profile' && !hasProfiles) return null
+            if (!local && (group === 'layers' || group === 'retouch')) return null
+            if (onLayer && !isLayerTool(group)) return null
             const changed = group && quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
             return (
               <button
@@ -993,7 +1109,9 @@ function QuickFixPanelComponent({
         </div>
         {historyButtons}
       </div>
-      <ActiveGroupContext.Provider value={tool}>{panel}</ActiveGroupContext.Provider>
+      <ActiveGroupContext.Provider
+        value={onLayer && tool === 'Detail & Denoise' ? 'Detail' : tool}
+      >{panel}</ActiveGroupContext.Provider>
     </div>
   )
 }

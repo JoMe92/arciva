@@ -8,7 +8,7 @@ import shutil
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import UUID
 
@@ -24,7 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
 from .photo_dates import corrected_date
-from . import modern_photos
+from . import camera_profiles, modern_photos
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -46,7 +46,7 @@ def _slugify(value: str) -> str:
 
 def _file_stem(name: str) -> str:
     """The name of a photo without its ending, usable on every system."""
-    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", Path(name).stem)
+    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
     # File systems allow 255 bytes, including ending and number.
     stem = stem.encode()[:200].decode(errors="ignore")
     return stem.strip(" .") or "photo"
@@ -85,7 +85,9 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     if not quick_fix:
         return None
     adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
-    return adjustments.model_dump_json(exclude_none=True)
+    # The profile is part of the development, not of what follows.
+    changes = adjustments.model_dump_json(exclude={"profile"}, exclude_none=True)
+    return None if changes == "{}" else changes
 
 
 def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
@@ -104,13 +106,22 @@ def _render_image(
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
     turn: int = 0,
+    images: Path | None = None,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     adjustments = _adjustments_json(edits)
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        source = RawPyAdapter().develop(source_path)
+        # More than 8 bits are only of use if nothing is changed afterwards.
+        deep = (
+            adjustments is None
+            and settings.output_format != schemas.ExportOutputFormat.JPEG
+            and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        )
+        source = RawPyAdapter().develop(
+            source_path, deep, camera_profiles.chosen(edits)
+        )
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (
@@ -134,6 +145,7 @@ def _render_image(
             else None
         ),
         turn,
+        images,
     )
     return False
 
@@ -332,8 +344,9 @@ async def process_export_job(job_id: UUID) -> None:
                 # A RAW photo may be exported through its paired JPEG, but the way
                 # the selected photo is turned counts.
                 turn = asset_map[photo_id].turn or 0
-                photo_edits = edits.get(photo_id) or turn_edits(
-                    edits.get(asset_id), turn - (asset.turn or 0)
+                edited_id = photo_id if edits.get(photo_id) else asset_id
+                photo_edits = turn_edits(
+                    edits.get(edited_id), turn - (asset_map[edited_id].turn or 0)
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
@@ -343,6 +356,7 @@ async def process_export_job(job_id: UUID) -> None:
                     settings,
                     photo_edits,
                     turn,
+                    storage.edit_images(edited_id),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 

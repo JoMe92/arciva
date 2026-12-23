@@ -1,0 +1,50 @@
+## ADDED Requirements
+
+### Requirement: Development with a profile
+A RAW photo SHALL be developed with a camera profile, on which all other edits build. Without a choice this SHALL be "Arciva Standard".
+
+#### Scenario: Nothing chosen
+- **WHEN** a RAW photo is opened that has no profile
+- **THEN** it is shown in "Arciva Standard"
+
+#### Scenario: Profile chosen
+- **WHEN** a user chooses another profile
+- **THEN** the photo is developed from the RAW file with it, and all other edits stay as they are
+
+#### Scenario: Finished picture
+- **WHEN** a JPEG or another finished picture is edited
+- **THEN** no profile is offered or applied
+
+#### Scenario: Unknown profile
+- **WHEN** the saved profile does not exist
+- **THEN** the photo is shown in "Arciva Standard"
+
+### Requirement: Choice of profiles
+The editor SHALL show the photo in each profile that it offers, and SHALL name the look that was used in the camera.
+
+#### Scenario: Looks of the camera
+- **WHEN** a user opens the profiles of a photo from a known camera
+- **THEN** the looks of this camera are listed, and those of other cameras of the maker only on request
+
+#### Scenario: Look of the camera is known
+- **WHEN** the file notes the look that was used
+- **THEN** its profile is marked as the one used in the camera, and is not chosen by itself
+
+#### Scenario: Not measured
+- **WHEN** a profile was made from descriptions
+- **THEN** it is marked as an approximation
+
+#### Scenario: File cannot be developed
+- **WHEN** the RAW file has a format that cannot be read
+- **THEN** the tool says so, and the photo can be edited as before
+
+### Requirement: The profile is an edit
+The profile SHALL be saved, undone, reset, copied and exported like the other edits.
+
+#### Scenario: Export
+- **WHEN** a photo with a profile is exported
+- **THEN** the exported picture has the look that the editor shows
+
+#### Scenario: Look without a profile
+- **WHEN** a look that has no profile is applied
+- **THEN** the photo keeps its profile

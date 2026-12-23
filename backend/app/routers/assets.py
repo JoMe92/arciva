@@ -1,7 +1,8 @@
+import asyncio
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -11,7 +12,6 @@ from ..db import get_db
 from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
-from ..deps import get_settings
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import sync_project_pairs
 from ..services.full_photo import FullPhotos, PhotoKey
@@ -19,12 +19,23 @@ from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_assets_to_project
 from ..services.turning import turn_photos
-from ..services import assets as assets_service, derivatives, suggestions
+from ..services import (
+    assets as assets_service,
+    camera_profiles,
+    derivatives,
+    developing,
+    edit_images,
+    jobs,
+    suggestions,
+)
+from ..services.raw_reader import RawReaderService
+from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
 logger = logging.getLogger("arciva.assets")
 full_photos = FullPhotos()
+developer = developing.Developer()
 
 
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
@@ -183,33 +194,13 @@ async def reprocess_asset(
     asset.last_error = None
     await db.commit()
 
-    settings = get_settings()
     try:
-        from arq.connections import (
-            RedisSettings,
-            ArqRedis,
-        )  # local import for optional dependency
-
-        redis_settings = RedisSettings.from_dsn(settings.redis_url)
-        redis = None
-        try:
-            redis = await ArqRedis.create(redis_settings)  # type: ignore[attr-defined]
-        except AttributeError:
-            from arq.connections import create_pool  # type: ignore
-
-            redis = await create_pool(redis_settings)
-        await redis.enqueue_job("ingest_asset", str(asset.id))
+        await jobs.enqueue("ingest_asset", str(asset.id))
     except Exception as exc:  # pragma: no cover
         asset.status = models.AssetStatus.ERROR
         asset.last_error = f"enqueue_failed: {exc!r}"
         await db.commit()
         raise HTTPException(503, "failed to enqueue ingest job")
-    finally:
-        if "redis" in locals():
-            try:
-                await redis.close(close_connection_pool=True)
-            except TypeError:
-                await redis.close()
 
     storage = PosixStorage.from_env()
     return await assets_service.asset_detail(asset, db, storage)
@@ -239,7 +230,12 @@ def _image_response(
     request: Request, sha256: str, variant: str, path: Path
 ) -> Response:
     """Serve an image; URLs that name exactly this content never expire."""
-    version = f"{sha256[:16]}-{variant}"
+    return _versioned_image(request, f"{sha256[:16]}-{variant}", path)
+
+
+def _versioned_image(
+    request: Request, version: str, path: Path, media_type: str = "image/jpeg"
+) -> Response:
     stat = path.stat()
     etag = f'"{version}-{stat.st_mtime_ns:x}-{stat.st_size:x}"'
     fixed = request.query_params.get("v") == version
@@ -254,8 +250,8 @@ def _image_response(
         return Response(status_code=304, headers=headers)
     if stat.st_size <= SMALL_IMAGE_BYTES:
         # Reading at once takes less time than handing the file to a thread.
-        return Response(path.read_bytes(), media_type="image/jpeg", headers=headers)
-    return FileResponse(path, media_type="image/jpeg", headers=headers)
+        return Response(path.read_bytes(), media_type=media_type, headers=headers)
+    return FileResponse(path, media_type=media_type, headers=headers)
 
 
 @router.get("/assets/{asset_id}/thumbs/256")
@@ -301,6 +297,71 @@ async def get_derivative(
     return _image_response(request, asset.sha256, *file)
 
 
+def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The RAW file of a photo, if it is one."""
+    if not RawReaderService().supports(Path(asset.original_filename or "")):
+        return None
+    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    return path if path and path.exists() else None
+
+
+@router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
+async def list_profiles(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """The camera profiles for a RAW photo, those of its camera first."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    source = _raw_file(asset, PosixStorage.from_env())
+    if not source:
+        return schemas.PhotoProfilesOut(available=False, profiles=[])
+    photo = await developer.read(source)
+    return schemas.PhotoProfilesOut(
+        available=photo is not None,
+        colors_known=photo is None or photo.colors_known,
+        camera=asset.camera,
+        used=camera_profiles.used_look(asset.metadata_json),
+        profiles=[
+            schemas.CameraProfileOut(
+                id=profile.id,
+                name=profile.name,
+                description=profile.description,
+                measured=profile.measured,
+                in_camera=in_camera,
+            )
+            for profile, in_camera in camera_profiles.offered(asset.metadata_json)
+        ],
+    )
+
+
+@router.get("/assets/{asset_id}/developed/{profile}/{size}")
+async def get_developed(
+    request: Request,
+    asset_id: UUID,
+    profile: str,
+    size: Literal["preview", "thumb"],
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """A RAW photo with a camera profile, without its other edits."""
+    if profile not in camera_profiles.PROFILES:
+        raise HTTPException(404, "This profile does not exist.")
+    asset = await _ready_asset(db, asset_id, current_user)
+    source = _raw_file(asset, PosixStorage.from_env())
+    if not source:
+        raise HTTPException(404, "This photo has no RAW file.")
+    # Reading a RAW file takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        name, path = await developer.image(asset, source, profile, size)
+    except (RawPyAdapterError, OSError, ValueError) as exc:
+        logger.warning("get_developed: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This RAW file cannot be developed.") from None
+    version = f"{asset.sha256[:16]}-{name}"
+    return _versioned_image(request, version, path)
+
+
 @router.post("/assets/{asset_id}/region", response_class=Response)
 async def get_region(
     asset_id: UUID,
@@ -310,27 +371,93 @@ async def get_region(
 ):
     """A part of the photo with all its pixels, for looking closely."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = derivatives.find_full_size(asset, PosixStorage.from_env())
+    storage = PosixStorage.from_env()
+    source = derivatives.find_full_size(asset, storage)
+    # The standard is what the photo was imported with.
+    profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    raw_file = _raw_file(asset, storage) if profile else None
+    if raw_file:
+        source = raw_file
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
-        body.adjustments.model_dump_json(exclude_none=True)
+        body.adjustments.model_dump_json(exclude_none=True, exclude={"profile"})
         if body.adjustments
         else None
     )
-    key = PhotoKey(source, adjustments, asset.turn or 0)
+    key = PhotoKey(
+        source,
+        adjustments,
+        asset.turn or 0,
+        profile if raw_file else None,
+        storage.edit_images(asset.id),
+    )
     # Rendering takes a while and needs no connection to the database.
     await db.close()
     try:
         jpeg = await full_photos.region(
             key, (body.x, body.y, body.width, body.height), body.photo_width
         )
-    except (ValueError, OSError) as exc:
+    except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("get_region: asset=%s failed: %s", asset_id, exc)
         raise HTTPException(422, "This part cannot be shown.") from None
     return Response(
         jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
     )
+
+
+@router.post(
+    "/assets/{asset_id}/edit-images",
+    response_model=schemas.EditImageOut,
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"image/png": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def add_edit_image(
+    asset_id: UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Keeps a PNG for the edits of a photo: a mask, or a part without an object."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    await db.close()
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > edit_images.MAX_BYTES:
+            raise HTTPException(413, "The image is too large.")
+    storage = PosixStorage.from_env()
+    try:
+        name = await asyncio.to_thread(
+            edit_images.store, storage, asset.id, bytes(data)
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return schemas.EditImageOut(name=name)
+
+
+@router.get("/assets/{asset_id}/edit-images/{name}", response_class=Response)
+async def get_edit_image(
+    request: Request,
+    asset_id: UUID,
+    name: schemas.EditImageName,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    asset = await _ready_asset(db, asset_id, current_user)
+    path = PosixStorage.from_env().edit_images(asset.id) / f"{name}.png"
+    if not path.is_file():
+        raise HTTPException(404, "This image does not exist.")
+    await db.close()
+    png = await asyncio.to_thread(edit_images.for_screen, path)
+    # The name stands for the content.
+    headers = {"Cache-Control": "private, max-age=31536000, immutable"}
+    return Response(png, media_type="image/png", headers=headers)
 
 
 @router.post(
@@ -776,9 +903,20 @@ async def save_quick_fix(
     if metadata is None:
         metadata = await ensure_state_for_link(db, link)
 
+    if edit_images.missing(PosixStorage.from_env(), asset_id, body):
+        raise HTTPException(422, "An image of these edits is missing.")
+
     try:
         current_edits = dict(metadata.edits or {})
-        quick_fix_payload = body.model_dump(exclude_none=True)
+        quick_fix_payload = body.model_dump(mode="json", exclude_none=True)
+        # A page from before an update does not know these and must not delete them.
+        for name in ("layers", "retouch"):
+            if name not in body.model_fields_set:
+                quick_fix_payload[name] = (current_edits.get("quick_fix") or {}).get(
+                    name
+                )
+            if not quick_fix_payload.get(name):
+                quick_fix_payload.pop(name, None)
         if quick_fix_payload:
             current_edits["quick_fix"] = quick_fix_payload
         else:

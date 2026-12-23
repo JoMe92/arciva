@@ -24,6 +24,14 @@ it.each([
   expect(await (await read('/v1/projects')).text()).toBe('ok')
 })
 
+it('takes over a refusal if that is an answer', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(answer('', 401))
+  vi.stubGlobal('fetch', fetch)
+  requestEarly('/auth/me', ({ status }) => status === 401)
+  expect((await read('/auth/me')).status).toBe(401)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 it('does not use outdated answers', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(answer('old')).mockResolvedValueOnce(answer('new'))
   vi.stubGlobal('fetch', fetch)

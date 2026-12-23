@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { askInAgent } from '../../agent/agentStore'
+import { useAi } from '../../ai/useAi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteLook, fetchLooks, saveLook } from '../../../shared/api/looks'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
 import {
   areQuickFixStatesEqual,
-  hasLook,
+  hasPortableLook,
   quickFixStateFromApi,
   quickFixStateToPayload,
   withFraming,
@@ -43,6 +45,8 @@ export function LooksTool({
     onSuccess: refresh,
     onSettled: () => setDeleting(null),
   })
+
+  const assistant = useAi().data?.enabled
 
   const isActive = (look: QuickFixState) =>
     state !== null && areQuickFixStatesEqual(state, withFraming(look, state))
@@ -143,7 +147,29 @@ export function LooksTool({
         </div>
       </div>
 
-      {hasLook(state) ? (
+      {assistant ? (
+        <div role="group" aria-label="Looks by the assistant">
+          <h4 className={headingClasses}>By the assistant</h4>
+          <div className={gridClasses}>
+            {[
+              ['Match a picture', 'Give this photo the look of the picture I attach'],
+              ['Photographer…', 'Develop this photo in the style of '],
+            ].map(([label, request]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={disabled}
+                onClick={() => askInAgent(request)}
+                className="h-11 min-w-0 truncate rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-left text-[13px] font-semibold text-[var(--ai,#2C5B58)] disabled:opacity-60"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {hasPortableLook(state) ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -154,7 +180,9 @@ export function LooksTool({
           }}
         >
           <label className="block">
-            <span className={`block ${headingClasses}`}>Save the edits of this photo as a look</span>
+            <span className={`block ${headingClasses}`}>
+              Save the edits of this photo as a look
+            </span>
             <span className="flex gap-2">
               <input
                 value={name}

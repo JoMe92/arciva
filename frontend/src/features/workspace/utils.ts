@@ -4,7 +4,15 @@ export function cssVar(name: string, fallback: string) {
   return v || fallback
 }
 
-import { ColorTag } from './types'
+import { profilePreviewUrl } from '../../shared/api/profiles'
+import type { QuickFixState } from './quickFixState'
+import { ColorTag, type Photo } from './types'
+
+/** The preview of a photo with its camera profile, before all other edits. */
+export const developedPreview = (photo: Photo, state: QuickFixState | null | undefined) =>
+  photo.type === 'RAW'
+    ? profilePreviewUrl(photo.previewSrc, state?.profile.id)
+    : (photo.previewSrc ?? null)
 
 export const TOKENS = {
   clay500: cssVar('--clay-500', '#A56A4A'),

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import atexit
 import hashlib
+import io
 import logging
 import os
 import shlex
@@ -25,6 +26,18 @@ def upright_size(image: Image.Image) -> tuple[int, int]:
     if image.getexif().get(274, 1) in {5, 6, 7, 8}:
         return height, width
     return width, height
+
+
+def common_jpeg(data: bytes) -> bytes:
+    """The picture in the JPEG layout that every program reads.
+
+    Ours have a scan per color, which saves space and works in browsers, but OpenAI
+    decodes them to green stripes.
+    """
+    target = io.BytesIO()
+    with Image.open(io.BytesIO(data)) as image:
+        image.convert("RGB").save(target, "JPEG", quality=92)
+    return target.getvalue()
 
 
 def sha256_file(path: Path) -> str:
@@ -58,6 +71,9 @@ def _parse_exif_datetime(value: Optional[Any]) -> Optional[datetime]:
 
 
 def _command_from_raw(raw: str) -> Optional[list[str]]:
+    # A path as it is, which may have spaces and the separators of Windows.
+    if Path(raw).is_file():
+        return [raw]
     parts = shlex.split(raw)
     if not parts:
         return None
@@ -164,8 +180,9 @@ def read_exif(
                 or _parse_exif_datetime(details.get(ExifTags.Base.DateTimeDigitized))
                 or _parse_exif_datetime(exif.get(ExifTags.Base.DateTime))
             )
+        readable = True
     except Exception:  # pragma: no cover - best effort
-        warnings.append("EXIF_PIL_LOAD_FAILED")
+        readable = False
 
     try:
         metadata = _EXIFTOOL.read(path)
@@ -177,5 +194,8 @@ def read_exif(
     except (OSError, ExifToolError) as exc:
         logger.warning("exiftool cannot read %s: %s", path, exc)
         warnings.append("EXIFTOOL_ERROR")
+    # Pillow does not know RAW files, which is no problem as long as exiftool does.
+    if not readable and not metadata:
+        warnings.append("EXIF_PIL_LOAD_FAILED")
 
     return taken_at, (width, height), metadata, warnings

@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
+import Agent from '../features/agent/Agent'
+import { AnalysisUpdates } from '../features/ai/useAi'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages } from './pages'
@@ -14,6 +16,7 @@ const Library = lazy(pages.library)
 const Share = lazy(pages.share)
 const Trash = lazy(pages.trash)
 const Similar = lazy(pages.similar)
+const Switch = lazy(pages.switch)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -26,11 +29,13 @@ const AppRoutes: React.FC = () => (
         <Route path="/share" element={<Share />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/similar" element={<Similar />} />
+        <Route path="/switch" element={<Switch />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    <Agent />
   </BrowserRouter>
 )
 
@@ -49,6 +54,7 @@ const ProtectedApp: React.FC = () => {
     <>
       <AppRoutes />
       <ImportStatus />
+      <AnalysisUpdates />
       <PwaInstallPrompt />
     </>
   )

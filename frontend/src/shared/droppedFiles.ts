@@ -1,6 +1,16 @@
 type Entry = FileSystemFileEntry & FileSystemDirectoryEntry
 
-const fileOf = (entry: Entry) => new Promise<File>((resolve, reject) => entry.file(resolve, reject))
+const paths = new WeakMap<File, string>()
+
+/** The path of a chosen or dropped file, from the folder that was chosen or dropped. */
+export const pathOf = (file: File) => paths.get(file) || file.webkitRelativePath || file.name
+
+const fileOf = async (entry: Entry) => {
+  const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject))
+  // Dropped files do not know their folder themselves.
+  paths.set(file, entry.fullPath.replace(/^\/+/, ''))
+  return file
+}
 
 async function entriesOf(folder: Entry): Promise<Entry[]> {
   const reader = folder.createReader()

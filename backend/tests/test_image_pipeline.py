@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import subprocess
+import threading
 import time
 import uuid
 import zipfile
@@ -257,10 +258,13 @@ async def test_cancelled_export_stops(
 
     assets = [await add_photo(_jpeg()) for _ in range(12)]
     calls = []
+    cancelled = threading.Event()
     original = getattr(export_jobs, step)
 
     def slow(*args):
         calls.append(args)
+        # Otherwise a busy computer finishes the step before it is cancelled.
+        cancelled.wait(30)
         time.sleep(0.05)
         return original(*args)
 
@@ -279,6 +283,7 @@ async def test_cancelled_export_stops(
     while not calls:
         await asyncio.sleep(0.005)
     response = await client.post(f"/v1/export-jobs/{job.id}:cancel")
+    cancelled.set()
     assert response.json()["status"] == "cancelled"
     await task
     assert len(calls) < len(assets)
@@ -439,7 +444,9 @@ async def test_copied_export_loses_the_location(
 @pytest.mark.asyncio
 async def test_raw_photo_is_developed_for_export(client, add_photo, monkeypatch):
     developed = b"P6 300 200 255\n" + bytes((200, 40, 40)) * (300 * 200)
-    monkeypatch.setattr(RawPyAdapter, "develop", lambda self, path: developed)
+    monkeypatch.setattr(
+        RawPyAdapter, "develop", lambda self, path, deep=False, profile=None: developed
+    )
     asset = await add_photo(b"sensor data", "photo.arw")
     job, image = await _export(client, add_photo.project_id, asset)
     assert job["status"] == "completed"
@@ -656,11 +663,11 @@ async def test_library_projects_have_a_cover(client, add_photo):
 async def test_two_accounts_import_the_same_photo(
     client, add_photo, TestSessionLocal, monkeypatch
 ):
-    from backend.app.routers import uploads
+    from backend.app.services import jobs
     from backend.worker import worker
 
     monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
-    monkeypatch.setattr(uploads, "create_pool", AsyncMock())
+    monkeypatch.setattr(jobs, "create_pool", AsyncMock())
     data = _jpeg(color=(200, 10, 120))
     sha = hashlib.sha256(data).hexdigest()
     storage = PosixStorage.from_env()

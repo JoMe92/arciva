@@ -1,0 +1,64 @@
+# User guide
+
+This guide explains how to work with Arciva. If there is no server yet, install the [desktop application](../desktop.md), or set up a [server](../installation.md).
+
+For a quick look at everything, see [What Arciva can do](overview.md).
+
+## Two ideas to know first
+
+- **The library** holds every photo of your account, once.
+- **A project** is a collection of photos from the library, for example a trip, a client or a day. Ratings and edits belong to a photo *in a project*. The same photo can be black and white in one project and in colour in another.
+
+Taking a photo out of a project therefore never deletes it. Only the [trash](library.md#trash) deletes photos.
+
+## Your first ten minutes
+
+![A project with nine photos, the project panel on the left and the photo panel on the right](images/project-grid.webp "A project: date, details and import on the left, photos in the middle, information and tools on the right.")
+
+1. **Log in.** On a new server, the first visitor creates the first account. Otherwise, ask somebody who has an account to add one for you under **Settings → Add account**.
+2. **Create a project** with **New project** on the start page. Only the name is required.
+3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload. If your photos are in Lightroom or another app, [bring them along](switching.md) with their ratings and edits.
+4. **Choose the best ones.** Open a photo and move on with the arrow keys. Press `1` to `5` for stars, `P` to pick, `X` to reject.
+5. **Edit.** Open the **Edit** tab, or start with **Auto**.
+6. **Export.** Choose **Export** and a purpose, for example **To share**.
+
+## Finding your way
+
+| Place | What it is for |
+| --- | --- |
+| **Projects** (start page) | All projects. From here you reach the archive. |
+| **Library** | All photos, similar photos and the trash. |
+| **A project** | Viewing, choosing, editing and exporting its photos. |
+| **Settings** | Appearance, thumbnail size, account, download of all originals. |
+
+Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
+
+## All topics
+
+- [What Arciva can do](overview.md)
+- [Projects](projects.md)
+- [Importing photos](importing.md)
+- [Switching from another app](switching.md)
+- [Library, similar photos and trash](library.md)
+- [Viewing and choosing](choosing.md)
+- [Editing](editing.md)
+- [RAW photos](raw.md)
+- [Suggestions and AI](suggestions.md)
+- [Exporting](exporting.md)
+- [Arciva on the phone](phone.md)
+- [Keyboard shortcuts](shortcuts.md)
+- [Questions and problems](faq.md)
+
+## Settings
+
+- **Appearance:** light, dark, or as your system is set. The dark theme is also in the menu of a project.
+- **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
+- **Account:** change your password, or add an account for somebody else. New accounts start with an empty library and do not see your photos.
+- **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
+- **Phone and other devices:** only in the desktop application. Lets other devices in your network open Arciva.
+- **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
+- **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
+
+![The settings with appearance, account and download](images/settings.webp "Settings")
+
+![A project in the dark theme](images/project-dark.webp "The dark theme")

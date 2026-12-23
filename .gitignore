@@ -51,6 +51,7 @@ Thumbs.db
 !.env.example
 .secrets
 .secrets_classic
+frontend/.certs/
 
 # Misc Backups & local scratch
 *.bak
@@ -58,3 +59,10 @@ img/*
 
 # UX audit screenshots
 ux-audit-output/
+
+# Downloaded models
+/models/
+
+# Desktop application
+/packaging/tools/
+/build/

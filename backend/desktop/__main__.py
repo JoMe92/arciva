@@ -1,0 +1,189 @@
+"""``arciva`` opens a window, ``arciva serve`` runs without a screen."""
+
+from __future__ import annotations
+
+import argparse
+import multiprocessing
+import os
+import signal
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+# Not relative: PyInstaller runs this file as a script.
+from backend.desktop.environment import Preferences, default_data_dir, prepare
+from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
+from backend.desktop.server import (
+    LOCAL_PORT,
+    NETWORK_PORT,
+    DesktopServer,
+    is_arciva,
+    listen,
+)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="arciva", description="Arciva photo archive")
+    parser.add_argument(
+        "mode",
+        nargs="?",
+        choices=["window", "serve", "menu"],
+        default="window",
+        help="window: work on this computer (default). serve: only for browsers. "
+        "menu: add Arciva to the menu of a Linux desktop.",
+    )
+    parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
+    parser.add_argument("--host", default="0.0.0.0", help="address of `serve`")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=NETWORK_PORT,
+        help="port for browsers, also of other devices (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--browser", action="store_true", help="use the browser instead of a window"
+    )
+    parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
+    return parser
+
+
+def _wait_for_end(server: DesktopServer) -> None:
+    ended = threading.Event()
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: ended.set())
+    # Short waits, because Windows handles signals only in between.
+    while not ended.wait(0.5) and server.wait(0):
+        pass
+
+
+def _serve(data_dir: Path, host: str, port: int) -> int:
+    try:
+        sock = listen(host, port)
+    except OSError as exc:
+        print(f"Port {port} cannot be used: {exc}", file=sys.stderr)
+        return 1
+    server = DesktopServer(
+        sock, Preferences(data_dir / "preferences.json"), network_port=None
+    )
+    server.start()
+    print(f"Arciva runs at http://localhost:{port}", flush=True)
+    _wait_for_end(server)
+    server.stop()
+    return 0
+
+
+def _can_isolate_pages() -> bool:
+    """Whether Linux lets Chromium create the sandbox for its pages."""
+    if os.geteuid() == 0:
+        return False
+    # Ubuntu allows it only for programs it knows, and Chromium ends without it.
+    restricted = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+    try:
+        return restricted.read_text().strip() != "1"
+    except OSError:
+        return True
+
+
+def _show(url: str, data_dir: Path, check: bool) -> bool:
+    """Returns False if this computer cannot show a window."""
+    try:
+        import webview
+    except ImportError:
+        return False
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    if sys.platform == "linux":
+        try:
+            let_downloads_work()
+        except ImportError as exc:
+            print(f"No window: {exc}", file=sys.stderr)
+            return False
+    if sys.platform == "linux" and not _can_isolate_pages():
+        # The window shows nothing but the pages of this program.
+        os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+    window = webview.create_window(
+        "Arciva", url, width=1360, height=880, min_size=(380, 560)
+    )
+    result: list[object] = []
+
+    def look() -> None:
+        window.events.loaded.wait(60)
+        # The page is there when React has drawn something.
+        for _ in range(60):
+            text = window.evaluate_js("document.getElementById('root')?.innerText")
+            if text:
+                result.append(text)
+                break
+            threading.Event().wait(0.5)
+        window.destroy()
+
+    try:
+        webview.start(
+            look if check else None,
+            # Stays logged in.
+            private_mode=False,
+            storage_path=str(data_dir / "window"),
+            gui="qt" if sys.platform == "linux" else None,
+            icon=str(icon_path()) if sys.platform == "linux" else None,
+        )
+    except webview.errors.WebViewException as exc:
+        print(f"No window: {exc}", file=sys.stderr)
+        return False
+    if check:
+        print(f"Window shows: {result}", flush=True)
+        if not result:
+            raise SystemExit("The window stayed empty.")
+    return True
+
+
+def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
+    server = None
+    try:
+        sock = listen("127.0.0.1", LOCAL_PORT)
+    except OSError:
+        if not is_arciva(LOCAL_PORT):
+            # Another program has the port. Any free one will do.
+            sock = listen("127.0.0.1", 0)
+        else:
+            sock = None
+    local_port = sock.getsockname()[1] if sock else LOCAL_PORT
+    if sock:
+        preferences = Preferences(data_dir / "preferences.json")
+        server = DesktopServer(sock, preferences, network_port=port)
+        server.start()
+    url = f"http://127.0.0.1:{local_port}"
+    if browser or not _show(url, data_dir, check):
+        if check:
+            return 1
+        webbrowser.open(url)
+        if server:
+            print(f"Arciva runs at {url}. Press Ctrl+C to end it.", flush=True)
+            _wait_for_end(server)
+    if server:
+        server.stop()
+    return 0
+
+
+def main(arguments: list[str] | None = None) -> int:
+    # A program without a console has no output, which logging needs.
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    parser = _parser()
+    options = parser.parse_args(arguments)
+    if options.mode == "menu":
+        if sys.platform != "linux" or not getattr(sys, "frozen", False):
+            parser.error("menu is only for the built program on Linux")
+        print(f"Added {add_to_menu()}")
+        return 0
+    data_dir = (options.data_dir or default_data_dir()).expanduser().absolute()
+    prepare(data_dir)
+    if options.mode == "serve":
+        return _serve(data_dir, options.host, options.port)
+    return _window(data_dir, options.port, options.browser, options.check_window)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    raise SystemExit(main())

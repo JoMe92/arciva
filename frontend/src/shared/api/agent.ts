@@ -1,0 +1,94 @@
+import { requireBase } from './base'
+import { errorFrom, request } from './request'
+
+export type AgentPhoto = { id: string; project_id: string | null }
+
+/** Where to lead the user. A project or a photo has a page of its own. */
+export type AgentPlace = {
+  page: 'projects' | 'library' | 'archive' | 'trash' | 'similar' | 'settings' | null
+  project_id: string | null
+  photo_id: string | null
+  /** What to press there, one after the other, each with the names a control can have. */
+  point_at: string[][]
+  theme: 'light' | 'dark' | 'system' | null
+}
+
+export type AgentAnswer = {
+  state: 'working' | 'done' | 'stopped' | 'failed'
+  text: string
+  /** Why there is no answer. */
+  problem: string | null
+  steps: { label: string; state: 'working' | 'done' | 'failed' | 'declined' }[]
+  photos: AgentPhoto[]
+  /** With those that are not in the list. */
+  photo_count: number
+  /** Something only the user decides. */
+  question: { id: string; text: string; button: string; photos: AgentPhoto[] } | null
+  open: AgentPlace | null
+  files: { url: string; name: string }[]
+  /** Pages that what it said about photography was checked against. */
+  sources: { title: string; urls: string[] }[]
+  /** Example pictures the user attached to the request. */
+  pictures: string[]
+  /** Counts up whenever photos or projects were changed. */
+  changes: number
+  undo: 'none' | 'possible' | 'done'
+  /** Taking it back removes these new projects. */
+  new_projects: string[]
+  /** After it was taken back: what somebody has changed again since. */
+  kept: number
+}
+
+export type AgentTurn = AgentAnswer & { id: string; request: string; created_at: string }
+
+/** What the user sees while asking. */
+export type AgentContext = {
+  project_id?: string
+  photo_id?: string
+  selected?: string[]
+}
+
+const path = '/v1/agent/turns'
+const post = <T>(url: string, body: unknown = {}) =>
+  request<T>(url, { method: 'POST', body: JSON.stringify(body) })
+
+export const getTurns = () => request<{ turns: AgentTurn[] }>(path)
+export const askAgent = (text: string, context: AgentContext, pictures: string[]) =>
+  post<AgentTurn>(path, { text, context, pictures })
+export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
+/** Sends an example picture. It stays out of the library. */
+export async function addPicture(file: File): Promise<{ id: string }> {
+  const response = await fetch(requireBase('/v1/agent/pictures'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+  if (!response.ok) throw await errorFrom(response)
+  return response.json() as Promise<{ id: string }>
+}
+/** Forgets the chat. The changes stay. */
+export const forgetTurns = () => request<void>(path, { method: 'DELETE' })
+export const stopTurn = (id: string) => post<void>(`${path}/${id}:stop`)
+export const undoTurn = (id: string) => post<AgentTurn>(`${path}/${id}:undo`)
+export const decide = (id: string, questionId: string, agreed: boolean) =>
+  post<void>(`${path}/${id}:decide`, { question_id: questionId, agreed })
+
+/** Reports the whole answer after every change. Returns how to end it. */
+export function followTurn(
+  id: string,
+  onAnswer: (answer: AgentAnswer) => void,
+  onLost: () => void
+): () => void {
+  const source = new EventSource(requireBase(`${path}/${id}/events`), { withCredentials: true })
+  source.onmessage = ({ data }) => {
+    const answer = JSON.parse(data as string) as AgentAnswer
+    // Otherwise the browser would connect again.
+    if (answer.state !== 'working') source.close()
+    onAnswer(answer)
+  }
+  source.onerror = () => {
+    if (source.readyState === EventSource.CLOSED) onLost()
+  }
+  return () => source.close()
+}

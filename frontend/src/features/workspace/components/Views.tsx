@@ -1,14 +1,25 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from 'react'
+import React, {
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+} from 'react'
 import { Photo, GridSelectOptions } from '../types'
-import { createDefaultQuickFixState, QuickFixState, quickFixStateToPayload } from '../quickFixState'
+import { createDefaultQuickFixState, QuickFixState, renderedPayload } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
-import { COLOR_MAP } from '../utils'
+import { COLOR_MAP, developedPreview } from '../utils'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { createPhotoMap } from '../layers/photoMap'
+import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
+import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
@@ -17,6 +28,12 @@ import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
+import {
+  openSuggestion,
+  PhotoSuggestion,
+  SuggestionBadge,
+  SuggestionsContext,
+} from '../../ai/suggestions'
 
 export function GridView({
   items,
@@ -187,7 +204,9 @@ function gridImage(photo: Photo, sizes: string) {
 }
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
-  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits) return null
+  const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
+  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits && !suggestion)
+    return null
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-semibold text-white">
       {photo.rating ? (
@@ -196,6 +215,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
           {photo.rating}
         </span>
       ) : null}
+      <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label="Picked" /> : null}
       {photo.hasEdits ? <span title="Has adjustments">±</span> : null}
       {photo.tag !== 'None' ? (
@@ -248,6 +268,8 @@ export function DetailView({
   enableSwipeNavigation = false,
   cropDraft,
   onCropDraftChange,
+  local,
+  photoRatio,
   quickFixState,
   adjusting = false,
   compact = false,
@@ -272,6 +294,10 @@ export function DetailView({
   /** Shows the whole photo with this frame on it. */
   cropDraft?: CropDraft | null
   onCropDraftChange?: (draft: CropDraft) => void
+  /** The mask or repair that is being worked on. */
+  local?: LocalEdits | null
+  /** Width by height of the photo without its crop. */
+  photoRatio?: number | null
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
@@ -371,7 +397,9 @@ export function DetailView({
     onStep: (delta) =>
       setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
   })
-  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive
+  /** A finger works on the photo instead of moving it. */
+  const working = Boolean(local?.tool) && !cropModeActive
+  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
   useEffect(() => {
     const node = viewerRef.current
@@ -512,7 +540,7 @@ export function DetailView({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (cropModeActive || zoomValue <= 1) return
+      if (cropModeActive || working || zoomValue <= 1) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       dragStateRef.current = {
@@ -522,7 +550,7 @@ export function DetailView({
       }
       setIsDragging(true)
     },
-    [cropModeActive, zoomValue]
+    [cropModeActive, working, zoomValue]
   )
 
   const handlePointerMove = useCallback(
@@ -596,7 +624,7 @@ export function DetailView({
     const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
     const distance = (from: Point) => Math.hypot(tap.x - from.x, tap.y - from.y)
     // Moving the photo is no tap.
-    if (!released || !onZoomChange || distance(touchStartRef.current) > 10) return
+    if (!released || working || !onZoomChange || distance(touchStartRef.current) > 10) return
     const last = lastTapRef.current
     if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
@@ -626,15 +654,18 @@ export function DetailView({
     return () => viewer.removeEventListener('wheel', handleWheel)
   }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
 
+  // The server applies the camera profile, everything else happens here.
+  const developedSrc = cur ? developedPreview(cur, quickFixState) : null
+
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
     if (!cur) return null
     return {
       id: cur.id,
-      preview_url: cur.previewSrc,
+      preview_url: developedSrc,
       thumb_url: cur.thumbSrc,
     }
-  }, [cur])
+  }, [cur, developedSrc])
 
   // Use the renderer hook
   // Convert state to payload format expected by the worker
@@ -642,8 +673,18 @@ export function DetailView({
     if (!quickFixState) return null
     // While cropping, the frame shows on the whole photo.
     const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
-    return quickFixStateToPayload({ ...quickFixState, crop })
+    return renderedPayload({ ...quickFixState, crop })
   }, [cropModeActive, quickFixState])
+
+  const crop = quickFixState?.crop
+  const geometry = quickFixState?.geometry
+  const photoMap = useMemo(
+    () =>
+      photoRatio && crop && geometry && !cropModeActive
+        ? createPhotoMap(crop, geometry, photoRatio)
+        : null,
+    [crop, cropModeActive, geometry, photoRatio]
+  )
 
   const { rendered: newest } = useQuickFixRenderer(
     workerAsset,
@@ -657,7 +698,7 @@ export function DetailView({
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
-    const displaySrc = cur.previewSrc || cur.thumbSrc
+    const displaySrc = developedSrc || cur.thumbSrc
     if (displaySrc) {
       return (
         <img
@@ -693,7 +734,7 @@ export function DetailView({
         />
       </div>
     )
-  }, [cur, rendered])
+  }, [cur, developedSrc, rendered])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
@@ -727,11 +768,16 @@ export function DetailView({
     height: shownHeight,
   }
 
+  const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
+  const sharpAdjustments = useMemo(
+    () => (profile ? { ...quickFixPayload, profile } : quickFixPayload),
+    [profile, quickFixPayload]
+  )
   const sharp = useSharpPart({
     assetId: cur?.id,
-    previewUrl: cur?.previewSrc,
+    previewUrl: developedSrc,
     previewWidth: rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0),
-    adjustments: quickFixPayload,
+    adjustments: sharpAdjustments,
     visible: visiblePart,
     photoWidth: scaledWidth * window.devicePixelRatio,
     enabled:
@@ -787,7 +833,7 @@ export function DetailView({
                   style={{
                     cursor: interactionCursor,
                     touchAction:
-                      compact || cropModeActive || zoomValue > 1 || enableSwipeNavigation
+                      compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
                         ? 'none'
                         : 'auto',
                   }}
@@ -874,6 +920,34 @@ export function DetailView({
                                   .join(', '),
                         }}
                       />
+                    ) : null}
+                    {local &&
+                    photoMap &&
+                    quickFixState &&
+                    scaledWidth &&
+                    workerAsset?.preview_url ? (
+                      // Not scaled, so that handles keep their size.
+                      <div
+                        className="absolute"
+                        style={{
+                          left: containerSize.width / 2 + pan.x - scaledWidth / 2,
+                          top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+                          width: scaledWidth,
+                          height: scaledHeight,
+                        }}
+                      >
+                        <PhotoToolOverlay
+                          key={cur.id}
+                          width={scaledWidth}
+                          height={scaledHeight}
+                          map={photoMap}
+                          state={quickFixState}
+                          adjustments={quickFixPayload}
+                          source={{ url: workerAsset.preview_url, assetId: cur.id }}
+                          local={local}
+                          adjusting={adjusting && !working}
+                        />
+                      </div>
                     ) : null}
                     {swiping ? (
                       <SwipeNeighbours
@@ -1022,6 +1096,7 @@ export function DetailView({
                               {p.rating}
                             </span>
                           ) : null}
+                          <PhotoSuggestion photo={p} />
                           {p.tag !== 'None' ? (
                             <span
                               className="h-2 w-2 rounded-full"
@@ -1108,6 +1183,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
             {p.rating}
           </span>
         ) : null}
+        <PhotoSuggestion photo={p} />
         {p.tag !== 'None' ? (
           <span
             role="img"

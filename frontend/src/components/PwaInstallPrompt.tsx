@@ -9,6 +9,8 @@ type BeforeInstallPromptEvent = Event & {
 const IOS_PROMPT_TEXT =
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.'
 
+const IOS_HINT_KEY = 'arciva-ios-hint-dismissed'
+
 function useIsIosStandalone(): [boolean, boolean] {
   const detectIos = () => {
     if (typeof window === 'undefined') return false
@@ -55,7 +57,9 @@ function useIsIosStandalone(): [boolean, boolean] {
 export default function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [promptVisible, setPromptVisible] = useState(false)
-  const [iosHintDismissed, setIosHintDismissed] = useState(false)
+  const [iosHintDismissed, setIosHintDismissed] = useState(
+    () => localStorage.getItem(IOS_HINT_KEY) !== null
+  )
   const [hasInstalled, setHasInstalled] = useState(false)
   const [isIos, isStandalone] = useIsIosStandalone()
 
@@ -147,7 +151,10 @@ export default function PwaInstallPrompt() {
           <button
             type="button"
             className="install-hint__dismiss"
-            onClick={() => setIosHintDismissed(true)}
+            onClick={() => {
+              localStorage.setItem(IOS_HINT_KEY, '1')
+              setIosHintDismissed(true)
+            }}
           >
             Got it
           </button>

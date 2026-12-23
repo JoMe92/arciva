@@ -1,0 +1,48 @@
+# Projects
+
+A project holds the photos that belong together: a trip, a client, a day. Everything you do with photos happens in a project, from choosing to export.
+
+![The start page with five projects](images/projects.webp "The start page shows each project with its cover.")
+
+## How projects and photos belong together
+
+Every photo is stored once, in your library. A project only refers to it. This has three practical effects:
+
+- **One photo, several projects.** The best picture of a trip can also be in your portfolio, without using more space.
+- **Each project has its own version.** Stars, labels and edits belong to the photo in this project. Your client can get a colour version while your portfolio has it in black and white.
+- **Removing is safe.** Taking a photo out of a project leaves it in the library and in other projects.
+
+Three things are the same everywhere: the capture date, turning the photo, and the trash.
+
+In the **Info** tab, **Also in** lists the other projects with this photo. **Use adjustments** copies the edits from there.
+
+## Create a project
+
+Choose **New project** on the start page, or press `Ctrl`+`N`. Enter a name. Under **Description, client and tags** you can add details that help you find the project later.
+
+You can also import photos into the library first and sort them into projects afterwards.
+
+![The window New project](images/project-new.webp "Only the name is required.")
+
+## Find a project
+
+Use the search on the start page, or filter by year, month, client and tags. The filters appear once you have projects.
+
+## Change a project
+
+Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.
+
+![The window for the details of a project](images/project-details.webp "Details of a project")
+
+## Archive
+
+**Archive** hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.
+
+## Delete
+
+**Delete** removes a project for good. Type its name to confirm, and choose what happens to the photos:
+
+- **Keep them in the library.** Only the project is deleted.
+- **Move them to the trash.** Photos that other projects use are kept.
+
+The ratings and edits made in this project are lost in both cases. If you are not sure, use the archive.

@@ -1,0 +1,114 @@
+import type { Catalog } from '../../shared/api/moves'
+import { countLabel } from '../hub/utils'
+import { ChevronRightIcon } from '../workspace/components/icons'
+import { leftLabel } from './apps'
+
+const SHOWN_FOLDERS = 5
+
+const number = (value: number) => value.toLocaleString('en')
+
+/** How far the catalog is read, and what is in it. */
+export default function CatalogCard({
+  sent,
+  catalog,
+  wantsPhotos,
+}: {
+  /** From 0 to 1 while the catalog is sent. */
+  sent: number | null
+  catalog: Catalog | undefined
+  wantsPhotos: boolean
+}) {
+  if (sent === null && !catalog) return null
+  const box =
+    'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
+  if (sent !== null || catalog?.state === 'reading') {
+    const percent = Math.floor((sent ?? 1) * 100)
+    return (
+      <section role="status" className={box}>
+        <p className="font-semibold">
+          {sent !== null && percent < 100
+            ? `Sending the catalog, ${percent}%`
+            : 'Reading the catalog…'}
+        </p>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
+          <div
+            className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <p className="mt-2 text-[var(--text-muted,#6B645B)]">
+          A large catalog takes a few minutes. You can choose the folder with your photos already.
+        </p>
+      </section>
+    )
+  }
+  if (!catalog) return null
+  if (catalog.state === 'failed' || !catalog.summary)
+    return (
+      <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+        {catalog.name}: {catalog.problem ?? 'The catalog could not be read.'}
+      </p>
+    )
+
+  const { summary } = catalog
+  const facts: [string, number][] = [
+    ['Albums', summary.albums],
+    ['Rated', summary.rated],
+    ['Flagged', summary.flagged],
+    ['Color labels', summary.labelled],
+    ['With keywords', summary.with_keywords],
+    ['Edited', summary.edited],
+    ['Virtual copies', summary.copies],
+  ]
+  const left = Object.entries(summary.left)
+  return (
+    <section className={box} aria-label="Catalog">
+      <h2 className="break-words text-base font-semibold">
+        {catalog.name}: {countLabel(summary.photos)}
+      </h2>
+      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <dt className="text-[var(--text-muted,#6B645B)]">{label}</dt>
+            <dd className="font-semibold">{number(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {left.length ? (
+        <details className="group mt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold">
+            <ChevronRightIcon
+              className="h-4 w-4 transition-transform group-open:rotate-90"
+              aria-hidden="true"
+            />
+            What stays behind
+          </summary>
+          <ul className="space-y-0.5 text-[var(--text-muted,#6B645B)]">
+            {left.map(([key, count]) => (
+              <li key={key}>
+                {leftLabel(key)}: {number(count)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {wantsPhotos ? (
+        <div className="mt-3 rounded-xl bg-[var(--sand-100,#F3EBDD)] p-3">
+          <p className="font-semibold">Now choose the folder with the photos.</p>
+          {summary.folders.length ? (
+            <>
+              <p>The catalog has them here:</p>
+              <ul>
+                {summary.folders.slice(0, SHOWN_FOLDERS).map(({ path, photos }) => (
+                  <li key={path} className="break-all">
+                    {path} ({number(photos)})
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  )
+}

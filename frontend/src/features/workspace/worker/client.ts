@@ -1,13 +1,21 @@
 import { QuickFixClient } from '@JoMe92/quickfix-renderer/client.js'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+import { fetchEditImage } from '../../../shared/api/editImages'
+import { decodePng } from '../../../shared/png'
+import type { Position, Stroke } from '../layers/types'
 import QuickFixWorker from './worker?worker'
 
 export type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+
+/** `url` is the preview of the photo. */
+export type PhotoSource = { url: string; assetId: string }
 
 let instance: QuickFixClient | null = null
 let ready: Promise<QuickFixClient> | null = null
 // The worker holds one source image, so its state is shared by every caller.
 let loadedUrl: string | null = null
+/** Masks and patches in the worker. */
+const loadedImages = new Set<string>()
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Resolves once the WASM renderer can accept work; a failed start is retried on the next call. */
@@ -49,22 +57,53 @@ async function rehearse() {
   await client.render(null, 0, 0, { crop: { rotation: 3 }, exposure: { exposure: 0.1 } })
 }
 
+function imageNames({ retouch = [], layers = [] }: QuickFixAdjustments): Set<string> {
+  const steps = [...retouch, ...layers.flatMap((layer) => layer.mask ?? [])]
+  return new Set(steps.flatMap((step) => ('image' in step ? step.image : [])))
+}
+
+/** Loads the masks and patches that `adjustments` need, and forgets those of other photos. */
+async function loadImages(
+  client: QuickFixClient,
+  assetId: string,
+  adjustments: QuickFixAdjustments,
+  otherPhoto: boolean,
+  signal: AbortSignal
+) {
+  const needed = imageNames(adjustments)
+  if (otherPhoto) {
+    for (const name of loadedImages) {
+      if (needed.has(name)) continue
+      client.removeNamedImage(name)
+      loadedImages.delete(name)
+    }
+  }
+  const missing = [...needed].filter((name) => !loadedImages.has(name))
+  await Promise.all(
+    missing.map(async (name) => {
+      const image = await decodePng(await fetchEditImage(assetId, name, signal))
+      client.setNamedImage(name, image.data.buffer as ArrayBuffer, image.width, image.height)
+      loadedImages.add(name)
+    })
+  )
+}
+
 /**
- * Loads the photo if needed and renders it. Calls run one after another, so no
+ * Loads the photo if needed and hands it to `work`. Calls run one after another, so no
  * caller can swap the source image between another caller's load and render.
- * A draft is smaller and much faster, for use while a slider moves.
  */
-export function renderPhoto(
-  url: string,
+function withPhoto<T>(
+  { url, assetId }: PhotoSource,
   adjustments: QuickFixAdjustments,
   signal: AbortSignal,
-  draft = false
-): Promise<ImageData> {
+  work: (client: QuickFixClient) => Promise<T>
+): Promise<T> {
   const job = queue.then(async () => {
     signal.throwIfAborted()
     const client = await getQuickFixClient()
     try {
-      if (loadedUrl !== url) {
+      const otherPhoto = loadedUrl !== url
+      if (otherPhoto) {
         const response = await fetch(url, { credentials: 'include', signal })
         if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
         const bitmap = await createImageBitmap(await response.blob())
@@ -73,12 +112,8 @@ export function renderPhoto(
         await client.setImage(bitmap, bitmap.width, bitmap.height)
         loadedUrl = url
       }
-      const result = await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined)
-      const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
-      if (!result.width || pixels.length !== result.width * result.height * 4) {
-        throw new Error('Renderer returned an invalid image')
-      }
-      return new ImageData(pixels, result.width, result.height)
+      await loadImages(client, assetId, adjustments, otherPhoto, signal)
+      return await work(client)
     } catch (error) {
       // Reload the source next time in case the worker lost its image.
       if (!signal.aborted) loadedUrl = null
@@ -89,11 +124,59 @@ export function renderPhoto(
   return job
 }
 
+/** A draft is smaller and much faster, for use while a slider moves. */
+export function renderPhoto(
+  source: PhotoSource,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal,
+  draft = false
+): Promise<ImageData> {
+  return withPhoto(source, adjustments, signal, async (client) => {
+    const result = await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined)
+    const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
+    if (!result.width || pixels.length !== result.width * result.height * 4) {
+      throw new Error('Renderer returned an invalid image')
+    }
+    return new ImageData(pixels, result.width, result.height)
+  })
+}
+
+/** Where the layer at `index` applies, with one value for each pixel of the finished photo. */
+export const renderLayerMask = (
+  source: PhotoSource,
+  adjustments: QuickFixAdjustments,
+  index: number,
+  signal: AbortSignal
+) =>
+  withPhoto(source, adjustments, signal, (client) => client.layerMask(adjustments, index, 'draft'))
+
+/** A place that looks like the surroundings of what `strokes` cover, as an offset. */
+export const findHealSource = (
+  source: PhotoSource,
+  strokes: Stroke[],
+  signal: AbortSignal
+): Promise<Position | null> => withPhoto(source, {}, signal, (client) => client.healSource(strokes))
+
+/** Moves the edges of a mask to those in an RGBA image of the same size. */
+export async function refineMask(
+  image: Uint8Array | Uint8ClampedArray,
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  radius: number
+): Promise<Uint8Array> {
+  const client = await getQuickFixClient()
+  // Copies, because the worker takes them over.
+  const copy = (data: Uint8Array | Uint8ClampedArray) => data.slice().buffer as ArrayBuffer
+  return client.refineMask(copy(image), copy(mask), width, height, radius)
+}
+
 function disposeQuickFixClient() {
   instance?.dispose()
   instance = null
   ready = null
   loadedUrl = null
+  loadedImages.clear()
 }
 
 if (import.meta.hot) {

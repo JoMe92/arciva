@@ -25,6 +25,41 @@ logger = logging.getLogger("arciva.turning")
 _lock = asyncio.Lock()
 
 
+def _turn_point(point: Sequence[float]) -> list[float]:
+    x, y = point
+    return [1 - y, x]
+
+
+def _turn_strokes(strokes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def points(flat: list[float]) -> list[float]:
+        pairs = zip(flat[::2], flat[1::2])
+        return [value for pair in pairs for value in _turn_point(pair)]
+
+    return [{**stroke, "points": points(stroke["points"])} for stroke in strokes]
+
+
+def _turn_place(step: dict[str, Any]) -> dict[str, Any]:
+    """A part of a mask or a repair, for a photo turned clockwise."""
+    result = dict(step)
+    for name in ("from", "to", "center"):
+        if name in step:
+            result[name] = _turn_point(step[name])
+    if "strokes" in step:
+        result["strokes"] = _turn_strokes(step["strokes"])
+    if "offset" in step:
+        x, y = step["offset"]
+        result["offset"] = [-y, x]
+    if step.get("type") == "radial":
+        # An ellipse looks the same after half a turn.
+        result["angle"] = ((step.get("angle") or 0.0) + 90) % 180
+    if "rect" in step:
+        x, y, width, height = step["rect"]
+        result["rect"] = [min(max(1 - y - height, 0), 1), x, height, width]
+    if "image" in step:
+        result["quarters"] = ((step.get("quarters") or 0) + 1) % 4
+    return result
+
+
 def _turn_once(quick_fix: dict[str, Any]) -> dict[str, Any]:
     """Adjustments that do to a photo turned clockwise what these did before."""
     result = dict(quick_fix)
@@ -54,6 +89,13 @@ def _turn_once(quick_fix: dict[str, Any]) -> dict[str, Any]:
             "flipVertical": bool(geometry.get("flipHorizontal")),
             "flipHorizontal": bool(geometry.get("flipVertical")),
         }
+    if quick_fix.get("retouch"):
+        result["retouch"] = [_turn_place(step) for step in quick_fix["retouch"]]
+    if quick_fix.get("layers"):
+        result["layers"] = [
+            {**layer, "mask": [_turn_place(part) for part in layer.get("mask") or []]}
+            for layer in quick_fix["layers"]
+        ]
     return result
 
 

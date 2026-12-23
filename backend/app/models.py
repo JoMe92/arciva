@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -13,11 +13,13 @@ from sqlalchemy import (
     ForeignKey,
     BigInteger,
     Integer,
+    LargeBinary,
     DateTime,
     PrimaryKeyConstraint,
     Boolean,
     text,
     JSON,
+    Index,
     UniqueConstraint,
     TypeDecorator,
     event,
@@ -117,6 +119,10 @@ class UserSession(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    # Photos of one album arrive at the same time.
+    __table_args__ = (
+        Index("uq_projects_moved_from", "user_id", "moved_from", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -132,6 +138,8 @@ class Project(Base):
     archived_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The album of another program whose photos come here, like "lightroom:Norway".
+    moved_from: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -203,7 +211,10 @@ class Asset(Base):
     camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Quarters of a full turn, clockwise, that the user gave the upright photo.
+    # From another program. Those in the file itself are in metadata_json.
+    keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # Quarters of a full turn, clockwise, that the user or the import gave the photo
+    # after its orientation in the file was applied.
     # Width and height are those of the turned photo.
     turn: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     pixel_format: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
@@ -352,6 +363,69 @@ class MetadataState(Base):
     )
 
 
+class MoveState(str, enum.Enum):
+    READING = "reading"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Move(Base):
+    """A catalog of another program, whose photos are brought over."""
+
+    __tablename__ = "moves"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Known once the catalog is read.
+    app: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    problem: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # See schemas.MoveSummary.
+    summary: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class MovePhoto(Base):
+    """A photo in such a catalog. Its file may never arrive."""
+
+    __tablename__ = "move_photos"
+    __table_args__ = (Index("ix_move_photos_name", "move_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    move_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("moves.id", ondelete="CASCADE"), nullable=False
+    )
+    # Both in the form of services/moving/record.py, to find them again.
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # The photo in the library, once it arrived.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
+class ArrivingRecord(Base):
+    """What another program knew about a photo, until the photo is processed."""
+
+    __tablename__ = "arriving_records"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    move_photo_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("move_photos.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    app: Mapped[str] = mapped_column(String(32), nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 
@@ -379,6 +453,87 @@ class Look(Base):
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
+
+
+class AnalysisStatus(str, enum.Enum):
+    WAITING = "waiting"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class AgentTurn(Base):
+    """A request in the chat, and what the assistant did."""
+
+    __tablename__ = "agent_turns"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    request: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the page shows, see schemas.AgentAnswer.
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # How each change is taken back, the first change first.
+    undo: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+
+
+class PhotoAnalysis(Base):
+    """What the AI found in a photo, or that it still has to look at it."""
+
+    __tablename__ = "photo_analyses"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SAEnum(
+            AnalysisStatus,
+            name="analysisstatus",
+            native_enum=False,
+            values_callable=lambda enum_cls: [entry.value for entry in enum_cls],
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AnalysisStatus.WAITING,
+        index=True,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # What somebody may search for, beside the words of the description.
+    search_words: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Technique, composition and subject, 0 to 100 each.
+    details: Mapped[Optional[dict[str, int]]] = mapped_column(JSON, nullable=True)
+    # Quarters of a full turn, clockwise.
+    turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    finished_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PhotoVector(Base):
+    """The meaning of a description, as numbers for the search."""
+
+    __tablename__ = "photo_vectors"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Tells whether the description has changed since.
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 16-bit floats, of length 1 together.
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class ExportJobStatus(str, enum.Enum):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, exists, insert, literal, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from ..security import (
     delete_session,
     get_current_user,
     hash_password,
+    renew_session,
     require_session,
     set_session_cookie,
 )
@@ -174,6 +175,12 @@ async def logout(
 
 @router.get("/me", response_model=schemas.UserOut)
 async def get_me(
-    current_user: models.User = Depends(get_current_user),
+    request: Request,
+    response: Response,
+    session_ctx: SessionContext = Depends(require_session),
+    db: AsyncSession = Depends(get_db),
 ) -> schemas.UserOut:
-    return schemas.UserOut(id=current_user.id, email=current_user.email)
+    """Asked at every start of the app, which also keeps the session alive."""
+    await renew_session(request, response, db, session_ctx.session)
+    user = session_ctx.user
+    return schemas.UserOut(id=user.id, email=user.email)

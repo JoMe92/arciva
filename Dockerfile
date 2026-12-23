@@ -59,6 +59,11 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY --from=native-builder /wheels /tmp/wheels
 RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -r /tmp/wheels
 
+# Finds photos that lie on their side. MIT license, see backend/app/services/upright.py.
+ADD --chmod=644 --checksum=sha256:cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba \
+    https://huggingface.co/DuarteBarbosa/deep-image-orientation-detection/resolve/9bc7687b9fd5152e220084ca23e13e7fa1daec38/orientation_model_v2_0.9882.onnx \
+    ./models/orientation.onnx
+
 COPY backend ./backend
 COPY --from=frontend-builder /workspace/frontend/dist /app/frontend_dist
 COPY docker/entrypoint.sh /usr/local/bin/arciva-entrypoint.sh

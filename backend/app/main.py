@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 import os
 import time
 from contextlib import asynccontextmanager
@@ -19,11 +20,18 @@ from .routers import (
     settings,
     hub,
     looks,
+    moves,
     trash,
+    edit_tools,
     export_jobs,
     auth,
+    ai,
+    agent,
+    network,
+    processing,
 )
 from .logging_utils import setup_logging
+from .services import jobs
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -51,11 +59,26 @@ except ModuleNotFoundError:  # pragma: no cover - optional dependency
 api_logger = logging.getLogger("arciva.api")
 startup_logger = logging.getLogger("arciva.startup")
 
+# Windows takes these from its registry, where other programs change them. Browsers run
+# no script that is sent as text.
+for _type, _suffix in (
+    ("text/javascript", ".js"),
+    ("text/css", ".css"),
+    ("application/wasm", ".wasm"),
+    ("image/svg+xml", ".svg"),
+    ("application/manifest+json", ".webmanifest"),
+    ("application/zip", ".zip"),
+):
+    mimetypes.add_type(_type, _suffix)
+
 
 class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):  # type: ignore[override]
+        file = path
+        # Starlette uses the separator of the system.
+        path = path.replace(os.sep, "/")
         try:
-            response = await super().get_response(path, scope)
+            response = await super().get_response(file, scope)
         except HTTPException as exc:
             accept = Headers(scope=scope).get("accept", "")
             is_page = "text/html" in accept and not path.startswith("v1/")
@@ -155,9 +178,21 @@ def create_app() -> FastAPI:
         startup_logger.info("Ensuring base schema on %s", db_label)
         await ensure_base_schema()
         startup_logger.info("Base schema ready on %s", db_label)
-        yield
+        if s.redis_url:
+            yield
+            return
+        from backend.worker.local import LocalJobs
 
-    app = FastAPI(title="Arciva API", version="0.47.0", lifespan=lifespan)
+        local_jobs = LocalJobs(s.worker_concurrency)
+        jobs.use_local_queue(local_jobs)
+        await local_jobs.start()
+        try:
+            yield
+        finally:
+            jobs.use_local_queue(None)
+            await local_jobs.stop()
+
+    app = FastAPI(title="Arciva API", version="0.48.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -176,14 +211,23 @@ def create_app() -> FastAPI:
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)
+    app.include_router(edit_tools.router)
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(moves.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)
+    app.include_router(ai.router)
+    app.include_router(agent.router)
+    app.include_router(network.router)
+    app.include_router(processing.router)
 
     @app.get("/health")
     async def health():
+        # Lets a second start of the desktop application find the first one.
+        if s.app_env == "desktop":
+            return {"ok": True, "app": "arciva-desktop"}
         return {"ok": True}
 
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))

@@ -154,3 +154,15 @@ async def test_worker_indexes_photos_of_earlier_versions(
     monkeypatch.setattr(worker, "INDEX_BATCH", 2)
     await worker.index_photos({})
     assert await photos("canon") == {"c"}
+
+
+def test_description_survives_a_new_reading_of_the_file():
+    from backend.app.services.photo_index import DESCRIPTION_TAG, keep_description
+
+    known = {DESCRIPTION_TAG: "A bridge"}
+    assert keep_description({"EXIF:Make": "Canon"}, known) == {
+        "EXIF:Make": "Canon",
+        **known,
+    }
+    assert keep_description({DESCRIPTION_TAG: "New"}, known) == {DESCRIPTION_TAG: "New"}
+    assert keep_description(None, None) is None

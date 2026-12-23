@@ -1,37 +1,47 @@
-# Documentation Index
+# Documentation
 
-Use this as the entry point for all project docs.
+The pages for users are also a website with search: <https://jome92.github.io/arciva/>.
 
-## Architecture
+## Using Arciva
 
-- [System overview (arc42-lite)](architecture/arc42.md)
+- [User guide](user-guide/README.md): from the first login to the export
+  - [What Arciva can do](user-guide/overview.md)
+  - [Projects](user-guide/projects.md)
+  - [Importing photos](user-guide/importing.md)
+  - [Switching from another app](user-guide/switching.md)
+  - [Library, similar photos and trash](user-guide/library.md)
+  - [Viewing and choosing](user-guide/choosing.md)
+  - [Editing](user-guide/editing.md)
+  - [RAW photos](user-guide/raw.md)
+  - [Suggestions and AI](user-guide/suggestions.md)
+  - [Exporting](user-guide/exporting.md)
+  - [Arciva on the phone](user-guide/phone.md)
+  - [Keyboard shortcuts](user-guide/shortcuts.md)
+  - [Questions and problems](user-guide/faq.md)
 
-## Backend
+## Running a server
 
-- [Backend dev guide](backend/dev-guide.md)
+- [Desktop application](desktop.md): Windows, macOS, Linux and WSL, without Docker
+- [Installation](installation.md): Linux, Raspberry Pi and Windows
+- [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
+- [Configuration](configuration.md): all settings, where data is stored, HTTPS
+- [Operations](self-hosting.md): updates, backup, restore, passwords, logs, problems
+
+## Developing
+
+- [Development setup](backend/dev-guide.md)
+- [Running without containers](operations/local-infra.md)
+- [Frontend](frontend/setup.md) and [HTTPS on your development machine](frontend/dev-https.md)
+- [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
+- [Contributing](contributing/conventions.md): commits, checks, CI, releases
+- [Rules for coding agents](Agents.md)
+- [Website of the user guide](../website/README.md)
+- [PWA test checklist](pwa-qa-checklist.md)
 
-## Frontend
+## Understanding the code
 
-- [Frontend setup (Vite + React + Tailwind)](frontend/setup.md)
-- [Dev HTTPS setup](frontend/dev-https.md)
-- [UI design system notes](frontend/arciva_ui_styling_guidelines_structure_first.md)
-- [Color tokens](frontend/arciva_stone_trail_color_system_improved.md)
-- [Accessibility and interaction](frontend/product_accessibility_ux_interaction_guideline.md)
-
-## Operations & Deployment
-
-- [Self-hosting (Docker/Compose)](self-hosting.md)
-- [Local infrastructure (Linux, no Compose)](operations/local-infra.md)
-
-## QA & Acceptance
-
-- [PWA QA checklist](pwa-qa-checklist.md)
-- [Upload initialization (feature test)](upload_initialization.feature)
-- [Import processed items (feature test)](import_processed_items.feature)
-
-## Contributing & Process
-
-- [Learning Hub (Tutorials)](learning/README.md)
-- [Contributing](contributing/conventions.md)
-- [Automation guardrails (Agents)](Agents.md)
+- [Architecture overview](architecture/arc42.md) and [decision records](architecture/adrs/README.md)
+- [Learning hub](learning/README.md): short introductions to the technologies used
+- [Specifications](../openspec/specs): what the application must do, one folder per topic
+- Design guidelines: [colours](frontend/arciva_stone_trail_color_system_improved.md), [layout and components](frontend/arciva_ui_styling_guidelines_structure_first.md), [accessibility and interaction](frontend/product_accessibility_ux_interaction_guideline.md)

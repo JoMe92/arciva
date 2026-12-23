@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -54,6 +55,9 @@ def _versioned(url: str, sha256: str, variant: str) -> str:
 def _previews(turn: int | None) -> Iterable[str]:
     # The preview of a RAW file is kept as it is, so it only fits an unturned photo.
     return (v for v in PREVIEW_VARIANTS if not turn or v != RAW_PREVIEW_VARIANT)
+
+
+REPLACE_ATTEMPTS = 40 if os.name == "nt" else 1
 
 
 class DerivativeUrls(NamedTuple):
@@ -127,12 +131,20 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     return path if path and path.exists() else None
 
 
-def _replace_file(path: Path, data: bytes) -> None:
+def replace_file(path: Path, data: bytes) -> None:
     """Write a file so that readers never see it half-written."""
     partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     try:
         partial.write_bytes(data)
-        os.replace(partial, path)
+        for attempt in range(REPLACE_ATTEMPTS):
+            try:
+                os.replace(partial, path)
+                break
+            except PermissionError:
+                # Windows refuses while somebody reads or replaces the same file.
+                if attempt == REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(0.05)
     finally:
         partial.unlink(missing_ok=True)
 
@@ -148,7 +160,7 @@ async def store_derivative(
     size: tuple[int, int],
 ) -> None:
     path = storage.derivative_path(sha256, file_variant(variant, asset.turn), "jpg")
-    await asyncio.to_thread(_replace_file, path, data)
+    await asyncio.to_thread(replace_file, path, data)
 
     # Two jobs may create the same derivative at once, so the row is upserted.
     insert = (

@@ -6,10 +6,14 @@
 mod auto;
 mod export;
 mod jpeg;
+mod lens;
 mod list;
 mod photo;
+mod profile;
+mod raw;
 mod similar;
 
+use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -40,17 +44,19 @@ type PyDerivative = (Py<PyBytes>, u32, u32);
 ///
 /// There is one upright JPEG per entry in `sizes`, which limits its long edge.
 /// Photos are never enlarged. `quarters` turns the photo clockwise; the fingerprint
-/// stays that of the file.
+/// stays that of the file. If `whole` is given, a JPEG of this quality with all pixels,
+/// not turned, comes first.
 #[pyfunction]
-#[pyo3(signature = (source, sizes, quarters=0))]
+#[pyo3(signature = (source, sizes, quarters=0, whole=None))]
 fn process_photo(
     py: Python<'_>,
     source: Source,
     sizes: Vec<u32>,
     quarters: u8,
+    whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| photo::process(&source.read()?, &sizes, quarters))
+        .detach(|| photo::process(&source.read()?, &sizes, quarters, whole))
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -66,9 +72,9 @@ fn process_photo(
 /// `format` is `JPEG`, `PNG` or `TIFF`; `quality` applies to JPEG. `long_edge`
 /// limits the finished, cropped photo. The photo is turned clockwise by `quarters`
 /// before the adjustments. PNG and TIFF keep more than 8 bits per color if the photo
-/// is only turned.
+/// is only turned. `images` is the folder with the PNG files the adjustments refer to.
 #[pyfunction]
-#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0))]
+#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0, images=None))]
 #[allow(clippy::too_many_arguments)]
 fn export_photo(
     py: Python<'_>,
@@ -79,6 +85,7 @@ fn export_photo(
     adjustments: Option<String>,
     long_edge: Option<u32>,
     quarters: u8,
+    images: Option<PathBuf>,
 ) -> PyResult<(u32, u32)> {
     let format = export::Format::parse(format, quality).map_err(PyValueError::new_err)?;
     py.detach(|| {
@@ -90,7 +97,7 @@ fn export_photo(
         let (size, file) = if let Some(file) = deep {
             ((photo.image.width(), photo.image.height()), file)
         } else {
-            let photo = photo::render(photo, adjustments.as_deref(), long_edge)?;
+            let photo = photo::render(photo, adjustments.as_deref(), long_edge, images.as_deref())?;
             ((photo.width, photo.height), export::encode(photo, format)?)
         };
         std::fs::write(&target, file).map_err(|e| e.to_string())?;
@@ -106,16 +113,17 @@ struct FinishedPhoto(photo::Finished);
 #[pymethods]
 impl FinishedPhoto {
     #[new]
-    #[pyo3(signature = (source, adjustments=None, quarters=0))]
+    #[pyo3(signature = (source, adjustments=None, quarters=0, images=None))]
     fn new(
         py: Python<'_>,
         source: Source,
         adjustments: Option<String>,
         quarters: u8,
+        images: Option<PathBuf>,
     ) -> PyResult<Self> {
         py.detach(|| {
             let photo = photo::open(&source.read()?, quarters)?;
-            photo::Finished::new(photo, adjustments.as_deref())
+            photo::Finished::new(photo, adjustments.as_deref(), images.as_deref())
         })
         .map(Self)
         .map_err(|e: String| PyValueError::new_err(e))
@@ -134,6 +142,123 @@ impl FinishedPhoto {
             .detach(|| self.0.region(part, photo_width))
             .map_err(PyValueError::new_err)?;
         Ok(PyBytes::new(py, &jpeg).unbind())
+    }
+}
+
+/// A RAW photo in linear Rec. 2020 with 16 bits per color, see `raw::Linear`.
+#[pyclass(frozen)]
+struct LinearPhoto(raw::Linear);
+
+#[pymethods]
+impl LinearPhoto {
+    /// From the `values` of a sensor with `stride` values per row. The photo is the
+    /// `area` (left, top, width, height), from whose corner the color `pattern`
+    /// repeats. `matrix` leads from the balanced colors of the camera to Rec. 2020.
+    #[staticmethod]
+    #[allow(clippy::too_many_arguments)]
+    fn from_mosaic(
+        py: Python<'_>,
+        values: PyBuffer<u16>,
+        stride: usize,
+        area: [usize; 4],
+        pattern: Vec<u8>,
+        black: [f32; 3],
+        white: f32,
+        balance: [f32; 3],
+        matrix: [[f32; 3]; 3],
+        flip: u8,
+    ) -> PyResult<Self> {
+        let values = values.to_vec(py)?;
+        let sensor = raw::Sensor {
+            stride,
+            area,
+            pattern,
+            black,
+            white,
+            balance,
+            matrix,
+        };
+        py.detach(|| raw::Linear::from_mosaic(&values, &sensor))
+            .map(|photo| Self(photo.upright(flip)))
+            .map_err(PyValueError::new_err)
+    }
+
+    /// From pixels that already are in linear Rec. 2020.
+    #[staticmethod]
+    fn from_pixels(
+        py: Python<'_>,
+        pixels: PyBuffer<u16>,
+        width: usize,
+        height: usize,
+    ) -> PyResult<Self> {
+        let pixels = pixels.to_vec(py)?;
+        if pixels.len() != width * height * 3 {
+            return Err(PyValueError::new_err("unexpected image size"));
+        }
+        Ok(Self(raw::Linear {
+            width,
+            height,
+            pixels,
+        }))
+    }
+
+    /// `(width, height)`
+    #[getter]
+    fn size(&self) -> (usize, usize) {
+        (self.0.width, self.0.height)
+    }
+
+    /// The same photo, small enough to try many profiles on it.
+    fn small(&self, py: Python<'_>, long_edge: usize) -> PyResult<Self> {
+        if long_edge == 0 {
+            return Err(PyValueError::new_err("the size must not be 0"));
+        }
+        Ok(Self(py.detach(|| self.0.small(long_edge))))
+    }
+
+    /// The photo with straight lines and bright corners, as far as the camera corrected
+    /// them in `reference`, its picture. None if there is nothing to correct.
+    fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
+        py.detach(|| {
+            let reference = photo::open(&reference, 0)?.image.into_rgb8();
+            let lens = lens::Lens::find(&self.0, &reference);
+            Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+        })
+        .map_err(|e: String| PyValueError::new_err(e))
+    }
+
+    /// The photo in sRGB as a PPM file, with 16 bits per color if `deep`. It becomes as
+    /// bright as `reference`, the picture the camera made of it, and gets the look of
+    /// the camera `profile`. Without one, or an unknown one, that is the standard.
+    #[pyo3(signature = (reference=None, deep=false, profile=None))]
+    fn finish(
+        &self,
+        py: Python<'_>,
+        reference: Option<Vec<u8>>,
+        deep: bool,
+        profile: Option<String>,
+    ) -> PyResult<Py<PyBytes>> {
+        let file = py
+            .detach(|| {
+                let exposure = match reference {
+                    Some(bytes) => {
+                        let reference = photo::open(&bytes, 0)?.image.into_rgb8();
+                        profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
+                    }
+                    None => profile::USUAL_EXPOSURE,
+                };
+                let size = (self.0.width, self.0.height);
+                let profile = profile.as_deref();
+                Ok(profile::develop(
+                    &self.0.pixels,
+                    size,
+                    exposure,
+                    profile,
+                    deep,
+                ))
+            })
+            .map_err(|e: String| PyValueError::new_err(e))?;
+        Ok(PyBytes::new(py, &file).unbind())
     }
 }
 
@@ -177,13 +302,29 @@ fn similar_photos(
         .map_err(PyValueError::new_err)
 }
 
+/// Camera profiles as `(id, name, maker, description, measured)`, in the order to show
+/// them. `maker` is empty for the one that suits all cameras.
+#[pyfunction]
+fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static str, bool)> {
+    profile::all()
+        .iter()
+        .map(|p| {
+            let measured = p.origin == profile::Origin::Measured;
+            (&*p.id, &*p.name, &*p.maker, &*p.description, measured)
+        })
+        .collect()
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
+    module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
+    module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

@@ -10,11 +10,13 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  switch: () => import('../pages/Switch'),
 }
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
 export function startPage(pathname: string) {
-  requestEarly('/auth/me')
+  // Nobody can have logged in since, so "not logged in" shows the login at once.
+  requestEarly('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
   let code = pages.projects
   if (project) {
@@ -32,6 +34,8 @@ export function startPage(pathname: string) {
   } else if (pathname === '/similar') {
     requestEarly('/v1/image-hub/similar')
     code = pages.similar
+  } else if (pathname === '/switch') {
+    code = pages.switch
   }
   // The router shows the error when it needs the page.
   code().catch(() => undefined)

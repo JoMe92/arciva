@@ -370,7 +370,7 @@ mod tests {
             serde_json::to_string(&suggestion.crop.unwrap()).unwrap()
         );
         let photo = photo::open(png.get_ref(), 0).unwrap();
-        let level = photo::render(photo, Some(&edits), None).unwrap();
+        let level = photo::render(photo, Some(&edits), None, None).unwrap();
         assert!(level.width < 600 && level.height < 400);
         let level = RgbImage::from_raw(level.width, level.height, level.pixels).unwrap();
         assert_eq!(angle(&level), None);

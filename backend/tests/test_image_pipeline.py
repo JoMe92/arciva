@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import subprocess
+import threading
 import time
 import uuid
 import zipfile
@@ -257,10 +258,13 @@ async def test_cancelled_export_stops(
 
     assets = [await add_photo(_jpeg()) for _ in range(12)]
     calls = []
+    cancelled = threading.Event()
     original = getattr(export_jobs, step)
 
     def slow(*args):
         calls.append(args)
+        # Otherwise a busy computer finishes the step before it is cancelled.
+        cancelled.wait(30)
         time.sleep(0.05)
         return original(*args)
 
@@ -279,6 +283,7 @@ async def test_cancelled_export_stops(
     while not calls:
         await asyncio.sleep(0.005)
     response = await client.post(f"/v1/export-jobs/{job.id}:cancel")
+    cancelled.set()
     assert response.json()["status"] == "cancelled"
     await task
     assert len(calls) < len(assets)

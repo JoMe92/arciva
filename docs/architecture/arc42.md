@@ -59,6 +59,7 @@ media/
   uploads/                       unfinished uploads
   originals/<sha256>.<ext>       photos, and .xmp files for RAW ratings
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
+  edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
   exports/                       finished exports
 ```
 

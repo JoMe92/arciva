@@ -17,7 +17,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "gif
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
-quickfix-renderer = { git = "https://github.com/JoMe92/arciva-chroma-lab", rev = "628b2d9fa6ef15a56d555c2a6bb3dacc2a663bb0" }
+quickfix-renderer = { git = "https://github.com/JoMe92/arciva-chroma-lab", tag = "v0.6.0" }
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }

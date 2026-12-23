@@ -97,6 +97,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:texts` | Turn photos, change the capture date, or title, caption, keywords and copyright |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
 | `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
 

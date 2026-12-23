@@ -658,8 +658,8 @@ export default function ImageHubBrowser({
               }`}
             >
               {icon}
-              <span className="xl:hidden">{shortLabel ?? label}</span>
-              <span className="hidden xl:inline">{label}</span>
+              <span className="2xl:hidden">{shortLabel ?? label}</span>
+              <span className="hidden 2xl:inline">{label}</span>
             </button>
           ))
         : null}

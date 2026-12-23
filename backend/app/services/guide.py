@@ -104,6 +104,14 @@ TOPICS: dict[str, Topic] = {
         "photo",
         ("Edit", "Looks", "Match a picture"),
     ),
+    "versions": Topic(
+        "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
+        "them. Then edit on, for example in black and white, and save that as well. A "
+        "tap on a version brings all its edits back, with the crop. Versions belong to "
+        "the photo in this project.",
+        "photo",
+        ("Edit", "Versions"),
+    ),
     "turn": Topic(
         "“More actions” has “Turn left”, “Turn right” and “Turn upright”, which finds "
         "the right way by itself. In the library, select photos for the same actions. "

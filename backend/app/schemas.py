@@ -1427,5 +1427,22 @@ class LookOut(BaseModel):
     adjustments: dict[str, Any]
 
 
+class EditVersionIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    #: Empty for the photo without edits.
+    adjustments: QuickFixAdjustments
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class EditVersionOut(BaseModel):
+    id: UUID
+    name: str
+    adjustments: dict[str, Any]
+
+
 class SuggestedAdjustmentsRequest(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)

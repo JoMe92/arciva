@@ -1,6 +1,6 @@
 ## 1. Renderer
 - [x] 1.1 Masks, layers and repairs for preview and export
-- [ ] 1.2 Release 0.6 and use it instead of a commit
+- [x] 1.2 Release 0.6 and use it instead of a commit
 
 ## 2. Server
 - [x] 2.1 Save layers and repairs, and turn them with the photo

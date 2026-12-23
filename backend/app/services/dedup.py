@@ -5,12 +5,13 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select, delete
+from sqlalchemy import func, select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
 from .links import link_asset_to_project
+from .moving.arrival import bring_over
 
 logger = logging.getLogger("arciva.dedup")
 
@@ -102,6 +103,11 @@ async def adopt_duplicate_asset(
             models.ProjectAsset.asset_id == duplicate_asset.id
         )
     )
+    await db.execute(
+        update(models.ArrivingRecord)
+        .where(models.ArrivingRecord.asset_id == duplicate_asset.id)
+        .values(asset_id=existing_asset.id)
+    )
     await db.execute(delete(models.Asset).where(models.Asset.id == duplicate_asset.id))
 
     count = (
@@ -135,3 +141,5 @@ async def adopt_duplicate_asset(
         linked,
         existing_asset.reference_count,
     )
+    if existing_asset.status == models.AssetStatus.READY:
+        await bring_over(db, existing_asset, storage, is_new=False)

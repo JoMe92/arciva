@@ -99,6 +99,7 @@ export function buildPhotoFacts(
     ['File Name', detail?.original_filename ?? photo.name],
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
+    ['Keywords', detail?.keywords?.join(', ') || null],
     ['Import Date', formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))

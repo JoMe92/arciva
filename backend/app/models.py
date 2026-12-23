@@ -19,6 +19,7 @@ from sqlalchemy import (
     Boolean,
     text,
     JSON,
+    Index,
     UniqueConstraint,
     TypeDecorator,
     event,
@@ -118,6 +119,10 @@ class UserSession(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    # Photos of one album arrive at the same time.
+    __table_args__ = (
+        Index("uq_projects_moved_from", "user_id", "moved_from", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -133,6 +138,8 @@ class Project(Base):
     archived_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The album of another program whose photos come here, like "lightroom:Norway".
+    moved_from: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -204,6 +211,8 @@ class Asset(Base):
     camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # From another program. Those in the file itself are in metadata_json.
+    keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise, that the user or the import gave the photo
     # after its orientation in the file was applied.
     # Width and height are those of the turned photo.
@@ -352,6 +361,69 @@ class MetadataState(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class MoveState(str, enum.Enum):
+    READING = "reading"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Move(Base):
+    """A catalog of another program, whose photos are brought over."""
+
+    __tablename__ = "moves"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Known once the catalog is read.
+    app: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    problem: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # See schemas.MoveSummary.
+    summary: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class MovePhoto(Base):
+    """A photo in such a catalog. Its file may never arrive."""
+
+    __tablename__ = "move_photos"
+    __table_args__ = (Index("ix_move_photos_name", "move_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    move_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("moves.id", ondelete="CASCADE"), nullable=False
+    )
+    # Both in the form of services/moving/record.py, to find them again.
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # The photo in the library, once it arrived.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
+class ArrivingRecord(Base):
+    """What another program knew about a photo, until the photo is processed."""
+
+    __tablename__ = "arriving_records"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    move_photo_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("move_photos.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    app: Mapped[str] = mapped_column(String(32), nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
 
 
 class AppSetting(Base):

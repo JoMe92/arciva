@@ -20,6 +20,7 @@ from .routers import (
     settings,
     hub,
     looks,
+    moves,
     trash,
     edit_tools,
     export_jobs,
@@ -213,6 +214,7 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(moves.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)
     app.include_router(ai.router)

@@ -33,5 +33,4 @@ The interface is older than this design system. When you change one of these pla
 
 ## To decide
 
-- The logo and the log in page say **Archiver**, everything else says **Arciva**.
 - `frontend/moockup/` holds an old draft of buttons in 23 tones. Nothing uses it, and it contradicts this design system.

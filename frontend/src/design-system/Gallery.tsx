@@ -363,7 +363,7 @@ export default function Gallery() {
     <div className="min-h-dvh bg-surface-subtle text-text">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex min-h-bar max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-2 lg:px-6">
-          <StoneTrailLogo title="Arciva" />
+          <StoneTrailLogo />
           <div className="w-64">
             <SegmentedChoice
               label="Appearance"

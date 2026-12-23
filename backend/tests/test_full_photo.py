@@ -82,6 +82,7 @@ async def test_a_photo_is_read_once_and_forgotten(tmp_path, monkeypatch):
         path.write_bytes(_photo((300, 200)))
         keys.append(PhotoKey(path, None, 0))
     a, b, c = keys
+    monkeypatch.setattr(full_photo, "MAX_PHOTOS", 2)
     photos, part = FullPhotos(), (0.0, 0.0, 0.5, 0.5)
     await asyncio.gather(*(photos.region(a, part, 300) for _ in range(5)))
     assert len(read) == 1

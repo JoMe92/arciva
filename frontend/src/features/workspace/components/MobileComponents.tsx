@@ -122,6 +122,7 @@ export function MobileGridToolbar({
   selectedCount,
   onToggleSelecting,
   onSelectAll,
+  onCompare,
   onImport,
 }: {
   count: number
@@ -129,6 +130,8 @@ export function MobileGridToolbar({
   selectedCount: number
   onToggleSelecting: () => void
   onSelectAll: () => void
+  /** Undefined unless the selected photos can be compared. */
+  onCompare?: () => void
   onImport: () => void
 }) {
   const label = selecting
@@ -142,6 +145,15 @@ export function MobileGridToolbar({
         {label}
       </span>
       <div className="flex items-center">
+        {onCompare ? (
+          <button
+            type="button"
+            onClick={onCompare}
+            className="h-11 rounded-full px-3 font-semibold text-[var(--primary-strong,#8A5237)] max-[380px]:px-2"
+          >
+            Compare
+          </button>
+        ) : null}
         {selecting ? (
           <button
             type="button"

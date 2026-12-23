@@ -57,6 +57,7 @@ export function TopBar({
   onRemove,
   onTurn,
   onChangeDate,
+  onCompare,
 }: {
   projectName: string
   onBack: () => void
@@ -92,6 +93,8 @@ export function TopBar({
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   onChangeDate?: () => void
+  /** Undefined unless the selected photos can be compared. */
+  onCompare?: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -493,6 +496,17 @@ export function TopBar({
           Filters
           {filterCount ? <CountBadge count={filterCount} /> : null}
         </button>
+        {onCompare ? (
+          <button
+            type="button"
+            onClick={onCompare}
+            className={pillClasses}
+            title="Compare the selected photos (Shift + C)"
+          >
+            Compare
+            <CountBadge count={selectedCount} />
+          </button>
+        ) : null}
         {onQuickFix ? (
           <QuickFixMenu selectedCount={selectedCount} onAction={onQuickFix} disabled={!canExport} />
         ) : null}
@@ -735,6 +749,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Shift + C', description: 'Compare two to four selected photos' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },

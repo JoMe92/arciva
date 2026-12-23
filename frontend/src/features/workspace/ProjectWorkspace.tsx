@@ -40,6 +40,7 @@ import type {
 } from './types'
 import type { PendingItem } from './importTypes'
 import { TopBar } from './components/TopBar'
+import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { QuickFixAction } from './components/QuickFixMenu'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
@@ -458,6 +459,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     placeholderRatio,
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
+    pixelWidth: item.width ?? existing?.pixelWidth ?? null,
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -1444,7 +1446,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
   }, [visible, current])
 
+  const selectionSizeRef = useRef(0)
   useEffect(() => {
+    const previousSize = selectionSizeRef.current
+    selectionSizeRef.current = selectedPhotoIds.size
     if (!visible.length) {
       suppressSelectionSyncRef.current = false
       return
@@ -1459,6 +1464,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const photo = visible[current]
     if (!photo) return
     if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
+      return
+    }
+    // The others were rejected and are hidden now. The last one stays selected.
+    const left = visible.findIndex((item) => selectedPhotoIds.has(item.id))
+    if (previousSize > 1 && left >= 0) {
+      setCurrent(left)
       return
     }
     setSelectedPhotoIds((prev) => {
@@ -2385,6 +2396,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const copyEdits = () => {
     if (canCopyEdits) setCopiedEdits(cloneQuickFixState(copySource))
   }
+  // Part of the history, so that the back gesture leaves the comparison.
+  const comparedIds = (location.state as { compare?: string[] } | null)?.compare
+  const comparedPhotos = (comparedIds ?? []).flatMap((photoId) => photoById.get(photoId) ?? [])
+  const showComparison = (ids: string[], replace = false) =>
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { state: { workspace: compactNav, compare: ids }, replace }
+    )
+  const compareSelected =
+    actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
+      ? () => showComparison(selectedPhotos.map((photo) => photo.id))
+      : undefined
   const canPasteEdits = actionCount > 0 && copiedEdits !== null
   const pasteEdits = () => {
     if (canPasteEdits) transferLook(copiedEdits, selectedPhotoIds, 'Paste edits')
@@ -2395,6 +2418,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
+    onCompareSelected: compareSelected,
   })
 
   const renderDetailView = (showFilmstrip: boolean) => (
@@ -2602,6 +2626,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onUndo={history.canUndo ? history.undo : undefined}
         onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
         onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
+        onCompare={compareSelected}
         onChangeDate={actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
         backLabel={
@@ -2783,6 +2808,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
                       onSelectAll={selectAll}
+                      onCompare={selecting ? compareSelected : undefined}
                       onImport={() => setImportOpen(true)}
                     />
                   ) : null}
@@ -2945,6 +2971,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             )
           }
           onClose={() => setDating(null)}
+        />
+      ) : null}
+      {comparedPhotos.length > 1 ? (
+        <CompareDialog
+          photos={comparedPhotos}
+          adjustments={quickFixStateByPhoto}
+          onChange={(photoId, patch) => applyInteraction(new Set([photoId]), patch)}
+          onRemove={(photoId) => {
+            const others = comparedPhotos.flatMap((photo) => (photo.id === photoId ? [] : photo.id))
+            if (others.length > 1) showComparison(others, true)
+            else navigate(-1)
+          }}
+          onClose={() => navigate(-1)}
         />
       ) : null}
       <GeneralSettingsDialog

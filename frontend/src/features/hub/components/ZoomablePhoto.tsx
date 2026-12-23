@@ -7,14 +7,14 @@ import { ZoomControls } from '../../workspace/components/ZoomControls'
 
 type Point = { x: number; y: number }
 /** How much the photo is magnified, and how far its middle is from that of the screen. */
-type View = Point & { zoom: number }
+export type View = Point & { zoom: number }
 
 export type ZoomHandle = {
   /** 0 shows the whole photo. */
   zoomBy: (factor: number) => void
 }
 
-const WHOLE: View = { zoom: 1, x: 0, y: 0 }
+export const WHOLE: View = { zoom: 1, x: 0, y: 0 }
 const TAP_DISTANCE = 10
 const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 40
@@ -32,6 +32,11 @@ export default function ZoomablePhoto({
   previous,
   next,
   onSwipe,
+  adjustments = null,
+  previewComplete = true,
+  view: sharedView,
+  onViewChange,
+  controls = true,
   ref,
 }: {
   assetId: string
@@ -44,20 +49,30 @@ export default function ZoomablePhoto({
   /** The photos beside this one. */
   previous?: SwipeNeighbour | null
   next?: SwipeNeighbour | null
-  onSwipe: (delta: 1 | -1) => void
+  onSwipe?: (delta: 1 | -1) => void
+  /** What the photo looks like, for its real pixels. */
+  adjustments?: object | null
+  /** False if the preview is so small that the real pixels are always needed. */
+  previewComplete?: boolean
+  /** For several photos that are magnified together. */
+  view?: View
+  onViewChange?: React.Dispatch<React.SetStateAction<View>>
+  controls?: boolean
   ref?: React.Ref<ZoomHandle>
 }) {
   const { compact } = useCompactLayout()
   const areaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
-  const [view, setView] = useState(WHOLE)
+  const [ownView, setOwnView] = useState(WHOLE)
+  const view = sharedView ?? ownView
+  const setView = onViewChange ?? setOwnView
   const [moving, setMoving] = useState(false)
   // Another photo is shown as a whole. The fingers may already be on it.
   const [shownId, setShownId] = useState(assetId)
   if (shownId !== assetId) {
     setShownId(assetId)
-    setView(WHOLE)
+    setOwnView(WHOLE)
     setLoaded(null)
   }
   const trackRef = useRef<HTMLDivElement>(null)
@@ -66,7 +81,7 @@ export default function ZoomablePhoto({
     photoId: assetId,
     hasPrevious: !!previous,
     hasNext: !!next,
-    onStep: onSwipe,
+    onStep: (delta) => onSwipe?.(delta),
   })
 
   useLayoutEffect(() => {
@@ -164,7 +179,8 @@ export default function ZoomablePhoto({
     single.current = pointers.current.size === 1 ? point : null
     setMoving(true)
     if (!single.current) swipe.cancel()
-    else if (!zoomed && event.pointerType === 'touch') swipe.start(point, event.timeStamp)
+    else if (onSwipe && !zoomed && event.pointerType === 'touch')
+      swipe.start(point, event.timeStamp)
   }
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const before = pointers.current.get(event.pointerId)
@@ -212,10 +228,10 @@ export default function ZoomablePhoto({
     assetId,
     previewUrl: preview,
     previewWidth: loaded?.width ?? 0,
-    adjustments: null,
+    adjustments,
     visible,
     photoWidth: shownWidth * density,
-    enabled: zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE,
+    enabled: !previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE),
   })
   const transition = (names: string[]) =>
     moving ? 'none' : names.map((name) => `${name} 120ms ease-out`).join(', ')
@@ -290,7 +306,7 @@ export default function ZoomablePhoto({
           </p>
         )}
       </div>
-      {preview && !compact ? (
+      {preview && controls && !compact ? (
         <ZoomControls
           zoom={zoom}
           minZoom={1}

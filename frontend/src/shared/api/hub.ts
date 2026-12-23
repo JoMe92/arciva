@@ -151,13 +151,23 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
   )
 }
 
+/** Quarters of a full turn, clockwise. */
+export type Quarters = 1 | 2 | 3
+
 export type TurnedPhoto = Pick<
   ImageHubAsset,
   'asset_id' | 'width' | 'height' | 'thumb_url' | 'medium_url' | 'grid_url' | 'preview_url'
 >
 
+/** Finds photos that are not upright, without turning them. */
+export const findTurns = (assetIds: string[]) =>
+  request<{ asset_id: string; quarters: Quarters }[]>('/v1/image-hub/assets:find-turns', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds }),
+  })
+
 /** Turns photos clockwise. The answer lacks photos that cannot be turned. */
-export const turnLibraryPhotos = (assetIds: string[], quarters: 1 | 3) =>
+export const turnLibraryPhotos = (assetIds: string[], quarters: Quarters) =>
   request<TurnedPhoto[]>('/v1/image-hub/assets:turn', {
     method: 'POST',
     body: JSON.stringify({ asset_ids: assetIds, quarters }),

@@ -130,6 +130,7 @@ import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
 import ActionBar from '../../components/ActionBar'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
+import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
@@ -1888,7 +1889,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
   }, [])
   const turnBatch = useCallback(
-    async (ids: string[], quarters: 1 | 3) => {
+    async (ids: string[], quarters: 1 | 2 | 3) => {
       const items = await turnPhotos(id!, ids, quarters)
       for (const item of items) {
         // The details would show the old picture until they are loaded again.
@@ -1918,7 +1919,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       predicate: ({ queryKey }) => /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
     })
   }, [queryClient])
-  const { turn, turningRef, inOrder } = useTurnPhotos({
+  const { turn, turnUpright, turningRef, inOrder } = useTurnPhotos({
     turnBatch,
     onFinished: refreshAfterTurn,
     saveEdits,
@@ -2098,6 +2099,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const turnSelection = (quarters: 1 | 3) =>
     turn(fileIdsOf(selectedPhotos), quarters, selectedPhotos.length)
+  const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
       const open = visible.filter((photo) => photo.id === currentAssetId)
@@ -2433,6 +2435,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           onSelect: () => turnSelection(1),
         },
         {
+          key: 'upright',
+          label: 'Turn upright',
+          icon: <UprightIcon className="h-5 w-5" />,
+          onSelect: uprightSelection,
+        },
+        {
           key: 'export',
           label: 'Export',
           icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
@@ -2554,6 +2562,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onUndo={history.canUndo ? history.undo : undefined}
         onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
         onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
+        onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
         onCompare={compareSelected}
         onChangeDate={actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}

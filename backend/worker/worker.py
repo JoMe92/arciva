@@ -33,11 +33,13 @@ from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
     BACKFILLED_VARIANTS,
+    MEDIUM_VARIANT,
     RAW_PREVIEW_VARIANT,
     create_missing_derivatives,
     store_derivative,
 )
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
+from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
 
 # OpenTelemetry Imports
@@ -388,6 +390,25 @@ async def ingest_asset(ctx, asset_id: str):
                         timestamp=now,
                     )
                     return {"duplicate_of": str(collision.id), "pixel": True}
+
+            # Only new photos: what the user turned later must stay that way.
+            if processed and temp_exists and asset.turn is None:
+                previews = dict(zip(DERIVATIVE_SIZES, derivatives))
+                quarters = await turn_for_import(
+                    previews[MEDIUM_VARIANT][0], processed[:2], metadata_payload
+                )
+                if quarters:
+                    asset.turn = quarters
+                    width, height = height, width
+                    processed = await _process_photo_async(
+                        raw_preview_bytes or source_path, quarters
+                    )
+                    derivatives = processed[3]
+                    logger.info(
+                        "ingest_asset: asset=%s turned upright quarters=%s",
+                        asset_id,
+                        quarters,
+                    )
 
             for variant, (data, dw, dh) in zip(DERIVATIVE_SIZES, derivatives):
                 await store_derivative(

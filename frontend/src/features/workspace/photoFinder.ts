@@ -84,7 +84,8 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
     setLens,
     /** Ids of the matching photos, or null without a search. */
     matches,
-    failed: active && isError,
+    /** Results from before still count if only asking again fails. */
+    failed: active && isError && !data,
     activeCount: (search.trim() ? 1 : 0) + (camera ? 1 : 0) + (lens ? 1 : 0),
     /** Changes with everything that puts other photos at the start of the list. */
     listKey: `${order} ${query}`,

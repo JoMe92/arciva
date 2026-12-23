@@ -100,3 +100,15 @@ it('searches again when a photo is processed', async () => {
   show([photo('READY'), photo('READY')])
   expect(await screen.findByText('a,b,c')).toBeInTheDocument()
 })
+
+it('keeps the results if asking again fails', async () => {
+  const { show } = renderFinder()
+  fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'x' } })
+  expect(await screen.findByText('a,b')).toBeInTheDocument()
+  vi.mocked(fetchImageHubMatches).mockClear().mockRejectedValue(new Error('offline'))
+  window.dispatchEvent(new Event('visibilitychange'))
+  await waitFor(() => expect(fetchImageHubMatches).toHaveBeenCalledTimes(2))
+  show(PHOTOS)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('a,b')).toBeInTheDocument()
+})

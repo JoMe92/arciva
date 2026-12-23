@@ -21,7 +21,7 @@ import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
-import { QuickFixMenu, QuickFixAction } from './QuickFixMenu'
+import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
 const SHORTCUTS_LEGEND_ID = 'shortcuts-legend'
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
@@ -197,7 +197,7 @@ export function TopBar({
   const compact = layout === 'mobile'
   const canExport = selectedCount > 0
 
-  const menuItems: OverflowMenuItem[] = [
+  const allItems: OverflowMenuItem[] = [
     ...(compact && onUndo
       ? [
           {
@@ -247,8 +247,9 @@ export function TopBar({
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
     },
-    ...([1, 3] as const).map((quarters) => ({
+    ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
+      separated: quarters === 3,
       label: quarters === 1 ? 'Turn right' : 'Turn left',
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
       onSelect: () => onTurn?.(quarters),
@@ -263,6 +264,7 @@ export function TopBar({
     },
     {
       key: 'remove',
+      separated: true,
       label: 'Remove from project',
       icon: <FolderMinusIcon className="h-5 w-5" />,
       onSelect: () => onRemove?.('project'),
@@ -277,7 +279,8 @@ export function TopBar({
     },
     {
       key: 'stack',
-      label: 'Stack JPEG + RAW',
+      separated: true,
+      label: 'Stack RAW pairs',
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => onToggleStackPairs(!stackPairsEnabled),
       disabled: stackTogglePending,
@@ -317,6 +320,8 @@ export function TopBar({
         ]
       : []),
   ]
+  // What cannot be done at the moment would only hide the rest.
+  const menuItems = allItems.filter((item) => item.checked !== undefined || !item.disabled)
 
   const toggleFilters = () => {
     if (filtersOpen) {
@@ -523,7 +528,25 @@ export function TopBar({
           </button>
         ) : null}
         {onQuickFix ? (
-          <QuickFixMenu selectedCount={selectedCount} onAction={onQuickFix} disabled={!canExport} />
+          <OverflowMenu
+            label="Automatic corrections"
+            items={AUTO_ACTIONS.map(({ key, label }) => ({
+              key,
+              label,
+              separated: key === 'all',
+              onSelect: () => onQuickFix(key),
+            }))}
+            trigger={{
+              content: (
+                <>
+                  <WandIcon className="h-4 w-4" aria-hidden="true" />
+                  Auto
+                </>
+              ),
+              className: pillClasses,
+            }}
+            disabled={!canExport}
+          />
         ) : null}
         <button
           type="button"

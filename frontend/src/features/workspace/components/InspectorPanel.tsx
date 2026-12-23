@@ -237,7 +237,7 @@ export function InspectorPanel({
     <aside
       id={RIGHT_PANEL_ID}
       role="complementary"
-      aria-label="Image Details panel"
+      aria-label="Photo panel"
       className={`relative h-full min-h-0 ${isMobilePanel ? `touch-panel ${activeTab === 'quick-fix' ? 'px-3 pt-3' : ''}` : ''}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
@@ -252,7 +252,7 @@ export function InspectorPanel({
               <div className="flex items-center gap-3 mb-2">
                 <button
                   type="button"
-                  aria-label="Collapse Image Details panel"
+                  aria-label="Collapse photo panel"
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
@@ -261,7 +261,7 @@ export function InspectorPanel({
                 </button>
                 <InspectorIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
                 <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                  Image Details
+                  Photo
                 </span>
               </div>
               <div role="tablist" className="grid grid-cols-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1">
@@ -278,7 +278,7 @@ export function InspectorPanel({
                     : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
                     }`}
                 >
-                  Details
+                  Info
                 </button>
                 <button
                   type="button"
@@ -293,7 +293,7 @@ export function InspectorPanel({
                     : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
                     }`}
                 >
-                  Quick Fix
+                  Edit
                 </button>
               </div>
             </header>
@@ -451,13 +451,13 @@ function InspectorRail({
   return (
     <div
       role="toolbar"
-      aria-label="Image Details panel rail"
+      aria-label="Photo panel rail"
       className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
     >
       <div className="flex flex-col items-center gap-2">
         <InspectorRailButton
           icon={<ChevronLeftIcon className="h-4 w-4" />}
-          label="Expand Image Details panel"
+          label="Expand photo panel"
           onClick={onExpand}
         />
         <RailDivider />

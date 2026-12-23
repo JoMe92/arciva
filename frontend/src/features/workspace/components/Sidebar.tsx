@@ -492,7 +492,7 @@ function ProjectOverviewDetails({
           className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
         />
         {renameError ? (
-          <span className="mt-1 block text-[11px] text-[#B42318]">{renameError}</span>
+          <span className="mt-1 block text-[11px] text-[var(--danger,#C73A37)]">{renameError}</span>
         ) : null}
       </label>
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
@@ -573,7 +573,7 @@ function ProjectOverviewDetails({
           <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
         </div>
       </div>
-      {updateError ? <p className="text-[11px] text-[#B42318]">{updateError}</p> : null}
+      {updateError ? <p className="text-[11px] text-[var(--danger,#C73A37)]">{updateError}</p> : null}
     </div>
   )
 }

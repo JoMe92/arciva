@@ -35,7 +35,9 @@ export default function ProjectList({
   }
   if (error) {
     return (
-      <div className="p-4 text-xs text-[#B42318]">Failed to load projects. {error.message}</div>
+      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">
+        Failed to load projects. {error.message}
+      </div>
     )
   }
   if (!projects.length) {

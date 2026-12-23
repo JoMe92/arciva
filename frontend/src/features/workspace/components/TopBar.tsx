@@ -97,7 +97,7 @@ export function TopBar({
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-  const { mode, toggle } = useTheme()
+  const { mode, setPreference } = useTheme()
 
   const syncFiltersAnchor = useCallback(() => {
     if (!filtersButtonRef.current) return
@@ -271,7 +271,7 @@ export function TopBar({
       key: 'theme',
       label: 'Dark theme',
       icon: <MoonIcon className="h-5 w-5" />,
-      onSelect: toggle,
+      onSelect: () => setPreference(mode === 'dark' ? 'light' : 'dark'),
       checked: mode === 'dark',
     },
     ...(compact
@@ -326,7 +326,7 @@ export function TopBar({
       {renameError ? (
         <span
           role="alert"
-          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[#B42318] shadow"
+          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[var(--danger,#C73A37)] shadow"
         >
           {renameError}
         </span>
@@ -416,12 +416,7 @@ export function TopBar({
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"
         >
-          <StoneTrailLogo
-            className="shrink-0"
-            showLabel={false}
-            mode={mode}
-            onToggleTheme={toggle}
-          />
+          <StoneTrailLogo className="shrink-0" showLabel={false} />
           <button
             type="button"
             onClick={onBack}

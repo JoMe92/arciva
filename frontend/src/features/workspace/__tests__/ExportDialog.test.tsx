@@ -150,4 +150,42 @@ describe('ExportDialog', () => {
     )
     expect(await screen.findByText('0 of 1 photos')).toBeTruthy()
   })
+
+  it('exports with a watermark, own names and a largest size', async () => {
+    open([photo('a')])
+    fireEvent.change(screen.getByLabelText('Watermark'), { target: { value: '© Ada' } })
+    fireEvent.change(screen.getByLabelText('Place of the watermark'), {
+      target: { value: 'center' },
+    })
+    fireEvent.change(screen.getByLabelText('Largest file in KB'), { target: { value: '500' } })
+    fireEvent.change(screen.getByLabelText('Sharpen for the output'), {
+      target: { value: 'low' },
+    })
+    fireEvent.change(screen.getByLabelText('File names'), { target: { value: 'own' } })
+    const pattern = screen.getByLabelText('Pattern of the names')
+    const button = screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement
+    fireEvent.change(pattern, { target: { value: '{place}' } })
+    expect(screen.getByRole('alert').textContent).toBe('{place} is unknown.')
+    expect(button.disabled).toBe(true)
+    fireEvent.change(pattern, { target: { value: '{date} {number}' } })
+    start()
+    await screen.findByText('Export ready')
+    expect(vi.mocked(exportAsImages).mock.calls[0][0]).toMatchObject({
+      watermark: { text: '© Ada', place: 'center' },
+      maxFileKb: 500,
+      sharpening: 'low',
+      namePattern: '{date} {number}',
+    })
+  })
+
+  it('knows presets of earlier versions', () => {
+    const settings = { outputFormat: 'PNG', rawHandling: 'developed', sizeMode: 'original' }
+    localStorage.setItem(
+      'workspace-export-presets',
+      JSON.stringify([{ id: 'old', name: 'Old one', settings }])
+    )
+    open([photo('a')])
+    fireEvent.click(purpose(/Old one/))
+    expect(purpose(/Old one/).checked).toBe(true)
+  })
 })

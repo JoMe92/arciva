@@ -44,4 +44,5 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Architecture overview](architecture/arc42.md) and [decision records](architecture/adrs/README.md)
 - [Learning hub](learning/README.md): short introductions to the technologies used
 - [Specifications](../openspec/specs): what the application must do, one folder per topic
+- [Comparison with Lightroom and Capture One](feature-comparison.md): what is missing, and in which order it comes
 - [Design system](design-system/README.md): colours, text, elements and patterns of the interface

@@ -6,7 +6,30 @@ export type RawHandlingStrategy = 'raw' | 'developed'
 export type ExportSizeMode = 'original' | 'resize'
 export type ContactSheetFormat = 'JPEG' | 'TIFF' | 'PDF'
 
-export type ExportPhotosPayload = {
+export type ExportSharpening = 'none' | 'low' | 'standard' | 'high'
+export type WatermarkPlace = 'top-left' | 'top-right' | 'center' | 'bottom-left' | 'bottom-right'
+
+export type ExportWatermark = {
+  /** Without a text, there is no watermark. */
+  text: string
+  place: WatermarkPlace
+  /** Width as a part of the photo. */
+  size: number
+  opacity: number
+  tone: 'light' | 'dark'
+}
+
+/** What happens to the files besides their format and size. */
+export type ExportFinish = {
+  /** Like "{date}-{number}". Empty for the names of the originals. */
+  namePattern: string
+  sharpening: ExportSharpening
+  watermark: ExportWatermark
+  /** Largest JPEG in KB, or null for any size. */
+  maxFileKb: number | null
+}
+
+export type ExportPhotosPayload = ExportFinish & {
   /** Null for photos of the library. */
   projectId: string | null
   photoIds: string[]
@@ -20,6 +43,8 @@ export type ExportPhotosPayload = {
   includeLocation: boolean
   /** Without them, photos are exported as they were taken. */
   includeEdits: boolean
+  /** The number of the first photo in the file names. */
+  firstNumber?: number
 }
 
 export type ExportProgressSnapshot = {
@@ -76,6 +101,12 @@ export async function exportSelectedPhotos(
       contact_sheet_format: payload.contactSheetFormat,
       include_location: payload.includeLocation,
       include_edits: payload.includeEdits,
+      name_pattern: payload.namePattern.trim() || undefined,
+      first_number: payload.firstNumber,
+      sharpening: payload.sharpening,
+      watermark: payload.watermark.text.trim() ? payload.watermark : undefined,
+      max_file_kb:
+        payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
     },
   }
 
@@ -114,7 +145,7 @@ export async function exportAsImages(
     while (next < photoIds.length && !stop.signal.aborted) {
       const index = next++
       const { url, filename } = await exportSelectedPhotos(
-        { ...payload, photoIds: [photoIds[index]] },
+        { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
         { signal: stop.signal }
       )
       const res = await fetch(url, { credentials: 'include', signal: stop.signal })

@@ -16,6 +16,7 @@ analysis = Analysis(
     datas=[
         (str(root / "frontend" / "dist"), "frontend_dist"),
         (str(root / "backend" / "app" / "knowledge"), "backend/app/knowledge"),
+        (str(root / "backend" / "app" / "fonts"), "backend/app/fonts"),
         (str(tools / "exiftool"), "exiftool"),
         *copy_metadata("mcp"),
         (str(tools / "models"), "models"),

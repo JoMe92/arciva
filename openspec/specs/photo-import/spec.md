@@ -126,3 +126,10 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 #### Scenario: Imported again after a break
 - **WHEN** a photo is imported again whose first upload did not finish
 - **THEN** it is stored and processed like a new one
+
+### Requirement: Imported photos are processed at once
+The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker is idle.
+
+#### Scenario: Single photo
+- **WHEN** one photo is uploaded while nothing else is processed
+- **THEN** its processing begins within 0.2 seconds

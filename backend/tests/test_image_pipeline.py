@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from backend.app import models
 from backend.app.adapters.raw_py import RawPyAdapter
 from backend.app.db import configure_sqlite
+from backend.app.exiftool import ExifTool
 from backend.app.imaging import _get_exiftool_cmd
 from backend.app.services import derivatives
 from backend.app.storage import PosixStorage
@@ -112,6 +113,121 @@ async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
     with zipfile.ZipFile(BytesIO(download.content)) as files:
         assert len(files.namelist()) == 2
         assert files.testzip() is None
+
+
+@pytest.mark.asyncio
+async def test_exported_files_keep_their_names(client, add_photo):
+    async def export(names, **settings):
+        photos = [await add_photo(_jpeg(exif=_camera_exif()), name) for name in names]
+        response = await client.post(
+            "/v1/export-jobs",
+            json={
+                "project_id": str(add_photo.project_id),
+                "photo_ids": [str(photo.id) for photo in photos],
+                "settings": settings,
+            },
+        )
+        job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+        assert job["status"] == "completed", job
+        return job, (await client.get(job["download_url"])).content
+
+    job, data = await export(["Error_Zoë & Jörg (1).JPG"])
+    assert job["artifact_filename"] == "Error_Zoë & Jörg (1).jpg"
+    with Image.open(BytesIO(data)) as image:
+        assert image.getexif()[0x010F] == "Fujifilm"
+
+    names = ["IMG_1.jpg", "img_1.JPG", "a:b?.jpg", "山.jpg", "ä" * 150 + ".jpg"]
+    _, data = await export(names, contact_sheet_enabled=True)
+    with zipfile.ZipFile(BytesIO(data)) as files:
+        assert set(files.namelist()) == {
+            "IMG_1.jpg",
+            "img_1-1.jpg",
+            "a-b-.jpg",
+            "山.jpg",
+            "ä" * 100 + ".jpg",
+            "contact-sheet.pdf",
+        }
+
+
+@pytest.mark.asyncio
+async def test_state_of_an_export_waits_for_news(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    monkeypatch.setattr("backend.app.routers.export_jobs.WAIT_SECONDS", 0.3)
+    asset = await add_photo(_jpeg())
+    async with TestSessionLocal() as db:
+        job = models.ExportJob(
+            user_id=USER_ID,
+            project_id=add_photo.project_id,
+            photo_ids=[str(asset.id)] * 2,
+            settings={},
+            status=models.ExportJobStatus.RUNNING,
+            total_photos=2,
+        )
+        db.add(job)
+        await db.commit()
+
+        async def state(known_files):
+            begin = time.monotonic()
+            response = await client.get(
+                f"/v1/export-jobs/{job.id}", params={"known_files": known_files}
+            )
+            return response.json(), time.monotonic() - begin
+
+        # Nothing new: the answer comes when the time is over.
+        answer, seconds = await state(0)
+        assert (answer["exported_files"], seconds >= 0.3) == (0, True)
+
+        monkeypatch.setattr("backend.app.routers.export_jobs.WAIT_SECONDS", 20)
+        waiting = asyncio.create_task(state(0))
+        await asyncio.sleep(0.1)
+        assert not waiting.done()
+        job.exported_files = 1
+        await db.commit()
+        answer, seconds = await waiting
+        assert (answer["exported_files"], seconds < 10) == (1, True)
+
+        waiting = asyncio.create_task(state(1))
+        await asyncio.sleep(0.1)
+        job.status = models.ExportJobStatus.FAILED
+        await db.commit()
+        answer, seconds = await waiting
+        assert (answer["status"], seconds < 10) == ("failed", True)
+
+
+@pytest.mark.asyncio
+async def test_metadata_is_written_by_one_process(tmp_path, monkeypatch):
+    from backend.app.services import export_metadata
+
+    starts = []
+
+    def command():
+        starts.append(1)
+        return _get_exiftool_cmd()
+
+    writer = ExifTool(command, messages=True)
+    monkeypatch.setattr(export_metadata, "_WRITER", writer)
+    source = tmp_path / "source.jpg"
+    source.write_bytes(_jpeg(exif=_camera_exif()))
+    try:
+        for name in ("a.jpg", "ü ö.jpg"):
+            rendered = tmp_path / name
+            rendered.write_bytes(_jpeg())
+            file = export_metadata.ExportedFile(source, rendered, False)
+            export_metadata.write_metadata([file], False)
+            with Image.open(rendered) as image:
+                assert image.getexif()[0x010F] == "Fujifilm"
+        # Whatever cannot be read may still contain a place.
+        broken = tmp_path / "broken.jpg"
+        broken.write_bytes(b"no photo")
+        for path in (broken, tmp_path / "gone.jpg"):
+            with pytest.raises(RuntimeError, match="location"):
+                export_metadata.write_metadata(
+                    [export_metadata.ExportedFile(path, path, True)], False
+                )
+    finally:
+        writer.close()
+    assert len(starts) == 1
 
 
 @pytest.mark.asyncio
@@ -292,7 +408,8 @@ async def test_copied_export_loses_the_location(
 
     # Without exiftool the location must not slip through.
     monkeypatch.setattr(
-        "backend.app.services.export_metadata._get_exiftool_cmd", lambda: ["missing"]
+        "backend.app.services.export_metadata._WRITER",
+        ExifTool(lambda: ["missing"], messages=True),
     )
     job, _ = await _export(client, add_photo.project_id, asset, output_format="TIFF")
     assert job["status"] == "failed"

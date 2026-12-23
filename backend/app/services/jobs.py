@@ -2,12 +2,27 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Protocol
+from uuid import UUID
 
 from arq import create_pool
-from arq.connections import RedisSettings
+from arq.connections import ArqRedis, RedisSettings
+from arq.constants import (
+    default_queue_name,
+    health_check_key_suffix,
+    job_key_prefix,
+)
+from arq.jobs import DeserializationError, deserialize_job
+from redis.exceptions import RedisError
 
 from ..deps import get_settings
+
+logger = logging.getLogger("arciva.jobs")
+
+WORKER_SIGN_KEY = default_queue_name + health_check_key_suffix
+# The sign outlives the interval by a second.
+WORKER_SIGN_SECONDS = 20
 
 
 class JobQueue(Protocol):
@@ -32,3 +47,49 @@ async def enqueue(function: str, *args: str) -> None:
         await redis.enqueue_job(function, *args)
     finally:
         await redis.close()
+
+
+async def worker_is_running() -> bool:
+    """Whether somebody does the work. Jobs are accepted without a worker, too."""
+    if _local is not None:
+        return True
+    settings = RedisSettings.from_dsn(get_settings().redis_url)
+    settings.conn_retries = 0
+    try:
+        redis = await create_pool(settings)
+    except (RedisError, OSError, TimeoutError):
+        logger.warning("Redis does not answer, photos are not processed")
+        return False
+    try:
+        return bool(await redis.exists(WORKER_SIGN_KEY))
+    except (RedisError, OSError, TimeoutError):
+        return False
+    finally:
+        await redis.close()
+
+
+async def _queued_photos(redis: ArqRedis) -> set[str]:
+    # queued_jobs() of arq fails if one of the jobs has expired.
+    photos = set()
+    for job_id in await redis.zrange(default_queue_name, 0, -1):
+        stored = await redis.get(job_key_prefix + job_id.decode())
+        if stored is None:
+            continue
+        try:
+            job = deserialize_job(stored)
+        except DeserializationError:
+            continue
+        if job.function == "ingest_asset":
+            photos.add(str(job.args[0]))
+    return photos
+
+
+async def enqueue_lost(redis: ArqRedis, waiting: list[UUID]) -> int:
+    """Queue photos again whose job is gone. Redis drops jobs after a day."""
+    queued = await _queued_photos(redis) if waiting else set()
+    lost = [str(asset_id) for asset_id in waiting if str(asset_id) not in queued]
+    for asset_id in lost:
+        await redis.enqueue_job("ingest_asset", asset_id)
+    if lost:
+        logger.info("queued again: photos=%s", len(lost))
+    return len(lost)

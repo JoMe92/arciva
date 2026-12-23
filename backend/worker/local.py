@@ -10,11 +10,6 @@ import asyncio
 import logging
 from typing import Any
 
-from sqlalchemy import select
-
-from backend.app import models
-from backend.app.db import SessionLocal
-
 from . import worker
 
 logger = logging.getLogger("arciva.worker.local")
@@ -36,19 +31,8 @@ class LocalJobs:
         self._queue.put_nowait((function, args))
 
     async def start(self) -> None:
-        async with SessionLocal() as db:
-            waiting = await db.scalars(
-                select(models.Asset.id)
-                .where(
-                    models.Asset.status.in_(
-                        [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
-                    )
-                )
-                .order_by(models.Asset.queued_at),
-                execution_options={"include_deleted": True},
-            )
-            for asset_id in waiting:
-                await self.enqueue_job("ingest_asset", str(asset_id))
+        for asset_id in await worker.waiting_photos():
+            await self.enqueue_job("ingest_asset", str(asset_id))
         await worker.startup(self._context)
         self._tasks = [
             asyncio.create_task(self._work()) for _ in range(self._concurrency)

@@ -101,4 +101,4 @@ PyInstaller builds only for the system it runs on. The workflow uses one compute
 | The API stops at the start | `APP_DB_PATH` and `APP_MEDIA_ROOT` must be absolute and writable, and the database must not be inside the media folder. |
 | Photos stay in `QUEUED` | Redis or the worker is not running. See `.dev/logs/worker.err.log`. |
 | CORS error in the browser | With `APP_ENV=dev`, local network addresses are allowed. Others need `ALLOWED_ORIGINS` as a [JSON list](../configuration.md#rarely-needed). `dev.sh` removes this variable. |
-| `arciva_imaging` is missing or old | `pixi run build-native` |
+| `arciva_imaging` is missing, or the start stops because it was not built from the sources in `native/` | `pixi run build-native` |

@@ -28,6 +28,7 @@ from .routers import (
     ai,
     agent,
     network,
+    processing,
 )
 from .logging_utils import setup_logging
 from .services import jobs
@@ -220,6 +221,7 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
+    app.include_router(processing.router)
 
     @app.get("/health")
     async def health():

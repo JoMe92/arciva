@@ -133,3 +133,21 @@ The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker
 #### Scenario: Single photo
 - **WHEN** one photo is uploaded while nothing else is processed
 - **THEN** its processing begins within 0.2 seconds
+
+### Requirement: Photos do not wait in vain
+A photo that waits for its processing SHALL be processed once a worker runs, however long that takes. While photos of a project wait and no worker runs, the project SHALL say so.
+
+#### Scenario: Worker is not running
+- **WHEN** a user opens a project with waiting photos while no worker runs
+- **THEN** the project says that photos are not being processed
+
+#### Scenario: Worker starts days later
+- **WHEN** photos were imported and the worker starts two days later
+- **THEN** all of them are processed without another import
+
+### Requirement: No processing with a wrong image module
+The API and the worker SHALL NOT start with a native image module that was built from other sources than the checkout they run from. Waiting photos SHALL stay in the queue instead of failing.
+
+#### Scenario: Module was not built again
+- **WHEN** the sources of the native module changed and the worker starts with the old module
+- **THEN** it stops with a message that says how to build the module, and no photo is marked as failed

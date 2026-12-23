@@ -1,0 +1,34 @@
+## ADDED Requirements
+
+### Requirement: Create a project with its name
+Creating a project SHALL only ask for a name at first. Description, client and tags SHALL be available on request.
+
+#### Scenario: Phone
+- **WHEN** a user opens "New project" at 360×640 or 844×390
+- **THEN** the name, the way to the details and the button to create the project are visible without scrolling
+
+#### Scenario: Keyboard
+- **WHEN** a user types a name and presses Enter
+- **THEN** the project is created and opened
+
+#### Scenario: Details
+- **WHEN** a user opens the details and fills them in
+- **THEN** the new project has this description, client and these tags
+
+### Requirement: Nothing typed is lost
+The dialogs for projects SHALL keep what was typed if saving fails, and SHALL say why in the dialog.
+
+#### Scenario: No connection
+- **WHEN** creating a project fails
+- **THEN** the dialog shows the reason and the name is still there
+
+#### Scenario: Tag without "Add"
+- **WHEN** a user types a tag and saves without adding it first
+- **THEN** the project has the tag
+
+### Requirement: Reachable project settings
+The buttons and tags in the settings of a project SHALL have a touch area at least 44 px high on touch screens.
+
+#### Scenario: Archive on a phone
+- **WHEN** a user opens the settings of a project at 360×640
+- **THEN** archive, delete, cancel and save are visible and at least 44 px high

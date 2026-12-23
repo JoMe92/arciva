@@ -591,7 +591,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       navigate(`/projects/${newId}`)
     },
     onError: (err: unknown) => {
-      setCreateError(err instanceof Error ? err.message : 'Failed to create project')
+      setCreateError(err instanceof Error ? err.message : '')
     },
   })
 
@@ -602,6 +602,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       note: desc || undefined,
       tags: tgs,
     }
+    setCreateError(null)
     createMutation.mutate(payload)
   }
 
@@ -704,13 +705,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       {projectsError && (
         <StateHint
           message={`Could not load projects from server: ${projectsErrorObj?.message ?? 'Unknown error'}`}
-        />
-      )}
-      {createError && (
-        <StateHint
-          message={`Project could not be created: ${createError}`}
-          actionLabel="Try again"
-          onAction={openCreateModal}
         />
       )}
       {apiProjects && !filtered.length ? (
@@ -880,10 +874,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         project={editProject}
         onClose={closeEditor}
         onSave={handleSave}
-        onOpen={(id) => {
-          update(id)
-          navigate(`/projects/${id}`)
-        }}
         archived={archiveMode}
         onArchive={(id) => {
           closeEditor()
@@ -902,6 +892,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         onCreate={createProjectHandler}
         existingTags={allTags}
         busy={createMutation.isPending}
+        error={createError}
       />
       <DeleteModal
         open={Boolean(deleteTarget)}

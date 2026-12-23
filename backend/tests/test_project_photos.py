@@ -99,3 +99,7 @@ async def test_matches_and_facets_of_a_project(client, projects):
         "/v1/image-hub/facets", params={"project_id": projects[0]}
     )
     assert facets.json()["cameras"] == [{"name": "Nikon Z 8", "asset_count": 4}]
+
+    # Without a capture date the import counts, for the order and for its label.
+    undated = next(i for i in items if i["original_filename"] == "c.jpg")
+    assert "taken_at" not in undated and undated["created_at"]

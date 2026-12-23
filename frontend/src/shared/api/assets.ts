@@ -16,7 +16,8 @@ export type AssetListItem = {
   original_filename?: string | null
   taken_at?: string | null
   metadata_warnings?: string[]
-  completed_at?: string | null
+  /** The import, which counts for the order if there is no capture date. */
+  created_at?: string | null
   width?: number | null
   height?: number | null
   is_preview?: boolean

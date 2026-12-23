@@ -232,7 +232,8 @@ class AssetListItem(BaseModel):
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
     metadata_warnings: List[str] = Field(default_factory=list)
-    completed_at: Optional[UtcDatetime] = None
+    # Counts for the order if there is no capture date.
+    created_at: Optional[UtcDatetime] = None
     width: Optional[int] = None
     height: Optional[int] = None
     is_preview: bool = False

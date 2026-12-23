@@ -109,7 +109,7 @@ def serialize_asset_item(
         **urls._asdict(),
         original_filename=asset.original_filename,
         metadata_warnings=warnings_from_text(asset.metadata_warnings),
-        completed_at=asset.completed_at,
+        created_at=asset.created_at,
         width=asset.width,
         height=asset.height,
         is_preview=bool(project_asset.is_preview),
@@ -138,7 +138,7 @@ _LIST_COLUMNS = (
     _bundle(
         "asset",
         models.Asset,
-        "id sha256 status taken_at original_filename metadata_warnings completed_at"
+        "id sha256 status taken_at original_filename metadata_warnings created_at"
         " width height",
     ),
     _bundle(

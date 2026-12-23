@@ -401,7 +401,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
   const capturedAt = captureTime(item.taken_at) ?? existing?.capturedAt ?? null
-  const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
+  const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
   const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null

@@ -105,6 +105,7 @@ describe('TopBar layout', () => {
           onTurn={vi.fn()}
           onUpright={vi.fn()}
           onChangeDate={vi.fn()}
+          onChangeTexts={vi.fn()}
           onRemove={vi.fn()}
         />
       </ThemeProvider>

@@ -1,16 +1,24 @@
-"""Metadata of exported photos, written with one exiftool process per job."""
+"""Metadata of exported photos, written by an exiftool process that stays open."""
 
 from __future__ import annotations
 
+import atexit
 import logging
-import subprocess
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from ..exiftool import ExifTool, ExifToolError
 from ..imaging import _get_exiftool_cmd
 
 logger = logging.getLogger("arciva.exports")
+
+# Apart from the one that reads, because that one hides its messages.
+_WRITER = ExifTool(_get_exiftool_cmd, messages=True)
+atexit.register(_WRITER.close)
+_FAILED = re.compile(r"^(Warning: )?Error", re.MULTILINE)
+_WRITTEN = re.compile(r"[1-9]\d* image files? (updated|unchanged)")
 
 # Orientation, dimensions, thumbnails and maker notes describe the original pixels
 # and are not on this list. Neither are places.
@@ -108,24 +116,17 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
 
 
 def _run(commands: list[list[str]]) -> str | None:
-    """Runs all commands in one process and returns what went wrong."""
-    arguments = [
-        argument
-        for command in commands
-        for argument in ("-q", "-m", "-overwrite_original", *command, "-execute")
-    ]
-    if any("\n" in argument for argument in arguments):
-        return "Unsupported file name"
-    try:
-        result = subprocess.run(
-            [*_get_exiftool_cmd(), "-charset", "filename=utf8", "-@", "-"],
-            input="\n".join(arguments) + "\n",
-            capture_output=True,
-            text=True,
-            timeout=60 + 10 * len(commands),
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return str(exc)
-    if result.returncode or "Error" in result.stderr:
-        return result.stderr.strip() or f"exiftool returned {result.returncode}"
-    return None
+    """Runs all commands and returns what went wrong."""
+    problems = []
+    for command in commands:
+        try:
+            answer = _WRITER.run(
+                ["-charset", "filename=utf8", "-m", "-overwrite_original", *command]
+            ).decode(errors="replace")
+        except (OSError, ExifToolError) as exc:
+            problems.append(str(exc))
+            continue
+        # Silence is no success: places must not slip through.
+        if _FAILED.search(answer) or not _WRITTEN.search(answer):
+            problems.append(answer.strip() or "exiftool gave no answer")
+    return "\n".join(problems) or None

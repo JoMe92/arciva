@@ -609,5 +609,8 @@ class WorkerSettings:
         delete_expired_photos,
     ]
     max_jobs = SETTINGS.worker_concurrency
+    # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
+    # processing takes.
+    poll_delay = 0.1
     cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
     on_startup = startup

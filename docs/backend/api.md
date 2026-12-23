@@ -52,6 +52,18 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 
 Tokens are kept in memory. A restart of the API ends open uploads, and the API must run as a single process.
 
+## Moving from another app
+
+| Request | Purpose |
+| --- | --- |
+| `POST /v1/moves/catalogs?name=` | Send a catalog of Lightroom Classic or Capture One as the body. It is read in the background. |
+| `GET /v1/moves`, `GET /v1/moves/{id}` | The state (`reading`, `ready`, `failed`) and what is in the catalog |
+| `POST /v1/moves/{id}/match` | Which photos of the catalog belong to up to 1000 paths |
+| `PUT /v1/moves/uploads/{asset_id}` | What another app knows about a photo: its entry in a catalog, or the text of XMP and JSON files. Between sending the bytes and `complete`. |
+| `DELETE /v1/moves/{id}` | Forget a catalog. Its photos stay. |
+
+The catalog file is deleted once it is read, and its entries after 90 days. Ratings, projects and edits are applied when the photo has been processed, see `backend/app/services/moving/`.
+
 ## Photos
 
 | Request | Purpose |

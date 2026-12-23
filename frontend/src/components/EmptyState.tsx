@@ -9,12 +9,14 @@ export default function EmptyState({
   children,
   action,
   secondAction,
+  extra,
 }: {
   icon: React.ReactNode
   title: string
   children?: React.ReactNode
   action?: EmptyStateAction
   secondAction?: EmptyStateAction
+  extra?: React.ReactNode
 }) {
   const button = 'h-11 rounded-full border px-5 text-sm font-semibold'
   return (
@@ -49,6 +51,7 @@ export default function EmptyState({
           ) : null}
         </div>
       ) : null}
+      {extra}
     </div>
   )
 }

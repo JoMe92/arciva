@@ -391,6 +391,70 @@ class UploadCompleteIn(BaseModel):
     asset_id: UUID
 
 
+class MoveFolder(BaseModel):
+    path: str
+    photos: int
+
+
+class MoveSummary(BaseModel):
+    """What a catalog of another program has."""
+
+    photos: int = 0
+    albums: int = 0
+    # Photos with a rating, and so on.
+    rated: int = 0
+    labelled: int = 0
+    flagged: int = 0
+    with_keywords: int = 0
+    edited: int = 0
+    copies: int = 0
+    # Where the photos are, those with the most photos first.
+    folders: List[MoveFolder] = Field(default_factory=list)
+    # What cannot be brought over, and in how many photos.
+    left: Dict[str, int] = Field(default_factory=dict)
+
+
+class MoveOut(BaseModel):
+    id: UUID
+    name: str
+    app: Optional[str]
+    state: Literal["reading", "ready", "failed"]
+    problem: Optional[str]
+    summary: Optional[MoveSummary]
+    # Photos of the catalog that are in the library.
+    arrived: int
+    created_at: UtcDatetime
+
+
+class MovePaths(BaseModel):
+    paths: List[Annotated[str, Field(max_length=4096)]] = Field(max_length=1000)
+
+
+class MoveMatch(BaseModel):
+    # None if the catalog does not have the photo.
+    photo_id: Optional[UUID] = None
+    # Several photos have this name, and the folders do not tell them apart.
+    unclear: bool = False
+    # The photo has arrived before.
+    arrived: bool = False
+
+
+class MoveSidecar(BaseModel):
+    name: str = Field(max_length=1024)
+    text: str = Field(max_length=5_000_000)
+
+
+class MovedUpload(BaseModel):
+    """What belongs to a photo that is being uploaded."""
+
+    app: str = Field(pattern=r"^[a-z][a-z-]{0,31}$")
+    # Of a catalog.
+    photo_id: Optional[UUID] = None
+    # Its photos become a project.
+    folder: Optional[str] = Field(default=None, max_length=400)
+    sidecars: List[MoveSidecar] = Field(default_factory=list, max_length=4)
+
+
 class MetadataStateOut(BaseModel):
     id: UUID
     link_id: UUID
@@ -468,6 +532,7 @@ class AssetDetail(BaseModel):
     derivatives: List[AssetDerivativeOut] = Field(default_factory=list)
     metadata: Optional[Dict[str, Any]] = None
     description: Optional[str] = None
+    keywords: List[str] = Field(default_factory=list)
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False

@@ -76,7 +76,7 @@ export const AuthGate: React.FC = () => {
               <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
                 {mode === 'login'
                   ? 'Access your Archiver library.'
-                  : 'It is for you. More accounts can be added in the settings later.'}
+                  : 'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.'}
               </p>
             </div>
             <div className="short:grid short:grid-cols-2 short:gap-4">

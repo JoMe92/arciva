@@ -20,6 +20,7 @@ arciva up -d --no-build
 | `SECRET_KEY` | `changeme` | Signs the logins. Set a long random value. Changing it logs everyone out. |
 | `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. It decides on which day a photo without a capture date was imported. |
 | `MAX_UPLOAD_MB` | `200` (template: `1000`) | Largest file that can be uploaded, in MB. |
+| `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `2` | How many photos are processed at the same time. More is faster, but needs more memory. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
 | `TRASH_RETENTION_DAYS` | `30` | After how many days photos in the trash are deleted for good. |

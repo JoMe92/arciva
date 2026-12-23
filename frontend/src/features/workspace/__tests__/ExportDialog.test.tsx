@@ -1,10 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportDialog } from '../ExportDialog'
-import { exportSelectedPhotos } from '../../../shared/api/exports'
+import { exportAsImages, exportSelectedPhotos } from '../../../shared/api/exports'
+import { triggerBrowserDownload } from '../../../shared/downloads'
 import type { Photo } from '../types'
 
-vi.mock('../../../shared/api/exports', () => ({ exportSelectedPhotos: vi.fn() }))
+vi.mock('../../../shared/api/exports', () => ({
+  exportAsImages: vi.fn(),
+  exportSelectedPhotos: vi.fn(),
+}))
 vi.mock('../../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 
 const photo = (id: string) => ({ id, name: `${id}.jpg`, type: 'JPEG' }) as unknown as Photo
@@ -22,49 +26,122 @@ function open(photos: Photo[], everything = false) {
   )
 }
 
+const setPointer = (coarse: boolean) =>
+  vi.stubGlobal('matchMedia', () => ({
+    matches: coarse,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+const start = () => fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+const purpose = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement
+
 describe('ExportDialog', () => {
   beforeEach(() => {
+    localStorage.clear()
+    setPointer(false)
     share.mockReset().mockResolvedValue(undefined)
-    vi.mocked(exportSelectedPhotos).mockResolvedValue({
+    vi.mocked(triggerBrowserDownload).mockReset()
+    vi.mocked(exportAsImages)
+      .mockReset()
+      .mockImplementation(async ({ photoIds }) =>
+        photoIds.map((id) => new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }))
+      )
+    vi.mocked(exportSelectedPhotos).mockReset().mockResolvedValue({
       jobId: 'job',
       status: 'completed',
-      exported: 1,
+      exported: 2,
       downloadUrl: 'data:,',
-      downloadFilename: 'a.jpg',
-      image: new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+      downloadFilename: 'photos.zip',
     })
+    URL.createObjectURL = () => 'blob:x'
+    URL.revokeObjectURL = () => {}
     Object.assign(navigator, { canShare: () => true, share })
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 
   it('names what will be exported', () => {
     open([photo('a'), photo('b')], true)
-    expect(screen.getByRole('dialog', { name: 'Export all photos' })).toBeTruthy()
-    expect(screen.getByText('2 photos shown')).toBeTruthy()
-    expect(screen.getByText(/one ZIP archive/)).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Export all 2 photos' })).toBeTruthy()
+    expect(screen.getByText(/ZIP archive/)).toBeTruthy()
+    expect(purpose(/Full size/).checked).toBe(true)
   })
 
-  it('shares a single exported photo', async () => {
-    open([photo('a')])
-    expect(screen.getByText(/as an image file/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Export images' }))
+  it('hands several photos to the share sheet of a phone without a download', async () => {
+    setPointer(true)
+    open([photo('a'), photo('b'), photo('c')])
+    start()
     fireEvent.click(await screen.findByRole('button', { name: 'Share or save to photos' }))
     await waitFor(() => expect(share).toHaveBeenCalledOnce())
-    expect(share.mock.calls[0][0].files[0].name).toBe('a.jpg')
+    expect(share.mock.calls[0][0].files.map((file: File) => file.name)).toEqual([
+      'a.jpg',
+      'b.jpg',
+      'c.jpg',
+    ])
+    expect(triggerBrowserDownload).not.toHaveBeenCalled()
+  })
+
+  it('packs many photos into an archive on a phone', async () => {
+    setPointer(true)
+    open(Array.from({ length: 11 }, (_, index) => photo(`p${index}`)))
+    start()
+    expect(await screen.findByText('11 photos in a ZIP archive')).toBeTruthy()
+    expect(triggerBrowserDownload).toHaveBeenCalledWith('data:,', 'photos.zip')
+  })
+
+  it('downloads at once on a computer', async () => {
+    open([photo('a')])
+    start()
+    expect(await screen.findByRole('button', { name: 'Download again' })).toBeTruthy()
+    expect(triggerBrowserDownload).toHaveBeenCalledWith('blob:x', 'a.jpg')
   })
 
   it('offers only the download if the device cannot share', async () => {
+    setPointer(true)
     Object.assign(navigator, { canShare: () => false })
     open([photo('a')])
-    fireEvent.click(screen.getByRole('button', { name: 'Export images' }))
+    start()
     expect(await screen.findByRole('button', { name: 'Download again' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Share/ })).toBeNull()
   })
 
+  it('remembers the choice but not the location', async () => {
+    open([photo('a')])
+    fireEvent.click(purpose(/To share/))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include where/ }))
+    start()
+    await screen.findByText('Export ready')
+    expect(vi.mocked(exportAsImages).mock.calls[0][0]).toMatchObject({
+      sizeMode: 'resize',
+      longEdge: 2048,
+      includeLocation: true,
+    })
+    cleanup()
+    open([photo('a')])
+    expect(purpose(/To share/).checked).toBe(true)
+    expect(
+      (screen.getByRole('checkbox', { name: /Include where/ }) as HTMLInputElement).checked
+    ).toBe(false)
+  })
+
+  it('saves own settings as a preset and deletes it', () => {
+    open([photo('a')])
+    fireEvent.change(screen.getByLabelText('JPEG quality'), { target: { value: '70' } })
+    expect(screen.getByText('Own settings')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Save as preset/ }))
+    fireEvent.change(screen.getByLabelText('Name of the preset'), { target: { value: 'Web' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(purpose(/Web/).checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Delete preset/ }))
+    expect(screen.queryByRole('radio', { name: /Web/ })).toBeNull()
+  })
+
   it('keeps running when more photos arrive', async () => {
-    vi.mocked(exportSelectedPhotos).mockReturnValue(new Promise(() => {}))
+    vi.mocked(exportAsImages).mockReturnValue(new Promise(() => {}))
     const view = open([photo('a')], true)
-    fireEvent.click(screen.getByRole('button', { name: 'Export images' }))
+    start()
     view.rerender(
       <ExportDialog
         isOpen
@@ -74,7 +151,6 @@ describe('ExportDialog', () => {
         onClose={() => {}}
       />
     )
-    expect(await screen.findByText('Exporting photos…')).toBeTruthy()
-    expect(screen.getByText('Photo 0 of 1')).toBeTruthy()
+    expect(await screen.findByText('0 of 1 photos')).toBeTruthy()
   })
 })

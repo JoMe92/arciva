@@ -1,13 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { RawPlaceholderFrame } from '../../components/RawPlaceholder'
-import { CheckIcon, ExportIcon } from './components/icons'
-import DialogHeader from '../../components/DialogHeader'
-import type { Photo } from './types'
-import { exportSelectedPhotos } from '../../shared/api/exports'
-import type { ExportPhotosResponse } from '../../shared/api/exports'
-import { useExportPresets, type ExportSettingsSnapshot, type ExportPreset } from './exportPresets'
+import ModalShell from '../../components/modals/ModalShell'
+import {
+  exportAsImages,
+  exportSelectedPhotos,
+  type ExportPhotosPayload,
+} from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { CheckIcon, ChevronRightIcon } from './components/icons'
+import {
+  EXPORT_PURPOSES,
+  findPreset,
+  lastExportSettings,
+  rememberExportSettings,
+  useExportPresets,
+  type ExportSettingsSnapshot,
+} from './exportPresets'
+import { ExportSettingsForm, longEdgeError } from './ExportSettingsForm'
+import type { Photo } from './types'
+
+/** Share sheets take no more files than this at once. */
+const MAX_SHARED = 10
+const SHOWN_PHOTOS = 12
 
 type ExportDialogProps = {
   isOpen: boolean
@@ -18,708 +32,326 @@ type ExportDialogProps = {
   onClose: () => void
 }
 
-type ExportPhase = 'configure' | 'exporting' | 'success'
+type Result = { count: number; images: File[]; download: { url: string; filename: string }[] }
 
-type ExportErrors = Partial<Record<'longEdge', string>>
+const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
+const quiet = `${pill} border-[var(--border,#E1D3B9)]`
+const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
 
-type ExportSettingsState = ExportSettingsSnapshot & {
-  presetId: string | null
+const countPhotos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
+
+const canShare = (files: File[]) => files.length > 0 && Boolean(navigator.canShare?.({ files }))
+
+/** On these devices an image belongs into the photo app, which only the share sheet reaches. */
+const prefersSharing = () =>
+  Boolean(window.matchMedia?.('(pointer: coarse)').matches) &&
+  canShare([new File([''], 'photo.jpg', { type: 'image/jpeg' })])
+
+export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
+  // Each export starts afresh.
+  return isOpen ? createPortal(<ExportContent {...props} />, document.body) : null
 }
 
-const DEFAULT_PRESET_VALUE = '__default__'
-
-const DEFAULT_SNAPSHOT: ExportSettingsSnapshot = {
-  outputFormat: 'JPEG',
-  rawHandling: 'developed',
-  sizeMode: 'original',
-  longEdge: 3000,
-  jpegQuality: 90,
-  contactSheetEnabled: false,
-  contactSheetFormat: 'PDF',
-  includeLocation: false,
-}
-
-const JPEG_QUALITY_OPTIONS = [70, 80, 90, 100]
-const MIN_LONG_EDGE = 256
-const MAX_LONG_EDGE = 12_000
-
-function makeInitialSettings(): ExportSettingsState {
-  return {
-    ...DEFAULT_SNAPSHOT,
-    presetId: null,
-  }
-}
-
-function snapshotFromState(state: ExportSettingsState): ExportSettingsSnapshot {
-  return {
-    outputFormat: state.outputFormat,
-    rawHandling: state.rawHandling,
-    sizeMode: state.sizeMode,
-    longEdge: state.longEdge,
-    jpegQuality: state.jpegQuality,
-    contactSheetEnabled: state.contactSheetEnabled,
-    contactSheetFormat: state.contactSheetFormat,
-    includeLocation: state.includeLocation,
-  }
-}
-
-function applySnapshot(
-  prev: ExportSettingsState,
-  snapshot: ExportSettingsSnapshot,
-  presetId: string | null
-): ExportSettingsState {
-  return {
-    ...prev,
-    outputFormat: snapshot.outputFormat,
-    rawHandling: snapshot.rawHandling,
-    sizeMode: snapshot.sizeMode,
-    longEdge: snapshot.longEdge,
-    jpegQuality: snapshot.jpegQuality,
-    contactSheetEnabled: snapshot.contactSheetEnabled,
-    contactSheetFormat: snapshot.contactSheetFormat,
-    // Presets of earlier versions do not have this choice.
-    includeLocation: snapshot.includeLocation ?? false,
-    presetId,
-  }
-}
-
-export function ExportDialog({
-  isOpen,
+function ExportContent({
   photos,
   everything = false,
   projectId,
   onClose,
-}: ExportDialogProps) {
-  const { presets, addPreset } = useExportPresets()
-  const [settings, setSettings] = useState<ExportSettingsState>(() => makeInitialSettings())
-  const [errors, setErrors] = useState<ExportErrors>({})
-  const [phase, setPhase] = useState<ExportPhase>('configure')
-  const [progress, setProgress] = useState({ completed: 0, total: Math.max(photos.length, 1) })
-  const [exportError, setExportError] = useState<string | null>(null)
-  const [exportResult, setExportResult] = useState<ExportPhotosResponse | null>(null)
-  const [autoDownloadedJobId, setAutoDownloadedJobId] = useState<string | null>(null)
-  const [presetSaveOpen, setPresetSaveOpen] = useState(false)
-  const [presetName, setPresetName] = useState('')
-  const [presetDropdown, setPresetDropdown] = useState<string>(DEFAULT_PRESET_VALUE)
-  const [presetSaveError, setPresetSaveError] = useState<string | null>(null)
+}: Omit<ExportDialogProps, 'isOpen'>) {
+  const formId = useId()
+  const { presets, addPreset, removePreset } = useExportPresets()
+  const [settings, setSettings] = useState(lastExportSettings)
+  const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
+  const [presetName, setPresetName] = useState<string | null>(null)
+  const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
-  const hasRawSource = useMemo(
-    () => photos.some((photo) => photo.type === 'RAW' || photo.pairedAssetType === 'RAW'),
-    [photos]
-  )
-  const jpegSettingsVisible =
-    settings.outputFormat === 'JPEG' ||
-    (settings.contactSheetEnabled && settings.contactSheetFormat === 'JPEG')
-  const totalSelected = photos.length
-  const canExport = Boolean(projectId && totalSelected > 0)
-  const title = everything ? 'Export all photos' : 'Export selected photos'
-  const singleImage = totalSelected === 1 && !settings.contactSheetEnabled
-  const image = exportResult?.image ?? null
-  const canShare = Boolean(image && navigator.canShare?.({ files: [image] }))
+  useEffect(() => () => abortRef.current?.abort(), [])
+  useEffect(() => () => result?.download.forEach(({ url }) => URL.revokeObjectURL(url)), [result])
 
-  useEffect(() => {
-    if (!isOpen) return
-    setSettings(makeInitialSettings())
-    setErrors({})
-    setPhase('configure')
-    setExportError(null)
-    setExportResult(null)
-    setAutoDownloadedJobId(null)
-    setPresetSaveOpen(false)
-    setPresetName('')
-    setPresetSaveError(null)
-    setPresetDropdown(DEFAULT_PRESET_VALUE)
-  }, [isOpen])
+  const chosen = findPreset(presets, settings)
+  const ownPreset = presets.find((preset) => preset.id === chosen?.id)
+  const change = (patch: Partial<ExportSettingsSnapshot>) =>
+    setSettings((prev) => ({ ...prev, ...patch }))
 
-  useEffect(() => {
-    // Photos may arrive while an export runs; it keeps the ones it started with.
-    if (!isOpen || phase !== 'configure') return
-    setProgress({ completed: 0, total: Math.max(photos.length, 1) })
-  }, [isOpen, phase, photos.length])
+  const count = photos.length
+  const counted = countPhotos(count)
+  const title = everything ? `Export all ${counted}` : `Export ${counted}`
+  const asImages =
+    !settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))
 
-  useEffect(() => {
-    if (!isOpen || phase !== 'configure') return
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [isOpen, phase, onClose])
+  const download = (files: Result['download']) =>
+    files.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
 
-  useEffect(() => {
-    const url = exportResult?.downloadUrl
-    if (!url || typeof URL === 'undefined' || !url.startsWith('blob:')) return
-    return () => {
-      URL.revokeObjectURL(url)
-    }
-  }, [exportResult?.downloadUrl])
-
-  useEffect(() => {
-    if (!isOpen && abortRef.current) {
-      abortRef.current.abort()
-      abortRef.current = null
-    }
-  }, [isOpen])
-
-  const validate = useCallback(() => {
-    const nextErrors: ExportErrors = {}
-    if (settings.sizeMode === 'resize') {
-      if (!Number.isFinite(settings.longEdge) || settings.longEdge < MIN_LONG_EDGE) {
-        nextErrors.longEdge = `Long edge must be at least ${MIN_LONG_EDGE}px.`
-      } else if (settings.longEdge > MAX_LONG_EDGE) {
-        nextErrors.longEdge = `Long edge must be less than ${MAX_LONG_EDGE}px.`
-      }
-    }
-    setErrors(nextErrors)
-    return Object.keys(nextErrors).length === 0
-  }, [settings])
-
-  const handlePresetChange = useCallback(
-    (value: string) => {
-      setPresetDropdown(value)
-      if (value === DEFAULT_PRESET_VALUE) {
-        setSettings((prev) => applySnapshot(prev, DEFAULT_SNAPSHOT, null))
-        return
-      }
-      const preset = presets.find((item) => item.id === value)
-      if (preset) {
-        setSettings((prev) => applySnapshot(prev, preset.settings, preset.id))
-      }
-    },
-    [presets]
-  )
-
-  const handleSavePreset = useCallback(() => {
-    try {
-      setPresetSaveError(null)
-      const snapshot = snapshotFromState(settings)
-      const saved = addPreset(presetName, snapshot)
-      setPresetDropdown(saved.id)
-      setSettings((prev) => ({ ...prev, presetId: saved.id }))
-      setPresetSaveOpen(false)
-      setPresetName('')
-    } catch (error) {
-      setPresetSaveError(error instanceof Error ? error.message : 'Unable to save preset')
-    }
-  }, [addPreset, presetName, settings])
-
-  const handleExport = useCallback(async () => {
-    if (!validate()) return
-    if (!photos.length) return
-    if (!projectId) {
-      setExportError('Missing project context for export.')
-      return
-    }
-    setPhase('exporting')
-    setExportError(null)
-    setExportResult(null)
-    setPresetSaveOpen(false)
-    setAutoDownloadedJobId(null)
+  const start = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!projectId || !count || longEdgeError(settings)) return
     const controller = new AbortController()
     abortRef.current = controller
-    setProgress({ completed: 0, total: photos.length })
+    setError(null)
+    setProgress({ completed: 0, total: count })
+    rememberExportSettings(settings)
+    const payload: ExportPhotosPayload = {
+      projectId,
+      photoIds: photos.map((photo) => photo.id),
+      ...settings,
+    }
+    const options = { signal: controller.signal, onProgress: setProgress }
     try {
-      const result = await exportSelectedPhotos(
-        {
-          projectId,
-          photoIds: photos.map((photo) => photo.id),
-          outputFormat: settings.outputFormat,
-          rawHandling: settings.rawHandling,
-          sizeMode: settings.sizeMode,
-          longEdge: settings.longEdge,
-          jpegQuality: settings.jpegQuality,
-          contactSheetEnabled: settings.contactSheetEnabled,
-          contactSheetFormat: settings.contactSheetFormat,
-          includeLocation: settings.includeLocation,
-        },
-        {
-          signal: controller.signal,
-          onProgress: (snapshot) => setProgress(snapshot),
+      let next: Result
+      if (asImages) {
+        const images = await exportAsImages(payload, options)
+        next = {
+          count,
+          images,
+          download: images.map((file) => ({ url: URL.createObjectURL(file), filename: file.name })),
         }
-      )
-      setExportResult(result)
-      setPhase('success')
-    } catch (error) {
-      if ((error as Error)?.name === 'AbortError') {
-        setExportError('Export cancelled.')
       } else {
-        setExportError(error instanceof Error ? error.message : 'Unable to export photos.')
+        const { downloadUrl, downloadFilename } = await exportSelectedPhotos(payload, options)
+        next = {
+          count,
+          images: [],
+          download: [{ url: downloadUrl ?? '', filename: downloadFilename ?? 'photos.zip' }],
+        }
       }
-      setPhase('configure')
+      setResult(next)
+      if (!(prefersSharing() && canShare(next.images))) download(next.download)
+    } catch (reason) {
+      if (controller.signal.aborted) return
+      setError(reason instanceof Error ? reason.message : 'The export failed.')
     } finally {
-      abortRef.current = null
+      setProgress(null)
     }
-  }, [photos, projectId, settings, validate])
+  }
 
-  const handleCancelExport = useCallback(() => {
-    if (!abortRef.current) return
-    abortRef.current.abort()
-  }, [])
-
-  const handleDownloadExport = useCallback(() => {
-    if (!exportResult?.downloadUrl) return
-    triggerBrowserDownload(exportResult.downloadUrl, exportResult.downloadFilename)
-  }, [exportResult])
-
-  const handleShare = useCallback(async () => {
-    const file = exportResult?.image
-    if (!file) return
+  const share = async () => {
     try {
-      setExportError(null)
-      await navigator.share({ files: [file] })
-    } catch (error) {
+      setError(null)
+      await navigator.share({ files: result!.images })
+    } catch (reason) {
       // Closing the share sheet is not a failure.
-      if ((error as Error)?.name === 'AbortError') return
-      setExportError('This device could not share the photo. The download still works.')
+      if ((reason as Error)?.name === 'AbortError') return
+      setError('This device could not share the photos. The download still works.')
     }
-  }, [exportResult])
+  }
 
-  useEffect(() => {
-    if (phase !== 'success' || !exportResult?.downloadUrl) return
-    if (autoDownloadedJobId && autoDownloadedJobId === exportResult.jobId) return
-    triggerBrowserDownload(exportResult.downloadUrl, exportResult.downloadFilename)
-    setAutoDownloadedJobId(exportResult.jobId)
-  }, [autoDownloadedJobId, exportResult, phase])
-
-  if (!isOpen) return null
-
-  return createPortal(
-    <div className="dialog-backdrop z-[80]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="dialog-panel w-[min(1120px,100%)] shadow-2xl"
+  if (result) {
+    const shareable = canShare(result.images)
+    const downloaded = !(prefersSharing() && shareable)
+    return (
+      <ModalShell
+        title="Export ready"
+        subtitle={`${countPhotos(result.count)}${result.images.length ? '' : ' in a ZIP archive'}`}
+        onClose={onClose}
+        footerRight={
+          <button type="button" onClick={onClose} className={quiet}>
+            Done
+          </button>
+        }
       >
-        <DialogHeader
-          title={title}
-          subtitle={`${totalSelected} photo${totalSelected === 1 ? '' : 's'} ${everything ? 'shown' : 'selected'}`}
-          onClose={onClose}
-          closeDisabled={phase === 'exporting'}
-          closeLabel="Close export dialog"
-        />
-        {phase === 'configure' ? (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col divide-y overflow-y-auto lg:overflow-hidden divide-[var(--border,#E1D3B9)] lg:flex-row lg:divide-x lg:divide-y-0">
-              <div className="flex flex-shrink-0 flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
-                <p className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                  {totalSelected} photo{totalSelected === 1 ? '' : 's'} will be exported
-                </p>
-                <div className="mt-3 lg:flex-1 lg:overflow-y-auto lg:pr-2">
-                  {photos.length ? (
-                    <div className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:gap-3 lg:overflow-visible">
-                      {photos.map((photo) => (
-                        <div
-                          key={photo.id}
-                          className="flex flex-shrink-0 items-center gap-3 rounded-[18px] lg:border lg:border-[var(--border,#E1D3B9)] lg:bg-[var(--surface-subtle,#FBF7EF)] lg:px-3 lg:py-2"
-                        >
-                          <div className="h-14 w-14 overflow-hidden rounded-xl bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                            {photo.thumbSrc ? (
-                              <img
-                                src={photo.thumbSrc}
-                                alt={photo.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <RawPlaceholderFrame
-                                ratio={photo.placeholderRatio}
-                                className="h-full w-full"
-                                title={photo.name}
-                              />
-                            )}
-                          </div>
-                          <div className="hidden min-w-0 flex-1 lg:block">
-                            <div className="truncate text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                              {photo.name}
-                            </div>
-                            <div className="truncate text-[11px] text-[var(--text-muted,#6B645B)]">
-                              {photo.basename ?? photo.id}
-                            </div>
-                          </div>
-                          <span className="hidden rounded-full border border-[var(--border,#E1D3B9)] px-2 py-0.5 text-[11px] font-medium lg:inline text-[var(--text,#1F1E1B)]">
-                            {photo.type}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex h-full items-center justify-center rounded-[18px] border border-dashed border-[var(--border,#E1D3B9)] text-sm text-[var(--text-muted,#6B645B)]">
-                      Select at least one photo to enable exporting.
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="touch-panel flex w-full flex-shrink-0 flex-col gap-4 px-4 py-4 sm:px-6 lg:min-h-0 lg:w-[420px] lg:gap-5 lg:overflow-y-auto lg:pr-4">
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <label
-                      className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]"
-                      htmlFor="export-preset-select"
-                    >
-                      Preset
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setPresetSaveOpen((open) => !open)}
-                      className="text-[12px] font-medium text-[var(--river-700,#2C5B58)] hover:underline"
-                    >
-                      Save current settings as preset…
-                    </button>
-                  </div>
-                  <select
-                    id="export-preset-select"
-                    value={presetDropdown}
-                    onChange={(event) => handlePresetChange(event.target.value)}
-                    className="mt-2 h-10 w-full rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
-                  >
-                    <option value={DEFAULT_PRESET_VALUE}>Default preset</option>
-                    {presets.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.name}
-                      </option>
-                    ))}
-                  </select>
-                  {presetSaveOpen ? (
-                    <div className="mt-3 rounded-[16px] border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-sm">
-                      <label
-                        htmlFor="export-preset-name"
-                        className="text-[12px] font-medium text-[var(--text,#1F1E1B)]"
-                      >
-                        Preset name
-                      </label>
-                      <input
-                        id="export-preset-name"
-                        value={presetName}
-                        onChange={(event) => setPresetName(event.target.value)}
-                        className="mt-2 h-9 w-full rounded-[12px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
-                      />
-                      {presetSaveError ? (
-                        <p className="mt-1 text-[11px] text-[#B42318]">{presetSaveError}</p>
-                      ) : null}
-                      <div className="mt-3 flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPresetSaveOpen(false)}
-                          className="text-[12px] text-[var(--text-muted,#6B645B)] hover:underline"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleSavePreset}
-                          className="rounded-full bg-[var(--text,#1F1E1B)] px-4 py-1 text-[12px] font-semibold text-white"
-                        >
-                          Save preset
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="space-y-4 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                    File format
-                  </p>
-                  <label
-                    className="mr-3 text-sm font-medium text-[var(--text,#1F1E1B)]"
-                    htmlFor="export-format-select"
-                  >
-                    Output format
-                  </label>
-                  <select
-                    id="export-format-select"
-                    value={settings.outputFormat}
-                    onChange={(event) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        outputFormat: event.target.value as ExportSettingsState['outputFormat'],
-                      }))
-                    }
-                    className="h-10 rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-sm"
-                  >
-                    <option value="JPEG">JPEG (default)</option>
-                    <option value="TIFF">TIFF</option>
-                    <option value="PNG">PNG</option>
-                  </select>
-                  {hasRawSource ? (
-                    <div className="space-y-2 rounded-[16px] bg-[var(--sand-50,#FBF7EF)] p-3 text-sm">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                        For RAW files
-                      </p>
-                      <label className="touch-row flex items-center gap-2">
-                        <input
-                          type="radio"
-                          checked={settings.rawHandling === 'raw'}
-                          onChange={() => setSettings((prev) => ({ ...prev, rawHandling: 'raw' }))}
-                        />
-                        <span>Use RAW original files</span>
-                      </label>
-                      <label className="touch-row flex items-center gap-2">
-                        <input
-                          type="radio"
-                          checked={settings.rawHandling === 'developed'}
-                          onChange={() =>
-                            setSettings((prev) => ({ ...prev, rawHandling: 'developed' }))
-                          }
-                        />
-                        <span>Use developed JPEG output</span>
-                      </label>
-                      <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                        RAW handling only applies to assets with a RAW source. Other files always
-                        use their current image.
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="space-y-3 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                    Size &amp; quality
-                  </p>
-                  <label className="touch-row flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      checked={settings.sizeMode === 'original'}
-                      onChange={() => setSettings((prev) => ({ ...prev, sizeMode: 'original' }))}
-                    />
-                    <span>Original size</span>
-                  </label>
-                  <label className="touch-row flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      checked={settings.sizeMode === 'resize'}
-                      onChange={() => setSettings((prev) => ({ ...prev, sizeMode: 'resize' }))}
-                    />
-                    <span className="flex items-center gap-2">
-                      Resize by long edge
-                      <input
-                        type="number"
-                        min={MIN_LONG_EDGE}
-                        max={MAX_LONG_EDGE}
-                        value={settings.longEdge}
-                        disabled={settings.sizeMode !== 'resize'}
-                        onChange={(event) =>
-                          setSettings((prev) => ({ ...prev, longEdge: Number(event.target.value) }))
-                        }
-                        className="h-9 w-20 rounded-[10px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-sm disabled:bg-[var(--sand-50,#FBF7EF)]"
-                      />
-                      <span>px</span>
-                    </span>
-                  </label>
-                  {errors.longEdge ? (
-                    <p className="text-[11px] text-[#B42318]">{errors.longEdge}</p>
-                  ) : null}
-                  {jpegSettingsVisible ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span>JPEG quality</span>
-                      <select
-                        value={settings.jpegQuality}
-                        onChange={(event) =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            jpegQuality: Number(event.target.value),
-                          }))
-                        }
-                        className="h-9 rounded-[10px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-sm"
-                      >
-                        {JPEG_QUALITY_OPTIONS.map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="space-y-1 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                    Metadata
-                  </p>
-                  <label className="touch-row flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={settings.includeLocation}
-                      onChange={(event) =>
-                        setSettings((prev) => ({ ...prev, includeLocation: event.target.checked }))
-                      }
-                    />
-                    <span>Include location</span>
-                  </label>
-                  <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                    Capture time, camera, copyright and keywords are always included.
-                  </p>
-                </div>
-                <div className="space-y-3 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <label className="touch-row flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={settings.contactSheetEnabled}
-                        onChange={(event) =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            contactSheetEnabled: event.target.checked,
-                          }))
-                        }
-                      />
-                      <span>Also create contact sheet</span>
-                    </label>
-                    {settings.contactSheetEnabled ? (
-                      <select
-                        value={settings.contactSheetFormat}
-                        onChange={(event) =>
-                          setSettings((prev) => ({
-                            ...prev,
-                            contactSheetFormat: event.target
-                              .value as ExportSettingsState['contactSheetFormat'],
-                          }))
-                        }
-                        className="h-9 rounded-[10px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-sm"
-                      >
-                        <option value="PDF">PDF</option>
-                        <option value="JPEG">JPEG</option>
-                        <option value="TIFF">TIFF</option>
-                      </select>
-                    ) : null}
-                  </div>
-                  {settings.contactSheetEnabled ? (
-                    <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                      Generates a vintage-style contact sheet with thumbnails and filenames for this
-                      export.
-                    </p>
-                  ) : null}
-                </div>
-                <div className="space-y-2 rounded-[18px] border border-[var(--border,#E1D3B9)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                    Download
-                  </p>
-                  <p className="text-sm text-[var(--text,#1F1E1B)]">
-                    {singleImage
-                      ? 'You get the photo as an image file.'
-                      : 'You get one ZIP archive with all files.'}
-                  </p>
-                  {!projectId ? (
-                    <p className="text-[11px] text-[#B42318]">
-                      Connect to a project to enable exporting.
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-            <footer className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] px-4 py-3 sm:px-6">
-              <div className="text-sm text-[var(--text-muted,#6B645B)]">{exportError}</div>
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={!canExport}
-                  onClick={handleExport}
-                  className={`inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--stone-trail-brand-focus,#4A463F)] ${
-                    canExport
-                      ? 'border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
-                      : 'bg-[var(--surface,#FFFFFF)] text-[var(--text-muted,#6B645B)] cursor-not-allowed opacity-60'
-                  }`}
-                >
-                  {canExport ? (
-                    <>
-                      <ExportIcon className="mr-2 h-4 w-4" aria-hidden="true" />
-                      <span>Export images</span>
-                    </>
-                  ) : (
-                    <span>Export images</span>
-                  )}
-                </button>
-              </div>
-            </footer>
-          </>
-        ) : null}
-        {phase === 'exporting' ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-            <div>
-              <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">Exporting photos…</p>
-              <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                The download starts as soon as everything is ready.
-              </p>
-            </div>
-            <div className="h-3 w-full max-w-lg rounded-full bg-[var(--sand-100,#F3EBDD)]">
-              <div
-                className="h-full rounded-full bg-[var(--charcoal-800,#1F1E1B)] transition-[width]"
-                style={{
-                  width: progress.total
-                    ? `${Math.min(100, Math.round((progress.completed / progress.total) * 100))}%`
-                    : '0%',
-                }}
-              />
-            </div>
-            <p className="text-sm text-[var(--text-muted,#6B645B)]">
-              Photo {Math.min(progress.completed, progress.total)} of {progress.total}
-            </p>
-            <button
-              type="button"
-              onClick={handleCancelExport}
-              className="mt-2 inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-sm font-medium text-[var(--text,#1F1E1B)]"
-            >
-              Cancel export
+        <div className="flex flex-col items-center gap-3 py-4 text-center short:py-1">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-[var(--river-700,#2C5B58)] short:hidden">
+            <CheckIcon className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <p className="text-[14px]">
+            {downloaded
+              ? 'The download has started.'
+              : `Send ${result.count === 1 ? 'it' : 'them'} to an app, or save ${result.count === 1 ? 'it' : 'them'} to the photos of this device.`}
+          </p>
+          <div className="flex w-full flex-wrap justify-center gap-2">
+            {shareable ? (
+              <button type="button" onClick={() => void share()} className={primary}>
+                Share or save to photos
+              </button>
+            ) : null}
+            <button type="button" onClick={() => download(result.download)} className={quiet}>
+              {downloaded ? 'Download again' : 'Download'}
             </button>
           </div>
+          {error ? (
+            <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </ModalShell>
+    )
+  }
+
+  if (progress) {
+    return (
+      <ModalShell
+        title="Exporting…"
+        onClose={onClose}
+        closeDisabled
+        footerRight={
+          <button type="button" onClick={() => abortRef.current?.abort()} className={quiet}>
+            Cancel export
+          </button>
+        }
+      >
+        <div className="py-4 short:py-1">
+          <div
+            role="progressbar"
+            aria-label="Exported photos"
+            aria-valuenow={progress.completed}
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            className="h-2 overflow-hidden rounded-full bg-[var(--border,#E1D3B9)]"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
+              style={{ width: `${(100 * progress.completed) / progress.total}%` }}
+            />
+          </div>
+          <p className="mt-2 text-[14px] text-[var(--text-muted,#6B645B)]">
+            {progress.completed} of {progress.total} photos
+          </p>
+        </div>
+      </ModalShell>
+    )
+  }
+
+  return (
+    <ModalShell
+      title={title}
+      onClose={onClose}
+      formId={formId}
+      primaryLabel="Export"
+      primaryDisabled={!projectId || !count || Boolean(longEdgeError(settings))}
+    >
+      <form id={formId} onSubmit={start} className="space-y-4">
+        {error ? (
+          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+            {error}
+          </p>
         ) : null}
-        {phase === 'success' ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-            <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-3xl text-[var(--river-700,#2C5B58)]">
-              <CheckIcon className="h-8 w-8" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-xl font-semibold text-[var(--text,#1F1E1B)]">Export ready</p>
-              <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                {image
-                  ? 'Your photo has been downloaded.'
-                  : 'Your files have been downloaded as a ZIP archive.'}
-              </p>
-              {exportError ? <p className="mt-2 text-xs text-[#B42318]">{exportError}</p> : null}
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {canShare ? (
+        <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
+          {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
+            <span
+              key={photo.id}
+              className="h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
+            >
+              {photo.thumbSrc ? (
+                <img src={photo.thumbSrc} alt="" className="h-full w-full object-cover" />
+              ) : null}
+            </span>
+          ))}
+        </div>
+
+        <fieldset className="grid gap-2 short:grid-cols-3 sm:grid-cols-3">
+          <legend className="sr-only">Purpose</legend>
+          {[...EXPORT_PURPOSES, ...presets].map((item) => (
+            <label
+              key={item.id}
+              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+            >
+              <input
+                type="radio"
+                name="purpose"
+                checked={chosen?.id === item.id}
+                onChange={() =>
+                  setSettings({
+                    ...item.settings,
+                    // Only a preset of one's own decides about the place.
+                    includeLocation:
+                      ('hint' in item ? undefined : item.settings.includeLocation) ??
+                      settings.includeLocation,
+                  })
+                }
+                className="mt-0.5 accent-[var(--primary,#A56A4A)]"
+              />
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold">{item.name}</span>
+                {'hint' in item ? (
+                  <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
+                    {item.hint as string}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+          <input
+            type="checkbox"
+            checked={settings.includeLocation}
+            onChange={(event) => change({ includeLocation: event.target.checked })}
+            className="accent-[var(--primary,#A56A4A)]"
+          />
+          Include where {count === 1 ? 'it was' : 'they were'} taken
+        </label>
+
+        <details
+          className="group rounded-2xl border border-[var(--border,#E1D3B9)]"
+          open={settingsOpen}
+          onToggle={(event) => setSettingsOpen(event.currentTarget.open)}
+        >
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
+            <ChevronRightIcon
+              className="h-4 w-4 transition-transform group-open:rotate-90"
+              aria-hidden="true"
+            />
+            {chosen ? 'Settings' : 'Own settings'}
+          </summary>
+          <div className="space-y-3 px-3 pb-3">
+            <ExportSettingsForm
+              settings={settings}
+              onChange={change}
+              hasPairs={photos.some((photo) => photo.pairedAssetType)}
+            />
+            {presetName !== null ? (
+              <div className="flex gap-2">
+                <input
+                  autoFocus
+                  aria-label="Name of the preset"
+                  placeholder="Name of the preset"
+                  value={presetName}
+                  onChange={(event) => setPresetName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return
+                    // Enter would start the export.
+                    event.preventDefault()
+                    if (!presetName.trim()) return
+                    addPreset(presetName, settings)
+                    setPresetName(null)
+                  }}
+                  className="h-11 min-w-0 flex-1 rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[14px]"
+                />
                 <button
                   type="button"
-                  onClick={handleShare}
-                  className="inline-flex h-11 items-center rounded-full bg-[var(--primary,#A56A4A)] px-5 text-sm font-semibold text-[var(--primary-contrast,#FFFFFF)]"
+                  disabled={!presetName.trim()}
+                  onClick={() => {
+                    addPreset(presetName, settings)
+                    setPresetName(null)
+                  }}
+                  className={`${quiet} disabled:opacity-50`}
                 >
-                  Share or save to photos
+                  Save
                 </button>
-              ) : null}
-              <button
-                type="button"
-                disabled={!exportResult?.downloadUrl}
-                onClick={handleDownloadExport}
-                className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold ${
-                  exportResult?.downloadUrl
-                    ? 'border border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
-                    : 'cursor-not-allowed border border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-                }`}
-              >
-                {exportResult?.downloadUrl ? 'Download again' : 'Download unavailable'}
+              </div>
+            ) : ownPreset ? (
+              <button type="button" onClick={() => removePreset(ownPreset.id)} className={quiet}>
+                Delete preset “{ownPreset.name}”
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex h-11 items-center rounded-full bg-[var(--charcoal-800,#1F1E1B)] px-5 text-sm font-semibold text-white"
-              >
-                Done
+            ) : chosen ? null : (
+              <button type="button" onClick={() => setPresetName('')} className={quiet}>
+                Save as preset…
               </button>
-            </div>
+            )}
           </div>
-        ) : null}
-      </div>
-    </div>,
-    document.body
+        </details>
+
+        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+          {asImages
+            ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
+            : 'You get a ZIP archive with all files.'}
+        </p>
+      </form>
+    </ModalShell>
   )
 }
 

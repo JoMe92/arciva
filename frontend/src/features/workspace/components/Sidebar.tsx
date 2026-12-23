@@ -1,29 +1,15 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import {
   ChevronRightIcon,
-  PlusIcon,
-  MinusIcon,
-  FolderIcon,
-  CalendarClockIcon,
-  CameraIcon,
-  PreviewIcon,
-  SettingsIcon,
   LayoutListIcon,
   ImportIcon,
   CalendarIcon,
   ChevronLeftIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
-import { DateTreeYearNode, DateTreeMonthNode, DateTreeDayNode, ProjectOverviewData } from '../types'
-import {
-  projectInitials,
-  localizedMonthLabel,
-  makeMonthKey,
-  makeDayKey,
-  PROJECT_DATE_FORMAT,
-} from '../utils'
-import { CountBadge } from './Common'
+import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types'
+import { PROJECT_DATE_FORMAT } from '../utils'
+import { PanelSection } from './PanelSection'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -143,11 +129,11 @@ export function Sidebar({
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
-    ? 'flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-1'
-    : 'flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--r-lg,20px)] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] p-4 shadow-[0_30px_80px_rgba(31,30,27,0.16)]'
+    ? 'flex h-full min-h-0 flex-col overflow-y-auto'
+    : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
   const panelContentClass = isMobilePanel
-    ? 'flex flex-1 min-h-0 flex-col gap-3 pb-4'
-    : 'flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-4'
+    ? 'flex flex-1 min-h-0 flex-col pb-4'
+    : 'flex flex-1 min-h-0 flex-col overflow-y-auto'
 
   const hasDateFilter = !!selectedDayKey
 
@@ -156,7 +142,7 @@ export function Sidebar({
       id={LEFT_PANEL_ID}
       role="complementary"
       aria-label="Sidebar"
-      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel px-3 py-3' : 'px-2 py-4'}`}
+      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel' : ''}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
       <div
@@ -166,7 +152,7 @@ export function Sidebar({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] pb-3">
+            <header className="flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
               <button
                 type="button"
                 aria-label="Collapse sidebar"
@@ -182,14 +168,13 @@ export function Sidebar({
           ) : null}
 
           <div id={LEFT_PANEL_CONTENT_ID} className={panelContentClass}>
-            <InspectorSection
+            <PanelSection
               id={LEFT_DATE_SECTION_ID}
               ref={dateSectionRef}
               icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
               label="Date"
               open={dateSectionOpen}
               onToggle={() => setDateSectionOpen((open) => !open)}
-              data-testid="nav-date"
             >
               {dateTree.length ? (
                 <ul className="space-y-1">
@@ -270,16 +255,15 @@ export function Sidebar({
               ) : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">No dates available.</p>
               )}
-            </InspectorSection>
+            </PanelSection>
 
-            <InspectorSection
+            <PanelSection
               id={LEFT_OVERVIEW_SECTION_ID}
               ref={overviewSectionRef}
               icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
               label="Overview"
               open={overviewSectionOpen}
               onToggle={() => setOverviewSectionOpen((open) => !open)}
-              data-testid="nav-overview"
             >
               {projectOverview ? (
                 <ProjectOverviewDetails
@@ -294,17 +278,16 @@ export function Sidebar({
               ) : (
                 <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
               )}
-            </InspectorSection>
+            </PanelSection>
 
             {isMobilePanel ? null : (
-              <InspectorSection
+              <PanelSection
                 id={LEFT_IMPORT_SECTION_ID}
                 ref={importSectionRef}
                 icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
                 label="Import"
                 open={importSectionOpen}
                 onToggle={() => setImportSectionOpen((open) => !open)}
-                data-testid="nav-import"
               >
                 <div className="space-y-3">
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
@@ -320,7 +303,7 @@ export function Sidebar({
                     Import Photos
                   </button>
                 </div>
-              </InspectorSection>
+              </PanelSection>
             )}
           </div>
         </div>
@@ -330,13 +313,13 @@ export function Sidebar({
         <div
           data-panel="rail"
           aria-hidden={!collapsed}
-          className={`pointer-events-none absolute inset-0 flex items-center justify-center px-1 py-2 transition-opacity duration-150 ${collapsed ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-150 ${collapsed ? 'opacity-100' : 'opacity-0'}`}
         >
           {collapsed ? (
             <div
               role="toolbar"
               aria-label="Sidebar rail"
-              className="pointer-events-auto flex h-full w-full flex-col items-center rounded-[var(--r-lg,20px)] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-1 py-3 shadow-[0_20px_40px_rgba(31,30,27,0.18)]"
+              className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
             >
               <div className="flex flex-col items-center gap-2">
                 <InspectorRailButton
@@ -377,53 +360,6 @@ export function Sidebar({
     </aside>
   )
 }
-
-type InspectorSectionProps = {
-  id: string
-  icon: React.ReactNode
-  label: string
-  open: boolean
-  onToggle: () => void
-  children: React.ReactNode
-  grow?: boolean
-}
-
-const InspectorSection = React.forwardRef<HTMLDivElement | null, InspectorSectionProps>(
-  function InspectorSection({ id, icon, label, open, onToggle, children, grow = false }, ref) {
-    const growClasses = grow && open ? 'flex-1 min-h-0' : ''
-    return (
-      <section
-        id={id}
-        ref={ref}
-        tabIndex={-1}
-        className={`flex shrink-0 flex-col rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] shadow-[0_18px_40px_rgba(31,30,27,0.12)] ${growClasses}`}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-content`}
-          onClick={onToggle}
-          className="flex items-center gap-3 px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <span className="text-[var(--text-muted,#6B645B)]">{icon}</span>
-            {label}
-          </span>
-          <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            {open ? 'Hide' : 'Show'}
-          </span>
-        </button>
-        <div
-          id={`${id}-content`}
-          aria-hidden={!open}
-          className={`${open ? `${grow ? 'flex flex-col overflow-y-auto ' : ''}px-4 pb-4 pt-1` : 'hidden'} ${growClasses}`}
-        >
-          {children}
-        </div>
-      </section>
-    )
-  }
-)
 
 type ProjectOverviewDetailsProps = {
   data: ProjectOverviewData

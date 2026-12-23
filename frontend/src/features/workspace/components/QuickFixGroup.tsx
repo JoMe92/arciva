@@ -27,8 +27,8 @@ export function QuickFixGroup({
     }
 
     return (
-        <section className="flex shrink-0 flex-col rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] shadow-[0_18px_40px_rgba(31,30,27,0.12)]">
-            <div className="flex items-center gap-3 px-4 py-3">
+        <section className="flex shrink-0 flex-col border-b border-[var(--border,#EDE1C6)]">
+            <div className="flex items-center gap-3 px-4 py-2">
                 <button
                     type="button"
                     onClick={() => setOpen(!open)}
@@ -55,7 +55,7 @@ export function QuickFixGroup({
                     </button>
                 )}
             </div>
-            {open && <div className="border-t border-[var(--border,#EDE1C6)] px-4 py-4">{children}</div>}
+            {open && <div className="px-4 pb-4 pt-1">{children}</div>}
         </section>
     )
 }

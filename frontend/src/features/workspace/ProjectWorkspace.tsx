@@ -51,15 +51,13 @@ import {
   MobileNav,
   SlidersIcon,
 } from './components/MobileComponents'
-import { EmptyState, NoResults, StarRow } from './components/Common'
+import { EmptyState, NoResults } from './components/Common'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
   type DateTreeMonthNode,
   type DateTreeDayNode,
   type GridSelectOptions,
-  type InspectorViewportRect,
-  type InspectorPreviewPanCommand,
   type MobileWorkspacePanel,
 } from './types'
 import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
@@ -133,13 +131,13 @@ import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
-const LEFT_MIN_WIDTH = 300
+const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
-const LEFT_DEFAULT_WIDTH = 360
+const LEFT_DEFAULT_WIDTH = 260
 const LEFT_COLLAPSED_WIDTH = 56
-const RIGHT_MIN_WIDTH = 300
+const RIGHT_MIN_WIDTH = 280
 const RIGHT_MAX_WIDTH = 560
-const RIGHT_DEFAULT_WIDTH = 360
+const RIGHT_DEFAULT_WIDTH = 320
 const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
@@ -666,7 +664,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const mobileGridScrollRef = useRef(0)
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
-  const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
   const latestQuickFixRef = useRef(quickFixStateByPhoto)
@@ -709,10 +706,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
   }, [])
 
-  const [detailViewportResetKey, setDetailViewportResetKey] = useState(0)
-  const [previewPanRequest, setPreviewPanRequest] = useState<InspectorPreviewPanCommand | null>(
-    null
-  )
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set<string>())
   const lastSelectedPhotoIdRef = useRef<string | null>(null)
   const selectionAnchorRef = useRef<string | null>(null)
@@ -996,11 +989,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [pairLookup, interactionMutation]
   )
 
-  const storageScope = useMemo(() => (id ? `workspace:${id}` : 'workspace'), [id])
-  const leftWidthKey = `${storageScope}:left-width`
-  const leftCollapsedKey = `${storageScope}:left-panel-collapsed`
-  const rightWidthKey = `${storageScope}:right-width`
-  const rightCollapsedKey = `${storageScope}:right-panel-collapsed`
+  const leftWidthKey = 'workspace:left-width'
+  const leftCollapsedKey = 'workspace:left-panel-collapsed'
+  const rightWidthKey = 'workspace:right-width'
+  const rightCollapsedKey = 'workspace:right-panel-collapsed'
   const [leftPanelWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
   const [rightPanelWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(
@@ -1589,51 +1581,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   // Custom events vom Grid
   useEffect(() => {
-    const onRate = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      const rating = e.detail.r as 1 | 2 | 3 | 4 | 5
-      applyInteraction(targets, { rating })
-    }
-    const onPick = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      targets.forEach((id) => {
-        const photo = photos.find((x) => x.id === id)
-        if (photo) {
-          applyInteraction(new Set([id]), { picked: !photo.picked })
-        }
-      })
-    }
-    const onReject = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      targets.forEach((id) => {
-        const photo = photos.find((x) => x.id === id)
-        if (photo) {
-          applyInteraction(new Set([id]), { rejected: !photo.rejected })
-        }
-      })
-    }
-    const onColor = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      const color = e.detail.t as ColorTag
-      applyInteraction(targets, { tag: color })
-    }
-    window.addEventListener('rate', onRate as any)
-    window.addEventListener('pick', onPick as any)
-    window.addEventListener('reject', onReject as any)
-    window.addEventListener('color', onColor as any)
-    return () => {
-      window.removeEventListener('rate', onRate as any)
-      window.removeEventListener('pick', onPick as any)
-      window.removeEventListener('reject', onReject as any)
-      window.removeEventListener('color', onColor as any)
-    }
-  }, [photos, resolveActionTargetIds, applyInteraction])
-
-  useEffect(() => {
     if (!id) return
     refreshAssets()
   }, [id, refreshAssets])
@@ -1784,13 +1731,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [currentPhoto?.id])
 
   useEffect(() => {
-    if (!currentAssetId) {
-      setDetailViewportRect(null)
-      setPreviewPanRequest(null)
-      setDetailViewportResetKey((key) => key + 1)
-    }
-  }, [currentAssetId])
-  useEffect(() => {
     quickFixAdjustingRef.current = false
     // A crop that was not confirmed belongs to the photo that was left.
     setCropDraft(null)
@@ -1890,27 +1830,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   useEffect(() => {
     setDetailZoom(1)
-    setDetailViewportResetKey((key) => key + 1)
-    setPreviewPanRequest(null)
-    if (!currentAssetId) {
-      setDetailViewportRect(null)
-    }
   }, [currentAssetId])
-  const handleDetailZoomIn = useCallback(() => {
-    setDetailZoom((prev) => clampDetailZoom(prev * DETAIL_ZOOM_FACTOR))
-  }, [])
-  const handleDetailZoomOut = useCallback(() => {
-    setDetailZoom((prev) => clampDetailZoom(prev / DETAIL_ZOOM_FACTOR))
-  }, [])
-  const handleDetailZoomReset = useCallback(() => {
-    setDetailZoom(1)
-    setDetailViewportResetKey((key) => key + 1)
-  }, [])
-  const handlePreviewPan = useCallback((position: { x: number; y: number }) => {
-    setDetailViewportRect((prev) => (prev ? { ...prev, x: position.x, y: position.y } : prev))
-    setPreviewPanRequest({ ...position, token: Date.now() })
-  }, [])
-
   /** Saves waiting adjustments one photo after the other, each with its newest state. */
   const flushQuickFixSaves = useCallback(async () => {
     if (quickFixSaveTimeoutRef.current !== null) {
@@ -2411,34 +2331,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       history.redo,
     ]
   )
-  const inspectorPreviewAsset = useMemo(() => {
-    if (!currentPhoto) return null
-    const detailPreviewUrl = withBase(currentAssetDetail?.preview_url ?? null)
-    const detailThumbUrl = withBase(currentAssetDetail?.thumb_url ?? null)
-
-    // Quick Fix preview handled by client-side worker in InspectorPanel
-    const primarySrc =
-      detailPreviewUrl ??
-      currentPhoto.previewSrc ??
-      currentPhoto.thumbSrc ??
-      detailThumbUrl
-    const fallback = currentPhoto.thumbSrc ?? detailThumbUrl ?? null
-    return {
-      src: primarySrc,
-      thumbSrc: fallback,
-      alt: currentPhoto.name || 'Selected photo preview',
-      placeholderRatio: currentPhoto.placeholderRatio,
-    }
-  }, [
-    currentPhoto?.id,
-    currentPhoto?.previewSrc,
-    currentPhoto?.thumbSrc,
-    currentPhoto?.name,
-    currentPhoto?.placeholderRatio,
-    currentAssetDetail?.preview_url,
-    currentAssetDetail?.thumb_url,
-    currentAssetId,
-  ])
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
     return {
@@ -2509,12 +2401,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         minZoom={DETAIL_MIN_ZOOM}
         maxZoom={DETAIL_MAX_ZOOM}
         zoomStep={DETAIL_ZOOM_FACTOR}
-        onViewportChange={setDetailViewportRect}
-        viewportResetKey={detailViewportResetKey}
         quickFixState={effectiveQuickFixState}
         adjusting={liveQuickFix?.assetId === currentAssetId}
         onZoomChange={setDetailZoom}
-        previewPanRequest={previewPanRequest}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
         showFilmstrip={showFilmstrip && !cropping}
@@ -2551,23 +2440,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       metadataWarnings={metadataWarnings}
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
-      previewAsset={inspectorPreviewAsset}
-      detailZoom={detailZoom}
-      detailMinZoom={DETAIL_MIN_ZOOM}
-      detailMaxZoom={DETAIL_MAX_ZOOM}
-      onDetailZoomIn={handleDetailZoomIn}
-      onDetailZoomOut={handleDetailZoomOut}
-      onDetailZoomReset={handleDetailZoomReset}
-      detailViewport={detailViewportRect}
-      onPreviewPan={handlePreviewPan}
       mode="mobile"
       quickFixControls={quickFixControls}
       activeTab={tab}
-      hidePreview
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
   const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
+  const cullingBar =
+    view === 'detail' && currentPhoto ? (
+      <CullingBar
+        value={currentPhoto}
+        onChange={(patch) => applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)}
+      />
+    ) : (
+      <CullingBar
+        value={commonCulling(actionCount ? selectedPhotos : [])}
+        disabled={!actionCount}
+        onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
+      />
+    )
   const mobileNav = selectionBarShown ? (
     <ActionBar
       rail={isShortLayout}
@@ -2642,7 +2534,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           items={visible}
           size={gridSize}
           gap={GAP}
-          containerWidth={contentW}
           compact={isMobileLayout}
           selecting={isMobileLayout && selecting}
           onOpen={(idx) => {
@@ -2892,20 +2783,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
-                  {view === 'detail' && currentPhoto ? (
-                    <CullingBar
-                      value={currentPhoto}
-                      onChange={(patch) =>
-                        applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)
-                      }
-                    />
-                  ) : selectionBarShown ? (
-                    <CullingBar
-                      value={commonCulling(actionCount ? selectedPhotos : [])}
-                      disabled={!actionCount}
-                      onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
-                    />
-                  ) : null}
+                  {view === 'detail' || selectionBarShown ? cullingBar : null}
                 </div>
               )}
             </main>
@@ -2965,7 +2843,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
-              {cropControls}
+              {cropping ? cropControls : hasAny ? cullingBar : null}
             </main>
 
             <button
@@ -3005,15 +2883,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               metadataWarnings={metadataWarnings}
               metadataLoading={metadataLoading}
               metadataError={metadataErrorMessage}
-              previewAsset={inspectorPreviewAsset}
-              detailZoom={detailZoom}
-              detailMinZoom={DETAIL_MIN_ZOOM}
-              detailMaxZoom={DETAIL_MAX_ZOOM}
-              onDetailZoomIn={handleDetailZoomIn}
-              onDetailZoomOut={handleDetailZoomOut}
-              onDetailZoomReset={handleDetailZoomReset}
-              detailViewport={detailViewportRect}
-              onPreviewPan={handlePreviewPan}
               quickFixControls={quickFixControls}
               activeTab={activeInspectorTab}
               onActiveTabChange={handleInspectorTabChange}

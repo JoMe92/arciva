@@ -105,7 +105,10 @@ async def test_layers_are_saved_and_exported(client, add_photo):  # noqa: F811
     name = (await _upload(client, asset, _left_half())).json()["name"]
     project_id = add_photo.project_id
     url = f"/v1/projects/{project_id}/assets/{asset.id}/quick-fix"
-    layers = [_layer({"type": "image", "image": name})]
+    layers = [
+        _layer({"type": "image", "image": name}),
+        _layer({"type": "brush", "strokes": []}, id="b"),
+    ]
     patch = (
         await _upload(client, asset, _png(Image.new("RGB", (20, 20), (250, 0, 0))))
     ).json()["name"]
@@ -142,7 +145,7 @@ async def test_layers_are_saved_and_exported(client, add_photo):  # noqa: F811
 
     # An open page from before an update does not know layers.
     kept = _quick_fix(await client.patch(url, json={"exposure": {"exposure": 0.1}}))
-    assert len(kept["layers"]) == 1 and len(kept["retouch"]) == 2
+    assert len(kept["layers"]) == 2 and len(kept["retouch"]) == 2
     empty = {"layers": [], "retouch": []}
     assert not _quick_fix(await client.patch(url, json=empty))
 
@@ -222,7 +225,7 @@ def test_places_turn_with_the_photo():
     [
         {"layers": [_layer({"type": "unknown"})]},
         {"layers": [_layer({"type": "image", "image": "../../secret"})]},
-        {"layers": [_layer({"type": "brush", "strokes": []})]},
+        {"retouch": [{"type": "heal", "strokes": [], "offset": [0, 0]}]},
         {"layers": [_layer({**GRADIENT, "to": [float("nan"), 0]})]},
         {"layers": [_layer(opacity=2)]},
         {"layers": [_layer()] * (schemas.MAX_LAYERS + 1)},

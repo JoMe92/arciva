@@ -85,9 +85,7 @@ export async function exportSelectedPhotos(
     body: JSON.stringify(body),
     signal: options.signal,
   })
-  if (!createRes.ok) {
-    throw new Error(await createRes.text())
-  }
+  if (!createRes.ok) throw await errorFrom(createRes)
   let job: ExportJobRecord = await createRes.json()
   const normalizedTotal = job.total_photos ?? totalPhotos
   options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })

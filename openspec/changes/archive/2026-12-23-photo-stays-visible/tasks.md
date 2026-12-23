@@ -1,0 +1,4 @@
+- [x] 1. Photo in "Info", position in the header
+- [x] 2. No filters for an empty archive
+- [x] 3. Tests
+- [x] 4. Walk through at 360×640, 390×844, 844×390 and 1440×900

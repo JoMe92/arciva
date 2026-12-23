@@ -15,6 +15,9 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `Q` | Open the Edit tab (detail view) |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
+| `Y` | Before and after side by side |
+| `H` | Histogram |
+| `J` | Mark lost highlights and shadows, while the histogram is shown |
 | `C` / `V` | Copy / paste edits |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Shift`+`C` | Compare two to four selected photos |

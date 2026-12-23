@@ -27,6 +27,36 @@ While a user holds the compare button on an edited photo or the key B, the photo
 - **WHEN** a photo has no edits other than crop and geometry
 - **THEN** the button is not shown
 
+### Requirement: Before and after side by side
+Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
+
+#### Scenario: Move the line
+- **WHEN** a user drags the line to the right
+- **THEN** more of the photo is shown without its edits, and the photo does not move
+
+#### Scenario: Zoomed photo
+- **WHEN** a user zooms in while both sides are shown
+- **THEN** the line is still on the screen, and both sides show the same place
+
+#### Scenario: Change a value
+- **WHEN** a user moves a slider while both sides are shown
+- **THEN** only the edited side changes
+
+### Requirement: Histogram and lost details
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+
+#### Scenario: Raise the exposure
+- **WHEN** a user raises the exposure while the histogram is shown
+- **THEN** the curves move to the right and the part of white grows
+
+#### Scenario: One channel is full
+- **WHEN** only the red channel of a place has reached its end
+- **THEN** the place counts as lost highlights
+
+#### Scenario: Dark but coloured
+- **WHEN** a deep blue place has no red and no green
+- **THEN** it does not count as lost shadows
+
 ### Requirement: Transfer edits
 A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change.
 

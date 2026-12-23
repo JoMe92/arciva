@@ -806,6 +806,9 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },
   { keys: 'Hold B', description: 'Show the photo without edits' },
+  { keys: 'Y', description: 'Show before and after side by side' },
+  { keys: 'H', description: 'Show the histogram' },
+  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
 ]

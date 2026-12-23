@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -21,7 +21,13 @@ from ..services.derivatives import derivative_urls
 from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_index import PHOTO_DATE, search_condition
+from ..services.photo_suggestions import (
+    Suggestion,
+    load_suggestions,
+    pick_condition,
+)
 from ..services.turning import turn_photos
+from ..services.upright import find_turns, is_available
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -134,6 +140,24 @@ def _parse_day(value: str) -> datetime:
         raise HTTPException(422, f"invalid date: {value}") from exc
 
 
+def _listed_ids(data: dict) -> list[UUID] | None:
+    ids = data.get("ids")
+    if ids is None:
+        return None
+    try:
+        return [UUID(id_) for id_ in ids]
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(422, "ids must be a list of photos") from exc
+
+
+_ONLY = {
+    "picked": models.MetadataState.picked.is_(True),
+    "rejected": models.MetadataState.rejected.is_(True),
+    "unrated": func.coalesce(models.MetadataState.rating, 0) == 0,
+    "without_project": models.ProjectAsset.id.is_(None),
+}
+
+
 async def _filter_conditions(
     db: AsyncSession, filters: str | None, user_id: UUID
 ) -> list[ColumnElement[bool]]:
@@ -169,6 +193,15 @@ async def _filter_conditions(
 
     if ratings := data.get("ratings"):
         conditions.append(func.coalesce(models.MetadataState.rating, 0) >= min(ratings))
+    if data.get("aiPicks"):
+        conditions.append(await pick_condition(db, user_id))
+    if only := data.get("only"):
+        if only not in _ONLY:
+            raise HTTPException(422, f"only must be one of {', '.join(_ONLY)}")
+        conditions.append(_ONLY[only])
+    # What a search by meaning found.
+    if (ids := _listed_ids(data)) is not None:
+        conditions.append(models.Asset.id.in_(ids))
     if labels := data.get("labels"):
         matches = models.MetadataState.color_label.in_(labels)
         if "None" in labels:
@@ -276,6 +309,7 @@ def hub_asset(
     projects: list[schemas.HubAssetProjectRef],
     pair_id: UUID | None,
     storage: PosixStorage,
+    suggestion: Suggestion | None = None,
 ) -> schemas.HubAsset:
     state = projects[0].metadata_state if projects else None
     return schemas.HubAsset(
@@ -287,6 +321,8 @@ def hub_asset(
         created_at=asset.created_at,
         taken_at=asset.taken_at,
         **derivative_urls(asset, storage)._asdict(),
+        ai_rating=suggestion.rating if suggestion else None,
+        ai_pick=bool(suggestion and suggestion.pick),
         rating=state.rating if state else 0,
         label=state.color_label if state else schemas.ColorLabel.NONE,
         projects=projects,
@@ -385,6 +421,22 @@ async def turn_library_photos(
     ]
 
 
+@router.post("/assets:find-turns", response_model=list[schemas.PhotoToTurn])
+async def find_library_turns(
+    body: schemas.PhotosToCheck,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoToTurn]:
+    """Say which photos are not upright. Nothing is changed."""
+    if not is_available():
+        raise HTTPException(503, "The model that finds the top of a photo is missing.")
+    turns = await find_turns(db, body.asset_ids, user_id=current_user.id)
+    return [
+        schemas.PhotoToTurn(asset_id=asset_id, quarters=quarters)
+        for asset_id, quarters in turns.items()
+    ]
+
+
 @router.post("/assets:date", response_model=list[schemas.PhotoDate])
 async def change_photo_dates(
     body: schemas.PhotoDatesChange,
@@ -417,6 +469,7 @@ async def list_hub_assets(
     filters: str | None = Query(None),
     cursor: str | None = Query(None),
     limit: int = Query(100, ge=0, le=500),
+    best_first: bool = Query(False, description="By the score of the AI"),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage:
@@ -434,13 +487,25 @@ async def list_hub_assets(
         if mode == "project"
         else func.max(PHOTO_DATE)
     )
+    order_by = [order.desc(), models.Asset.id]
+    if best_first:
+        score = (
+            select(models.PhotoAnalysis.score)
+            .where(models.PhotoAnalysis.asset_id == models.Asset.id)
+            .scalar_subquery()
+        )
+        order_by = [score.desc().nulls_last(), *order_by]
+    if ids := _listed_ids(json.loads(filters) if filters else {}):
+        # The best results first.
+        place = {id_: number for number, id_ in enumerate(ids)}
+        order_by = [case(place, value=models.Asset.id)]
     offset = int(cursor) if cursor and cursor.isdigit() else 0
     asset_ids: list[UUID] = []
     if limit:
         # A photo in several projects has several rows but is listed once.
         page = (
             photos.group_by(models.Asset.id)
-            .order_by(order.desc(), models.Asset.id)
+            .order_by(*order_by)
             .limit(limit)
             .offset(offset)
         )
@@ -456,9 +521,14 @@ async def list_hub_assets(
         )
         by_id = {asset.id: asset for asset in rows.scalars()}
         storage = PosixStorage.from_env()
+        suggestions = await load_suggestions(db, current_user.id, asset_ids)
         assets = [
             hub_asset(
-                by_id[asset_id], refs.get(asset_id, []), pairs.get(asset_id), storage
+                by_id[asset_id],
+                refs.get(asset_id, []),
+                pairs.get(asset_id),
+                storage,
+                suggestions.get(asset_id),
             )
             for asset_id in asset_ids
         ]

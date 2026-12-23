@@ -1,0 +1,495 @@
+# Photographers whose way of working the assistant explains and whose look it can apply.
+#
+# The texts only have what the pages in "sources" say, or say that something is not known.
+# The numbers under "look" are an interpretation of Arciva: no source gives such values.
+#
+# tones: lightness (Oklab, 0 to 1) that 1, 5, 15, 30, 50, 70, 85, 95 and 99 percent of a
+#   photo should stay below. chroma: of the middle, the stronger and the strongest colors;
+#   missing for black and white. tints: (a, b) of grays in shadows, middle, highlights.
+# families: strength of single colors compared to the photo. extras: fixed adjustments.
+# strength: how far a photo is moved towards it, 1 is all the way.
+
+["Saul Leiter"]
+years = "1923-2013, New York, color work from about 1948 to the 1960s"
+special = """
+Quiet, painterly color of New York, in a time when serious photography was black and white. He photographed through wet or steamed windows, rain, snow and gaps, so that foreground, reflection and street lie on top of each other. Large calm areas, fragments instead of whole people, umbrellas, and often one strong color in a muted picture. Most of it was taken within a few blocks of his home."""
+in_camera = """
+Bad weather, dusk and glass between you and the subject. Let the foreground cover much of the frame, focus on what lies behind or on the glass, and place the person small or at the edge. Look for one accent such as a red umbrella. He used Kodachrome, sometimes past its date, which gave faded colors. A longer lens and an open aperture help to get such soft layers, but his lenses are not documented."""
+editing = """
+Darker middle tones, slightly lifted blacks, soft highlights with a warm tint, muted greens and blues, reds and yellows kept."""
+suits = """
+Street, rain, windows, evening, people behind glass. Bright landscapes in sun will only get his colors, not his mood."""
+sources = [
+  "https://www.saulleiterfoundation.org/biography",
+  "https://www.nybooks.com/articles/2015/07/09/catching-hold-devious-city/",
+  "https://en.wikipedia.org/wiki/Saul_Leiter",
+]
+["Saul Leiter".look]
+strength = 0.7
+tones = [0.16, 0.21, 0.28, 0.36, 0.46, 0.57, 0.68, 0.8, 0.9]
+chroma = [0.03, 0.06, 0.13]
+tints = [[-0.003, 0.005], [0.001, 0.008], [0.004, 0.018]]
+families = { red = 1.15, orange = 1, yellow = 1, green = 0.55, aqua = 0.6, blue = 0.6, purple = 0.6, magenta = 0.75 }
+extras.grain = { amount = 0.12, size = "medium" }
+
+["Ernst Haas"]
+years = "1921-1986, Vienna and New York, color work from about 1950"
+special = """
+One of the first to treat color as the subject itself. Reflections in glass, silhouettes, evening light and ordinary things from unexpected angles; blurred motion turned into flowing color, as in his bullfight pictures. In 1962 he had the first solo exhibition of color photography at the Museum of Modern Art in New York."""
+in_camera = """
+Move the camera with the subject at a slow shutter time and take many photos, or use a shallow depth of field with one clear shape. Look for reflections and backlight late in the day. He worked with a 35 mm Leica and mostly Kodachrome; exact times are not documented."""
+editing = """
+Rich reds, yellows and blues, deep but open shadows, slightly warm highlights. His prints were dye transfers, which gave him control of each color."""
+suits = """
+Motion, reflections, silhouettes, evening light, strong simple colors."""
+sources = [
+  "https://en.wikipedia.org/wiki/Ernst_Haas",
+  "https://ernst-haas.com/biography/",
+  "https://www.magnumphotos.com/arts-culture/ernst-haas-early-color-images-of-new-york/",
+]
+["Ernst Haas".look]
+strength = 0.7
+tones = [0.1, 0.17, 0.27, 0.38, 0.5, 0.63, 0.76, 0.88, 0.96]
+chroma = [0.05, 0.1, 0.17]
+tints = [[0, 0], [0.002, 0.005], [0.004, 0.014]]
+families = { red = 1.2, orange = 1.1, yellow = 1.1, green = 0.9, blue = 1.1 }
+
+["William Eggleston"]
+years = "born 1939, Memphis, famous work from the late 1960s and the 1970s"
+special = """
+He made ordinary things of the American South worth a look: a tricycle, a red ceiling, a supermarket. Nothing seems arranged, yet color holds the picture together. His exhibition at the Museum of Modern Art in 1976 helped color photography to be taken seriously."""
+in_camera = """
+Photograph what everybody walks past, plainly, also from low or odd angles, and let one color carry the frame. He says that he takes one picture of a thing and no more. After early failures with underexposed color film he exposed generously. He used Leica cameras; which lenses is not reliably documented."""
+editing = """
+Strong but controlled color, above all reds, with clear middle tones and dense shadows, and a slightly warm cast. The famous prints are dye transfers, which explain much of their depth."""
+suits = """
+Everyday things, cars, shop fronts, interiors, plain daylight."""
+sources = [
+  "https://en.wikipedia.org/wiki/William_Eggleston",
+  "https://aperture.org/editorial/the-emotional-saturation-of-william-egglestons-last-dyes/",
+  "https://www.salon.com/1999/09/07/eggleston",
+]
+["William Eggleston".look]
+strength = 0.7
+tones = [0.11, 0.18, 0.3, 0.44, 0.58, 0.7, 0.81, 0.91, 0.97]
+chroma = [0.045, 0.09, 0.17]
+tints = [[0.002, 0.005], [0.002, 0.009], [0.001, 0.01]]
+families = { red = 1.25, orange = 1.1, yellow = 1.1, green = 1, aqua = 1, blue = 1.1 }
+
+["Stephen Shore"]
+years = "born 1947, New York, “Uncommon Places” from 1973 to about 1981"
+special = """
+Calm, exact pictures of ordinary American streets, motels and meals. The eye wanders through a frame with many equal points of interest, and everything is sharp, even small signs far away."""
+in_camera = """
+Stop, use a tripod and build the frame slowly: verticals upright, lines that lead into depth, nothing cut off by chance. He used a large view camera with 4x5 and later 8x10 inch film for this work and made few pictures a day. With a digital camera: a normal lens, a small aperture such as f/8 to f/11, low ISO. His exposures are not documented."""
+editing = """
+Natural, clean color with open shadows and moderate contrast. Little has to be done; the precision comes from the camera."""
+suits = """
+Streets, buildings, parking lots, tables, clear daylight."""
+sources = [
+  "https://en.wikipedia.org/wiki/Stephen_Shore",
+  "https://placesjournal.org/article/topographies-stephen-shore-photography-american-landscape/",
+  "https://newrepublic.com/article/115243/stephen-shore-photography-american-surfaces-uncommon-places",
+]
+["Stephen Shore".look]
+strength = 0.7
+tones = [0.15, 0.24, 0.37, 0.5, 0.62, 0.73, 0.83, 0.92, 0.97]
+chroma = [0.035, 0.07, 0.12]
+tints = [[0, 0], [0, 0.004], [-0.002, 0.008]]
+families = { red = 0.95, orange = 0.95, yellow = 0.95, green = 0.85, aqua = 1.05, blue = 1 }
+
+["Joel Meyerowitz"]
+years = "born 1938, New York, color street photography since the 1960s, “Cape Light” 1979"
+special = """
+Two sides: quick color pictures of busy New York streets in which small gestures sit in a wide frame, and quiet pictures of Cape Cod in which the light of the late day is the subject."""
+in_camera = """
+On the street, set aperture and focus ahead, stay a step farther back and let several things happen in one frame. For the light of the Cape, go out around sunset, use a tripod and wait while warm and cold light mix. He used 35 mm cameras and later an 8x10 inch view camera; his exposure times are not documented."""
+editing = """
+Bright, airy middle tones, warm highlights against slightly cool shadows, natural saturation, soft contrast."""
+suits = """
+Coast, houses at dusk, evening light, wide street scenes."""
+sources = [
+  "https://en.wikipedia.org/wiki/Joel_Meyerowitz",
+  "https://americansuburbx.com/2010/03/interview-interview-with-joel.html",
+  "https://www.ssense.com/en-us/editorial/art/out-in-the-street-with-joel-meyerowitz",
+]
+["Joel Meyerowitz".look]
+strength = 0.7
+tones = [0.16, 0.25, 0.38, 0.51, 0.63, 0.74, 0.84, 0.93, 0.98]
+chroma = [0.04, 0.075, 0.12]
+tints = [[-0.002, -0.01], [0.001, 0.002], [0.006, 0.02]]
+families = { red = 1, orange = 1.1, yellow = 1.05, green = 0.85, aqua = 1, blue = 1.05 }
+
+["Steve McCurry"]
+years = "born 1950, USA, reportage from South Asia since 1979"
+special = """
+Portraits with a direct look and strong clothes in front of calm backgrounds, and travel pictures with full, warm color. In 2016 it became known that some of his published pictures had been altered with Photoshop; he has since called himself a visual storyteller."""
+in_camera = """
+Look for soft light with little contrast, such as shade or an overcast sky, a background in one or two colors, and light in the eyes. Take your time with people. He used slide film for decades, which allows few mistakes in the exposure of highlights, so protect them. He rarely talks about equipment."""
+editing = """
+Full reds, oranges and blue-greens, slightly darker middle tones, warm skin, fine contrast. Nothing in the picture is removed or added here."""
+suits = """
+Portraits, markets, traditional clothes, soft light."""
+sources = [
+  "https://en.wikipedia.org/wiki/Steve_McCurry",
+  "https://www.australianphotography.com/profiles/steve-mccurry-the-interview",
+  "https://time.com/4326791/fact-truth-photography-steve-mccurry/",
+]
+["Steve McCurry".look]
+strength = 0.7
+tones = [0.11, 0.18, 0.28, 0.38, 0.49, 0.6, 0.72, 0.85, 0.94]
+chroma = [0.045, 0.09, 0.155]
+tints = [[0, 0.002], [0.002, 0.007], [0.002, 0.009]]
+families = { red = 1.2, orange = 1.05, yellow = 1.05, green = 0.85, aqua = 1.1, blue = 0.95 }
+extras.clarity = { amount = 0.1 }
+
+["Harry Gruyaert"]
+years = "born 1941, Antwerp, known for Morocco, Belgium and “TV Shots”"
+special = """
+Color comes first, the story second. Planes of light and shadow, windows, reflections and strong colors make pictures that stand like paintings or stills from a film. He was one of the first at Magnum to work fully in color."""
+in_camera = """
+Search for low, hard light and strong color, and place people as shapes in it. Expose for the bright parts and let the shadows go dark. He used Kodachrome for a long time; a Leica with 50 mm is named by one magazine only."""
+editing = """
+High contrast, deep blacks, saturated reds, blues and ochres, warm light."""
+suits = """
+Hard light, walls, cafés, cities in the evening, strong colors."""
+sources = [
+  "https://en.wikipedia.org/wiki/Harry_Gruyaert",
+  "https://digitalcameraworld.com/news/magnum-photographer-harry-gruyaerts-book-morroco-captures-the-land-he-loves",
+  "https://www.yonder.fr/en-images/photographes/interview-harry-gruyaert-maroc",
+]
+["Harry Gruyaert".look]
+strength = 0.7
+tones = [0.07, 0.11, 0.19, 0.31, 0.47, 0.63, 0.77, 0.9, 0.97]
+chroma = [0.05, 0.105, 0.175]
+tints = [[0, 0], [0.002, 0.006], [0.003, 0.014]]
+families = { red = 1.2, orange = 1.1, yellow = 1.1, green = 0.9, aqua = 1.05, blue = 1.15 }
+
+["Alex Webb"]
+years = "born 1952, USA, color work since 1978 in Haiti, Mexico, Cuba and Istanbul"
+special = """
+Very dense pictures: something happens in the foreground, the middle and the far back, divided by hard shadows and strong color. People are often silhouettes at the edge of the frame."""
+in_camera = """
+Hard sun in places with strong colors. Find a stage with several layers, keep the figures from overlapping, and wait, sometimes for hours, or come back. Expose for the sunlit parts so that shadows turn black. A wide lens and a small aperture keep all layers sharp; his own equipment is not reliably documented."""
+editing = """
+Hard contrast with black shadows and saturated light, neutral in tint."""
+suits = """
+Street scenes with sun and shadow, several people, strong walls."""
+sources = [
+  "https://en.wikipedia.org/wiki/Alex_Webb_(photographer)",
+  "https://huckmag.com/article/magnum-photographer-alex-webb-lessons",
+  "https://magazine.urth.co/articles/alex-webb-street-photography",
+]
+["Alex Webb".look]
+strength = 0.7
+tones = [0.06, 0.09, 0.16, 0.27, 0.43, 0.61, 0.77, 0.9, 0.97]
+chroma = [0.05, 0.11, 0.18]
+tints = [[0, 0], [0, 0.003], [0.001, 0.007]]
+families = { red = 1.2, orange = 1.1, yellow = 1.1, green = 0.95, aqua = 1.05, blue = 1.15 }
+
+["Fred Herzog"]
+years = "1930-2019, Vancouver, color work mainly from the 1950s and 1960s"
+special = """
+Everyday life of Vancouver on Kodachrome, long before color was accepted: neon signs, shop windows, faded paint and people who do not notice him. He was only widely recognized after an exhibition in 2007."""
+in_camera = """
+Walk the same streets again and again, wait for the scene, and use the late sun. His film was very slow, so he held the camera still for up to about half a second in neon light; today use a higher ISO or stabilization. Look for signs, painted wood and one red thing."""
+editing = """
+Warm light, dense but open shadows, clear reds and blue-greens, calmer greens."""
+suits = """
+Shop fronts, neon, old cars, late sun, city life."""
+sources = [
+  "https://en.wikipedia.org/wiki/Fred_Herzog",
+  "https://canadianart.ca/features/fred-herzog-art-of-observation/",
+  "https://davidcampany.com/?p=4520",
+]
+["Fred Herzog".look]
+strength = 0.7
+tones = [0.13, 0.2, 0.3, 0.42, 0.54, 0.66, 0.78, 0.89, 0.96]
+chroma = [0.045, 0.085, 0.16]
+tints = [[0, 0.002], [0.003, 0.01], [0.005, 0.022]]
+families = { red = 1.25, orange = 1.1, yellow = 1.1, green = 0.8, aqua = 1.05, blue = 0.95 }
+
+["Luigi Ghirri"]
+years = "1943-1992, Italy, work from the 1970s and 1980s"
+special = """
+Quiet, clever pictures of walls, posters, postcards and the sea. Flat, almost geometric frames, often a picture within the picture, and a mild sense of humor. People are small or seen from behind."""
+in_camera = """
+Stand straight in front of the subject, keep the horizon level, leave much empty space and use even light. Look for painted or printed pictures in the real world. His cameras and exposures are not reliably documented; the early work is on Kodachrome."""
+editing = """
+Bright and airy with lifted blacks, low contrast and pastel colors. This follows his softer, later pictures; the early slides are stronger."""
+suits = """
+Walls, coast, architecture, empty places, soft daylight."""
+sources = [
+  "https://en.wikipedia.org/wiki/Luigi_Ghirri",
+  "https://aperture.org/editorial/luigi-ghirri-kodachrome/",
+  "https://www.dazeddigital.com/photography/article/16236/1/luigi-ghirri",
+]
+["Luigi Ghirri".look]
+strength = 0.7
+tones = [0.26, 0.34, 0.46, 0.58, 0.69, 0.78, 0.86, 0.92, 0.97]
+chroma = [0.028, 0.05, 0.09]
+tints = [[-0.001, -0.003], [0.001, 0.005], [0.002, 0.012]]
+families = { red = 0.8, orange = 0.8, yellow = 0.8, green = 0.65, aqua = 0.9, blue = 0.8, magenta = 0.8, purple = 0.7 }
+
+["Martin Parr"]
+years = "1952-2025, England, color work since 1982, “The Last Resort” 1986"
+special = """
+Sharp and funny looks at leisure, food and tourism, close to the subject and in loud color. Critics have discussed whether he laughs at people or with them."""
+in_camera = """
+Go very close with a wide or a macro lens and use flash in daylight, so that shadows disappear and colors jump out. He used a medium format camera with fill flash in the 1980s and a macro lens with ring flash in the 1990s. This look depends on the flash; editing can only add the color."""
+editing = """
+Bright, high saturation, clear contrast, neutral white."""
+suits = """
+Food, beach, tourists, close details, photos with flash."""
+sources = [
+  "https://en.wikipedia.org/wiki/Martin_Parr",
+  "https://www.rmg.co.uk/stories/topics/how-does-martin-parr-take-photo",
+]
+["Martin Parr".look]
+strength = 0.7
+tones = [0.1, 0.19, 0.35, 0.51, 0.65, 0.76, 0.87, 0.96, 0.995]
+chroma = [0.06, 0.115, 0.185]
+tints = [[0, 0], [0, 0.002], [0, 0.002]]
+families = { red = 1.2, orange = 1.05, yellow = 1.15, green = 1.1, aqua = 1.2, blue = 1.2, magenta = 1.2 }
+extras.clarity = { amount = 0.1 }
+
+["Ansel Adams"]
+years = "1902-1984, USA, landscapes of the American West"
+aliases = ["Adams"]
+special = """
+Grand landscapes in which every tone from black to white is placed on purpose. He planned the finished print before the exposure and developed the Zone System with Fred Archer. For him the negative was the score and the print the performance."""
+in_camera = """
+A tripod, a small aperture for sharpness from front to back, and light that shapes the land, such as clearing storms or low sun. A red filter in front of the lens darkens blue sky strongly; for the same effect in digital, take RAW in color and darken blue before converting. Protect the highlights and make sure that shadows have detail."""
+editing = """
+Full range from deep black to clear white, with much contrast within the middle tones. The dark sky of a red filter can only be reached in part here."""
+suits = """
+Mountains, clouds, trees, clear air. Not for flat gray light."""
+sources = [
+  "https://en.wikipedia.org/wiki/Ansel_Adams",
+  "https://en.wikipedia.org/wiki/Zone_System",
+  "https://www.theartstory.org/artist/adams-ansel/",
+]
+["Ansel Adams".look]
+strength = 0.7
+tones = [0.05, 0.11, 0.23, 0.38, 0.54, 0.7, 0.83, 0.94, 0.99]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.25 }
+
+["Henri Cartier-Bresson"]
+years = "1908-2004, France, co-founder of Magnum"
+aliases = ["Cartier-Bresson", "HCB"]
+special = """
+The decisive moment: the instant in which an event and the order of shapes in the frame come together. Clear geometry, layers, and people who do not notice the camera."""
+in_camera = """
+Find a place with a strong structure and wait for the right person or gesture. He used a small 35 mm Leica, mostly with a 50 mm lens, never flash, and composed in the viewfinder instead of cropping later. So the timing and the frame cannot be added in editing."""
+editing = """
+Natural black and white with rich middle tones and no exaggerated contrast. He disliked darkroom tricks."""
+suits = """
+People, streets, stairs, everyday scenes with clear shapes."""
+sources = [
+  "https://en.wikipedia.org/wiki/Henri_Cartier-Bresson",
+  "https://www.theartstory.org/artist/cartier-bresson-henri/",
+  "https://www.magnumphotos.com/?p=82526",
+]
+["Henri Cartier-Bresson".look]
+strength = 0.7
+tones = [0.1, 0.17, 0.28, 0.4, 0.53, 0.66, 0.78, 0.89, 0.96]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.grain = { amount = 0.1, size = "medium" }
+
+["Sebastião Salgado"]
+years = "1944-2025, Brazil and France, “Workers”, “Migrations”, “Genesis”"
+aliases = ["Sebastiao Salgado", "Salgado"]
+special = """
+Epic black and white of workers, migrants and untouched nature, with dramatic light and very many tones. He stayed with his subjects for weeks and months."""
+in_camera = """
+Come close to people by spending time with them, and look for back light, dust, smoke, mist and big skies that give depth. He first used 35 mm cameras with 28, 35 and 50 mm lenses and Tri-X film, and digital cameras from 2008 on, with film grain added later."""
+editing = """
+Dense blacks with detail, strong local contrast, bright but not empty highlights, and visible grain."""
+suits = """
+Landscapes with weather, crowds, work, animals, faces with side light."""
+sources = [
+  "https://en.wikipedia.org/wiki/Sebasti%C3%A3o_Salgado",
+  "https://povmagazine.com/the-pov-interview-sebastiaeo-salgado/",
+  "https://www.onlandscape.co.uk/2013/05/platinum-in-genesis/",
+]
+["Sebastião Salgado".look]
+strength = 0.7
+tones = [0.04, 0.08, 0.17, 0.3, 0.46, 0.62, 0.77, 0.9, 0.97]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.35 }
+extras.grain = { amount = 0.2, size = "medium" }
+
+["Daido Moriyama"]
+years = "born 1938, Japan, linked to the magazine “Provoke” (1968-1970)"
+aliases = ["Moriyama Daido", "Moriyama", "Daidō Moriyama"]
+special = """
+Rough, restless pictures of Tokyo. Are, bure, boke means grainy, blurred and out of focus: the feeling counts, not the perfect photo."""
+in_camera = """
+A small compact camera in the hand, many photos while walking, often without the viewfinder, tilted, close and at night. Blur has to happen while photographing. He has used compact cameras for decades; Ricoh GR models are linked to him."""
+editing = """
+Extreme contrast with black shadows, burnt highlights and coarse grain."""
+suits = """
+City at night, signs, cars, dogs, close details. Not for soft portraits."""
+sources = [
+  "https://en.wikipedia.org/wiki/Daid%C5%8D_Moriyama",
+  "https://thephotographersgallery.org.uk/node/2317",
+  "https://lithub.com/daido-moriyama-legendary-street-photographer-on-how-to-take-a-snapshot/",
+]
+["Daido Moriyama".look]
+strength = 0.9
+tones = [0, 0.02, 0.08, 0.22, 0.44, 0.7, 0.9, 0.99, 1]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.3 }
+extras.grain = { amount = 0.45, size = "coarse" }
+extras.vignette = { amount = -0.15, midpoint = 0.5, roundness = 0, feather = 0.8 }
+
+["Fan Ho"]
+years = "1931-2016, Hong Kong, work from the 1950s and 1960s"
+aliases = ["Ho Fan"]
+special = """
+Hong Kong as a stage of light: long shadows, shafts of sun and smoke, and one small person exactly in the right place. Strict geometry with feeling."""
+in_camera = """
+Low sun in narrow streets, stairs and markets. Set the exposure for the light, so that the shade turns black, and wait for one person to enter it. He used a Rolleiflex with square pictures, cropped freely, and even added the famous diagonal shadow of “Approaching Shadow” in the darkroom."""
+editing = """
+Strong contrast between deep shade and bright light. A crop to simple geometry helps a lot."""
+suits = """
+Shafts of light, stairs, alleys, single people."""
+sources = [
+  "https://en.wikipedia.org/wiki/Fan_Ho",
+  "https://www.artasiapacific.com/news/ho-fan-1931-2016",
+]
+["Fan Ho".look]
+strength = 0.8
+tones = [0.04, 0.08, 0.16, 0.3, 0.5, 0.7, 0.86, 0.96, 0.99]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.1 }
+
+["Michael Kenna"]
+years = "born 1953, England and USA, landscapes since the 1980s"
+special = """
+Very quiet, minimal landscapes: a few trees in snow, posts in smooth water, mist. Mostly square and small."""
+in_camera = """
+A tripod and long exposures at dawn, at night or with a strong ND filter by day, from seconds up to several hours, so that water and clouds turn smooth. Leave out almost everything. He uses Hasselblad cameras, mostly Tri-X film, and prints himself with sepia toning. The smooth water cannot be made in editing here."""
+editing = """
+Soft gray tones, light middle, a slightly warm tone, gently darker edges, fine grain."""
+suits = """
+Snow, fog, sea, single trees, empty scenes."""
+sources = [
+  "https://en.wikipedia.org/wiki/Michael_Kenna_(photographer)",
+  "https://michaelkenna.com/ivwork.php",
+  "https://www.onlandscape.co.uk/2025/09/michael-kenna-darkroom-diaries-part-2/",
+]
+["Michael Kenna".look]
+strength = 0.7
+tones = [0.16, 0.24, 0.38, 0.54, 0.68, 0.79, 0.87, 0.93, 0.97]
+tints = [[0.002, 0.006], [0.003, 0.01], [0.004, 0.013]]
+extras.vignette = { amount = -0.2, midpoint = 0.5, roundness = 0, feather = 0.8 }
+extras.grain = { amount = 0.1, size = "medium" }
+
+["Dorothea Lange"]
+years = "1895-1965, USA, documentary work of the 1930s, “Migrant Mother” 1936"
+special = """
+Portraits of people in the Great Depression with dignity and closeness. Simple frames in which hands, posture and clothes tell the story."""
+in_camera = """
+Talk with people first, then come closer step by step, and use plain backgrounds and existing light. She used a large Graflex camera with 4x5 inch film, which explains the fine detail. A slightly low standpoint gives people weight."""
+editing = """
+Moderate contrast, detailed middle tones with texture in skin and fabric, a hint of warmth."""
+suits = """
+Portraits, hands, people at work, soft daylight."""
+sources = [
+  "https://en.wikipedia.org/wiki/Dorothea_Lange",
+  "https://www.pbs.org/wgbh/roadshow/articles/the-story-of-the-migrant-mother",
+  "https://www.theartstory.org/artist/lange-dorothea/",
+]
+["Dorothea Lange".look]
+strength = 0.7
+tones = [0.11, 0.18, 0.3, 0.43, 0.56, 0.68, 0.79, 0.89, 0.95]
+tints = [[0.001, 0.003], [0.001, 0.005], [0.001, 0.005]]
+extras.clarity = { amount = 0.15 }
+
+["Robert Frank"]
+years = "1924-2019, Switzerland and USA, “The Americans” 1958"
+special = """
+A lonely, critical look at America in the 1950s. Tilted horizons, darkness, blur and people looking past each other were seen as mistakes by critics at first, and changed photography."""
+in_camera = """
+Use available light, even if there is little, photograph quickly and from the hip, and choose later: 83 pictures of more than 27,000 went into the book. He used a 35 mm Leica."""
+editing = """
+Dark, heavy shadows, muted highlights, clear grain."""
+suits = """
+Bars, roads, crowds, interiors, bad light."""
+sources = [
+  "https://en.wikipedia.org/wiki/Robert_Frank",
+  "https://www.theartstory.org/artist/frank-robert/",
+  "https://www.dodho.com/robert-frank-american-contacts/",
+]
+["Robert Frank".look]
+strength = 0.7
+tones = [0.05, 0.09, 0.17, 0.28, 0.41, 0.55, 0.7, 0.84, 0.93]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.grain = { amount = 0.3, size = "medium" }
+extras.vignette = { amount = -0.1, midpoint = 0.5, roundness = 0, feather = 0.8 }
+
+["Bill Brandt"]
+years = "1904-1983, Britain, documentary work, nudes and portraits"
+special = """
+British life of the 1930s, London in the blackout, and later nudes and landscapes in which bodies and stones become pure shapes."""
+in_camera = """
+Use a very wide lens close to the subject for his distorted shapes, or simple dark forms before a bright background. For the late work he used an old Kodak wide-angle camera and a Hasselblad with a wide lens. In portraits, wait until the person stops posing."""
+editing = """
+His later prints: hard, almost only black and white, with little gray between. The early prints were darker and softer."""
+suits = """
+Silhouettes, bodies, stones, bare landscapes, simple shapes."""
+sources = [
+  "https://en.wikipedia.org/wiki/Bill_Brandt",
+  "https://www.vam.ac.uk/articles/bill-brandt-working-methods",
+  "https://www.theartstory.org/artist/brandt-bill/",
+]
+["Bill Brandt".look]
+strength = 0.85
+tones = [0.01, 0.03, 0.08, 0.18, 0.36, 0.6, 0.83, 0.96, 1]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.grain = { amount = 0.12, size = "medium" }
+
+["Vivian Maier"]
+years = "1926-2009, USA, street photography in New York and Chicago"
+special = """
+A nanny whose huge work was only discovered at the end of her life. Clear, calm street pictures of children, passers-by and herself in mirrors and shadows, with a dry sense of humor."""
+in_camera = """
+Photograph from the height of the waist, close and straight, and look for reflections and your own shadow. She used a Rolleiflex with square pictures from 1952, mostly with Tri-X; her later color work was made with 35 mm cameras and Ektachrome and is brighter and more playful."""
+editing = """
+Balanced black and white with rich middle tones. Most prints known today were made by others after her death. A square crop fits."""
+suits = """
+Street portraits, mirrors, shadows, children."""
+sources = [
+  "https://en.wikipedia.org/wiki/Vivian_Maier",
+  "https://www.vivianmaier.com/frequently-asked-questions/",
+  "https://huxleyparlour.com/critical-texts/vivian-maier-colour-and-incongruity/",
+]
+["Vivian Maier".look]
+strength = 0.7
+tones = [0.09, 0.16, 0.28, 0.41, 0.55, 0.68, 0.8, 0.91, 0.97]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.1 }
+
+["Walker Evans"]
+years = "1903-1975, USA, documentary work of the 1930s"
+special = """
+Plain, frontal, exact pictures of houses, signs, shops and people, without comment. They look simple and are strictly built."""
+in_camera = """
+Stand straight in front of the subject, keep lines parallel, use clear daylight and a small aperture. For most of the work of the 1930s he used a large 8x10 inch camera, and a hidden 35 mm Contax for portraits in the subway."""
+editing = """
+Even, moderate contrast, crisp detail, no grain."""
+suits = """
+Facades, signs, interiors, frontal portraits."""
+sources = [
+  "https://en.wikipedia.org/wiki/Walker_Evans",
+  "https://www.theartstory.org/artist/evans-walker/",
+  "https://www.nybooks.com/?p=18550",
+]
+["Walker Evans".look]
+strength = 0.7
+tones = [0.12, 0.2, 0.33, 0.47, 0.6, 0.71, 0.81, 0.9, 0.96]
+tints = [[0, 0], [0, 0], [0, 0]]
+extras.clarity = { amount = 0.15 }
+extras.sharpen = { amount = 0.2, radius = 1, threshold = 0 }

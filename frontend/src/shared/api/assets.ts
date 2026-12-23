@@ -66,6 +66,8 @@ export type AssetDetail = {
   preview_url?: string | null
   derivatives: AssetDerivative[]
   metadata?: Record<string, unknown> | null
+  /** What can be seen, from the file or from Claude. */
+  description?: string | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean
@@ -216,7 +218,7 @@ export async function updateAssetPreview(
 export async function turnPhotos(
   projectId: string,
   assetIds: string[],
-  quarters: 1 | 3
+  quarters: 1 | 2 | 3
 ): Promise<AssetListItem[]> {
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
     method: 'POST',

@@ -22,10 +22,13 @@ aiosqlite = ">=0.20"
 pydantic = { version = ">=2.10", extras = ["email"] }
 pydantic-settings = ">=2.7"
 httpx = ">=0.28"
+mcp = ">=2.4,<3"
 pytest = ">=8.3"
 pytest-asyncio = ">=0.25"
 arq = ">=0.26"
 pillow = ">=11.0"
+numpy = ">=2.0"
+onnxruntime = ">=1.20"
 pi-heif = ">=1.4"
 asyncpg = ">=0.30"
 rawpy = ">=0.25"
@@ -58,6 +61,10 @@ cmd = "pnpm --dir frontend run lint"
 [tasks.build-native]
 cmd = "pip install ./native"
 inputs = ["native/src", "native/Cargo.toml", "native/Cargo.lock", "native/pyproject.toml"]
+
+# Lets a local setup find photos that lie on their side. The Docker image has it.
+[tasks.fetch-orientation-model]
+cmd = "mkdir -p models && curl -fL -o models/orientation.onnx https://huggingface.co/DuarteBarbosa/deep-image-orientation-detection/resolve/9bc7687b9fd5152e220084ca23e13e7fa1daec38/orientation_model_v2_0.9882.onnx"
 
 [tasks.dev-backend]
 depends-on = ["build-native"]

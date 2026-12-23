@@ -71,10 +71,19 @@ def test_settings(temp_fs_root):
         logs_dir = str(temp_fs_root / "logs")
         export_retention_hours = 24
         trash_retention_days = 30
+        ai_program = "claude"
+        claude_path = "claude-of-the-tests"
+        claude_model = "test-model"
+        claude_chat_model = "test-chat-model"
+        codex_path = "codex-of-the-tests"
+        codex_model = ""
+        ai_config_root = str(temp_fs_root / "ai")
 
     # Ensure env var points to test DB before importing app modules
     os.environ["APP_DB_PATH"] = _S.app_db_path
     os.environ["APP_MEDIA_ROOT"] = _S.app_media_root
+    # Tests never ask a real service, even if the developer has a key.
+    os.environ["AI_SERVICE_KEY"] = ""
     return _S()
 
 
@@ -176,3 +185,17 @@ async def client(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
         yield ac
+
+
+@pytest_asyncio.fixture
+async def db_session(TestSessionLocal):
+    async with TestSessionLocal() as session:
+        yield session
+
+
+@pytest.fixture(autouse=True)
+def no_orientation_model(monkeypatch):
+    """A developer may have the model, which would turn the photos of other tests."""
+    from backend.app.services import upright
+
+    monkeypatch.setattr(upright, "is_available", lambda: False)

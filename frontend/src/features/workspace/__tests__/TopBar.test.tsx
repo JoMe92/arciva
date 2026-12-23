@@ -1,8 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { vi } from 'vitest'
 import { TopBar } from '../components/TopBar'
 import { type WorkspaceFilterControls } from '../types'
 import { ThemeProvider } from '../../../shared/theme'
+
+const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+const render = (node: ReactElement) =>
+  renderPlain(node, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
 
 const createFilterControls = (): WorkspaceFilterControls => ({
   minStars: 0,
@@ -93,6 +103,7 @@ describe('TopBar layout', () => {
           onCopyEdits={vi.fn()}
           onPasteEdits={vi.fn()}
           onTurn={vi.fn()}
+          onUpright={vi.fn()}
           onChangeDate={vi.fn()}
           onRemove={vi.fn()}
         />
@@ -109,6 +120,7 @@ describe('TopBar layout', () => {
       'Paste edits to 3 photos',
       'Turn left',
       'Turn right',
+      'Turn upright',
       'Change capture date',
       'Remove from project',
       'Move to trash',

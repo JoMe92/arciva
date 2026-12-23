@@ -50,6 +50,183 @@ class SignupState(BaseModel):
     open: bool
 
 
+class AiState(BaseModel):
+    # "Claude Code" or "Codex", and who receives the photos.
+    program: str
+    company: str
+    installed: bool
+    signed_in: bool
+    # Receives questions and descriptions for the search, if it is not the company.
+    search_service: Optional[str]
+    sign_in_command: Optional[str]
+    enabled: bool
+    # Why the photos wait.
+    problem: Optional[str]
+    # Photos nobody asked about, and those by the state of their analysis.
+    new: int
+    waiting: int
+    done: int
+    failed: int
+
+
+class AiSwitch(BaseModel):
+    enabled: bool
+
+
+class AiQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    project_id: Optional[UUID] = None
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _tidy(cls, value: Any) -> Any:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class AiAnswer(BaseModel):
+    # The best first.
+    photos: List[UUID]
+    # Photos with a description. Others cannot be found.
+    searched: int
+
+
+class AiSuggestion(BaseModel):
+    rating: int
+    pick: bool
+
+
+class AiNote(BaseModel):
+    words: List[str]
+    # From 0 to 100.
+    score: Optional[int]
+
+
+class AiRatingsAccept(BaseModel):
+    asset_ids: List[UUID] = Field(min_length=1, max_length=20_000)
+    # Only in this project instead of all.
+    project_id: Optional[UUID] = None
+
+
+class AiRatingsAccepted(BaseModel):
+    # Photos in projects that have the suggested rating now, for taking it back.
+    links: List[UUID]
+    photos: int
+    kept: int
+    without_project: int
+
+
+class AiRatingsTakeBack(BaseModel):
+    links: List[UUID] = Field(min_length=1, max_length=20_000)
+
+
+class AgentStep(BaseModel):
+    label: str
+    state: Literal["working", "done", "failed", "declined"]
+
+
+class AgentPhoto(BaseModel):
+    id: UUID
+    # Whose edits are meant.
+    project_id: Optional[UUID] = None
+
+
+class AgentQuestion(BaseModel):
+    """Something only the user decides."""
+
+    id: str
+    text: str
+    button: str
+    photos: List[AgentPhoto]
+
+
+class AgentPlace(BaseModel):
+    """Where to lead the user. A project or a photo has a page of its own."""
+
+    page: Optional[
+        Literal["projects", "library", "archive", "trash", "similar", "settings"]
+    ] = None
+    project_id: Optional[UUID] = None
+    photo_id: Optional[UUID] = None
+    # What to press there, one after the other. Each entry has the names a control has
+    # on large and on small screens.
+    point_at: List[List[str]] = Field(default_factory=list)
+    theme: Optional[Literal["light", "dark", "system"]] = None
+
+
+class AgentFile(BaseModel):
+    url: str
+    name: str
+
+
+class AgentSource(BaseModel):
+    """A page that knowledge of the assistant was checked against."""
+
+    title: str
+    urls: List[str]
+
+
+class AgentAnswer(BaseModel):
+    state: Literal["working", "done", "stopped", "failed"] = "working"
+    text: str = ""
+    # Why there is no answer.
+    problem: Optional[str] = None
+    steps: List[AgentStep] = Field(default_factory=list)
+    photos: List[AgentPhoto] = Field(default_factory=list)
+    # With those that are not in the list.
+    photo_count: int = 0
+    question: Optional[AgentQuestion] = None
+    open: Optional[AgentPlace] = None
+    files: List[AgentFile] = Field(default_factory=list)
+    sources: List[AgentSource] = Field(default_factory=list)
+    # Example pictures the user attached to the request.
+    pictures: List[UUID] = Field(default_factory=list)
+    # The page has to load its photos again when this number changes.
+    changes: int = 0
+    undo: Literal["none", "possible", "done"] = "none"
+    # Taking it back removes these new projects.
+    new_projects: List[str] = Field(default_factory=list)
+    # After it was taken back: changes that somebody has changed again since.
+    kept: int = 0
+
+
+class AgentTurnOut(AgentAnswer):
+    id: UUID
+    request: str
+    created_at: UtcDatetime
+
+
+class AgentChat(BaseModel):
+    turns: List[AgentTurnOut]
+
+
+class AgentContext(BaseModel):
+    """What the user sees while asking."""
+
+    project_id: Optional[UUID] = None
+    photo_id: Optional[UUID] = None
+    selected: List[UUID] = Field(default_factory=list, max_length=20_000)
+
+
+class AgentRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    context: AgentContext = Field(default_factory=AgentContext)
+    pictures: List[UUID] = Field(default_factory=list, max_length=4)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _strip_text(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class AgentPicture(BaseModel):
+    id: UUID
+
+
+class AgentDecision(BaseModel):
+    question_id: str
+    agreed: bool
+
+
 class AssetStatus(str, Enum):
     UPLOADING = "UPLOADING"
     QUEUED = "QUEUED"
@@ -289,6 +466,10 @@ class AssetDetail(BaseModel):
     preview_url: Optional[str]
     derivatives: List[AssetDerivativeOut] = Field(default_factory=list)
     metadata: Optional[Dict[str, Any]] = None
+    description: Optional[str] = None
+    # Suggested, which the user has not decided yet.
+    ai_rating: Optional[int] = None
+    ai_pick: bool = False
     rating: int = 0
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
@@ -337,6 +518,17 @@ class PhotosTurn(BaseModel):
     asset_ids: List[UUID] = Field(min_length=1, max_length=50)
     # Quarters of a full turn, clockwise.
     quarters: int = Field(ge=1, le=3)
+
+
+class PhotosToCheck(BaseModel):
+    # Each one takes up to a few seconds.
+    asset_ids: List[UUID] = Field(min_length=1, max_length=8)
+
+
+class PhotoToTurn(BaseModel):
+    asset_id: UUID
+    # Quarters of a full turn, clockwise, that make the photo upright.
+    quarters: int
 
 
 class TurnedPhoto(BaseModel):
@@ -508,6 +700,8 @@ class HubAsset(BaseModel):
     preview_url: Optional[str] = None
     is_paired: bool = False
     pair_id: Optional[str] = None
+    ai_rating: Optional[int] = None
+    ai_pick: bool = False
     rating: int = 0
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)

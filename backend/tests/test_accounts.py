@@ -162,3 +162,47 @@ async def test_forgotten_password(client, browser, account, TestSessionLocal):
     assert (await phone.post("/auth/logout")).status_code == 401
     account["password"] = "found-again"
     assert (await phone.post("/auth/login", json=account)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_session_lasts_while_it_is_used(browser, account, client, db_session):
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import select, update
+
+    from backend.app import models
+
+    assert (await client.post("/auth/accounts", json=account)).status_code == 201
+    device = browser()
+    assert (await device.post("/auth/login", json=account)).status_code == 200
+    session = await db_session.scalar(
+        select(models.UserSession)
+        .join(models.User)
+        .where(models.User.email == account["email"])
+    )
+    now = datetime.now(timezone.utc)
+
+    async def visit(age: int, left: int):
+        await db_session.execute(
+            update(models.UserSession)
+            .where(models.UserSession.id == session.id)
+            .values(
+                created_at=now - timedelta(days=age),
+                expires_at=now + timedelta(days=left),
+            )
+        )
+        await db_session.commit()
+        response = await device.get("/auth/me")
+        assert response.status_code == 200
+        await db_session.refresh(session)
+        expires_at = session.expires_at.replace(tzinfo=timezone.utc)
+        return "set-cookie" in response.headers, round(
+            (expires_at - now) / timedelta(days=1)
+        )
+
+    assert await visit(age=0, left=14) == (False, 14)
+    assert await visit(age=10, left=4) == (True, 14)
+    # A stolen session does not live forever.
+    assert await visit(age=88, left=2) == (False, 2)
+    assert await visit(age=80, left=1) == (True, 10)
+    assert (await device.get("/auth/me")).status_code == 200

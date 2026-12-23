@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import TurnIcon from '../../../components/TurnIcon'
+import UprightIcon from '../../../components/UprightIcon'
 import {
   CalendarIcon,
   ChevronLeftIcon,
@@ -11,6 +12,7 @@ import {
   ShortcutIcon,
   StackIcon,
 } from './icons'
+import { AgentButton } from '../../agent/Agent'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -56,6 +58,7 @@ export function TopBar({
   onUndo,
   onRemove,
   onTurn,
+  onUpright,
   onChangeDate,
   onCompare,
   photoPosition,
@@ -93,6 +96,7 @@ export function TopBar({
   onRemove?: (target: 'project' | 'trash') => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  onUpright?: () => void
   onChangeDate?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
@@ -255,6 +259,13 @@ export function TopBar({
       onSelect: () => onTurn?.(quarters),
       disabled: !onTurn,
     })),
+    {
+      key: 'upright',
+      label: 'Turn upright',
+      icon: <UprightIcon className="h-5 w-5" />,
+      onSelect: () => onUpright?.(),
+      disabled: !onUpright,
+    },
     {
       key: 'date',
       label: 'Change capture date',
@@ -425,6 +436,7 @@ export function TopBar({
                 ) : null}
               </button>
             )}
+            <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
         </div>
@@ -564,6 +576,7 @@ export function TopBar({
           Export
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
+        <AgentButton />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}

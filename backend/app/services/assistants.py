@@ -1,0 +1,425 @@
+"""Asks Claude Code or Codex, whichever is installed on the server and chosen there.
+
+Users sign in to the program themselves, with its own command. Arciva never sees their
+credentials: each account only has a folder of its own, in which the program keeps them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import os
+import shlex
+import shutil
+import tempfile
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from ..deps import get_settings
+from ..imaging import common_jpeg
+
+logger = logging.getLogger(__name__)
+
+STATUS_TIMEOUT_SECONDS = 15
+ANSWER_TIMEOUT_SECONDS = 180
+# Lines have the pictures the assistant looked at.
+_LONGEST_LINE = 32 * 1024 * 1024
+
+# Codex has no single switch for "only answer".
+CODEX_TOOLS = (
+    "shell_tool",
+    "unified_exec",
+    "view_image",
+    "apps",
+    "browser_use",
+    "browser_use_external",
+    "computer_use",
+    "image_generation",
+    "in_app_browser",
+    "multi_agent",
+)
+
+
+class NotReady(Exception):
+    """No answer at the moment, whatever the question."""
+
+
+class SignedOut(NotReady):
+    pass
+
+
+class LimitReached(NotReady):
+    pass
+
+
+def _is_codex() -> bool:
+    return get_settings().ai_program == "codex"
+
+
+def name() -> str:
+    return "Codex" if _is_codex() else "Claude Code"
+
+
+def company() -> str:
+    """Who receives the photos."""
+    return "OpenAI" if _is_codex() else "Anthropic"
+
+
+def _program() -> str | None:
+    """Services often lack the folder of the user in their search path."""
+    settings = get_settings()
+    wanted = settings.codex_path if _is_codex() else settings.claude_path
+    return shutil.which(wanted) or shutil.which(
+        wanted, path=str(Path.home() / ".local" / "bin")
+    )
+
+
+def installed() -> bool:
+    return _program() is not None
+
+
+def config_dir(user_id: UUID) -> Path:
+    root = Path(get_settings().ai_config_root)
+    return root / ("codex" if _is_codex() else "claude") / str(user_id)
+
+
+def _config_variable() -> str:
+    return "CODEX_HOME" if _is_codex() else "CLAUDE_CONFIG_DIR"
+
+
+def sign_in_command(user_id: UUID) -> str:
+    folder = shlex.quote(str(config_dir(user_id)))
+    program = shlex.quote(_program() or "")
+    # The server has no browser that could be opened.
+    login = "login --device-auth" if _is_codex() else "auth login"
+    # Codex wants the folder to exist.
+    return f"mkdir -p {folder} && {_config_variable()}={folder} {program} {login}"
+
+
+def _environment(user_id: UUID) -> dict[str, str]:
+    # Nothing else: neither secrets of the server nor an API key somebody else pays for.
+    kept = {k: v for k in ("PATH", "HOME", "LANG") if (v := os.environ.get(k))}
+    return {**kept, _config_variable(): str(config_dir(user_id))}
+
+
+async def _start(
+    user_id: UUID,
+    arguments: list[str],
+    folder: Path | None = None,
+    extra: dict[str, str] | None = None,
+    stderr: Any = asyncio.subprocess.DEVNULL,
+) -> asyncio.subprocess.Process:
+    program = _program()
+    if program is None:
+        raise NotReady(f"{name()} is not installed on the server.")
+    config = config_dir(user_id)
+    config.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return await asyncio.create_subprocess_exec(
+        program,
+        *arguments,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=stderr,
+        env={**_environment(user_id), **(extra or {})},
+        cwd=folder or config,
+        limit=_LONGEST_LINE,
+    )
+
+
+async def _end(process: asyncio.subprocess.Process) -> None:
+    if process.returncode is None:
+        process.kill()
+        await process.wait()
+
+
+async def _run(
+    user_id: UUID,
+    arguments: list[str],
+    *,
+    folder: Path | None = None,
+    stdin: bytes = b"",
+    timeout: float,
+) -> tuple[int, bytes]:
+    process = await _start(user_id, arguments, folder)
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(stdin), timeout)
+    except (asyncio.TimeoutError, asyncio.CancelledError):
+        await _end(process)
+        raise
+    return process.returncode or 0, output
+
+
+async def signed_in(user_id: UUID) -> bool:
+    status = ["login", "status"] if _is_codex() else ["auth", "status"]
+    try:
+        code, output = await _run(user_id, status, timeout=STATUS_TIMEOUT_SECONDS)
+        return code == 0 and (_is_codex() or json.loads(output).get("loggedIn") is True)
+    except (NotReady, OSError, ValueError, asyncio.TimeoutError):
+        return False
+
+
+def _messages(output: bytes) -> Iterator[dict[str, Any]]:
+    """The lines of the answer, the last one first."""
+    for line in reversed(output.splitlines()):
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(message, dict):
+            yield message
+
+
+def _refuse(text: str, status: int | None = None) -> None:
+    lower = text.lower()
+    if status in (401, 403) or "/login" in lower or "logged in" in lower:
+        raise SignedOut(f"Please sign in to {name()} again.")
+    if "401 unauthorized" in lower:
+        raise SignedOut(f"Please sign in to {name()} again.")
+    if status == 429 or "limit" in lower:
+        raise LimitReached(f"The usage limit of your {name()} plan is reached.")
+    if status in (500, 502, 503, 504, 529) or "stream disconnected" in lower:
+        raise NotReady(f"{name()} cannot be reached at the moment.")
+    raise ValueError(text[:300] or f"{name()} reported an error")
+
+
+def read_claude(output: bytes) -> dict[str, Any]:
+    result = next((m for m in _messages(output) if m.get("type") == "result"), None)
+    if result is None:
+        raise ValueError("Claude Code gave no answer")
+    if result.get("is_error"):
+        _refuse(str(result.get("result") or ""), result.get("api_error_status"))
+    answer = result.get("structured_output")
+    if not isinstance(answer, dict):
+        raise ValueError("the answer has the wrong form")
+    return answer
+
+
+def read_codex(output: bytes) -> dict[str, Any]:
+    for message in _messages(output):
+        if message.get("type") in ("turn.failed", "error"):
+            error = message.get("error") or message
+            _refuse(str(error.get("message") or ""))
+        item = message.get("item") or {}
+        if item.get("type") == "agent_message":
+            answer = json.loads(item.get("text") or "")
+            if isinstance(answer, dict):
+                return answer
+            break
+    raise ValueError("Codex gave no answer")
+
+
+async def ask(
+    user_id: UUID,
+    *,
+    instructions: str,
+    text: str,
+    schema: dict[str, Any],
+    jpeg: bytes | None = None,
+    timeout: float = ANSWER_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """An answer in the form of the schema. Raises ``NotReady`` or ``ValueError``.
+
+    Whatever a photo or a text says: the program has no tools, so there is nothing it
+    could do except answer.
+    """
+    ask_program = _ask_codex if _is_codex() else _ask_claude
+    return await ask_program(user_id, instructions, text, schema, jpeg, timeout)
+
+
+async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout):
+    content: list[dict[str, Any]] = [{"type": "text", "text": text}]
+    if jpeg:
+        data = base64.b64encode(jpeg).decode("ascii")
+        source = {"type": "base64", "media_type": "image/jpeg", "data": data}
+        content.insert(0, {"type": "image", "source": source})
+    message = {"type": "user", "message": {"role": "user", "content": content}}
+    arguments = [
+        "--print",
+        *("--input-format", "stream-json", "--output-format", "stream-json"),
+        "--verbose",
+        *("--tools", "", "--strict-mcp-config", "--setting-sources", ""),
+        *("--safe-mode", "--no-session-persistence"),
+        *("--model", get_settings().claude_model, "--effort", "low"),
+        *("--json-schema", json.dumps(schema)),
+        *("--system-prompt", instructions),
+    ]
+    stdin = json.dumps(message).encode() + b"\n"
+    _, output = await _run(user_id, arguments, stdin=stdin, timeout=timeout)
+    return read_claude(output)
+
+
+async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout):
+    # An empty folder of its own, as Codex reads files instead of arguments.
+    with tempfile.TemporaryDirectory(prefix="arciva-codex-") as name_:
+        folder = Path(name_)
+        (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+        arguments = [
+            *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
+            *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
+            *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
+            *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+            *("--output-schema", "schema.json"),
+        ]
+        if model := get_settings().codex_model:
+            arguments += ["--model", model]
+        if jpeg:
+            photo = await asyncio.to_thread(common_jpeg, jpeg)
+            (folder / "photo.jpg").write_bytes(photo)
+            arguments += ["--image", "photo.jpg"]
+        _, output = await _run(
+            user_id,
+            [*arguments, "-"],
+            folder=folder,
+            stdin=f"{instructions}\n\n{text}".encode(),
+            timeout=timeout,
+        )
+    return read_codex(output)
+
+
+KEY_VARIABLE = "ARCIVA_AGENT_KEY"
+
+
+#: Requests come minutes or days apart. Keeping what was read for an hour costs more than
+#: it saves.
+CHAT_ENVIRONMENT = {"FORCE_PROMPT_CACHING_5M": "1"}
+
+
+async def work(
+    user_id: UUID, *, instructions: str, text: str, tools_url: str, key: str
+) -> AsyncIterator[str]:
+    """Lets the program work with the tools at the address, and nothing else.
+
+    Yields what it has written so far. Each new passage starts from the beginning.
+    Raises ``NotReady`` or ``ValueError``.
+    """
+    with tempfile.TemporaryDirectory(prefix="arciva-agent-") as name_:
+        folder = Path(name_)
+        if _is_codex():
+            arguments = _codex_work(tools_url)
+            text, read = f"{instructions}\n\n{text}", _codex_text
+        else:
+            arguments = _claude_work(folder, instructions, tools_url)
+            read = _claude_text
+        for attempt in (1, 2):
+            started, written = False, ""
+            complaints = folder / "complaints.txt"
+            with complaints.open("wb") as stderr:
+                process = await _start(
+                    user_id,
+                    arguments,
+                    folder,
+                    {KEY_VARIABLE: key, **CHAT_ENVIRONMENT},
+                    stderr,
+                )
+            try:
+                assert process.stdin and process.stdout
+                process.stdin.write(text.encode())
+                process.stdin.close()
+                async for line in process.stdout:
+                    for message in _messages(line):
+                        started = True
+                        _note_usage(message)
+                        if (new := read(message, written)) is not None:
+                            written = new
+                            yield written
+                if not await process.wait() or written:
+                    return
+            finally:
+                await _end(process)
+            said = complaints.read_text("utf-8", "replace")[-500:].strip()
+            logger.warning("%s ended without an answer: %s", name(), said)
+            # Several of them at once sometimes disturb each other while they start.
+            if started or attempt == 2:
+                raise ValueError(f"{name()} ended without an answer")
+
+
+def _note_usage(message: dict[str, Any]) -> None:
+    """For the log: what a request takes from the plan of the user."""
+    if message.get("type") not in ("result", "turn.completed"):
+        return
+    usage = message.get("usage") or {}
+    cached = usage.get("cache_read_input_tokens", usage.get("cached_input_tokens", 0))
+    logger.info(
+        "%s: rounds=%s input=%s written=%s cached=%s output=%s value=%s",
+        name(),
+        message.get("num_turns"),
+        usage.get("input_tokens"),
+        usage.get("cache_creation_input_tokens"),
+        cached,
+        usage.get("output_tokens"),
+        message.get("total_cost_usd"),
+    )
+
+
+def _claude_work(folder: Path, instructions: str, tools_url: str) -> list[str]:
+    server = {
+        "type": "http",
+        "url": tools_url,
+        # The program fills in the key, so it is in no file and no list of processes.
+        "headers": {"Authorization": f"Bearer ${{{KEY_VARIABLE}}}"},
+    }
+    config = folder / "tools.json"
+    config.write_text(json.dumps({"mcpServers": {"arciva": server}}), encoding="utf-8")
+    return [
+        *("--print", "--output-format", "stream-json", "--verbose"),
+        *("--include-partial-messages", "--no-session-persistence"),
+        *("--tools", "", "--strict-mcp-config", "--setting-sources", ""),
+        *("--mcp-config", str(config)),
+        *("--allowedTools", "mcp__arciva__*", "--permission-mode", "dontAsk"),
+        *("--model", get_settings().claude_chat_model, "--effort", "low"),
+        *("--system-prompt", instructions),
+    ]
+
+
+def _claude_text(message: dict[str, Any], written: str) -> str | None:
+    if message.get("type") == "result":
+        if message.get("is_error"):
+            _refuse(str(message.get("result") or ""), message.get("api_error_status"))
+        return str(message.get("result") or written)
+    event = message.get("event") or {}
+    if event.get("type") == "content_block_start":
+        kind = (event.get("content_block") or {}).get("type")
+        return "" if kind == "text" else None
+    if event.get("type") == "content_block_delta":
+        delta = event.get("delta") or {}
+        if delta.get("type") == "text_delta":
+            return written + str(delta.get("text") or "")
+    return None
+
+
+def _codex_work(tools_url: str) -> list[str]:
+    server = {
+        "url": tools_url,
+        "bearer_token_env_var": KEY_VARIABLE,
+        # The server asks the user where it is necessary.
+        "default_tools_approval_mode": "approve",
+        "required": True,
+        "tool_timeout_sec": 900,
+    }
+    arguments = [
+        *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
+        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
+        *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
+        *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+        *(
+            part
+            for key, value in server.items()
+            for part in ("-c", f"mcp_servers.arciva.{key}={json.dumps(value)}")
+        ),
+    ]
+    if model := get_settings().codex_model:
+        arguments += ["--model", model]
+    return [*arguments, "-"]
+
+
+def _codex_text(message: dict[str, Any], _written: str) -> str | None:
+    if message.get("type") == "turn.failed":
+        _refuse(str((message.get("error") or {}).get("message") or ""))
+    item = message.get("item") or {}
+    if item.get("type") == "agent_message":
+        return str(item.get("text") or "")
+    return None

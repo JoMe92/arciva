@@ -87,6 +87,8 @@ body {
   --placeholder-motif-dot-small: #4a463f;
   --r-lg: 20px;
   --s-3: 0.75rem;
+  /* Suggestions of the AI, never the ratings of the user. */
+  --ai: #2c5b58;
 }
 
 :root[data-theme='dark'] {
@@ -150,6 +152,7 @@ body {
   --placeholder-motif-dot-large: #f4c49f;
   --placeholder-motif-dot-medium: #d7c5a6;
   --placeholder-motif-dot-small: #f4e7d3;
+  --ai: #8fb8ab;
 }
 
 /* Until the theme is known, the empty page has the color of the device. */
@@ -423,6 +426,105 @@ body:has(.nav-rail) #root {
 
 body:has(.nav-rail) #root .safe-x {
   padding-left: 0;
+}
+
+:root {
+  /* What the AI suggests, apart from everything the user decided. */
+}
+
+/* The chat covers a part of small screens. Others have room for both. */
+.agent-panel {
+  left: 0;
+  right: 0;
+  height: 60dvh;
+  max-height: calc(100dvh - 1rem);
+  border-top-width: 1px;
+  border-radius: 1.5rem 1.5rem 0 0;
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .agent-panel {
+    top: 0;
+    left: auto;
+    width: 380px;
+    height: auto;
+    max-height: none;
+    border-top-width: 0;
+    border-left-width: 1px;
+    border-radius: 0;
+  }
+}
+
+@media (max-height: 499px) {
+  .agent-panel {
+    left: auto;
+    width: min(420px, 60vw);
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 500px) {
+  body[data-agent='open'] #root {
+    padding-right: 380px;
+  }
+
+  body[data-agent='open'] .agent-panel {
+    box-shadow: none;
+  }
+}
+
+.agent-thinking {
+  animation: agent-thinking 1.6s ease-in-out infinite;
+}
+
+.agent-pointer {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  border: 3px solid var(--ai, #2c5b58);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px var(--surface, #ffffff),
+    0 0 0 9px color-mix(in srgb, var(--ai, #2c5b58) 35%, transparent);
+  animation: agent-thinking 1.6s ease-in-out infinite;
+}
+
+@keyframes agent-thinking {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-thinking,
+  .agent-pointer {
+    animation: none;
+  }
+}
+
+.ai-progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-muted, #f3ebdd);
+}
+
+.ai-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.ai-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--primary, #a56a4a);
+  transition: width 300ms ease-out;
+}
+
+.ai-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--primary, #a56a4a);
 }
 
 /* iOS zooms the page when a focused field uses less than 16px. */

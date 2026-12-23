@@ -30,6 +30,23 @@ describe('accounts', () => {
     expect(screen.queryByRole('button', { name: /create/i })).toBeNull()
   })
 
+  it('logs in with what a password manager filled in silently', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ open: false }))
+    login.mockRejectedValueOnce(new Error('Wrong email or password.'))
+    render(<AuthGate />)
+    const fill = (label: string, value: string) => {
+      ;(screen.getByLabelText(label) as HTMLInputElement).value = value
+    }
+    fill('Email', 'me@example.com')
+    fill('Password', 'short')
+    press('Log in')
+    expect((await screen.findByRole('alert')).textContent).toBe('Wrong email or password.')
+    expect(login).toHaveBeenCalledWith('me@example.com', 'short')
+    expect(document.activeElement).toBe(screen.getByLabelText('Password'))
+    press('Show password')
+    expect(screen.getByLabelText('Password').getAttribute('type')).toBe('text')
+  })
+
   it('changes the password after showing what was wrong', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {

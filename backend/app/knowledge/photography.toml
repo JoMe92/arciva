@@ -1,0 +1,264 @@
+# What the assistant says about photography. Every entry was checked against the pages in
+# "sources". Add an entry only with a source that covers it.
+
+["exposure"]
+text = """
+Aperture, shutter speed and ISO set the brightness of a photo. One stop is twice or half the light. Full stops: f/1.4, 2, 2.8, 4, 5.6, 8, 11, 16; 1/60, 1/125, 1/250 s; ISO 100, 200, 400. Opening the aperture by one stop and halving the time gives the same brightness, but less depth of field and less motion blur. Only aperture and time decide how much light reaches the sensor; ISO amplifies what was captured. In direct sun, f/16 with a time of 1/ISO seconds is a good start (sunny 16)."""
+sources = [
+  "https://en.wikipedia.org/wiki/F-number",
+  "https://en.wikipedia.org/wiki/Sunny_16_rule",
+  "https://fstoppers.com/education/why-iso-doesnt-create-noise-and-why-it-should-be-last-setting-pick-905560",
+]
+
+["aperture and depth of field"]
+text = """
+The f-number is focal length divided by the diameter of the opening, so f/2 is a large opening and f/16 a small one. Depth of field gets smaller with a larger opening and a shorter distance to the subject. At the same distance, a longer focal length makes it smaller too; if you step back to keep the same framing, it stays almost the same. For a blurred background: open the aperture, go closer, and move the subject away from the background. For the same framing and f-number, a larger sensor gives a shallower depth of field. Exact values: photo_calculator."""
+sources = [
+  "https://en.wikipedia.org/wiki/F-number",
+  "https://en.wikipedia.org/wiki/Depth_of_field",
+]
+
+["shutter speed and motion"]
+text = """
+Short times freeze motion, long ones show it. How short is needed depends on the speed of the subject and its distance, so check the result. Panning with a slow time keeps the subject sharp and smears the background. Running water looks misty from about 1/2 s and longer. Against camera shake by hand, the old rule is a time near 1 divided by the focal length in full-frame terms, for example about 1/200 s at 200 mm; stabilization allows slower times (2 to 5.5 stops, depending on the system). Stabilization does not help against a moving subject."""
+sources = [
+  "https://en.wikipedia.org/wiki/Shutter_speed",
+  "https://en.wikipedia.org/wiki/Image_stabilization",
+  "https://www.adobe.com/creativecloud/photography/discover/shutter-speed.html",
+]
+
+["iso and noise"]
+text = """
+ISO does not create noise by itself; noise mostly comes from too little light reaching the sensor. Raising ISO instead of brightening an underexposed photo later gives less noise, but ISO amplification reduces dynamic range, so highlights clip earlier. A sharp photo with noise is better than a clean blurred one, because noise can be reduced in editing and blur cannot: choose aperture and time for the picture first, then let ISO follow. Noise shows most in deep shadows."""
+sources = [
+  "https://en.wikipedia.org/wiki/Image_noise",
+  "https://fstoppers.com/education/why-iso-doesnt-create-noise-and-why-it-should-be-last-setting-pick-905560",
+  "https://www.lensrentals.com/blog/2023/05/how-to-expose-raw-files-part-2/",
+]
+
+["metering and compensation"]
+text = """
+A light meter wants to make what it measures a middle tone. So snow and white walls come out too dark and need plus exposure compensation (bright snow is about 1.5 to 2 stops brighter than middle gray; for some texture in the snow, about +1 to +1.5), dark scenes come out too bright and need minus. Matrix or evaluative metering combines many points of the frame, spot metering reads a small part. Against the light, spot-meter the face or add compensation. Check the result with the histogram."""
+sources = [
+  "https://en.wikipedia.org/wiki/Exposure_compensation",
+  "https://en.wikipedia.org/wiki/Metering_mode",
+  "https://luminous-landscape.com/exposing-snow",
+]
+
+["histogram and clipping"]
+text = """
+The histogram counts pixels by brightness, from black on the left to white on the right. There is no ideal shape; it depends on the scene. A pile at the right edge means clipped highlights, where detail is lost. The camera's histogram is made from its JPEG preview, so a RAW file often holds more in the highlights than it shows, sometimes about a stop or more. Exposing as bright as possible without clipping important highlights gives the least noise."""
+sources = [
+  "https://en.wikipedia.org/wiki/Image_histogram",
+  "https://www.lensrentals.com/blog/2023/05/how-to-expose-raw-files-part-2/",
+]
+
+["white balance"]
+text = """
+It makes neutral things look neutral under colored light. Candle light has about 1850 K, tungsten bulbs about 2400 to 3200 K, midday sun about 5000 to 6000 K, overcast sky about 6500 K, open shade 6000 to 8000 K: a low number is warm light, a high one bluish light. Setting a value higher than the light's makes the photo warmer. In RAW the white balance can be set to any value afterwards; in JPEG it can only be changed within limits. Neutral is not always right: an evening may stay warm."""
+sources = [
+  "https://en.wikipedia.org/wiki/Color_temperature",
+  "https://www.adorama.com/alc/understanding-white-balance",
+  "https://en.wikipedia.org/wiki/Raw_image_format",
+]
+
+["focal length and perspective"]
+text = """
+Focal length decides the angle of view, the distance to the subject decides perspective. From the same spot, a crop of a wide photo has the same perspective as a long lens. Going close with a wide lens makes near things large and noses big; stepping back with a long lens makes distances look compressed. On full frame, 35 mm and shorter is wide, 50 mm normal, 75 to 135 mm usual for portraits, 85 mm and longer is telephoto."""
+sources = [
+  "https://en.wikipedia.org/wiki/Perspective_distortion",
+  "https://en.wikipedia.org/wiki/Focal_length",
+  "https://en.wikipedia.org/wiki/Portrait_photography",
+]
+
+["sensor size and crop factor"]
+text = """
+A smaller sensor sees a smaller part of the picture of the lens. Crop factor to full frame: APS-C 1.5 (Canon 1.6), Micro Four Thirds 2.0, a 1-inch sensor 2.7. 35 mm on APS-C shows what about 52 mm shows on full frame. For the same depth of field, multiply the f-number as well: f/2 on APS-C looks like about f/3 on full frame. The same f-number, time and ISO still give the same brightness: f/2 stays f/2."""
+sources = [
+  "https://en.wikipedia.org/wiki/Crop_factor",
+  "https://en.wikipedia.org/wiki/Depth_of_field",
+]
+
+["focusing"]
+text = """
+Focus on the eyes in portraits. Single autofocus is for still subjects, continuous for moving ones. Focusing on the hyperfocal distance makes everything from half of it to infinity acceptably sharp, with the usual idea of what counts as sharp; see photo_calculator. Focusing in the center and then turning the camera moves the focus plane, which can miss with very large apertures up close, so move the focus point instead. If photos are soft, check first for motion blur, camera shake and missed focus."""
+sources = [
+  "https://en.wikipedia.org/wiki/Hyperfocal_distance",
+  "https://en.wikipedia.org/wiki/Autofocus",
+  "https://en.wikipedia.org/wiki/Portrait_photography",
+]
+
+["sharpness and diffraction"]
+text = """
+Lenses are often sharper when stopped down a little from the largest aperture, but the best aperture differs by lens, so test yours. Very small apertures get softer because of diffraction: the blur spot grows with the f-number, and at f/8 it is already about the size of a pixel on many full-frame cameras, so on high-resolution cameras it can show from about f/8 to f/11. Cameras with small pixels, such as small sensors, reach this at smaller f-numbers. For landscapes f/8 to f/11 on full frame is a good compromise."""
+sources = [
+  "https://en.wikipedia.org/wiki/Diffraction-limited_system",
+  "https://en.wikipedia.org/wiki/Landscape_photography",
+]
+
+["raw and jpeg"]
+text = """
+RAW holds the data of the sensor with 12 or 14 bits for each color, JPEG a finished picture, usually with 8 bits and lossy compression. RAW allows white balance and brightness to be changed much further, but needs developing and is typically 2 to 6 times larger. JPEG is ready at once and smaller. Whoever edits or has difficult light should take RAW. Saving a JPEG again and again loses quality each time."""
+sources = [
+  "https://en.wikipedia.org/wiki/Raw_image_format",
+  "https://en.wikipedia.org/wiki/JPEG",
+]
+
+["dynamic range"]
+text = """
+It is the span between the darkest and brightest tones a camera can record with detail; the best modern full-frame cameras reach about 14 to 15 stops at their lowest ISO (the Nikon D850 is listed at 14.8), less at higher ISO. If a scene has more, decide what matters: protect the highlights you want detail in and brighten shadows later, or combine several exposures (HDR). Silhouettes and deep blacks are a choice too, not a mistake."""
+sources = [
+  "https://en.wikipedia.org/wiki/Dynamic_range",
+  "https://en.wikipedia.org/wiki/Image_noise",
+  "https://www.lensrentals.com/blog/2023/05/how-to-expose-raw-files-part-2/",
+]
+
+["light"]
+text = """
+A light source that is large as seen from the subject gives soft shadows, a small one hard shadows. So clouds and a window nearby are soft, the midday sun is hard. Hard light shows texture and form. A lamp looks larger from the subject when it is closer, so it gets softer. From a small source, light falls to a quarter at twice the distance, so a subject close to the lamp makes the background dark. A light behind the subject separates it from the background."""
+sources = [
+  "https://en.wikipedia.org/wiki/Hard_and_soft_light",
+  "https://www.adorama.com/alc/large-source-of-light",
+  "https://en.wikipedia.org/wiki/Inverse-square_law",
+]
+
+["golden and blue hour"]
+text = """
+Shortly after sunrise and before sunset the sun is low: redder, softer light and long shadows. In the blue hour, before sunrise and after sunset, the sun is below the horizon and the light is bluish and soft. How long both last depends on latitude and season; near the equator they are short. The light changes quickly, so be there early, and use a tripod when it gets dim."""
+sources = [
+  "https://en.wikipedia.org/wiki/Golden_hour_(photography)",
+  "https://en.wikipedia.org/wiki/Landscape_photography",
+]
+
+["flash"]
+text = """
+With flash, the flash is set to light the subject at the chosen aperture, and the shutter time is then matched to the ambient light, so it mostly sets the background. Flash light falls off quickly with distance, so near things get much more than the background. Up to the sync speed, usually 1/200 or 1/250 s on current cameras, the whole sensor is lit; shorter times need high-speed sync, which reduces the flash power. Light bounced from a white ceiling or wall is softer than direct flash. A long time with flash lets the room light show (slow sync)."""
+sources = [
+  "https://en.wikipedia.org/wiki/Flash_(photography)",
+  "https://onlinemanual.nikonimglib.com/z50II/en/09-05-32.html",
+]
+
+["filters"]
+text = """
+A polarizer reduces reflections on water, glass and leaves and darkens blue sky, most at 90 degrees to the sun; it cannot be copied in editing and costs up to about 2 stops. An ND filter only takes light away for long times: ND8 is 3 stops, ND64 is 6, ND1000 about 10. A graduated ND filter darkens a bright sky. In black and white, a yellow filter darkens a blue sky a little, a red one more."""
+sources = [
+  "https://en.wikipedia.org/wiki/Polarizing_filter_(photography)",
+  "https://en.wikipedia.org/wiki/Neutral-density_filter",
+  "https://en.wikipedia.org/wiki/Graduated_neutral-density_filter",
+  "https://www.fujifilm-x.com/en-gb/learning-centre/using-filters-in-black-white/",
+]
+
+["composition"]
+text = """
+Decide what the photo is about and leave out the rest. The rule of thirds is a help, not a law; a subject in the center can be strong, for example in a symmetrical picture. Leading lines draw the eye, and empty space can give the subject room. Check the edges for things that disturb, separate the subject from the background, and try a step closer, lower or higher. Leave room in the direction someone looks or moves."""
+sources = [
+  "https://en.wikipedia.org/wiki/Rule_of_thirds",
+  "https://en.wikipedia.org/wiki/Composition_(visual_arts)",
+]
+
+["color"]
+text = """
+Complementary colors, which are opposite on the color wheel, such as blue and orange, give the most contrast. One of the pair can be a small accent in a muted picture. In editing, vibrance lifts muted colors more than strong ones and protects skin tones, saturation changes all colors alike; too much makes skin and skies look wrong. Orange and teal, warm skin against cool shadows or background, is a common way of grading."""
+sources = [
+  "https://www.adorama.com/alc/how-to-use-complementary-colors-in-photography",
+  "https://www.adobe.com/ca/learn/lightroom-cc/web/make-colors-pop",
+  "https://en.wikipedia.org/wiki/Color_grading",
+]
+
+["black and white"]
+text = """
+Without color, a photo lives from light, contrast, form and texture. Different colors can turn into similar grays, so the conversion matters: brightening or darkening single colors works like a color filter on film. Take RAW in color and convert later. Look for clear shapes and strong tonal separation; a full range from black to white often helps, but soft gray pictures can be right as well."""
+sources = [
+  "https://en.wikipedia.org/wiki/Black-and-white_photography",
+  "https://www.fujifilm-x.com/en-gb/learning-centre/using-filters-in-black-white/",
+]
+
+["portraits"]
+text = """
+A focal length of about 75 to 135 mm on full frame lets you stand far enough away for natural proportions. Focus on the eyes. Soft light from the side, such as from a window, flatters; midday sun is hard light, so a window or open sky as the light source is softer. If depth of field is too shallow for the whole face, or for two people at different distances, stop down one or two stops. Watch the background and the hands, talk, and keep taking photos."""
+sources = [
+  "https://en.wikipedia.org/wiki/Portrait_photography",
+  "https://www.adorama.com/alc/large-source-of-light",
+]
+
+["landscapes"]
+text = """
+Light often decides the picture: dawn, dusk and changing weather are often best. A small aperture around f/8 to f/11 on full frame, with focus at about the hyperfocal distance, keeps near and far sharp. Use a tripod for longer times, and a polarizer against reflections and to darken the sky. Long lenses pick out details and compress the distance between near and far."""
+sources = [
+  "https://en.wikipedia.org/wiki/Landscape_photography",
+  "https://en.wikipedia.org/wiki/Hyperfocal_distance",
+]
+
+["street photography"]
+text = """
+A small camera with a wide lens such as 35 mm (full frame) is typical. Setting focus ahead (zone focusing) makes it fast: 35 mm at f/8, focused at 3 m, is sharp from about 1.9 m to about 7 m (circle of confusion 0.03 mm). Someone walking across the frame needs about 1/500 s or shorter to be sharp at 3 m. Find a good background or light and wait for somebody to enter it. Photographing in public is legal in most countries, but publishing photos of people is restricted in some, such as Germany or France."""
+sources = [
+  "https://en.wikipedia.org/wiki/Street_photography",
+  "https://en.wikipedia.org/wiki/Hyperfocal_distance",
+  "https://en.wikipedia.org/wiki/Photography_and_the_law",
+]
+
+["night and long exposure"]
+text = """
+Use a tripod, a self-timer or remote, and switch stabilization off on a tripod if the maker advises it. For stars as points, the rule of 500 gives a rough limit: 500 divided by the crop factor and the focal length, in seconds, about 20 s at 24 mm on full frame; with 30 megapixels or more use shorter times and check the stars at 100 %. Start with the largest aperture and ISO 1600 or higher. For light trails use a long time of many seconds at a low ISO."""
+sources = [
+  "https://astrobackyard.com/the-500-rule/",
+  "https://en.wikipedia.org/wiki/Image_stabilization",
+  "https://en.wikipedia.org/wiki/Night_photography",
+]
+
+["macro"]
+text = """
+Life size (1:1) means that the subject is as large on the sensor as in reality. Depth of field is then only about a millimeter, even at f/11, so place the sensor parallel to what should be sharp, or combine several photos with different focus (focus stacking). The light gets weaker as the lens moves out: at 1:1 the exposure needs about 2 stops more. A ring flash helps because there is no room for another light between lens and subject."""
+sources = [
+  "https://en.wikipedia.org/wiki/Macro_photography",
+  "https://en.wikipedia.org/wiki/Depth_of_field",
+]
+
+["printing and resolution"]
+text = """
+Pixels divided by pixels per inch give the size in inches: 6000 pixels at 300 ppi are 20 inches, about 51 cm. 300 ppi is meant for looking from close by, under 2 feet; large prints seen from farther away need less, about 100 to 150 ppi at 5 to 10 feet. For screens, only the pixels count, not the ppi value in the file."""
+sources = [
+  "https://en.wikipedia.org/wiki/Pixel_density",
+  "https://www.hp.com/us-en/tech-takes/printing/how-to/large-format-printing-best-practices.html",
+]
+
+["color spaces"]
+text = """
+sRGB is what browsers and most devices expect, so it is right for sharing; images without a profile are treated as sRGB. Adobe RGB (richer cyans and greens) and Display P3 can hold more colors than sRGB, and are only useful if every device and program in the chain understands profiles. A photo in a large color space shown without color management looks dull. Keep the RAW file and export for the purpose."""
+sources = [
+  "https://en.wikipedia.org/wiki/SRGB",
+  "https://en.wikipedia.org/wiki/Adobe_RGB_color_space",
+  "https://en.wikipedia.org/wiki/DCI-P3",
+]
+
+["order of editing"]
+text = """
+A common order: choose the photos first, then crop and straighten and make global changes (white balance, exposure, highlights and shadows, contrast), then local changes, then color, and at last sharpening. Judge the whole photo again after a pause, and compare with the original. Several photos of a series should fit together in brightness and color. Edits in Arciva never change the original file, so everything can be tried."""
+sources = [
+  "https://fstoppers.com/lightroom/beginners-photo-editing-workflow-lightroom-654420",
+]
+
+["editing sliders"]
+text = """
+Exposure multiplies the brightness, +1 is one stop. Contrast moves tones away from middle gray. Highlights change only the brighter half, Shadows only the darker half; neither brings back pure white or black. Temperature shifts between blue and orange, Tint between green and magenta. Saturation changes all colors equally, Vibrance mostly pale ones. Color ranges change hue, saturation and brightness of single colors; neighbors overlap. Curves set brightness by tone; a raised lowest point gives faded blacks. Split toning tints shadows and highlights. Clarity raises the contrast of larger structures, so texture stands out; too much gives halos. Sharpen does the same at fine edges only. Dehaze removes a white veil: pale areas get darker and more colorful, black and white stay; too much looks gaudy. Vignette darkens or brightens the edges, Grain adds noise."""
+sources = [
+  "https://github.com/JoMe92/arciva-chroma-lab/blob/v0.5.0/quickfix-renderer/src/operations.rs",
+]
+
+["film looks"]
+text = """
+Slide film such as Kodachrome has relatively high contrast and little room for exposure errors. Color negative film has considerably more exposure latitude. Fast film has visible grain. In editing, a film look is mostly the curve, muted or shifted single colors, a tint in shadows and highlights, and grain; it can come close, but is not the same as film."""
+sources = [
+  "https://en.wikipedia.org/wiki/Kodachrome",
+  "https://en.wikipedia.org/wiki/Exposure_latitude",
+  "https://en.wikipedia.org/wiki/Film_speed",
+]
+
+["rights to photos"]
+text = """
+General information, not legal advice: a single photo is protected by copyright, an idea or a general look as such is generally not. Learning from a photographer or working in a similar mood is common; copying a certain photo closely or claiming it is by the photographer is something else. Rules on photographing people and buildings differ by country."""
+sources = [
+  "https://en.wikipedia.org/wiki/Idea%E2%80%93expression_divide",
+  "https://en.wikipedia.org/wiki/Photography_and_the_law",
+]

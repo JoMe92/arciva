@@ -95,6 +95,63 @@ Forgotten the password? Set a new one on the server:
 docker compose -f deploy/docker-compose.arciva.yml exec app python -m backend.tools.set_password me@example.com
 ```
 
+## Upright photos
+
+Photos that lie on their side are turned during the import by a small model that runs on your
+server. The Docker image contains it. Without Docker, get it once (77 MB) with
+`pixi run fetch-orientation-model`, or set `ORIENTATION_MODEL_PATH`. If the AI below is on, it
+sees the photos after that and turns what the model was not sure about.
+
+## AI
+
+Claude Code or Codex can describe every imported photo in English and suggest a rating. Your own ratings stay apart: you take a suggestion over, for one or many photos, or
+ignore it. A pick is only suggested for the best of your whole library. It uses your own
+subscription:
+
+1. Install [Claude Code](https://code.claude.com/docs/en/setup), or
+   [Codex](https://developers.openai.com/codex/cli) with `AI_PROGRAM=codex`, on the server for the
+   user that runs Arciva.
+2. Open **Settings → AI**, run the command shown there on the server and sign in. Arciva never
+   sees your credentials.
+3. Choose **Turn on**. From then on, a version of about 1000 pixels of each imported photo is
+   sent to Anthropic or OpenAI and counts towards the limits of your plan.
+
+The Docker image contains neither program, so this needs an installation without Docker.
+
+The search finds words while you type. **Search by meaning** finds photos by what they show, in
+your own words and language. The same program answers, which takes a few seconds. With `AI_SERVICE_KEY` from
+[TensorX](https://docs.tensorx.ai/), embeddings do it in about one second,
+and it starts by itself when no photo has your words. Only descriptions,
+dates, ratings and questions are sent there, never photos.
+
+### Assistant
+
+With the AI functions on, **Assistant** (✦) opens a chat beside every page. Say what you want, in any
+language: "Make this photo a bit warmer", "Give the selected photos 4 stars and export them 2048 pixels
+wide". It knows which photo is open and which are selected.
+
+- **Hand over whole tasks:** "Sort all photos without a project by subject", "Choose the ten best",
+  "Tidy up similar photos". It works with the descriptions and scores the photos have already. Close the
+  chat meanwhile; a dot on its button shows when it is done.
+- **Ask how Arciva works:** "How do I crop a photo? Show me" explains it, opens the page and highlights
+  what to press.
+- **Transfer a look:** attach an example with the paper clip, paste it or drop it: "Give my photo this
+  look". One of your own edited photos works too. Arciva measures the look and searches the values that
+  suit your photo, instead of copying sliders.
+- **In the style of a photographer:** 22 are in the library, from Ansel Adams to Saul Leiter. The answer
+  says what was special and what only works while photographing. The values are our interpretation. For
+  others, attach an example.
+- **Ask about photography:** facts come from a collection with sources (`backend/app/knowledge`), numbers
+  such as depth of field from a calculator. Answers from elsewhere say so.
+- It uses the same adjustments as you and never generates pictures or changes original files.
+- You see each step, can stop at any time, and undo everything an answer changed with one tap.
+- It asks before it moves photos to the trash, removes them from a project or changes more than 50.
+- It cannot delete anything for good, import from your device, change accounts or passwords, or reach
+  the internet, your files or a shell.
+- Requests, and versions of about 800 pixels of photos it looks at, go to Anthropic or OpenAI and
+  count towards your plan. The log has the usage of each answer. `CLAUDE_CHAT_MODEL=claude-haiku-5-5`
+  uses much less, but follows instructions and judges photos less well.
+
 ## Configuration
 
 ### Environment Variables (`deploy/.env.arciva`)
@@ -114,6 +171,17 @@ docker compose -f deploy/docker-compose.arciva.yml exec app python -m backend.to
 | `EXPORT_RETENTION_HOURS` | `24` | How long to keep exports. |
 | `TRASH_RETENTION_DAYS` | `30` | How long photos stay in the trash. |
 | `REDIS_URL` | `redis://redis:6379/0` | Redis connection string. |
+| `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. |
+| `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
+| `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
+| `CLAUDE_MODEL` | `claude-opus-5-6` | The model that looks at the photos. |
+| `CLAUDE_CHAT_MODEL` | `claude-sonnet-5-6` | The model of the assistant. |
+| `CODEX_MODEL` | | The model of Codex for both. Its default if empty. |
+| `AI_CONFIG_ROOT` | `ai` next to the SQLite DB | Where the program keeps the sign-in of each account. |
+| `AI_SERVICE_KEY` | | Key for a faster search by meaning. |
+| `AI_SERVICE_URL` | `https://api.tensorx.ai/v1` | The service of that key. |
+| `AI_EMBEDDING_MODEL` | `qwen/qwen3-embedding-8b` | Its model for embeddings. |
+| `AI_TEXT_MODEL` | `z-ai/glm-5.3-flash` | Its model that chooses the photos that fit. |
 | `ALLOWED_ORIGINS__0` | `http://localhost:8000` | CORS allowed origin. |
 | `POSTGRES_USER` | `arciva` | Postgres username. |
 | `POSTGRES_PASSWORD` | `arciva` | Postgres password. |

@@ -1,11 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
 import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { TOKENS } from './utils'
 import {
   fetchPhotoOrder,
@@ -31,12 +27,7 @@ import {
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
-import type {
-  Photo,
-  ImgType,
-  ColorTag,
-  InteractionPatch,
-} from './types'
+import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import type { QuickFixAction } from './autoActions'
@@ -108,6 +99,15 @@ import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useTurnPhotos } from './useTurnPhotos'
+import { useAgentChanges, useTellAgent } from '../agent/agentStore'
+import { useAnalyzedPhotos } from '../ai/useAi'
+import {
+  acceptedMessage,
+  openSuggestion,
+  SuggestionsContext,
+  type Suggestions,
+} from '../ai/suggestions'
+import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
@@ -130,6 +130,7 @@ import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
 import ActionBar from '../../components/ActionBar'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
+import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
@@ -555,15 +556,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return prev.map((proj) =>
           proj.id === updated.id
             ? {
-              ...proj,
-              title: updated.title,
-              updated_at: updated.updated_at,
-              stack_pairs_enabled: updated.stack_pairs_enabled,
-              client: updated.client,
-              note: updated.note,
-              tags: updated.tags ?? proj.tags,
-              asset_count: updated.asset_count ?? proj.asset_count,
-            }
+                ...proj,
+                title: updated.title,
+                updated_at: updated.updated_at,
+                stack_pairs_enabled: updated.stack_pairs_enabled,
+                client: updated.client,
+                note: updated.note,
+                tags: updated.tags ?? proj.tags,
+                asset_count: updated.asset_count ?? proj.asset_count,
+              }
             : proj
         )
       })
@@ -678,7 +679,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
-  const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
+  const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>(
+    {}
+  )
   const latestQuickFixRef = useRef(quickFixStateByPhoto)
   useEffect(() => {
     latestQuickFixRef.current = quickFixStateByPhoto
@@ -817,7 +820,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         const nextQuickFixStates: Record<string, QuickFixState> = {}
         // States are never changed in place, and most photos have none of their own.
         const untouched = createDefaultQuickFixState()
-        items.forEach(item => {
+        items.forEach((item) => {
           // The answer may be older than the adjustments made here.
           if (quickFixUnsavedRef.current.has(item.id)) return
           if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
@@ -825,8 +828,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
         })
 
-        setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
-
+        setQuickFixStateByPhoto((prev) => ({ ...prev, ...nextQuickFixStates }))
       }
       try {
         if (!prevPhotosRef.current.length) {
@@ -1153,7 +1155,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [rightPanelCollapsed]
   )
 
-
   const {
     years: dateTree,
     dayNodeMap,
@@ -1240,41 +1241,47 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }, [])
   }, [photos, stackPairsEnabled])
 
-  const { matches } = finder
-  const visible: Photo[] = useMemo(
-    () =>
-      displayPhotos.filter((p) => {
-        if (
-          matches &&
-          !matches.has(p.id) &&
-          !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
-        )
-          return false
-        const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
-        const typeOk =
-          stackPairsEnabled && p.pairId && p.pairedAssetId
-            ? showJPEG || showRAW
-            : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
-        const ratingOk = p.rating >= minStars
-        const pickOk = !onlyPicked || p.picked
-        const rejectOk = !hideRejected || !p.rejected
-        const colorOk = filterColor === 'Any' || p.tag === filterColor
-        return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk
-      }),
-    [
-      displayPhotos,
-      matches,
-      selectedDayKey,
-      photoKeyMap,
-      showJPEG,
-      showRAW,
-      minStars,
-      onlyPicked,
-      hideRejected,
-      filterColor,
-      stackPairsEnabled,
-    ]
-  )
+  const { matches, ranks } = finder
+  const visible: Photo[] = useMemo(() => {
+    const shown = displayPhotos.filter((p) => {
+      if (
+        matches &&
+        !matches.has(p.id) &&
+        !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
+      )
+        return false
+      const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
+      const typeOk =
+        stackPairsEnabled && p.pairId && p.pairedAssetId
+          ? showJPEG || showRAW
+          : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
+      const ratingOk = p.rating >= minStars
+      const pickOk = !onlyPicked || p.picked
+      const rejectOk = !hideRejected || !p.rejected
+      const colorOk = filterColor === 'Any' || p.tag === filterColor
+      return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk
+    })
+    if (!ranks) return shown
+    const rank = (p: Photo) =>
+      Math.min(
+        ranks.get(p.id) ?? Infinity,
+        (p.isStacked && p.pairedAssetId && ranks.get(p.pairedAssetId)) || Infinity
+      )
+    return shown.sort((a, b) => rank(a) - rank(b))
+  }, [
+    displayPhotos,
+    matches,
+    ranks,
+    selectedDayKey,
+    photoKeyMap,
+    showJPEG,
+    showRAW,
+    minStars,
+    onlyPicked,
+    hideRejected,
+    filterColor,
+    stackPairsEnabled,
+  ])
 
   const selectedPhotos = useMemo(() => {
     if (!selectedPhotoIds.size) return []
@@ -1355,6 +1362,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [exportDialogOpen, visible.length])
 
   useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
+  // Another page may ask for a photo of this project.
+  const wantedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const shownWantedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!wantedPhotoId || shownWantedRef.current === location.key) return
+    const index = visible.findIndex((photo) => photo.id === wantedPhotoId)
+    if (index < 0) return
+    shownWantedRef.current = location.key
+    currentPhotoIdRef.current = wantedPhotoId
+    setCurrent(index)
+    setDesktopView('detail')
+    setSelectedPhotoIds(new Set([wantedPhotoId]))
+  }, [location.key, visible, wantedPhotoId])
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {
@@ -1580,10 +1600,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (shownArrivedRef.current.photos === arrivedPhotos) return
     const wait = shownArrivedRef.current.at + ARRIVED_REFRESH_MS - Date.now()
-    const timer = window.setTimeout(() => {
-      shownArrivedRef.current = { photos: arrivedPhotos, at: Date.now() }
-      void refreshAssets()
-    }, Math.max(0, wait))
+    const timer = window.setTimeout(
+      () => {
+        shownArrivedRef.current = { photos: arrivedPhotos, at: Date.now() }
+        void refreshAssets()
+      },
+      Math.max(0, wait)
+    )
     return () => window.clearTimeout(timer)
   }, [arrivedPhotos, refreshAssets])
 
@@ -1593,7 +1616,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (isMobileLayout && !compactAtRoot) navigate(-1)
     else navigate('/')
   }
-
 
   const baseCurrentPhoto = visible[current] ?? null
   const currentAssetId = baseCurrentPhoto?.id ?? null
@@ -1771,9 +1793,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     enabled: Boolean(currentAssetId && projectId),
     staleTime: 1000 * 60 * 5,
   })
-  const {
-    data: assetProjects,
-  } = useQuery<AssetProjectUsage[]>({
+  const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
     queryKey: ['asset-projects', currentAssetId],
     queryFn: () => listAssetProjects(currentAssetId as string),
     enabled: Boolean(currentAssetId),
@@ -1888,7 +1908,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
   }, [])
   const turnBatch = useCallback(
-    async (ids: string[], quarters: 1 | 3) => {
+    async (ids: string[], quarters: 1 | 2 | 3) => {
       const items = await turnPhotos(id!, ids, quarters)
       for (const item of items) {
         // The details would show the old picture until they are loaded again.
@@ -1913,19 +1933,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [id, queryClient, showTurned]
   )
+  useAnalyzedPhotos(() => void refreshAssets())
+  useAgentChanges(() => void refreshAssets())
   const refreshAfterTurn = useCallback(() => {
     void queryClient.invalidateQueries({
       predicate: ({ queryKey }) => /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
     })
   }, [queryClient])
-  const { turn, turningRef, inOrder } = useTurnPhotos({
+  const { turn, turnUpright, turningRef, inOrder } = useTurnPhotos({
     turnBatch,
     onFinished: refreshAfterTurn,
     saveEdits,
     notify: setNotice,
     pushStep: history.push,
   })
-  const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
+  const currentQuickFixState = currentAssetId
+    ? (quickFixStateByPhoto[currentAssetId] ?? null)
+    : null
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
@@ -2098,6 +2122,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const turnSelection = (quarters: 1 | 3) =>
     turn(fileIdsOf(selectedPhotos), quarters, selectedPhotos.length)
+  const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
       const open = visible.filter((photo) => photo.id === currentAssetId)
@@ -2152,6 +2177,45 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     void remove()
   }
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
+  const withSuggestion = (list: Photo[]) =>
+    list.filter((photo) => openSuggestion(photo, suggestions))
+  const acceptAiRatings = (list: Photo[]) => {
+    if (!id) return
+    const ids = withSuggestion(list).map((photo) => photo.id)
+    let links: string[] = []
+    const refresh = async () => {
+      await refreshAssets()
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => /^(asset-detail|imagehub-)/.test(String(queryKey[0])),
+      })
+    }
+    const fail = (error: unknown) =>
+      setNotice({
+        message:
+          `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`.trim(),
+      })
+    const accept = async () => {
+      const accepted = await acceptRatings(ids, id)
+      links = accepted.links
+      await refresh()
+      return accepted
+    }
+    const step = {
+      description: 'Use AI ratings',
+      undo: () => void takeBackRatings(links).then(refresh).catch(fail),
+      redo: () => void accept().catch(fail),
+    }
+    accept().then((accepted) => {
+      history.push(step)
+      setNotice({ message: acceptedMessage(accepted), step })
+    }, fail)
+  }
   const refreshAfterDates = useCallback(async () => {
     void queryClient.invalidateQueries({
       predicate: ({ queryKey }) =>
@@ -2190,7 +2254,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
-    if (cropDraft) applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
+    if (cropDraft)
+      applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
     setCropDraft(null)
   }, [applyQuickFixChange, cropDraft])
 
@@ -2287,6 +2352,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
+  useTellAgent({
+    project_id: id,
+    photo_id: view === 'detail' ? currentPhoto?.id : undefined,
+    selected: spokenOf.map((photo) => photo.id),
+    label:
+      spokenOf.length > 1
+        ? `${spokenOf.length} selected photos`
+        : (spokenOf[0]?.name ?? (view === 'detail' ? currentPhoto?.name : undefined) ?? projectName),
+  })
   const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
@@ -2350,7 +2425,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
       />
-      {comparable && !photoOnly ? <CompareButton active={comparing} onChange={setComparing} /> : null}
+      {comparable && !photoOnly ? (
+        <CompareButton active={comparing} onChange={setComparing} />
+      ) : null}
     </div>
   )
   const cropControls =
@@ -2376,14 +2453,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
       collapsed={false}
-      onCollapse={() => { }}
-      onExpand={() => { }}
+      onCollapse={() => {}}
+      onExpand={() => {}}
       hasSelection={Boolean(currentPhoto)}
       selectionCount={selectedPhotoIds.size}
       otherProjects={otherProjects}
       onUseAdjustments={applyAdjustmentsOf}
       onChangeDate={changeOpenDate}
       facts={photoFacts}
+      description={currentAssetDetail?.description}
+      suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
       metadataWarnings={metadataWarnings}
@@ -2400,12 +2479,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     view === 'detail' && currentPhoto ? (
       <CullingBar
         value={currentPhoto}
+        suggestion={openSuggestion(currentPhoto, suggestions)}
+        suggested={withSuggestion([currentPhoto]).length}
+        onUseSuggestion={() => acceptAiRatings([currentPhoto])}
         onChange={(patch) => applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)}
       />
     ) : (
       <CullingBar
         value={commonCulling(actionCount ? selectedPhotos : [])}
         disabled={!actionCount}
+        suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
+        onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
         onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
       />
     )
@@ -2423,14 +2507,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {
           key: 'left',
           label: 'Turn left',
+          shortLabel: 'Left',
           icon: <TurnIcon left className="h-5 w-5" />,
           onSelect: () => turnSelection(3),
         },
         {
           key: 'right',
           label: 'Turn right',
+          shortLabel: 'Right',
           icon: <TurnIcon className="h-5 w-5" />,
           onSelect: () => turnSelection(1),
+        },
+        {
+          key: 'upright',
+          label: 'Turn upright',
+          shortLabel: 'Upright',
+          icon: <UprightIcon className="h-5 w-5" />,
+          onSelect: uprightSelection,
         },
         {
           key: 'export',
@@ -2492,7 +2585,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           }}
           onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
           selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
-          dateLabel={photoOrder === 'newest' || photoOrder === 'oldest' ? photoMonth : undefined}
+          dateLabel={
+            !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
+              ? photoMonth
+              : undefined
+          }
         />
       </div>
     </div>
@@ -2500,111 +2597,114 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     renderDetailView(!isShortLayout)
   )
   return (
-    <div
-      className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
-    >
-      {photoOnly ? null : (
-      <TopBar
-        photoPosition={
-          photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
-            ? `${current + 1} of ${visible.length}`
-            : undefined
-        }
-        projectName={projectName}
-        onBack={goBack}
-        onRename={handleRename}
-        renamePending={renameMutation.isPending}
-        renameError={renameErrorMessage}
-        view={view}
-        onChangeView={setView}
-        gridSize={gridSize}
-        minGridSize={minThumbForSix}
-        onGridSizeChange={setGridSize}
-        filters={{
-          minStars,
-          setMinStars,
-          filterColor,
-          setFilterColor,
-          showJPEG,
-          setShowJPEG,
-          showRAW,
-          setShowRAW,
-          onlyPicked,
-          setOnlyPicked,
-          hideRejected,
-          setHideRejected,
-          selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
-          dateFilterActive: Boolean(selectedDayKey),
-          clearDateFilter,
-          finder,
-          resultCount: visible.length,
-        }}
-        filterCount={activeFilterCount}
-        onResetFilters={resetFilters}
-        stackPairsEnabled={stackPairsEnabled}
-        onToggleStackPairs={handleStackToggle}
-        stackTogglePending={stackToggleMutation.isPending}
-        selectedCount={actionCount}
-        onOpenExport={() => setExportDialogOpen(true)}
-        onOpenSocialExport={() => setSocialExportOpen(true)}
-        onOpenSettings={openGeneralSettings}
-        onQuickFix={cropping ? undefined : autoAdjustSelection}
-        onCopyEdits={canCopyEdits ? copyEdits : undefined}
-        onPasteEdits={canPasteEdits ? pasteEdits : undefined}
-        onUndo={history.canUndo ? history.undo : undefined}
-        onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
-        onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
-        onCompare={compareSelected}
-        onChangeDate={actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined}
-        layout={isMobileLayout ? 'mobile' : 'desktop'}
-        backLabel={
-          !isMobileLayout || compactAtRoot
-            ? 'Back to projects'
-            : compactNav.panel === 'photos'
-              ? 'Back to all photos'
-              : 'Back to photos'
-        }
-        onLogout={() => {
-          void logout().catch((error) => console.error('Log out failed', error))
-        }}
-      />
-      )}
-      {
-        experimentalStorageWarning ? (
+    <SuggestionsContext.Provider value={suggestions}>
+      <div
+        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+      >
+        {photoOnly ? null : (
+          <TopBar
+            photoPosition={
+              photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
+                ? `${current + 1} of ${visible.length}`
+                : undefined
+            }
+            projectName={projectName}
+            onBack={goBack}
+            onRename={handleRename}
+            renamePending={renameMutation.isPending}
+            renameError={renameErrorMessage}
+            view={view}
+            onChangeView={setView}
+            gridSize={gridSize}
+            minGridSize={minThumbForSix}
+            onGridSizeChange={setGridSize}
+            filters={{
+              minStars,
+              setMinStars,
+              filterColor,
+              setFilterColor,
+              showJPEG,
+              setShowJPEG,
+              showRAW,
+              setShowRAW,
+              onlyPicked,
+              setOnlyPicked,
+              hideRejected,
+              setHideRejected,
+              selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
+              dateFilterActive: Boolean(selectedDayKey),
+              clearDateFilter,
+              finder,
+              resultCount: visible.length,
+            }}
+            filterCount={activeFilterCount}
+            onResetFilters={resetFilters}
+            stackPairsEnabled={stackPairsEnabled}
+            onToggleStackPairs={handleStackToggle}
+            stackTogglePending={stackToggleMutation.isPending}
+            selectedCount={actionCount}
+            onOpenExport={() => setExportDialogOpen(true)}
+            onOpenSocialExport={() => setSocialExportOpen(true)}
+            onOpenSettings={openGeneralSettings}
+            onQuickFix={cropping ? undefined : autoAdjustSelection}
+            onCopyEdits={canCopyEdits ? copyEdits : undefined}
+            onPasteEdits={canPasteEdits ? pasteEdits : undefined}
+            onUndo={history.canUndo ? history.undo : undefined}
+            onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
+            onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
+            onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
+            onCompare={compareSelected}
+            onChangeDate={
+              actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
+            }
+            layout={isMobileLayout ? 'mobile' : 'desktop'}
+            backLabel={
+              !isMobileLayout || compactAtRoot
+                ? 'Back to projects'
+                : compactNav.panel === 'photos'
+                  ? 'Back to all photos'
+                  : 'Back to photos'
+            }
+            onLogout={() => {
+              void logout().catch((error) => console.error('Log out failed', error))
+            }}
+          />
+        )}
+        {experimentalStorageWarning ? (
           <div className="mx-4 mt-3 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[13px] text-[var(--danger,#C73A37)]">
             Experimental storage configuration: one or more paths are not available. Some images may
             be missing until all configured drives are available.
           </div>
-        ) : null
-      }
-      {notice ? (
-        <NoticeBar
-          notice={notice}
-          onClose={closeNotice}
-          // Only while nothing else was done, which undo would take back instead.
-          onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
-        />
-      ) : null}
-      {photosMissing ? (
-        <div
-          role="alert"
-          className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
-        >
-          <span className="flex-1 py-2 pl-4">
-            {photos.length ? 'Older photos could not be loaded.' : 'The photos could not be loaded.'}
-          </span>
-          <button
-            type="button"
-            className="h-11 px-4 font-semibold underline"
-            onClick={() => refreshAssets()}
+        ) : null}
+        {notice ? (
+          <NoticeBar
+            notice={notice}
+            onClose={closeNotice}
+            // Only while nothing else was done, which undo would take back instead.
+            onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
+          />
+        ) : null}
+        {photosMissing ? (
+          <div
+            role="alert"
+            className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
           >
-            Try again
-          </button>
-        </div>
-      ) : null}
+            <span className="flex-1 py-2 pl-4">
+              {photos.length
+                ? 'Older photos could not be loaded.'
+                : 'The photos could not be loaded.'}
+            </span>
+            <button
+              type="button"
+              className="h-11 px-4 font-semibold underline"
+              onClick={() => refreshAssets()}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
 
-      {
-        isMobileLayout ? (
+        {isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
             {isShortLayout && !cropping ? mobileNav : null}
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
@@ -2625,8 +2725,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     selectedDay={selectedDayNode}
                     onClearDateFilter={clearDateFilter}
                     collapsed={false}
-                    onCollapse={() => { }}
-                    onExpand={() => { }}
+                    onCollapse={() => {}}
+                    onExpand={() => {}}
                     mode="mobile"
                   />
                 </div>
@@ -2687,49 +2787,49 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }}
           >
             {photoOnly ? null : (
-            <Sidebar
-              dateTree={dateTree}
-              projectOverview={projectOverview}
-              onRenameProject={handleRename}
-              renamePending={renameMutation.isPending}
-              renameError={renameErrorMessage}
-              onProjectOverviewChange={handleProjectInfoChange}
-              projectOverviewPending={projectInfoMutation.isPending}
-              projectOverviewError={projectInfoErrorMessage}
-              onOpenImport={() => setImportOpen(true)}
-              onSelectDay={handleDaySelect}
-              selectedDayKey={selectedDayKey}
-              selectedDay={selectedDayNode}
-              onClearDateFilter={clearDateFilter}
-              collapsed={leftPanelCollapsed}
-              onCollapse={() => setLeftPanelCollapsed(true)}
-              onExpand={() => setLeftPanelCollapsed(false)}
-            />
+              <Sidebar
+                dateTree={dateTree}
+                projectOverview={projectOverview}
+                onRenameProject={handleRename}
+                renamePending={renameMutation.isPending}
+                renameError={renameErrorMessage}
+                onProjectOverviewChange={handleProjectInfoChange}
+                projectOverviewPending={projectInfoMutation.isPending}
+                projectOverviewError={projectInfoErrorMessage}
+                onOpenImport={() => setImportOpen(true)}
+                onSelectDay={handleDaySelect}
+                selectedDayKey={selectedDayKey}
+                selectedDay={selectedDayNode}
+                onClearDateFilter={clearDateFilter}
+                collapsed={leftPanelCollapsed}
+                onCollapse={() => setLeftPanelCollapsed(true)}
+                onExpand={() => setLeftPanelCollapsed(false)}
+              />
             )}
 
             {photoOnly ? null : (
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-valuemin={LEFT_COLLAPSED_WIDTH}
-              aria-valuemax={LEFT_MAX_WIDTH}
-              aria-valuenow={leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth}
-              aria-valuetext={
-                leftPanelCollapsed ? 'Collapsed' : `${Math.round(leftPanelWidth)} pixels`
-              }
-              aria-label="Resize Project Overview panel"
-              tabIndex={0}
-              className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-              onPointerDown={handleLeftHandlePointerDown}
-              onKeyDown={handleLeftHandleKeyDown}
-              onDoubleClick={() => setLeftPanelCollapsed((prev) => !prev)}
-            >
-              <span
-                className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                aria-hidden="true"
-              />
-            </button>
+              <button
+                type="button"
+                role="separator"
+                aria-orientation="vertical"
+                aria-valuemin={LEFT_COLLAPSED_WIDTH}
+                aria-valuemax={LEFT_MAX_WIDTH}
+                aria-valuenow={leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth}
+                aria-valuetext={
+                  leftPanelCollapsed ? 'Collapsed' : `${Math.round(leftPanelWidth)} pixels`
+                }
+                aria-label="Resize Project Overview panel"
+                tabIndex={0}
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                onPointerDown={handleLeftHandlePointerDown}
+                onKeyDown={handleLeftHandleKeyDown}
+                onDoubleClick={() => setLeftPanelCollapsed((prev) => !prev)}
+              >
+                <span
+                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
+                  aria-hidden="true"
+                />
+              </button>
             )}
 
             <main
@@ -2741,127 +2841,130 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             </main>
 
             {photoOnly ? null : (
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-valuemin={RIGHT_COLLAPSED_WIDTH}
-              aria-valuemax={RIGHT_MAX_WIDTH}
-              aria-valuenow={rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth}
-              aria-valuetext={
-                rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
-              }
-              aria-label="Resize photo panel"
-              tabIndex={0}
-              className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-              onPointerDown={handleRightHandlePointerDown}
-              onKeyDown={handleRightHandleKeyDown}
-              onDoubleClick={() => setRightPanelCollapsed((prev) => !prev)}
-            >
-              <span
-                className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                aria-hidden="true"
-              />
-            </button>
+              <button
+                type="button"
+                role="separator"
+                aria-orientation="vertical"
+                aria-valuemin={RIGHT_COLLAPSED_WIDTH}
+                aria-valuemax={RIGHT_MAX_WIDTH}
+                aria-valuenow={rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth}
+                aria-valuetext={
+                  rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
+                }
+                aria-label="Resize photo panel"
+                tabIndex={0}
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                onPointerDown={handleRightHandlePointerDown}
+                onKeyDown={handleRightHandleKeyDown}
+                onDoubleClick={() => setRightPanelCollapsed((prev) => !prev)}
+              >
+                <span
+                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
+                  aria-hidden="true"
+                />
+              </button>
             )}
 
             {photoOnly ? null : (
-            <InspectorPanel
-              collapsed={rightPanelCollapsed}
-              onCollapse={() => setRightPanelCollapsed(true)}
-              onExpand={() => setRightPanelCollapsed(false)}
-              hasSelection={Boolean(currentPhoto)}
-              selectionCount={selectedPhotoIds.size}
-              otherProjects={otherProjects}
-              onUseAdjustments={applyAdjustmentsOf}
-              onChangeDate={changeOpenDate}
-              facts={photoFacts}
-              metadataSummary={metadataSummary}
-              metadataRows={metadataRows}
-              metadataWarnings={metadataWarnings}
-              metadataLoading={metadataLoading}
-              metadataError={metadataErrorMessage}
-              quickFixControls={quickFixControls}
-              activeTab={activeInspectorTab}
-              onActiveTabChange={handleInspectorTabChange}
-              onLiveQuickFixChange={handleLiveQuickFixChange}
-            />
+              <InspectorPanel
+                collapsed={rightPanelCollapsed}
+                onCollapse={() => setRightPanelCollapsed(true)}
+                onExpand={() => setRightPanelCollapsed(false)}
+                hasSelection={Boolean(currentPhoto)}
+                selectionCount={selectedPhotoIds.size}
+                otherProjects={otherProjects}
+                onUseAdjustments={applyAdjustmentsOf}
+                onChangeDate={changeOpenDate}
+                facts={photoFacts}
+                description={currentAssetDetail?.description}
+                suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
+                metadataSummary={metadataSummary}
+                metadataRows={metadataRows}
+                metadataWarnings={metadataWarnings}
+                metadataLoading={metadataLoading}
+                metadataError={metadataErrorMessage}
+                quickFixControls={quickFixControls}
+                activeTab={activeInspectorTab}
+                onActiveTabChange={handleInspectorTabChange}
+                onLiveQuickFixChange={handleLiveQuickFixChange}
+              />
             )}
           </div>
-        )
-      }
+        )}
 
-      {importOpen && id ? (
-        <ErrorBoundary
-          fallback={
-            <ModalShell title="Import photos" onClose={() => setImportOpen(false)}>
-              <p className="text-sm">Something went wrong. Please close this and try again.</p>
-            </ModalShell>
-          }
-        >
-          <ImportDialog
-            projectId={id}
-            onClose={() => setImportOpen(false)}
-            onFiles={(files) => {
-              startImport(files, queryClient, id)
-              setImportOpen(false)
-            }}
-            onAdded={() => {
-              setImportOpen(false)
-              void refreshAssets(true)
-              void queryClient.invalidateQueries({
-                predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
-              })
-            }}
+        {importOpen && id ? (
+          <ErrorBoundary
+            fallback={
+              <ModalShell title="Import photos" onClose={() => setImportOpen(false)}>
+                <p className="text-sm">Something went wrong. Please close this and try again.</p>
+              </ModalShell>
+            }
+          >
+            <ImportDialog
+              projectId={id}
+              onClose={() => setImportOpen(false)}
+              onFiles={(files) => {
+                startImport(files, queryClient, id)
+                setImportOpen(false)
+              }}
+              onAdded={() => {
+                setImportOpen(false)
+                void refreshAssets(true)
+                void queryClient.invalidateQueries({
+                  predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
+                })
+              }}
+            />
+          </ErrorBoundary>
+        ) : null}
+        {dating ? (
+          <PhotoDateDialog
+            count={dating.length}
+            takenAt={dating.find((photo) => photo.capturedAt)?.capturedAt}
+            onChange={(change) =>
+              changeDates(
+                dating.map((photo) => photo.id),
+                change
+              )
+            }
+            onClose={() => setDating(null)}
           />
-        </ErrorBoundary>
-      ) : null}
-      {dating ? (
-        <PhotoDateDialog
-          count={dating.length}
-          takenAt={dating.find((photo) => photo.capturedAt)?.capturedAt}
-          onChange={(change) =>
-            changeDates(
-              dating.map((photo) => photo.id),
-              change
-            )
-          }
-          onClose={() => setDating(null)}
+        ) : null}
+        {comparedPhotos.length > 1 ? (
+          <CompareDialog
+            photos={comparedPhotos}
+            adjustments={quickFixStateByPhoto}
+            onChange={(photoId, patch) => applyInteraction(new Set([photoId]), patch)}
+            onRemove={(photoId) => {
+              const others = comparedPhotos.flatMap((photo) =>
+                photo.id === photoId ? [] : photo.id
+              )
+              if (others.length > 1) showComparison(others, true)
+              else navigate(-1)
+            }}
+            onClose={() => navigate(-1)}
+          />
+        ) : null}
+        <GeneralSettingsDialog open={generalSettingsOpen} onClose={closeGeneralSettings} />
+        <ExportDialog
+          isOpen={exportDialogOpen}
+          photos={actionCount > 0 ? selectedPhotos : visible}
+          everything={actionCount === 0}
+          projectId={projectId ?? null}
+          onClose={() => setExportDialogOpen(false)}
         />
-      ) : null}
-      {comparedPhotos.length > 1 ? (
-        <CompareDialog
-          photos={comparedPhotos}
-          adjustments={quickFixStateByPhoto}
-          onChange={(photoId, patch) => applyInteraction(new Set([photoId]), patch)}
-          onRemove={(photoId) => {
-            const others = comparedPhotos.flatMap((photo) => (photo.id === photoId ? [] : photo.id))
-            if (others.length > 1) showComparison(others, true)
-            else navigate(-1)
-          }}
-          onClose={() => navigate(-1)}
+        <SocialMediaExportModal
+          isOpen={socialExportOpen}
+          onClose={() => setSocialExportOpen(false)}
+          photo={visible[current] ?? null}
+          adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
         />
-      ) : null}
-      <GeneralSettingsDialog
-        open={generalSettingsOpen}
-        onClose={closeGeneralSettings}
-      />
-      <ExportDialog
-        isOpen={exportDialogOpen}
-        photos={actionCount > 0 ? selectedPhotos : visible}
-        everything={actionCount === 0}
-        projectId={projectId ?? null}
-        onClose={() => setExportDialogOpen(false)}
-      />
-      <SocialMediaExportModal
-        isOpen={socialExportOpen}
-        onClose={() => setSocialExportOpen(false)}
-        photo={visible[current] ?? null}
-        adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
-      />
-    </div >
+      </div>
+    </SuggestionsContext.Provider>
   )
 }
+
+const NO_SUGGESTIONS: Suggestions = {}
 
 const RAW_LIKE_EXTENSIONS = new Set([
   'arw',

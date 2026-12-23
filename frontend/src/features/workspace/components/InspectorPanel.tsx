@@ -1,3 +1,5 @@
+import { SparkIcon } from '../../ai/SparkIcon'
+import type { AiSuggestion } from '../../../shared/api/ai'
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
   ChevronRightIcon,
@@ -10,13 +12,7 @@ import {
 import { InspectorRailButton, RailDivider } from './Buttons'
 import KeyDataGrid from './KeyDataGrid'
 import { PanelSection } from './PanelSection'
-import {
-  Photo,
-  InspectorField,
-  MetadataSummary,
-  ProjectRef,
-  ColorTag,
-} from '../types'
+import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 
 import { QuickFixPanel } from './QuickFixPanel'
@@ -55,6 +51,33 @@ type QuickFixControlsProps = {
   onRedo?: () => void
 }
 
+/** Long enough to push the data of the photo out of sight. */
+const LONG_DESCRIPTION = 160
+
+function Description({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > LONG_DESCRIPTION
+  return (
+    <div className="mb-3 text-[13px] leading-relaxed">
+      <p
+        className={`whitespace-pre-line [overflow-wrap:anywhere] ${long && !open ? 'line-clamp-4' : ''}`}
+      >
+        {text}
+      </p>
+      {long ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((shown) => !shown)}
+          className="min-h-9 text-[var(--text-muted,#6B645B)] underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:min-h-11"
+        >
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export function InspectorPanel({
   collapsed,
   onCollapse,
@@ -65,6 +88,8 @@ export function InspectorPanel({
   onUseAdjustments,
   onChangeDate,
   facts,
+  description,
+  suggestion,
   metadataSummary,
   metadataRows,
   metadataWarnings,
@@ -86,6 +111,9 @@ export function InspectorPanel({
   /** Opens the dialog for the capture date. */
   onChangeDate?: () => void
   facts: InspectorField[]
+  /** What can be seen on the photo. */
+  description?: string | null
+  suggestion?: AiSuggestion | null
   metadataSummary: MetadataSummary | null
   metadataRows: InspectorField[]
   metadataWarnings: string[]
@@ -149,6 +177,19 @@ export function InspectorPanel({
       ...(metadataSummary?.rating
         ? [{ label: 'Rating', value: `${metadataSummary.rating} / 5` }]
         : []),
+      ...(suggestion
+        ? [
+            {
+              label: 'AI suggests',
+              value: (
+                <span className="inline-flex items-center gap-1 text-[var(--ai,#2C5B58)]">
+                  <SparkIcon className="h-3.5 w-3.5" />
+                  {suggestion.rating} / 5{suggestion.pick ? ', pick' : ''}
+                </span>
+              ),
+            },
+          ]
+        : []),
       ...(metadataSummary && metadataSummary.colorLabel !== 'None'
         ? [
             {
@@ -161,7 +202,7 @@ export function InspectorPanel({
         ? [{ label: 'Choice', value: metadataSummary.pickRejectLabel }]
         : []),
     ],
-    [facts, metadataSummary, onChangeDate]
+    [facts, metadataSummary, onChangeDate, suggestion]
   )
 
   const ensureSectionOpen = useCallback((target: RightPanelTarget) => {
@@ -271,11 +312,12 @@ export function InspectorPanel({
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <InspectorIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
-                <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                  Photo
-                </span>
+                <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">Photo</span>
               </div>
-              <div role="tablist" className="grid grid-cols-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1">
+              <div
+                role="tablist"
+                className="grid grid-cols-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
+              >
                 <button
                   type="button"
                   role="tab"
@@ -284,10 +326,11 @@ export function InspectorPanel({
                   id="tab-details"
                   tabIndex={activeTab === 'details' ? 0 : -1}
                   onClick={() => setActiveTab('details')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${activeTab === 'details'
-                    ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                    : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                    }`}
+                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
+                    activeTab === 'details'
+                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
+                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
+                  }`}
                 >
                   Info
                 </button>
@@ -299,10 +342,11 @@ export function InspectorPanel({
                   id="tab-quick-fix"
                   tabIndex={activeTab === 'quick-fix' ? 0 : -1}
                   onClick={() => setActiveTab('quick-fix')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${activeTab === 'quick-fix'
-                    ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                    : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                    }`}
+                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
+                    activeTab === 'quick-fix'
+                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
+                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
+                  }`}
                 >
                   Edit
                 </button>
@@ -321,23 +365,28 @@ export function InspectorPanel({
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
                   <div className="mb-3 space-y-2 empty:hidden">
-                  {metadataLoading ? (
-                    <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading details…</p>
-                  ) : null}
-                  {metadataError ? <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p> : null}
-                  {metadataWarnings.length ? (
-                    <ul className="space-y-1 rounded-[12px] border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] px-3 py-2 text-[11px] text-[var(--warning-text,#92400E)]">
-                      {metadataWarnings.map((warning) => (
-                        <li key={warning} className="flex items-start gap-2">
-                          <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[10px]">
-                            !
-                          </span>
-                          <span className="flex-1 break-words">{warning}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                    {metadataLoading ? (
+                      <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading details…</p>
+                    ) : null}
+                    {metadataError ? (
+                      <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p>
+                    ) : null}
+                    {metadataWarnings.length ? (
+                      <ul className="space-y-1 rounded-[12px] border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] px-3 py-2 text-[11px] text-[var(--warning-text,#92400E)]">
+                        {metadataWarnings.map((warning) => (
+                          <li key={warning} className="flex items-start gap-2">
+                            <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[10px]">
+                              !
+                            </span>
+                            <span className="flex-1 break-words">{warning}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
+                  {hasSelection && description ? (
+                    <Description key={description} text={description} />
+                  ) : null}
                   {hasSelection ? (
                     <KeyDataGrid rows={keyDataRows} />
                   ) : (
@@ -386,14 +435,14 @@ export function InspectorPanel({
                 compact={isMobilePanel}
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
-                onStartCrop={quickFixControls?.onStartCrop ?? (() => { })}
+                onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onAuto={quickFixControls?.onAuto}
                 cropping={quickFixControls?.cropping ?? false}
                 quickFixState={quickFixControls?.quickFixState ?? null}
-                onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => { })}
-                onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => { })}
-                onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => { })}
+                onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => {})}
+                onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => {})}
+                onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => {})}
                 onApplyLook={quickFixControls?.onApplyLook}
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 saving={quickFixControls?.saving ?? false}

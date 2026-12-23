@@ -41,6 +41,7 @@ export function buildFilters(
   if (filters.lens) payload.lenses = [filters.lens]
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
+  if (filters.aiPicks) payload.aiPicks = true
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
 }

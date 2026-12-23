@@ -1,8 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { findTurns } from '../../../shared/api/hub'
 import { useTurnPhotos } from '../useTurnPhotos'
 
-const turnBatch = vi.fn<(ids: string[], quarters: 1 | 3) => Promise<string[]>>()
+vi.mock('../../../shared/api/hub', () => ({ findTurns: vi.fn() }))
+
+const turnBatch = vi.fn<(ids: string[], quarters: 1 | 2 | 3) => Promise<string[]>>()
 
 function setup(saveEdits = vi.fn().mockResolvedValue(true)) {
   const spies = { saveEdits, onFinished: vi.fn(), notify: vi.fn(), pushStep: vi.fn() }
@@ -71,4 +74,53 @@ it('changes edits only after the turns that were asked for before', async () => 
   await waitFor(() => expect(notify).toHaveBeenCalledTimes(2))
   act(() => inOrder(() => void order.push('idle again')))
   expect(order).toContain('idle again')
+})
+
+it('turns only photos that are not upright, each its own way, as one step', async () => {
+  vi.mocked(findTurns)
+    .mockResolvedValueOnce([
+      { asset_id: 'a', quarters: 1 },
+      { asset_id: 'd', quarters: 3 },
+    ])
+    .mockResolvedValueOnce([{ asset_id: 'e', quarters: 1 }])
+  const { turnUpright, notify, pushStep } = setup()
+  // The first photo has two files.
+  act(() => turnUpright([['a', 'b'], ['c'], ['d'], ['e']]))
+  await waitFor(() =>
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: '3 photos turned.' })
+    )
+  )
+  expect(vi.mocked(findTurns).mock.calls).toEqual([[['a', 'b', 'c', 'd']], [['e']]])
+  expect(turnBatch.mock.calls).toEqual([
+    [['a', 'e'], 1],
+    [['d'], 3],
+  ])
+  expect(pushStep).toHaveBeenCalledTimes(1)
+
+  turnBatch.mockClear()
+  act(() => pushStep.mock.lastCall![0].undo())
+  await waitFor(() => expect(turnBatch).toHaveBeenCalledTimes(2))
+  expect(turnBatch.mock.calls).toEqual([
+    [['a', 'e'], 3],
+    [['d'], 1],
+  ])
+  act(() => pushStep.mock.lastCall![0].redo())
+  await waitFor(() => expect(turnBatch).toHaveBeenLastCalledWith(['d'], 3))
+})
+
+it('says so when all photos are upright or cannot be checked', async () => {
+  vi.mocked(findTurns).mockResolvedValueOnce([])
+  const { turnUpright, notify, pushStep } = setup()
+  act(() => turnUpright([['a']]))
+  await waitFor(() =>
+    expect(notify.mock.lastCall![0].message).toBe('No photo was found that needs to be turned.')
+  )
+  vi.mocked(findTurns).mockRejectedValueOnce(new Error('No model.'))
+  act(() => turnUpright([['a']]))
+  await waitFor(() =>
+    expect(notify.mock.lastCall![0].message).toBe('The photos could not be checked. No model.')
+  )
+  expect(turnBatch).not.toHaveBeenCalled()
+  expect(pushStep).not.toHaveBeenCalled()
 })

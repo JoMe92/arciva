@@ -22,6 +22,8 @@ from .routers import (
     trash,
     export_jobs,
     auth,
+    ai,
+    agent,
 )
 from .logging_utils import setup_logging
 from .schema_utils import ensure_base_schema
@@ -181,6 +183,8 @@ def create_app() -> FastAPI:
     app.include_router(looks.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)
+    app.include_router(ai.router)
+    app.include_router(agent.router)
 
     @app.get("/health")
     async def health():

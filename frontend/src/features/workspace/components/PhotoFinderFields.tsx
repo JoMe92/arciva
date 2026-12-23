@@ -2,6 +2,7 @@ import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
 import type { PhotoOrder } from '../../../shared/api/assets'
+import MeaningSearchBar from '../../ai/MeaningSearchBar'
 import { PHOTO_ORDERS, type PhotoFinder } from '../photoFinder'
 
 const fieldClass =
@@ -56,8 +57,12 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
           placeholder="Search name, camera, May 2024…"
           value={finder.search}
           onChange={(event) => finder.setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && finder.meaning.available) finder.meaning.ask()
+          }}
           className={fieldClass}
         />
+        <MeaningSearchBar meaning={finder.meaning} className="mt-1" />
         {finder.failed ? (
           <p role="alert" className="mt-2 text-[13px] text-[var(--danger,#C73A37)]">
             The search is not available right now, so it is not applied.

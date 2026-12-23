@@ -1,10 +1,14 @@
 import { useCallback, useRef } from 'react'
 import { countLabel } from '../hub/utils'
+import { findTurns, type Quarters } from '../../shared/api/hub'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 8
+/** Looking for the top of a photo takes up to a few seconds. */
+const CHECK_BATCH = 4
 
 export type Turn = 1 | 3
+type Group = { ids: string[]; quarters: Quarters }
 type Step = { description: string; undo: () => void; redo: () => void }
 
 /** Turns photos on the server, which also turns their crops in all projects. */
@@ -16,7 +20,7 @@ export function useTurnPhotos({
   pushStep,
 }: {
   /** Returns the photos that were turned, and shows them. */
-  turnBatch: (ids: string[], quarters: Turn) => Promise<string[]>
+  turnBatch: (ids: string[], quarters: Quarters) => Promise<string[]>
   onFinished: () => void
   /** Has to be finished before the server turns the edits. Returns false if it failed. */
   saveEdits?: (ids: string[]) => Promise<boolean>
@@ -43,18 +47,26 @@ export function useTurnPhotos({
   }, [])
 
   const run = useCallback(
-    async (ids: string[], quarters: Turn) => {
-      const turned: string[] = []
+    async (groups: Group[]) => {
+      const turned: Group[] = []
+      const ids = groups.flatMap((group) => group.ids)
+      let started = 0
       let reason = ''
       try {
         if (saveEdits && !(await saveEdits(ids))) {
           throw new Error('Their edits could not be saved.')
         }
-        for (let start = 0; start < ids.length; start += BATCH) {
-          if (ids.length > BATCH) {
-            notify({ message: `Turning photos: ${start} of ${ids.length}…` })
+        for (const { ids: list, quarters } of groups) {
+          const group: Group = { ids: [], quarters }
+          turned.push(group)
+          for (let start = 0; start < list.length; start += BATCH) {
+            if (ids.length > BATCH) {
+              notify({ message: `Turning photos: ${started} of ${ids.length}…` })
+            }
+            const batch = list.slice(start, start + BATCH)
+            group.ids.push(...(await turnBatch(batch, quarters)))
+            started += batch.length
           }
-          turned.push(...(await turnBatch(ids.slice(start, start + BATCH), quarters)))
         }
       } catch (error) {
         console.error('Failed to turn photos', error)
@@ -66,43 +78,84 @@ export function useTurnPhotos({
     [notify, onFinished, saveEdits, turnBatch]
   )
 
-  const turn = useCallback(
-    (ids: string[], quarters: Turn, count = ids.length) => {
-      if (!ids.length) return
-      let turned: string[] = []
-      const enqueue = (list: () => string[], by: Turn, done: () => void) => {
+  /** Turns groups of photos as one step of the history. */
+  const turnGroups = useCallback(
+    (groups: Group[], count: number, announce: boolean) => {
+      // What was turned last, so undo and redo both turn it the other way.
+      let last = groups
+      const enqueue = (list: () => Group[], done: () => void) => {
         inOrder(async () => {
-          const wanted = list()
-          if (!wanted.length) return
-          wanted.forEach((id) => turningRef.current.add(id))
-          const result = await run(wanted, by)
-          wanted.forEach((id) => turningRef.current.delete(id))
-          turned = result.turned
-          const missed = wanted.length - turned.length
+          const wanted = list().filter((group) => group.ids.length)
+          const ids = wanted.flatMap((group) => group.ids)
+          if (!ids.length) return
+          ids.forEach((id) => turningRef.current.add(id))
+          const result = await run(wanted)
+          ids.forEach((id) => turningRef.current.delete(id))
+          last = result.turned
+          const missed = ids.length - last.flatMap((group) => group.ids).length
           if (missed) {
             const message = `${countLabel(missed)} could not be turned. ${result.reason}`
             notify({ message: message.trim() })
-          } else if (count > 1) {
-            // A single photo shows itself what happened.
+          } else if (announce) {
             done()
           }
         })
       }
+      const reversed = () =>
+        last.map(({ ids, quarters }) => ({ ids, quarters: (4 - quarters) as Quarters }))
       const step: Step = {
         description: 'Turn photos',
         undo: () =>
-          enqueue(
-            () => turned,
-            quarters === 1 ? 3 : 1,
-            () => notify({ message: `${countLabel(count)} turned back.` })
-          ),
-        redo: () => enqueue(() => turned, quarters, showDone),
+          enqueue(reversed, () => notify({ message: `${countLabel(count)} turned back.` })),
+        redo: () => enqueue(reversed, showDone),
       }
       const showDone = () => notify({ message: `${countLabel(count)} turned.`, step })
       pushStep?.(step)
-      enqueue(() => ids, quarters, showDone)
+      enqueue(() => groups, showDone)
     },
     [inOrder, notify, pushStep, run]
   )
-  return { turn, turningRef, inOrder }
+
+  const turn = useCallback(
+    (ids: string[], quarters: Turn, count = ids.length) => {
+      // A single photo shows itself what happened.
+      if (ids.length) turnGroups([{ ids, quarters }], count, count > 1)
+    },
+    [turnGroups]
+  )
+
+  /** Turns the photos that are not upright. Each photo is the list of its files. */
+  const turnUpright = useCallback(
+    (photos: string[][]) => {
+      const ids = photos.flat()
+      if (!ids.length) return
+      inOrder(async () => {
+        const quartersOf = new Map<string, Quarters>()
+        try {
+          for (let start = 0; start < ids.length; start += CHECK_BATCH) {
+            notify({ message: `Checking photos: ${start} of ${ids.length}…` })
+            const found = await findTurns(ids.slice(start, start + CHECK_BATCH))
+            found.forEach((item) => quartersOf.set(item.asset_id, item.quarters))
+          }
+        } catch (error) {
+          console.error('Failed to check photos', error)
+          const reason = error instanceof Error ? error.message : ''
+          notify({ message: `The photos could not be checked. ${reason}`.trim() })
+          return
+        }
+        if (!quartersOf.size) {
+          notify({ message: 'No photo was found that needs to be turned.' })
+          return
+        }
+        const groups = ([1, 2, 3] as const).map((quarters) => ({
+          ids: ids.filter((id) => quartersOf.get(id) === quarters),
+          quarters,
+        }))
+        const count = photos.filter((files) => files.some((id) => quartersOf.has(id))).length
+        turnGroups(groups, count, true)
+      })
+    },
+    [inOrder, notify, turnGroups]
+  )
+  return { turn, turnUpright, turningRef, inOrder }
 }

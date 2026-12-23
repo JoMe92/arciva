@@ -29,3 +29,15 @@ it('lists other projects only if there are any', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Use adjustments of Wedding' }))
   expect(props.onUseAdjustments).toHaveBeenCalledWith(wedding)
 })
+
+it('shows what can be seen on the photo', () => {
+  render(<InspectorPanel {...props} description="A bridge in the morning." />)
+  expect(screen.getByText('A bridge in the morning.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+})
+
+it('shortens long descriptions so that the data stays in sight', () => {
+  render(<InspectorPanel {...props} description={'A bridge. '.repeat(30)} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
+})

@@ -1,0 +1,193 @@
+"""How Arciva works, for the assistant that explains it to the user.
+
+Names of controls are in “quotes” and spelled as on the page. A test looks for each of
+them in the source of the page, so that an explanation cannot outlive a control.
+"""
+
+from __future__ import annotations
+
+from typing import Literal, NamedTuple
+
+Page = Literal["projects", "library", "archive", "trash", "similar", "settings"]
+
+
+class Topic(NamedTuple):
+    text: str
+    #: Where to begin: a page, an open project, or an open photo of a project.
+    place: Page | Literal["project", "photo"]
+    #: What to press there, one after the other. Large and small screens may skip some.
+    press: tuple[str, ...] = ()
+
+
+_MORE = "More actions"
+
+TOPICS: dict[str, Topic] = {
+    "basics": Topic(
+        "The “Library” has every photo once. A project is a collection for a trip or a "
+        "client; a photo can be in several and has its own rating and edits in each. "
+        "Original files never change. Removing a photo from a project keeps it in the "
+        "library. Finished projects go to the “Archive”. Phones have the same functions: "
+        "a bar at the bottom and the menu “More actions”.",
+        "projects",
+    ),
+    "import": Topic(
+        "Library: “Import photos”. In a project: “Import Photos” in the sidebar, on "
+        "phones “Import” above the photos. On computers whole folders and drag and drop "
+        "work too. JPEG, PNG, TIFF, HEIC, AVIF and RAW are read. Exact duplicates are "
+        "kept once. The import goes on while other pages are open. With the app "
+        "installed on a phone, photos can be shared to Arciva from other apps.",
+        "library",
+        ("Import photos",),
+    ),
+    "projects": Topic(
+        "“New project” on the start page asks for a name. The pencil on a project opens "
+        "its details: name, client, description, tags, “Cover”, “Archive” and "
+        "“Delete…”. Deleting asks whether its photos go to the trash too. To add photos "
+        "of the library, select them there and choose “Add to project”.",
+        "projects",
+        ("New project",),
+    ),
+    "find": Topic(
+        "“Search photos” in the library searches names, cameras, dates, projects and "
+        "what the photos show; with the AI functions on, whole questions work as well. "
+        "“Filters” has stars, color, camera, lens and file type. “Dates” groups by day. "
+        "Each project has its own “Filters” with search and order.",
+        "library",
+        ("Search photos",),
+    ),
+    "select": Topic(
+        "“Select” above the photos starts choosing several; “Select all” takes all "
+        "shown. In a project on a computer, a click with Ctrl or Shift does it without "
+        "“Select”. Then the actions apply to all selected photos.",
+        "library",
+        ("Select",),
+    ),
+    "rate": Topic(
+        "Open a photo in a project: stars, “Pick”, “Reject” and a color label are below "
+        "it. Keys: 1 to 5 for stars, P to pick, X to reject, 6 to 0 for colors. “Filters” "
+        "then shows only what was chosen. Two to four selected photos can be compared "
+        "side by side with Shift + C.",
+        "photo",
+        ("Pick",),
+    ),
+    "edit": Topic(
+        "Open a photo in a project and choose “Edit”: “Exposure”, “Color”, “Curves”, "
+        "“HSL”, “Detail”, “Split tone”, “Grain”, “Vignette”, “Geometry”. Sliders save "
+        "by themselves. “Auto” corrects exposure or color with values that suit the "
+        "photo. “Undo” and “Redo” are above, “Reset all” removes every edit. The button "
+        "“Hold to show the original” compares.",
+        "photo",
+        ("Edit",),
+    ),
+    "crop": Topic(
+        "Open a photo in a project, choose “Edit”, then “Crop photo” (on phones first "
+        "the tool “Crop”). Drag the frame, choose an aspect ratio such as “1:1”, set the "
+        "angle, and confirm with “Done”. “Straighten” finds the horizon by itself. "
+        "“Change crop” changes it again later, nothing is lost.",
+        "photo",
+        ("Edit", "Crop", "Crop photo"),
+    ),
+    "copy edits": Topic(
+        "Open the edited photo, “More actions”, “Copy edits”. Select the others and "
+        "choose “Paste edits” there (keys C and V). Crops stay. To keep a style for "
+        "later, open “Looks” under “Edit” and save it with a name; there are built-in "
+        "looks as well.",
+        "photo",
+        (_MORE, "Copy edits"),
+    ),
+    "looks": Topic(
+        "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
+        "and “By the assistant”. “Match a picture” takes a picture that is attached to "
+        "the chat with the paper clip “Attach an example picture”: its look is measured "
+        "and the photo developed until it fits. “Photographer…” does it in the style of a "
+        "known photographer. The values can be changed afterwards with all sliders.",
+        "photo",
+        ("Edit", "Looks", "Match a picture"),
+    ),
+    "turn": Topic(
+        "“More actions” has “Turn left”, “Turn right” and “Turn upright”, which finds "
+        "the right way by itself. In the library, select photos for the same actions. "
+        "It applies in all projects.",
+        "photo",
+        (_MORE, "Turn upright"),
+    ),
+    "dates": Topic(
+        "Open or select photos, “More actions”, “Change capture date”: “Set” one date, "
+        "“Move” by days, hours and minutes for a camera with a wrong clock, or “From "
+        "file” to return to the original date. The file itself does not change.",
+        "photo",
+        (_MORE, "Change capture date"),
+    ),
+    "export": Topic(
+        "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "
+        "size” keeps all pixels, “To edit further” writes TIFF; “Own settings” has the "
+        "rest, also a contact sheet. The location is only included if ticked. Phones "
+        "can pass the photos on directly.",
+        "photo",
+        ("Export",),
+    ),
+    "social media": Topic(
+        "Open a photo in a project, “More actions”, “Social media image”: puts it on a "
+        "background in the format of a post or story.",
+        "photo",
+        (_MORE, "Social media image"),
+    ),
+    "similar": Topic(
+        "“Similar photos” in the library shows groups that look nearly the same and "
+        "suggests the best of each. Mark what can go and move it to the trash.",
+        "library",
+        (_MORE, "Similar photos"),
+    ),
+    "trash": Topic(
+        "“Move to trash” is in “More actions” and in the library. The trash is reached "
+        "from the library. “Restore” brings photos back with their projects and edits; "
+        "“Delete for good” frees the space. After 30 days photos are deleted by "
+        "themselves. Only the user can delete for good, not the assistant.",
+        "library",
+        (_MORE, "Trash"),
+    ),
+    "download everything": Topic(
+        "Settings, “Download all originals”: one ZIP file with every photo as it was "
+        "imported, a folder for each day, without edits.",
+        "settings",
+        ("Download",),
+    ),
+    "ai": Topic(
+        "Settings, AI. When on, each imported photo is described, turned upright and "
+        "gets suggested stars, shown apart from the user's own until taken over with "
+        "“Use AI ratings”. A small version of each photo goes to the provider and counts "
+        "towards the user's plan. “Analyze” does the same for older photos.",
+        "settings",
+    ),
+    "settings": Topic(
+        "The gear on the start page, or “More actions”, “Settings”: light or dark, "
+        "thumbnail size on phones, “Change password”, “Add account”, AI, “Download all "
+        "originals”.",
+        "projects",
+        (_MORE, "Open application settings|Settings"),
+    ),
+    "keyboard": Topic(
+        "G grid, D detail, P pick, X reject, 1 to 5 stars, 6 to 0 colors, C and V copy "
+        "and paste edits, F only the photo, B hold for the original, R turn, Shift + C "
+        "compare. In a project, “More actions”, “Keyboard shortcuts” lists them.",
+        "project",
+        (_MORE, "Keyboard shortcuts"),
+    ),
+    "phone app": Topic(
+        "Open Arciva in the browser of the phone and add it to the home screen: Android "
+        "offers “Install”, on an iPhone it is in the share menu of Safari. Swipe between "
+        "photos, pinch to zoom, tap once to see only the photo.",
+        "projects",
+    ),
+    "assistant": Topic(
+        "The assistant finds, sorts, rates, develops, turns, dates and exports photos "
+        "and manages projects. Whole tasks can be handed over, such as sorting all "
+        "photos by subject; they go on when the page is closed. “Undo” below an answer "
+        "takes everything back. It brings photos to the look of an attached picture or of a "
+        "known photographer, and answers questions about photography from a checked "
+        "collection. It asks before the trash and before large changes. It "
+        "cannot import files from a device, delete for good, or change accounts.",
+        "projects",
+        ("Assistant",),
+    ),
+}

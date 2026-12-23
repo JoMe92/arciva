@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import AiSettings from '../../features/ai/AiSettings'
 import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
 import { requireBase } from '../../shared/api/base'
@@ -209,6 +210,9 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
         <AppearanceSettings />
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AccountSettings />
+        </div>
+        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
+          <AiSettings />
         </div>
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>

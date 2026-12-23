@@ -1,3 +1,10 @@
+import { useTellAgent } from '../agent/agentStore'
+import MeaningSearchBar from '../ai/MeaningSearchBar'
+import { SparkIcon } from '../ai/SparkIcon'
+import { acceptedMessage } from '../ai/suggestions'
+import { useAi } from '../ai/useAi'
+import { useMeaningSearch } from '../ai/useMeaningSearch'
+import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   useInfiniteQuery,
@@ -13,6 +20,7 @@ import {
   turnLibraryPhotos,
   type ImageHubAssetsPage,
   type ImageHubProject,
+  type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
@@ -39,6 +47,7 @@ import NoticeBar from '../../components/NoticeBar'
 import EmptyState from '../../components/EmptyState'
 import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
+import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
@@ -215,9 +224,16 @@ export default function ImageHubBrowser({
     projects.find((project) => project.project_id === selectedProjectId) ?? projects[0] ?? null
   const activeProjectId = activeProject?.project_id ?? null
 
+  // Set below, as the search by meaning decides whether words are searched.
+  const [noneFor, setNoneFor] = useState('')
+  const meaning = useMeaningSearch(search, undefined, noneFor !== search.trim() || !noneFor)
+  const found = meaning.photos
   const filtersPayload = useMemo(
-    () => buildFilters(filters, debouncedSearch),
-    [filters, debouncedSearch]
+    () =>
+      found
+        ? { ...buildFilters(filters, ''), ids: found }
+        : buildFilters(filters, meaning.active ? '' : debouncedSearch),
+    [filters, debouncedSearch, found, meaning.active]
   )
   const source = useMemo(() => {
     if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
@@ -255,6 +271,13 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
+  const words = debouncedSearch.trim()
+  const none =
+    Boolean(words && !meaning.active && assetQuery.data) &&
+    !assetQuery.isPlaceholderData &&
+    !assetQuery.isFetching &&
+    !total
+  if (none && noneFor !== words) setNoneFor(words)
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
@@ -308,6 +331,19 @@ export default function ImageHubBrowser({
   const closeNotice = useCallback(() => setNotice(null), [])
   const pickedTiles = picked ? tiles.filter((tile) => picked.has(tile.id)) : []
   const picking = picked !== null
+  const openTile = openIndex >= 0 ? tiles[openIndex] : undefined
+  const pickedIds = pickedTiles.flatMap((tile) => tile.assetIds)
+  useTellAgent(
+    mode === 'page'
+      ? {
+          photo_id: openTile?.primary.asset_id,
+          selected: pickedIds,
+          label: pickedTiles.length
+            ? `${countLabel(pickedTiles.length)} selected`
+            : (openTile?.primary.original_filename ?? undefined),
+        }
+      : null
+  )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   // Photos that are still loading would be missing without a notice.
   const pickAll =
@@ -400,7 +436,7 @@ export default function ImageHubBrowser({
   }
 
   const turnBatch = useCallback(
-    async (ids: string[], quarters: 1 | 3) => {
+    async (ids: string[], quarters: Quarters) => {
       const turned = await turnLibraryPhotos(ids, quarters)
       // A list that is still loading would bring the old pictures back.
       await queryClient.cancelQueries({ queryKey: ['imagehub-assets'] })
@@ -423,7 +459,7 @@ export default function ImageHubBrowser({
       setNotice({ message, action: step?.undo }),
     []
   )
-  const { turn } = useTurnPhotos({
+  const { turn, turnUpright } = useTurnPhotos({
     turnBatch,
     onFinished: refreshAfterTurn,
     notify: notifyStep,
@@ -450,7 +486,38 @@ export default function ImageHubBrowser({
   }
   const [detailsShown, setDetailsShown] = useState(false)
 
+  const { data: ai } = useAi()
+  const acceptAiRatings = async (list: HubTile[]) => {
+    try {
+      const accepted = await acceptRatings(list.map((tile) => tile.id))
+      refreshAll()
+      setNotice({
+        message: acceptedMessage(accepted),
+        action: accepted.links.length
+          ? () => void takeBackRatings(accepted.links).then(refreshAll, failRatings)
+          : undefined,
+      })
+    } catch (error) {
+      failRatings(error)
+    }
+  }
+  const failRatings = (error: unknown) =>
+    setNotice({
+      message: `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`,
+    })
+
   const pickedActions: BarAction[] = [
+    ...(pickedTiles.some((tile) => tile.primary.ai_rating && !tile.primary.rating)
+      ? [
+          {
+            key: 'ai',
+            label: 'Use AI ratings',
+            shortLabel: 'AI rating',
+            icon: <SparkIcon className="h-5 w-5" />,
+            onSelect: () => void acceptAiRatings(pickedTiles),
+          },
+        ]
+      : []),
     {
       key: 'add',
       label: 'Add to project',
@@ -467,14 +534,23 @@ export default function ImageHubBrowser({
     {
       key: 'left',
       label: 'Turn left',
+      shortLabel: 'Left',
       icon: <TurnIcon left className="h-5 w-5" />,
       onSelect: () => turnTiles(pickedTiles, 3),
     },
     {
       key: 'right',
       label: 'Turn right',
+      shortLabel: 'Right',
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(pickedTiles, 1),
+    },
+    {
+      key: 'upright',
+      label: 'Turn upright',
+      shortLabel: 'Upright',
+      icon: <UprightIcon className="h-5 w-5" />,
+      onSelect: () => turnUpright(pickedTiles.map((tile) => tile.assetIds)),
     },
     {
       key: 'date',
@@ -507,6 +583,7 @@ export default function ImageHubBrowser({
       filters.dateTo,
       filters.camera,
       filters.lens,
+      filters.aiPicks,
     ].filter(Boolean).length
   const sourceLabel =
     tab === 'all'
@@ -635,6 +712,9 @@ export default function ImageHubBrowser({
             placeholder="Search name, camera, May 2024…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && meaning.available) meaning.ask()
+            }}
           />
           {compact ? null : viewSwitch}
           <button
@@ -656,6 +736,8 @@ export default function ImageHubBrowser({
             )}
           </button>
         </div>
+
+        {libraryEmpty ? null : <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />}
 
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
@@ -683,6 +765,18 @@ export default function ImageHubBrowser({
                 )
               })}
             </div>
+            {ai?.done || filters.aiPicks ? (
+              <button
+                type="button"
+                aria-pressed={Boolean(filters.aiPicks)}
+                title="The best of the whole library, as the AI sees it"
+                onClick={() => setFilters((prev) => ({ ...prev, aiPicks: !prev.aiPicks }))}
+                className={`col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-dashed px-3 py-1 text-[var(--ai,#2C5B58)] ${filters.aiPicks ? 'border-[var(--ai,#2C5B58)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+              >
+                <SparkIcon />
+                AI picks
+              </button>
+            ) : null}
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
               <span className="font-medium">Rating</span>
               <select

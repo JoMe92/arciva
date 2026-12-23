@@ -1,0 +1,292 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/agent'
+import { ThemeProvider } from '../../../shared/theme'
+import { AI_KEY } from '../../ai/useAi'
+import Agent, { AgentButton } from '../Agent'
+import {
+  askInAgent,
+  setAgentOpen,
+  setDraft,
+  setPointAt,
+  useAgentChanges,
+  useTellAgent,
+} from '../agentStore'
+
+const ANSWER: AgentAnswer = {
+  state: 'working',
+  text: '',
+  problem: null,
+  steps: [],
+  photos: [],
+  photo_count: 0,
+  question: null,
+  open: null,
+  files: [],
+  sources: [],
+  pictures: [],
+  changes: 0,
+  undo: 'none',
+  new_projects: [],
+  kept: 0,
+}
+const PLACE: AgentPlace = {
+  page: null,
+  project_id: null,
+  photo_id: null,
+  point_at: [],
+  theme: null,
+}
+const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
+  ...ANSWER,
+  id: 't1',
+  request: 'Brighter, please',
+  created_at: '2026-12-23T10:00:00Z',
+  ...changes,
+})
+
+class Events {
+  static last: Events
+  static CLOSED = 2
+  readyState = 1
+  onmessage: ((event: { data: string }) => void) | null = null
+  onerror: (() => void) | null = null
+  constructor(readonly url: string) {
+    Events.last = this
+  }
+  close() {
+    this.readyState = 2
+  }
+  say(changes: Partial<AgentAnswer>) {
+    return act(async () => {
+      this.onmessage?.({ data: JSON.stringify({ ...ANSWER, ...changes }) })
+      await new Promise((done) => setTimeout(done))
+    })
+  }
+}
+
+const changed = vi.fn()
+function Page() {
+  useTellAgent({ project_id: 'p1', photo_id: 'a1', label: 'forest.jpg' })
+  useAgentChanges(changed)
+  return <p data-testid="path">{useLocation().pathname}</p>
+}
+
+function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}) {
+  const calls: [string, unknown][] = []
+  vi.stubGlobal('EventSource', Events)
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const path = url.replace(/^https?:\/\/[^/]+/, '')
+    if (!init?.method) return Response.json({ turns })
+    calls.push([
+      `${init.method} ${path}`,
+      typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+    ])
+    if (init.method === 'DELETE' || /:(stop|decide)$/.test(path))
+      return new Response(null, { status: 204 })
+    return Response.json(answers[path] ?? turn())
+  })
+  setAgentOpen(true)
+  const client = new QueryClient()
+  client.setQueryData(AI_KEY, { company: 'Anthropic', enabled: true })
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <MemoryRouter>
+          <Page />
+          <AgentButton />
+          <Agent />
+        </MemoryRouter>
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  return calls
+}
+
+describe('Assistant', () => {
+  afterEach(() => {
+    cleanup()
+    act(() => setPointAt(null))
+    act(() => setDraft(''))
+    vi.unstubAllGlobals()
+    changed.mockClear()
+  })
+
+  it('says who receives the photos and sends what the user sees', async () => {
+    const calls = show()
+    expect(await screen.findByText(/go to Anthropic/)).toBeTruthy()
+    expect(screen.getByText('About: forest.jpg')).toBeTruthy()
+    const field = screen.getByLabelText('Your request')
+    fireEvent.change(field, { target: { value: 'Brighter, please' } })
+    fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })
+    expect(calls).toHaveLength(0)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(calls).toEqual([
+      [
+        'POST /v1/agent/turns',
+        {
+          text: 'Brighter, please',
+          context: { project_id: 'p1', photo_id: 'a1' },
+          pictures: [],
+        },
+      ],
+    ])
+  })
+
+  it('sends example pictures, also without any words', async () => {
+    URL.createObjectURL = () => 'blob:preview'
+    URL.revokeObjectURL = () => undefined
+    const calls = show([], { '/v1/agent/pictures': { id: 'e1' } })
+    await screen.findByText(/go to Anthropic/)
+    const send = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    const files = [1, 2, 3, 4, 5].map((n) => new File(['x'], `${n}.jpg`, { type: 'image/jpeg' }))
+    fireEvent.change(screen.getByTestId('agent-files'), { target: { files } })
+    expect(await screen.findByText('Up to 4 pictures fit into a request.')).toBeTruthy()
+    for (const n of [4, 3, 2])
+      fireEvent.click(screen.getByRole('button', { name: `Remove example ${n}` }))
+    await waitFor(() => expect(send.disabled).toBe(false))
+    fireEvent.click(send)
+    await waitFor(() => expect(screen.queryByLabelText('Attached pictures')).toBeNull())
+    expect(calls.at(-1)).toEqual([
+      'POST /v1/agent/turns',
+      {
+        text: 'Give my photo the look of this picture',
+        context: { project_id: 'p1', photo_id: 'a1' },
+        pictures: ['e1'],
+      },
+    ])
+  })
+
+  it('keeps an unfinished request and names checked sources', async () => {
+    const url = 'https://en.wikipedia.org/wiki/F-number'
+    const sources = [{ title: 'Exposure', urls: [url] }]
+    show([turn({ state: 'done', text: 'Open it.', sources, pictures: ['e1'] })])
+    expect(await screen.findByText('Checked: Exposure')).toBeTruthy()
+    expect(screen.getByText('en.wikipedia.org/wiki/F-number').getAttribute('href')).toBe(url)
+    expect(screen.getByAltText('Example 1').getAttribute('src')).toMatch(/agent\/pictures\/e1$/)
+    act(() => askInAgent('In the style of '))
+    act(() => setAgentOpen(false))
+    act(() => askInAgent())
+    const field = (await screen.findByLabelText('Your request')) as HTMLTextAreaElement
+    expect(field.value).toBe('In the style of ')
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('shows the steps, refreshes the page once per change and opens the project at the end', async () => {
+    show([turn()])
+    await screen.findByText('Thinking…')
+    await Events.last.say({ steps: [{ label: 'Adjusting 1 photo', state: 'working' }] })
+    expect(screen.getByText('Adjusting 1 photo')).toBeTruthy()
+    const done = { steps: [{ label: 'Created it', state: 'done' as const }], changes: 1 }
+    const open = { ...PLACE, project_id: 'p9' }
+    await Events.last.say({ ...done, open })
+    await Events.last.say({ ...done, open, text: 'It is' })
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('path').textContent).toBe('/')
+    await Events.last.say({ ...done, open, state: 'done', text: 'It is done.', undo: 'possible' })
+    expect(Events.last.readyState).toBe(2)
+    expect(screen.getByText('It is done.')).toBeTruthy()
+    expect(screen.getByText('1 step')).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/projects/p9'))
+  })
+
+  it('asks before the trash', async () => {
+    const calls = show([turn()])
+    await screen.findByText('Thinking…')
+    const question = {
+      id: 'q1',
+      text: 'Move 2 photos to the trash?',
+      button: 'Move to trash',
+      photos: [],
+    }
+    await Events.last.say({ question })
+    expect(screen.getByRole('group', { name: question.text })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'No' }))
+    expect(calls).toEqual([
+      ['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: false }],
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(calls[1][0]).toBe('POST /v1/agent/turns/t1:stop')
+  })
+
+  it('undoes changes, and asks first if a project goes with them', async () => {
+    const path = '/v1/agent/turns/t1:undo'
+    const made = turn({ state: 'done', undo: 'possible', new_projects: ['Summer'] })
+    const calls = show([made], { [path]: { ...made, undo: 'done', kept: 1 } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(calls).toHaveLength(0)
+    expect(screen.getByText(/removes the project “Summer”/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText(/One change stays/)).toBeTruthy()
+    expect(calls).toEqual([[`POST ${path}`, {}]])
+    expect(changed).toHaveBeenCalled()
+  })
+
+  it('shows an answer as plain text, without pictures or links', async () => {
+    const text = '![x](https://example.com/?q=secret) <img src=x>'
+    show([turn({ state: 'done', text })])
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('says on its button that a task is finished while the chat is closed', async () => {
+    show([turn()])
+    await screen.findByText('Thinking…')
+    fireEvent.click(screen.getByRole('button', { name: 'Close assistant' }))
+    expect(screen.queryByText('Thinking…')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Assistant, working' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Close assistant' }))
+    const open = { ...PLACE, project_id: 'p9' }
+    await Events.last.say({ state: 'done', text: 'Sorted.', open, changes: 1 })
+    expect(changed).toHaveBeenCalledTimes(1)
+    // The user is somewhere else by now.
+    expect(screen.getByTestId('path').textContent).toBe('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Assistant, finished' }))
+    expect(await screen.findByText('Sorted.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close assistant' }))
+    expect(screen.getByRole('button', { name: 'Assistant' })).toBeTruthy()
+  })
+
+  it('leads to a page and highlights what to press, step by step', async () => {
+    const visible = [{ left: 10, top: 20, width: 80, height: 30 }] as unknown as DOMRectList
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue(visible)
+    const menu = document.body.appendChild(document.createElement('div'))
+    menu.innerHTML = '<button aria-label="More actions"></button><button>Trashed</button>'
+    show([turn()])
+    await screen.findByText('Thinking…')
+    const open = { ...PLACE, page: 'library' as const, point_at: [['More actions'], ['Trash']] }
+    await Events.last.say({ state: 'done', text: 'There.', open })
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/library'))
+    expect(await screen.findByText('Press More actions')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('More actions'))
+    const trash = menu.appendChild(document.createElement('button'))
+    trash.textContent = 'Trash'
+    expect(await screen.findByText('Press Trash')).toBeTruthy()
+    fireEvent.click(trash)
+    expect(screen.queryByTestId('pointer')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show me' }))
+    expect(screen.getByTestId('pointer')).toBeTruthy()
+    menu.remove()
+    vi.restoreAllMocks()
+  })
+
+  it('lets the user finish reading on a phone', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    act(() => void window.dispatchEvent(new Event('resize')))
+    show([turn()])
+    await screen.findByText('Thinking…')
+    const open = { ...PLACE, page: 'trash' as const }
+    await Events.last.say({ state: 'done', text: 'There.', open })
+    expect(screen.getByTestId('path').textContent).toBe('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByTestId('path').textContent).toBe('/trash')
+    expect(screen.queryByText('There.')).toBeNull()
+    window.innerWidth = width
+    act(() => void window.dispatchEvent(new Event('resize')))
+  })
+})

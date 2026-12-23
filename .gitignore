@@ -58,3 +58,6 @@ img/*
 
 # UX audit screenshots
 ux-audit-output/
+
+# Downloaded models
+/models/

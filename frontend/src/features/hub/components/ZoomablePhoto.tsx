@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { SwipeNeighbours, type SwipeNeighbour } from '../../../shared/components/SwipeNeighbours'
+import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
@@ -16,7 +17,6 @@ export type ZoomHandle = {
 
 export const WHOLE: View = { zoom: 1, x: 0, y: 0 }
 const TAP_DISTANCE = 10
-const DOUBLE_TAP_MS = 300
 const DOUBLE_TAP_DISTANCE = 40
 const TAP_ZOOM = 2.5
 const WHEEL_STEP = 1.2
@@ -32,6 +32,8 @@ export default function ZoomablePhoto({
   previous,
   next,
   onSwipe,
+  photoOnly,
+  onPhotoOnlyChange,
   adjustments = null,
   previewComplete = true,
   view: sharedView,
@@ -50,6 +52,9 @@ export default function ZoomablePhoto({
   previous?: SwipeNeighbour | null
   next?: SwipeNeighbour | null
   onSwipe?: (delta: 1 | -1) => void
+  /** Everything but the photo is hidden. A tap changes that. */
+  photoOnly?: boolean
+  onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** What the photo looks like, for its real pixels. */
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
@@ -61,6 +66,7 @@ export default function ZoomablePhoto({
   ref?: React.Ref<ZoomHandle>
 }) {
   const { compact } = useCompactLayout()
+  const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const areaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
@@ -173,6 +179,7 @@ export default function ZoomablePhoto({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || pointers.current.size === 2) return
+    singleTap.cancel()
     event.currentTarget.setPointerCapture?.(event.pointerId)
     const point = { x: event.clientX, y: event.clientY }
     pointers.current.set(event.pointerId, point)
@@ -214,6 +221,7 @@ export default function ZoomablePhoto({
       Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
     lastTap.current = twice ? null : { ...point, time: event.timeStamp }
     if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
+    else if (event.pointerType === 'touch') singleTap.tapped()
   }
 
   const shownWidth = fitWidth * zoom
@@ -318,6 +326,8 @@ export default function ZoomablePhoto({
             setView(inside({ zoom, x: (0.5 - px) * shownWidth, y: (0.5 - py) * shownHeight }))
           }
           ratio={ratio}
+          photoOnly={photoOnly}
+          onPhotoOnlyChange={onPhotoOnlyChange}
         >
           <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
         </ZoomControls>

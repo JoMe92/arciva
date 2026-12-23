@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   ChevronLeftIcon,
@@ -48,6 +49,8 @@ export default function PhotoViewer({
 }: PhotoViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
+  const { compact } = useCompactLayout()
+  const [photoOnly, setPhotoOnly] = useState(false)
   const photo = tiles[index].primary
   const hasPrevious = index > 0
   const hasNext = index < tiles.length - 1
@@ -79,6 +82,7 @@ export default function PhotoViewer({
       onTurn(event.shiftKey ? 3 : 1)
     else if (event.key === 'Delete') onDelete()
     else if (event.ctrlKey || event.metaKey) return
+    else if (event.key.toLowerCase() === 'f' && !event.altKey) setPhotoOnly(!photoOnly)
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
@@ -96,8 +100,8 @@ export default function PhotoViewer({
 
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
-  const stepButton =
-    'absolute top-1/2 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 sm:flex'
+  // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
+  const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${compact || photoOnly ? 'hidden' : 'flex'}`
 
   return createPortal(
     <div
@@ -107,9 +111,11 @@ export default function PhotoViewer({
       aria-label={photo.original_filename}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className={`fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
     >
-      <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2">
+      <div
+        className={`h-14 flex-shrink-0 items-center gap-2 px-2 ${photoOnly ? 'hidden' : 'flex'}`}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -176,6 +182,8 @@ export default function PhotoViewer({
           previous={neighbour(tiles[index - 1])}
           next={neighbour(tiles[index + 1])}
           onSwipe={step}
+          photoOnly={photoOnly}
+          onPhotoOnlyChange={setPhotoOnly}
         />
         <button
           type="button"
@@ -197,7 +205,9 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
+      <div
+        className={`flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
+      >
         <button
           type="button"
           onClick={onAdd}

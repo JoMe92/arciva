@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import originals_archive
 from ..services.derivatives import derivative_urls
+from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.turning import turn_photos
@@ -517,22 +518,48 @@ async def get_originals_size(
 async def download_originals(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
+    range_header: str | None = Header(None, alias="Range"),
+    if_range: str | None = Header(None),
 ) -> StreamingResponse:
     originals = await originals_archive.list_originals(db, current_user.id)
     # The download can take hours; it needs no connection to the database.
     await db.close()
-    members = await asyncio.to_thread(
-        originals_archive.find_members, originals, PosixStorage.from_env()
-    )
-    if not members:
+
+    def prepare() -> tuple[originals_archive.Archive, str] | None:
+        members = originals_archive.find_members(originals, PosixStorage.from_env())
+        if not members:
+            return None
+        archive = originals_archive.Archive(members)
+        return archive, archive.etag
+
+    prepared = await asyncio.to_thread(prepare)
+    if not prepared:
         raise HTTPException(404, "There are no photos yet.")
+    archive, etag = prepared
     filename = f"photos-{datetime.now():%Y-%m-%d}.zip"
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "no-store",
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "ETag": etag,
+    }
+    part = None
+    # Another archive has to be sent from its start.
+    if range_header and if_range in (None, etag):
+        try:
+            part = parse_range(range_header, archive.size)
+        except ValueError:
+            raise HTTPException(
+                416,
+                "There is no such part of the archive.",
+                headers={"Content-Range": f"bytes */{archive.size}"},
+            ) from None
+    start, stop = part or (0, archive.size)
+    if part:
+        headers["Content-Range"] = f"bytes {start}-{stop - 1}/{archive.size}"
     return StreamingResponse(
-        originals_archive.write_archive(members),
+        archive.write(start, stop),
+        status_code=206 if part else 200,
         media_type="application/zip",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Content-Length": str(originals_archive.archive_size(members)),
-            "Cache-Control": "no-store",
-        },
+        headers={**headers, "Content-Length": str(stop - start)},
     )

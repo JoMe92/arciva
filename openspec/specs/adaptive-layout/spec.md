@@ -72,7 +72,7 @@ The start page and the archive SHALL show projects as tiles of equal cover heigh
 - **THEN** its tile is as high as the others and shows "0 photos"
 
 ### Requirement: Controls leave room for content
-On screens lower than 500 px, controls above the content SHALL take one row, and the login form SHALL be fully visible.
+On screens lower than 500 px, controls above the content SHALL take one row, and the login form SHALL be fully visible. On higher phones, the controls of the library SHALL take at most two rows while nothing is searched or filtered.
 
 #### Scenario: Library in landscape
 - **WHEN** the library is opened at 844×390
@@ -81,6 +81,14 @@ On screens lower than 500 px, controls above the content SHALL take one row, and
 #### Scenario: Login in landscape
 - **WHEN** the login page is opened at 844×390
 - **THEN** both fields, "Log in" and "Create one" are visible without scrolling
+
+#### Scenario: Library on a small phone
+- **WHEN** the library is opened at 360×640
+- **THEN** the photos start within the upper 30 % of the screen
+
+#### Scenario: Select on a small phone
+- **WHEN** a user taps "Select" in the library at 360×640
+- **THEN** the photos stay where they are, and the number of selected photos, "Select all" and "Done" are in the first row
 
 ### Requirement: Room for the photo on wide screens
 On wide screens, an open project SHALL give the photo at least half of the width at 1440 px with both side panels open. The side panels SHALL fill their columns without gaps around them. A width that the user has chosen SHALL be kept.

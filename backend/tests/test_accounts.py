@@ -96,6 +96,30 @@ async def test_change_password_logs_out_other_devices(client, browser, account):
 
 
 @pytest.mark.asyncio
+async def test_login_during_a_password_change(
+    client, account, monkeypatch, TestSessionLocal
+):
+    from backend.app.routers import auth
+    from backend.tools import set_password
+
+    monkeypatch.setattr(set_password, "SessionLocal", TestSessionLocal)
+
+    await client.post("/auth/accounts", json=account)
+    check_login = auth.check_login
+
+    async def change_after_check(*args):
+        right = await check_login(*args)
+        await set_password.set_password(account["email"], "new-password")
+        return right
+
+    monkeypatch.setattr(auth, "check_login", change_after_check)
+    assert (await client.post("/auth/login", json=account)).status_code == 401
+    monkeypatch.setattr(auth, "check_login", check_login)
+    account["password"] = "new-password"
+    assert (await client.post("/auth/login", json=account)).status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_too_many_wrong_passwords(client, account, monkeypatch):
     from backend.app import security
 

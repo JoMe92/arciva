@@ -45,6 +45,7 @@ import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
 import NoticeBar from '../../components/NoticeBar'
 import EmptyState from '../../components/EmptyState'
+import SwitchHint from '../moving/SwitchHint'
 import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
@@ -1034,6 +1035,7 @@ export default function ImageHubBrowser({
                     icon={<LibraryIcon />}
                     title="No photos yet"
                     action={{ label: 'Import photos', onSelect: onImport }}
+                    extra={<SwitchHint />}
                   >
                     All your photos will be here, whether or not they belong to a project.
                   </EmptyState>

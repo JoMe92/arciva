@@ -19,6 +19,12 @@ Choose **From the library** to add photos that are already in Arciva. They are n
 
 ![Choosing photos from the library](images/import-library.webp "Photos that the project has already are marked.")
 
+## From another app
+
+Lightroom, Capture One and other apps know more about your photos than the files do. See [Switching from another app](switching.md) to bring ratings, albums and edits along.
+
+A rating, color label or flag that is stored in a photo itself is used in every import into a project, as long as the photo has none there. Keywords in the file are found by the search.
+
 ## Supported files
 
 | Type | Formats |

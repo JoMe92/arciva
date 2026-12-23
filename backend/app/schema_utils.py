@@ -25,12 +25,13 @@ _SCHEMA_LOCK_ID = 727_482
 
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
-    "projects": ("tags", "archived_at"),
+    "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",
         "camera",
         "lens",
         "search_terms",
+        "keywords",
         "turn",
         "date_chosen",
     ),

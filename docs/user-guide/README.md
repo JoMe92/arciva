@@ -17,7 +17,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 
 1. **Log in.** On a new server, the first visitor creates the first account. Otherwise, ask somebody who has an account to add one for you under **Settings → Add account**.
 2. **Create a project** with **New project** on the start page. Only the name is required.
-3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload.
+3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload. If your photos are in Lightroom or another app, [bring them along](switching.md) with their ratings and edits.
 4. **Choose the best ones.** Open a photo and move on with the arrow keys. Press `1` to `5` for stars, `P` to pick, `X` to reject.
 5. **Edit.** Open the **Edit** tab, or start with **Auto**.
 6. **Export.** Choose **Export** and a purpose, for example **To share**.
@@ -38,6 +38,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [What Arciva can do](overview.md)
 - [Projects](projects.md)
 - [Importing photos](importing.md)
+- [Switching from another app](switching.md)
 - [Library, similar photos and trash](library.md)
 - [Viewing and choosing](choosing.md)
 - [Editing](editing.md)
@@ -55,6 +56,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - **Account:** change your password, or add an account for somebody else. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
 - **Phone and other devices:** only in the desktop application. Lets other devices in your network open Arciva.
+- **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
 - **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
 
 ![The settings with appearance, account and download](images/settings.webp "Settings")

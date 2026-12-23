@@ -27,6 +27,8 @@ from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import modern_photos
+from backend.app.services.moving.arrival import bring_over
+from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
@@ -492,6 +494,8 @@ async def ingest_asset(ctx, asset_id: str):
                 height,
                 warnings,
             )
+            # Only photos that are new. Those processed again have what the user gave them.
+            await bring_over(db, asset, storage, is_new=temp_exists)
             try:
                 await queue_imported(db, asset)
             except Exception:
@@ -599,6 +603,7 @@ async def index_photos(ctx):
                     models.Asset.id,
                     models.Asset.original_filename,
                     models.Asset.metadata_json,
+                    models.Asset.keywords,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),
@@ -608,8 +613,8 @@ async def index_photos(ctx):
             )
             rows = await db.execute(query, execution_options={"include_deleted": True})
             updates = [
-                {"id": id_, **build_index(name, metadata)._asdict()}
-                for id_, name, metadata in rows
+                {"id": id_, **build_index(name, metadata, keywords)._asdict()}
+                for id_, name, metadata, keywords in rows
             ]
             if not updates:
                 break
@@ -626,6 +631,7 @@ async def delete_expired_photos(ctx):
     async with SessionLocal() as db:
         await delete_expired(db, storage, get_settings().trash_retention_days)
         arrived = await tidy_unfinished_uploads(db, storage)
+        await delete_old_moves(db)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 

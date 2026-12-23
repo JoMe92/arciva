@@ -103,6 +103,8 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { useKeptView } from '../../shared/hooks/useKeptView'
+import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
@@ -661,7 +663,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [selecting, setSelecting] = useState(false)
   // Select mode starts without a visible selection although one photo stays current.
   const [selectionEmpty, setSelectionEmpty] = useState(true)
-  const mobileGridScrollRef = useRef(0)
+  const [lastPlace, readPlaceRef] = useKeptView<GridPlace>(`project-${id}`)
+  const gridPlaceRef = useRef<GridPlace>(lastPlace ?? newPlace())
+  useEffect(() => {
+    readPlaceRef.current = () => gridPlaceRef.current
+  }, [readPlaceRef])
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
@@ -1809,19 +1815,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handlePhotoSelect(idx, { ctrlKey: true })
     }
   }
-  const gridListKeyRef = useRef(finder.listKey)
-  const restoreMobileGridScroll = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node) return
-      if (gridListKeyRef.current !== finder.listKey) {
-        // Other photos, so the list starts at the top.
-        gridListKeyRef.current = finder.listKey
-        mobileGridScrollRef.current = 0
-      }
-      node.scrollTop = mobileGridScrollRef.current
-    },
-    [finder.listKey]
-  )
+  // Back in the grid, the photo that was open is on the screen.
+  useEffect(() => {
+    if (view === 'detail') gridPlaceRef.current.opened = current
+  }, [current, view])
   useEffect(() => {
     setDetailZoom(1)
   }, [currentAssetId])
@@ -2534,18 +2531,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     <div className="relative h-full">
       <div
         key={finder.listKey}
-        ref={isMobileLayout ? restoreMobileGridScroll : undefined}
-        onScroll={
-          isMobileLayout
-            ? (event) => {
-                mobileGridScrollRef.current = event.currentTarget.scrollTop
-              }
-            : undefined
-        }
-        className="h-full overflow-auto"
+        className={`h-full overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
       >
         <GridView
           items={visible}
+          place={gridPlaceRef}
+          listKey={finder.listKey}
           size={gridSize}
           gap={GAP}
           compact={isMobileLayout}

@@ -15,6 +15,8 @@ type AssetTileProps = {
   disabled?: boolean
   /** Shows a placeholder instead of loading the photo. */
   passing?: boolean
+  /** Width in the grid, to load a photo that is sharp enough. */
+  width?: number
   onClick: (event: React.MouseEvent) => void
 }
 
@@ -60,6 +62,7 @@ export default function AssetTile({
   selected,
   disabled,
   passing,
+  width = compact ? 128 : 256,
   onClick,
 }: AssetTileProps) {
   const { primary } = tile
@@ -125,7 +128,7 @@ export default function AssetTile({
           <Photo
             tile={tile}
             passing={passing}
-            width={compact ? 128 : 256}
+            width={width}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
           {typeBadge}

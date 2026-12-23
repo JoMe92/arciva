@@ -2,6 +2,9 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ScrollTimeline from '../../hub/components/ScrollTimeline'
 import { useFastScroll } from '../../../shared/hooks/useFastScroll'
+import { newPlace, type GridPlace } from '../../../shared/gridPlace'
+import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
+import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 import { computeCols } from '../utils'
 
@@ -19,6 +22,10 @@ export function PhotoGridLayout<Item>({
   captionHeight = 0,
   /** Date of an item, for lists sorted by date. Long lists then get a handle. */
   dateLabel,
+  minColumns = 1,
+  pinch = false,
+  place,
+  listKey = '',
   children,
 }: {
   items: Item[]
@@ -27,8 +34,15 @@ export function PhotoGridLayout<Item>({
   padding: number
   captionHeight?: number
   dateLabel?: (item: Item) => string
+  minColumns?: number
+  /** Two fingers change the size of the thumbnails on compact screens. */
+  pinch?: boolean
+  /** Kept by the owner, to return to the same photos later. */
+  place?: React.RefObject<GridPlace>
+  /** Another list starts at the top. */
+  listKey?: string
   /** `passing` is true while the grid moves too fast to look at photos. */
-  children: (item: Item, index: number, passing: boolean) => React.ReactNode
+  children: (item: Item, index: number, passing: boolean, tileWidth: number) => React.ReactNode
 }) {
   const [grid, setGrid] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
@@ -51,18 +65,23 @@ export function PhotoGridLayout<Item>({
   }, [grid])
 
   const inner = (width || window.innerWidth) - 2 * padding
-  const columns = computeCols(inner, minTileWidth, gap)
+  const columns = Math.max(minColumns, computeCols(inner, minTileWidth, gap))
   const tile = (inner - gap * (columns - 1)) / columns
   // The caption can change with the number of columns.
   const stride = tile + (measured.tile === minTileWidth ? measured.caption : captionHeight) + gap
   const rows = Math.ceil(items.length / columns)
-  const { start, end } = useVisibleRange(grid?.parentElement ?? null, {
+  const scroller = grid?.parentElement ?? null
+  const ownPlace = useRef(newPlace())
+  const layout = { columns, stride, offset: padding, place: place ?? ownPlace }
+  // Before the visible rows are chosen, which depend on the position.
+  useKeepPlace(scroller, { ...layout, listKey, ready: width > 0 })
+  usePinchColumns(scroller, { ...layout, enabled: pinch, width: inner, gap })
+  const { start, end } = useVisibleRange(scroller, {
     count: rows,
     stride,
     offset: padding,
   })
 
-  const scroller = grid?.parentElement ?? null
   const passing = useFastScroll(scroller)
   const labelAt = (scrollTop: number) => {
     const row = Math.max(0, Math.floor((scrollTop - padding) / stride))
@@ -98,7 +117,7 @@ export function PhotoGridLayout<Item>({
     >
       {items
         .slice(start * columns, end * columns)
-        .map((item, index) => children(item, start * columns + index, passing))}
+        .map((item, index) => children(item, start * columns + index, passing, tile))}
       {dateLabel && scroller?.parentElement
         ? createPortal(
             <ScrollTimeline scroller={scroller} labelAt={labelAt} />,

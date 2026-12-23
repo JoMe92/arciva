@@ -9,8 +9,8 @@ does the work of the worker itself.
 | Linux, x64 and ARM64 | glibc 2.39 (Ubuntu 24.04, Debian 13), Perl |
 | macOS 14, Apple silicon | – |
 
-The packages are built by the workflow **Desktop** and attached to each release. On Windows,
-run `arciva-windows-x64-setup.exe`, which needs no administrator. Elsewhere, unpack the
+Download the package for your system from the [latest release](https://github.com/JoMe92/arciva/releases/latest).
+Releases up to 0.47.0 have none. On Windows, run `arciva-windows-x64-setup.exe`, which needs no administrator. Elsewhere, unpack the
 package and start `arciva` or `Arciva.app`. They are not signed yet, so Windows and
 macOS warn at the first start.
 

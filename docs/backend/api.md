@@ -6,7 +6,7 @@ The web app uses this API, and you can use it in scripts. A running server descr
 
 ## Log in
 
-The API uses a session cookie, `arciva_session`, which is valid for 14 days.
+The API uses a session cookie, `arciva_session`, which is valid for 14 days without use, and for 90 days at most.
 
 ```bash
 curl -c cookies.txt -H 'Content-Type: application/json' \

@@ -4,7 +4,8 @@ export const SECTIONS = [
     title: 'Start here',
     pages: [
       { source: 'user-guide/README.md', path: 'guide/', nav: 'First steps' },
-      { source: 'installation.md', path: 'installation/', nav: 'Installation' },
+      { source: 'desktop.md', path: 'desktop/', nav: 'Desktop application' },
+      { source: 'installation.md', path: 'installation/', nav: 'Installation on a server' },
       { source: 'configuration.md', path: 'configuration/', nav: 'Configuration' },
     ],
   },

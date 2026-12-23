@@ -91,15 +91,15 @@ export function home({ base, version, repository, shot }) {
   </section>`
   const body = `<main id="content" class="home">
   <section class="hero">
-    <h1>Your photos, sorted into projects, on your own server</h1>
+    <h1>Your photos, sorted into projects, on your own computer or server</h1>
     <p>Import from camera, computer or phone. Choose the best, edit them, and export the result, all in the browser.</p>
-    <p class="actions"><a class="button" href="${base}installation/">Install Arciva</a><a class="button quiet" href="${base}guide/">Read the guide</a></p>
+    <p class="actions"><a class="button" href="${base}desktop/">Install on this computer</a><a class="button quiet" href="${base}installation/">Install on a server</a><a class="button quiet" href="${base}guide/">Read the guide</a></p>
     ${picture('project-grid', 'A project with photos from Iceland in Arciva', true)}
   </section>
   ${row('projects', 'The start page with five projects', 'Projects are the heart of it', 'A trip, a client, a day: each gets a project. The same photo can be in several projects with its own edits in each, and is stored only once.', 'guide/projects/', 'How projects work')}
   ${row('compare', 'Two photos side by side', 'Find the best shot', 'Rate with one key, compare up to four photos at the same zoom, and let Arciva group the shots that look alike.', 'guide/choosing/', 'Viewing and choosing')}
   ${row('edit-exposure', 'The editing tools beside a photo', 'Edit without risk', 'Exposure, curves, colour, crop, grain and your own looks. The image in the original never changes, and every step can be undone.', 'guide/editing/', 'All editing tools')}
-  ${row('auto', 'The menu of the automatic corrections', 'Suggestions you can overrule', 'Arciva looks at each photo and suggests exposure, white balance and a straight horizon. You keep, change or undo them.', 'guide/suggestions/', 'Suggestions and AI')}
+  ${row('auto', 'The menu of the automatic corrections', 'Suggestions you can overrule', 'Arciva looks at each photo and suggests exposure, white balance and a straight horizon. You keep, change or undo them. With your own Claude or ChatGPT subscription, an assistant can do whole tasks.', 'guide/suggestions/', 'Suggestions and AI')}
   <section class="phones">
     <div><h2>The same on your phone</h2><p>Install it like an app. Swipe through photos, edit with your thumb, and share from the gallery straight into a project.</p><a href="${base}guide/phone/">Arciva on the phone</a></div>
     ${picture('phone-grid', 'A project on a phone')}${picture('phone-edit', 'Editing on a phone')}

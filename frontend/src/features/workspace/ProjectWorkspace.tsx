@@ -112,6 +112,7 @@ import {
 } from '../ai/suggestions'
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
+import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar from '../../components/NoticeBar'
@@ -123,7 +124,7 @@ import {
   restoreFromTrash,
   restoreToProject,
 } from '../../shared/api/trash'
-import { CompareButton, useEditShortcuts } from './components/CompareButton'
+import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
@@ -720,6 +721,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   // While true, the open photo is shown without its edits.
   const [comparing, setComparing] = useState(false)
+  /** Before and after side by side. Stays on for the next photos. */
+  const [split, setSplit] = useState(false)
+  const { aids, toggle: toggleAid } = usePhotoAids()
   const [copiedEdits, setCopiedEdits] = useState<QuickFixState | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
@@ -2404,6 +2408,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           projectName),
   })
   const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
+  const aidsOffered = view === 'detail' && !cropping && Boolean(currentPhoto)
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -2435,6 +2440,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onPaste: pasteEdits,
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
+    onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
+    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
+    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onCompareSelected: compareSelected,
   })
@@ -2472,7 +2480,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         assetDimensions={currentAssetDimensions}
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
+        split={split && comparable && !comparing && !photoOnly}
+        aids={aids}
+        onToggleAid={toggleAid}
       />
+      {comparable && !photoOnly && !comparing ? (
+        <SplitButton active={split} onChange={setSplit} />
+      ) : null}
       {comparable && !photoOnly ? (
         <CompareButton active={comparing} onChange={setComparing} />
       ) : null}

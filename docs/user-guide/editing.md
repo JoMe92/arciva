@@ -9,7 +9,8 @@ Edits belong to the project. In another project, the same photo can look differe
 ## Basics
 
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
-- **Before and after:** hold the compare button or `B`.
+- **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
+- **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Reset one value:** click or tap the number next to its slider.
 - **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu.

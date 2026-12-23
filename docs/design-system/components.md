@@ -191,6 +191,8 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Controls on photos
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `SplitView.tsx`: the line between before and after.
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
 

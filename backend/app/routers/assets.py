@@ -13,6 +13,7 @@ from ..storage import PosixStorage
 from ..deps import get_settings
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import sync_project_pairs
+from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_assets_to_project
@@ -22,6 +23,7 @@ from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
 logger = logging.getLogger("arciva.assets")
+full_photos = FullPhotos()
 
 
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
@@ -296,6 +298,38 @@ async def get_derivative(
     if not file:
         raise HTTPException(404, "derivative not found")
     return _image_response(request, asset.sha256, *file)
+
+
+@router.post("/assets/{asset_id}/region", response_class=Response)
+async def get_region(
+    asset_id: UUID,
+    body: schemas.PhotoRegionIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """A part of the photo with all its pixels, for looking closely."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    source = derivatives.find_full_size(asset, PosixStorage.from_env())
+    if not source:
+        raise HTTPException(404, "The original is not available.")
+    adjustments = (
+        body.adjustments.model_dump_json(exclude_none=True)
+        if body.adjustments
+        else None
+    )
+    key = PhotoKey(source, adjustments, asset.turn or 0)
+    # Rendering takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        jpeg = await full_photos.region(
+            key, (body.x, body.y, body.width, body.height), body.photo_width
+        )
+    except (ValueError, OSError) as exc:
+        logger.warning("get_region: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This part cannot be shown.") from None
+    return Response(
+        jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.post(

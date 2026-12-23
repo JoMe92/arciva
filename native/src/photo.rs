@@ -6,6 +6,8 @@ use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
 
 const DERIVATIVE_QUALITY: u8 = 85;
+/// Details are what these parts are for.
+const REGION_QUALITY: u8 = 90;
 /// Enough for 200 megapixels at 8 bit and 50 megapixels at 16 bit.
 const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
 
@@ -252,6 +254,72 @@ pub fn render(
     })
 }
 
+/// A finished photo of which parts are needed.
+pub struct Finished {
+    image: RgbImage,
+    icc: Option<Vec<u8>>,
+}
+
+impl Finished {
+    pub fn new(photo: Decoded, adjustments: Option<&str>) -> Result<Self, String> {
+        let photo = render(photo, adjustments, None)?;
+        let size = "unexpected image size";
+        let image = if photo.has_alpha {
+            let rgba = RgbaImage::from_raw(photo.width, photo.height, photo.pixels);
+            flatten(DynamicImage::ImageRgba8(rgba.ok_or(size)?))
+        } else {
+            RgbImage::from_raw(photo.width, photo.height, photo.pixels).ok_or(size)?
+        };
+        Ok(Self {
+            image,
+            icc: photo.icc,
+        })
+    }
+
+    pub fn dimensions(&self) -> (u32, u32) {
+        self.image.dimensions()
+    }
+
+    /// The part `[x, y, width, height]`, given as fractions of the photo, as a JPEG in
+    /// which the whole photo would be `photo_width` wide. It is never enlarged.
+    pub fn region(&self, part: [f64; 4], photo_width: u32) -> Result<Vec<u8>, String> {
+        let (width, height) = self.dimensions();
+        let [x, y, w, h] = part;
+        if !part.iter().all(|value| value.is_finite()) || w <= 0.0 || h <= 0.0 {
+            return Err("invalid part".into());
+        }
+        // Not rounded to pixels, so that the part lies exactly on the preview.
+        let clamp = |start: f64, length: f64, size: u32| {
+            let from = start.clamp(0.0, 1.0) * size as f64;
+            let to = (start + length).clamp(0.0, 1.0) * size as f64;
+            (from, to - from)
+        };
+        let (left, part_width) = clamp(x, w, width);
+        let (top, part_height) = clamp(y, h, height);
+        if part_width < 1.0 || part_height < 1.0 {
+            return Err("the part is outside of the photo".into());
+        }
+        let scale = (photo_width as f64 / width as f64).min(1.0);
+        let side = |value: f64| ((value * scale).round() as u32).max(1);
+        let (to_width, to_height) = (side(part_width), side(part_height));
+        let source = ImageRef::new(width, height, self.image.as_raw(), PixelType::U8x3)
+            .map_err(|e| e.to_string())?;
+        let mut target = Image::new(to_width, to_height, PixelType::U8x3);
+        let options = ResizeOptions::new().crop(left, top, part_width, part_height);
+        Resizer::new()
+            .resize(&source, &mut target, &options)
+            .map_err(|e| e.to_string())?;
+        let image = RgbImage::from_raw(to_width, to_height, target.into_vec())
+            .ok_or("unexpected image size")?;
+        jpeg::encode(
+            &image,
+            self.icc.as_deref(),
+            REGION_QUALITY,
+            SamplingFactor::F_2_2,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,6 +434,38 @@ mod tests {
             assert_eq!((export.width, export.height), size);
             assert!(export.pixels[((y * 2 * size.0 + x * 2) * 3) as usize] > 200);
         }
+    }
+
+    #[test]
+    fn regions_show_their_part_of_the_photo() {
+        // Four quarters of different brightness.
+        let image = RgbImage::from_fn(1200, 800, |x, y| {
+            image::Rgb([(x / 600 * 60 + y / 400 * 120 + 30) as u8; 3])
+        });
+        let source = encode(&image, Some(b"profile")).unwrap();
+        let photo = Finished::new(open(&source, 0).unwrap(), None).unwrap();
+        assert_eq!(photo.dimensions(), (1200, 800));
+        let part = |part, width| {
+            let decoded = decode(&photo.region(part, width).unwrap()).unwrap();
+            assert_eq!(decoded.icc.as_deref(), Some(&b"profile"[..]));
+            decoded.image.into_rgb8()
+        };
+        for (at, value) in [([0.05, 0.1], 30), ([0.55, 0.1], 90), ([0.55, 0.6], 210)] {
+            let region = part([at[0], at[1], 0.4, 0.3], 600);
+            assert_eq!(region.dimensions(), (240, 120));
+            assert!(region.pixels().all(|px| px.0[0].abs_diff(value) < 5));
+        }
+        // Never enlarged, and only as far as there is a photo.
+        assert_eq!(part([0.5, 0.5, 0.25, 0.25], 9000).dimensions(), (300, 200));
+        assert_eq!(part([0.9, -0.1, 0.5, 0.2], 1200).dimensions(), (120, 80));
+        assert!(photo.region([1.2, 0.0, 0.1, 0.1], 600).is_err());
+        assert!(photo.region([0.0, 0.0, f64::NAN, 0.1], 600).is_err());
+
+        let turned = Finished::new(open(&source, 1).unwrap(), None).unwrap();
+        assert_eq!(turned.dimensions(), (800, 1200));
+        let cropped = r#"{"crop":{"aspect_ratio":1.0},"exposure":{"exposure":0.5}}"#;
+        let cropped = Finished::new(open(&source, 0).unwrap(), Some(cropped)).unwrap();
+        assert_eq!(cropped.dimensions(), (800, 800));
     }
 
     #[test]

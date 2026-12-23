@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
 MEDIUM_VARIANT = "thumb_512"
@@ -108,6 +109,15 @@ def find_file(
 def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path] | None:
     files = (find_file(asset, v, storage) for v in _previews(asset.turn))
     return next(filter(None, files), None)
+
+
+def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The file with all pixels. For RAW photos, that is the preview of the camera."""
+    preview = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    if preview or RawReaderService().supports(Path(asset.original_filename)):
+        return preview
+    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    return path if path and path.exists() else None
 
 
 def _replace_file(path: Path, data: bytes) -> None:

@@ -737,6 +737,18 @@ class QuickFixAdjustments(BaseModel):
     distortion: Optional[LensDistortionSettings] = None
 
 
+class PhotoRegionIn(BaseModel):
+    """A part of a photo, as fractions of the finished photo."""
+
+    adjustments: Optional[QuickFixAdjustments] = None
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+    #: How wide the whole photo is on the screen, in pixels of the screen.
+    photo_width: int = Field(ge=1, le=65_535)
+
+
 class LookAdjustments(QuickFixAdjustments):
     """Crop, geometry and distortion depend on the single photo."""
 

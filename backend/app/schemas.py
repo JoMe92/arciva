@@ -330,6 +330,16 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
+class TurnedPhoto(BaseModel):
+    asset_id: UUID
+    width: Optional[int]
+    height: Optional[int]
+    thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
+    grid_url: Optional[str] = None
+    preview_url: Optional[str] = None
+
+
 class AssetInteractionUpdateOut(BaseModel):
     items: List[AssetListItem]
 

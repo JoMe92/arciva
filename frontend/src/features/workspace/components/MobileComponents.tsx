@@ -1,9 +1,9 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
-import { MobileWorkspacePanel, Photo } from '../types'
+import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
 
-function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
+export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -175,11 +175,30 @@ export function MobileGridToolbar({
   )
 }
 
-const emit = (name: 'rate' | 'pick' | 'reject' | 'color', detail: Record<string, unknown>) =>
-  window.dispatchEvent(new CustomEvent(name, { detail }))
+type Culling = Pick<Photo, 'rating' | 'picked' | 'rejected' | 'tag'>
 
-/** Rating, pick, reject and color label for the open photo, sized for thumbs. */
-export function CullingBar({ photo }: { photo: Photo }) {
+/** What the photos have in common. */
+export function commonCulling(photos: Photo[]): Culling {
+  const [first] = photos
+  const same = (key: keyof Culling) => photos.every((photo) => photo[key] === first[key])
+  return {
+    rating: first && same('rating') ? first.rating : 0,
+    tag: first && same('tag') ? first.tag : 'None',
+    picked: photos.length > 0 && photos.every((photo) => photo.picked),
+    rejected: photos.length > 0 && photos.every((photo) => photo.rejected),
+  }
+}
+
+/** Rating, pick, reject and color label for the open or the selected photos, sized for thumbs. */
+export function CullingBar({
+  value: photo,
+  disabled,
+  onChange,
+}: {
+  value: Culling
+  disabled?: boolean
+  onChange: (patch: InteractionPatch) => void
+}) {
   const flagClass = (active: boolean, tone: string) =>
     `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
       active
@@ -187,13 +206,18 @@ export function CullingBar({ photo }: { photo: Photo }) {
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
   return (
-    <div className="flex flex-shrink-0 items-center justify-between gap-1 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1">
+    <fieldset
+      disabled={disabled}
+      aria-label="Cull"
+      className="flex min-w-0 flex-shrink-0 items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
+    >
       <div className="flex" role="group" aria-label="Rating">
         {([1, 2, 3, 4, 5] as const).map((value) => (
           <button
             key={value}
             type="button"
-            onClick={() => emit('rate', { id: photo.id, r: value })}
+            // The current rating again removes it.
+            onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
             aria-pressed={photo.rating >= value}
             className={`inline-flex h-11 w-10 items-center justify-center ${
@@ -211,7 +235,7 @@ export function CullingBar({ photo }: { photo: Photo }) {
           type="button"
           aria-label="Pick"
           aria-pressed={photo.picked}
-          onClick={() => emit('pick', { id: photo.id })}
+          onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-[var(--success,#34B37A)]')}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -222,7 +246,7 @@ export function CullingBar({ photo }: { photo: Photo }) {
           type="button"
           aria-label="Reject"
           aria-pressed={photo.rejected}
-          onClick={() => emit('reject', { id: photo.id })}
+          onClick={() => onChange({ rejected: !photo.rejected })}
           className={flagClass(photo.rejected, 'bg-[var(--danger,#C73A37)]')}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -232,9 +256,9 @@ export function CullingBar({ photo }: { photo: Photo }) {
         <ColorSwatch
           large
           value={photo.tag}
-          onPick={(tag) => emit('color', { id: photo.id, t: tag })}
+          onPick={(tag) => onChange({ tag })}
         />
       </div>
-    </div>
+    </fieldset>
   )
 }

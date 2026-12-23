@@ -1,4 +1,5 @@
 import { requireBase } from './base'
+import { request } from './request'
 import type { ColorLabelValue } from './assets'
 
 export type ImageHubProject = {
@@ -154,6 +155,18 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
     })
   )
 }
+
+export type TurnedPhoto = Pick<
+  ImageHubAsset,
+  'asset_id' | 'width' | 'height' | 'thumb_url' | 'medium_url' | 'grid_url' | 'preview_url'
+>
+
+/** Turns photos clockwise. The answer lacks photos that cannot be turned. */
+export const turnLibraryPhotos = (assetIds: string[], quarters: 1 | 3) =>
+  request<TurnedPhoto[]>('/v1/image-hub/assets:turn', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds, quarters }),
+  })
 
 export type ImageHubFacet = { name: string; asset_count: number }
 export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }

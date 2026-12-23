@@ -1,6 +1,11 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import { captureTime } from '../../shared/captureTime'
-import type { ImageHubAsset, ImageHubAssetFilters, ImageHubAssetsPage } from '../../shared/api/hub'
+import type {
+  ImageHubAsset,
+  ImageHubAssetFilters,
+  ImageHubAssetsPage,
+  TurnedPhoto,
+} from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
 
 export function createDefaultFilters(): HubFilterState {
@@ -112,6 +117,24 @@ export function withProject(
       assets: page.assets.map((asset) =>
         ids.has(asset.asset_id) ? { ...asset, projects: [...(asset.projects ?? []), added] } : asset
       ),
+    })),
+  }
+}
+
+/** Loaded pages of the library with the new pictures of photos that were turned. */
+export function withTurned(
+  data: InfiniteData<ImageHubAssetsPage>,
+  turned: TurnedPhoto[]
+): InfiniteData<ImageHubAssetsPage> {
+  const byId = new Map(turned.map((photo) => [photo.asset_id, photo]))
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) => {
+        const photo = byId.get(asset.asset_id)
+        return photo ? { ...asset, ...photo } : asset
+      }),
     })),
   }
 }

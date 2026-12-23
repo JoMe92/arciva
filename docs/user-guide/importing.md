@@ -24,9 +24,9 @@ Choose **From the library** to add photos that are already in Arciva. They are n
 | Type | Formats |
 | --- | --- |
 | Photos | JPEG, PNG, TIFF, HEIC, HEIF, HIF, AVIF, WebP, GIF, BMP |
-| RAW | DNG, RAF, CR2, CR3, NEF, ARW, RW2, ORF, RAW |
+| RAW | 3FR, ARW, CR2, CR3, CRW, DCR, DNG, ERF, FFF, IIQ, KDC, MEF, MOS, MRW, NEF, NRW, ORF, ORI, PEF, RAF, RAW, RW2, RWL, SR2, SRF, SRW, X3F |
 
-Other files in a folder, such as videos, are left out. The server sets the largest file size.
+[RAW photos](raw.md) explains how RAW files are developed and which cameras have limits. Other files in a folder, such as videos, are left out. The server sets the largest file size.
 
 ## Duplicates
 

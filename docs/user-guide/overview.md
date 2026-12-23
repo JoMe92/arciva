@@ -52,6 +52,10 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
 
+- **RAW photos:** developed by Arciva, with the looks of Fujifilm, Sony, Canon and Nikon cameras to choose from. [RAW photos](raw.md)
+
+![A RAW photo with the tool Profile open](images/raw-profile.webp "Camera profiles for RAW photos")
+
 - **Looks:** use built-in ones, save your own, and copy edits from one photo to others. [Editing](editing.md)
 
 The image in the original never changes.

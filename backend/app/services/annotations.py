@@ -9,6 +9,7 @@ from uuid import UUID
 
 from .. import models
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
+from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
 
@@ -99,7 +100,7 @@ def _render_sidecar_xml(state: models.MetadataState) -> str:
 def _write_with_exiftool(
     path: Path, state: models.MetadataState, *, sidecar: Path | None
 ) -> bool:
-    cmd = _get_exiftool_cmd() + ["-overwrite_original"]
+    cmd = [*FILE_NAME_OPTIONS, "-overwrite_original"]
     if sidecar is not None:
         cmd += ["-o", str(sidecar)]
 
@@ -122,7 +123,14 @@ def _write_with_exiftool(
     try:
         from subprocess import run, CalledProcessError
 
-        run(cmd, check=True, capture_output=True)
+        # The arguments go in as UTF-8, whatever the encoding of the system is.
+        run(
+            [*_get_exiftool_cmd(), "-@", "-"],
+            input="\n".join(cmd).encode(),
+            check=True,
+            capture_output=True,
+            creationflags=NO_CONSOLE,
+        )
         return True
     except FileNotFoundError:
         logger.warning("annotations: exiftool missing path=%s", path)

@@ -61,3 +61,7 @@ ux-audit-output/
 
 # Downloaded models
 /models/
+
+# Desktop application
+/packaging/tools/
+/build/

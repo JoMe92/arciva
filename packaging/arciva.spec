@@ -1,0 +1,79 @@
+# Builds the desktop application for the system it runs on:
+#   pyinstaller --noconfirm packaging/arciva.spec
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_submodules
+
+root = Path(SPECPATH).parent
+tools = root / "packaging" / "tools"
+version = (root / "native" / "Cargo.toml").read_text().split('version = "')[1].split('"')[0]
+icon = str(root / "frontend" / "public" / "icons" / "icon-512.png")
+
+analysis = Analysis(
+    [str(root / "backend" / "desktop" / "__main__.py")],
+    pathex=[str(root)],
+    datas=[
+        (str(root / "frontend" / "dist"), "frontend_dist"),
+        (str(tools / "exiftool"), "exiftool"),
+        (str(tools / "models"), "models"),
+    ],
+    # Found by name while the program runs, so PyInstaller does not see them.
+    hiddenimports=[
+        "backend.app.main",
+        "aiosqlite",
+        *collect_submodules("uvicorn"),
+        *(["qtpy", "PySide6.QtWebEngineWidgets"] if sys.platform == "linux" else []),
+    ],
+    excludes=["tkinter", "matplotlib", "pytest", "IPython"],
+)
+
+
+def is_needed(entry):
+    """Qt brings much that a window with a web page does not use."""
+    name = entry[0].replace("\\", "/")
+    if "/Qt/qml/" in name or name.endswith("qtwebengine_devtools_resources.pak"):
+        return False
+    if "/Qt/translations/" in name:
+        return Path(name).name in ("en-US.pak", "de.pak")
+    return True
+
+
+analysis.datas = [entry for entry in analysis.datas if is_needed(entry)]
+analysis.binaries = [entry for entry in analysis.binaries if is_needed(entry)]
+archive = PYZ(analysis.pure)
+program = EXE(
+    archive,
+    analysis.scripts,
+    exclude_binaries=True,
+    name="arciva",
+    # Windows opens a console for programs that have one. `arciva-server` needs it.
+    console=sys.platform == "linux",
+    icon=icon if sys.platform != "linux" else None,
+)
+programs = [program]
+if sys.platform == "win32":
+    programs.append(
+        EXE(
+            archive,
+            analysis.scripts,
+            exclude_binaries=True,
+            name="arciva-server",
+            console=True,
+            icon=icon,
+        )
+    )
+folder = COLLECT(*programs, analysis.binaries, analysis.datas, name="arciva")
+if sys.platform == "darwin":
+    BUNDLE(
+        folder,
+        name="Arciva.app",
+        icon=icon,
+        bundle_identifier="com.jome92.arciva",
+        version=version,
+        info_plist={
+            "NSHighResolutionCapable": True,
+            "LSMinimumSystemVersion": "14.0",
+            "NSLocalNetworkUsageDescription": "Lets your phone open your photos.",
+        },
+    )

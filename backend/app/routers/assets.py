@@ -11,7 +11,6 @@ from ..db import get_db
 from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
-from ..deps import get_settings
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import sync_project_pairs
 from ..services.full_photo import FullPhotos, PhotoKey
@@ -19,7 +18,7 @@ from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_assets_to_project
 from ..services.turning import turn_photos
-from ..services import assets as assets_service, derivatives, suggestions
+from ..services import assets as assets_service, derivatives, jobs, suggestions
 from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
@@ -183,33 +182,13 @@ async def reprocess_asset(
     asset.last_error = None
     await db.commit()
 
-    settings = get_settings()
     try:
-        from arq.connections import (
-            RedisSettings,
-            ArqRedis,
-        )  # local import for optional dependency
-
-        redis_settings = RedisSettings.from_dsn(settings.redis_url)
-        redis = None
-        try:
-            redis = await ArqRedis.create(redis_settings)  # type: ignore[attr-defined]
-        except AttributeError:
-            from arq.connections import create_pool  # type: ignore
-
-            redis = await create_pool(redis_settings)
-        await redis.enqueue_job("ingest_asset", str(asset.id))
+        await jobs.enqueue("ingest_asset", str(asset.id))
     except Exception as exc:  # pragma: no cover
         asset.status = models.AssetStatus.ERROR
         asset.last_error = f"enqueue_failed: {exc!r}"
         await db.commit()
         raise HTTPException(503, "failed to enqueue ingest job")
-    finally:
-        if "redis" in locals():
-            try:
-                await redis.close(close_connection_pool=True)
-            except TypeError:
-                await redis.close()
 
     storage = PosixStorage.from_env()
     return await assets_service.asset_detail(asset, db, storage)

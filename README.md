@@ -11,6 +11,15 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 - **Modern Stack**: Bundled SPA + API in a single container.
 - **Flexible Storage**: Works with Postgres (Compose) or SQLite (single-node/dev).
 
+## Ways to run Arciva
+
+| Where | How |
+| :--- | :--- |
+| Windows, Linux or Mac you work at | [Desktop application](docs/desktop.md), in its own window |
+| Raspberry Pi or server without a screen | Docker (below), or [`arciva serve`](docs/desktop.md#without-a-screen) |
+| WSL | [`arciva serve`](docs/desktop.md#wsl) or Docker |
+| Phone or tablet, also iPhone | Browser, with the address of one of the above |
+
 ## Installation Guide (Linux)
 
 ### Prerequisites

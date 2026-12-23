@@ -656,11 +656,11 @@ async def test_library_projects_have_a_cover(client, add_photo):
 async def test_two_accounts_import_the_same_photo(
     client, add_photo, TestSessionLocal, monkeypatch
 ):
-    from backend.app.routers import uploads
+    from backend.app.services import jobs
     from backend.worker import worker
 
     monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
-    monkeypatch.setattr(uploads, "create_pool", AsyncMock())
+    monkeypatch.setattr(jobs, "create_pool", AsyncMock())
     data = _jpeg(color=(200, 10, 120))
     sha = hashlib.sha256(data).hexdigest()
     storage = PosixStorage.from_env()

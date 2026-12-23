@@ -11,15 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from arq import create_pool
-from arq.connections import RedisSettings
-
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
+from ..services import jobs
 from ..services.metadata_states import ensure_state_for_link
 from ..services.dedup import adopt_duplicate_asset, find_content_key
 from ..utils.assets import detect_asset_format
@@ -59,19 +57,14 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
     asset.last_error = None
     await db.commit()
 
-    redis = None
     try:
-        redis = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
-        await redis.enqueue_job("ingest_asset", str(asset.id))
+        await jobs.enqueue("ingest_asset", str(asset.id))
     except Exception as exc:
         asset.status = models.AssetStatus.ERROR
         asset.last_error = f"enqueue_failed: {exc!r}"
         await db.commit()
         logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
         raise HTTPException(503, "failed to enqueue ingest job")
-    finally:
-        if redis is not None:
-            await redis.close()
     logger.info("upload_complete: enqueue success asset=%s", asset.id)
 
 

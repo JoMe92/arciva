@@ -13,10 +13,10 @@ from backend.app.storage import PosixStorage
 
 @pytest.fixture
 def queue(monkeypatch):
-    from backend.app.routers import uploads
+    from backend.app.services import jobs
 
     pool = AsyncMock()
-    monkeypatch.setattr(uploads, "create_pool", AsyncMock(return_value=pool))
+    monkeypatch.setattr(jobs, "create_pool", AsyncMock(return_value=pool))
     return pool.enqueue_job
 
 

@@ -1,0 +1,6 @@
+# On top of backend/requirements.txt, for the desktop application.
+pyinstaller>=6.22
+pywebview>=6.2
+qtpy>=2.4; sys_platform == "linux"
+PySide6_Essentials>=6.12; sys_platform == "linux"
+PySide6_WebEngine>=6.12; sys_platform == "linux"

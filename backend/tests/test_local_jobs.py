@@ -16,8 +16,7 @@ def local_jobs(client, TestSessionLocal, monkeypatch):
         return None
 
     monkeypatch.setattr(worker, "startup", no_startup)
-    for module in (worker, local):
-        monkeypatch.setattr(module, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
     queue = local.LocalJobs(2)
     jobs.use_local_queue(queue)
     yield queue

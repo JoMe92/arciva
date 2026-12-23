@@ -127,3 +127,16 @@ def test_dng_files_bring_their_colors(tmp_path):
     path = tmp_path / "photo.dng"
     path.write_bytes(dng(_scene()))
     assert raw_py.RawPyAdapter().small(path, 300).colors_known
+
+
+def test_white_balance_uses_the_same_colors(tmp_path, monkeypatch):
+    path = tmp_path / "photo.dng"
+    path.write_bytes(dng(_scene()))
+    adapter = raw_py.RawPyAdapter()
+    of_file = adapter.white_balance(path)
+    new = raw_colors.camera("Canon", "Canon EOS R6 Mark III")
+    monkeypatch.setattr(raw_py, "_camera", lambda _: new)
+    balance, colors = adapter.white_balance(path)
+    assert balance == of_file[0]
+    assert np.allclose(colors, raw_colors.measured(new))
+    assert not np.allclose(colors, of_file[1])

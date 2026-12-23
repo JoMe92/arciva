@@ -2,7 +2,7 @@
 import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { TOKENS } from './utils'
+import { developedPreview, TOKENS } from './utils'
 import {
   fetchPhotoOrder,
   FIRST_PHOTOS,
@@ -62,6 +62,7 @@ import {
   quickFixStateToPayload,
   hasQuickFixAdjustments,
   hasLook,
+  hasPortableLook,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
@@ -99,6 +100,7 @@ import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useAutoAdjust } from './useAutoAdjust'
+import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useAgentChanges, useTellAgent } from '../agent/agentStore'
 import { useAnalyzedPhotos } from '../ai/useAi'
@@ -134,6 +136,7 @@ import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { ProcessingNotice } from './components/ProcessingNotice'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 240
@@ -1569,6 +1572,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photoShown,
   ])
 
+  const photosWait = useMemo(() => photos.some(isWaiting), [photos])
+
   // Custom events vom Grid
   useEffect(() => {
     if (!id) return
@@ -1578,14 +1583,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (!id) return
     // Photos that failed stay without an image, asking again does not help.
-    const waiting = (photo: Photo) =>
-      !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
-    if (!photos.some(waiting)) return
+    if (!photosWait) return
     const timer = window.setInterval(() => {
       refreshAssets()
     }, 4000)
     return () => window.clearInterval(timer)
-  }, [id, photos, refreshAssets])
+  }, [id, photosWait, photos, refreshAssets])
 
   useEffect(() => {
     if (!photosMissing) return
@@ -2253,6 +2256,37 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     autoAdjustRef.current = cropping ? () => {} : autoAdjustSelection
   })
+  const localUrl = currentPhoto
+    ? developedPreview(currentPhoto, currentQuickFixState) || currentPhoto.thumbSrc
+    : null
+  const localSource = useMemo(
+    () => (currentAssetId && localUrl ? { url: localUrl, assetId: currentAssetId } : null),
+    [currentAssetId, localUrl]
+  )
+  const local = useLocalEdits({
+    source: localSource,
+    state: currentQuickFixState,
+    onChange: applyQuickFixChange,
+    onLive: handleLiveQuickFixChange,
+  })
+  const localTool = local.tool
+  const selectLocalTool = local.selectTool
+  // Handles and brushes need the photo itself.
+  useEffect(() => {
+    if (localTool) setView('detail')
+  }, [localTool, setView])
+  useEffect(() => {
+    if (!localTool || view !== 'detail') return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
+      selectLocalTool(null)
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [localTool, selectLocalTool, view])
+
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
     if (cropDraft)
@@ -2285,6 +2319,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onTurn: turnOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
       cropping,
+      local,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
@@ -2312,6 +2347,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
       handleStartCrop,
+      local,
       turnOpenPhoto,
       quickFixError,
       quickFixSaving,
@@ -2363,7 +2399,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     label:
       spokenOf.length > 1
         ? `${spokenOf.length} selected photos`
-        : (spokenOf[0]?.name ?? (view === 'detail' ? currentPhoto?.name : undefined) ?? projectName),
+        : (spokenOf[0]?.name ??
+          (view === 'detail' ? currentPhoto?.name : undefined) ??
+          projectName),
   })
   const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
   // In the grid of a phone the photo to copy from is the selected one.
@@ -2372,7 +2410,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? Array.from(selectedPhotoIds)[0]
       : currentAssetId
   const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
-  const canCopyEdits = actionCount > 0 && hasLook(copySource)
+  const canCopyEdits = actionCount > 0 && hasPortableLook(copySource)
   const copyEdits = () => {
     if (canCopyEdits) setCopiedEdits(cloneQuickFixState(copySource))
   }
@@ -2402,6 +2440,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
 
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
+  const localShown =
+    !cropping &&
+    !comparing &&
+    !photoOnly &&
+    (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab === 'quick-fix')
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
       <DetailView
@@ -2416,6 +2459,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         minZoom={DETAIL_MIN_ZOOM}
         maxZoom={DETAIL_MAX_ZOOM}
         zoomStep={DETAIL_ZOOM_FACTOR}
+        local={localShown ? local : null}
+        photoRatio={currentDetailAspectRatio}
         quickFixState={effectiveQuickFixState}
         adjusting={liveQuickFix?.assetId === currentAssetId}
         onZoomChange={setDetailZoom}
@@ -2687,6 +2732,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
           />
         ) : null}
+        {photosWait ? <ProcessingNotice /> : null}
         {photosMissing ? (
           <div
             role="alert"
@@ -2968,6 +3014,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 }
 
 const NO_SUGGESTIONS: Suggestions = {}
+
+const isWaiting = (photo: Photo) =>
+  !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
 
 const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
 

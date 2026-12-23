@@ -6,7 +6,7 @@
 Rejected photos are hidden at first: switch off **Hide rejects** in the filters. Check for other active filters or a date, then look in the [trash](library.md#trash). Photos you removed from the project are still in the library.
 
 **A photo stays in "processing".**
-Large RAW files take a while, mainly during a big import. If nothing changes, ask whoever runs the server to check the [worker](../self-hosting.md#problems).
+Large RAW files take a while, mainly during a big import. If the project says that photos are not being processed, or if nothing changes, ask whoever runs the server to check the [worker](../self-hosting.md#problems).
 
 **I imported photos, but there are fewer than before.**
 Exact duplicates are stored once, and files that are not photos are left out.

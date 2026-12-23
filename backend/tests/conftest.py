@@ -67,8 +67,10 @@ def test_settings(temp_fs_root):
         fs_derivatives_dir = str(temp_fs_root / "derivatives")
         fs_exports_dir = str(temp_fs_root / "exports")
         max_upload_mb = 5
+        max_catalog_mb = 5
         worker_concurrency = 1
         logs_dir = str(temp_fs_root / "logs")
+        edit_models_dir = str(temp_fs_root / "models")
         export_retention_hours = 24
         trash_retention_days = 30
         ai_program = "claude"

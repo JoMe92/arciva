@@ -26,7 +26,9 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
-from backend.app.services import modern_photos
+from backend.app.services import edit_images, jobs, modern_photos
+from backend.app.services.moving.arrival import bring_over
+from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
@@ -492,6 +494,8 @@ async def ingest_asset(ctx, asset_id: str):
                 height,
                 warnings,
             )
+            # Only photos that are new. Those processed again have what the user gave them.
+            await bring_over(db, asset, storage, is_new=temp_exists)
             try:
                 await queue_imported(db, asset)
             except Exception:
@@ -599,6 +603,7 @@ async def index_photos(ctx):
                     models.Asset.id,
                     models.Asset.original_filename,
                     models.Asset.metadata_json,
+                    models.Asset.keywords,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),
@@ -608,8 +613,8 @@ async def index_photos(ctx):
             )
             rows = await db.execute(query, execution_options={"include_deleted": True})
             updates = [
-                {"id": id_, **build_index(name, metadata)._asdict()}
-                for id_, name, metadata in rows
+                {"id": id_, **build_index(name, metadata, keywords)._asdict()}
+                for id_, name, metadata, keywords in rows
             ]
             if not updates:
                 break
@@ -626,6 +631,8 @@ async def delete_expired_photos(ctx):
     async with SessionLocal() as db:
         await delete_expired(db, storage, get_settings().trash_retention_days)
         arrived = await tidy_unfinished_uploads(db, storage)
+        await edit_images.delete_unused(db, storage)
+        await delete_old_moves(db)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 
@@ -653,6 +660,27 @@ async def startup(ctx):
     logger.info("OpenTelemetry instrumented for worker")
 
 
+async def waiting_photos() -> list[UUID]:
+    """Photos that are not processed yet, the oldest first."""
+    query = (
+        select(models.Asset.id)
+        .where(
+            models.Asset.status.in_(
+                [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
+            )
+        )
+        .order_by(models.Asset.queued_at)
+    )
+    async with SessionLocal() as db:
+        rows = await db.scalars(query, execution_options={"include_deleted": True})
+        return list(rows)
+
+
+async def startup_with_redis(ctx):
+    await startup(ctx)
+    await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
+
+
 async def shutdown(ctx):
     tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
     for task in tasks:
@@ -677,5 +705,7 @@ class WorkerSettings:
     # processing takes.
     poll_delay = 0.1
     cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
-    on_startup = startup
+    # Tells the API that a worker is there.
+    health_check_interval = jobs.WORKER_SIGN_SECONDS
+    on_startup = startup_with_redis
     on_shutdown = shutdown

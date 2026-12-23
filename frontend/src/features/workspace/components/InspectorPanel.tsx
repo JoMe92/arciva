@@ -19,6 +19,7 @@ import { QuickFixPanel } from './QuickFixPanel'
 import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { QuickFixAction } from '../autoActions'
+import type { LocalEdits } from '../layers/useLocalEdits'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
 const RIGHT_PANEL_CONTENT_ID = `${RIGHT_PANEL_ID}-content`
@@ -36,6 +37,7 @@ type QuickFixControlsProps = {
   onTurn: (quarters: 1 | 3) => void
   onAuto: (action: QuickFixAction) => void
   cropping: boolean
+  local?: LocalEdits
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
@@ -442,6 +444,7 @@ export function InspectorPanel({
                 onTurn={quickFixControls?.onTurn}
                 onAuto={quickFixControls?.onAuto}
                 cropping={quickFixControls?.cropping ?? false}
+                local={quickFixControls?.local}
                 quickFixState={quickFixControls?.quickFixState ?? null}
                 onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => {})}
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => {})}

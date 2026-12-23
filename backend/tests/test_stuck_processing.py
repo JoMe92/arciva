@@ -1,0 +1,139 @@
+import shutil
+import uuid
+from datetime import datetime, timezone
+
+import arciva_imaging
+import pytest
+from arq.constants import default_queue_name, job_key_prefix
+from arq.jobs import serialize_job
+from redis.exceptions import ConnectionError as RedisConnectionError
+
+from backend.app import models
+from backend.app.native_module import (
+    NATIVE_FOLDER,
+    ensure_matching_build,
+    source_stamp,
+)
+from backend.app.services import jobs
+from backend.worker import worker
+
+from test_image_pipeline import _jpeg, add_photo  # noqa: F401
+
+
+class FakeRedis:
+    def __init__(self) -> None:
+        self.queue: list[bytes] = []
+        self.values: dict[str, bytes] = {}
+        self.added: list[tuple[str, ...]] = []
+
+    def store(self, function: str, *args: str) -> str:
+        job_id = uuid.uuid4().hex
+        self.queue.append(job_id.encode())
+        self.values[job_key_prefix + job_id] = serialize_job(function, args, {}, 1, 0)
+        return job_id
+
+    async def zrange(self, name, _start, _end):
+        assert name == default_queue_name
+        return self.queue
+
+    async def get(self, key):
+        return self.values.get(key)
+
+    async def exists(self, key):
+        return int(key in self.values)
+
+    async def enqueue_job(self, function, *args):
+        self.added.append((function, *args))
+
+    async def close(self):
+        pass
+
+
+@pytest.fixture
+def copied_sources(tmp_path):
+    shutil.copytree(NATIVE_FOLDER / "src", tmp_path / "src")
+    shutil.copy(NATIVE_FOLDER / "Cargo.toml", tmp_path)
+    return tmp_path
+
+
+def test_module_carries_the_stamp_of_its_sources():
+    assert arciva_imaging.SOURCE == source_stamp(NATIVE_FOLDER)
+
+
+def test_module_from_other_sources_is_refused(copied_sources):
+    ensure_matching_build(copied_sources)
+    with (copied_sources / "src" / "lib.rs").open("a") as file:
+        file.write("// changed\n")
+    with pytest.raises(RuntimeError, match="Build it again"):
+        ensure_matching_build(copied_sources)
+
+
+def test_module_without_a_stamp_is_refused(copied_sources, monkeypatch):
+    monkeypatch.delattr(arciva_imaging, "SOURCE")
+    with pytest.raises(RuntimeError, match="Build it again"):
+        ensure_matching_build(copied_sources)
+
+
+def test_installation_without_sources_is_accepted(tmp_path, monkeypatch):
+    monkeypatch.delattr(arciva_imaging, "SOURCE")
+    ensure_matching_build(tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_only_photos_without_a_job_are_queued_again():
+    redis = FakeRedis()
+    queued, expired, lost = (uuid.uuid4() for _ in range(3))
+    redis.store("ingest_asset", str(queued))
+    redis.store("index_photos")
+    del redis.values[job_key_prefix + redis.store("ingest_asset", str(expired))]
+    assert await jobs.enqueue_lost(redis, [queued, expired, lost]) == 2
+    assert redis.added == [("ingest_asset", str(expired)), ("ingest_asset", str(lost))]
+
+
+@pytest.mark.asyncio
+async def test_worker_start_queues_lost_photos(
+    client, add_photo, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    async def no_startup(_ctx):
+        return None
+
+    monkeypatch.setattr(worker, "startup", no_startup)
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    asset = await add_photo(_jpeg((646, 360), (31, 20, 77)), imported=False)
+    async with TestSessionLocal() as db:
+        stored = await db.get(models.Asset, asset.id)
+        stored.status = models.AssetStatus.PROCESSING
+        stored.queued_at = datetime.now(timezone.utc)
+        await db.commit()
+    redis = FakeRedis()
+    await worker.WorkerSettings.on_startup({"redis": redis})
+    assert ("ingest_asset", str(asset.id)) in redis.added
+    assert await worker.ingest_asset({"redis": redis}, str(asset.id))
+    assert asset.id not in await worker.waiting_photos()
+
+
+@pytest.mark.asyncio
+async def test_api_tells_whether_the_worker_runs(client, monkeypatch):
+    redis = FakeRedis()
+
+    async def connect(_settings):
+        return redis
+
+    monkeypatch.setattr(jobs, "create_pool", connect)
+    assert (await client.get("/v1/processing")).json() == {"running": False}
+    redis.values[jobs.WORKER_SIGN_KEY] = b"here"
+    assert (await client.get("/v1/processing")).json() == {"running": True}
+
+
+@pytest.mark.asyncio
+async def test_api_answers_without_redis(client, monkeypatch):
+    async def connect(_settings):
+        raise RedisConnectionError("down")
+
+    monkeypatch.setattr(jobs, "create_pool", connect)
+    response = await client.get("/v1/processing")
+    assert (response.status_code, response.json()) == (200, {"running": False})
+
+
+def test_worker_gives_its_sign_in_time():
+    assert worker.WorkerSettings.health_check_interval == jobs.WORKER_SIGN_SECONDS

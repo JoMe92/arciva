@@ -16,6 +16,7 @@ export const SECTIONS = [
     pages: [
       { source: 'user-guide/projects.md', path: 'guide/projects/', nav: 'Projects' },
       { source: 'user-guide/importing.md', path: 'guide/importing/', nav: 'Importing photos' },
+      { source: 'user-guide/switching.md', path: 'guide/switching/', nav: 'Switching from another app' },
       { source: 'user-guide/library.md', path: 'guide/library/', nav: 'Library and trash' },
       { source: 'user-guide/choosing.md', path: 'guide/choosing/', nav: 'Viewing and choosing' },
       { source: 'user-guide/editing.md', path: 'guide/editing/', nav: 'Editing' },

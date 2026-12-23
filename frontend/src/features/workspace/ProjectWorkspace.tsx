@@ -51,7 +51,7 @@ import {
   MobileNav,
   SlidersIcon,
 } from './components/MobileComponents'
-import { EmptyState, NoResults } from './components/Common'
+import { NoResults } from './components/Common'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
@@ -125,8 +125,9 @@ import { useExperimentalStorageSettings } from '../../shared/settings/experiment
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
-import { CheckIcon, ExportIcon } from './components/icons'
+import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
 import ActionBar from '../../components/ActionBar'
+import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -2483,7 +2484,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const photosWorkspaceContent = !hasAny ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState onImport={() => setImportOpen(true)} />
+      <EmptyState
+        icon={<ImportIcon />}
+        title="No photos in this project yet"
+        action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+      >
+        Import photos from this device, or add some from your library.
+      </EmptyState>
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">

@@ -1,0 +1,5 @@
+- [x] 1. One design for empty pages
+- [x] 2. Two ways to begin on the start page
+- [x] 3. Library without search and filters while it is empty
+- [x] 4. Tests
+- [x] 5. Walk through a new installation at 360×640, 390×844, 844×390 and 1440×900

@@ -76,7 +76,11 @@ export default function Library() {
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
-          <ImageHubBrowser mode="page" onPickingChanged={setPicking} />
+          <ImageHubBrowser
+            mode="page"
+            onPickingChanged={setPicking}
+            onImport={() => fileInputRef.current?.click()}
+          />
         </div>
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">

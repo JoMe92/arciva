@@ -107,6 +107,15 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
   })
 
+  it('offers the import instead of a search while there are no photos', async () => {
+    fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
+    renderLibrary()
+    expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeInTheDocument()
+    const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!)
+    expect(click).toHaveBeenCalledOnce()
+  })
+
   it('narrows down to a project', async () => {
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Projects' }))

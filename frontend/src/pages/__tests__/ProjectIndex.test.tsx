@@ -132,6 +132,7 @@ describe('ProjectIndex', () => {
     server = [project('p1', 'Alps')]
     renderPage(true)
     expect(await screen.findByText(/The archive is empty/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
   })
 

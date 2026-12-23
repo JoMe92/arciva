@@ -64,6 +64,7 @@ export default function Switch() {
   const navigate = useNavigate()
   const folderInput = useRef<HTMLInputElement>(null)
   const catalogInput = useRef<HTMLInputElement>(null)
+  const planRef = useRef<HTMLElement>(null)
   const [otherApp, setOtherApp] = useState<OtherApp | null>(null)
   const [chosen, setChosen] = useState<ChosenFiles>(nothingChosen)
   const [catalogId, setCatalogId] = useState<string | null>(null)
@@ -118,6 +119,12 @@ export default function Switch() {
   useEffect(() => {
     if (ready) void queryClient.invalidateQueries({ queryKey: ['catalogs'], exact: true })
   }, [queryClient, ready])
+
+  const planShown = Boolean(plan)
+  useEffect(() => {
+    // It is below the catalog, where nobody would look for it.
+    if (planShown) planRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+  }, [planShown])
 
   const chooseApp = (next: OtherApp | null) => {
     attempt.current += 1
@@ -355,7 +362,7 @@ export default function Switch() {
               ) : null}
 
               {plan ? (
-                <section className={card} aria-label="Photos to bring along">
+                <section ref={planRef} className={card} aria-label="Photos to bring along">
                   <h2 className="text-base font-semibold">
                     {countLabel(chosen.photos.length)} found
                   </h2>
@@ -364,6 +371,12 @@ export default function Switch() {
                       <li>{plan.known.toLocaleString('en')} in the catalog</li>
                       {plan.arrived ? (
                         <li>{plan.arrived.toLocaleString('en')} of them are in Arciva already</li>
+                      ) : null}
+                      {ready.summary && ready.summary.photos > plan.known ? (
+                        <li>
+                          {(ready.summary.photos - plan.known).toLocaleString('en')} other photos of
+                          the catalog are not in this folder
+                        </li>
                       ) : null}
                       {plan.unknown ? (
                         <li>{plan.unknown.toLocaleString('en')} not in the catalog</li>

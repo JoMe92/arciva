@@ -231,13 +231,15 @@ def test_google_description():
                 "title": "a.jpg",
                 "description": "A boat",
                 "favorited": True,
-                "people": [{"name": "Kim"}],
+                "people": [{"name": "Kim\0"}, {"name": "\ud83d"}],
                 "photoTakenTime": {"timestamp": "1688200000"},
             }
         )
     )
     assert (record.description, record.pick, record.year) == ("A boat", 1, 2023)
-    assert record.keywords == ["Kim"]
+    # Neither a zero nor half a sign can be stored.
+    record.add(PhotoRecord())
+    assert record.keywords == ["Kim", "?"]
     for text in ("[]", "{", "[" * 100_000):
         with pytest.raises(ValueError):
             read_google(text)

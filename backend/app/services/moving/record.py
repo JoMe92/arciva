@@ -84,17 +84,22 @@ def label_color(name: str | None) -> str | None:
     return LABELS.get((name or "").strip().casefold())
 
 
+def _storable(value: Any) -> str:
+    """Without what a database refuses."""
+    return str(value).replace("\0", "").encode("utf-8", "replace").decode()
+
+
 def clean_keywords(words: Iterable[Any]) -> list[str]:
     seen: dict[str, str] = {}
     for word in words:
-        text = " ".join(str(word).split())[:MAX_KEYWORD]
+        text = " ".join(_storable(word).split())[:MAX_KEYWORD]
         if text:
             seen.setdefault(text.casefold(), text)
     return list(seen.values())[:MAX_KEYWORDS]
 
 
 def clean_text(value: Any) -> str | None:
-    text = str(value).replace("\0", "").strip() if value else ""
+    text = _storable(value).strip() if value else ""
     return text[:MAX_DESCRIPTION] or None
 
 

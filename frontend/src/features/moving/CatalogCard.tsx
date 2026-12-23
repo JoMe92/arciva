@@ -1,5 +1,6 @@
 import type { Catalog } from '../../shared/api/moves'
 import { countLabel } from '../hub/utils'
+import { ChevronRightIcon } from '../workspace/components/icons'
 import { leftLabel } from './apps'
 
 const SHOWN_FOLDERS = 5
@@ -74,8 +75,12 @@ export default function CatalogCard({
         ))}
       </dl>
       {left.length ? (
-        <details className="mt-2">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+        <details className="group mt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold">
+            <ChevronRightIcon
+              className="h-4 w-4 transition-transform group-open:rotate-90"
+              aria-hidden="true"
+            />
             What stays behind
           </summary>
           <ul className="space-y-0.5 text-[var(--text-muted,#6B645B)]">

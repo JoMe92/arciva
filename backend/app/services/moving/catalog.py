@@ -49,7 +49,9 @@ class CatalogFile:
             self._db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, _MAX_VALUE)
             self._db.execute("PRAGMA trusted_schema = OFF")
             self._db.row_factory = sqlite3.Row
-            self._db.text_factory = lambda data: data.decode("utf-8", "replace")
+            self._db.text_factory = lambda data: data.decode(
+                "utf-8", "replace"
+            ).replace("\0", "")
             # Views could contain anything.
             tables = [
                 row["name"]

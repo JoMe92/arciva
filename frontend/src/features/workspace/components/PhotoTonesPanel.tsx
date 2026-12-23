@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { photoPixels } from '../layers/photoPixels'
 import { clippedParts, countTones, highestTone, tonePath, type PhotoTones } from '../photoTones'
 import type { PhotoAids } from '../usePhotoAids'
+import { CheckIcon } from './icons'
 
 /** Enough for the curves and the warning. */
 const EDGE = 1200
@@ -117,9 +118,9 @@ export function PhotoTonesPanel({
         >
           <span
             aria-hidden="true"
-            className={`grid h-4 w-4 place-items-center rounded border border-on-photo text-caption2 ${aids.clipping ? 'bg-on-photo text-photo-backdrop' : ''}`}
+            className={`grid h-4 w-4 place-items-center rounded border border-on-photo ${aids.clipping ? 'bg-on-photo text-photo-backdrop' : ''}`}
           >
-            {aids.clipping ? '✓' : ''}
+            {aids.clipping ? <CheckIcon className="h-3 w-3" /> : null}
           </span>
           Mark in photo
         </button>

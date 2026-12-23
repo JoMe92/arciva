@@ -47,12 +47,12 @@ export function SplitView({
         {children}
       </div>
       <span
-        className="badge badge--photo absolute top-3 -translate-x-full"
+        className="badge badge--photo absolute bottom-3 -translate-x-full"
         style={{ left: line - 8 }}
       >
         Before
       </span>
-      <span className="badge badge--photo absolute top-3" style={{ left: line + 8 }}>
+      <span className="badge badge--photo absolute bottom-3" style={{ left: line + 8 }}>
         After
       </span>
       <div
@@ -80,7 +80,9 @@ export function SplitView({
           aria-hidden="true"
           className="relative grid h-8 w-8 place-items-center rounded-full bg-on-photo text-photo-backdrop shadow-raised"
         >
-          ↔
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M4 12h16" />
+          </svg>
         </span>
       </div>
     </div>

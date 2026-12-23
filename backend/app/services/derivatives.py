@@ -5,16 +5,19 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+from io import BytesIO
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
 import arciva_imaging
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import modern_photos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -112,9 +115,13 @@ def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path]
 
 
 def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The file with all pixels. For RAW photos, that is the preview of the camera."""
+    """The file with all pixels, or a JPEG with them for formats that are slow to read.
+
+    For RAW photos, that is the preview of the camera.
+    """
     preview = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
-    if preview or RawReaderService().supports(Path(asset.original_filename)):
+    name = Path(asset.original_filename)
+    if preview or RawReaderService().supports(name) or modern_photos.supports(name):
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
     return path if path and path.exists() else None
@@ -183,6 +190,19 @@ async def create_missing_derivatives(
         source = storage.path_from_key(asset.storage_uri)
     if source is None or not source.exists():
         return False
+    if modern_photos.supports(source):
+        # Imported by a version that could not read it.
+        data = await asyncio.to_thread(modern_photos.to_jpeg, source)
+        await store_derivative(
+            db,
+            asset,
+            storage,
+            sha256=asset.sha256,
+            variant=RAW_PREVIEW_VARIANT,
+            data=data,
+            size=Image.open(BytesIO(data)).size,
+        )
+        source = storage.derivative_path(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
     _, _, _, images = await asyncio.to_thread(
         arciva_imaging.process_photo,
         str(source),

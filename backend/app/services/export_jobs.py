@@ -24,6 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
 from .photo_dates import corrected_date
+from . import modern_photos
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -101,6 +102,8 @@ def _render_image(
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         source = RawPyAdapter().develop(source_path)
+    elif modern_photos.supports(source_path):
+        source = modern_photos.to_tiff(source_path)
     elif (
         adjustments is None
         and not turn

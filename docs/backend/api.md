@@ -67,7 +67,9 @@ Tokens are kept in memory. A restart of the API ends open uploads, and the API m
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `POST /v1/assets/{id}/reprocess` | Process the photo again |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
+| `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
+| `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
 

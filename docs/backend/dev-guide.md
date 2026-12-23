@@ -67,6 +67,12 @@ pixi run test-backend
 
 The tests need neither Redis nor PostgreSQL. To test with your own photos, see [the fixtures](../../backend/tests/fixtures/README.md), and never commit them. The checks that run in CI are listed in [Contributing](../contributing/conventions.md#checks).
 
+### RAW files
+
+The tests with real RAW files are skipped if the files are missing. `python tools/raw_tests/download_samples.py` downloads free (CC0) samples of 35 cameras, or only some with a part of their name, for example `Fujifilm`. Git ignores them.
+
+`tools/camera_profiles` makes the camera profiles again from further samples. Only run it if you want to change the profiles.
+
 ## Try the import by hand
 
 1. `POST /v1/uploads/init` returns an asset ID and an upload token.

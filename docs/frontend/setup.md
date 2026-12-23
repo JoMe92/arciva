@@ -19,7 +19,7 @@ pnpm install --frozen-lockfile
 | Command | Effect |
 | --- | --- |
 | `pnpm --filter ./frontend dev` | Development server on <http://localhost:5173> |
-| `pnpm --filter ./frontend test --run` | Tests. They do not run in CI, so run them yourself. |
+| `pnpm --filter ./frontend test --run` | Tests |
 | `pnpm --filter ./frontend lint` | ESLint |
 | `pnpm --filter ./frontend build` | Type check and build into `frontend/dist` |
 

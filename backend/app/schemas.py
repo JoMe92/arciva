@@ -1174,6 +1174,8 @@ class CameraProfileOut(BaseModel):
 class PhotoProfilesOut(BaseModel):
     #: Not for RAW files whose compression cannot be read, and not for other photos.
     available: bool
+    #: False if the camera is so new that the colors of a similar one are used.
+    colors_known: bool = True
     camera: Optional[str] = None
     #: The look the camera was set to.
     used: Optional[str] = None

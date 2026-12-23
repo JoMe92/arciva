@@ -41,7 +41,7 @@ Select two to four photos and choose **Compare**, or press `Shift`+`C`. All phot
 
 ## RAW and JPEG pairs
 
-If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo.
+If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. [RAW photos](raw.md) explains how RAW files are developed.
 
 ## Details of a photo
 

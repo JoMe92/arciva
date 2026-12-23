@@ -126,6 +126,12 @@ export function ProfileTool({
   const shown = current ?? standard
   return (
     <div role="radiogroup" aria-label="Camera profile" className="space-y-4">
+      {data.colors_known ? null : (
+        <p role="note" className={noteClasses}>
+          Arciva does not know {data.camera ? `the ${data.camera}` : 'this camera'} yet. The colors
+          are those of a similar camera and may be a little off.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2">{[standard, ...own].map(option)}</div>
       {newer.length ? (
         newerShown ? (

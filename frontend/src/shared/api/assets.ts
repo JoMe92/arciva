@@ -207,6 +207,22 @@ export async function updateAssetPreview(
   return (await res.json()) as AssetListItem
 }
 
+/** Turns photos clockwise. The answer lacks photos that cannot be turned. */
+export async function turnPhotos(
+  projectId: string,
+  assetIds: string[],
+  quarters: 1 | 3
+): Promise<AssetListItem[]> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ asset_ids: assetIds, quarters }),
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return ((await res.json()) as AssetInteractionUpdateResponse).items
+}
+
 export async function updateAssetInteractions(
   projectId: string,
   payload: {

@@ -102,6 +102,8 @@ describe('TopBar layout', () => {
       'Social media canvas',
       'Copy edits',
       'Paste edits',
+      'Turn right',
+      'Turn left',
       'Remove from project',
       'Move to trash',
       'Stack JPEG + RAW',

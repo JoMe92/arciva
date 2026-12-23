@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CompareButton, useEditShortcuts } from '../components/CompareButton'
 import { createDefaultQuickFixState, hasLook, withFraming, withoutLook } from '../quickFixState'
@@ -41,6 +41,19 @@ describe('comparing', () => {
     expect(actions.onPaste).toHaveBeenCalledOnce()
     expect(actions.onCompare.mock.calls).toEqual([[true], [false]])
   })
+})
+
+it('turns and selects all photos with keys', () => {
+  const actions = { onTurn: vi.fn(), onSelectAll: vi.fn() }
+  renderHook(() => useEditShortcuts(actions))
+  fireEvent.keyDown(document.body, { key: 'r' })
+  fireEvent.keyDown(document.body, { key: 'R', shiftKey: true })
+  fireEvent.keyDown(document.body, { key: 'r', ctrlKey: true })
+  expect(actions.onTurn.mock.calls).toEqual([[1], [3]])
+  // Otherwise the browser marks all texts.
+  expect(fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })).toBe(false)
+  expect(fireEvent.keyDown(document.body, { key: 'a' })).toBe(true)
+  expect(actions.onSelectAll).toHaveBeenCalledOnce()
 })
 
 describe('transferring a look', () => {

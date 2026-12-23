@@ -41,6 +41,7 @@ export type InspectorTab = 'details' | 'quick-fix'
 
 type QuickFixControlsProps = {
   onStartCrop: () => void
+  onTurn: (quarters: 1 | 3) => void
   cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -406,6 +407,7 @@ export function InspectorPanel({
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => { })}
+                onTurn={quickFixControls?.onTurn}
                 cropping={quickFixControls?.cropping ?? false}
                 quickFixState={quickFixControls?.quickFixState ?? null}
                 onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => { })}

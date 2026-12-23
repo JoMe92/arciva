@@ -1,3 +1,4 @@
+import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActiveGroupContext, QuickFixGroup } from './QuickFixGroup'
 import {
@@ -38,6 +39,8 @@ type QuickFixPanelProps = {
   hasSelection: boolean
   selectionCount: number
   onStartCrop: () => void
+  /** Quarters of a full turn, clockwise. */
+  onTurn?: (quarters: 1 | 3) => void
   cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -82,6 +85,7 @@ function QuickFixPanelComponent({
   hasSelection,
   selectionCount,
   onStartCrop,
+  onTurn,
   cropping,
   quickFixState,
   onQuickFixChange,
@@ -397,6 +401,23 @@ function QuickFixPanelComponent({
             </button>
           ) : null}
         </div>
+        {onTurn ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {([3, 1] as const).map((quarters) => (
+              <button
+                key={quarters}
+                type="button"
+                title={quarters === 1 ? 'R' : 'Shift + R'}
+                disabled={controlsDisabled || cropping}
+                onClick={() => onTurn(quarters)}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              >
+                <TurnIcon left={quarters === 3} className="h-4 w-4" />
+                {quarters === 1 ? 'Turn right' : 'Turn left'}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </QuickFixGroup>
 
       <QuickFixGroup title="Exposure" data-testid="quickfix-group-exposure">

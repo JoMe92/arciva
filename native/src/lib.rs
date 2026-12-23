@@ -35,15 +35,18 @@ type PyDerivative = (Py<PyBytes>, u32, u32);
 /// Decodes a photo once and returns `(width, height, fingerprint, derivatives)`.
 ///
 /// There is one upright JPEG per entry in `sizes`, which limits its long edge.
-/// Photos are never enlarged.
+/// Photos are never enlarged. `quarters` turns the photo clockwise; the fingerprint
+/// stays that of the file.
 #[pyfunction]
+#[pyo3(signature = (source, sizes, quarters=0))]
 fn process_photo(
     py: Python<'_>,
     source: Source,
     sizes: Vec<u32>,
+    quarters: u8,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| photo::process(&source.read()?, &sizes))
+        .detach(|| photo::process(&source.read()?, &sizes, quarters))
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -57,9 +60,12 @@ fn process_photo(
 /// returns its `(width, height)`.
 ///
 /// `format` is `JPEG`, `PNG` or `TIFF`; `quality` applies to JPEG. `long_edge`
-/// limits the finished, cropped photo.
+/// limits the finished, cropped photo. The photo is turned clockwise by `quarters`
+/// before the adjustments. PNG and TIFF keep more than 8 bits per color if the photo
+/// is only turned.
 #[pyfunction]
-#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None))]
+#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0))]
+#[allow(clippy::too_many_arguments)]
 fn export_photo(
     py: Python<'_>,
     source: Source,
@@ -68,12 +74,21 @@ fn export_photo(
     quality: u8,
     adjustments: Option<String>,
     long_edge: Option<u32>,
+    quarters: u8,
 ) -> PyResult<(u32, u32)> {
     let format = export::Format::parse(format, quality).map_err(PyValueError::new_err)?;
     py.detach(|| {
-        let photo = photo::render(&source.read()?, adjustments.as_deref(), long_edge)?;
-        let size = (photo.width, photo.height);
-        let file = export::encode(photo, format)?;
+        let photo = photo::open(&source.read()?, quarters)?;
+        let unchanged = adjustments.is_none() && long_edge.is_none();
+        let deep = unchanged
+            .then(|| export::encode_deep(&photo, format))
+            .flatten();
+        let (size, file) = if let Some(file) = deep {
+            ((photo.image.width(), photo.image.height()), file)
+        } else {
+            let photo = photo::render(photo, adjustments.as_deref(), long_edge)?;
+            ((photo.width, photo.height), export::encode(photo, format)?)
+        };
         std::fs::write(&target, file).map_err(|e| e.to_string())?;
         Ok(size)
     })

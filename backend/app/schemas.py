@@ -1013,7 +1013,8 @@ class RadialMask(_MaskPart):
 
 class BrushMask(_MaskPart):
     type: Literal["brush"]
-    strokes: Strokes
+    #: Without any, it masks nothing.
+    strokes: List[BrushStroke] = Field(max_length=500)
 
 
 class ImageMask(_MaskPart):

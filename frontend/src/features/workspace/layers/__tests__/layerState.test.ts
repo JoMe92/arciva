@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import {
+  areQuickFixStatesEqual,
+  copyChangedGroups,
+  createDefaultQuickFixState,
+  createLayerLook,
+  focusLayer,
+  hasLook,
+  hasPortableLook,
+  quickFixStateFromApi,
+  quickFixStateToPayload,
+  unfocusLayer,
+  withFraming,
+  withoutLook,
+} from '../../quickFixState'
+import { createMaskPart, freeName, MAX_LAYERS, moveLayer } from '../layerState'
+import type { Layer, MaskType, RetouchStep } from '../types'
+
+const layer = (id: string, type: Exclude<MaskType, 'image'> = 'linear'): Layer => ({
+  id,
+  name: id,
+  enabled: true,
+  opacity: 0.8,
+  look: createLayerLook(),
+  mask: [createMaskPart(type)],
+})
+const heal: RetouchStep = {
+  type: 'heal',
+  strokes: [{ points: [0.1, 0.2], radius: 0.02, hardness: 0.5, opacity: 1, erase: false }],
+  offset: [0.1, 0],
+  opacity: 1,
+}
+const withLayers = (...layers: Layer[]) => ({ ...createDefaultQuickFixState(), layers })
+
+describe('layers in the edits of a photo', () => {
+  it('survive saving', () => {
+    const sky = layer('sky')
+    sky.look.exposure.exposure = -0.5
+    sky.look.detail.clarity = 0.4
+    const state = { ...withLayers(sky, layer('face', 'brush')), retouch: [heal] }
+    const payload = quickFixStateToPayload(state)
+    expect(payload.layers[0].adjustments).toEqual({
+      exposure: { ...sky.look.exposure },
+      clarity: { amount: 0.4 },
+    })
+    expect(payload.layers[0]).not.toHaveProperty('look')
+    const loaded = quickFixStateFromApi(JSON.parse(JSON.stringify(payload)))
+    expect(areQuickFixStatesEqual(loaded, state)).toBe(true)
+  })
+
+  it('can be edited like the whole photo', () => {
+    const state = withLayers(layer('sky'), layer('face'))
+    state.exposure.exposure = 1
+    const focused = focusLayer(state, 'face')
+    expect(focused.exposure.exposure).toBe(0)
+    const next = unfocusLayer(state, 'face', {
+      ...focused,
+      exposure: { ...focused.exposure, exposure: 0.3 },
+    })
+    expect(next.exposure.exposure).toBe(1)
+    expect(next.layers.map(({ look }) => look.exposure.exposure)).toEqual([0, 0.3])
+    expect(focusLayer(state, 'gone')).toBe(state)
+  })
+
+  it('go to other photos unless they were painted in this one', () => {
+    const own = { ...withLayers(layer('own', 'brush'), layer('old')), retouch: [heal] }
+    const look = { ...withLayers(layer('sky'), layer('face', 'brush')), retouch: [heal, heal] }
+    const pasted = withFraming(look, own)
+    expect(pasted.layers.map(({ id }) => id)).toEqual(['sky', 'own'])
+    expect(pasted.retouch).toHaveLength(1)
+
+    const before = withLayers()
+    const batch = copyChangedGroups(before, look, own)
+    expect(batch.layers.map(({ id }) => id)).toEqual(['sky', 'own'])
+    expect(batch.retouch).toHaveLength(1)
+
+    const painted = withLayers(layer('face', 'brush'))
+    expect(hasLook(painted)).toBe(true)
+    expect(hasPortableLook(painted)).toBe(false)
+    expect(withoutLook(own)).toMatchObject({ layers: [], retouch: [] })
+  })
+})
+
+describe('the list of layers', () => {
+  it('moves layers within its ends', () => {
+    const list = [layer('a'), layer('b')]
+    expect(moveLayer(list, 'a', 1).map(({ id }) => id)).toEqual(['b', 'a'])
+    expect(moveLayer(list, 'a', -1)).toBe(list)
+    expect(moveLayer(list, 'b', 1)).toBe(list)
+  })
+
+  it('gives each layer a name of its own', () => {
+    expect(freeName('Brush', [])).toBe('Brush')
+    expect(freeName('Brush', [layer('Brush'), layer('Brush 2')])).toBe('Brush 3')
+  })
+
+  it('never holds more layers than the server takes', () => {
+    const many = Array.from({ length: MAX_LAYERS }, (_, index) => layer(`${index}`))
+    const pasted = withFraming(withLayers(...many), withLayers(layer('own', 'brush')))
+    expect(pasted.layers).toHaveLength(MAX_LAYERS)
+    expect(pasted.layers.at(-1)?.id).toBe('own')
+  })
+})

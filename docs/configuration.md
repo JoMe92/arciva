@@ -53,6 +53,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
+| `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `backend/app/services/edit_models.py` lists them. They need no backup. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-opus-5-6` | The model that looks at the photos. |

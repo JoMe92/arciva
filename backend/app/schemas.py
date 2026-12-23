@@ -1205,6 +1205,27 @@ class EditImageOut(BaseModel):
     name: str
 
 
+class ObjectPoint(BaseModel):
+    """A place in the upright photo, as fractions of its width and height."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    #: If the place belongs to the object.
+    keep: bool = True
+
+
+class FindObjectIn(BaseModel):
+    points: list[ObjectPoint] = Field(min_length=1, max_length=40)
+
+
+class FoundObjectOut(BaseModel):
+    """Three answers: a part of the object, more of it, and the whole."""
+
+    scores: list[float]
+    #: Base64 of 256 x 256 values for the whole photo. The edge is at 127.5.
+    masks: list[str]
+
+
 class CameraProfileOut(BaseModel):
     id: str
     name: str

@@ -453,7 +453,11 @@ async def get_edit_image(
     path = PosixStorage.from_env().edit_images(asset.id) / f"{name}.png"
     if not path.is_file():
         raise HTTPException(404, "This image does not exist.")
-    return _versioned_image(request, name, path, "image/png")
+    await db.close()
+    png = await asyncio.to_thread(edit_images.for_screen, path)
+    # The name stands for the content.
+    headers = {"Cache-Control": "private, max-age=31536000, immutable"}
+    return Response(png, media_type="image/png", headers=headers)
 
 
 @router.post(

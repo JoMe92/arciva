@@ -26,11 +26,12 @@ type Props = {
 
 async function loadPhoto(
   url: string,
+  assetId: string,
   adjustments: QuickFixState | null,
   signal: AbortSignal
 ): Promise<ImageBitmap> {
   const payload = adjustments && renderedPayload(adjustments)
-  if (payload) return createImageBitmap(await renderPhoto(url, payload, signal))
+  if (payload) return createImageBitmap(await renderPhoto({ url, assetId }, payload, signal))
   const response = await fetch(url, { credentials: 'include', signal })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
   return createImageBitmap(await response.blob())
@@ -60,7 +61,7 @@ function SocialImage({
 
   useEffect(() => {
     const controller = new AbortController()
-    loadPhoto(sourceUrl, adjustments, controller.signal).then(
+    loadPhoto(sourceUrl, photo.id, adjustments, controller.signal).then(
       (loaded) => {
         if (!controller.signal.aborted) setBitmap(loaded)
       },
@@ -71,7 +72,7 @@ function SocialImage({
       }
     )
     return () => controller.abort()
-  }, [sourceUrl, adjustments])
+  }, [sourceUrl, photo.id, adjustments])
 
   useEffect(() => {
     if (!canvasRef.current || !bitmap) return

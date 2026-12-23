@@ -4,7 +4,7 @@
  * 
  * REWRITTEN LOCALLY TO FIX WASM LOADING PATH
  */
-import init, { QuickFixRenderer, init_panic_hook, RendererOptions, ProcessOptions } from '@JoMe92/quickfix-renderer/quickfix_renderer.js';
+import init, { QuickFixRenderer, init_panic_hook, RendererOptions, ProcessOptions, find_heal_source, refine_mask } from '@JoMe92/quickfix-renderer/quickfix_renderer.js';
 import wasmUrl from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url';
 
 const ctx = self as any;
@@ -42,6 +42,10 @@ async function initializeWasm() {
         }) as Promise<void>;
     }
     return wasmInitPromise;
+}
+
+function answer(requestId: number, value: unknown, transfer: Transferable[] = []) {
+    ctx.postMessage({ type: 'RESULT', payload: { requestId, value } }, transfer);
 }
 
 ctx.onmessage = async (e: MessageEvent) => {
@@ -213,6 +217,42 @@ ctx.onmessage = async (e: MessageEvent) => {
                 // Transfer the buffer
                 ctx.postMessage(frameResponse, [resultBuffer]);
                 finalResult.free();
+                break;
+            }
+
+            case 'SET_NAMED_IMAGE': {
+                const { name, data, width, height } = msg.payload;
+                renderer?.set_image(name, new Uint8Array(data), width, height);
+                break;
+            }
+
+            case 'REMOVE_NAMED_IMAGE':
+                renderer?.remove_image(msg.payload.name);
+                break;
+
+            case 'LAYER_MASK': {
+                const { requestId, adjustments, index, sourceId } = msg.payload;
+                if (!renderer || !sourceImage) throw new Error("No source image set");
+                const source = (sourceId === DRAFT_SOURCE && draftImage) ||
+                    { data: sourceImage, width: sourceWidth, height: sourceHeight };
+                const mask = renderer.layer_mask(source.data, source.width, source.height, adjustments, index);
+                const value = { data: mask.data, width: mask.width, height: mask.height };
+                mask.free();
+                answer(requestId, value, [value.data.buffer]);
+                break;
+            }
+
+            case 'HEAL_SOURCE': {
+                const { requestId, strokes } = msg.payload;
+                if (!sourceImage) throw new Error("No source image set");
+                answer(requestId, find_heal_source(sourceImage, sourceWidth, sourceHeight, strokes) ?? null);
+                break;
+            }
+
+            case 'REFINE_MASK': {
+                const { requestId, data, mask, width, height, radius } = msg.payload;
+                const value = refine_mask(new Uint8Array(data), new Uint8Array(mask), width, height, radius);
+                answer(requestId, value, [value.buffer]);
                 break;
             }
 

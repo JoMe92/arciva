@@ -157,6 +157,26 @@ async def test_cancelled_export_stops(
 
 
 @pytest.mark.asyncio
+async def test_export_cancelled_before_it_starts(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import export_jobs
+
+    asset = await add_photo(_jpeg())
+    load, render = export_jobs._load_edits, MagicMock()
+
+    async def cancel_and_load(db, job, asset_ids):
+        assert (await client.post(f"/v1/export-jobs/{job.id}:cancel")).is_success
+        return await load(db, job, asset_ids)
+
+    monkeypatch.setattr(export_jobs, "_load_edits", cancel_and_load)
+    monkeypatch.setattr(export_jobs, "_render_image", render)
+    job, _ = await _export(client, add_photo.project_id, asset)
+    assert job["status"] == "cancelled"
+    render.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_export_contains_saved_edits(client, add_photo):
     asset = await add_photo(_jpeg())
     url = f"/v1/projects/{add_photo.project_id}/assets/{asset.id}/quick-fix"

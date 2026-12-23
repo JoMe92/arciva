@@ -7,6 +7,7 @@ import {
   putUpload,
   type InitUploadResponse,
 } from '../../shared/api/uploads'
+import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { refreshWhenProcessed } from './importStatus'
 
 const PARALLEL_UPLOADS = 3
@@ -20,7 +21,8 @@ async function uploadPhoto(
   file: File,
   projectId: string | undefined,
   queryClient: QueryClient,
-  onSent?: (bytes: number) => void
+  onSent?: (bytes: number) => void,
+  about?: () => Promise<AboutPhoto>
 ): Promise<boolean> {
   const send = (init: InitUploadResponse) =>
     putUpload(init.assetId, file, init.uploadToken, (event) => onSent?.(event.loaded))
@@ -51,6 +53,7 @@ async function uploadPhoto(
   } else {
     init = await begin()
   }
+  if (about) await describeUpload(init.assetId, await about())
   const done = await completeUpload(init.assetId, init.uploadToken)
   begun.delete(file)
   refreshWhenProcessed(done?.assetId ?? init.assetId, queryClient)
@@ -87,6 +90,7 @@ export async function importPhotos(
 type Item = {
   file: File
   projectId?: string
+  about?: () => Promise<AboutPhoto>
   state: 'waiting' | 'sending' | 'added' | 'known' | 'failed'
   sent: number
   reason?: string
@@ -184,10 +188,11 @@ async function work() {
     if (!item || !client) return
     item.state = 'sending'
     try {
-      const known = await uploadPhoto(item.file, item.projectId, client, (bytes) => {
+      const onSent = (bytes: number) => {
         item.sent = Math.min(bytes, item.file.size)
         publish()
-      })
+      }
+      const known = await uploadPhoto(item.file, item.projectId, client, onSent, item.about)
       item.state = known ? 'known' : 'added'
       item.sent = item.file.size
       const { projectId } = item
@@ -210,14 +215,28 @@ function run(queryClient: QueryClient) {
   for (; workers < PARALLEL_UPLOADS; workers += 1) void work().finally(() => (workers -= 1))
 }
 
-/** Imports photos in the background, after those that are already waiting. */
-export function startImport(files: File[], queryClient: QueryClient, projectId?: string) {
-  if (!files.length) return
+type NewItem = Pick<Item, 'file' | 'projectId' | 'about'>
+
+function add(added: NewItem[], queryClient: QueryClient) {
+  if (!added.length) return
   // What is finished is not counted again.
   const open = state?.running ? items : items.filter(({ state: at }) => at === 'failed')
-  items = [...open, ...files.map((file): Item => ({ file, projectId, state: 'waiting', sent: 0 }))]
+  items = [...open, ...added.map((item): Item => ({ ...item, state: 'waiting', sent: 0 }))]
   run(queryClient)
 }
+
+/** Imports photos in the background, after those that are already waiting. */
+export const startImport = (files: File[], queryClient: QueryClient, projectId?: string) =>
+  add(
+    files.map((file) => ({ file, projectId })),
+    queryClient
+  )
+
+export type MovedPhoto = { file: File; about: () => Promise<AboutPhoto> }
+
+/** The same for photos of another app, with what it knows about them. */
+export const startMove = (photos: MovedPhoto[], queryClient: QueryClient) =>
+  add(photos, queryClient)
 
 export function retryImport(queryClient: QueryClient) {
   items = items

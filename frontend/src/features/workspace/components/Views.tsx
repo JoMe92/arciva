@@ -17,6 +17,9 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { createPhotoMap } from '../layers/photoMap'
+import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
+import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
@@ -265,6 +268,8 @@ export function DetailView({
   enableSwipeNavigation = false,
   cropDraft,
   onCropDraftChange,
+  local,
+  photoRatio,
   quickFixState,
   adjusting = false,
   compact = false,
@@ -289,6 +294,10 @@ export function DetailView({
   /** Shows the whole photo with this frame on it. */
   cropDraft?: CropDraft | null
   onCropDraftChange?: (draft: CropDraft) => void
+  /** The mask or repair that is being worked on. */
+  local?: LocalEdits | null
+  /** Width by height of the photo without its crop. */
+  photoRatio?: number | null
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
@@ -388,7 +397,9 @@ export function DetailView({
     onStep: (delta) =>
       setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
   })
-  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive
+  /** A finger works on the photo instead of moving it. */
+  const working = Boolean(local?.tool) && !cropModeActive
+  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
   useEffect(() => {
     const node = viewerRef.current
@@ -529,7 +540,7 @@ export function DetailView({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (cropModeActive || zoomValue <= 1) return
+      if (cropModeActive || working || zoomValue <= 1) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       dragStateRef.current = {
@@ -539,7 +550,7 @@ export function DetailView({
       }
       setIsDragging(true)
     },
-    [cropModeActive, zoomValue]
+    [cropModeActive, working, zoomValue]
   )
 
   const handlePointerMove = useCallback(
@@ -613,7 +624,7 @@ export function DetailView({
     const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
     const distance = (from: Point) => Math.hypot(tap.x - from.x, tap.y - from.y)
     // Moving the photo is no tap.
-    if (!released || !onZoomChange || distance(touchStartRef.current) > 10) return
+    if (!released || working || !onZoomChange || distance(touchStartRef.current) > 10) return
     const last = lastTapRef.current
     if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
@@ -664,6 +675,16 @@ export function DetailView({
     const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
     return renderedPayload({ ...quickFixState, crop })
   }, [cropModeActive, quickFixState])
+
+  const crop = quickFixState?.crop
+  const geometry = quickFixState?.geometry
+  const photoMap = useMemo(
+    () =>
+      photoRatio && crop && geometry && !cropModeActive
+        ? createPhotoMap(crop, geometry, photoRatio)
+        : null,
+    [crop, cropModeActive, geometry, photoRatio]
+  )
 
   const { rendered: newest } = useQuickFixRenderer(
     workerAsset,
@@ -812,7 +833,7 @@ export function DetailView({
                   style={{
                     cursor: interactionCursor,
                     touchAction:
-                      compact || cropModeActive || zoomValue > 1 || enableSwipeNavigation
+                      compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
                         ? 'none'
                         : 'auto',
                   }}
@@ -899,6 +920,34 @@ export function DetailView({
                                   .join(', '),
                         }}
                       />
+                    ) : null}
+                    {local &&
+                    photoMap &&
+                    quickFixState &&
+                    scaledWidth &&
+                    workerAsset?.preview_url ? (
+                      // Not scaled, so that handles keep their size.
+                      <div
+                        className="absolute"
+                        style={{
+                          left: containerSize.width / 2 + pan.x - scaledWidth / 2,
+                          top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+                          width: scaledWidth,
+                          height: scaledHeight,
+                        }}
+                      >
+                        <PhotoToolOverlay
+                          key={cur.id}
+                          width={scaledWidth}
+                          height={scaledHeight}
+                          map={photoMap}
+                          state={quickFixState}
+                          adjustments={quickFixPayload}
+                          source={{ url: workerAsset.preview_url, assetId: cur.id }}
+                          local={local}
+                          adjusting={adjusting && !working}
+                        />
+                      </div>
                     ) : null}
                     {swiping ? (
                       <SwipeNeighbours

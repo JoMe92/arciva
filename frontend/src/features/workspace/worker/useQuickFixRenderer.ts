@@ -73,7 +73,7 @@ export function useQuickFixRenderer(
         pendingRef.current = null
         try {
           const image = await renderPhoto(
-            request.url,
+            { url: request.url, assetId: request.asset.id },
             request.adjustments,
             signal,
             request.draft

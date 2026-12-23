@@ -20,6 +20,7 @@ arciva up -d --no-build
 | `SECRET_KEY` | `changeme` | Signs the logins. Set a long random value. Changing it logs everyone out. |
 | `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. It decides on which day a photo without a capture date was imported. |
 | `MAX_UPLOAD_MB` | `200` (template: `1000`) | Largest file that can be uploaded, in MB. |
+| `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `2` | How many photos are processed at the same time. More is faster, but needs more memory. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
 | `TRASH_RETENTION_DAYS` | `30` | After how many days photos in the trash are deleted for good. |
@@ -52,6 +53,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
+| `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `backend/app/services/edit_models.py` lists them. They need no backup. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-opus-5-6` | The model that looks at the photos. |
@@ -80,6 +82,7 @@ The volumes in `deploy/docker-compose.local.yml` decide this. Create that file a
 | In the container | Content | Back up? |
 | --- | --- | --- |
 | `/data/media/originals` | Your photos, named after their checksum. A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
+| `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
 | `/data/db` | SQLite database, if used | **Yes**, if used |

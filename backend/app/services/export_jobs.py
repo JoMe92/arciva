@@ -106,6 +106,7 @@ def _render_image(
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
     turn: int = 0,
+    images: Path | None = None,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -144,6 +145,7 @@ def _render_image(
             else None
         ),
         turn,
+        images,
     )
     return False
 
@@ -342,8 +344,9 @@ async def process_export_job(job_id: UUID) -> None:
                 # A RAW photo may be exported through its paired JPEG, but the way
                 # the selected photo is turned counts.
                 turn = asset_map[photo_id].turn or 0
-                photo_edits = edits.get(photo_id) or turn_edits(
-                    edits.get(asset_id), turn - (asset.turn or 0)
+                edited_id = photo_id if edits.get(photo_id) else asset_id
+                photo_edits = turn_edits(
+                    edits.get(edited_id), turn - (asset_map[edited_id].turn or 0)
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
@@ -353,6 +356,7 @@ async def process_export_job(job_id: UUID) -> None:
                     settings,
                     photo_edits,
                     turn,
+                    storage.edit_images(edited_id),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 

@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     experimental_photo_store_enabled: bool = False
 
     max_upload_mb: int = 200
+    # Catalogs of other programs. Those of professionals have several GB.
+    max_catalog_mb: int = 20_000
     worker_concurrency: int = 2
     logs_dir: str = "logs"
     exiftool_path: str = "exiftool"
@@ -61,6 +63,8 @@ class Settings(BaseSettings):
     ai_service_key: SecretStr = SecretStr("")
     ai_embedding_model: str = "qwen/qwen3-embedding-8b"
     ai_text_model: str = "z-ai/glm-5.3-flash"
+    # The models that find and remove objects. In the media folder if not set.
+    edit_models_dir: str = ""
     export_retention_hours: int = 24
     trash_retention_days: int = 30
     allow_lan_frontend_origins: bool = True

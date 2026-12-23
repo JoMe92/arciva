@@ -25,6 +25,8 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
 | `Esc` | Close, or show the controls again |
 
+While a mask or a repair is being made, `Esc` puts the tool away.
+
 While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels.
 
 ## Comparing photos

@@ -1,0 +1,47 @@
+import { decodePng, encodePng } from '../png'
+import { requireBase } from './base'
+import { errorFrom, request } from './request'
+
+/** Fractions of the upright photo. */
+export type ObjectPoint = { x: number; y: number; keep: boolean }
+
+/** Three answers, from a part of the object to the whole. */
+export type FoundObject = {
+  /** How good the model thinks its answers are. */
+  scores: number[]
+  /** `MASK_SIDE` × `MASK_SIDE` values for the whole photo, with the edge at 127.5. */
+  masks: Uint8Array[]
+}
+export const MASK_SIDE = 256
+
+/** A model for the browser. The server loads it from the internet the first time. */
+export const editModelUrl = (name: string) => requireBase(`/v1/edit-models/${name}`)
+
+/** For devices that cannot find objects on their own. */
+export async function findObjectOnServer(
+  assetId: string,
+  points: ObjectPoint[]
+): Promise<FoundObject> {
+  const found = await request<{ scores: number[]; masks: string[] }>(
+    `/v1/assets/${assetId}/objects`,
+    { method: 'POST', body: JSON.stringify({ points }) }
+  )
+  const bytes = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+  return { scores: found.scores, masks: found.masks.map(bytes) }
+}
+
+/** Fills the transparent places of an RGBA image, for devices that cannot do it. */
+export async function fillOnServer(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number
+): Promise<Uint8Array> {
+  const res = await fetch(requireBase('/v1/edit-tools/fill'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'image/png' },
+    body: await encodePng(pixels, width, height),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await decodePng(await res.arrayBuffer())).data
+}

@@ -1,5 +1,6 @@
 import type { CropRect } from './types'
-import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+import { combineLayers } from './layers/layerState'
+import type { Layer, LayerLook, RetouchStep } from './layers/types'
 
 // --- State Definitions ---
 
@@ -110,6 +111,10 @@ export type QuickFixState = {
   grain: QuickFixGrainState
   vignette: QuickFixVignetteState
   geometry: QuickFixGeometryState
+  /** Repairs of single places, before everything else. */
+  retouch: RetouchStep[]
+  /** Adjustments of parts of the photo, the lowest layer first. */
+  layers: Layer[]
 }
 
 export type QuickFixGroupKey = keyof QuickFixState
@@ -326,6 +331,47 @@ const DEFAULT_STATE: QuickFixState = {
     distortionK1: 0,
     distortionK2: 0,
   },
+  retouch: [],
+  layers: [],
+}
+
+/** The groups that a layer has as well. */
+export const LAYER_GROUPS = [
+  'exposure',
+  'color',
+  'curves',
+  'hsl',
+  'splitToning',
+  'detail',
+] as const satisfies (keyof LayerLook)[]
+
+function lookOf(state: LayerLook): LayerLook {
+  const { exposure, color, curves, hsl, splitToning, detail } = state
+  return { exposure, color, curves, hsl, splitToning, detail }
+}
+
+export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixState())
+
+export const isLayerLookDefault = (look: LayerLook) =>
+  LAYER_GROUPS.every((group) => isQuickFixGroupDefault({ ...DEFAULT_STATE, ...look }, group))
+
+/** The photo as if the adjustments of the layer were its own, for the same controls. */
+export function focusLayer(state: QuickFixState, layerId: string | null): QuickFixState {
+  const layer = state.layers.find(({ id }) => id === layerId)
+  return layer ? { ...state, ...layer.look } : state
+}
+
+/** The opposite of `focusLayer`: `focused` with its adjustments in the layer. */
+export function unfocusLayer(
+  state: QuickFixState,
+  layerId: string | null,
+  focused: QuickFixState
+): QuickFixState {
+  if (!state.layers.some(({ id }) => id === layerId)) return focused
+  const layers = focused.layers.map((layer) =>
+    layer.id === layerId ? { ...layer, look: lookOf(focused) } : layer
+  )
+  return { ...focused, ...lookOf(state), layers }
 }
 
 export function createDefaultQuickFixState(): QuickFixState {
@@ -421,7 +467,9 @@ export function areQuickFixStatesEqual(
     curvesEqual(a.curves, b.curves) &&
     hslEqual(a.hsl, b.hsl) &&
     splitToningEqual(a.splitToning, b.splitToning) &&
-    vignetteEqual(a.vignette, b.vignette)
+    vignetteEqual(a.vignette, b.vignette) &&
+    deepEqual(a.retouch, b.retouch) &&
+    deepEqual(a.layers, b.layers)
   )
 }
 
@@ -449,6 +497,10 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
       return splitToningEqual(state.splitToning, splitToningDefaults)
     case 'vignette':
       return vignetteEqual(state.vignette, vignetteDefaults)
+    case 'retouch':
+      return !state.retouch.length
+    case 'layers':
+      return !state.layers.length
     default:
       return true
   }
@@ -467,19 +519,20 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
     !isQuickFixGroupDefault(state, 'detail') ||
     !isQuickFixGroupDefault(state, 'grain') ||
     !isQuickFixGroupDefault(state, 'vignette') ||
-    !isQuickFixGroupDefault(state, 'geometry')
+    !isQuickFixGroupDefault(state, 'geometry') ||
+    !isQuickFixGroupDefault(state, 'retouch') ||
+    !isQuickFixGroupDefault(state, 'layers')
   )
 }
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
-  const next = cloneQuickFixState(state)
-  next[group] = JSON.parse(JSON.stringify(DEFAULT_STATE[group]))
-  return next
+  return { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
 }
 
 /**
  * Transfers an edit to another photo: only the groups that differ between
- * `before` and `after` change, everything else on the photo stays.
+ * `before` and `after` change, everything else on the photo stays. Repairs, and layers
+ * that were painted or found, only fit the photo they were made for.
  */
 export function copyChangedGroups(
   before: QuickFixState,
@@ -490,26 +543,43 @@ export function copyChangedGroups(
   for (const group of Object.keys(after) as QuickFixGroupKey[]) {
     if (!deepEqual(before[group], after[group])) next[group] = after[group]
   }
+  next.retouch = target.retouch
+  if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)
 }
 
 /**
- * The look of `look` with the framing (crop and geometry) of `framing`. A look without
- * a camera profile suits all of them, so the one of `framing` stays.
+ * The look of `look` with what belongs to the photo of `framing`: crop, geometry, repairs,
+ * and layers that were painted or found in it. A look without a camera profile suits all of
+ * them, so the one of `framing` stays.
  */
 export function withFraming(look: QuickFixState, framing: QuickFixState): QuickFixState {
   const profile = look.profile.id ? look.profile : framing.profile
-  return cloneQuickFixState({ ...look, profile, crop: framing.crop, geometry: framing.geometry })
+  return cloneQuickFixState({
+    ...look,
+    profile,
+    crop: framing.crop,
+    geometry: framing.geometry,
+    retouch: framing.retouch,
+    layers: combineLayers(look.layers, framing.layers),
+  })
 }
 
 /** The photo without edits, framed as it is now. */
 export const withoutLook = (state: QuickFixState): QuickFixState => ({
   ...withFraming(createDefaultQuickFixState(), state),
   profile: { id: null },
+  retouch: [],
+  layers: [],
 })
 
 /** Whether there are edits other than crop and geometry. */
 export const hasLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
+  Boolean(state) &&
+  hasQuickFixAdjustments({ ...state!, crop: DEFAULT_STATE.crop, geometry: DEFAULT_STATE.geometry })
+
+/** Whether there are edits that suit other photos too. */
+export const hasPortableLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
   Boolean(state) && hasQuickFixAdjustments(withFraming(state!, createDefaultQuickFixState()))
 
 // --- Payload Conversion ---
@@ -613,6 +683,15 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
         k2: state.geometry.distortionK2
       }
     }
+  }
+
+  if (state.retouch.length) payload.retouch = state.retouch
+
+  if (state.layers.length) {
+    payload.layers = state.layers.map(({ look, ...layer }) => ({
+      ...layer,
+      adjustments: quickFixStateToPayload({ ...createDefaultQuickFixState(), ...look }) ?? {},
+    }))
   }
 
   return Object.keys(payload).length ? payload : null
@@ -720,6 +799,19 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   if (p.distortion) {
     if (typeof p.distortion.k1 === 'number') next.geometry.distortionK1 = p.distortion.k1
     if (typeof p.distortion.k2 === 'number') next.geometry.distortionK2 = p.distortion.k2
+  }
+
+  // The server checks both.
+  if (Array.isArray(p.retouch)) next.retouch = p.retouch
+  if (Array.isArray(p.layers)) {
+    next.layers = p.layers.map((layer: any) => ({
+      id: layer.id,
+      name: layer.name ?? '',
+      enabled: layer.enabled ?? true,
+      opacity: sanitizeNumber(layer.opacity, 1),
+      look: lookOf(quickFixStateFromApi(layer.adjustments) ?? createDefaultQuickFixState()),
+      mask: layer.mask ?? [],
+    }))
   }
 
   return next

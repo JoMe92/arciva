@@ -61,6 +61,32 @@ def _add_missing_columns(conn: Connection) -> None:
             logger.info("ensure_base_schema: added %s.%s", table, name)
 
 
+def _allow_exports_without_project(conn: Connection) -> None:
+    """Exports of library photos have no project, which earlier versions required."""
+    table = Base.metadata.tables["export_jobs"]
+    columns = {
+        column["name"]: column for column in inspect(conn).get_columns(table.name)
+    }
+    if columns["project_id"]["nullable"]:
+        return
+    if conn.dialect.name == "sqlite":
+        # SQLite cannot change a column. Nothing refers to this table.
+        for index in inspect(conn).get_indexes(table.name):
+            conn.execute(text(f"DROP INDEX {index['name']}"))
+        conn.execute(text("ALTER TABLE export_jobs RENAME TO export_jobs_old"))
+        table.create(conn)
+        names = ", ".join(column.name for column in table.c if column.name in columns)
+        conn.execute(
+            text(
+                f"INSERT INTO export_jobs ({names}) SELECT {names} FROM export_jobs_old"
+            )
+        )
+        conn.execute(text("DROP TABLE export_jobs_old"))
+    else:
+        conn.execute(text("ALTER TABLE export_jobs ALTER project_id DROP NOT NULL"))
+    logger.info("ensure_base_schema: exports no longer need a project")
+
+
 def _add_missing_indexes(conn: Connection) -> None:
     """`create_all` skips the indexes of tables that already exist."""
     for table in Base.metadata.sorted_tables:
@@ -98,6 +124,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_allow_exports_without_project)
         await conn.run_sync(_add_missing_indexes)
         await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)

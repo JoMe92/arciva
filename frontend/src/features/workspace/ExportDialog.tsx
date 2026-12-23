@@ -25,11 +25,17 @@ import type { Photo } from './types'
 const MAX_SHARED = 10
 const SHOWN_PHOTOS = 12
 
+export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType'> & {
+  /** The photo has edits that the library does not show. */
+  edited?: boolean
+}
+
 type ExportDialogProps = {
   isOpen: boolean
-  photos: Photo[]
+  photos: ExportablePhoto[]
   /** The photos are all that are shown, not a selection. */
   everything?: boolean
+  /** Null for photos of the library. */
   projectId: string | null
   onClose: () => void
 }
@@ -56,6 +62,7 @@ function ExportContent({
   const formId = useId()
   const { presets, addPreset, removePreset } = useExportPresets()
   const [settings, setSettings] = useState(lastExportSettings)
+  const [includeEdits, setIncludeEdits] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
@@ -82,7 +89,7 @@ function ExportContent({
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!projectId || !count || longEdgeError(settings)) return
+    if (!count || longEdgeError(settings)) return
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
@@ -92,6 +99,7 @@ function ExportContent({
       projectId,
       photoIds: photos.map((photo) => photo.id),
       ...settings,
+      includeEdits,
     }
     const options = { signal: controller.signal, onProgress: setProgress }
     try {
@@ -210,7 +218,7 @@ function ExportContent({
       onClose={onClose}
       formId={formId}
       primaryLabel="Export"
-      primaryDisabled={!projectId || !count || Boolean(longEdgeError(settings))}
+      primaryDisabled={!count || Boolean(longEdgeError(settings))}
     >
       <form id={formId} onSubmit={start} className="space-y-4">
         {error ? (
@@ -264,6 +272,23 @@ function ExportContent({
             </label>
           ))}
         </fieldset>
+
+        {photos.some((photo) => photo.edited) ? (
+          <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+            <input
+              type="checkbox"
+              checked={includeEdits}
+              onChange={(event) => setIncludeEdits(event.target.checked)}
+              className="flex-none accent-[var(--primary,#A56A4A)]"
+            />
+            <span>
+              With my edits
+              <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
+                From the project {count === 1 ? 'it' : 'each photo'} was added to last
+              </span>
+            </span>
+          </label>
+        ) : null}
 
         <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
           <input

@@ -132,18 +132,25 @@ def _render_image(
 async def _load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
-    rows = await db.execute(
+    if not job.settings.get("include_edits", True):
+        return {}
+    query = (
         select(models.ProjectAsset.asset_id, models.MetadataState.edits)
         .join(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
         .where(
-            models.ProjectAsset.project_id == job.project_id,
+            models.ProjectAsset.user_id == job.user_id,
             models.ProjectAsset.asset_id.in_(asset_ids),
         )
+        # Of several projects, the one the photo was added to last counts.
+        .order_by(models.ProjectAsset.added_at)
     )
-    return {asset_id: edits for asset_id, edits in rows if edits}
+    if job.project_id:
+        query = query.where(models.ProjectAsset.project_id == job.project_id)
+    latest = {asset_id: edits for asset_id, edits in await db.execute(query)}
+    return {asset_id: edits for asset_id, edits in latest.items() if edits}
 
 
 def _build_contact_sheet(
@@ -197,46 +204,32 @@ async def _load_assets_for_job(
     wanted_ids: set[UUID] = set(photo_ids)
     raw_to_jpeg: dict[UUID, UUID] = {}
     if settings.raw_handling == schemas.ExportRawStrategy.DEVELOPED and photo_ids:
-        pair_rows = (
-            (
-                await db.execute(
-                    select(models.ProjectAssetPair).where(
-                        models.ProjectAssetPair.project_id == job.project_id,
-                        models.ProjectAssetPair.raw_asset_id.in_(photo_ids),
-                    )
-                )
-            )
-            .scalars()
-            .all()
+        pairs = select(models.ProjectAssetPair).where(
+            models.ProjectAssetPair.raw_asset_id.in_(photo_ids)
         )
-        for pair in pair_rows:
+        if job.project_id:
+            pairs = pairs.where(models.ProjectAssetPair.project_id == job.project_id)
+        for pair in await db.scalars(pairs):
             raw_to_jpeg[pair.raw_asset_id] = pair.jpeg_asset_id
             wanted_ids.add(pair.jpeg_asset_id)
 
-    rows = (
-        (
-            await db.execute(
-                select(models.Asset)
-                .join(
-                    models.ProjectAsset,
-                    models.ProjectAsset.asset_id == models.Asset.id,
-                )
-                .where(
-                    models.ProjectAsset.project_id == job.project_id,
-                    models.Asset.id.in_(wanted_ids),
-                    models.ProjectAsset.user_id == job.user_id,
-                    models.Asset.user_id == job.user_id,
-                )
-            )
-        )
-        .scalars()
-        .all()
+    query = select(models.Asset).where(
+        models.Asset.id.in_(wanted_ids), models.Asset.user_id == job.user_id
     )
-    asset_map: dict[UUID, models.Asset] = {asset.id: asset for asset in rows}
+    if job.project_id:
+        query = query.join(
+            models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id
+        ).where(
+            models.ProjectAsset.project_id == job.project_id,
+            models.ProjectAsset.user_id == job.user_id,
+        )
+    asset_map = {asset.id: asset for asset in await db.scalars(query)}
 
-    missing = [asset_id for asset_id in wanted_ids if asset_id not in asset_map]
+    missing = [photo_id for photo_id in photo_ids if photo_id not in asset_map]
     if missing:
         raise RuntimeError(f"Missing assets for export job {job.id}: {missing}")
+    # The JPEG of a pair may have been deleted.
+    raw_to_jpeg = {raw: jpeg for raw, jpeg in raw_to_jpeg.items() if jpeg in asset_map}
 
     resolved_ids = [raw_to_jpeg.get(photo_id, photo_id) for photo_id in photo_ids]
     return asset_map, resolved_ids
@@ -262,9 +255,12 @@ async def process_export_job(job_id: UUID) -> None:
             return
 
         try:
-            project = await db.get(models.Project, job.project_id)
-            if not project or project.user_id != job.user_id:
-                raise RuntimeError("Project not found for export job")
+            title = "library"
+            if job.project_id:
+                project = await db.get(models.Project, job.project_id)
+                if not project or project.user_id != job.user_id:
+                    raise RuntimeError("Project not found for export job")
+                title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
             asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
             edits = await _load_edits(db, job, set(asset_map))
@@ -383,7 +379,7 @@ async def process_export_job(job_id: UUID) -> None:
                 artifact_path = job_dir / artifact_name
                 exported[0].path.replace(artifact_path)
             else:
-                slug = _slugify(project.title or "project")
+                slug = _slugify(title)
                 artifact_name = f"{slug}-{job.id.hex[:8]}.zip"
                 artifact_path = job_dir / artifact_name
                 await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)

@@ -22,6 +22,7 @@ import {
   createDefaultFilters,
   groupAssetsByPair,
   photoMonthLabel,
+  hasLatestEdits,
   photosNotInProject,
   withoutAssets,
   withProject,
@@ -39,10 +40,14 @@ import TurnIcon from '../../components/TurnIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
+import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
+import ExportDialog from '../workspace/ExportDialog'
+import { withBase } from '../../shared/api/base'
 import {
   CalendarIcon,
   ChevronRightIcon,
+  ExportIcon,
   FilterIcon,
   FolderPlusIcon,
 } from '../workspace/components/icons'
@@ -433,12 +438,26 @@ export default function ImageHubBrowser({
   }
   const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
 
+  const [exporting, setExporting] = useState<HubTile[] | null>(null)
+  const askForExport = (list: HubTile[]) => {
+    setNotice(null)
+    setExporting(list)
+  }
+  const [detailsShown, setDetailsShown] = useState(false)
+
   const pickedActions: BarAction[] = [
     {
       key: 'add',
       label: 'Add to project',
+      shortLabel: 'Add',
       icon: <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => setAdding(pickedTiles),
+    },
+    {
+      key: 'export',
+      label: 'Export',
+      icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => askForExport(pickedTiles),
     },
     {
       key: 'left',
@@ -455,12 +474,14 @@ export default function ImageHubBrowser({
     {
       key: 'date',
       label: 'Change date',
+      shortLabel: 'Date',
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(pickedTiles),
     },
     {
       key: 'trash',
       label: 'Move to trash',
+      shortLabel: 'Trash',
       icon: <TrashIcon className="h-5 w-5" />,
       onSelect: () => void trashTiles(pickedTiles),
       danger: true,
@@ -527,17 +548,19 @@ export default function ImageHubBrowser({
         </button>
       ) : null}
       {pickedTiles.length && !compact
-        ? pickedActions.map(({ key, label, icon, onSelect, danger }) => (
+        ? pickedActions.map(({ key, label, shortLabel, icon, onSelect, danger }) => (
             <button
               key={key}
               type="button"
               onClick={onSelect}
+              aria-label={label}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] ${
                 danger ? 'text-[var(--danger,#C73A37)]' : ''
               }`}
             >
               {icon}
-              {label}
+              <span className="xl:hidden">{shortLabel ?? label}</span>
+              <span className="hidden xl:inline">{label}</span>
             </button>
           ))
         : null}
@@ -934,6 +957,8 @@ export default function ImageHubBrowser({
             onAdd={() => setAdding([tiles[openIndex]])}
             onTurn={(quarters) => turnTiles([tiles[openIndex]], quarters)}
             onChangeDate={() => askForDate([tiles[openIndex]])}
+            onExport={() => askForExport([tiles[openIndex]])}
+            onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
             onClose={() => navigate(-1)}
           />
@@ -944,6 +969,28 @@ export default function ImageHubBrowser({
             onClose={closeNotice}
             actionLabel={notice.actionLabel}
             onUndo={notice.action}
+          />
+        ) : null}
+        {detailsShown && openIndex >= 0 ? (
+          <PhotoDetailsDialog
+            photo={tiles[openIndex].primary}
+            onChangeDate={() => {
+              setDetailsShown(false)
+              askForDate([tiles[openIndex]])
+            }}
+            onClose={() => setDetailsShown(false)}
+          />
+        ) : null}
+        {exporting ? (
+          <ExportDialog
+            isOpen
+            projectId={null}
+            photos={exporting.map(({ primary }) => ({
+              id: primary.asset_id,
+              thumbSrc: withBase(primary.thumb_url),
+              edited: hasLatestEdits(primary),
+            }))}
+            onClose={() => setExporting(null)}
           />
         ) : null}
         {dating ? (

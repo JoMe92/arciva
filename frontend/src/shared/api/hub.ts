@@ -38,7 +38,7 @@ export type ImageHubAsset = {
     project_id: string
     title: string
     linked_at: string
-    metadata_state?: unknown | null
+    metadata_state?: { edits?: Record<string, unknown> | null } | null
   }[]
 }
 

@@ -139,6 +139,16 @@ export function withTurned(
   }
 }
 
+/** Whether the photo has edits in the project it was added to last. */
+export function hasLatestEdits(asset: ImageHubAsset): boolean {
+  const latest = asset.projects?.reduce(
+    (last, project) =>
+      Date.parse(project.linked_at) > Date.parse(last.linked_at) ? project : last,
+    asset.projects[0]
+  )
+  return Object.values(latest?.metadata_state?.edits ?? {}).some(Boolean)
+}
+
 /** Photos of the tile that a project does not contain yet. */
 export function photosNotInProject(tile: HubTile, projectId?: string | null): ImageHubAsset[] {
   const photos = tile.secondary ? [tile.primary, tile.secondary] : [tile.primary]

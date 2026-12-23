@@ -273,7 +273,18 @@ async def process_export_job(job_id: UUID) -> None:
             logger.exception("process_export_job: failed to initialise job=%s", job_id)
             return
 
-        job.status = models.ExportJobStatus.RUNNING
+        started = await db.execute(
+            update(models.ExportJob)
+            .where(
+                models.ExportJob.id == job.id,
+                models.ExportJob.status != models.ExportJobStatus.CANCELLED,
+            )
+            .values(status=models.ExportJobStatus.RUNNING)
+        )
+        if not started.rowcount:
+            job.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+            return
         job.started_at = datetime.now(timezone.utc)
         job.error_message = None
         job.total_photos = len(resolved_ids)

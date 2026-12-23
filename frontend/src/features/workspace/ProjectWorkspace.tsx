@@ -95,6 +95,7 @@ import ImageHubImportPane from './ImageHubImportPane'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { photoMonth, usePhotoFinder } from './photoFinder'
+import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
@@ -770,7 +771,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, projectInfoMutation]
   )
 
-  const finder = usePhotoFinder(id, photos.length)
+  const finder = usePhotoFinder(id, photos)
   const photoOrder = finder.order
   const photoOrderRef = useRef(photoOrder)
   useLayoutEffect(() => {
@@ -806,7 +807,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         prevPhotosRef.current = mapped
         setPhotos(mapped)
 
-        // The open photo keeps its place, see where currentPhotoIdRef is set.
+        // The open photo keeps its place, see useOpenPhotoPlace.
         if (focusNewest && newItems.length) currentPhotoIdRef.current = newItems[0].id
 
         // Pre-populate quick fix states from the list response to prevent flickering
@@ -1400,22 +1401,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }, [exportDialogOpen, visible.length])
 
-  // When the list changes, the open photo stays open, wherever it is now. Without it,
-  // the photo at its place follows. Before the screen shows another photo in between.
-  const locatedInRef = useRef(visible)
-  useLayoutEffect(() => {
-    if (!visible.length) return
-    if (locatedInRef.current !== visible) {
-      locatedInRef.current = visible
-      const idx = visible.findIndex((photo) => photo.id === currentPhotoIdRef.current)
-      if (idx >= 0 && idx !== current) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- the place in the new list
-        setCurrent(idx)
-        return
-      }
-    }
-    currentPhotoIdRef.current = visible[current]?.id ?? null
-  }, [visible, current])
+  useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {
@@ -1505,10 +1491,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyChanges = useCallback(() => {
     // Placeholder for future non-destructive edit syncing.
   }, [])
-
-  useEffect(() => {
-    if (current >= visible.length) setCurrent(Math.max(0, visible.length - 1))
-  }, [visible, current])
 
   const visibleCount = visible.length
 

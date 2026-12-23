@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PhotoFinderFields from '../components/PhotoFinderFields'
 import { usePhotoFinder } from '../photoFinder'
+import type { Photo } from '../types'
 import { fetchImageHubFacets, fetchImageHubMatches } from '../../../shared/api/hub'
 
 vi.mock('../../../shared/api/hub', () => ({
@@ -11,8 +12,11 @@ vi.mock('../../../shared/api/hub', () => ({
   fetchImageHubMatches: vi.fn(),
 }))
 
-function Finder() {
-  const finder = usePhotoFinder('p1', 3)
+const photo = (status: string) => ({ id: status, status }) as Photo
+const PHOTOS = [photo('READY'), photo('PROCESSING')]
+
+function Finder({ photos = PHOTOS }: { photos?: Photo[] }) {
+  const finder = usePhotoFinder('p1', photos)
   return (
     <>
       <PhotoFinderFields finder={finder} />
@@ -22,14 +26,16 @@ function Finder() {
     </>
   )
 }
-const renderFinder = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } })}
-    >
-      <Finder />
+const renderFinder = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } })
+  const tree = (photos?: Photo[]) => (
+    <QueryClientProvider client={client}>
+      <Finder photos={photos} />
     </QueryClientProvider>
   )
+  const view = render(tree())
+  return { ...view, show: (photos: Photo[]) => view.rerender(tree(photos)) }
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -84,4 +90,13 @@ it('goes back to the shown order if the chosen one is not available', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('could not be changed')
   fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'oldest' } })
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('searches again when a photo is processed', async () => {
+  const { show } = renderFinder()
+  fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'x' } })
+  expect(await screen.findByText('a,b')).toBeInTheDocument()
+  vi.mocked(fetchImageHubMatches).mockResolvedValue(['a', 'b', 'c'])
+  show([photo('READY'), photo('READY')])
+  expect(await screen.findByText('a,b,c')).toBeInTheDocument()
 })

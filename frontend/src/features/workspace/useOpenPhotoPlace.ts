@@ -1,0 +1,30 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+
+/**
+ * When the list changes, the open photo stays open, wherever it is now. Without it, the
+ * photo at its place follows. Before the screen shows another photo in between.
+ */
+export function useOpenPhotoPlace(
+  visible: { id: string }[],
+  current: number,
+  setCurrent: (index: number) => void,
+  openIdRef: RefObject<string | null>
+) {
+  const locatedInRef = useRef(visible)
+  useLayoutEffect(() => {
+    if (!visible.length) return
+    if (locatedInRef.current !== visible) {
+      locatedInRef.current = visible
+      const idx = visible.findIndex((photo) => photo.id === openIdRef.current)
+      if (idx >= 0 && idx !== current) {
+        setCurrent(idx)
+        return
+      }
+    }
+    if (current >= visible.length) {
+      setCurrent(visible.length - 1)
+      return
+    }
+    openIdRef.current = visible[current].id
+  }, [visible, current, setCurrent, openIdRef])
+}

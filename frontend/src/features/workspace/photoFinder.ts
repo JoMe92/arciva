@@ -27,7 +27,7 @@ export function photoMonth(photo: Photo) {
 }
 
 /** Order, search, camera and lens of the photos in a project. The server knows them best. */
-export function usePhotoFinder(projectId: string | undefined, photoCount: number) {
+export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   const [order, setOrderState] = useState(storedOrder)
   const [orderFailed, setOrderFailed] = useState(false)
   const [search, setSearch] = useState('')
@@ -42,9 +42,13 @@ export function usePhotoFinder(projectId: string | undefined, photoCount: number
   const active = Object.keys(filters).length > 0
   const query = active ? JSON.stringify(filters) : ''
 
+  const readyCount = useMemo(
+    () => photos.filter((photo) => photo.status === 'READY').length,
+    [photos]
+  )
   const { data, isError } = useQuery({
-    // New photos may match as well.
-    queryKey: ['project-matches', projectId, query, photoCount],
+    // The server finds photos once they are processed.
+    queryKey: ['project-matches', projectId, query, readyCount],
     queryFn: () => fetchImageHubMatches(projectId!, filters),
     enabled: active && Boolean(projectId),
     placeholderData: keepPreviousData,

@@ -58,6 +58,7 @@ export function TopBar({
   onTurn,
   onChangeDate,
   onCompare,
+  photoPosition,
 }: {
   projectName: string
   onBack: () => void
@@ -95,6 +96,8 @@ export function TopBar({
   onChangeDate?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
+  /** Which photo is open, on compact screens. */
+  photoPosition?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -352,7 +355,16 @@ export function TopBar({
       title="Rename project"
       className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
     >
-      {projectName}
+      {compact && photoPosition ? (
+        <>
+          <span className="block truncate leading-5">{projectName}</span>
+          <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
+            {photoPosition}
+          </span>
+        </>
+      ) : (
+        projectName
+      )}
     </button>
   )
 
@@ -388,23 +400,26 @@ export function TopBar({
               <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {title}
-            <button
-              type="button"
-              ref={filtersButtonRef}
-              onClick={toggleFilters}
-              className="icon-button relative"
-              aria-haspopup="dialog"
-              aria-expanded={filtersOpen}
-              aria-label={filterLabel}
-              title={filterLabel}
-            >
-              <FilterIcon className="h-5 w-5" aria-hidden="true" />
-              {filterCount ? (
-                <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
-                  {filterCount}
-                </span>
-              ) : null}
-            </button>
+            {/* Filters belong to the list of the photos. */}
+            {photoPosition ? null : (
+              <button
+                type="button"
+                ref={filtersButtonRef}
+                onClick={toggleFilters}
+                className="icon-button relative"
+                aria-haspopup="dialog"
+                aria-expanded={filtersOpen}
+                aria-label={filterLabel}
+                title={filterLabel}
+              >
+                <FilterIcon className="h-5 w-5" aria-hidden="true" />
+                {filterCount ? (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
+                    {filterCount}
+                  </span>
+                ) : null}
+              </button>
+            )}
             <OverflowMenu items={menuItems} />
           </div>
         </div>
@@ -749,6 +764,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },

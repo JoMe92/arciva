@@ -1,8 +1,13 @@
-import { readFileSync, readdirSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AppearanceSettings from '../../components/AppearanceSettings'
 import { ThemeProvider } from '../theme'
+
+const FILES = import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!**/__tests__/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
 
 let deviceDark = false
 const listeners = new Set<() => void>()
@@ -58,7 +63,7 @@ describe('theme', () => {
   })
 
   it('defines every color that is used in both themes', () => {
-    const css = readFileSync('src/index.css', 'utf8')
+    const css = FILES['/src/index.css']
     const block = (start: string) => {
       const from = css.indexOf(`${start} {`)
       return css.slice(from, css.indexOf('}', from))
@@ -68,10 +73,8 @@ describe('theme', () => {
     const light = names(block('\n:root'), /(--[\w-]+):/g)
     const dark = names(block(":root[data-theme='dark']"), /(--[\w-]+):/g)
 
-    const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.(tsx?|css)$/.test(file) && !file.includes('__tests__'))
-      .map((file) => readFileSync(`src/${file}`, 'utf8'))
-      .join('\n')
+    const sources = Object.values(FILES).join('\n')
+    expect(light.size).toBeGreaterThan(40)
     // With a color as fallback: the theme is expected to define it.
     const used = names(sources, /var\((--[\w-]+),\s*(?:#|rgba?\()/g)
     expect([...used].filter((name) => !light.has(name))).toEqual([])

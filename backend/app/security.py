@@ -51,7 +51,7 @@ async def hash_password(password: str) -> str:
 async def verify_password(password: str, hashed: str | None) -> bool:
     """Takes as long for an account that does not exist (``None``)."""
     async with _hashing:
-        return await asyncio.to_thread(_verify, password, hashed or _unknown_hash())
+        return await asyncio.to_thread(_verify, password, hashed)
 
 
 @lru_cache
@@ -59,9 +59,9 @@ def _unknown_hash() -> str:
     return _PASSWORD_HASHER.hash(secrets.token_urlsafe(32))
 
 
-def _verify(password: str, hashed: str) -> bool:
+def _verify(password: str, hashed: str | None) -> bool:
     try:
-        return _PASSWORD_HASHER.verify(hashed, password)
+        return _PASSWORD_HASHER.verify(hashed or _unknown_hash(), password)
     except (argon2_exceptions.VerificationError, argon2_exceptions.InvalidHashError):
         return False
 

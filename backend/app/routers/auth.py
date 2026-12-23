@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, insert, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -54,11 +56,29 @@ async def signup(
     db: AsyncSession = Depends(get_db),
 ) -> schemas.UserOut:
     """Creates the first account. A user who is logged in creates the others."""
+    refusal = HTTPException(
+        403, "Somebody with an account can add you in the settings."
+    )
     if await _has_accounts(db):
-        raise HTTPException(
-            403, "Somebody with an account can add you in the settings."
+        raise refusal
+    password_hash = await hash_password(body.password)
+    user_id = uuid.uuid4()
+    if db.get_bind().dialect.name == "postgresql":
+        await db.execute(text("LOCK TABLE users IN EXCLUSIVE MODE"))
+    # In one step with the check, for two requests at the same time.
+    created = await db.execute(
+        insert(models.User).from_select(
+            ["id", "email", "password_hash"],
+            select(
+                literal(user_id, models.User.id.type),
+                literal(_normalize_email(str(body.email))),
+                literal(password_hash),
+            ).where(~exists(select(models.User.id))),
         )
-    user = await _create_user(db, body)
+    )
+    if not created.rowcount:
+        raise refusal
+    user = await db.get_one(models.User, user_id)
     session_token, expires_at = await create_session(db, user)
     await db.commit()
     set_session_cookie(response, session_token, expires_at=expires_at)

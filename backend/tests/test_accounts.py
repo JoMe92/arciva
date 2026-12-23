@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
 import pytest_asyncio
+from fastapi import HTTPException, Response
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 # Imported in the tests: the app fixture replaces parts of these modules first.
 
@@ -32,21 +35,41 @@ def account():
 
 
 @pytest.mark.asyncio
-async def test_only_the_first_account_signs_up(browser, account, monkeypatch):
-    from backend.app import security
-    from backend.app.routers import auth
-
-    client = browser()
+async def test_sign_up_is_closed(client):
     assert (await client.get("/auth/signup")).json() == {"open": False}
+    account = {"email": "late@example.com", "password": "old-password"}
     assert (await client.post("/auth/signup", json=account)).status_code == 403
 
-    async def no_accounts(_db):
-        return False
 
-    monkeypatch.setattr(auth, "_has_accounts", no_accounts)
-    assert (await client.get("/auth/signup")).json() == {"open": True}
-    assert (await client.post("/auth/signup", json=account)).status_code == 201
-    assert security.SESSION_COOKIE_NAME in client.cookies
+@pytest.mark.asyncio
+async def test_only_one_first_account(app, tmp_path):
+    from backend.app import models, schemas, security
+    from backend.app.db import configure_sqlite
+    from backend.app.routers import auth
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/new.db")
+    configure_sqlite(engine)
+    async with engine.begin() as connection:
+        await connection.run_sync(models.Base.metadata.create_all)
+
+    async def sign_up(email):
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            body = schemas.AuthSignupRequest(email=email, password="old-password")
+            response = Response()
+            try:
+                user = await auth.signup(body, response, db)
+            except HTTPException as error:
+                return error.status_code
+            assert security.SESSION_COOKIE_NAME in response.headers["set-cookie"]
+            return user.email
+
+    async with AsyncSession(engine) as db:
+        assert (await auth.get_signup_state(db)).open
+    results = await asyncio.gather(*(sign_up(f"{i}@example.com") for i in range(4)))
+    assert sorted(map(str, results))[1:] == ["403"] * 3
+    async with AsyncSession(engine) as db:
+        assert not (await auth.get_signup_state(db)).open
+    await engine.dispose()
 
 
 @pytest.mark.asyncio

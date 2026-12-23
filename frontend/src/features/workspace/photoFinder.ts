@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { fetchImageHubMatches, type ImageHubAssetFilters } from '../../shared/api/hub'
 import type { PhotoOrder } from '../../shared/api/assets'
+import { storedPhotoOrder, storePhotoOrder } from '../../shared/photoOrder'
 import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
 
@@ -12,13 +13,6 @@ export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
   { value: 'name', label: 'File name' },
 ]
 
-const ORDER_KEY = 'arciva-photo-order'
-
-function storedOrder(): PhotoOrder {
-  const stored = window.localStorage.getItem(ORDER_KEY)
-  return PHOTO_ORDERS.find((order) => order.value === stored)?.value ?? 'newest'
-}
-
 const MONTH = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
 
 export function photoMonth(photo: Photo) {
@@ -28,7 +22,7 @@ export function photoMonth(photo: Photo) {
 
 /** Order, search, camera and lens of the photos in a project. The server knows them best. */
 export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
-  const [order, setOrderState] = useState(storedOrder)
+  const [order, setOrderState] = useState(storedPhotoOrder)
   const [orderFailed, setOrderFailed] = useState(false)
   const [search, setSearch] = useState('')
   const [camera, setCamera] = useState('')
@@ -57,7 +51,7 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   const matches = useMemo(() => (active && data ? new Set(data) : null), [active, data])
 
   const setOrder = useCallback((next: PhotoOrder, failed = false) => {
-    window.localStorage.setItem(ORDER_KEY, next)
+    storePhotoOrder(next)
     setOrderState(next)
     setOrderFailed(failed)
   }, [])

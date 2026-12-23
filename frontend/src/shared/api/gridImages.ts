@@ -8,7 +8,8 @@ export function gridSrcSet(item: {
 }): string | undefined {
   const sizes = [
     [item.thumb_url, 256],
-    [item.medium_url, 512],
+    // Up to 600 px it still looks sharp, and the next one is three times the data.
+    [item.medium_url, 600],
     [item.grid_url, 1024],
   ] as const
   const entries = sizes.flatMap(([url, width]) => (url ? [`${withBase(url)} ${width}w`] : []))

@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any, Literal, Sequence
 from uuid import UUID
 
-from sqlalchemy import func, select
+import arciva_imaging
+from sqlalchemy import Integer, Select, String, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
@@ -14,7 +15,7 @@ from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
 from .photo_index import PHOTO_DATE, index_photo
-from .derivatives import derivative_urls
+from .derivatives import derivative_urls, listed_images
 
 logger = logging.getLogger("arciva.assets")
 
@@ -178,17 +179,53 @@ async def photo_ids_in_order(
     return list((await db.scalars(query)).all())
 
 
-async def load_asset_items(
+def _raw(model: type, columns: str) -> list:
+    """Columns as SQLite stores them, without a Python object for every value."""
+    raw = []
+    for name in columns.split():
+        column = getattr(model, name)
+        number = column.type.python_type in (int, bool)
+        stored = type_coerce(column, Integer if number else String)
+        raw.append(stored.label(f"{model.__tablename__}_{name}"))
+    return raw
+
+
+# The fields of `Row` in native/src/list.rs, in the same order.
+_RAW_COLUMNS = (
+    *_raw(
+        models.Asset,
+        "id sha256 status taken_at original_filename metadata_warnings created_at"
+        " width height turn",
+    ),
+    *_raw(models.ProjectAsset, "is_preview preview_order"),
+    *_raw(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    *_raw(
+        models.MetadataState,
+        "rating color_label picked rejected edits source_project_id",
+    ),
+)
+
+
+async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
-    asset_ids: Sequence[UUID] | None = None,
     *,
     user_id: UUID,
-    limit: int | None = None,
-    sort: PhotoOrder = "added",
-) -> list[schemas.AssetListItem]:
-    query = (
-        select(*_LIST_COLUMNS)
+    limit: int | None,
+    sort: PhotoOrder,
+) -> bytes:
+    """What `load_asset_items` returns, as JSON and fast enough for thousands."""
+    query = _photos_query(_RAW_COLUMNS, project_id, user_id, sort).limit(limit)
+    rows = (await db.execute(query)).all()
+    images = listed_images(PosixStorage.from_env())
+    return await asyncio.to_thread(arciva_imaging.photo_list, rows, images)
+
+
+def _photos_query(
+    columns: Sequence, project_id: UUID, user_id: UUID, sort: PhotoOrder
+) -> Select:
+    return (
+        select(*columns)
         .select_from(models.ProjectAsset)
         .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
         .outerjoin(
@@ -204,8 +241,18 @@ async def load_asset_items(
             models.ProjectAsset.user_id == user_id,
         )
         .order_by(*_ORDERS[sort])
-        .limit(limit)
     )
+
+
+async def load_asset_items(
+    db: AsyncSession,
+    project_id: UUID,
+    asset_ids: Sequence[UUID] | None = None,
+    *,
+    user_id: UUID,
+    sort: PhotoOrder = "added",
+) -> list[schemas.AssetListItem]:
+    query = _photos_query(_LIST_COLUMNS, project_id, user_id, sort)
     if asset_ids:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()

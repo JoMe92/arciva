@@ -2,9 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
 import App from './app/App'
+import { startPage } from './app/pages'
 import { ThemeProvider, primeTheme } from './shared/theme'
 
 primeTheme()
+startPage(window.location.pathname)
 
 if (typeof window !== 'undefined') {
   const shouldEnableSw =

@@ -1,4 +1,5 @@
 import { withBase } from './base'
+import { read } from './early'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -120,16 +121,19 @@ export function assetPreviewUrl(item: AssetListItem): string | null {
 
 export type PhotoOrder = 'newest' | 'oldest' | 'added' | 'name'
 
+/** A large project takes a moment, its first photos do not. */
+export const FIRST_PHOTOS = 200
+
+export const projectAssetsPath = (projectId: string, sort: PhotoOrder, limit?: number) =>
+  `/v1/projects/${projectId}/assets?sort=${sort}${limit ? `&limit=${limit}` : ''}`
+
 /** All photos of a project, or only the first ones. */
 export async function listProjectAssets(
   projectId: string,
   sort: PhotoOrder,
   limit?: number
 ): Promise<AssetListItem[]> {
-  const query = `?sort=${sort}${limit ? `&limit=${limit}` : ''}`
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets${query}`)!, {
-    credentials: 'include',
-  })
+  const res = await read(projectAssetsPath(projectId, sort, limit))
   if (!res.ok) {
     throw new Error(await res.text())
   }

@@ -7,12 +7,13 @@ import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
 import Splash from '../components/Splash'
+import { pages } from './pages'
 
-const ProjectIndex = lazy(() => import('../pages/ProjectIndex'))
-const ProjectWorkspace = lazy(() => import('../features/workspace'))
-const Library = lazy(() => import('../pages/Library'))
-const Share = lazy(() => import('../pages/Share'))
-const Trash = lazy(() => import('../pages/Trash'))
+const ProjectIndex = lazy(pages.projects)
+const ProjectWorkspace = lazy(pages.workspace)
+const Library = lazy(pages.library)
+const Share = lazy(pages.share)
+const Trash = lazy(pages.trash)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>

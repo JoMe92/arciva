@@ -44,6 +44,14 @@ def _slugify(value: str) -> str:
     return normalized or "export"
 
 
+def _file_stem(name: str) -> str:
+    """The name of a photo without its ending, usable on every system."""
+    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", Path(name).stem)
+    # File systems allow 255 bytes, including ending and number.
+    stem = stem.encode()[:200].decode(errors="ignore")
+    return stem.strip(" .") or "photo"
+
+
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
     if fmt == schemas.ExportOutputFormat.PNG:
         return ".png"
@@ -63,10 +71,11 @@ def _contact_sheet_extension(fmt: schemas.ExportContactSheetFormat) -> str:
 def _generate_file_name(base: str, ext: str, used: set[str]) -> str:
     candidate = f"{base}{ext}"
     counter = 1
-    while candidate in used:
+    # Windows and macOS do not tell upper from lower case.
+    while candidate.casefold() in used:
         candidate = f"{base}-{counter}{ext}"
         counter += 1
-    used.add(candidate)
+    used.add(candidate.casefold())
     return candidate
 
 
@@ -315,11 +324,8 @@ async def process_export_job(job_id: UUID) -> None:
                 if not source_path.exists():
                     raise RuntimeError(f"Asset source missing on disk: {source_path}")
 
-                base_name = (
-                    Path(asset.original_filename or str(asset.id)).stem or asset.id.hex
-                )
                 dest_path = files_dir / _generate_file_name(
-                    _slugify(base_name),
+                    _file_stem(asset.original_filename or asset.id.hex),
                     _output_extension(settings.output_format),
                     used_names,
                 )

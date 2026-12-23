@@ -53,8 +53,8 @@ type ExportJobRecord = {
 }
 
 const EXPORT_JOBS_ENDPOINT = '/v1/export-jobs'
-const FIRST_POLL_MS = 150
-const MAX_POLL_MS = 1200
+/** The server answers when something has changed. This limits how often that is shown. */
+const PAUSE_MS = 200
 
 export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
@@ -91,7 +91,7 @@ export async function exportSelectedPhotos(
   const normalizedTotal = job.total_photos ?? totalPhotos
   options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })
 
-  job = await waitForJobCompletion(job.id, normalizedTotal, options)
+  job = await waitForJobCompletion(job, normalizedTotal, options)
   if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
   return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }
@@ -134,20 +134,34 @@ export async function exportAsImages(
     abort()
     options.signal?.removeEventListener('abort', abort)
   }
-  return images
+  return withOwnNames(images)
+}
+
+/** Photos of different cameras may have the same name, and one would replace the other. */
+function withOwnNames(files: File[]): File[] {
+  const used = new Set<string>()
+  return files.map((file) => {
+    const dot = file.name.lastIndexOf('.')
+    let name = file.name
+    for (let number = 1; used.has(name.toLowerCase()); number += 1) {
+      name = `${file.name.slice(0, dot)}-${number}${file.name.slice(dot)}`
+    }
+    used.add(name.toLowerCase())
+    return name === file.name ? file : new File([file], name, { type: file.type })
+  })
 }
 
 async function waitForJobCompletion(
-  jobId: string,
+  created: ExportJobRecord,
   total: number,
   options: ExportPhotosOptions
 ): Promise<ExportJobRecord> {
   try {
-    return await pollJob(jobId, total, options)
+    return await followJob(created, total, options)
   } catch (error) {
     if (options.signal?.aborted) {
       // Without waiting: nobody is interested in the answer.
-      fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${jobId}:cancel`), {
+      fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${created.id}:cancel`), {
         method: 'POST',
         credentials: 'include',
         keepalive: true,
@@ -157,18 +171,16 @@ async function waitForJobCompletion(
   }
 }
 
-async function pollJob(
-  jobId: string,
+async function followJob(
+  created: ExportJobRecord,
   total: number,
   options: ExportPhotosOptions
 ): Promise<ExportJobRecord> {
-  let job = await fetchJob(jobId, options.signal)
-  options.onProgress?.({ completed: job.exported_files ?? 0, total })
-  let wait = FIRST_POLL_MS
+  let job = created
   while (job.status === 'queued' || job.status === 'running') {
-    await delay(wait, options.signal)
-    wait = Math.min(wait * 1.5, MAX_POLL_MS)
-    job = await fetchJob(jobId, options.signal)
+    // The first answer without a pause: a single photo is finished by then.
+    if (job !== created) await delay(PAUSE_MS, options.signal)
+    job = await nextState(job, options.signal)
     options.onProgress?.({ completed: job.exported_files ?? 0, total })
   }
   if (job.status !== 'completed') {
@@ -177,8 +189,10 @@ async function pollJob(
   return job
 }
 
-async function fetchJob(jobId: string, signal?: AbortSignal): Promise<ExportJobRecord> {
-  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${jobId}`), {
+/** Waits on the server until another photo or the whole export is finished. */
+async function nextState(job: ExportJobRecord, signal?: AbortSignal): Promise<ExportJobRecord> {
+  const known = job.exported_files ?? 0
+  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}`), {
     credentials: 'include',
     signal,
   })

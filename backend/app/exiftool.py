@@ -1,5 +1,5 @@
 """One exiftool process that stays open, because starting it takes longer than
-reading a photo."""
+reading or writing the metadata of a photo."""
 
 from __future__ import annotations
 
@@ -31,10 +31,12 @@ class ExifTool:
         command: Callable[[], list[str]],
         answer_seconds: float = _ANSWER_SECONDS,
         idle_seconds: float = _IDLE_SECONDS,
+        messages: bool = False,
     ) -> None:
         self._command = command
         self._answer_seconds = answer_seconds
         self._idle_seconds = idle_seconds
+        self._messages = messages
         self._lock = threading.Lock()
         self._process: subprocess.Popen[bytes] | None = None
         self._idle: threading.Timer | None = None
@@ -42,20 +44,7 @@ class ExifTool:
     def read(self, path: Path) -> dict[str, Any]:
         """All tags of a file. Raises ``FileNotFoundError`` without exiftool."""
         # Absolute, so that a name never looks like an option.
-        name = str(path.absolute())
-        if "\n" in name:
-            raise ExifToolError("Unsupported file name")
-        with self._lock:
-            if self._idle:
-                self._idle.cancel()
-            try:
-                answer = self._ask(["-json", "-G", "-n", name])
-            except (OSError, ExifToolError):
-                self._stop()
-                raise
-            self._idle = threading.Timer(self._idle_seconds, self.close)
-            self._idle.daemon = True
-            self._idle.start()
+        answer = self.run(["-json", "-G", "-n", str(path.absolute())])
         try:
             entry = json.loads(answer)[0]
         except (ValueError, IndexError) as exc:
@@ -63,6 +52,25 @@ class ExifTool:
         if "ExifTool:Error" in entry:
             raise ExifToolError(str(entry["ExifTool:Error"]))
         return entry
+
+    def run(self, arguments: list[str]) -> bytes:
+        """What exiftool prints for the arguments, with its warnings and errors if
+        ``messages`` was chosen."""
+        # Every line is an argument.
+        if any("\n" in argument for argument in arguments):
+            raise ExifToolError("Unsupported file name")
+        with self._lock:
+            if self._idle:
+                self._idle.cancel()
+            try:
+                answer = self._ask(arguments)
+            except (OSError, ExifToolError):
+                self._stop()
+                raise
+            self._idle = threading.Timer(self._idle_seconds, self.close)
+            self._idle.daemon = True
+            self._idle.start()
+        return answer
 
     def close(self) -> None:
         with self._lock:
@@ -75,7 +83,7 @@ class ExifTool:
                 [*self._command(), "-stay_open", "True", "-@", "-"],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.STDOUT if self._messages else subprocess.DEVNULL,
             )
         assert process.stdin and process.stdout
         # Ends the reading below if a file makes exiftool hang.

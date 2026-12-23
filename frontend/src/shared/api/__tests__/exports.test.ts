@@ -60,6 +60,37 @@ describe('exports', () => {
     expect(onProgress).toHaveBeenCalledTimes(reports)
   })
 
+  it('gives photos with the same name names of their own', async () => {
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input.endsWith('/file')) return new Response('image')
+      const id = init?.method === 'POST' ? JSON.parse(String(init.body)).photo_ids[0] : ''
+      return Response.json({
+        status: 'completed',
+        artifact_filename: id === 'c' ? 'img_1.jpg' : 'IMG_1.jpg',
+        download_url: '/file',
+      })
+    })
+    const images = await exportAsImages(payload)
+    expect(images.map((image) => image.name)).toEqual(['IMG_1.jpg', 'IMG_1-1.jpg', 'img_1-2.jpg'])
+  })
+
+  it('asks for news instead of the same state', async () => {
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      asked.push(input.split('/').at(-1)!)
+      const files = asked.length - 1
+      return Response.json({
+        id: 'job',
+        status: files === 2 ? 'completed' : 'running',
+        exported_files: files,
+        total_photos: 2,
+        download_url: '/file',
+      })
+    })
+    await exportSelectedPhotos(payload)
+    expect(asked).toEqual(['export-jobs', 'job?known_files=0', 'job?known_files=1'])
+  })
+
   it('tells the server when it is cancelled', async () => {
     const urls: string[] = []
     const controller = new AbortController()

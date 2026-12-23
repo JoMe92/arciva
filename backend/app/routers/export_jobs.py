@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import mimetypes
+import time
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +22,11 @@ from ..utils.projects import ensure_project_access
 logger = logging.getLogger("arciva.export_jobs")
 
 router = APIRouter(prefix="/v1/export-jobs", tags=["exports"])
+
+_ACTIVE = {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}
+# Shorter than any proxy waits.
+WAIT_SECONDS = 10
+_LOOK_SECONDS = 0.03
 
 
 def _download_url(job: models.ExportJob) -> Optional[str]:
@@ -130,20 +137,38 @@ async def list_export_jobs(
 @router.get("/{job_id}", response_model=schemas.ExportJobOut)
 async def get_export_job(
     job_id: UUID,
+    known_files: Optional[int] = Query(
+        None,
+        ge=0,
+        description="Answer only when more files than these are finished, the job has "
+        "ended, or some seconds have passed.",
+    ),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    job = (
-        await db.execute(
-            select(models.ExportJob).where(
-                models.ExportJob.id == job_id,
-                models.ExportJob.user_id == current_user.id,
-            )
+    query = (
+        select(models.ExportJob)
+        .where(
+            models.ExportJob.id == job_id,
+            models.ExportJob.user_id == current_user.id,
         )
-    ).scalar_one_or_none()
-    if not job:
-        raise HTTPException(status_code=404, detail="Export job not found")
-    return _serialize_job(job)
+        .execution_options(populate_existing=True)
+    )
+    end = time.monotonic() + WAIT_SECONDS
+    while True:
+        job = (await db.execute(query)).scalar_one_or_none()
+        if not job:
+            raise HTTPException(status_code=404, detail="Export job not found")
+        if (
+            known_files is None
+            or job.status not in _ACTIVE
+            or job.exported_files > known_files
+            or time.monotonic() >= end
+        ):
+            return _serialize_job(job)
+        # Gives the connection back, and lets the next look see the changes.
+        await db.commit()
+        await asyncio.sleep(_LOOK_SECONDS)
 
 
 @router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)

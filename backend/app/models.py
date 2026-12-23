@@ -197,6 +197,10 @@ class Asset(Base):
         JSON().with_variant(JSONB, "postgresql"),
         nullable=True,
     )
+    # Taken from metadata_json for search and filters. The terms are NULL until then.
+    camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     pixel_format: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     pixel_hash: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, unique=False

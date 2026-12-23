@@ -1,0 +1,121 @@
+"""What the search and the filters of the library know about a photo."""
+
+from __future__ import annotations
+
+import calendar
+import unicodedata
+from collections.abc import Mapping, Sequence
+from typing import Any, NamedTuple
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, and_, func, or_, select
+
+from .. import models
+
+_LENS_TAGS = ("EXIF:LensModel", "XMP:Lens", "Composite:LensID", "MakerNotes:LensType")
+_TEXT_TAGS = (
+    "IPTC:Keywords",
+    "XMP:Subject",
+    "IPTC:ObjectName",
+    "XMP:Title",
+    "IPTC:Caption-Abstract",
+    "XMP:Description",
+    "EXIF:ImageDescription",
+    "EXIF:Artist",
+)
+_MAX_NAME = 255
+_MAX_WORDS = 10
+_MONTHS = {
+    name.lower(): number
+    for names in (calendar.month_name, calendar.month_abbr)
+    for number, name in enumerate(names)
+    if name
+}
+
+
+class PhotoIndex(NamedTuple):
+    camera: str | None
+    lens: str | None
+    #: Everything the search finds in the photo, normalized like the words searched
+    #: for. SQLite itself ignores the case of ASCII letters only.
+    search_terms: str
+
+
+def _text(value: Any) -> str:
+    if isinstance(value, list):
+        return " ".join(filter(None, map(_text, value)))
+    return " ".join(str(value).split()) if isinstance(value, (str, int, float)) else ""
+
+
+def _normalize(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
+def build_index(filename: str, metadata: Mapping[str, Any] | None) -> PhotoIndex:
+    data = metadata or {}
+    make, model = _text(data.get("EXIF:Make")), _text(data.get("EXIF:Model"))
+    # Many models repeat the maker: "Canon" and "Canon EOS R5".
+    if make and not model.lower().startswith(make.split()[0].lower()):
+        model = f"{make} {model}".strip()
+    lens = next(
+        # Some cameras store the number of the lens only.
+        (
+            name
+            for tag in _LENS_TAGS
+            if (name := _text(data.get(tag))) and any(c.isalpha() for c in name)
+        ),
+        "",
+    )
+    words = dict.fromkeys(filter(None, (_text(data.get(tag)) for tag in _TEXT_TAGS)))
+    return PhotoIndex(
+        model[:_MAX_NAME] or None,
+        lens[:_MAX_NAME] or None,
+        # A word has no line break, so it never matches across two of them.
+        _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
+    )
+
+
+def index_photo(asset: models.Asset) -> None:
+    index = build_index(asset.original_filename, asset.metadata_json)
+    asset.camera, asset.lens, asset.search_terms = index
+
+
+def search_condition(
+    text: str,
+    photo_date: ColumnElement[Any],
+    projects: Sequence[tuple[UUID, str, list[str] | None]],
+) -> list[ColumnElement[bool]]:
+    """Every word must match something: a name, a word of the metadata or the date.
+
+    The projects are those of the user, with title and tags. Words may match
+    different projects of a photo.
+    """
+    names = [
+        (id_, _normalize("\n".join([title, *(tags or [])])))
+        for id_, title, tags in projects
+    ]
+    conditions = []
+    for word in _normalize(text).split()[:_MAX_WORDS]:
+        matches: list[ColumnElement[bool]] = [
+            models.Asset.search_terms.contains(word, autoescape=True),
+            # A photo that is not indexed yet can at least be found by its name.
+            and_(
+                models.Asset.search_terms.is_(None),
+                models.Asset.original_filename.icontains(word, autoescape=True),
+            ),
+        ]
+        if found := [id_ for id_, name in names if word in name]:
+            matches.append(
+                models.Asset.id.in_(
+                    select(models.ProjectAsset.asset_id).where(
+                        models.ProjectAsset.project_id.in_(found),
+                        models.ProjectAsset.removed_at.is_(None),
+                    )
+                )
+            )
+        if month := _MONTHS.get(word.rstrip(".,")):
+            matches.append(func.extract("month", photo_date) == month)
+        if len(word) == 4 and word.isascii() and word.isdigit():
+            matches.append(func.extract("year", photo_date) == int(word))
+        conditions.append(or_(*matches))
+    return conditions

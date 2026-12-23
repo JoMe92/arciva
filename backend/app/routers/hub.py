@@ -15,6 +15,7 @@ from .. import models, schemas
 from ..db import engine, get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
+from ..services.photo_index import search_condition
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
@@ -33,6 +34,9 @@ PHOTO_DATE = func.coalesce(
         else models.Asset.created_at
     ),
 )
+
+
+MAX_FACETS = 200
 
 
 def _color_label_to_schema(
@@ -137,7 +141,9 @@ def _parse_day(value: str) -> datetime:
         raise HTTPException(422, f"invalid date: {value}") from exc
 
 
-def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
+async def _filter_conditions(
+    db: AsyncSession, filters: str | None, user_id: UUID
+) -> list[ColumnElement[bool]]:
     """Translate the JSON filters of the client into conditions."""
     try:
         data = json.loads(filters) if filters else {}
@@ -148,12 +154,18 @@ def _filter_conditions(filters: str | None) -> list[ColumnElement[bool]]:
 
     conditions: list[ColumnElement[bool]] = []
     if search := data.get("search"):
-        conditions.append(
-            or_(
-                models.Asset.original_filename.icontains(search, autoescape=True),
-                models.Project.title.icontains(search, autoescape=True),
+        rows = await db.execute(
+            select(models.Project.id, models.Project.title, models.Project.tags).where(
+                models.Project.user_id == user_id
             )
         )
+        conditions.extend(
+            search_condition(str(search), PHOTO_DATE, [tuple(row) for row in rows])
+        )
+    if cameras := data.get("cameras"):
+        conditions.append(models.Asset.camera.in_(cameras))
+    if lenses := data.get("lenses"):
+        conditions.append(models.Asset.lens.in_(lenses))
 
     types = set(data.get("types") or [])
     if types == {"RAW"}:
@@ -290,6 +302,37 @@ def hub_asset(
     )
 
 
+@router.get("/facets", response_model=schemas.ImageHubFacets)
+async def list_hub_facets(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.ImageHubFacets:
+    """Cameras and lenses in the library, the most frequent first."""
+
+    async def values(column) -> list[schemas.ImageHubFacet]:
+        count = func.count()
+        rows = await db.execute(
+            select(column, count)
+            .where(
+                models.Asset.user_id == current_user.id,
+                models.Asset.status == models.AssetStatus.READY,
+                models.Asset.trashed_at.is_(None),
+                column.is_not(None),
+            )
+            .group_by(column)
+            .order_by(count.desc(), column)
+            .limit(MAX_FACETS)
+        )
+        return [
+            schemas.ImageHubFacet(name=name, asset_count=total) for name, total in rows
+        ]
+
+    return schemas.ImageHubFacets(
+        cameras=await values(models.Asset.camera),
+        lenses=await values(models.Asset.lens),
+    )
+
+
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
 async def list_hub_assets(
     mode: Literal["all", "project", "date"] = Query("project"),
@@ -307,7 +350,6 @@ async def list_hub_assets(
     photos = (
         select(models.Asset.id)
         .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
-        .outerjoin(models.Project, models.Project.id == models.ProjectAsset.project_id)
         .outerjoin(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
@@ -315,7 +357,7 @@ async def list_hub_assets(
         .where(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.user_id == current_user.id,
-            *_filter_conditions(filters),
+            *await _filter_conditions(db, filters, current_user.id),
         )
     )
     if project_id:

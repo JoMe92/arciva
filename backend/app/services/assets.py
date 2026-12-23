@@ -13,6 +13,7 @@ from sqlalchemy.orm import Bundle
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..imaging import read_exif
+from .photo_index import index_photo
 from .derivatives import derivative_urls
 
 logger = logging.getLogger("arciva.assets")
@@ -389,6 +390,7 @@ async def ensure_asset_metadata_populated(
         cached_metadata = cache_payload.get("metadata")
         if cached_metadata and not asset.metadata_json:
             asset.metadata_json = cached_metadata
+            index_photo(asset)
             changed = True
         if cache_taken_at and not asset.taken_at:
             asset.taken_at = cache_taken_at
@@ -473,6 +475,7 @@ async def ensure_asset_metadata_populated(
 
     if metadata and metadata != getattr(asset, "metadata_json", None):
         asset.metadata_json = metadata
+        index_photo(asset)
         changed = True
 
     if taken_at and not asset.taken_at:

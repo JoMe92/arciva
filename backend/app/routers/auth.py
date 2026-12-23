@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import delete, exists, insert, literal, select, text
+from sqlalchemy import delete, exists, insert, literal, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -110,17 +110,18 @@ async def login(
     checked = user.password_hash if user else None
     if not await check_login(email, body.password, user) or not user:
         raise refusal
-    session_token, expires_at = await create_session(db, user)
-    # The password may have changed while it was checked. From here on, a change waits
-    # for this session and deletes it.
-    current = await db.scalar(
-        select(models.User.password_hash)
-        .where(models.User.id == user.id)
-        .with_for_update()
+    # The password may have changed while it was checked. This also locks the user, before
+    # the session refers to it: a change waits for this session and deletes it.
+    unchanged = await db.execute(
+        update(models.User)
+        .where(models.User.id == user.id, models.User.password_hash == checked)
+        .values(password_hash=checked)
+        .execution_options(synchronize_session=False)
     )
-    if current != checked:
+    if not unchanged.rowcount:
         await db.rollback()
         raise refusal
+    session_token, expires_at = await create_session(db, user)
     await db.commit()
     set_session_cookie(response, session_token, expires_at=expires_at)
     return schemas.UserOut(id=user.id, email=user.email)

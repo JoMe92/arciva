@@ -2,8 +2,6 @@ import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMe
 import {
   Photo,
   GridSelectOptions,
-  InspectorViewportRect,
-  InspectorPreviewPanCommand,
 } from '../types'
 import {
   createDefaultQuickFixState,
@@ -11,11 +9,12 @@ import {
   quickFixStateToPayload,
 } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
-import { computeCols, COLOR_MAP } from '../utils'
+import { COLOR_MAP } from '../utils'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
-import { StarIcon, StarRow, ColorSwatch, Badge, BadgeConfig } from './Common'
+import { StarIcon, Badge, BadgeConfig } from './Common'
+import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
 import { PhotoGridLayout } from './PhotoGridLayout'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
@@ -24,7 +23,6 @@ export function GridView({
   items,
   size,
   gap = 12,
-  containerWidth,
   onOpen,
   onSelect,
   selectedIds,
@@ -35,7 +33,6 @@ export function GridView({
   items: Photo[]
   size: number
   gap?: number
-  containerWidth: number
   onOpen: (idx: number) => void
   onSelect?: (idx: number, options?: GridSelectOptions) => void
   selectedIds?: Set<string>
@@ -89,15 +86,13 @@ export function GridView({
       </PhotoGridLayout>
     )
   }
-  const cols = computeCols(containerWidth, size, gap)
-  const twoLine = cols >= 4
   return (
     <PhotoGridLayout
       items={items}
       minTileWidth={size}
       gap={gap}
       padding={12}
-      captionHeight={twoLine ? 92 : 62}
+      captionHeight={30}
       dateLabel={dateLabel}
     >
       {(p, idx, passing) => (
@@ -140,7 +135,7 @@ export function GridView({
             </button>
             <ThumbContent p={p} />
           </div>
-          <ThumbOverlay p={p} twoLine={twoLine} />
+          <ThumbCaption p={p} />
         </div>
       )}
     </PhotoGridLayout>
@@ -217,11 +212,8 @@ export function DetailView({
   minZoom = 1,
   maxZoom = 4,
   zoomStep = 1.2,
-  onViewportChange,
-  viewportResetKey,
   assetDimensions,
   onZoomChange,
-  previewPanRequest,
   showFilmstrip = true,
   enableSwipeNavigation = false,
   cropDraft,
@@ -241,11 +233,8 @@ export function DetailView({
   minZoom?: number
   maxZoom?: number
   zoomStep?: number
-  onViewportChange?: (rect: InspectorViewportRect | null) => void
-  viewportResetKey?: number
   assetDimensions?: { width: number; height: number } | null
   onZoomChange?: React.Dispatch<React.SetStateAction<number>>
-  previewPanRequest?: InspectorPreviewPanCommand | null
   showFilmstrip?: boolean
   enableSwipeNavigation?: boolean
   /** Shows the whole photo with this frame on it. */
@@ -487,46 +476,7 @@ export function DetailView({
     setPan({ x: 0, y: 0 })
     dragStateRef.current = null
     setIsDragging(false)
-  }, [cur?.id, viewportResetKey])
-
-  useEffect(() => {
-    if (!previewPanRequest) return
-    if (!containerSize.width || !containerSize.height || !scaledWidth || !scaledHeight) return
-    const viewWidth = Math.min(containerSize.width, scaledWidth)
-    const viewHeight = Math.min(containerSize.height, scaledHeight)
-    const normalizedWidth = Math.min(1, scaledWidth ? viewWidth / scaledWidth : 1)
-    const normalizedHeight = Math.min(1, scaledHeight ? viewHeight / scaledHeight : 1)
-    const clampCoord = (value: number, size: number) => {
-      const max = Math.max(0, 1 - size)
-      if (!Number.isFinite(value)) return 0
-      return Math.min(max, Math.max(0, value))
-    }
-    const targetX = clampCoord(previewPanRequest.x, normalizedWidth)
-    const targetY = clampCoord(previewPanRequest.y, normalizedHeight)
-
-    const computePanFromNormalized = (target: number, axis: 'x' | 'y') => {
-      const scaled = axis === 'x' ? scaledWidth : scaledHeight
-      const container = axis === 'x' ? containerSize.width : containerSize.height
-      if (!scaled || !container) return 0
-      if (scaled <= container) return 0
-      const desiredImageOffset = -target * scaled
-      const centeredOffset = (container - scaled) / 2
-      return clampPanValue(desiredImageOffset - centeredOffset, axis)
-    }
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPan({
-      x: computePanFromNormalized(targetX, 'x'),
-      y: computePanFromNormalized(targetY, 'y'),
-    })
-  }, [
-    // clampPanValue, // Removed to avoid loop
-    containerSize.height,
-    containerSize.width,
-    previewPanRequest,
-    scaledHeight,
-    scaledWidth,
-  ])
+  }, [cur?.id])
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -712,49 +662,15 @@ export function DetailView({
       return { id: rendered.assetId, ratio }
     })
   }, [rendered])
-  useEffect(() => {
-    if (!onViewportChange) return
-    if (!cur) {
-      onViewportChange(null)
-      return
-    }
-    if (!containerSize.width || !containerSize.height || !scaledWidth || !scaledHeight) {
-      onViewportChange({ x: 0, y: 0, width: 1, height: 1 })
-      return
-    }
-    const containerWidth = containerSize.width
-    const containerHeight = containerSize.height
-    const viewWidth = Math.min(containerWidth, scaledWidth)
-    const viewHeight = Math.min(containerHeight, scaledHeight)
-    const normalizedWidth = Math.min(1, scaledWidth ? viewWidth / scaledWidth : 1)
-    const normalizedHeight = Math.min(1, scaledHeight ? viewHeight / scaledHeight : 1)
-    const imageLeft = (containerWidth - scaledWidth) / 2 + pan.x
-    const imageTop = (containerHeight - scaledHeight) / 2 + pan.y
-    const visibleLeft = Math.max(0, -imageLeft)
-    const visibleTop = Math.max(0, -imageTop)
-    const rawX = scaledWidth ? visibleLeft / scaledWidth : 0
-    const rawY = scaledHeight ? visibleTop / scaledHeight : 0
-    const clampCoord = (value: number, size: number) => {
-      const max = Math.max(0, 1 - size)
-      if (!Number.isFinite(value)) return 0
-      return Math.min(max, Math.max(0, value))
-    }
-    onViewportChange({
-      x: clampCoord(rawX, normalizedWidth),
-      y: clampCoord(rawY, normalizedHeight),
-      width: normalizedWidth,
-      height: normalizedHeight,
-    })
-  }, [
-    containerSize.height,
-    containerSize.width,
-    cur,
-    onViewportChange,
-    pan.x,
-    pan.y,
-    scaledHeight,
-    scaledWidth,
-  ])
+  // The part of the photo that is on the screen, as fractions of the photo.
+  const shownWidth = scaledWidth ? Math.min(1, containerSize.width / scaledWidth) : 1
+  const shownHeight = scaledHeight ? Math.min(1, containerSize.height / scaledHeight) : 1
+  const visiblePart = {
+    x: scaledWidth ? (1 - shownWidth) / 2 - pan.x / scaledWidth : 0,
+    y: scaledHeight ? (1 - shownHeight) / 2 - pan.y / scaledHeight : 0,
+    width: shownWidth,
+    height: shownHeight,
+  }
 
   useEffect(() => {
     ensureThumbVisible('smooth')
@@ -865,6 +781,22 @@ export function DetailView({
                 </div>
               </div>
             </div>
+            {compact || cropModeActive || !onZoomChange ? null : (
+              <ZoomControls
+                zoom={zoomValue}
+                minZoom={minZoom}
+                maxZoom={maxZoom}
+                step={zoomStep}
+                onZoom={(next) => onZoomChange(clampZoomValue(next))}
+                visible={visiblePart}
+                onMove={(x, y) =>
+                  setPan(clampPanState({ x: (0.5 - x) * scaledWidth, y: (0.5 - y) * scaledHeight }))
+                }
+                ratio={detailAspectRatio}
+              >
+                {detailImage}
+              </ZoomControls>
+            )}
           </>
         ) : (
           <div className="absolute inset-0 grid place-items-center">
@@ -1014,11 +946,6 @@ export function ThumbContent({ p }: { p: Photo }) {
       <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
         {p.displayType ?? p.type}
       </span>
-      <span
-        className="w-2.5 h-2.5 rounded-full border border-[var(--border,#E1D3B9)]"
-        style={{ backgroundColor: COLOR_MAP[p.tag] }}
-        aria-hidden
-      />
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
@@ -1031,18 +958,8 @@ export function ThumbContent({ p }: { p: Photo }) {
   )
 }
 
-export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
-  // Handled by window listeners in ProjectWorkspace.
-  const emit = (name: 'rate' | 'pick' | 'reject' | 'color', detail: any) => {
-    const ev = new CustomEvent(name, { detail })
-    window.dispatchEvent(ev)
-  }
-  const pickBadge: BadgeConfig = p.picked
-    ? { label: 'Picked', tone: 'success', icon: <CheckIcon className="h-3 w-3" />, ariaLabel: 'Picked asset' }
-    : p.rejected
-      ? { label: 'Rejected', tone: 'danger', icon: '×', ariaLabel: 'Rejected asset' }
-      : { label: 'Pending', tone: 'muted', icon: null, ariaLabel: 'Pick or reject pending' }
-
+/** Name and rating of a photo. The bar below the grid changes them. */
+export function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
     switch (p.status) {
       case 'READY':
@@ -1068,63 +985,47 @@ export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
   })()
 
   return (
-    <div className="border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 text-[11px]">
-      {/* The grid relies on all captions having the same height. */}
-      <div className="flex h-5 items-center justify-between gap-3">
-        <span className="min-w-0 text-[12px] font-semibold text-[var(--text,#1F1E1B)] truncate">
-          {p.name}
-        </span>
-        <div className="flex flex-none items-center whitespace-nowrap">
-          <Badge {...(statusBadge ?? pickBadge)} />
-        </div>
-      </div>
-      {twoLine ? (
-        <div className="mt-2 flex flex-col gap-1">
-          <div className="flex items-center justify-end gap-2">
-            <StarRow value={p.rating} onChange={(r) => emit('rate', { id: p.id, r })} />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.picked ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('pick', { id: p.id })}
-              title="Pick (P)"
-            >
-              P
-            </button>
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.rejected ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('reject', { id: p.id })}
-              title="Reject (X)"
-            >
-              X
-            </button>
-            <ColorSwatch value={p.tag} onPick={(t) => emit('color', { id: p.id, t })} />
-          </div>
-        </div>
-      ) : (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <StarRow value={p.rating} onChange={(r) => emit('rate', { id: p.id, r })} />
-            <ColorSwatch value={p.tag} onPick={(t) => emit('color', { id: p.id, t })} />
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.picked ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('pick', { id: p.id })}
-              title="Pick (P)"
-            >
-              P
-            </button>
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.rejected ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('reject', { id: p.id })}
-              title="Reject (X)"
-            >
-              X
-            </button>
-          </div>
-        </div>
-      )}
+    // The grid relies on all captions having the same height.
+    <div className="flex h-7 items-center justify-between gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-[12px]">
+      <span className="min-w-0 truncate font-semibold text-[var(--text,#1F1E1B)]">{p.name}</span>
+      <span className="flex flex-none items-center gap-1.5">
+        {p.rating ? (
+          <span
+            role="img"
+            aria-label={`${p.rating} star${p.rating === 1 ? '' : 's'}`}
+            className="inline-flex items-center gap-0.5 font-semibold text-[var(--primary,#A56A4A)]"
+          >
+            <StarIcon filled className="h-3.5 w-3.5" />
+            {p.rating}
+          </span>
+        ) : null}
+        {p.tag !== 'None' ? (
+          <span
+            role="img"
+            aria-label={p.tag}
+            title={p.tag}
+            className="h-3 w-3 rounded-full"
+            style={{ backgroundColor: COLOR_MAP[p.tag] }}
+          />
+        ) : null}
+        {p.picked ? (
+          <CheckIcon
+            role="img"
+            aria-label="Picked"
+            className="h-4 w-4 text-[var(--success,#34B37A)]"
+          />
+        ) : null}
+        {p.rejected ? (
+          <span
+            role="img"
+            aria-label="Rejected"
+            className="text-base leading-none text-[var(--danger,#C73A37)]"
+          >
+            ×
+          </span>
+        ) : null}
+        {statusBadge ? <Badge {...statusBadge} /> : null}
+      </span>
     </div>
   )
 }

@@ -16,16 +16,7 @@ const props = {
   metadataWarnings: [],
   metadataLoading: false,
   metadataError: null,
-  previewAsset: null,
-  detailZoom: 1,
-  detailMinZoom: 1,
-  detailMaxZoom: 4,
-  onDetailZoomIn: vi.fn(),
-  onDetailZoomOut: vi.fn(),
-  onDetailZoomReset: vi.fn(),
-  detailViewport: null,
   mode: 'mobile' as const,
-  hidePreview: true,
 }
 
 it('lists other projects only if there are any', () => {

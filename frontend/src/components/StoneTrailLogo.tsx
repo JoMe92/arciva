@@ -37,7 +37,7 @@ type StoneTrailLogoProps = {
 export function StoneTrailLogo({
   className = '',
   title = 'Archiver',
-  slogan = 'Archiver organize once, find forever.',
+  slogan,
   showLabel = true,
   mode,
   onToggleTheme,
@@ -66,7 +66,7 @@ export function StoneTrailLogo({
       </span>
       {showLabel ? (
         <span
-          className="stone-trail-logo__label flex flex-col gap-0.5 text-[15px] tracking-tight leading-tight"
+          className="stone-trail-logo__label flex flex-col gap-0.5 text-left text-[15px] tracking-tight leading-tight"
           aria-hidden
         >
           <span className="font-semibold">{title}</span>

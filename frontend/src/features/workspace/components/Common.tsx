@@ -134,31 +134,6 @@ export function StarIcon({ filled, className = '' }: { filled: boolean; classNam
   )
 }
 
-export function StarRow({
-  value,
-  onChange,
-}: {
-  value: number
-  onChange: (v: 0 | 1 | 2 | 3 | 4 | 5) => void
-}) {
-  const stars = [1, 2, 3, 4, 5] as const
-  return (
-    <div className="inline-flex items-center gap-0">
-      {stars.map((s) => (
-        <button
-          key={s}
-          type="button"
-          className={`rounded p-0.5 ${value >= s ? 'text-[var(--primary,#A56A4A)]' : 'text-[var(--border-strong,#C8BFAF)] hover:text-[var(--text-muted,#6B645B)]'}`}
-          onClick={() => onChange(s)}
-          aria-label={`Rate ${s} stars`}
-        >
-          <StarIcon filled={value >= s} className="h-4 w-4" />
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function ColorSwatch({
   value,
   onPick,

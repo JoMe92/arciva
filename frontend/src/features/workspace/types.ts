@@ -72,19 +72,6 @@ export type GridSelectOptions = {
 }
 
 
-export type InspectorViewportRect = {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export type InspectorPreviewPanCommand = {
-  x: number
-  y: number
-  token: number
-}
-
 export type WorkspaceFilterControls = {
   minStars: 0 | 1 | 2 | 3 | 4 | 5
   setMinStars: (value: 0 | 1 | 2 | 3 | 4 | 5) => void
@@ -125,13 +112,6 @@ export type MetadataSummary = {
   picked: boolean
   rejected: boolean
   hasEdits: boolean
-}
-
-export type InspectorPreviewData = {
-  src: string | null
-  thumbSrc: string | null
-  alt: string
-  placeholderRatio: PlaceholderRatio
 }
 
 export type ProjectOverviewData = {

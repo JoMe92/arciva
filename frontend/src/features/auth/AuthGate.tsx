@@ -56,7 +56,7 @@ export const AuthGate: React.FC = () => {
         <div className="mx-auto w-full max-w-7xl px-6 pt-8 sm:px-8 lg:px-10 short:pt-3">
           <StoneTrailLogo
             title="Archiver"
-            slogan="Archiver organize once, find forever."
+            slogan="Organize once, find forever."
             className="drop-shadow-sm"
           />
         </div>

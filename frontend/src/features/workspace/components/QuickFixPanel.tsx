@@ -317,18 +317,18 @@ function QuickFixPanelComponent({
 
   const panel = (
     <div
-      className={`flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overflow-x-hidden ${
-        compact ? 'px-1 py-3' : 'lg:pr-4'
+      className={`flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden ${
+        compact ? 'gap-3 px-1 py-3' : ''
       }`}
     >
       {disableMessage ? (
-        <div className="rounded-lg border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
+        <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">
           {disableMessage}
         </div>
       ) : null}
 
       {!disableMessage && (selectionCount > 1 || (!compact && historyButtons)) ? (
-        <div className="px-1">
+        <div className={compact ? 'px-1' : 'px-4 py-1'}>
           <div className="flex items-center justify-between gap-2">
             {selectionCount > 1 ? (
               <div className="flex-1">
@@ -362,7 +362,7 @@ function QuickFixPanelComponent({
       {disableMessage
         ? null
         : (errorMessage || (!compact && (previewBusy || saving))) && (
-            <div className="rounded-lg bg-[var(--surface-muted,#F3EBDD)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
+            <div className="mx-4 mb-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
               {errorMessage
                 ? errorMessage
                 : previewBusy
@@ -919,7 +919,7 @@ function QuickFixPanelComponent({
         </div>
       </QuickFixGroup>
 
-      <div className="rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">
+      <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {hasAdjustments

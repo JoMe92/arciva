@@ -7,11 +7,14 @@ const VISIBLE_MS = 6000
 export default function NoticeBar({
   notice,
   onUndo,
+  actionLabel = 'Undo',
   onClose,
 }: {
   /** The time starts again with every new object. */
   notice: { message: string }
   onUndo?: () => void
+  /** For another action than undo. */
+  actionLabel?: string
   onClose: () => void
 }) {
   useEffect(() => {
@@ -34,7 +37,7 @@ export default function NoticeBar({
           }}
           className="h-11 px-2 font-semibold underline"
         >
-          Undo
+          {actionLabel}
         </button>
       ) : null}
     </div>,

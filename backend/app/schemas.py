@@ -302,6 +302,8 @@ class AssetProjectUsage(BaseModel):
 class ProjectAssetsLinkIn(BaseModel):
     asset_ids: List[UUID]
     inheritance: Dict[UUID, Optional[UUID]] = Field(default_factory=dict)
+    # Take over rating and edits of the project the photo was added to last.
+    inherit_latest: bool = False
 
 
 class ProjectAssetsLinkOut(BaseModel):

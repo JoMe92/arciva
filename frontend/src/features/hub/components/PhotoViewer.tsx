@@ -3,7 +3,12 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { withBase } from '../../../shared/api/base'
 import TrashIcon from '../../../shared/icons/TrashIcon'
-import { ChevronLeftIcon, ChevronRightIcon, FolderIcon } from '../../workspace/components/icons'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  FolderIcon,
+  FolderPlusIcon,
+} from '../../workspace/components/icons'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 
@@ -15,6 +20,7 @@ type PhotoViewerProps = {
   /** Photos in the source, including those that are not loaded yet. */
   total: number
   onIndexChange: (index: number) => void
+  onAdd: () => void
   onDelete: () => void
   onClose: () => void
 }
@@ -25,6 +31,7 @@ export default function PhotoViewer({
   index,
   total,
   onIndexChange,
+  onAdd,
   onDelete,
   onClose,
 }: PhotoViewerProps) {
@@ -176,22 +183,24 @@ export default function PhotoViewer({
       </div>
 
       <div className="flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
-        {photo.projects?.length ? (
-          photo.projects.map((project) => (
-            <Link
-              key={project.project_id}
-              to={`/projects/${project.project_id}`}
-              className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
-            >
-              <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{project.title}</span>
-            </Link>
-          ))
-        ) : (
-          <p className="flex h-11 items-center px-1 text-sm text-white/70">
-            Not in a project yet. Open a project and import it from the library.
-          </p>
-        )}
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
+        >
+          <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
+          Add to project
+        </button>
+        {photo.projects?.map((project) => (
+          <Link
+            key={project.project_id}
+            to={`/projects/${project.project_id}`}
+            className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
+          >
+            <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{project.title}</span>
+          </Link>
+        ))}
       </div>
     </div>,
     document.body

@@ -23,17 +23,20 @@ import {
   photoMonthLabel,
   photosNotInProject,
   withoutAssets,
+  withProject,
 } from './utils'
 import { useDebouncedValue } from './hooks'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
+import type { ProjectApiResponse } from '../../shared/api/projects'
 import NoticeBar from '../../components/NoticeBar'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoViewer from './components/PhotoViewer'
-import { ChevronRightIcon, FilterIcon } from '../workspace/components/icons'
+import { ChevronRightIcon, FilterIcon, FolderPlusIcon } from '../workspace/components/icons'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 
 const PAGE_SIZE = 100
@@ -248,7 +251,12 @@ export default function ImageHubBrowser({
   const queryClient = useQueryClient()
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const lastPickedRef = useRef<string | null>(null)
-  const [notice, setNotice] = useState<{ message: string; undoIds?: string[] } | null>(null)
+  const [notice, setNotice] = useState<{
+    message: string
+    undoIds?: string[]
+    projectId?: string
+  } | null>(null)
+  const [adding, setAdding] = useState<HubTile[] | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const pickedTiles = picked ? tiles.filter((tile) => picked.has(tile.id)) : []
 
@@ -301,6 +309,22 @@ export default function ImageHubBrowser({
     refreshAll()
   }
 
+  const showAdded = (project: ProjectApiResponse, assetIds: string[]) => {
+    const ids = new Set(assetIds)
+    queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
+      { queryKey: ['imagehub-assets'] },
+      (data) => data && withProject(data, ids, project)
+    )
+    // The photos shown have not changed. Loading all of them again would be a waste.
+    void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'], refetchType: 'none' })
+    void queryClient.invalidateQueries({ queryKey: ['imagehub-projects'] })
+    void queryClient.invalidateQueries({ queryKey: ['projects'] })
+    const count = adding?.length ?? 0
+    setNotice({ message: `${countLabel(count)} added to ${project.title}.`, projectId: project.id })
+    setAdding(null)
+    setPicked(null)
+  }
+
   const trashOpenPhoto = () => {
     const neighbour = tiles[openIndex + 1] ?? tiles[openIndex - 1]
     if (neighbour) showPhoto(neighbour, true)
@@ -344,6 +368,18 @@ export default function ImageHubBrowser({
         {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
         {picked ? null : countLabel(total)}
       </span>
+      {pickedTiles.length ? (
+        <button
+          type="button"
+          onClick={() => setAdding(pickedTiles)}
+          aria-label="Add to project"
+          title="Add to project"
+          className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
+        >
+          <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />
+          {compact ? null : 'Add to project'}
+        </button>
+      ) : null}
       {pickedTiles.length ? (
         <button
           type="button"
@@ -722,6 +758,7 @@ export default function ImageHubBrowser({
             showPhoto(tiles[index], true)
             if (index >= tiles.length - LOAD_AHEAD) loadMore()
           }}
+          onAdd={() => setAdding([tiles[openIndex]])}
           onDelete={trashOpenPhoto}
           onClose={() => navigate(-1)}
         />
@@ -730,8 +767,18 @@ export default function ImageHubBrowser({
         <NoticeBar
           notice={notice}
           onClose={closeNotice}
-          onUndo={notice.undoIds ? () => void undoTrash(notice.undoIds!) : undefined}
+          actionLabel={notice.projectId ? 'Open' : undefined}
+          onUndo={
+            notice.projectId
+              ? () => navigate(`/projects/${notice.projectId}`)
+              : notice.undoIds
+                ? () => void undoTrash(notice.undoIds!)
+                : undefined
+          }
         />
+      ) : null}
+      {adding ? (
+        <AddToProjectDialog tiles={adding} onAdded={showAdded} onClose={() => setAdding(null)} />
       ) : null}
     </div>
   )

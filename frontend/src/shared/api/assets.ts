@@ -140,9 +140,15 @@ export async function listProjectAssets(
 
 export async function linkAssetsToProject(
   projectId: string,
-  payload: { assetIds: string[]; inheritance?: Record<string, string | null | undefined> }
+  payload: {
+    assetIds: string[]
+    inheritance?: Record<string, string | null | undefined>
+    /** Take over rating and edits of the project a photo was added to last. */
+    inheritLatest?: boolean
+  }
 ): Promise<LinkResponse> {
   const body: Record<string, unknown> = { asset_ids: payload.assetIds }
+  if (payload.inheritLatest) body.inherit_latest = true
   if (payload.inheritance) {
     const entries = Object.entries(payload.inheritance).filter(
       ([, value]) => typeof value === 'string' && value

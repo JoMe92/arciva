@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AskBar from '../features/agent/AskBar'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
@@ -12,6 +12,8 @@ import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
 import EmptyState from '../components/EmptyState'
 import SwitchHint from '../features/moving/SwitchHint'
+import { useWelcome } from '../features/moving/welcome'
+import { useAuth } from '../features/auth/AuthContext'
 import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import { startImport } from '../features/hub/importPhotos'
@@ -408,6 +410,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     queryFn: listProjects,
   })
 
+  const { user } = useAuth()
+  const { checking, welcome } = useWelcome(user?.id, !archiveMode && apiProjects?.length === 0)
+
   useEffect(() => {
     if (!apiProjects) return
     void carryOverArchive(apiProjects).then((changed) => {
@@ -698,7 +703,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           message={`Could not load projects from server: ${projectsErrorObj?.message ?? 'Unknown error'}`}
         />
       )}
-      {apiProjects && !filtered.length ? (
+      {apiProjects && !filtered.length && !checking ? (
         hasAnyFilters ? (
           <StateHint
             message="No projects match your current filters."
@@ -788,6 +793,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       )}
     </AppHeader>
   )
+
+  if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">

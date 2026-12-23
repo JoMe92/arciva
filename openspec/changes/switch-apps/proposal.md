@@ -4,7 +4,7 @@ Somebody who comes from Lightroom, Capture One or another app has thousands of p
 
 ## What Changes
 
-- A page asks which app the user comes from and shows the steps for it. It is offered to new accounts, in the empty library and in the settings.
+- A page asks which app the user comes from and shows the steps for it. New accounts see it once and can skip it. Afterwards it is offered on the empty start page, in the empty library and in the settings.
 - Catalogs of Lightroom Classic and Capture One are read. Before anything is imported, the user sees what is in them and what stays behind.
 - For all other apps, XMP files, metadata in the photos and the JSON files of Google Photos are read.
 - Albums and folders become projects. Ratings, labels, flags, keywords and captions come along.

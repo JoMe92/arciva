@@ -4,8 +4,12 @@
 The system SHALL offer to bring photos from another app to accounts without projects or photos, and in the settings. It SHALL show the steps for the app the user comes from.
 
 #### Scenario: New account
-- **WHEN** a user logs in to an account without projects
-- **THEN** the start page offers to switch from another app
+- **WHEN** a user opens the start page of an account without projects and photos for the first time on a device
+- **THEN** the user is asked which app they come from, and can skip it
+
+#### Scenario: Question was skipped
+- **WHEN** the user opens the start page again, still without projects
+- **THEN** the question does not come back, but the start page and the settings offer to switch
 
 ### Requirement: Reading catalogs
 The system SHALL read catalogs of Lightroom Classic and Capture One in the background, and SHALL show what they contain and what cannot be brought over before photos are uploaded. It MUST NOT run code in a catalog, and SHALL delete the file afterwards.

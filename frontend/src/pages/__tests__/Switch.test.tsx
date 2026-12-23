@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Switch from '../Switch'
 import { startMove } from '../../features/hub/importPhotos'
 import {
@@ -121,5 +121,28 @@ describe('Switch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Another app' }))
     choose('Folder with photos', [photo('Photos/notes.txt')])
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('no photos'))
+  })
+})
+
+describe('Welcome', () => {
+  it('can be skipped and does not come back', () => {
+    localStorage.clear()
+    vi.mocked(listCatalogs).mockResolvedValue([])
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[{ pathname: '/switch', state: { welcome: true } }]}>
+            <Routes>
+              <Route path="/switch" element={<Switch />} />
+              <Route path="/" element={<p>Start page</p>} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    )
+    expect(screen.getByRole('heading', { name: 'Welcome to Arciva' })).toBeInTheDocument()
+    expect(localStorage.getItem('arciva-welcomed-test-user')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.getByText('Start page')).toBeInTheDocument()
   })
 })

@@ -6,7 +6,8 @@
 ## 2. App
 - [x] 2.1 Page with steps, choice of files, overview and start
 - [x] 2.2 Offered to new accounts, in the empty library and in the settings
-- [x] 2.3 Keywords in the details and in the search
+- [x] 2.3 New accounts are asked once, and can skip it
+- [x] 2.4 Keywords in the details and in the search
 
 ## 3. Checks
 - [x] 3.1 Tests with catalogs made for them, and with a second account

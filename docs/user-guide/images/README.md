@@ -52,3 +52,5 @@ The screenshots show a test library, not photos of users. The photos come from [
 | [Sand Dunes](https://stocksnap.io/photo/sand-dunes-7C5AC54FE3) | Fabio Rose |
 | [Valledelaluna Chile](https://stocksnap.io/photo/valledelaluna-chile-73B63AD342) | Travel Coffee Book |
 | [Nature Sand](https://stocksnap.io/photo/nature-sand-NWQYGDIGEL) | Tiago Muraro |
+
+The photo that shows the camera profiles is a [RAW file of a Fujifilm X-H2](https://raw.pixls.us/getfile.php/6001/nice/sample). Two others are beside it, from an [X-T30](https://raw.pixls.us/getfile.php/3069/nice/sample) and an [X100V](https://raw.pixls.us/getfile.php/3812/nice/sample). They come from [raw.pixls.us](https://raw.pixls.us/), also CC0.

@@ -20,7 +20,7 @@ One photo is delivered as an image file, several as a ZIP archive. On phones, up
 
 Open the settings below the purposes to change:
 
-- **Format:** JPEG, PNG or TIFF.
+- **Format:** JPEG, PNG or TIFF. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
 - **JPEG quality:** higher means larger files.
 - **Longest side:** in pixels, or the original size. Photos are not enlarged beyond their content.
 - **Contact sheet:** an extra overview of all photos as PDF, JPEG or TIFF.

@@ -22,6 +22,7 @@ Edits belong to the project. In another project, the same photo can look differe
 
 | Tool | What you can change |
 | --- | --- |
+| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows. |
@@ -34,7 +35,7 @@ Edits belong to the project. In another project, the same photo can look differe
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 
-A good order is crop, exposure, colour, and details last.
+A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 

@@ -48,7 +48,7 @@ export default function PhotoDetailsDialog({
   const rows = buildMetadataRows(data?.metadata)
 
   return (
-    <ModalShell title="Details" onClose={onClose}>
+    <ModalShell title="Info" onClose={onClose}>
       <div className="space-y-4">
         {describeWarnings(data?.metadata_warnings ?? []).map((warning) => (
           <p key={warning} className="text-[13px] text-[var(--text-muted,#6B645B)]">

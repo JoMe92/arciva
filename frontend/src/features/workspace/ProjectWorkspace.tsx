@@ -39,7 +39,7 @@ import type {
 } from './types'
 import { TopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
-import { QuickFixAction } from './components/QuickFixMenu'
+import type { QuickFixAction } from './autoActions'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
@@ -2769,7 +2769,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               aria-valuetext={
                 rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
               }
-              aria-label="Resize Image Details panel"
+              aria-label="Resize photo panel"
               tabIndex={0}
               className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
               onPointerDown={handleRightHandlePointerDown}

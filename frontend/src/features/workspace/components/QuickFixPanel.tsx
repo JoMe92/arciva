@@ -923,8 +923,8 @@ function QuickFixPanelComponent({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {hasAdjustments
-              ? 'Reset clears all Quick Fix changes for this image.'
-              : 'No Quick Fix adjustments applied yet.'}
+              ? 'Reset removes all edits of this photo.'
+              : 'This photo has no edits.'}
           </span>
           <button
             type="button"
@@ -932,7 +932,7 @@ function QuickFixPanelComponent({
             disabled={controlsDisabled || !hasAdjustments}
             className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1 font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
           >
-            Reset Quick Fix
+            Reset all
           </button>
         </div>
       </div>

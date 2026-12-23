@@ -154,8 +154,8 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onShowDetails}
-          aria-label="Details"
-          title="Details (I)"
+          aria-label="Info"
+          title="Info (I)"
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <InfoIcon className="h-5 w-5" aria-hidden="true" />

@@ -224,7 +224,7 @@ The library SHALL offer to export the selected photos and the photo in the viewe
 The viewer of the library SHALL show capture date, camera, lens and exposure of a photo on request, and all data of its file.
 
 #### Scenario: Open the details
-- **WHEN** a user chooses "Details" or presses I in the viewer
+- **WHEN** a user chooses "Info" or presses I in the viewer
 - **THEN** capture date, camera, lens, exposure, dimensions, name and size of the file are shown as far as they are known
 
 #### Scenario: Wrong date

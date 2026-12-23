@@ -349,6 +349,44 @@ class TurnedPhoto(BaseModel):
     preview_url: Optional[str] = None
 
 
+CameraTime = Annotated[
+    datetime, Field(ge=datetime(1000, 1, 1), lt=datetime(9999, 1, 1))
+]
+
+
+class PhotoDateIn(BaseModel):
+    asset_id: UUID
+    taken_at: Optional[UtcDatetime] = None
+
+
+class PhotoDate(PhotoDateIn):
+    previous: Optional[UtcDatetime] = None
+
+
+class PhotoDatesChange(BaseModel):
+    """One of the four ways to change capture dates."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    #: The same date for all, as the clock of the camera should have shown it.
+    taken_at: Optional[CameraTime] = None
+    shift_seconds: Optional[int] = Field(None, ge=-(10**11), le=10**11)
+    from_file: bool = False
+    #: A date for each photo, to undo a change.
+    dates: Optional[List[PhotoDateIn]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoDatesChange":
+        ways = [
+            self.taken_at is not None,
+            self.shift_seconds is not None,
+            self.from_file,
+            self.dates is not None,
+        ]
+        if sum(ways) != 1 or (self.dates is None) == (self.asset_ids is None):
+            raise ValueError("Give either photos and one change, or dates.")
+        return self
+
+
 class AssetInteractionUpdateOut(BaseModel):
     items: List[AssetListItem]
 

@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Sequence
 from uuid import UUID
@@ -13,7 +12,7 @@ from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from ..imaging import read_exif
+from ..imaging import capture_date, read_exif
 from .photo_index import PHOTO_DATE, index_photo
 from .derivatives import derivative_urls, listed_images
 
@@ -403,23 +402,14 @@ async def ensure_asset_metadata_populated(
     storage: PosixStorage,
 ) -> None:
     cache_payload = load_metadata_cache(storage, asset)
-    cache_taken_at: datetime | None = None
-    if cache_payload:
-        taken_str = cache_payload.get("taken_at")
-        if isinstance(taken_str, str):
-            try:
-                cache_taken_at = datetime.fromisoformat(taken_str)
-            except ValueError:
-                cache_taken_at = None
     changed = False
     if cache_payload:
         cached_metadata = cache_payload.get("metadata")
         if cached_metadata and not asset.metadata_json:
             asset.metadata_json = cached_metadata
+            # Only now: later, a missing date may be the wish of the user.
+            asset.taken_at = asset.taken_at or capture_date(cached_metadata)
             index_photo(asset)
-            changed = True
-        if cache_taken_at and not asset.taken_at:
-            asset.taken_at = cache_taken_at
             changed = True
         cached_width = cache_payload.get("width")
         cached_height = cache_payload.get("height")
@@ -445,9 +435,6 @@ async def ensure_asset_metadata_populated(
                 asset,
                 {
                     "metadata": asset.metadata_json,
-                    "taken_at": (
-                        asset.taken_at.isoformat() if asset.taken_at else None
-                    ),
                     "width": asset.width,
                     "height": asset.height,
                     "warnings": warnings_from_text(asset.metadata_warnings),
@@ -538,7 +525,6 @@ async def ensure_asset_metadata_populated(
             asset,
             {
                 "metadata": asset.metadata_json,
-                "taken_at": (asset.taken_at.isoformat() if asset.taken_at else None),
                 "width": asset.width,
                 "height": asset.height,
                 "warnings": combined,

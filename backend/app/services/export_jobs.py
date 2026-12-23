@@ -23,6 +23,7 @@ from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
+from .photo_dates import corrected_date
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -338,18 +339,20 @@ async def process_export_job(job_id: UUID) -> None:
                     photo_edits,
                     turn,
                 )
-                renderings.append(
-                    (asset.original_filename, source_path, dest_path, rendering)
-                )
+                renderings.append((asset, source_path, dest_path, rendering))
 
-            for index, (name, source_path, dest_path, rendering) in enumerate(
+            for index, (asset, source_path, dest_path, rendering) in enumerate(
                 renderings, start=1
             ):
                 try:
                     copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
-                    raise RuntimeError(f"Could not render {name}: {exc}") from exc
-                exported.append(ExportedFile(source_path, dest_path, copied))
+                    raise RuntimeError(
+                        f"Could not render {asset.original_filename}: {exc}"
+                    ) from exc
+                exported.append(
+                    ExportedFile(source_path, dest_path, copied, corrected_date(asset))
+                )
 
                 job.exported_files = index
                 job.progress = min(90, int((index / max(total, 1)) * 90))

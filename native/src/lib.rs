@@ -317,6 +317,7 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
 
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;

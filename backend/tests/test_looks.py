@@ -19,7 +19,8 @@ async def test_looks_are_saved_replaced_and_deleted(client):
     assert first.status_code == 200
     look = first.json()
     assert look["name"] == "Evening"
-    assert look["adjustments"] == {"color": {"temperature": 0.4, "tint": 0}}
+    color = {"temperature": 0.4, "tint": 0, "saturation": 0, "vibrance": 0}
+    assert look["adjustments"] == {"color": color}
 
     edits["color"]["temperature"] = 0.1
     second = await client.put(

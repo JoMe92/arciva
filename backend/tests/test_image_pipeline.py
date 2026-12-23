@@ -116,6 +116,22 @@ async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
 
 
 @pytest.mark.asyncio
+async def test_export_contains_the_saturation(client, add_photo):
+    asset = await add_photo(_jpeg(color=(200, 90, 40)))
+    url = f"/v1/projects/{add_photo.project_id}/assets/{asset.id}/quick-fix"
+    spreads = []
+    for color in ({"saturation": -1}, {}, {"vibrance": 0.5}):
+        adjustments = {"color": color, "exposure": {"exposure": 0.01}}
+        saved = await client.patch(url, json=adjustments)
+        assert saved.is_success, saved.text
+        _, image = await _export(client, add_photo.project_id, asset)
+        red, _, blue = image.convert("RGB").getpixel((300, 200))
+        spreads.append(red - blue)
+    assert abs(spreads[0]) <= 2
+    assert spreads[0] < spreads[1] < spreads[2]
+
+
+@pytest.mark.asyncio
 async def test_exported_files_keep_their_names(client, add_photo):
     async def export(names, **settings):
         photos = [await add_photo(_jpeg(exif=_camera_exif()), name) for name in names]

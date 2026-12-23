@@ -43,7 +43,7 @@ describe('LooksTool', () => {
     fireEvent.click(button)
     expect(onApply.mock.calls[0][0].color.temperature).toBe(0.4)
     fireEvent.click(screen.getByRole('button', { name: 'Mono' }))
-    expect(onApply.mock.calls[1][0].hsl.red.saturation).toBe(-1)
+    expect(onApply.mock.calls[1][0].color.saturation).toBe(-1)
   })
 
   it('saves the edits without the crop', async () => {

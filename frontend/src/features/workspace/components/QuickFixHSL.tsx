@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { QuickFixHslState } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
-import { SliderControl, SliderControlProps } from './QuickFixSlider'
+import { formatSigned, SliderControl, SliderControlProps } from './QuickFixSlider'
 
 type HSLChannel = keyof QuickFixHslState
 
@@ -65,9 +65,10 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                     <SliderControl
                         label="Hue"
                         value={current.hue}
-                        min={-30}
-                        max={30} // Assuming standard shift range, user can verify
-                        step={1}
+                        min={-1}
+                        max={1}
+                        steps={60}
+                        format={(value) => `${formatSigned(value * 30)}°`}
                         disabled={disabled}
                         onChange={(v) => updateChannel('hue', v)}
                         {...sliderEvents}
@@ -77,7 +78,6 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                         value={current.saturation}
                         min={-1}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => updateChannel('saturation', v)}
                         {...sliderEvents}
@@ -87,7 +87,6 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                         value={current.luminance}
                         min={-1}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => updateChannel('luminance', v)}
                         {...sliderEvents}

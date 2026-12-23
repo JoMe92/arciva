@@ -637,6 +637,8 @@ class ExposureSettings(BaseModel):
 class ColorSettings(BaseModel):
     temperature: float = 0.0
     tint: float = 0.0
+    saturation: float = 0.0
+    vibrance: float = 0.0
 
 
 class GrainSettings(BaseModel):

@@ -10,7 +10,7 @@ import {
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
 } from '../quickFixState'
-import { SliderControl } from './QuickFixSlider'
+import { formatSigned, SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
@@ -60,9 +60,6 @@ type QuickFixPanelProps = {
   onUndo?: () => void
   onRedo?: () => void
 }
-
-const formatSigned = (value: number, digits = 2) =>
-  `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`
 
 function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -427,7 +424,8 @@ function QuickFixPanelComponent({
             value={displayedState.exposure.exposure}
             min={-2}
             max={2}
-            step={0.05}
+            steps={80}
+            format={(value) => `${formatSigned(value, 2)} EV`}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -435,7 +433,6 @@ function QuickFixPanelComponent({
                 exposure: { ...prev.exposure, exposure: value },
               }))
             }
-            format={(value) => `${formatSigned(value, 2)} EV`}
             {...sliderEvents}
             data-testid="quickfix-exposure-slider"
           />
@@ -443,8 +440,8 @@ function QuickFixPanelComponent({
             label="Contrast"
             value={displayedState.exposure.contrast}
             min={0.2}
-            max={2.5}
-            step={0.05}
+            max={2}
+            center={1}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -452,7 +449,6 @@ function QuickFixPanelComponent({
                 exposure: { ...prev.exposure, contrast: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
             data-testid="quickfix-contrast-slider"
           />
@@ -461,7 +457,6 @@ function QuickFixPanelComponent({
             value={displayedState.exposure.highlights}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -469,7 +464,6 @@ function QuickFixPanelComponent({
                 exposure: { ...prev.exposure, highlights: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <SliderControl
@@ -477,7 +471,6 @@ function QuickFixPanelComponent({
             value={displayedState.exposure.shadows}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -485,7 +478,6 @@ function QuickFixPanelComponent({
                 exposure: { ...prev.exposure, shadows: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <div className="flex justify-end">
@@ -521,7 +513,6 @@ function QuickFixPanelComponent({
             value={displayedState.color.temperature}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -529,7 +520,6 @@ function QuickFixPanelComponent({
                 color: { ...prev.color, temperature: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <SliderControl
@@ -537,7 +527,6 @@ function QuickFixPanelComponent({
             value={displayedState.color.tint}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -545,7 +534,34 @@ function QuickFixPanelComponent({
                 color: { ...prev.color, tint: value },
               }))
             }
-            format={(value) => formatSigned(value)}
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Vibrance"
+            value={displayedState.color.vibrance}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                color: { ...prev.color, vibrance: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Saturation"
+            value={displayedState.color.saturation}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                color: { ...prev.color, saturation: value },
+              }))
+            }
             {...sliderEvents}
           />
           <div className="flex justify-end">
@@ -594,7 +610,6 @@ function QuickFixPanelComponent({
             value={displayedState.detail.sharpenAmount}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -602,7 +617,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, sharpenAmount: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
           />
           <SliderControl
@@ -610,7 +624,9 @@ function QuickFixPanelComponent({
             value={displayedState.detail.sharpenRadius}
             min={0.1}
             max={3.0}
-            step={0.1}
+            initial={1}
+            steps={29}
+            format={(value) => `${value.toFixed(1)} px`}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -618,7 +634,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, sharpenRadius: value },
               }))
             }
-            format={(value) => value.toFixed(1)}
             {...sliderEvents}
           />
           <SliderControl
@@ -626,7 +641,6 @@ function QuickFixPanelComponent({
             value={displayedState.detail.clarity}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -634,7 +648,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, clarity: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
           />
           <SliderControl
@@ -642,7 +655,6 @@ function QuickFixPanelComponent({
             value={displayedState.detail.dehaze}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -650,7 +662,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, dehaze: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
           />
           <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
@@ -660,7 +671,6 @@ function QuickFixPanelComponent({
             value={displayedState.detail.denoiseLuminance}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -668,7 +678,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, denoiseLuminance: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
           />
           <SliderControl
@@ -676,7 +685,6 @@ function QuickFixPanelComponent({
             value={displayedState.detail.denoiseColor}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -684,7 +692,6 @@ function QuickFixPanelComponent({
                 detail: { ...prev.detail, denoiseColor: value },
               }))
             }
-            format={(value) => value.toFixed(2)}
             {...sliderEvents}
           />
 
@@ -708,7 +715,6 @@ function QuickFixPanelComponent({
             value={displayedState.grain.amount}
             min={0}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -716,7 +722,6 @@ function QuickFixPanelComponent({
                 grain: { ...prev.grain, amount: value },
               }))
             }
-            format={(value) => `${Math.round(value * 100)}%`}
             {...sliderEvents}
           />
           <div className="space-y-2">
@@ -769,7 +774,6 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.amount}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -784,7 +788,7 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.midpoint}
             min={0}
             max={1}
-            step={0.05}
+            initial={0.5}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -799,7 +803,7 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.roundness}
             min={-1}
             max={1}
-            step={0.05}
+            initial={0.5}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -814,7 +818,7 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.feather}
             min={0}
             max={1}
-            step={0.05}
+            initial={0.5}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -844,7 +848,6 @@ function QuickFixPanelComponent({
             value={displayedState.geometry.vertical}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -852,7 +855,6 @@ function QuickFixPanelComponent({
                 geometry: { ...prev.geometry, vertical: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <SliderControl
@@ -860,7 +862,6 @@ function QuickFixPanelComponent({
             value={displayedState.geometry.horizontal}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -868,7 +869,6 @@ function QuickFixPanelComponent({
                 geometry: { ...prev.geometry, horizontal: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
@@ -878,7 +878,6 @@ function QuickFixPanelComponent({
             value={displayedState.geometry.distortionK1}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -886,7 +885,6 @@ function QuickFixPanelComponent({
                 geometry: { ...prev.geometry, distortionK1: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
           <SliderControl
@@ -894,7 +892,6 @@ function QuickFixPanelComponent({
             value={displayedState.geometry.distortionK2}
             min={-1}
             max={1}
-            step={0.05}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -902,7 +899,6 @@ function QuickFixPanelComponent({
                 geometry: { ...prev.geometry, distortionK2: value },
               }))
             }
-            format={(value) => formatSigned(value)}
             {...sliderEvents}
           />
 

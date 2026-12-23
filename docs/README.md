@@ -12,6 +12,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
   - [Library, similar photos and trash](user-guide/library.md)
   - [Viewing and choosing](user-guide/choosing.md)
   - [Editing](user-guide/editing.md)
+  - [RAW photos](user-guide/raw.md)
   - [Suggestions and AI](user-guide/suggestions.md)
   - [Exporting](user-guide/exporting.md)
   - [Arciva on the phone](user-guide/phone.md)

@@ -1,0 +1,5 @@
+- [x] 1.1 Colors of new cameras, and of similar ones for unknown cameras
+- [x] 1.2 Black from the covered edge of the sensor if the values are impossible
+- [x] 1.3 Crop of the camera for photos that LibRaw develops
+- [x] 1.4 Note in the profile tool
+- [x] 1.5 Checked with files of new cameras, and that known cameras did not change

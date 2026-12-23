@@ -18,6 +18,7 @@ const profile = (id: string, name: string, in_camera = true, measured = true) =>
 })
 const FUJI: PhotoProfiles = {
   available: true,
+  colors_known: true,
   camera: 'X-T3',
   used: 'fujifilm-classic-chrome',
   profiles: [
@@ -50,6 +51,7 @@ describe('ProfileTool', () => {
   it('starts with the standard and marks the look of the camera', async () => {
     show(null, () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+    expect(screen.queryByRole('note')).toBeNull()
     expect(screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })).not.toBeChecked()
   })
 
@@ -92,6 +94,12 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve({ ...FUJI, available: false }))
     expect(await screen.findByText(/cannot be developed/)).toBeInTheDocument()
     expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('says when the camera is too new for exact colors', async () => {
+    show(null, () => Promise.resolve({ ...FUJI, camera: 'X-T6', colors_known: false }))
+    expect(await screen.findByRole('note')).toHaveTextContent('does not know the X-T6 yet')
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
   })
 
   it('says when the profiles cannot be loaded', async () => {

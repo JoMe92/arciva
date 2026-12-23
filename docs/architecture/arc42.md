@@ -75,6 +75,10 @@ The database changes its own schema at the start, see [Change the database](../b
 5. In one pass, Rust decodes the photo and creates all previews, while exiftool reads the metadata.
 6. The file moves to `originals/`, and the photo becomes `READY`.
 
+### RAW photos
+
+LibRaw (`rawpy`) reads the sensor data, and Rust develops them (`native/src/raw.rs`, `lens.rs`, `profile.rs`). The import stores the developed photo as a JPEG in full size, from which the smaller previews are made. Exports use the same development, so they look like the screen. The browser cannot develop RAW files: the server delivers the preview with the chosen camera profile, and the browser renders the other edits on top. The profiles are in `native/src/profiles.json`, and `tools/camera_profiles` makes them.
+
 ### Editing
 
 The browser renders the preview with the WASM build of `quickfix-renderer`. Only the settings are saved, in `asset_metadata_states`. When you zoom in, the server renders the visible part from the original. Server and browser use the same renderer, so an export looks like the preview.

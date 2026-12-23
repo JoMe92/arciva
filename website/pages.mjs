@@ -20,6 +20,7 @@ export const SECTIONS = [
       { source: 'user-guide/library.md', path: 'guide/library/', nav: 'Library and trash' },
       { source: 'user-guide/choosing.md', path: 'guide/choosing/', nav: 'Viewing and choosing' },
       { source: 'user-guide/editing.md', path: 'guide/editing/', nav: 'Editing' },
+      { source: 'user-guide/raw.md', path: 'guide/raw/', nav: 'RAW photos' },
       { source: 'user-guide/suggestions.md', path: 'guide/suggestions/', nav: 'Suggestions and AI' },
       { source: 'user-guide/exporting.md', path: 'guide/exporting/', nav: 'Exporting' },
       { source: 'user-guide/phone.md', path: 'guide/phone/', nav: 'On the phone' },

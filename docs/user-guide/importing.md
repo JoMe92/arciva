@@ -30,9 +30,9 @@ A rating, color label or flag that is stored in a photo itself is used in every 
 | Type | Formats |
 | --- | --- |
 | Photos | JPEG, PNG, TIFF, HEIC, HEIF, HIF, AVIF, WebP, GIF, BMP |
-| RAW | DNG, RAF, CR2, CR3, NEF, ARW, RW2, ORF, RAW |
+| RAW | 3FR, ARW, CR2, CR3, CRW, DCR, DNG, ERF, FFF, IIQ, KDC, MEF, MOS, MRW, NEF, NRW, ORF, ORI, PEF, RAF, RAW, RW2, RWL, SR2, SRF, SRW, X3F |
 
-Other files in a folder, such as videos, are left out. The server sets the largest file size.
+[RAW photos](raw.md) explains how RAW files are developed and which cameras have limits. Other files in a folder, such as videos, are left out. The server sets the largest file size.
 
 ## Duplicates
 

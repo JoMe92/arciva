@@ -185,6 +185,9 @@ def test_samples_of_many_cameras(path):
         for photo in (ImageOps.exif_transpose(image), picture)
     )
     assert np.abs(ours - theirs).mean() < 25
-    # Gray stays gray: without this, wrong black levels show up as a tint.
-    tint = (ours - theirs).mean(axis=(0, 1))
+    # Gray stays gray: without this, wrong black levels show up as a tint. Strong colors
+    # differ, as cameras exaggerate them.
+    vividness = np.ptp(theirs, axis=2)
+    gray = vividness <= max(25, np.percentile(vividness, 10))
+    tint = (ours - theirs)[gray].mean(axis=0)
     assert np.ptp(tint) < 20, tint

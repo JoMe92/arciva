@@ -74,7 +74,9 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `GET /v1/assets/{id}/preview` | Large preview |
 | `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
 | `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
-| `POST /v1/assets/{id}/reprocess` | Process the photo again |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
+| `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
+| `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
 

@@ -13,11 +13,13 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 import threading
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import arciva_imaging
 import numpy as np
 from PIL import Image, ImageOps
+
+from . import raw_colors
 
 try:  # pragma: no cover - import guarded for environments without rawpy
     import rawpy
@@ -106,14 +108,26 @@ _REC2020_FROM_SRGB = np.array(
 )
 
 
-def _color_matrix(raw: Any) -> np.ndarray:
+def _knows_colors(raw: Any, camera: raw_colors.Camera) -> bool:
+    """Whether the colors of this camera were measured, by us or by LibRaw."""
+    return bool(
+        np.any(raw.color_matrix)
+        or raw_colors.measured(camera)
+        or np.any(raw.rgb_xyz_matrix)
+    )
+
+
+def _color_matrix(raw: Any, camera: raw_colors.Camera) -> np.ndarray:
     """From white balanced colors of the camera to linear Rec. 2020."""
     # DNG files bring their own.
     to_srgb = np.array(raw.color_matrix)[:3, :3]
     if not to_srgb.any():
-        from_xyz = np.array(raw.rgb_xyz_matrix)[:3]
+        # LibRaw takes new cameras for older ones whose name begins alike.
+        from_xyz = np.array(
+            raw_colors.measured(camera) or raw.rgb_xyz_matrix, dtype=float
+        )[:3]
         if not from_xyz.any():
-            return _REC2020_FROM_SRGB
+            from_xyz = np.array(raw_colors.similar(camera), dtype=float)
         from_srgb = from_xyz @ _XYZ_FROM_SRGB
         # White stays white.
         from_srgb /= from_srgb.sum(axis=1, keepdims=True)
@@ -145,7 +159,52 @@ def _black_is_unknown(raw: Any) -> bool:
     return int(raw.raw_image.min()) > raw.white_level / 100
 
 
-def linear_photo(raw: Any) -> arciva_imaging.LinearPhoto:
+def _levels(raw: Any) -> tuple[list[float], float]:
+    """What the sensor gives for black, by color, and for white."""
+    black = raw.black_level_per_channel
+    levels = [black[0], (black[1] + black[3]) / 2, black[2]]
+    # Some sensors reach their limit before the numbers do.
+    white = min([raw.white_level, *(raw.camera_white_level_per_channel or [])])
+    if white >= raw.white_level / 8:
+        return levels, white
+    # LibRaw read both from the wrong place, as Canon moves them in new cameras. But the
+    # edge of the sensor is covered, so it is black.
+    sizes = raw.sizes
+    if sizes.left_margin >= 32:
+        rows = slice(sizes.top_margin, sizes.top_margin + sizes.height)
+        edge = raw.raw_image[rows, 8 : sizes.left_margin - 8]
+        levels = [float(np.median(edge))] * 3
+    return levels, raw.white_level
+
+
+#: Quarter turns to the left for the numbers that LibRaw gives.
+_TURNS = {3: 2, 5: 1, 6: 3}
+
+
+def _developed_by_libraw(raw: Any) -> np.ndarray:
+    """All colors at each pixel, or a rare sensor."""
+    # Afterwards LibRaw has forgotten how the camera was held.
+    sizes = raw.sizes
+    pixels = raw.postprocess(
+        output_bps=16,
+        gamma=(1, 1),
+        no_auto_bright=True,
+        use_camera_wb=True,
+        output_color=rawpy.ColorSpace.Rec2020,
+        user_flip=0,
+    )
+    # Not if LibRaw turned or stretched the pixels of the sensor.
+    if pixels.shape[:2] == (sizes.height, sizes.width):
+        left, top, width, height = _photo_area(sizes)
+        left, top = left - sizes.left_margin, top - sizes.top_margin
+        pixels = pixels[top : top + height, left : left + width]
+    turns = _TURNS.get(sizes.flip, 0)
+    return np.ascontiguousarray(np.rot90(pixels, turns))
+
+
+def linear_photo(
+    raw: Any, camera: raw_colors.Camera = raw_colors.UNKNOWN
+) -> arciva_imaging.LinearPhoto:
     """The colors the sensor saw, with the white balance of the camera.
 
     Linear Rec. 2020 with 16 bits, before any curve. See ``raw::Linear`` in native/.
@@ -159,16 +218,7 @@ def linear_photo(raw: Any) -> arciva_imaging.LinearPhoto:
         or raw.sizes.pixel_aspect != 1
         or _black_is_unknown(raw)
     ):
-        # All colors at each pixel, or a rare sensor.
-        pixels = np.ascontiguousarray(
-            raw.postprocess(
-                output_bps=16,
-                gamma=(1, 1),
-                no_auto_bright=True,
-                use_camera_wb=True,
-                output_color=rawpy.ColorSpace.Rec2020,
-            )
-        )
+        pixels = _developed_by_libraw(raw)
         return arciva_imaging.LinearPhoto.from_pixels(
             pixels, pixels.shape[1], pixels.shape[0]
         )
@@ -184,9 +234,7 @@ def linear_photo(raw: Any) -> arciva_imaging.LinearPhoto:
             for x in range(period)
         )
     ]
-    black = raw.black_level_per_channel
-    # Some sensors reach their limit before the numbers do.
-    white = min([raw.white_level, *(raw.camera_white_level_per_channel or [])])
+    black, white = _levels(raw)
     balance = raw.camera_whitebalance[:3]
     if not all(value > 0 for value in balance):
         balance = raw.daylight_whitebalance[:3]
@@ -196,12 +244,33 @@ def linear_photo(raw: Any) -> arciva_imaging.LinearPhoto:
         values.shape[1],
         area,
         colors,
-        [black[0], (black[1] + black[3]) / 2, black[2]],
+        black,
         white,
         list(balance),
-        _color_matrix(raw).tolist(),
+        _color_matrix(raw, camera).tolist(),
         raw.sizes.flip,
     )
+
+
+def _camera(thumbnail: Optional[RawPyThumbnail]) -> raw_colors.Camera:
+    """Who made the photo. LibRaw knows it but rawpy does not tell."""
+    if thumbnail is None or thumbnail.format != "jpeg":
+        return raw_colors.UNKNOWN
+    try:
+        exif = Image.open(BytesIO(thumbnail.data)).getexif()
+    except (OSError, ValueError, SyntaxError):
+        return raw_colors.UNKNOWN
+    return raw_colors.camera(str(exif.get(271, "")), str(exif.get(272, "")))
+
+
+class SmallRaw(NamedTuple):
+    """A RAW photo for previews with several profiles."""
+
+    linear: arciva_imaging.LinearPhoto
+    #: For the brightness, see ``LinearPhoto.finish``.
+    reference: Optional[bytes]
+    #: False if a similar camera had to stand in.
+    colors_known: bool
 
 
 def _reference(thumbnail: Optional[RawPyThumbnail]) -> Optional[bytes]:
@@ -343,7 +412,7 @@ class RawPyAdapter:
         Returns
         -------
         Optional[tuple[list[float], list[list[float]]]]
-            None if LibRaw does not know them for this camera.
+            None if nobody measured them for this camera.
         """
 
         if rawpy is None:  # pragma: no cover - guarded import path
@@ -351,7 +420,11 @@ class RawPyAdapter:
         try:
             with rawpy.imread(str(path)) as raw:
                 balance = [float(value) for value in raw.camera_whitebalance[:3]]
-                from_xyz = np.array(raw.rgb_xyz_matrix, dtype=float)[:3]
+                # LibRaw takes new cameras for older ones whose name begins alike.
+                camera = _camera(self._extract_thumbnail(raw))
+                from_xyz = np.array(
+                    raw_colors.measured(camera) or raw.rgb_xyz_matrix, dtype=float
+                )[:3]
                 to_srgb = np.array(raw.color_matrix, dtype=float)[:3, :3]
                 if not from_xyz.any() and abs(np.linalg.det(to_srgb)) > 1e-6:
                     # DNG files bring another one, for colors balanced for daylight.
@@ -364,9 +437,7 @@ class RawPyAdapter:
             return None
         return balance, from_xyz.tolist()
 
-    def small(
-        self, path: Path, long_edge: int
-    ) -> tuple[arciva_imaging.LinearPhoto, Optional[bytes]]:
+    def small(self, path: Path, long_edge: int) -> SmallRaw:
         """
         Read a RAW file for previews with several profiles.
 
@@ -379,8 +450,8 @@ class RawPyAdapter:
 
         Returns
         -------
-        tuple[LinearPhoto, Optional[bytes]]
-            The colors and the reference for the brightness, both for ``finish``.
+        SmallRaw
+            The colors and what else is needed to finish the photo.
         """
 
         if rawpy is None:  # pragma: no cover - guarded import path
@@ -393,7 +464,8 @@ class RawPyAdapter:
                     raise RawPyAdapterError("the white balance is unknown")
                 with _developing:
                     photo, reference = self._linear(raw, thumbnail)
-                    return photo.small(long_edge), reference
+                    known = _knows_colors(raw, _camera(thumbnail))
+                    return SmallRaw(photo.small(long_edge), reference, known)
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 
@@ -408,7 +480,8 @@ class RawPyAdapter:
         raw: Any, thumbnail: Optional[RawPyThumbnail]
     ) -> tuple[arciva_imaging.LinearPhoto, Optional[bytes]]:
         """The photo without the errors of the lens, and the picture of the camera."""
-        photo, reference = linear_photo(raw), _reference(thumbnail)
+        photo = linear_photo(raw, _camera(thumbnail))
+        reference = _reference(thumbnail)
         if reference:
             photo = photo.corrected(reference) or photo
         return photo, reference

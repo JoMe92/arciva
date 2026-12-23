@@ -59,9 +59,9 @@ _SLIDERS = {
     "vignette": ("vignette", "amount", -1, 1),
 }
 #: These depend on the single photo.
-_FRAMING = ("crop", "geometry", "distortion")
+_FRAMING = ("crop", "geometry", "distortion", "retouch")
 #: What the edits of the look build on. The profile develops a RAW photo.
-_BASIS = (*_FRAMING, "profile")
+_BASIS = (*_FRAMING, "profile", "layers")
 #: Pictures to compare, side by side.
 _COMPARED = (512, 512)
 #: Some results are enough to judge many photos by.
@@ -179,7 +179,9 @@ class Api:
         self, photo_id: str, project_id: str, adjustments: _Adjustments
     ) -> _Adjustments:
         path = f"/v1/projects/{project_id}/assets/{photo_id}/quick-fix"
-        return adjustments_of(await self.json("PATCH", path, json=adjustments))
+        # The API keeps layers and repairs that are not mentioned.
+        exact = {"layers": [], "retouch": [], **adjustments}
+        return adjustments_of(await self.json("PATCH", path, json=exact))
 
 
 def batches(items: list[str], size: int) -> list[list[str]]:
@@ -1579,6 +1581,11 @@ def _with_style(
     def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
         framing = {k: v for k, v in adjustments.items() if k in _FRAMING}
         copied = {k: v for k, v in style.items() if k not in _FRAMING}
+        # Layers that were painted or found belong to their photo.
+        layers = [x for x in copied.pop("layers", []) if not schemas.is_drawn(x)]
+        layers += filter(schemas.is_drawn, adjustments.get("layers", []))
+        if layers:
+            copied["layers"] = layers[-schemas.MAX_LAYERS :]
         if "profile" in adjustments:
             copied.setdefault("profile", adjustments["profile"])
         return {**copied, **framing}

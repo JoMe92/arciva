@@ -26,6 +26,8 @@ class PhotoKey(NamedTuple):
     turn: int
     #: The camera profile if `source` is a RAW file.
     profile: str | None = None
+    #: Where the images are that the adjustments refer to.
+    images: Path | None = None
 
 
 class FullPhotos:
@@ -79,7 +81,9 @@ class FullPhotos:
         source: str | bytes = str(key.source)
         if key.profile:
             source = RawPyAdapter().develop(key.source, profile=key.profile)
-        return arciva_imaging.FinishedPhoto(source, key.adjustments, key.turn)
+        return arciva_imaging.FinishedPhoto(
+            source, key.adjustments, key.turn, key.images
+        )
 
     def _forget(self, key: PhotoKey) -> None:
         self._photos.pop(key, None)

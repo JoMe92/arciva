@@ -173,6 +173,7 @@ async def _delete_for_good(
             sidecar_path(original).unlink(missing_ok=True)
         storage.remove_original(asset.storage_uri)
         storage.remove_derivatives(asset.sha256)
+        storage.remove_edit_images(asset.id)
 
 
 async def empty_trash(

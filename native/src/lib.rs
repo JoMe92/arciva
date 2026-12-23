@@ -72,9 +72,9 @@ fn process_photo(
 /// `format` is `JPEG`, `PNG` or `TIFF`; `quality` applies to JPEG. `long_edge`
 /// limits the finished, cropped photo. The photo is turned clockwise by `quarters`
 /// before the adjustments. PNG and TIFF keep more than 8 bits per color if the photo
-/// is only turned.
+/// is only turned. `images` is the folder with the PNG files the adjustments refer to.
 #[pyfunction]
-#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0))]
+#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0, images=None))]
 #[allow(clippy::too_many_arguments)]
 fn export_photo(
     py: Python<'_>,
@@ -85,6 +85,7 @@ fn export_photo(
     adjustments: Option<String>,
     long_edge: Option<u32>,
     quarters: u8,
+    images: Option<PathBuf>,
 ) -> PyResult<(u32, u32)> {
     let format = export::Format::parse(format, quality).map_err(PyValueError::new_err)?;
     py.detach(|| {
@@ -96,7 +97,7 @@ fn export_photo(
         let (size, file) = if let Some(file) = deep {
             ((photo.image.width(), photo.image.height()), file)
         } else {
-            let photo = photo::render(photo, adjustments.as_deref(), long_edge)?;
+            let photo = photo::render(photo, adjustments.as_deref(), long_edge, images.as_deref())?;
             ((photo.width, photo.height), export::encode(photo, format)?)
         };
         std::fs::write(&target, file).map_err(|e| e.to_string())?;
@@ -112,16 +113,17 @@ struct FinishedPhoto(photo::Finished);
 #[pymethods]
 impl FinishedPhoto {
     #[new]
-    #[pyo3(signature = (source, adjustments=None, quarters=0))]
+    #[pyo3(signature = (source, adjustments=None, quarters=0, images=None))]
     fn new(
         py: Python<'_>,
         source: Source,
         adjustments: Option<String>,
         quarters: u8,
+        images: Option<PathBuf>,
     ) -> PyResult<Self> {
         py.detach(|| {
             let photo = photo::open(&source.read()?, quarters)?;
-            photo::Finished::new(photo, adjustments.as_deref())
+            photo::Finished::new(photo, adjustments.as_deref(), images.as_deref())
         })
         .map(Self)
         .map_err(|e: String| PyValueError::new_err(e))

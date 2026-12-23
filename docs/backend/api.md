@@ -62,6 +62,8 @@ Tokens are kept in memory. A restart of the API ends open uploads, and the API m
 | `GET /v1/assets/{id}/preview` | Large preview |
 | `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
 | `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
+| `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
+| `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.

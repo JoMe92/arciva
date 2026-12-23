@@ -80,6 +80,7 @@ The volumes in `deploy/docker-compose.local.yml` decide this. Create that file a
 | In the container | Content | Back up? |
 | --- | --- | --- |
 | `/data/media/originals` | Your photos, named after their checksum. A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
+| `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
 | `/data/db` | SQLite database, if used | **Yes**, if used |

@@ -975,7 +975,7 @@ checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
 [[package]]
 name = "quickfix-renderer"
 version = "0.5.0"
-source = "git+https://github.com/JoMe92/arciva-chroma-lab?tag=v0.5.0#a380dcc78119def808daa6dc158c8fbf70d0fffd"
+source = "git+https://github.com/JoMe92/arciva-chroma-lab?rev=628b2d9fa6ef15a56d555c2a6bb3dacc2a663bb0#628b2d9fa6ef15a56d555c2a6bb3dacc2a663bb0"
 dependencies = [
  "async-trait",
  "bytemuck",

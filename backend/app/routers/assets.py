@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,7 @@ from ..services import (
     camera_profiles,
     derivatives,
     developing,
+    edit_images,
     jobs,
     suggestions,
 )
@@ -231,7 +233,9 @@ def _image_response(
     return _versioned_image(request, f"{sha256[:16]}-{variant}", path)
 
 
-def _versioned_image(request: Request, version: str, path: Path) -> Response:
+def _versioned_image(
+    request: Request, version: str, path: Path, media_type: str = "image/jpeg"
+) -> Response:
     stat = path.stat()
     etag = f'"{version}-{stat.st_mtime_ns:x}-{stat.st_size:x}"'
     fixed = request.query_params.get("v") == version
@@ -246,8 +250,8 @@ def _versioned_image(request: Request, version: str, path: Path) -> Response:
         return Response(status_code=304, headers=headers)
     if stat.st_size <= SMALL_IMAGE_BYTES:
         # Reading at once takes less time than handing the file to a thread.
-        return Response(path.read_bytes(), media_type="image/jpeg", headers=headers)
-    return FileResponse(path, media_type="image/jpeg", headers=headers)
+        return Response(path.read_bytes(), media_type=media_type, headers=headers)
+    return FileResponse(path, media_type=media_type, headers=headers)
 
 
 @router.get("/assets/{asset_id}/thumbs/256")
@@ -379,7 +383,13 @@ async def get_region(
         if body.adjustments
         else None
     )
-    key = PhotoKey(source, adjustments, asset.turn or 0, profile if raw_file else None)
+    key = PhotoKey(
+        source,
+        adjustments,
+        asset.turn or 0,
+        profile if raw_file else None,
+        storage.edit_images(asset.id),
+    )
     # Rendering takes a while and needs no connection to the database.
     await db.close()
     try:
@@ -392,6 +402,56 @@ async def get_region(
     return Response(
         jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
     )
+
+
+@router.post(
+    "/assets/{asset_id}/edit-images",
+    response_model=schemas.EditImageOut,
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"image/png": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def add_edit_image(
+    asset_id: UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Keeps a PNG for the edits of a photo: a mask, or a part without an object."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    await db.close()
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > edit_images.MAX_BYTES:
+            raise HTTPException(413, "The image is too large.")
+    storage = PosixStorage.from_env()
+    try:
+        name = await asyncio.to_thread(
+            edit_images.store, storage, asset.id, bytes(data)
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return schemas.EditImageOut(name=name)
+
+
+@router.get("/assets/{asset_id}/edit-images/{name}", response_class=Response)
+async def get_edit_image(
+    request: Request,
+    asset_id: UUID,
+    name: schemas.EditImageName,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    asset = await _ready_asset(db, asset_id, current_user)
+    path = PosixStorage.from_env().edit_images(asset.id) / f"{name}.png"
+    if not path.is_file():
+        raise HTTPException(404, "This image does not exist.")
+    return _versioned_image(request, name, path, "image/png")
 
 
 @router.post(
@@ -837,9 +897,20 @@ async def save_quick_fix(
     if metadata is None:
         metadata = await ensure_state_for_link(db, link)
 
+    if edit_images.missing(PosixStorage.from_env(), asset_id, body):
+        raise HTTPException(422, "An image of these edits is missing.")
+
     try:
         current_edits = dict(metadata.edits or {})
-        quick_fix_payload = body.model_dump(exclude_none=True)
+        quick_fix_payload = body.model_dump(mode="json", exclude_none=True)
+        # A page from before an update does not know these and must not delete them.
+        for name in ("layers", "retouch"):
+            if name not in body.model_fields_set:
+                quick_fix_payload[name] = (current_edits.get("quick_fix") or {}).get(
+                    name
+                )
+            if not quick_fix_payload.get(name):
+                quick_fix_payload.pop(name, None)
         if quick_fix_payload:
             current_edits["quick_fix"] = quick_fix_payload
         else:

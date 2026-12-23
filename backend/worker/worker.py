@@ -26,7 +26,7 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
-from backend.app.services import modern_photos
+from backend.app.services import edit_images, modern_photos
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
@@ -626,6 +626,7 @@ async def delete_expired_photos(ctx):
     async with SessionLocal() as db:
         await delete_expired(db, storage, get_settings().trash_retention_days)
         arrived = await tidy_unfinished_uploads(db, storage)
+        await edit_images.delete_unused(db, storage)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 

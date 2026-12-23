@@ -145,6 +145,13 @@ class PosixStorage:
                 continue
         return names
 
+    def edit_images(self, asset_id: UUID) -> Path:
+        """The folder with the images that the edits of a photo refer to."""
+        return self.root / "edits" / str(asset_id)
+
+    def remove_edit_images(self, asset_id: UUID) -> None:
+        shutil.rmtree(self.edit_images(asset_id), ignore_errors=True)
+
     def has_original(self, storage_key: str | None) -> bool:
         try:
             path = self.path_from_key(storage_key)

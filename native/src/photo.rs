@@ -144,7 +144,13 @@ fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
     jpeg::encode(image, icc, DERIVATIVE_QUALITY, SamplingFactor::F_2_2)
 }
 
-pub fn process(bytes: &[u8], sizes: &[u32], quarters: u8) -> Result<Processed, String> {
+/// With a quality for it, the first derivative is the whole photo as the file has it.
+pub fn process(
+    bytes: &[u8],
+    sizes: &[u32],
+    quarters: u8,
+    whole: Option<u8>,
+) -> Result<Processed, String> {
     let (image, icc) = decode(bytes)?.into_rgb();
     let (mut width, mut height) = (image.width(), image.height());
 
@@ -158,6 +164,14 @@ pub fn process(bytes: &[u8], sizes: &[u32], quarters: u8) -> Result<Processed, S
     }
     hasher.update_rayon(image.as_bytes());
     let image = flatten(image);
+    let whole = whole
+        .map(|quality| jpeg::encode(&image, icc.as_deref(), quality, SamplingFactor::F_2_2))
+        .transpose()?
+        .map(|jpeg| Derivative {
+            jpeg,
+            width,
+            height,
+        });
 
     // From large to small, so each size is made from the previous one.
     let mut order: Vec<usize> = (0..sizes.len()).collect();
@@ -191,7 +205,10 @@ pub fn process(bytes: &[u8], sizes: &[u32], quarters: u8) -> Result<Processed, S
         width,
         height,
         fingerprint: hasher.finalize().to_hex().to_string(),
-        derivatives: derivatives.into_iter().flatten().collect(),
+        derivatives: whole
+            .into_iter()
+            .chain(derivatives.into_iter().flatten())
+            .collect(),
     })
 }
 
@@ -333,7 +350,7 @@ mod tests {
 
     #[test]
     fn derivatives_keep_order_profile_and_never_enlarge() {
-        let result = process(&jpeg(600, 400), &[100, 300, 2048], 0).unwrap();
+        let result = process(&jpeg(600, 400), &[100, 300, 2048], 0, None).unwrap();
         assert_eq!((result.width, result.height), (600, 400));
         let sizes: Vec<_> = result
             .derivatives
@@ -351,12 +368,18 @@ mod tests {
 
     #[test]
     fn fingerprint_depends_on_pixels_only() {
-        let plain = process(&jpeg(64, 64), &[], 0).unwrap().fingerprint;
+        let plain = process(&jpeg(64, 64), &[], 0, None).unwrap().fingerprint;
         let mut commented = jpeg(64, 64);
         // Insert a comment segment after the start marker.
         commented.splice(2..2, [0xFF, 0xFE, 0, 6, b't', b'e', b's', b't']);
-        assert_eq!(process(&commented, &[], 0).unwrap().fingerprint, plain);
-        assert_ne!(process(&jpeg(64, 65), &[], 0).unwrap().fingerprint, plain);
+        assert_eq!(
+            process(&commented, &[], 0, None).unwrap().fingerprint,
+            plain
+        );
+        assert_ne!(
+            process(&jpeg(64, 65), &[], 0, None).unwrap().fingerprint,
+            plain
+        );
     }
 
     #[test]
@@ -366,7 +389,9 @@ mod tests {
             RgbaImage::from_pixel(8, 8, image::Rgba(pixel))
                 .write_to(&mut png, image::ImageFormat::Png)
                 .unwrap();
-            process(&png.into_inner(), &[], 0).unwrap().fingerprint
+            process(&png.into_inner(), &[], 0, None)
+                .unwrap()
+                .fingerprint
         };
         // Both look white in a thumbnail.
         assert_ne!(fingerprint([0, 0, 0, 0]), fingerprint([255; 4]));
@@ -398,7 +423,7 @@ mod tests {
             assert_eq!(result.pixels.len(), 32 * 16 * 4);
             assert!(result.pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0));
         }
-        let derivative = &process(&png, &[64], 0).unwrap().derivatives[0];
+        let derivative = &process(&png, &[64], 0, None).unwrap().derivatives[0];
         let thumb = decode(&derivative.jpeg).unwrap().image.into_rgb8();
         assert!(thumb.get_pixel(5, 5).0.iter().all(|value| *value > 250));
     }
@@ -410,14 +435,14 @@ mod tests {
             image::Rgb([if x < 300 && y < 200 { 250 } else { 5 }; 3])
         });
         let source = encode(&image, None).unwrap();
-        let plain = process(&source, &[], 0).unwrap().fingerprint;
+        let plain = process(&source, &[], 0, None).unwrap().fingerprint;
         for (quarters, size, small, bright) in [
             (0, (600, 400), (300, 200), (50, 50)),
             (1, (400, 600), (200, 300), (150, 50)),
             (2, (600, 400), (300, 200), (250, 150)),
             (3, (400, 600), (200, 300), (50, 250)),
         ] {
-            let result = process(&source, &[100, 300], quarters).unwrap();
+            let result = process(&source, &[100, 300], quarters, None).unwrap();
             assert_eq!((result.width, result.height), size);
             assert_eq!(result.fingerprint, plain);
             let large = &result.derivatives[1];
@@ -470,7 +495,7 @@ mod tests {
 
     #[test]
     fn damaged_files_are_errors() {
-        assert!(process(b"not an image", &[64], 0).is_err());
+        assert!(process(b"not an image", &[64], 0, None).is_err());
         assert!(render(open(&jpeg(8, 8), 0).unwrap(), Some("{"), None).is_err());
     }
 }

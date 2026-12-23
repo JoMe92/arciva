@@ -1,8 +1,11 @@
+/** RAW files of all cameras. The backend has the same list in constants.py. */
+const RAW = (
+  '3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf ori pef raf raw ' +
+  'rw2 rwl sr2 srf srw x3f'
+).split(' ')
+
 /** Photos that some systems do not count as images. */
-const MORE = [
-  ...['heic', 'heif', 'hif', 'avif'],
-  ...['dng', 'raf', 'cr2', 'cr3', 'nef', 'arw', 'rw2', 'orf', 'raw'],
-]
+const MORE = ['heic', 'heif', 'hif', 'avif', ...RAW]
 
 /** Phones and tablets, which have a gallery instead of folders. */
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -20,3 +23,5 @@ export const extensionOf = (name: string) =>
 /** Folders also contain other files. */
 export const isPhotoFile = (file: File) =>
   file.type.startsWith('image/') || MORE.includes(extensionOf(file.name))
+
+export const isRawFile = (name: string) => RAW.includes(extensionOf(name))

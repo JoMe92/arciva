@@ -110,7 +110,13 @@ def _render_image(
     adjustments = _adjustments_json(edits)
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        source = RawPyAdapter().develop(source_path)
+        # More than 8 bits are only of use if nothing is changed afterwards.
+        deep = (
+            adjustments is None
+            and settings.output_format != schemas.ExportOutputFormat.JPEG
+            and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        )
+        source = RawPyAdapter().develop(source_path, deep)
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (

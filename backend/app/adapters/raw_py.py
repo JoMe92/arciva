@@ -12,9 +12,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import threading
 from typing import Any, Optional
 
-from PIL import Image
+import arciva_imaging
+import numpy as np
+from PIL import Image, ImageOps
 
 try:  # pragma: no cover - import guarded for environments without rawpy
     import rawpy
@@ -71,17 +74,8 @@ class RawPyReadResult:
         Value describing how the image should be flipped/rotated as per LibRaw.
     color_description : Optional[str]
         CFA channel order description (e.g., ``RGBG``).
-    raw_type : Optional[int]
-        Numeric RAW type identifier from LibRaw.
     thumbnail : Optional[RawPyThumbnail]
         Embedded thumbnail details when available.
-    preview_jpeg : Optional[bytes]
-        JPEG bytes rendered from the RAW image when no embedded thumbnail
-        exists.
-    preview_width : Optional[int]
-        Width derived from the rendered preview.
-    preview_height : Optional[int]
-        Height derived from the rendered preview.
     """
 
     width: Optional[int]
@@ -90,11 +84,145 @@ class RawPyReadResult:
     raw_height: Optional[int]
     flip: Optional[int]
     color_description: Optional[str]
-    raw_type: Optional[int]
     thumbnail: Optional[RawPyThumbnail]
-    preview_jpeg: Optional[bytes]
-    preview_width: Optional[int]
-    preview_height: Optional[int]
+
+
+# One RAW photo at a time. They use all cores and a lot of memory.
+_developing = threading.Lock()
+
+_XYZ_FROM_SRGB = np.array(
+    [
+        [0.412453, 0.357580, 0.180423],
+        [0.212671, 0.715160, 0.072169],
+        [0.019334, 0.119193, 0.950227],
+    ]
+)
+_REC2020_FROM_SRGB = np.array(
+    [
+        [0.6274, 0.3293, 0.0433],
+        [0.0691, 0.9195, 0.0114],
+        [0.0164, 0.0880, 0.8956],
+    ]
+)
+
+
+def _color_matrix(raw: Any) -> np.ndarray:
+    """From white balanced colors of the camera to linear Rec. 2020."""
+    # DNG files bring their own.
+    to_srgb = np.array(raw.color_matrix)[:3, :3]
+    if not to_srgb.any():
+        from_xyz = np.array(raw.rgb_xyz_matrix)[:3]
+        if not from_xyz.any():
+            return _REC2020_FROM_SRGB
+        from_srgb = from_xyz @ _XYZ_FROM_SRGB
+        # White stays white.
+        from_srgb /= from_srgb.sum(axis=1, keepdims=True)
+        to_srgb = np.linalg.inv(from_srgb)
+    return _REC2020_FROM_SRGB @ to_srgb
+
+
+def _photo_area(sizes: Any) -> tuple[int, int, int, int]:
+    """Left, top, width and height of what the camera shows of its sensor."""
+    left, top = sizes.left_margin, sizes.top_margin
+    width, height = sizes.width, sizes.height
+    crop_left, crop_top = sizes.crop_left_margin, sizes.crop_top_margin
+    crop_width, crop_height = sizes.crop_width, sizes.crop_height
+    if (
+        min(crop_width, crop_height) >= 16
+        and left <= crop_left
+        and top <= crop_top
+        and crop_left + crop_width <= left + width
+        and crop_top + crop_height <= top + height
+    ):
+        return crop_left, crop_top, crop_width, crop_height
+    return left, top, width, height
+
+
+def _black_is_unknown(raw: Any) -> bool:
+    """Phase One measures black for each row, and only LibRaw itself can read that."""
+    if any(raw.black_level_per_channel):
+        return False
+    return int(raw.raw_image.min()) > raw.white_level / 100
+
+
+def linear_photo(raw: Any) -> arciva_imaging.LinearPhoto:
+    """The colors the sensor saw, with the white balance of the camera.
+
+    Linear Rec. 2020 with 16 bits, before any curve. See ``raw::Linear`` in native/.
+    """
+    pattern = raw.raw_pattern if raw.raw_type == rawpy.RawType.Flat else None
+    if (
+        pattern is None
+        or pattern.shape not in ((2, 2), (6, 6))
+        or raw.num_colors != 3
+        or raw.color_desc != b"RGBG"
+        or raw.sizes.pixel_aspect != 1
+        or _black_is_unknown(raw)
+    ):
+        # All colors at each pixel, or a rare sensor.
+        pixels = np.ascontiguousarray(
+            raw.postprocess(
+                output_bps=16,
+                gamma=(1, 1),
+                no_auto_bright=True,
+                use_camera_wb=True,
+                output_color=rawpy.ColorSpace.Rec2020,
+            )
+        )
+        return arciva_imaging.LinearPhoto.from_pixels(
+            pixels, pixels.shape[1], pixels.shape[0]
+        )
+
+    left, top, width, height = area = _photo_area(raw.sizes)
+    period = len(pattern)
+    # LibRaw tells the two greens of a sensor apart, as 1 and 3.
+    colors = [
+        1 if color == 3 else color
+        for color in (
+            int(raw.raw_color(top + y, left + x))
+            for y in range(period)
+            for x in range(period)
+        )
+    ]
+    black = raw.black_level_per_channel
+    # Some sensors reach their limit before the numbers do.
+    white = min([raw.white_level, *(raw.camera_white_level_per_channel or [])])
+    balance = raw.camera_whitebalance[:3]
+    if not all(value > 0 for value in balance):
+        balance = raw.daylight_whitebalance[:3]
+    values = np.ascontiguousarray(raw.raw_image)
+    return arciva_imaging.LinearPhoto.from_mosaic(
+        values,
+        values.shape[1],
+        area,
+        colors,
+        [black[0], (black[1] + black[3]) / 2, black[2]],
+        white,
+        list(balance),
+        _color_matrix(raw).tolist(),
+        raw.sizes.flip,
+    )
+
+
+def _reference(thumbnail: Optional[RawPyThumbnail]) -> Optional[bytes]:
+    """A small copy of the picture the camera made, to do what it did."""
+    if thumbnail is None:
+        return None
+    try:
+        if thumbnail.format == "jpeg":
+            image = Image.open(BytesIO(thumbnail.data))
+            # Much faster than reading all pixels.
+            image.draft("RGB", (512, 512))
+        else:
+            size = (thumbnail.width or 0, thumbnail.height or 0)
+            image = Image.frombytes("RGB", size, thumbnail.data)
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((512, 512), Image.Resampling.BOX)
+    except (OSError, ValueError):
+        return None
+    buffer = BytesIO()
+    image.save(buffer, "PPM")
+    return buffer.getvalue()
 
 
 class RawPyAdapter:
@@ -138,18 +266,7 @@ class RawPyAdapter:
                 raw_height = self._to_int(getattr(sizes, "raw_height", None))
                 flip = self._to_int(getattr(sizes, "flip", None))
                 color_desc = self._decode_bytes(getattr(raw, "color_desc", b""))
-                raw_type = self._to_int(getattr(raw, "raw_type", None))
                 thumbnail = self._extract_thumbnail(raw)
-                preview_jpeg: Optional[bytes] = None
-                preview_width: Optional[int] = None
-                preview_height: Optional[int] = None
-                needs_render = thumbnail is None or (
-                    thumbnail is not None and thumbnail.format != "jpeg"
-                )
-                if needs_render:
-                    preview_jpeg, preview_width, preview_height = self._render_preview(
-                        raw
-                    )
         except (
             rawpy.LibRawError
         ) as exc:  # pragma: no cover - passthrough for envs without RAWs
@@ -162,34 +279,69 @@ class RawPyAdapter:
             raw_height=raw_height,
             flip=flip,
             color_description=color_desc,
-            raw_type=raw_type,
             thumbnail=thumbnail,
-            preview_jpeg=preview_jpeg,
-            preview_width=preview_width,
-            preview_height=preview_height,
         )
 
-    def develop(self, path: Path) -> bytes:
+    def develop(self, path: Path, deep: bool = False) -> bytes:
         """
-        Develop a RAW file at full size.
+        Develop a RAW file at full size, as bright as the picture of the camera.
+
+        Files with a compression that LibRaw does not know, like the "High Efficiency"
+        of Nikon, still contain that picture. It is used if it is large enough, and also
+        for cameras by Sigma whose white balance LibRaw does not know.
+
+        Parameters
+        ----------
+        path : Path
+            Filesystem path pointing to a RAW image.
+        deep : bool
+            Whether to return 16 instead of 8 bits per color.
 
         Returns
         -------
         bytes
-            Upright 8-bit RGB pixels as a binary PPM file.
+            Upright sRGB pixels as a binary PPM file, or the JPEG of the camera.
         """
 
         if rawpy is None:  # pragma: no cover - guarded import path
             raise RawPyAdapterError("rawpy is not installed")
         try:
             with rawpy.imread(str(path)) as raw:
-                rgb = raw.postprocess(
-                    output_bps=8, use_camera_wb=True, no_auto_bright=True
-                )
-        except rawpy.LibRawError as exc:
+                thumbnail = self._extract_thumbnail(raw)
+                picture = self._full_size_picture(raw, thumbnail)
+                try:
+                    raw.unpack()
+                except rawpy.LibRawError:
+                    if picture:
+                        return picture
+                    raise
+                red, _, blue = raw.camera_whitebalance[:3]
+                foveon = raw.raw_type == rawpy.RawType.Stack
+                if picture and foveon and not (red and blue):
+                    return picture
+                # Each photo takes all processor cores and up to 1 GB.
+                with _developing:
+                    photo = linear_photo(raw)
+                    reference = _reference(thumbnail)
+                    if reference:
+                        photo = photo.corrected(reference) or photo
+                    return photo.finish(reference, deep)
+        except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
-        height, width = rgb.shape[:2]
-        return b"P6 %d %d 255\n" % (width, height) + rgb.tobytes()
+
+    @staticmethod
+    def _full_size_picture(
+        raw: Any, thumbnail: Optional[RawPyThumbnail]
+    ) -> Optional[bytes]:
+        """The JPEG of the camera, if it has about as many pixels as the sensor."""
+        if thumbnail is None or thumbnail.format != "jpeg":
+            return None
+        try:
+            size = Image.open(BytesIO(thumbnail.data)).size
+        except (OSError, ValueError):
+            return None
+        full = max(raw.sizes.width, raw.sizes.height)
+        return thumbnail.data if max(size) >= 0.9 * full else None
 
     @staticmethod
     def _to_int(value: Any) -> Optional[int]:
@@ -261,56 +413,12 @@ class RawPyAdapter:
         thumb_format = getattr(
             thumb.format, "name", str(getattr(thumb, "format", ""))
         ).lower()
-        data = bytes(getattr(thumb, "data", b""))
-        width = self._to_int(getattr(thumb, "width", None))
-        height = self._to_int(getattr(thumb, "height", None))
+        pixels = getattr(thumb, "data", b"")
+        data = bytes(pixels)
+        # Bitmaps are arrays of rows.
+        height, width = getattr(pixels, "shape", (None, None))[:2]
         if not data:
             return None
         return RawPyThumbnail(
             format=thumb_format, data=data, width=width, height=height
         )
-
-    def _render_preview(
-        self, raw: Any
-    ) -> tuple[Optional[bytes], Optional[int], Optional[int]]:
-        """
-        Render a JPEG preview by post-processing the RAW when no thumbnail
-        exists.
-
-        Parameters
-        ----------
-        raw : Any
-            ``rawpy`` RAW object already opened by :func:`rawpy.imread`.
-
-        Returns
-        -------
-        tuple[Optional[bytes], Optional[int], Optional[int]]
-            JPEG payload and associated dimensions when rendering succeeds.
-        """
-
-        try:
-            # ``raw.postprocess`` yields an RGB numpy array.
-            rgb = raw.postprocess(
-                output_bps=8,
-                use_camera_wb=True,
-                no_auto_bright=True,
-            )
-        except rawpy.LibRawError:
-            return None, None, None
-        except ValueError:
-            return None, None, None
-
-        shape = getattr(rgb, "shape", None)
-        height = int(shape[0]) if shape and len(shape) > 0 else None
-        width = int(shape[1]) if shape and len(shape) > 1 else None
-        try:
-            image = Image.fromarray(rgb)
-        except Exception:  # pragma: no cover - defensive
-            return None, width, height
-
-        try:
-            with BytesIO() as buffer:
-                image.save(buffer, format="JPEG", quality=90)
-                return buffer.getvalue(), width, height
-        finally:
-            image.close()

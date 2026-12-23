@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import ModalShell from '../../../components/modals/ModalShell'
 import { triggerBrowserDownload } from '../../../shared/downloads'
 import { canShare, prefersSharing } from '../../../shared/share'
-import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import { renderedPayload, type QuickFixState } from '../quickFixState'
 import { SOCIAL_TEMPLATES, calculateCanvasDimensions, renderToCanvas } from '../socialCanvas'
 import type { Photo } from '../types'
+import { developedPreview } from '../utils'
 import { renderPhoto } from '../worker/client'
 
 const BACKGROUNDS = [
@@ -28,7 +29,7 @@ async function loadPhoto(
   adjustments: QuickFixState | null,
   signal: AbortSignal
 ): Promise<ImageBitmap> {
-  const payload = adjustments && quickFixStateToPayload(adjustments)
+  const payload = adjustments && renderedPayload(adjustments)
   if (payload) return createImageBitmap(await renderPhoto(url, payload, signal))
   const response = await fetch(url, { credentials: 'include', signal })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
@@ -55,7 +56,7 @@ function SocialImage({
   const sharing = prefersSharing()
 
   // The preview has up to 2048 px, more than the formats need.
-  const sourceUrl = photo.previewSrc || photo.thumbSrc || ''
+  const sourceUrl = developedPreview(photo, adjustments) || photo.thumbSrc || ''
 
   useEffect(() => {
     const controller = new AbortController()

@@ -24,7 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
 from .photo_dates import corrected_date
-from . import modern_photos
+from . import camera_profiles, modern_photos
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -85,7 +85,9 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     if not quick_fix:
         return None
     adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
-    return adjustments.model_dump_json(exclude_none=True)
+    # The profile is part of the development, not of what follows.
+    changes = adjustments.model_dump_json(exclude={"profile"}, exclude_none=True)
+    return None if changes == "{}" else changes
 
 
 def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
@@ -116,7 +118,9 @@ def _render_image(
             and settings.output_format != schemas.ExportOutputFormat.JPEG
             and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
         )
-        source = RawPyAdapter().develop(source_path, deep)
+        source = RawPyAdapter().develop(
+            source_path, deep, camera_profiles.chosen(edits)
+        )
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (

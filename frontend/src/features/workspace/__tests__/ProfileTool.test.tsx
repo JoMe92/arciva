@@ -1,0 +1,101 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchPhotoProfiles, type PhotoProfiles } from '../../../shared/api/profiles'
+import { ProfileTool } from '../components/ProfileTool'
+
+vi.mock('../../../shared/api/profiles', async (original) => ({
+  ...(await original<typeof import('../../../shared/api/profiles')>()),
+  fetchPhotoProfiles: vi.fn(),
+}))
+
+const profile = (id: string, name: string, in_camera = true, measured = true) => ({
+  id,
+  name,
+  description: `About ${name}`,
+  in_camera,
+  measured,
+})
+const FUJI: PhotoProfiles = {
+  available: true,
+  camera: 'X-T3',
+  used: 'fujifilm-classic-chrome',
+  profiles: [
+    profile('arciva-standard', 'Arciva Standard'),
+    profile('fujifilm-provia', 'PROVIA'),
+    profile('fujifilm-classic-chrome', 'Classic Chrome'),
+    profile('fujifilm-reala-ace', 'REALA ACE', false, false),
+  ],
+}
+
+function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabled = false) {
+  vi.mocked(fetchPhotoProfiles).mockImplementation(answer)
+  const onChange = vi.fn()
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ProfileTool
+        photo={{ id: 'a1', type: 'RAW', previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1' }}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </QueryClientProvider>
+  )
+  return onChange
+}
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('ProfileTool', () => {
+  it('starts with the standard and marks the look of the camera', async () => {
+    show(null, () => Promise.resolve(FUJI))
+    expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })).not.toBeChecked()
+  })
+
+  it('switches to a profile and back to the standard', async () => {
+    const onChange = show('fujifilm-provia', () => Promise.resolve(FUJI))
+    fireEvent.click(await screen.findByRole('radio', { name: /Classic Chrome/ }))
+    expect(onChange).toHaveBeenLastCalledWith('fujifilm-classic-chrome')
+    fireEvent.click(screen.getByRole('radio', { name: 'Arciva Standard' }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('shows the photo itself with each profile', async () => {
+    show(null, () => Promise.resolve(FUJI))
+    const option = await screen.findByRole('radio', { name: 'PROVIA' })
+    expect(option.querySelector('img')).toHaveAttribute(
+      'src',
+      'http://server/v1/assets/a1/developed/fujifilm-provia/thumb?v=abc-p.r1'
+    )
+  })
+
+  it('offers newer looks on request and says that they are approximated', async () => {
+    show(null, () => Promise.resolve(FUJI))
+    const more = await screen.findByRole('button', { name: 'Show 1 from other cameras' })
+    expect(screen.queryByRole('radio', { name: /REALA/ })).toBeNull()
+    fireEvent.click(more)
+    expect(screen.getByRole('radio', { name: 'REALA ACE, approximated' })).toBeInTheDocument()
+  })
+
+  it('shows the chosen one even if it is from another camera', async () => {
+    show('fujifilm-reala-ace', () => Promise.resolve(FUJI))
+    expect(await screen.findByRole('radio', { name: /REALA/ })).toBeChecked()
+  })
+
+  it('counts an unknown profile as the standard', async () => {
+    show('gone', () => Promise.resolve(FUJI))
+    expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+  })
+
+  it('explains files that cannot be developed', async () => {
+    show(null, () => Promise.resolve({ ...FUJI, available: false }))
+    expect(await screen.findByText(/cannot be developed/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('says when the profiles cannot be loaded', async () => {
+    show(null, () => Promise.reject(new Error('offline')))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
+  })
+})

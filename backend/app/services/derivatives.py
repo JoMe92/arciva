@@ -131,7 +131,7 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     return path if path and path.exists() else None
 
 
-def _replace_file(path: Path, data: bytes) -> None:
+def replace_file(path: Path, data: bytes) -> None:
     """Write a file so that readers never see it half-written."""
     partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     try:
@@ -160,7 +160,7 @@ async def store_derivative(
     size: tuple[int, int],
 ) -> None:
     path = storage.derivative_path(sha256, file_variant(variant, asset.turn), "jpg")
-    await asyncio.to_thread(_replace_file, path, data)
+    await asyncio.to_thread(replace_file, path, data)
 
     # Two jobs may create the same derivative at once, so the row is upserted.
     insert = (

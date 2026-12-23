@@ -8,9 +8,9 @@ import React, {
   useMemo,
 } from 'react'
 import { Photo, GridSelectOptions } from '../types'
-import { createDefaultQuickFixState, QuickFixState, quickFixStateToPayload } from '../quickFixState'
+import { createDefaultQuickFixState, QuickFixState, renderedPayload } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
-import { COLOR_MAP } from '../utils'
+import { COLOR_MAP, developedPreview } from '../utils'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
@@ -643,15 +643,18 @@ export function DetailView({
     return () => viewer.removeEventListener('wheel', handleWheel)
   }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
 
+  // The server applies the camera profile, everything else happens here.
+  const developedSrc = cur ? developedPreview(cur, quickFixState) : null
+
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
     if (!cur) return null
     return {
       id: cur.id,
-      preview_url: cur.previewSrc,
+      preview_url: developedSrc,
       thumb_url: cur.thumbSrc,
     }
-  }, [cur])
+  }, [cur, developedSrc])
 
   // Use the renderer hook
   // Convert state to payload format expected by the worker
@@ -659,7 +662,7 @@ export function DetailView({
     if (!quickFixState) return null
     // While cropping, the frame shows on the whole photo.
     const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
-    return quickFixStateToPayload({ ...quickFixState, crop })
+    return renderedPayload({ ...quickFixState, crop })
   }, [cropModeActive, quickFixState])
 
   const { rendered: newest } = useQuickFixRenderer(
@@ -674,7 +677,7 @@ export function DetailView({
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
-    const displaySrc = cur.previewSrc || cur.thumbSrc
+    const displaySrc = developedSrc || cur.thumbSrc
     if (displaySrc) {
       return (
         <img
@@ -710,7 +713,7 @@ export function DetailView({
         />
       </div>
     )
-  }, [cur, rendered])
+  }, [cur, developedSrc, rendered])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
@@ -744,11 +747,16 @@ export function DetailView({
     height: shownHeight,
   }
 
+  const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
+  const sharpAdjustments = useMemo(
+    () => (profile ? { ...quickFixPayload, profile } : quickFixPayload),
+    [profile, quickFixPayload]
+  )
   const sharp = useSharpPart({
     assetId: cur?.id,
-    previewUrl: cur?.previewSrc,
+    previewUrl: developedSrc,
     previewWidth: rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0),
-    adjustments: quickFixPayload,
+    adjustments: sharpAdjustments,
     visible: visiblePart,
     photoWidth: scaledWidth * window.devicePixelRatio,
     enabled:

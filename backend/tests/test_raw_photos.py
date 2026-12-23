@@ -60,7 +60,8 @@ def test_photo_is_as_bright_as_the_picture_of_the_camera(tmp_path, gain):
     path = tmp_path / "photo.dng"
     path.write_bytes(dng(_scene(), preview=picture))
     pixels = _pixels(RawPyAdapter().develop(path))
-    assert np.abs(pixels - _pixels(picture)).mean() < 8
+    # The contrast is that of the profile, the brightness that of the camera.
+    assert abs(np.median(pixels) - np.median(_pixels(picture))) < 12
 
 
 def test_lens_is_corrected_like_the_camera_did(tmp_path):

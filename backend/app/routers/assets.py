@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -18,12 +18,22 @@ from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_assets_to_project
 from ..services.turning import turn_photos
-from ..services import assets as assets_service, derivatives, jobs, suggestions
+from ..services import (
+    assets as assets_service,
+    camera_profiles,
+    derivatives,
+    developing,
+    jobs,
+    suggestions,
+)
+from ..services.raw_reader import RawReaderService
+from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
 
 router = APIRouter(prefix="/v1", tags=["assets"])
 logger = logging.getLogger("arciva.assets")
 full_photos = FullPhotos()
+developer = developing.Developer()
 
 
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
@@ -218,7 +228,10 @@ def _image_response(
     request: Request, sha256: str, variant: str, path: Path
 ) -> Response:
     """Serve an image; URLs that name exactly this content never expire."""
-    version = f"{sha256[:16]}-{variant}"
+    return _versioned_image(request, f"{sha256[:16]}-{variant}", path)
+
+
+def _versioned_image(request: Request, version: str, path: Path) -> Response:
     stat = path.stat()
     etag = f'"{version}-{stat.st_mtime_ns:x}-{stat.st_size:x}"'
     fixed = request.query_params.get("v") == version
@@ -280,6 +293,69 @@ async def get_derivative(
     return _image_response(request, asset.sha256, *file)
 
 
+def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The RAW file of a photo, if it is one."""
+    if not RawReaderService().supports(Path(asset.original_filename or "")):
+        return None
+    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    return path if path and path.exists() else None
+
+
+@router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
+async def list_profiles(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """The camera profiles for a RAW photo, those of its camera first."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    source = _raw_file(asset, PosixStorage.from_env())
+    if not source:
+        return schemas.PhotoProfilesOut(available=False, profiles=[])
+    return schemas.PhotoProfilesOut(
+        available=await developer.can_develop(source),
+        camera=asset.camera,
+        used=camera_profiles.used_look(asset.metadata_json),
+        profiles=[
+            schemas.CameraProfileOut(
+                id=profile.id,
+                name=profile.name,
+                description=profile.description,
+                measured=profile.measured,
+                in_camera=in_camera,
+            )
+            for profile, in_camera in camera_profiles.offered(asset.metadata_json)
+        ],
+    )
+
+
+@router.get("/assets/{asset_id}/developed/{profile}/{size}")
+async def get_developed(
+    request: Request,
+    asset_id: UUID,
+    profile: str,
+    size: Literal["preview", "thumb"],
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """A RAW photo with a camera profile, without its other edits."""
+    if profile not in camera_profiles.PROFILES:
+        raise HTTPException(404, "This profile does not exist.")
+    asset = await _ready_asset(db, asset_id, current_user)
+    source = _raw_file(asset, PosixStorage.from_env())
+    if not source:
+        raise HTTPException(404, "This photo has no RAW file.")
+    # Reading a RAW file takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        name, path = await developer.image(asset, source, profile, size)
+    except (RawPyAdapterError, OSError, ValueError) as exc:
+        logger.warning("get_developed: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This RAW file cannot be developed.") from None
+    version = f"{asset.sha256[:16]}-{name}"
+    return _versioned_image(request, version, path)
+
+
 @router.post("/assets/{asset_id}/region", response_class=Response)
 async def get_region(
     asset_id: UUID,
@@ -289,22 +365,28 @@ async def get_region(
 ):
     """A part of the photo with all its pixels, for looking closely."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = derivatives.find_full_size(asset, PosixStorage.from_env())
+    storage = PosixStorage.from_env()
+    source = derivatives.find_full_size(asset, storage)
+    # The standard is what the photo was imported with.
+    profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    raw_file = _raw_file(asset, storage) if profile else None
+    if raw_file:
+        source = raw_file
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
-        body.adjustments.model_dump_json(exclude_none=True)
+        body.adjustments.model_dump_json(exclude_none=True, exclude={"profile"})
         if body.adjustments
         else None
     )
-    key = PhotoKey(source, adjustments, asset.turn or 0)
+    key = PhotoKey(source, adjustments, asset.turn or 0, profile if raw_file else None)
     # Rendering takes a while and needs no connection to the database.
     await db.close()
     try:
         jpeg = await full_photos.region(
             key, (body.x, body.y, body.width, body.height), body.photo_width
         )
-    except (ValueError, OSError) as exc:
+    except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("get_region: asset=%s failed: %s", asset_id, exc)
         raise HTTPException(422, "This part cannot be shown.") from None
     return Response(

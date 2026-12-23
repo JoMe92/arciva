@@ -92,7 +92,14 @@ export type QuickFixGeometryState = {
   distortionK2: number
 }
 
+/** How the RAW file becomes a picture, before all other edits. */
+export type QuickFixProfileState = {
+  /** Null for the standard profile. */
+  id: string | null
+}
+
 export type QuickFixState = {
+  profile: QuickFixProfileState
   crop: QuickFixCropState
   exposure: QuickFixExposureState
   color: QuickFixColorState
@@ -272,6 +279,7 @@ function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
 }
 
 const DEFAULT_STATE: QuickFixState = {
+  profile: { id: null },
   crop: { rotation: 0, aspectRatio: null, rect: null },
   exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0 },
   color: { temperature: 0, tint: 0, saturation: 0, vibrance: 0 },
@@ -403,6 +411,7 @@ export function areQuickFixStatesEqual(
   if (!a && !b) return true
   if (!a || !b) return false
   return (
+    a.profile.id === b.profile.id &&
     cropEqual(a.crop, b.crop) &&
     exposureEqual(a.exposure, b.exposure) &&
     colorEqual(a.color, b.color) &&
@@ -418,6 +427,8 @@ export function areQuickFixStatesEqual(
 
 export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGroupKey): boolean {
   switch (group) {
+    case 'profile':
+      return state.profile.id === null
     case 'crop':
       return cropEqual(state.crop, cropDefaults)
     case 'exposure':
@@ -446,6 +457,7 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
 export function hasQuickFixAdjustments(state: QuickFixState | null | undefined): boolean {
   if (!state) return false
   return (
+    !isQuickFixGroupDefault(state, 'profile') ||
     !isQuickFixGroupDefault(state, 'crop') ||
     !isQuickFixGroupDefault(state, 'exposure') ||
     !isQuickFixGroupDefault(state, 'color') ||
@@ -481,14 +493,20 @@ export function copyChangedGroups(
   return cloneQuickFixState(next as QuickFixState)
 }
 
-/** The look of `look` with the framing (crop and geometry) of `framing`. */
+/**
+ * The look of `look` with the framing (crop and geometry) of `framing`. A look without
+ * a camera profile suits all of them, so the one of `framing` stays.
+ */
 export function withFraming(look: QuickFixState, framing: QuickFixState): QuickFixState {
-  return cloneQuickFixState({ ...look, crop: framing.crop, geometry: framing.geometry })
+  const profile = look.profile.id ? look.profile : framing.profile
+  return cloneQuickFixState({ ...look, profile, crop: framing.crop, geometry: framing.geometry })
 }
 
 /** The photo without edits, framed as it is now. */
-export const withoutLook = (state: QuickFixState) =>
-  withFraming(createDefaultQuickFixState(), state)
+export const withoutLook = (state: QuickFixState): QuickFixState => ({
+  ...withFraming(createDefaultQuickFixState(), state),
+  profile: { id: null },
+})
 
 /** Whether there are edits other than crop and geometry. */
 export const hasLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
@@ -500,6 +518,8 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
   if (!hasQuickFixAdjustments(state)) return null
 
   const payload: any = {}
+
+  if (state.profile.id) payload.profile = state.profile.id
 
   // Crop
   if (!isQuickFixGroupDefault(state, 'crop')) {
@@ -598,6 +618,11 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
   return Object.keys(payload).length ? payload : null
 }
 
+/** The edits that the browser renders. The server applies the camera profile before. */
+export function renderedPayload(state: QuickFixState): any | null {
+  return quickFixStateToPayload({ ...state, profile: { id: null } })
+}
+
 // --- Sanitization (from API) ---
 // Simplified for now, relying on defaults if missing.
 // Implementing proper sanitization requires mirroring the structure check.
@@ -609,6 +634,8 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   if (!payload || typeof payload !== 'object') return null
   const p = payload as any
   const next = createDefaultQuickFixState()
+
+  if (typeof p.profile === 'string' && p.profile) next.profile = { id: p.profile }
 
   // Crop
   if (p.crop) {

@@ -5,6 +5,11 @@ import {
     cropEqual,
     createDefaultQuickFixState,
     quickFixStateToPayload,
+    hasLook,
+    renderedPayload,
+    resetQuickFixGroup,
+    withFraming,
+    withoutLook,
 } from '../quickFixState'
 
 describe('quickFixState', () => {
@@ -104,6 +109,39 @@ describe('quickFixState', () => {
             const a = { rotation: 0, aspectRatio: null, rect: null }
             const b = { rotation: 1, aspectRatio: null, rect: null }
             expect(cropEqual(a, b)).toBe(false)
+        })
+    })
+
+    describe('camera profile', () => {
+        const chrome = () => ({
+            ...createDefaultQuickFixState(),
+            profile: { id: 'fujifilm-classic-chrome' },
+        })
+
+        it('is saved, and loaded again', () => {
+            const payload = quickFixStateToPayload(chrome())
+            expect(payload).toEqual({ profile: 'fujifilm-classic-chrome' })
+            expect(quickFixStateFromApi(payload)).toEqual(chrome())
+            expect(quickFixStateToPayload(createDefaultQuickFixState())).toBeNull()
+        })
+
+        it('is nothing the browser renders', () => {
+            expect(renderedPayload(chrome())).toBeNull()
+            const brighter = chrome()
+            brighter.exposure.exposure = 1
+            expect(renderedPayload(brighter)).not.toHaveProperty('profile')
+        })
+
+        it('is an edit that can be compared with the original and reset', () => {
+            expect(hasLook(chrome())).toBe(true)
+            expect(withoutLook(chrome()).profile.id).toBeNull()
+            expect(resetQuickFixGroup(chrome(), 'profile').profile.id).toBeNull()
+        })
+
+        it('stays when a look without one is applied, and is part of others', () => {
+            const plain = createDefaultQuickFixState()
+            expect(withFraming(plain, chrome()).profile.id).toBe('fujifilm-classic-chrome')
+            expect(withFraming(chrome(), plain).profile.id).toBe('fujifilm-classic-chrome')
         })
     })
 })

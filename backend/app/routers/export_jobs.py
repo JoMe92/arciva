@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -163,9 +163,18 @@ async def cancel_export_job(
     ).scalar_one_or_none()
     if not job:
         raise HTTPException(status_code=404, detail="Export job not found")
-    if job.status in {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}:
-        job.status = models.ExportJobStatus.CANCELLED
-        await db.commit()
+    await db.execute(
+        update(models.ExportJob)
+        .where(
+            models.ExportJob.id == job_id,
+            models.ExportJob.status.in_(
+                [models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING]
+            ),
+        )
+        .values(status=models.ExportJobStatus.CANCELLED)
+    )
+    await db.commit()
+    await db.refresh(job)
     return _serialize_job(job)
 
 

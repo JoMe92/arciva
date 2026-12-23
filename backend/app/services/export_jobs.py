@@ -14,7 +14,7 @@ from uuid import UUID
 
 import arciva_imaging
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -343,11 +343,10 @@ async def process_export_job(job_id: UUID) -> None:
                 job.exported_files = index
                 job.progress = min(90, int((index / max(total, 1)) * 90))
                 await db.commit()
-                await db.refresh(job, ["status"])
-                if job.status == models.ExportJobStatus.CANCELLED:
-                    raise ExportCancelled
+                await _check_cancelled(db, job)
 
             await asyncio.to_thread(write_metadata, exported, settings.include_location)
+            await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
                 sheet_ext = _contact_sheet_extension(settings.contact_sheet_format)
@@ -360,6 +359,7 @@ async def process_export_job(job_id: UUID) -> None:
                     settings.contact_sheet_format,
                 )
 
+            await _check_cancelled(db, job)
             if len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
@@ -372,6 +372,17 @@ async def process_export_job(job_id: UUID) -> None:
                 await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)
             shutil.rmtree(files_dir, ignore_errors=True)
 
+            # In one step, so that a cancellation is never overwritten.
+            finished = await db.execute(
+                update(models.ExportJob)
+                .where(
+                    models.ExportJob.id == job.id,
+                    models.ExportJob.status == models.ExportJobStatus.RUNNING,
+                )
+                .values(status=models.ExportJobStatus.COMPLETED)
+            )
+            if not finished.rowcount:
+                raise ExportCancelled
             try:
                 job.artifact_path = storage.storage_key_for(artifact_path)
             except ValueError:
@@ -380,7 +391,6 @@ async def process_export_job(job_id: UUID) -> None:
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
-            job.status = models.ExportJobStatus.COMPLETED
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -405,6 +415,12 @@ async def process_export_job(job_id: UUID) -> None:
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
             await _stop(pool)
+
+
+async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:
+    await db.refresh(job, ["status"])
+    if job.status == models.ExportJobStatus.CANCELLED:
+        raise ExportCancelled
 
 
 async def _stop(pool: ThreadPoolExecutor) -> None:

@@ -103,29 +103,36 @@ export async function exportAsImages(
 ): Promise<File[]> {
   const { photoIds } = payload
   const images: File[] = []
+  const stop = new AbortController()
+  const abort = () => stop.abort()
+  if (options.signal?.aborted) abort()
+  options.signal?.addEventListener('abort', abort)
   let next = 0
   let completed = 0
   options.onProgress?.({ completed, total: photoIds.length })
   const work = async () => {
-    while (next < photoIds.length) {
+    while (next < photoIds.length && !stop.signal.aborted) {
       const index = next++
       const { url, filename } = await exportSelectedPhotos(
         { ...payload, photoIds: [photoIds[index]] },
-        { signal: options.signal }
+        { signal: stop.signal }
       )
-      const res = await fetch(url, { credentials: 'include', signal: options.signal })
+      const res = await fetch(url, { credentials: 'include', signal: stop.signal })
       if (!res.ok) throw new Error(await res.text())
       const blob = await res.blob()
       images[index] = new File([blob], filename, { type: blob.type })
-      options.onProgress?.({ completed: ++completed, total: photoIds.length })
+      completed += 1
+      if (!stop.signal.aborted) options.onProgress?.({ completed, total: photoIds.length })
     }
+    if (options.signal?.aborted) throw createAbortError()
   }
-  // The server renders one photo of each export; two at once use its processor best.
   try {
+    // The server renders one photo of each export; two at once use its processor best.
     await Promise.all([work(), work()])
   } finally {
-    // After a failure, the other one begins no further photo.
-    next = photoIds.length
+    // After a failure, the other photo is of no use.
+    abort()
+    options.signal?.removeEventListener('abort', abort)
   }
   return images
 }

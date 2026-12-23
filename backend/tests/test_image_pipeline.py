@@ -115,20 +115,24 @@ async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "step", ["_render_image", "write_metadata", "_make_zip_archive"]
+)
 async def test_cancelled_export_stops(
-    client, add_photo, TestSessionLocal, monkeypatch, test_settings
+    client, add_photo, TestSessionLocal, monkeypatch, test_settings, step
 ):
     from backend.app.services import export_jobs
 
     assets = [await add_photo(_jpeg()) for _ in range(12)]
-    rendered = []
+    calls = []
+    original = getattr(export_jobs, step)
 
-    def render(source, target, *_):
-        rendered.append(target)
+    def slow(*args):
+        calls.append(args)
         time.sleep(0.05)
-        return False
+        return original(*args)
 
-    monkeypatch.setattr(export_jobs, "_render_image", render)
+    monkeypatch.setattr(export_jobs, step, slow)
     async with TestSessionLocal() as db:
         job = models.ExportJob(
             user_id=USER_ID,
@@ -140,14 +144,15 @@ async def test_cancelled_export_stops(
         db.add(job)
         await db.commit()
     task = asyncio.create_task(export_jobs.process_export_job(job.id))
-    while not rendered:
-        await asyncio.sleep(0.01)
+    while not calls:
+        await asyncio.sleep(0.005)
     response = await client.post(f"/v1/export-jobs/{job.id}:cancel")
     assert response.json()["status"] == "cancelled"
     await task
-    assert len(rendered) < len(assets)
+    assert len(calls) < len(assets)
     state = (await client.get(f"/v1/export-jobs/{job.id}")).json()
     assert state["status"] == "cancelled"
+    assert state["download_url"] is None
     assert not (Path(test_settings.fs_exports_dir) / job.id.hex).exists()
 
 

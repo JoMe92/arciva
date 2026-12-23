@@ -40,6 +40,25 @@ describe('exports', () => {
     expect(onProgress).toHaveBeenLastCalledWith({ completed: 3, total: 3 })
   })
 
+  it('stops the other photo and reports nothing more after a failure', async () => {
+    const cancelled: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const id = input.match(/export-jobs\/(\w)/)?.[1]
+      if (input.endsWith(':cancel')) cancelled.push(id!)
+      if (!id) {
+        const photo = JSON.parse(String(init?.body)).photo_ids[0]
+        return Response.json({ id: photo, status: 'queued', total_photos: 1 })
+      }
+      if (id === 'a') await new Promise((resolve) => setTimeout(resolve, 20))
+      return Response.json({ id, status: id === 'a' ? 'failed' : 'running', error_message: 'No' })
+    })
+    const onProgress = vi.fn()
+    await expect(exportAsImages(payload, { onProgress })).rejects.toThrow('No')
+    const reports = onProgress.mock.calls.length
+    await vi.waitFor(() => expect(cancelled).toEqual(['b']))
+    expect(onProgress).toHaveBeenCalledTimes(reports)
+  })
+
   it('tells the server when it is cancelled', async () => {
     const urls: string[] = []
     const controller = new AbortController()

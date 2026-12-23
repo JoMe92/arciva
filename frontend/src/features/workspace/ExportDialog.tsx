@@ -18,7 +18,7 @@ import {
   useExportPresets,
   type ExportSettingsSnapshot,
 } from './exportPresets'
-import { ExportSettingsForm, longEdgeError } from './ExportSettingsForm'
+import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
 import type { Photo } from './types'
 
 /** Share sheets take no more files than this at once. */
@@ -89,7 +89,7 @@ function ExportContent({
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!count || longEdgeError(settings)) return
+    if (!count || exportSettingsError(settings)) return
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
@@ -218,7 +218,7 @@ function ExportContent({
       onClose={onClose}
       formId={formId}
       primaryLabel="Export"
-      primaryDisabled={!count || Boolean(longEdgeError(settings))}
+      primaryDisabled={!count || Boolean(exportSettingsError(settings))}
     >
       <form id={formId} onSubmit={start} className="space-y-4">
         {error ? (

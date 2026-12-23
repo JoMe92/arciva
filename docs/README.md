@@ -44,4 +44,5 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Architecture overview](architecture/arc42.md) and [decision records](architecture/adrs/README.md)
 - [Learning hub](learning/README.md): short introductions to the technologies used
 - [Specifications](../openspec/specs): what the application must do, one folder per topic
+- [Comparison with Lightroom and Capture One](feature-comparison.md): what is missing, and in which order it comes
 - Design guidelines: [colours](frontend/arciva_stone_trail_color_system_improved.md), [layout and components](frontend/arciva_ui_styling_guidelines_structure_first.md), [accessibility and interaction](frontend/product_accessibility_ux_interaction_guideline.md)

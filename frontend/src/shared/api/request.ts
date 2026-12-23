@@ -12,10 +12,16 @@ function errorDetail(text: string): string {
   }
 }
 
+/** Sent to `window` when the server does not know the session of this device (any more). */
+export const SESSION_ENDED = 'arciva:session-ended'
+
 /** The error of a failed response, as a sentence that can be shown. */
-export async function errorFrom(res: Response): Promise<Error> {
+export async function errorFrom(res: Response): Promise<Error & { status: number }> {
+  if (res.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
   const text = await res.text().catch(() => '')
-  return new Error(errorDetail(text) || `Request failed with status ${res.status}`)
+  return Object.assign(new Error(errorDetail(text) || `Request failed with status ${res.status}`), {
+    status: res.status,
+  })
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {

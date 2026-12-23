@@ -27,6 +27,10 @@ A user SHALL be able to change the password after entering the current one. All 
 - **WHEN** a user changes the password on the computer
 - **THEN** the computer stays logged in, the phone does not, and the old password no longer works
 
+#### Scenario: Logged out while open
+- **WHEN** the application is open on a device whose session has ended, and the device sends its next request
+- **THEN** it shows the log in page
+
 #### Scenario: Wrong current password
 - **WHEN** the current password is wrong
 - **THEN** nothing changes and the form says so

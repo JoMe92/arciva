@@ -29,7 +29,7 @@ it('adds the second photo of a selected pair when it is loaded later', () => {
   const onSelectionChange = vi.fn()
   render(<ImageHubImportPane currentProjectId="project" onSelectionChange={onSelectionChange} />)
   const selection = () =>
-    onSelectionChange.mock.lastCall?.[0].map((item: { id: string }) => item.id)
+    onSelectionChange.mock.lastCall?.[0].map((item: ImageHubAsset) => item.asset_id)
 
   const [firstPage] = groupAssetsByPair([photo('raw', 'RAW')])
   act(() => browser.onToggleSelection(firstPage.id, firstPage))

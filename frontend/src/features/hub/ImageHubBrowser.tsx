@@ -147,9 +147,6 @@ type ImageHubBrowserProps = {
   onTilesLoaded?: (tiles: HubTile[]) => void
   /** Photos of this project cannot be selected again. */
   currentProjectId?: string | null
-  onBack?: () => void
-  onProjectChanged?: (project: ImageHubProject | null) => void
-  onDateSelectionChanged?: (label: string) => void
   /** While photos are picked on a phone, their actions replace the navigation. */
   onPickingChanged?: (picking: boolean) => void
 }
@@ -160,9 +157,6 @@ export default function ImageHubBrowser({
   onToggleSelection,
   onTilesLoaded,
   currentProjectId,
-  onBack,
-  onProjectChanged,
-  onDateSelectionChanged,
   onPickingChanged,
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
@@ -210,14 +204,6 @@ export default function ImageHubBrowser({
   const activeProject =
     projects.find((project) => project.project_id === selectedProjectId) ?? projects[0] ?? null
   const activeProjectId = activeProject?.project_id ?? null
-
-  useEffect(() => {
-    if (tab !== 'date') onProjectChanged?.(tab === 'project' ? activeProject : null)
-  }, [activeProject, onProjectChanged, tab])
-
-  useEffect(() => {
-    if (tab === 'date') onDateSelectionChanged?.(dateLabel(dateSelection))
-  }, [dateSelection, onDateSelectionChanged, tab])
 
   const filtersPayload = useMemo(
     () => buildFilters(filters, debouncedSearch),
@@ -584,15 +570,6 @@ export default function ImageHubBrowser({
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
         <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-semibold lg:h-10"
-            >
-              Back
-            </button>
-          ) : null}
           {summaryOnTop && picking ? (
             // Narrow screens have no room for the source as well, which then stays as it is.
             <p

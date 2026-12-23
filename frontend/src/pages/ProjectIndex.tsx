@@ -12,7 +12,6 @@ import { useLastOpened } from '../features/projects/useLastOpened'
 import StateHint from '../components/StateHint'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
-import GeneralSettingsDialog from '../components/modals/GeneralSettingsDialog'
 import {
   createProject,
   deleteProject,
@@ -22,8 +21,6 @@ import {
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
-import ProjectSettingsButton from '../components/ProjectSettingsButton'
-import SettingsIcon from '../shared/icons/SettingsIcon'
 import { FilterIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 
@@ -390,9 +387,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const [notice, setNotice] = useState<Notice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
-  const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
-  const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
   const isMobileLayout = useCompactLayout().compact
 
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -723,17 +717,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
   const header = (
-    <AppHeader
-      title={title}
-      menuItems={[
-        {
-          key: 'settings',
-          label: 'Settings',
-          icon: <SettingsIcon className="h-4 w-4" />,
-          onSelect: openGeneralSettings,
-        },
-      ]}
-    >
+    <AppHeader title={title}>
       {isMobileLayout ? (
         <button
           type="button"
@@ -784,9 +768,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           <PlusIcon className={isMobileLayout ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
           {isMobileLayout ? null : 'New project'}
         </button>
-      )}
-      {isMobileLayout ? null : (
-        <ProjectSettingsButton onClick={openGeneralSettings} title="Application settings" />
       )}
     </AppHeader>
   )
@@ -880,7 +861,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         busy={deleteMutation.isPending}
         error={deleteError}
       />
-      <GeneralSettingsDialog open={generalSettingsOpen} onClose={closeGeneralSettings} />
     </div>
   )
 }

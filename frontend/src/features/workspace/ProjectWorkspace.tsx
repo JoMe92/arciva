@@ -2603,7 +2603,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
       {
         experimentalStorageWarning ? (
-          <div className="mx-4 mt-3 rounded-3xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+          <div className="mx-4 mt-3 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[13px] text-[var(--danger,#C73A37)]">
             Experimental storage configuration: one or more paths are not available. Some images may
             be missing until all configured drives are available.
           </div>
@@ -2614,7 +2614,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <div className={`pointer-events-none fixed right-3 z-50 ${isMobileLayout ? 'bottom-24' : 'bottom-6'}`}>
             <div
               className={`pointer-events-auto w-72 rounded-lg border px-4 py-3 shadow-lg ${uploadBanner.status === 'error'
-                ? 'border-[#F7C9C9] bg-[#FDF2F2]'
+                ? 'border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)]'
                 : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
                 }`}
             >
@@ -2652,8 +2652,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               )}
               {uploadBanner.status === 'error' && (
                 <div>
-                  <div className="text-sm font-semibold text-[#B42318]">Upload interrupted</div>
-                  <div className="mt-1 text-[11px] text-[#B42318]">
+                  <div className="text-sm font-semibold text-[var(--danger,#C73A37)]">Upload interrupted</div>
+                  <div className="mt-1 text-[11px] text-[var(--danger,#C73A37)]">
                     {uploadBanner.error ??
                       'Something went wrong. Please reopen the import sheet to retry.'}
                   </div>
@@ -4771,7 +4771,7 @@ export function ImportSheet({
                     </span>
                   </div>
                   {uploadError && (
-                    <div className="mt-3 rounded border border-[#F7C9C9] bg-[#FDF2F2] px-3 py-2 text-xs text-[#B42318]">
+                    <div className="mt-3 rounded border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-xs text-[var(--danger,#C73A37)]">
                       {uploadError} You can close this sheet and retry once the issue is resolved.
                     </div>
                   )}
@@ -4787,7 +4787,7 @@ export function ImportSheet({
                         const statusLabel = getStatusLabel(task)
                         const barColor =
                           task.status === 'error'
-                            ? 'bg-[#B42318]'
+                            ? 'bg-[var(--danger-fill,#B42318)]'
                             : task.status === 'blocked'
                               ? 'bg-[var(--sand-300,#E1D3B9)]'
                               : 'bg-[var(--charcoal-800,#1F1E1B)]'
@@ -4811,7 +4811,7 @@ export function ImportSheet({
                                   {statusLabel}
                                 </div>
                                 {task.error && (
-                                  <div className="mt-1 text-xs text-[#B42318]">{task.error}</div>
+                                  <div className="mt-1 text-xs text-[var(--danger,#C73A37)]">{task.error}</div>
                                 )}
                               </div>
                               <span className="text-xs text-[var(--text-muted,#6B645B)]">
@@ -4865,7 +4865,7 @@ export function ImportSheet({
           )}
         </div>
         {isHubMode && hubImportError && (
-          <div className="px-5 pb-4 text-xs text-[#B42318]" role="alert">
+          <div className="px-5 pb-4 text-xs text-[var(--danger,#C73A37)]" role="alert">
             {hubImportError}
           </div>
         )}

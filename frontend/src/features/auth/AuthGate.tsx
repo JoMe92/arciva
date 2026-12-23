@@ -109,7 +109,7 @@ export const AuthGate: React.FC = () => {
             {error ? (
               <div
                 role="alert"
-                className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                className="mb-4 rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-sm text-[var(--danger,#C73A37)]"
               >
                 {error}
               </div>

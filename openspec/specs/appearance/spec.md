@@ -1,0 +1,42 @@
+# appearance Specification
+
+## Purpose
+Define the light and the dark theme, how they are chosen, and that both can be read.
+
+## Requirements
+
+### Requirement: Legible in both themes
+Text SHALL have a contrast of at least 4.5 to 1 against its background in the light and in the dark theme. Large text SHALL have at least 3 to 1. Disabled controls are exempt.
+
+#### Scenario: Adjust a photo in the dark theme
+- **WHEN** a user opens the adjustment panel in the dark theme
+- **THEN** its tabs, cards and labels are drawn in dark theme colors and can be read
+
+#### Scenario: Error message
+- **WHEN** an error or a delete action is shown in either theme
+- **THEN** its text reaches the required contrast
+
+### Requirement: Colors are defined
+Every color variable that the interface uses SHALL be defined for the light and the dark theme.
+
+#### Scenario: A new variable is used
+- **WHEN** a component uses a color variable that the stylesheet does not define
+- **THEN** the automated tests fail
+
+### Requirement: Choice of the theme
+The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
+
+#### Scenario: Follow the device
+- **WHEN** "System" is chosen and the device changes its theme, more than once
+- **THEN** the application changes with it each time
+
+#### Scenario: Fixed theme
+- **WHEN** "Dark" is chosen and the device uses the light theme
+- **THEN** the application stays dark, also after it is opened again
+
+### Requirement: Settings from every start page
+The settings SHALL be reachable from the header of the project overview, library, archive and trash.
+
+#### Scenario: Library on a phone
+- **WHEN** a user opens the menu of the library at 390 px width
+- **THEN** it contains the settings

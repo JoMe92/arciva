@@ -29,23 +29,40 @@ body {
   --surface: #ffffff;
   --surface-subtle: #fbf7ef;
   --surface-hover: #f4ebdd;
+  --surface-muted: #f3ebdd;
+  --surface-placeholder: #f3ebdd;
   --surface-frosted: rgba(255, 255, 255, 0.85);
   --surface-frosted-strong: rgba(255, 255, 255, 0.93);
   --border: #e3dbcf;
   --border-strong: #c8bfaf;
-  --primary: #a56a4a;
+  --primary: #9d6343;
+  --primary-strong: #8d5336;
   --primary-contrast: #ffffff;
   --accent: #d7c5a6;
   --success: #34b37a;
   --warning: #e4ad07;
   --danger: #c73a37;
+  --danger-fill: #b42318;
+  --danger-surface: #fdf2f2;
+  --danger-border: #f7c9c9;
+  --warning-text: #92400e;
+  --warning-surface: #fff7ed;
+  --warning-border: #f1c27d;
+  --success-text: #047857;
+  --success-surface: #ecfdf5;
+  --success-border: #a7f3d0;
   --ink: #4a463f;
   --focus: #a56a4a;
   --focus-ring: #c78772;
   --on-accent: #1f1e1b;
   --basalt-700: #332f2b;
   --charcoal-800: #1f1e1b;
-  --river-500: #6b7c7a;
+  --river-50: #f0f7f6;
+  --river-100: #dcedec;
+  --river-200: #c5dedc;
+  --river-500: #5a6b69;
+  --river-700: #2c5b58;
+  --river-900: #10302e;
   --sand-50: #fbf7ef;
   --sand-100: #f6eedd;
   --sand-200: #ede1c6;
@@ -79,23 +96,40 @@ body {
   --surface: #181613;
   --surface-subtle: #262320;
   --surface-hover: #2f2a26;
+  --surface-muted: #2d2823;
+  --surface-placeholder: #211e1b;
   --surface-frosted: rgba(24, 22, 19, 0.88);
   --surface-frosted-strong: rgba(20, 18, 16, 0.94);
   --border: #3e3934;
   --border-strong: #6b645b;
   --primary: #c78772;
+  --primary-strong: #d99b87;
   --primary-contrast: #0f0e0c;
   --accent: #e3d4b1;
   --success: #34b37a;
   --warning: #e4ad07;
-  --danger: #c73a37;
+  --danger: #f0837c;
+  --danger-fill: #b42318;
+  --danger-surface: #3a201e;
+  --danger-border: #6b3532;
+  --warning-text: #f2c879;
+  --warning-surface: #35290f;
+  --warning-border: #6b5220;
+  --success-text: #6fd6a6;
+  --success-surface: #14302a;
+  --success-border: #2c5a4b;
   --ink: #1f1e1b;
   --focus: #c78772;
   --focus-ring: #e6b396;
   --on-accent: #0f0e0c;
   --basalt-700: #f7f3ec;
   --charcoal-800: #f4e7d3;
+  --river-50: #1a2827;
+  --river-100: #213735;
+  --river-200: #2f4d4a;
   --river-500: #8fb8ab;
+  --river-700: #a5d3c8;
+  --river-900: #e0f0ec;
   --sand-50: #241f1a;
   --sand-100: #2d2721;
   --sand-200: #362f27;
@@ -116,6 +150,15 @@ body {
   --placeholder-motif-dot-large: #f4c49f;
   --placeholder-motif-dot-medium: #d7c5a6;
   --placeholder-motif-dot-small: #f4e7d3;
+}
+
+/* Until the theme is known, the empty page has the color of the device. */
+:root:not([data-theme]) {
+  color-scheme: light dark;
+}
+
+:root:not([data-theme]) body {
+  background-color: transparent;
 }
 
 .stone-trail-logo {
@@ -221,6 +264,16 @@ body {
     radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.75), transparent 45%);
   backdrop-filter: blur(6px);
   pointer-events: none;
+}
+
+:root[data-theme='dark'] .auth-visual {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(199, 135, 114, 0.16), transparent 32%),
+    radial-gradient(circle at 82% 70%, rgba(143, 184, 171, 0.1), transparent 38%);
+}
+
+:root[data-theme='dark'] .auth-visual-veil {
+  background: linear-gradient(180deg, rgba(24, 22, 19, 0.6) 0%, rgba(24, 22, 19, 0.3) 100%);
 }
 
 .install-hint {

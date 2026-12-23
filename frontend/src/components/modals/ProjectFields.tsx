@@ -46,7 +46,7 @@ export default function ProjectFields({
             aria-invalid={Boolean(titleError)}
             className={`${FIELD} mt-1 ${
               titleError
-                ? 'border-red-300 focus-visible:border-red-400 focus-visible:ring-red-200'
+                ? 'border-[var(--danger-border,#F7C9C9)] focus-visible:border-[var(--danger-border,#F7C9C9)] focus-visible:ring-[var(--danger-border,#F7C9C9)]'
                 : FIELD_COLORS
             }`}
             placeholder="For example, Summer 2026"

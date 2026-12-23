@@ -110,7 +110,8 @@ export type InspectorField = {
 export type MetadataSummary = {
   rating: number
   colorLabel: ColorTag
-  pickRejectLabel: string
+  /** Null if the photo was neither picked nor rejected. */
+  pickRejectLabel: string | null
   picked: boolean
   rejected: boolean
   hasEdits: boolean

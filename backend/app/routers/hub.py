@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services import originals_archive
+from ..services import originals_archive, similar
 from ..services.derivatives import derivative_urls
 from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
@@ -473,6 +473,43 @@ async def list_hub_assets(
             if mode == "date" and not day
             else []
         ),
+    )
+
+
+@router.get("/similar", response_model=schemas.SimilarPhotos)
+async def list_similar_photos(
+    limit: int = Query(30, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.SimilarPhotos:
+    """Groups of photos in the library that show nearly the same, the newest first."""
+    storage = PosixStorage.from_env()
+    groups = await similar.find_similar(db, current_user.id, storage)
+    shown = groups[:limit]
+    ids = [shot.photo.id for group in shown for shot in group.shots]
+    refs, _ = await _load_project_refs(db, ids, current_user.id, None)
+    rows = await db.scalars(select(models.Asset).where(models.Asset.id.in_(ids)))
+    assets = {asset.id: asset for asset in rows}
+    return schemas.SimilarPhotos(
+        total=len(groups),
+        groups=[
+            schemas.SimilarPhotosGroup(
+                best_asset_id=group.best.photo.id,
+                shots=[
+                    schemas.SimilarShot(
+                        asset=hub_asset(
+                            assets[shot.photo.id],
+                            refs.get(shot.photo.id, []),
+                            None,
+                            storage,
+                        ),
+                        asset_ids=shot.asset_ids,
+                    )
+                    for shot in group.shots
+                ],
+            )
+            for group in shown
+        ],
     )
 
 

@@ -548,6 +548,24 @@ class ImageHubProjectListResponse(BaseModel):
     next_cursor: Optional[str] = None
 
 
+class SimilarShot(BaseModel):
+    asset: HubAsset
+    #: The RAW and the JPEG file, if there are both.
+    asset_ids: List[UUID]
+
+
+class SimilarPhotosGroup(BaseModel):
+    shots: List[SimilarShot]
+    #: The photo that is probably worth keeping.
+    best_asset_id: UUID
+
+
+class SimilarPhotos(BaseModel):
+    groups: List[SimilarPhotosGroup]
+    #: Including the groups that are not in this answer.
+    total: int
+
+
 class ImageHubFacet(BaseModel):
     name: str
     asset_count: int

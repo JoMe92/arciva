@@ -9,6 +9,7 @@ export const pages = {
   library: () => import('../pages/Library'),
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
+  similar: () => import('../pages/Similar'),
 }
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
@@ -28,6 +29,9 @@ export function startPage(pathname: string) {
     code = pages.share
   } else if (pathname === '/trash') {
     code = pages.trash
+  } else if (pathname === '/similar') {
+    requestEarly('/v1/image-hub/similar')
+    code = pages.similar
   }
   // The router shows the error when it needs the page.
   code().catch(() => undefined)

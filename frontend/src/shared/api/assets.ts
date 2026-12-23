@@ -7,7 +7,6 @@ export type ColorLabelValue = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Pu
 
 export type AssetListItem = {
   id: string
-  link_id: string
   status: AssetStatus
   thumb_url?: string | null
   /** About 1024 px, for large tiles and high-density screens. */
@@ -15,13 +14,10 @@ export type AssetListItem = {
   grid_url?: string | null
   preview_url?: string | null
   original_filename?: string | null
-  size_bytes?: number | null
   taken_at?: string | null
   metadata_warnings?: string[]
-  queued_at?: string | null
-  processing_started_at?: string | null
-  completed_at?: string | null
-  last_error?: string | null
+  /** The import, which counts for the order if there is no capture date. */
+  created_at?: string | null
   width?: number | null
   height?: number | null
   is_preview?: boolean
@@ -36,9 +32,8 @@ export type AssetListItem = {
   color_label?: ColorLabelValue
   picked?: boolean
   rejected?: boolean
-  metadata_state_id?: string | null
   metadata_source_project_id?: string | null
-  metadata_state?: MetadataState | null
+  metadata_state?: Pick<MetadataState, 'edits'> | null
 }
 
 export type AssetDerivative = {
@@ -123,12 +118,15 @@ export function assetPreviewUrl(item: AssetListItem): string | null {
   return withBase(candidate)
 }
 
-/** All photos of a project, or only the newest ones. */
+export type PhotoOrder = 'newest' | 'oldest' | 'added' | 'name'
+
+/** All photos of a project, or only the first ones. */
 export async function listProjectAssets(
   projectId: string,
+  sort: PhotoOrder,
   limit?: number
 ): Promise<AssetListItem[]> {
-  const query = limit ? `?limit=${limit}` : ''
+  const query = `?sort=${sort}${limit ? `&limit=${limit}` : ''}`
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets${query}`)!, {
     credentials: 'include',
   })
@@ -136,6 +134,14 @@ export async function listProjectAssets(
     throw new Error(await res.text())
   }
   return (await res.json()) as AssetListItem[]
+}
+
+export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
+    credentials: 'include',
+  })
+  if (!res.ok) throw new Error(await res.text())
+  return (await res.json()) as string[]
 }
 
 export async function linkAssetsToProject(

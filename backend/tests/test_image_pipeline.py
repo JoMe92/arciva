@@ -588,15 +588,14 @@ async def test_times_name_their_time_zone(client, add_photo, TestSessionLocal):
     photo = await add_photo(_jpeg())
     async with TestSessionLocal() as db:
         stored = await db.get(models.Asset, photo.id)
-        stored.completed_at = datetime(2024, 5, 1, 22, 10, tzinfo=timezone.utc)
+        stored.created_at = stored.completed_at = datetime(
+            2024, 5, 1, 22, 10, tzinfo=timezone.utc
+        )
         await db.commit()
 
-    for url in (
-        f"/v1/assets/{photo.id}",
-        f"/v1/projects/{add_photo.project_id}/assets",
-    ):
-        body = (await client.get(url)).json()
-        body = body[0] if isinstance(body, list) else body
-        assert body["completed_at"] == "2024-05-01T22:10:00Z"
+    detail = (await client.get(f"/v1/assets/{photo.id}")).json()
+    assert detail["completed_at"] == "2024-05-01T22:10:00Z"
+    items = (await client.get(f"/v1/projects/{add_photo.project_id}/assets")).json()
+    assert items[0]["created_at"] == "2024-05-01T22:10:00Z"
     project = (await client.get(f"/v1/projects/{add_photo.project_id}")).json()
     assert project["created_at"].endswith("Z")

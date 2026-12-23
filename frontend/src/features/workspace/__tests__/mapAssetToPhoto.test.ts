@@ -16,7 +16,7 @@ describe('mapAssetToPhoto', () => {
         width: 4000,
         height: 3000,
         status: 'READY' as const,
-        completed_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
     }
 
     it('sets hasEdits to true when metadata_state.edits is present', () => {

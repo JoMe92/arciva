@@ -29,6 +29,7 @@ _ASSET_LIST = TypeAdapter(list[schemas.AssetListItem])
 async def list_assets(
     project_id: UUID,
     limit: int | None = Query(None, ge=1),
+    sort: assets_service.PhotoOrder = Query("added"),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -42,11 +43,25 @@ async def list_assets(
     if limit is None or total <= limit:
         await sync_project_pairs(db, project_id)
     items = await assets_service.load_asset_items(
-        db, project_id, user_id=current_user.id, limit=limit
+        db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
     # Going through Python objects again would take longer than everything before.
     return Response(
         _ASSET_LIST.dump_json(items, exclude_none=True), media_type="application/json"
+    )
+
+
+@router.get("/projects/{project_id}/assets/order", response_model=list[UUID])
+async def photo_order(
+    project_id: UUID,
+    sort: assets_service.PhotoOrder = Query(),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Another order of photos the browser already knows."""
+    await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
+    return await assets_service.photo_ids_in_order(
+        db, project_id, user_id=current_user.id, sort=sort
     )
 
 

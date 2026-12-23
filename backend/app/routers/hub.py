@@ -12,29 +12,16 @@ from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..db import engine, get_db
+from ..db import get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
-from ..services.photo_index import search_condition
+from ..services.photo_index import PHOTO_DATE, search_condition
 from ..storage import PosixStorage
 from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
 
 router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
-
-# Capture date, or the import date for photos without one. The first is the time on the
-# clock of the camera, so the second must be the time on the clock here, not UTC.
-PHOTO_DATE = func.coalesce(
-    models.Asset.taken_at,
-    (
-        # Text in the form of the other column, so that both compare correctly.
-        func.strftime("%Y-%m-%d %H:%M:%f000", models.Asset.created_at, "localtime")
-        if engine.dialect.name == "sqlite"
-        else models.Asset.created_at
-    ),
-)
-
 
 MAX_FACETS = 200
 
@@ -304,10 +291,23 @@ def hub_asset(
 
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
+    project_id: UUID | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
-    """Cameras and lenses in the library, the most frequent first."""
+    """Cameras and lenses in the library or a project, the most frequent first."""
+    in_project = (
+        [
+            models.Asset.id.in_(
+                select(models.ProjectAsset.asset_id).where(
+                    models.ProjectAsset.project_id == project_id,
+                    models.ProjectAsset.removed_at.is_(None),
+                )
+            )
+        ]
+        if project_id
+        else []
+    )
 
     async def values(column) -> list[schemas.ImageHubFacet]:
         count = func.count()
@@ -318,6 +318,7 @@ async def list_hub_facets(
                 models.Asset.status == models.AssetStatus.READY,
                 models.Asset.trashed_at.is_(None),
                 column.is_not(None),
+                *in_project,
             )
             .group_by(column)
             .order_by(count.desc(), column)
@@ -333,6 +334,40 @@ async def list_hub_facets(
     )
 
 
+async def _matching_photos(
+    db: AsyncSession, user_id: UUID, filters: str | None, project_id: UUID | None
+):
+    # Photos without a project belong to the library too, hence the outer joins.
+    photos = (
+        select(models.Asset.id)
+        .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
+        .outerjoin(
+            models.MetadataState,
+            models.MetadataState.link_id == models.ProjectAsset.id,
+        )
+        .where(
+            models.Asset.status == models.AssetStatus.READY,
+            models.Asset.user_id == user_id,
+            *await _filter_conditions(db, filters, user_id),
+        )
+    )
+    if project_id:
+        photos = photos.where(models.ProjectAsset.project_id == project_id)
+    return photos
+
+
+@router.get("/matches", response_model=list[UUID])
+async def list_hub_matches(
+    project_id: UUID,
+    filters: str | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[UUID]:
+    """The photos of a project that match, for lists that are loaded already."""
+    photos = await _matching_photos(db, current_user.id, filters, project_id)
+    return list(await db.scalars(photos.distinct()))
+
+
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
 async def list_hub_assets(
     mode: Literal["all", "project", "date"] = Query("project"),
@@ -346,22 +381,7 @@ async def list_hub_assets(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage:
-    # Photos without a project belong to the library too, hence the outer joins.
-    photos = (
-        select(models.Asset.id)
-        .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
-        .outerjoin(
-            models.MetadataState,
-            models.MetadataState.link_id == models.ProjectAsset.id,
-        )
-        .where(
-            models.Asset.status == models.AssetStatus.READY,
-            models.Asset.user_id == current_user.id,
-            *await _filter_conditions(db, filters, current_user.id),
-        )
-    )
-    if project_id:
-        photos = photos.where(models.ProjectAsset.project_id == project_id)
+    photos = await _matching_photos(db, current_user.id, filters, project_id)
     for name, value in (("year", year), ("month", month), ("day", day)):
         if value:
             photos = photos.where(func.extract(name, PHOTO_DATE) == value)

@@ -4,6 +4,7 @@ import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
@@ -24,6 +25,8 @@ type OverlayDialogProps = {
   onClose: () => void
   headerAction?: React.ReactNode
   children: React.ReactNode
+  /** Stays below the content while that scrolls. */
+  footer?: React.ReactNode
   maxWidthClass?: string
   anchorRect?: DOMRect | null
 }
@@ -34,6 +37,7 @@ export function OverlayDialog({
   onClose,
   headerAction,
   children,
+  footer,
   maxWidthClass = 'max-w-md',
   anchorRect,
 }: OverlayDialogProps) {
@@ -90,6 +94,7 @@ export function OverlayDialog({
         aria-label={title}
         className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl ${panelClass}`}
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => trapTab(event, panelRef.current)}
       >
         <DialogHeader
           title={title}
@@ -99,8 +104,14 @@ export function OverlayDialog({
         />
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
           {children}
-          {compact ? <div className="safe-bottom" /> : null}
+          {compact && !footer ? <div className="safe-bottom" /> : null}
         </div>
+        {footer ? (
+          <div className="flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-4 pt-3 sm:px-6 short:hidden">
+            {footer}
+            <div className={compact ? 'safe-bottom pb-3' : 'pb-3'} />
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body

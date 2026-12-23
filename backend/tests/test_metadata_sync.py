@@ -70,7 +70,6 @@ def test_serialize_asset_item_includes_metadata_state(mock_urls):
 
     assert result.id == asset_id
     assert result.metadata_state is not None
-    assert result.metadata_state.id == metadata.id
     assert result.metadata_state.edits == edits
-    assert result.metadata_state.rating == 3
-    assert result.metadata_state.color_label == schemas.ColorLabel.RED
+    assert result.rating == 3
+    assert result.color_label == schemas.ColorLabel.RED

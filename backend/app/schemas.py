@@ -218,9 +218,12 @@ class MetadataStateOut(BaseModel):
     updated_at: UtcDatetime
 
 
+class PhotoEdits(BaseModel):
+    edits: dict[str, Any]
+
+
 class AssetListItem(BaseModel):
     id: UUID
-    link_id: UUID
     status: AssetStatus
     taken_at: Optional[UtcDatetime] = None
     thumb_url: Optional[str] = None
@@ -228,12 +231,9 @@ class AssetListItem(BaseModel):
     grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
-    size_bytes: Optional[int] = None
-    last_error: Optional[str] = None
     metadata_warnings: List[str] = Field(default_factory=list)
-    queued_at: Optional[UtcDatetime] = None
-    processing_started_at: Optional[UtcDatetime] = None
-    completed_at: Optional[UtcDatetime] = None
+    # Counts for the order if there is no capture date.
+    created_at: Optional[UtcDatetime] = None
     width: Optional[int] = None
     height: Optional[int] = None
     is_preview: bool = False
@@ -248,9 +248,8 @@ class AssetListItem(BaseModel):
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
     rejected: bool = False
-    metadata_state_id: Optional[UUID] = None
     metadata_source_project_id: Optional[UUID] = None
-    metadata_state: Optional[MetadataStateOut] = None
+    metadata_state: Optional[PhotoEdits] = None
 
 
 class AssetDerivativeOut(BaseModel):

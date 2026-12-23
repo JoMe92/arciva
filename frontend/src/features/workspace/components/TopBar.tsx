@@ -14,7 +14,9 @@ import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
+import { countLabel } from '../../hub/utils'
 import { WorkspaceFilterControls, ColorTag } from '../types'
+import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
 import { QuickFixMenu, QuickFixAction } from './QuickFixMenu'
@@ -224,7 +226,10 @@ export function TopBar({
     },
     {
       key: 'paste-edits',
-      label: onPasteEdits && selectedCount > 1 ? `Paste edits to ${selectedCount} photos` : 'Paste edits',
+      label:
+        onPasteEdits && selectedCount > 1
+          ? `Paste edits to ${selectedCount} photos`
+          : 'Paste edits',
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
@@ -473,11 +478,7 @@ export function TopBar({
           {filterCount ? <CountBadge count={filterCount} /> : null}
         </button>
         {onQuickFix ? (
-          <QuickFixMenu
-            selectedCount={selectedCount}
-            onAction={onQuickFix}
-            disabled={!canExport}
-          />
+          <QuickFixMenu selectedCount={selectedCount} onAction={onQuickFix} disabled={!canExport} />
         ) : null}
         <button
           type="button"
@@ -546,7 +547,15 @@ function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
 
 function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
       <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6" />
     </svg>
   )
@@ -554,7 +563,15 @@ function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
 
 function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
       <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />
     </svg>
   )
@@ -562,7 +579,14 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
 
 function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      {...props}
+    >
       <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </svg>
   )
@@ -579,20 +603,34 @@ export function FiltersDialog({
   onClose: () => void
   anchorRect?: DOMRect | null
 }) {
+  const showButton = (className: string) => (
+    <button
+      type="button"
+      onClick={onClose}
+      className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
+    >
+      {controls.resultCount ? `Show ${countLabel(controls.resultCount)}` : 'No photos match'}
+    </button>
+  )
   return (
     <OverlayDialog
       id={FILTERS_DIALOG_ID}
       title="Filters"
       onClose={onClose}
       headerAction={
-        <button
-          type="button"
-          onClick={onReset}
-          className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
-        >
-          Reset
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={onReset}
+            className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
+          >
+            Reset
+          </button>
+          {/* A phone on its side has no height to spare for a footer. */}
+          {showButton('hidden short:block')}
+        </>
       }
+      footer={showButton('w-full lg:h-9')}
       anchorRect={anchorRect}
     >
       {controls.dateFilterActive ? (
@@ -613,7 +651,8 @@ export function FiltersDialog({
           </div>
         </div>
       ) : null}
-      <div className="space-y-3">
+      <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
+        <PhotoFinderFields finder={controls.finder} />
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
             Rating

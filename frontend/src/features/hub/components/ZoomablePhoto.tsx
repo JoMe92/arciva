@@ -1,0 +1,290 @@
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { ZoomControls } from '../../workspace/components/ZoomControls'
+
+type Point = { x: number; y: number }
+/** How much the photo is magnified, and how far its middle is from that of the screen. */
+type View = Point & { zoom: number }
+
+export type ZoomHandle = {
+  /** 0 shows the whole photo. */
+  zoomBy: (factor: number) => void
+}
+
+const WHOLE: View = { zoom: 1, x: 0, y: 0 }
+const SWIPE_DISTANCE = 48
+const TAP_DISTANCE = 10
+const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_DISTANCE = 40
+const TAP_ZOOM = 2.5
+const WHEEL_STEP = 1.2
+
+/** A photo as large as possible, that can be magnified down to its pixels. */
+export default function ZoomablePhoto({
+  assetId,
+  name,
+  placeholder,
+  preview,
+  width,
+  height,
+  onSwipe,
+  ref,
+}: {
+  assetId: string
+  name: string
+  placeholder?: string | null
+  preview?: string | null
+  /** Pixels of the original. */
+  width?: number | null
+  height?: number | null
+  onSwipe: (delta: 1 | -1) => void
+  ref?: React.Ref<ZoomHandle>
+}) {
+  const { compact } = useCompactLayout()
+  const areaRef = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState({ width: 0, height: 0 })
+  const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
+  const [view, setView] = useState(WHOLE)
+  const [moving, setMoving] = useState(false)
+
+  useLayoutEffect(() => {
+    const node = areaRef.current
+    if (!node) return
+    const measure = () => setArea({ width: node.clientWidth, height: node.clientHeight })
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const known = loaded ?? (width && height ? { width, height } : null)
+  const ratio = known ? known.width / known.height : area.width / area.height || 1
+  const fitWidth = Math.min(area.width, area.height * ratio)
+  const fitHeight = fitWidth / ratio
+  const density = window.devicePixelRatio
+  const maxZoom = Math.max(4, fitWidth && width ? width / (fitWidth * density) : 1)
+
+  /** Never beyond the edges, also after the screen was turned. */
+  const inside = ({ zoom, x, y }: View): View => {
+    const limited = Math.min(maxZoom, Math.max(1, zoom))
+    const keep = (value: number, size: number, space: number) => {
+      const limit = Math.max(0, (size * limited - space) / 2)
+      return Math.min(limit, Math.max(-limit, value))
+    }
+    return {
+      zoom: limited,
+      x: keep(x, fitWidth, area.width),
+      y: keep(y, fitHeight, area.height),
+    }
+  }
+  const { zoom, x, y } = inside(view)
+  const zoomed = zoom > 1.001
+
+  /** Zooms so that what was at `from` is at `to`, on the screen. */
+  const zoomBy = (factor: number, from?: Point, to = from) => {
+    const box = areaRef.current?.getBoundingClientRect()
+    if (!box) return
+    const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    const start = from ?? middle
+    const end = to ?? middle
+    setView((previous) => {
+      const old = inside(previous)
+      const next = Math.min(maxZoom, Math.max(1, old.zoom * factor))
+      const real = next / old.zoom
+      return inside({
+        zoom: next,
+        x: end.x - middle.x - (start.x - middle.x - old.x) * real,
+        y: end.y - middle.y - (start.y - middle.y - old.y) * real,
+      })
+    })
+  }
+  useImperativeHandle(ref, () => ({ zoomBy }))
+
+  const latestZoomBy = useRef(zoomBy)
+  useLayoutEffect(() => {
+    latestZoomBy.current = zoomBy
+  })
+  // Not `onWheel`, which cannot keep the browser from zooming the whole page.
+  useEffect(() => {
+    const node = areaRef.current
+    if (!node) return
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      if (!event.deltaY) return
+      // Two fingers on a trackpad send many small steps.
+      const small = event.ctrlKey && Math.abs(event.deltaY) < 20
+      const step = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP
+      const factor = small ? Math.exp(-event.deltaY / 100) : step
+      latestZoomBy.current(factor, { x: event.clientX, y: event.clientY })
+    }
+    node.addEventListener('wheel', handleWheel, { passive: false })
+    return () => node.removeEventListener('wheel', handleWheel)
+  }, [])
+
+  const pointers = useRef(new Map<number, Point>())
+  /** Where a single finger or the mouse began, until it turns out to be something else. */
+  const single = useRef<Point | null>(null)
+  const lastTap = useRef<(Point & { time: number }) | null>(null)
+  const span = () => {
+    const [a, b] = Array.from(pointers.current.values())
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    }
+  }
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || pointers.current.size === 2) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    const point = { x: event.clientX, y: event.clientY }
+    pointers.current.set(event.pointerId, point)
+    single.current = pointers.current.size === 1 ? point : null
+    setMoving(true)
+  }
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const before = pointers.current.get(event.pointerId)
+    if (!before) return
+    const point = { x: event.clientX, y: event.clientY }
+    if (pointers.current.size === 2) {
+      const old = span()
+      pointers.current.set(event.pointerId, point)
+      const now = span()
+      if (old.distance && now.distance) zoomBy(now.distance / old.distance, old.middle, now.middle)
+      return
+    }
+    pointers.current.set(event.pointerId, point)
+    if (zoomed) zoomBy(1, before, point)
+  }
+  const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.delete(event.pointerId)) return
+    if (!pointers.current.size) setMoving(false)
+    const start = single.current
+    single.current = null
+    if (!start || event.type !== 'pointerup') return
+    const point = { x: event.clientX, y: event.clientY }
+    const dx = point.x - start.x
+    const dy = point.y - start.y
+    if (Math.hypot(dx, dy) <= TAP_DISTANCE) {
+      const last = lastTap.current
+      const twice =
+        last &&
+        event.timeStamp - last.time < DOUBLE_TAP_MS &&
+        Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
+      lastTap.current = twice ? null : { ...point, time: event.timeStamp }
+      if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
+    } else if (
+      event.pointerType === 'touch' &&
+      !zoomed &&
+      Math.abs(dx) >= SWIPE_DISTANCE &&
+      Math.abs(dx) >= 2 * Math.abs(dy)
+    )
+      onSwipe(dx > 0 ? -1 : 1)
+  }
+
+  const shownWidth = fitWidth * zoom
+  const shownHeight = fitHeight * zoom
+  const visible = {
+    x: shownWidth ? Math.max(0, 0.5 - (x + area.width / 2) / shownWidth) : 0,
+    y: shownHeight ? Math.max(0, 0.5 - (y + area.height / 2) / shownHeight) : 0,
+    width: shownWidth ? Math.min(1, area.width / shownWidth) : 1,
+    height: shownHeight ? Math.min(1, area.height / shownHeight) : 1,
+  }
+  const sharp = useSharpPart({
+    assetId,
+    previewUrl: preview,
+    previewWidth: loaded?.width ?? 0,
+    adjustments: null,
+    visible,
+    photoWidth: shownWidth * density,
+    enabled: zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE,
+  })
+  const transition = (names: string[]) =>
+    moving ? 'none' : names.map((name) => `${name} 120ms ease-out`).join(', ')
+
+  return (
+    <>
+      <div
+        ref={areaRef}
+        data-testid="photo-area"
+        className={`absolute inset-0 touch-none select-none overflow-hidden ${
+          zoomed ? (moving ? 'cursor-grabbing' : 'cursor-grab') : ''
+        }`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+      >
+        <div
+          className="absolute left-1/2 top-1/2"
+          style={{
+            width: fitWidth,
+            height: fitHeight,
+            transform: `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
+            transition: transition(['transform']),
+          }}
+        >
+          {placeholder ? (
+            <img
+              src={placeholder}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+          ) : null}
+          {preview ? (
+            <img
+              src={preview}
+              alt={name}
+              draggable={false}
+              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                if (naturalWidth && naturalHeight)
+                  setLoaded({ width: naturalWidth, height: naturalHeight })
+              }}
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+          ) : null}
+        </div>
+        {sharp ? (
+          // Not inside of the scaled element, where some browsers blur it.
+          <img
+            src={sharp.url}
+            alt=""
+            draggable={false}
+            data-testid="sharp-part"
+            className="pointer-events-none absolute max-w-none"
+            style={{
+              left: area.width / 2 + x + (sharp.x - 0.5) * shownWidth,
+              top: area.height / 2 + y + (sharp.y - 0.5) * shownHeight,
+              width: sharp.width * shownWidth,
+              height: sharp.height * shownHeight,
+              transition: transition(['left', 'top', 'width', 'height']),
+            }}
+          />
+        ) : null}
+        {preview ? null : (
+          <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
+            The preview is not ready yet.
+          </p>
+        )}
+      </div>
+      {preview && !compact ? (
+        <ZoomControls
+          zoom={zoom}
+          minZoom={1}
+          maxZoom={maxZoom}
+          step={1.5}
+          onZoom={(next) => zoomBy(next / zoom)}
+          visible={visible}
+          onMove={(px, py) =>
+            setView(inside({ zoom, x: (0.5 - px) * shownWidth, y: (0.5 - py) * shownHeight }))
+          }
+          ratio={ratio}
+        >
+          <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
+        </ZoomControls>
+      ) : null}
+    </>
+  )
+}

@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchPhotoPart } from '../../../shared/api/assets'
-import { useSharpPart, withMargin } from '../useSharpPart'
+import { fetchPhotoPart } from '../api/assets'
+import { useSharpPart, withMargin } from '../hooks/useSharpPart'
 
-vi.mock('../../../shared/api/assets', () => ({ fetchPhotoPart: vi.fn() }))
+vi.mock('../api/assets', () => ({ fetchPhotoPart: vi.fn() }))
 
 const usual = {
   assetId: 'a',

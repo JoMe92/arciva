@@ -10,10 +10,9 @@ import {
   FolderIcon,
   FolderPlusIcon,
 } from '../../workspace/components/icons'
+import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
-
-const SWIPE_DISTANCE = 48
 
 type PhotoViewerProps = {
   tiles: HubTile[]
@@ -41,7 +40,7 @@ export default function PhotoViewer({
   onClose,
 }: PhotoViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const zoomRef = useRef<ZoomHandle>(null)
   const photo = tiles[index].primary
   const hasPrevious = index > 0
   const hasNext = index < tiles.length - 1
@@ -72,6 +71,10 @@ export default function PhotoViewer({
     else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
       onTurn(event.shiftKey ? 3 : 1)
     else if (event.key === 'Delete') onDelete()
+    else if (event.ctrlKey || event.metaKey) return
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else if (event.key === 'Tab') {
       const targets = Array.from(
         dialogRef.current?.querySelectorAll<HTMLElement>('a, button:not(:disabled)') ?? []
@@ -82,17 +85,6 @@ export default function PhotoViewer({
     } else return
     event.preventDefault()
     event.stopPropagation()
-  }
-
-  const handleTouchEnd = (event: React.TouchEvent) => {
-    const start = touchStart.current
-    touchStart.current = null
-    // A zoomed page is panned, not swiped.
-    if (!start || (window.visualViewport?.scale ?? 1) > 1.01) return
-    const { clientX, clientY } = event.changedTouches[0]
-    const dx = clientX - start.x
-    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < 2 * Math.abs(clientY - start.y)) return
-    step(dx > 0 ? -1 : 1)
   }
 
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
@@ -165,35 +157,18 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      <div
-        className="relative min-h-0 flex-1"
-        onTouchStart={(event) => {
-          const touch = event.touches[0]
-          touchStart.current =
-            event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
-        }}
-        onTouchEnd={handleTouchEnd}
-      >
-        {placeholder ? (
-          <img
-            key={`small-${photo.asset_id}`}
-            src={placeholder}
-            alt=""
-            className="absolute inset-0 h-full w-full object-contain"
-          />
-        ) : null}
-        {preview ? (
-          <img
-            key={photo.asset_id}
-            src={preview}
-            alt={photo.original_filename}
-            className="absolute inset-0 h-full w-full object-contain"
-          />
-        ) : (
-          <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
-            The preview is not ready yet.
-          </p>
-        )}
+      <div className="relative min-h-0 flex-1">
+        <ZoomablePhoto
+          key={photo.asset_id}
+          ref={zoomRef}
+          assetId={photo.asset_id}
+          name={photo.original_filename}
+          placeholder={placeholder}
+          preview={preview}
+          width={photo.width}
+          height={photo.height}
+          onSwipe={step}
+        />
         <button
           type="button"
           onClick={() => step(-1)}

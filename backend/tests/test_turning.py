@@ -136,3 +136,37 @@ async def test_photo_without_file_stays(client, add_photo):  # noqa: F811
     assert response.json() == {"items": []}
     (item,) = (await client.get(f"{url}/assets")).json()
     assert item.get("width") == asset.width
+
+
+@pytest.mark.asyncio
+async def test_raw_photo_keeps_its_turn_when_its_jpeg_is_exported(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    jpeg = await add_photo(_photo(), "DSC1.jpg")
+    raw = await add_photo(_photo(), "DSC1.raf")
+    project = add_photo.project_id
+    await client.get(f"/v1/projects/{project}/assets")  # Finds the pair.
+
+    async def turn(asset, turn: int):
+        async with TestSessionLocal() as db:
+            (await db.get(models.Asset, asset.id)).turn = turn
+            await db.commit()
+
+    await turn(raw, 1)
+    _, exported = await _export(client, project, raw)
+    assert (exported.size, _corner(exported)) == ((400, 600), "top right")
+    _, exported = await _export(client, project, jpeg)
+    assert (exported.size, _corner(exported)) == ((600, 400), "top left")
+
+    # Edits of the JPEG were made for the way the JPEG is turned.
+    await turn(jpeg, 2)
+    crop = {"aspect_ratio": 1.5, "rect": {"x": 0.5, "y": 0.5, "width": 0.5}}
+    crop["rect"]["height"] = 0.5
+    saved = await client.patch(
+        f"/v1/projects/{project}/assets/{jpeg.id}/quick-fix", json={"crop": crop}
+    )
+    assert saved.status_code == 200
+    for asset, size in ((jpeg, (300, 200)), (raw, (200, 300))):
+        _, exported = await _export(client, project, asset)
+        assert exported.size == size
+        assert exported.convert("L").resize((1, 1)).getpixel((0, 0)) > 240

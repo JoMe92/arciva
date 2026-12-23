@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import subprocess
+import time
 import uuid
 import zipfile
 from datetime import datetime, timezone
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -110,6 +112,43 @@ async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
     with zipfile.ZipFile(BytesIO(download.content)) as files:
         assert len(files.namelist()) == 2
         assert files.testzip() is None
+
+
+@pytest.mark.asyncio
+async def test_cancelled_export_stops(
+    client, add_photo, TestSessionLocal, monkeypatch, test_settings
+):
+    from backend.app.services import export_jobs
+
+    assets = [await add_photo(_jpeg()) for _ in range(12)]
+    rendered = []
+
+    def render(source, target, *_):
+        rendered.append(target)
+        time.sleep(0.05)
+        return False
+
+    monkeypatch.setattr(export_jobs, "_render_image", render)
+    async with TestSessionLocal() as db:
+        job = models.ExportJob(
+            user_id=USER_ID,
+            project_id=add_photo.project_id,
+            photo_ids=[str(asset.id) for asset in assets],
+            settings={},
+            total_photos=len(assets),
+        )
+        db.add(job)
+        await db.commit()
+    task = asyncio.create_task(export_jobs.process_export_job(job.id))
+    while not rendered:
+        await asyncio.sleep(0.01)
+    response = await client.post(f"/v1/export-jobs/{job.id}:cancel")
+    assert response.json()["status"] == "cancelled"
+    await task
+    assert len(rendered) < len(assets)
+    state = (await client.get(f"/v1/export-jobs/{job.id}")).json()
+    assert state["status"] == "cancelled"
+    assert not (Path(test_settings.fs_exports_dir) / job.id.hex).exists()
 
 
 @pytest.mark.asyncio

@@ -1,8 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { BulkExportProvider } from '../shared/bulkExport/BulkImageExportContext'
-import BulkExportIndicator from '../components/BulkExportIndicator'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
@@ -45,11 +43,10 @@ const ProtectedApp: React.FC = () => {
   }
 
   return (
-    <BulkExportProvider>
+    <>
       <AppRoutes />
-      <BulkExportIndicator />
       <PwaInstallPrompt />
-    </BulkExportProvider>
+    </>
   )
 }
 

@@ -143,9 +143,8 @@ def app(test_settings, TestSessionLocal, test_engine):
     schema_utils.async_engine = test_engine  # type: ignore[assignment]
 
     # Services that spin up their own sessions (e.g. background tasks)
-    from backend.app.services import bulk_image_exports, export_jobs
+    from backend.app.services import export_jobs
 
-    bulk_image_exports.SessionLocal = TestSessionLocal  # type: ignore[assignment]
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     db_module.get_db = _get_db_override  # type: ignore[assignment]

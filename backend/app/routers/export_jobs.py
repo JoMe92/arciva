@@ -146,6 +146,29 @@ async def get_export_job(
     return _serialize_job(job)
 
 
+@router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)
+async def cancel_export_job(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Stops an export after the photos that are being rendered."""
+    job = (
+        await db.execute(
+            select(models.ExportJob).where(
+                models.ExportJob.id == job_id,
+                models.ExportJob.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if not job:
+        raise HTTPException(status_code=404, detail="Export job not found")
+    if job.status in {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}:
+        job.status = models.ExportJobStatus.CANCELLED
+        await db.commit()
+    return _serialize_job(job)
+
+
 @router.get("/{job_id}/download")
 async def download_export_job(
     job_id: UUID,

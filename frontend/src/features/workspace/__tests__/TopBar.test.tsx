@@ -99,7 +99,7 @@ describe('TopBar layout', () => {
     )
     expect(names).toEqual([
       'Auto enhance',
-      'Social media canvas',
+      'Social media image',
       'Copy edits',
       'Paste edits',
       'Turn right',
@@ -111,7 +111,7 @@ describe('TopBar layout', () => {
       'Settings',
       'Log out',
     ])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media canvas' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })

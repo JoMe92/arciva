@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { exportAsImages, exportSelectedPhotos, type ExportPhotosPayload } from '../exports'
+
+const payload: ExportPhotosPayload = {
+  projectId: 'project',
+  photoIds: ['a', 'b', 'c'],
+  outputFormat: 'JPEG',
+  rawHandling: 'developed',
+  sizeMode: 'original',
+  longEdge: 2048,
+  jpegQuality: 90,
+  contactSheetEnabled: false,
+  contactSheetFormat: 'PDF',
+  includeLocation: false,
+}
+
+describe('exports', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('returns single images in the order of the photos', async () => {
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const id = JSON.parse(String(init.body)).photo_ids[0]
+        // The first photo takes longest.
+        if (id === 'a') await new Promise((resolve) => setTimeout(resolve, 30))
+        return Response.json({ id, status: 'queued', total_photos: 1 })
+      }
+      const id = input.match(/export-jobs\/(\w)/)![1]
+      if (input.endsWith('/download')) return new Response(id)
+      return Response.json({
+        id,
+        status: 'completed',
+        artifact_filename: `${id}.jpg`,
+        download_url: `/v1/export-jobs/${id}/download`,
+      })
+    })
+    const onProgress = vi.fn()
+    const images = await exportAsImages(payload, { onProgress })
+    expect(images.map((image) => image.name)).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    expect(onProgress).toHaveBeenLastCalledWith({ completed: 3, total: 3 })
+  })
+
+  it('tells the server when it is cancelled', async () => {
+    const urls: string[] = []
+    const controller = new AbortController()
+    vi.stubGlobal('fetch', async (input: string) => {
+      urls.push(input)
+      if (urls.length === 2) controller.abort()
+      return Response.json({ id: 'job', status: 'running', total_photos: 3 })
+    })
+    await expect(
+      exportSelectedPhotos(payload, { signal: controller.signal })
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(urls.at(-1)).toMatch(/\/v1\/export-jobs\/job:cancel$/)
+  })
+})

@@ -21,9 +21,9 @@ export default defineConfig(({ mode }) => {
   const https =
     enableHttps && httpsKeyPath && httpsCertPath
       ? {
-        key: readFileSync(httpsKeyPath),
-        cert: readFileSync(httpsCertPath),
-      }
+          key: readFileSync(httpsKeyPath),
+          cert: readFileSync(httpsCertPath),
+        }
       : enableHttps
         ? true
         : undefined
@@ -40,11 +40,14 @@ export default defineConfig(({ mode }) => {
       manifest,
       workbox: {
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/v1\//],
         importScripts: ['share-target.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: ({ request }) => request.mode === 'navigate',
+            // Downloads are no pages, and may be larger than the memory.
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' && !url.pathname.startsWith('/v1/'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'arciva-pages',

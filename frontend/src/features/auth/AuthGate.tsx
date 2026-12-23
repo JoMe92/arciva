@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import StoneTrailLogo from '../../components/StoneTrailLogo'
+import { signupOpen } from '../../shared/api/auth'
 import { useAuth } from './AuthContext'
 
 type AuthMode = 'login' | 'signup'
@@ -13,6 +14,18 @@ export const AuthGate: React.FC = () => {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    signupOpen().then(
+      (open) => active && open && setMode('signup'),
+      // The login shows what is wrong with the connection.
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleSubmit = useCallback(
     async (event: React.FormEvent) => {
@@ -36,15 +49,8 @@ export const AuthGate: React.FC = () => {
     [email, login, mode, password, signup, submitting]
   )
 
-  const switchMode = useCallback(() => {
-    setMode((prev) => (prev === 'login' ? 'signup' : 'login'))
-    setError(null)
-  }, [])
-
-  const heading = mode === 'login' ? 'Sign back in' : 'Create your account'
-  const actionLabel = mode === 'login' ? 'Log in' : 'Sign up'
-  const toggleLabel = mode === 'login' ? "Don't have an account?" : 'Already registered?'
-  const toggleCta = mode === 'login' ? 'Create one' : 'Log in instead'
+  const heading = mode === 'login' ? 'Log in' : 'Create the first account'
+  const actionLabel = mode === 'login' ? 'Log in' : 'Create account'
 
   const isDisabled = submitting || !email.trim() || password.length < MIN_PASSWORD_LENGTH
 
@@ -70,7 +76,7 @@ export const AuthGate: React.FC = () => {
               <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
                 {mode === 'login'
                   ? 'Access your Archiver library.'
-                  : 'Choose a strong password (8+ characters).'}
+                  : 'It is for you. More accounts can be added in the settings later.'}
               </p>
             </div>
             <div className="short:grid short:grid-cols-2 short:gap-4">
@@ -101,7 +107,10 @@ export const AuthGate: React.FC = () => {
               </label>
             </div>
             {error ? (
-              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div
+                role="alert"
+                className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
                 {error}
               </div>
             ) : null}
@@ -113,16 +122,6 @@ export const AuthGate: React.FC = () => {
             >
               {submitting ? 'Please wait…' : actionLabel}
             </button>
-            <div className="mt-4 flex items-center short:mt-1 justify-between text-sm text-[var(--text-muted,#6B645B)]">
-              <span>{toggleLabel}</span>
-              <button
-                type="button"
-                onClick={switchMode}
-                className="min-h-11 px-2 font-semibold text-[var(--text,#1F1E1B)] hover:underline"
-              >
-                {toggleCta}
-              </button>
-            </div>
           </form>
         </div>
       </div>

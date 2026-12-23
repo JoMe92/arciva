@@ -1,4 +1,5 @@
 import { withBase } from './base'
+import { errorFrom } from './request'
 
 export type MetadataInheritanceMode = 'always' | 'ask' | 'never'
 
@@ -47,7 +48,7 @@ export async function getImageHubSettings(): Promise<ImageHubSettings> {
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ImageHubSettings
 }
@@ -60,7 +61,7 @@ export async function updateImageHubSettings(payload: ImageHubSettings): Promise
     body: JSON.stringify(payload),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ImageHubSettings
 }
@@ -70,7 +71,7 @@ export async function getDatabasePathSettings(): Promise<DatabasePathSettings> {
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as DatabasePathSettings
 }
@@ -83,7 +84,7 @@ export async function updateDatabasePath(payload: { path: string }): Promise<Dat
     body: JSON.stringify(payload),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as DatabasePathSettings
 }
@@ -93,7 +94,7 @@ export async function getExperimentalStorageSettings(): Promise<ExperimentalStor
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ExperimentalStorageSettings
 }
@@ -109,7 +110,7 @@ export async function validateExperimentalStoragePath(payload: {
     body: JSON.stringify(payload),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ExperimentalStorageValidationResult
 }
@@ -126,7 +127,7 @@ export async function applyExperimentalStorageChange(payload: {
     body: JSON.stringify(payload),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as ExperimentalStorageSettings
 }

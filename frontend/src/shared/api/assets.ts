@@ -1,5 +1,6 @@
 import { withBase } from './base'
 import { read } from './early'
+import { errorFrom } from './request'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -135,7 +136,7 @@ export async function listProjectAssets(
 ): Promise<AssetListItem[]> {
   const res = await read(projectAssetsPath(projectId, sort, limit))
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetListItem[]
 }
@@ -144,7 +145,7 @@ export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Prom
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
     credentials: 'include',
   })
-  if (!res.ok) throw new Error(await res.text())
+  if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as string[]
 }
 
@@ -174,7 +175,7 @@ export async function linkAssetsToProject(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as LinkResponse
 }
@@ -188,7 +189,7 @@ export async function getAsset(
     credentials: 'include',
   })
   if (!res.ok) {
-    throw Object.assign(new Error(await res.text()), { status: res.status })
+    throw Object.assign(await errorFrom(res), { status: res.status })
   }
   return (await res.json()) as AssetDetail
 }
@@ -206,7 +207,7 @@ export async function updateAssetPreview(
     body: JSON.stringify({ is_preview: isPreview, make_primary: Boolean(options.makePrimary) }),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetListItem
 }
@@ -223,7 +224,7 @@ export async function turnPhotos(
     credentials: 'include',
     body: JSON.stringify({ asset_ids: assetIds, quarters }),
   })
-  if (!res.ok) throw new Error(await res.text())
+  if (!res.ok) throw await errorFrom(res)
   return ((await res.json()) as AssetInteractionUpdateResponse).items
 }
 
@@ -255,7 +256,7 @@ export async function updateAssetInteractions(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetInteractionUpdateResponse
 }
@@ -265,7 +266,7 @@ export async function listAssetProjects(assetId: string): Promise<AssetProjectUs
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetProjectUsage[]
 }
@@ -328,7 +329,7 @@ export async function previewQuickFix(
     signal: options.signal,
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return await res.blob()
 }
@@ -345,7 +346,7 @@ export async function saveQuickFixAdjustments(
     body: JSON.stringify(payload ?? {}),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetDetail
 }
@@ -374,7 +375,7 @@ export async function applyQuickFixBatch(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetInteractionUpdateResponse
 }

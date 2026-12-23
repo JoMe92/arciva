@@ -7,8 +7,15 @@ function errorDetail(text: string): string {
     const detail = (JSON.parse(text) as { detail?: unknown }).detail
     return typeof detail === 'string' ? detail : ''
   } catch {
-    return text
+    // A page of a proxy is no sentence.
+    return text.trimStart().startsWith('<') ? '' : text
   }
+}
+
+/** The error of a failed response, as a sentence that can be shown. */
+export async function errorFrom(res: Response): Promise<Error> {
+  const text = await res.text().catch(() => '')
+  return new Error(errorDetail(text) || `Request failed with status ${res.status}`)
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -20,10 +27,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       })
     : await read(path)
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(errorDetail(text) || `Request failed with status ${res.status}`)
-  }
+  if (!res.ok) throw await errorFrom(res)
 
   if (res.status === 204 || res.status === 205) {
     return undefined as T

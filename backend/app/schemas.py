@@ -427,28 +427,9 @@ class ExportJobOut(BaseModel):
     settings: ExportJobSettings
 
 
-class BulkImageExportOut(BaseModel):
-    id: UUID
-    status: ExportJobStatus
-    progress: int
-    processed_files: int
-    total_files: int
-    download_url: Optional[str] = None
-    artifact_filename: Optional[str] = None
-    artifact_size: Optional[int] = None
-    date_basis: str
-    folder_template: str
-    error_message: Optional[str] = None
-    created_at: UtcDatetime
-    started_at: Optional[UtcDatetime]
-    finished_at: Optional[UtcDatetime]
-
-
-class BulkImageExportEstimate(BaseModel):
-    total_files: int
-    total_bytes: int
-    date_basis: str
-    folder_template: str
+class OriginalsSize(BaseModel):
+    photos: int
+    bytes: int
 
 
 class HubAssetProjectRef(BaseModel):

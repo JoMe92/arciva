@@ -214,7 +214,7 @@ export function TopBar({
       ? [
           {
             key: 'canvas',
-            label: 'Social media canvas',
+            label: 'Social media image',
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !canExport,

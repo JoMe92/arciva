@@ -117,14 +117,17 @@ async def test_list_hub_assets_filtering(client, TestSessionLocal):
     r = await client.get(f"/v1/image-hub/assets?filters={filter_none}")
     data = r.json()
     # Only asset1 (rating 5) >= 1. Asset2 is 0.
-    assert len(data["assets"]) == 1
+    asset_ids = [a["asset_id"] for a in data["assets"]]
+    assert str(asset1.id) in asset_ids
+    assert str(asset2.id) not in asset_ids
 
     # Filter by Label
     filter_label = json.dumps({"labels": ["Red"]})
     r = await client.get(f"/v1/image-hub/assets?filters={filter_label}")
     data = r.json()
-    assert len(data["assets"]) == 1
-    assert data["assets"][0]["label"] == "Red"
+    labels = {a["asset_id"]: a["label"] for a in data["assets"]}
+    assert labels[str(asset1.id)] == "Red"
+    assert set(labels.values()) == {"Red"}
 
 
 @pytest.mark.asyncio

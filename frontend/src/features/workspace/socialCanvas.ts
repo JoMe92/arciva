@@ -7,7 +7,7 @@ export interface AspectRatioTemplate {
 }
 
 export const SOCIAL_TEMPLATES: AspectRatioTemplate[] = [
-    { id: 'ig_portrait', label: 'Instagram Portrait', ratio: 4 / 5, description: '4:5' },
+    { id: 'ig_portrait', label: 'Portrait', ratio: 4 / 5, description: '4:5' },
     { id: 'square', label: 'Square', ratio: 1 / 1, description: '1:1' },
     { id: 'landscape', label: 'Landscape', ratio: 1.91 / 1, description: '1.91:1' },
     { id: 'story', label: 'Story', ratio: 9 / 16, description: '9:16' },

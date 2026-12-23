@@ -69,6 +69,12 @@ function formatExposure(metadata: Metadata): string | null {
 const asText = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() || null : null
 
+/** Elsewhere, only RAW files and all others are told apart. */
+function fileType(name: string, type: string) {
+  const extension = /\.(\w+)$/.exec(name)?.[1].toUpperCase()
+  return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
+}
+
 /** What a photographer wants to know, followed by the data of the file. */
 export function buildPhotoFacts(
   detail: AssetDetail | undefined,
@@ -91,7 +97,7 @@ export function buildPhotoFacts(
     ['Exposure', formatExposure(metadata)],
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
     ['File Name', detail?.original_filename ?? photo.name],
-    ['File Type', photo.type],
+    ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Import Date', formatDate(photo.importedAt)],
   ]

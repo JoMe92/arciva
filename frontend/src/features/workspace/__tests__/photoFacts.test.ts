@@ -17,6 +17,16 @@ const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
     ).map((fact) => [fact.label, fact.value.replace(/\u00a0/g, ' ')])
   )
 
+it('names the format of the file', () => {
+  const type = (name: string, kind: string) =>
+    buildPhotoFacts(undefined, { name, type: kind }).find((fact) => fact.label === 'File Type')
+      ?.value
+  expect(type('a.jpg', 'JPEG')).toBe('JPEG')
+  expect(type('IMG_1.HEIC', 'JPEG')).toBe('HEIC')
+  expect(type('a.dng', 'RAW')).toBe('RAW')
+  expect(type('scan', 'JPEG')).toBe('JPEG')
+})
+
 it('starts with the capture data', () => {
   const exif = {
     'EXIF:Model': 'X-T5',

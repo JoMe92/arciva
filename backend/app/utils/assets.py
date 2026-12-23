@@ -11,6 +11,8 @@ _EXTENSION_OVERRIDES = {
     ".tiff": "TIFF",
     ".heic": "HEIC",
     ".heif": "HEIC",
+    ".hif": "HEIC",
+    ".avif": "AVIF",
     ".gif": "GIF",
 }
 

@@ -26,6 +26,7 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
+from backend.app.services import modern_photos
 from backend.app.services.photo_index import build_index, index_photo
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
@@ -291,8 +292,15 @@ async def ingest_asset(ctx, asset_id: str):
                             raw_result.preview_height,
                         )
 
+            is_modern = modern_photos.supports(asset.original_filename)
+
             async def _pixels():
+                nonlocal raw_preview_bytes
                 try:
+                    if is_modern:
+                        raw_preview_bytes = await asyncio.to_thread(
+                            modern_photos.to_jpeg, source_path
+                        )
                     return await _process_photo_async(
                         raw_preview_bytes or source_path, asset.turn or 0
                     )

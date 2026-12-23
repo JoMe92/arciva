@@ -40,6 +40,7 @@ import type {
 } from './types'
 import type { PendingItem } from './importTypes'
 import { TopBar } from './components/TopBar'
+import { photoFiles } from '../../shared/photoFiles'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { QuickFixAction } from './components/QuickFixMenu'
 import { Sidebar } from './components/Sidebar'
@@ -3231,6 +3232,23 @@ type UploadProgressSnapshot = {
 
 type UploadBannerState = UploadProgressSnapshot & { status: 'running' | 'success' | 'error' }
 
+/** Not every browser can show every format that can be imported. */
+function LocalPreview({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  return failed ? (
+    <div className="flex h-16 w-full items-center justify-center text-[11px] font-medium text-[var(--text-muted,#6B645B)]">
+      {name.split('.').pop()?.toUpperCase()}
+    </div>
+  ) : (
+    <img
+      src={src}
+      alt={name}
+      className="h-16 w-full object-cover"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
 function PendingMiniGrid({
   items,
   onToggle,
@@ -3353,7 +3371,7 @@ function PendingMiniGrid({
               />
               <div className="h-16 w-full bg-[var(--sand-100,#F3EBDD)]">
                 {item.previewUrl ? (
-                  <img src={item.previewUrl} alt={item.name} className="h-16 w-full object-cover" />
+                  <LocalPreview src={item.previewUrl} name={item.name} />
                 ) : (
                   <div
                     className={`flex h-16 w-full items-center justify-center text-[10px] font-medium text-[var(--text-muted,#6B645B)] ${item.ready === false ? 'animate-pulse' : ''
@@ -4614,7 +4632,7 @@ export function ImportSheet({
                     Select photos or folders from this device
                   </div>
                   <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-                    We support JPEG and RAW formats. Picking a folder pulls in everything inside.
+                    JPEG, HEIC, RAW and other photos. A folder is imported with everything inside.
                   </div>
                   <div className="mt-4 flex justify-center gap-3 text-sm">
                     <button
@@ -4943,7 +4961,7 @@ export function ImportSheet({
         multiple
         onChange={handleLocalFilesChange}
         className="hidden"
-        accept="image/*"
+        accept={photoFiles()}
       />
       <input
         ref={folderInputRef}
@@ -4951,7 +4969,7 @@ export function ImportSheet({
         multiple
         onChange={handleLocalFilesChange}
         className="hidden"
-        accept="image/*"
+        accept={photoFiles()}
       />
       {inheritancePrompt && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-4 py-8">

@@ -96,6 +96,19 @@ async def add_account(
     return schemas.UserOut(id=user.id, email=user.email)
 
 
+async def _set_hash(
+    db: AsyncSession, user_id: uuid.UUID, checked: str | None, new: str | None
+) -> bool:
+    """Locks the user. False if the password is no longer the one that was checked."""
+    result = await db.execute(
+        update(models.User)
+        .where(models.User.id == user_id, models.User.password_hash == checked)
+        .values(password_hash=new)
+        .execution_options(synchronize_session=False)
+    )
+    return bool(result.rowcount)
+
+
 @router.post("/login", response_model=schemas.UserOut)
 async def login(
     body: schemas.AuthLoginRequest,
@@ -110,15 +123,9 @@ async def login(
     checked = user.password_hash if user else None
     if not await check_login(email, body.password, user) or not user:
         raise refusal
-    # The password may have changed while it was checked. This also locks the user, before
-    # the session refers to it: a change waits for this session and deletes it.
-    unchanged = await db.execute(
-        update(models.User)
-        .where(models.User.id == user.id, models.User.password_hash == checked)
-        .values(password_hash=checked)
-        .execution_options(synchronize_session=False)
-    )
-    if not unchanged.rowcount:
+    # Before the session refers to the user: a change waits for this session and
+    # deletes it.
+    if not await _set_hash(db, user.id, checked, checked):
         await db.rollback()
         raise refusal
     session_token, expires_at = await create_session(db, user)
@@ -135,9 +142,14 @@ async def change_password(
 ):
     """Changes the password and logs out all other devices."""
     user = session_ctx.user
+    refusal = HTTPException(400, "The current password is wrong.")
+    checked = user.password_hash
     if not await check_login(user.email, body.current_password, user):
-        raise HTTPException(400, "The current password is wrong.")
-    user.password_hash = await hash_password(body.new_password)
+        raise refusal
+    new_hash = await hash_password(body.new_password)
+    if not await _set_hash(db, user.id, checked, new_hash):
+        await db.rollback()
+        raise refusal
     await db.execute(
         delete(models.UserSession).where(
             models.UserSession.user_id == user.id,

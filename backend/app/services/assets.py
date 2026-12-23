@@ -139,7 +139,7 @@ _LIST_COLUMNS = (
         "asset",
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
-        " width height",
+        " width height turn",
     ),
     _bundle(
         "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"

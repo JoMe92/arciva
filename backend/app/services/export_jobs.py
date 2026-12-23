@@ -82,6 +82,7 @@ def _render_image(
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
+    turn: int = 0,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,6 +92,7 @@ def _render_image(
         source = RawPyAdapter().develop(source_path)
     elif (
         adjustments is None
+        and not turn
         and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
         and _is_lossless_format(source_path, settings.output_format)
     ):
@@ -108,6 +110,7 @@ def _render_image(
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
             else None
         ),
+        turn,
     )
     return False
 
@@ -309,6 +312,7 @@ async def process_export_job(job_id: UUID) -> None:
                         settings,
                         # A RAW photo may be exported through its paired JPEG.
                         edits.get(photo_id) or edits.get(asset_id),
+                        asset.turn or 0,
                     )
                 except (OSError, ValueError, RuntimeError) as exc:
                     raise RuntimeError(

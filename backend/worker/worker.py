@@ -93,12 +93,13 @@ async def _read_exif_async(
     return await asyncio.to_thread(read_exif, path)
 
 
-async def _process_photo_async(source: Path | bytes):
+async def _process_photo_async(source: Path | bytes, turn: int = 0):
     """Return (width, height, fingerprint, derivatives) from a single decode."""
     return await asyncio.to_thread(
         arciva_imaging.process_photo,
         source if isinstance(source, bytes) else str(source),
         list(DERIVATIVE_SIZES.values()),
+        turn,
     )
 
 
@@ -292,7 +293,9 @@ async def ingest_asset(ctx, asset_id: str):
 
             async def _pixels():
                 try:
-                    return await _process_photo_async(raw_preview_bytes or source_path)
+                    return await _process_photo_async(
+                        raw_preview_bytes or source_path, asset.turn or 0
+                    )
                 except ValueError as exc:
                     logger.warning(
                         "ingest_asset: cannot decode asset=%s error=%s", asset_id, exc
@@ -337,6 +340,9 @@ async def ingest_asset(ctx, asset_id: str):
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
                 if width is None or height is None:
                     width, height = pixel_width, pixel_height
+                elif (width > height) != (pixel_width > pixel_height):
+                    # A photo that is processed again stays the way it was turned.
+                    width, height = height, width
             else:
                 warnings.append("DERIVATIVES_FAILED")
 

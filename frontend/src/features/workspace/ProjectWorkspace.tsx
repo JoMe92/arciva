@@ -95,6 +95,7 @@ import ImageHubImportPane from './ImageHubImportPane'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
 import { photoMonth, usePhotoFinder } from './photoFinder'
+import { useTurnPhotos } from './useTurnPhotos'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { getImageHubSettings } from '../../shared/api/settings'
 import ExportDialog from './ExportDialog'
@@ -1842,6 +1843,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [visible, current]
   )
+  const selectAll = useCallback(() => {
+    if (!visible.length) return
+    setSelectedPhotoIds(new Set(visible.map((photo) => photo.id)))
+    setSelectionEmpty(false)
+  }, [visible])
+  useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
     if (selecting) handlePhotoSelect(current)
     setSelecting(!selecting)
@@ -2050,6 +2057,37 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     )
     setQuickFixError(null)
   }, [currentAssetDetail?.id, currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
+  const saveEdits = useCallback(
+    async (ids: string[]) => {
+      await flushQuickFixSaves()
+      // An earlier save may still be on its way.
+      while (quickFixSavingRef.current) await new Promise((done) => setTimeout(done, 50))
+      return !ids.some((assetId) => quickFixUnsavedRef.current.has(assetId))
+    },
+    [flushQuickFixSaves]
+  )
+  const showTurned = useCallback((items: AssetListItem[]) => {
+    setPhotos((prev) => mergePhotosFromItems(prev, items))
+    const states: Record<string, QuickFixState> = {}
+    for (const item of items) {
+      // Steps that were undone in the meantime are newer.
+      if (quickFixUnsavedRef.current.has(item.id)) continue
+      const state =
+        quickFixStateFromApi(item.metadata_state?.edits?.quick_fix ?? null) ??
+        createDefaultQuickFixState()
+      states[item.id] = state
+      quickFixPersistedRef.current[item.id] = cloneQuickFixState(state)
+      quickFixSavedAtRef.current.set(item.id, performance.now())
+    }
+    setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+  }, [])
+  const { turn, turningRef } = useTurnPhotos({
+    projectId: id,
+    saveEdits,
+    onTurned: showTurned,
+    notify: setNotice,
+    pushStep: history.push,
+  })
   const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
@@ -2067,12 +2105,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       description = 'Quick Fix Adjustment',
       scope: 'changed' | 'everything' = 'changed'
     ) => {
-      if (!currentAssetId) return
+      if (!currentAssetId || turningRef.current.has(currentAssetId)) return
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
       const after = updater(before)
       const others =
         applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds).filter((id) => id !== currentAssetId)
+          ? Array.from(selectedPhotoIds).filter(
+              (id) => id !== currentAssetId && !turningRef.current.has(id)
+            )
           : []
       const cropChanged = !cropEqual(before.crop, after.crop)
       const ratioOf = (id: string) => photos.find((photo) => photo.id === id)?.aspectRatio
@@ -2126,6 +2166,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const undoStates: Record<string, QuickFixState> = {}
       const redoStates: Record<string, QuickFixState> = {}
       for (const id of ids) {
+        if (turningRef.current.has(id)) continue
         const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
         const next = withFraming(look, own)
         if (areQuickFixStatesEqual(own, next)) continue
@@ -2177,17 +2218,32 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
   )
+  /** A stacked photo stands for its RAW and its JPEG file. */
+  const fileIdsOf = useCallback(
+    (list: Photo[]) =>
+      Array.from(
+        new Set(
+          list.flatMap((photo) =>
+            stackPairsEnabled && photo.pairedAssetId ? [photo.id, photo.pairedAssetId] : [photo.id]
+          )
+        )
+      ),
+    [stackPairsEnabled]
+  )
+  const turnSelection = (quarters: 1 | 3) =>
+    turn(fileIdsOf(selectedPhotos), quarters, selectedPhotos.length)
+  const turnOpenPhoto = useCallback(
+    (quarters: 1 | 3) => {
+      const open = visible.filter((photo) => photo.id === currentAssetId)
+      const list = applyToSelection && selectedPhotos.length ? selectedPhotos : open
+      turn(fileIdsOf(list), quarters, list.length)
+    },
+    [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
+  )
   /** Takes the selected photos out of the project, or out of all of them. */
   const handleRemovePhotos = (target: 'project' | 'trash') => {
     if (!id) return
-    // A stacked photo stands for its RAW and its JPEG file.
-    const ids = Array.from(
-      new Set(
-        selectedPhotos.flatMap((photo) =>
-          stackPairsEnabled && photo.pairedAssetId ? [photo.id, photo.pairedAssetId] : [photo.id]
-        )
-      )
-    )
+    const ids = fileIdsOf(selectedPhotos)
     if (!ids.length) return
     const fail = async (error: unknown) => {
       const reason = error instanceof Error ? error.message : ''
@@ -2271,6 +2327,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const quickFixControls = useMemo(
     () => ({
       onStartCrop: handleStartCrop,
+      onTurn: turnOpenPhoto,
       cropping,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
@@ -2297,6 +2354,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
       handleStartCrop,
+      turnOpenPhoto,
       quickFixError,
       quickFixSaving,
       applyToSelection,
@@ -2387,6 +2445,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onPaste: pasteEdits,
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
+    onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
   })
 
   const renderDetailView = (showFilmstrip: boolean) => (
@@ -2561,6 +2620,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onPasteEdits={canPasteEdits ? pasteEdits : undefined}
         onUndo={history.canUndo ? history.undo : undefined}
         onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
+        onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
         layout={isMobileLayout ? 'mobile' : 'desktop'}
         backLabel={
           !isMobileLayout || compactAtRoot
@@ -2740,6 +2800,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                       selecting={selecting}
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
+                      onSelectAll={selectAll}
                       onImport={() => setImportOpen(true)}
                     />
                   ) : null}

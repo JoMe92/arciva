@@ -17,6 +17,7 @@ from ..services.pairing import sync_project_pairs
 from ..services.annotations import write_annotations_for_assets
 from ..services.metadata_states import ensure_state_for_link
 from ..services.links import link_assets_to_project
+from ..services.turning import turn_photos
 from ..services import assets as assets_service, derivatives
 from ..utils.projects import ensure_project_access
 
@@ -279,7 +280,7 @@ async def get_preview(
     current_user: models.User = Depends(get_current_user),
 ):
     asset = await _ready_asset(db, asset_id, current_user)
-    preview = derivatives.find_preview(asset.sha256, PosixStorage.from_env())
+    preview = derivatives.find_preview(asset, PosixStorage.from_env())
     if not preview:
         raise HTTPException(404, "derivative not found")
     return _image_response(request, asset.sha256, *preview)
@@ -296,10 +297,10 @@ async def get_derivative(
     if variant not in {*derivatives.DERIVATIVE_SIZES, *derivatives.PREVIEW_VARIANTS}:
         raise HTTPException(404, "derivative not found")
     asset = await _ready_asset(db, asset_id, current_user)
-    path = PosixStorage.from_env().find_derivative(asset.sha256, variant, "jpg")
-    if not path:
+    file = derivatives.find_file(asset, variant, PosixStorage.from_env())
+    if not file:
         raise HTTPException(404, "derivative not found")
-    return _image_response(request, asset.sha256, variant, path)
+    return _image_response(request, asset.sha256, *file)
 
 
 @router.post(
@@ -371,6 +372,34 @@ async def link_existing_assets(
     return schemas.ProjectAssetsLinkOut(
         linked=linked, duplicates=duplicates, items=ordered_items
     )
+
+
+@router.post(
+    "/projects/{project_id}/assets:turn",
+    response_model=schemas.AssetInteractionUpdateOut,
+)
+async def turn_project_photos(
+    project_id: UUID,
+    body: schemas.PhotosTurn,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Turn photos in all projects. The answer lacks those that cannot be turned."""
+    await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
+    user_id = current_user.id
+    linked = await db.scalars(
+        select(models.ProjectAsset.asset_id).where(
+            models.ProjectAsset.project_id == project_id,
+            models.ProjectAsset.asset_id.in_(body.asset_ids),
+        )
+    )
+    turned = await turn_photos(db, list(linked.all()), body.quarters, user_id=user_id)
+    items = []
+    if turned:
+        items = await assets_service.load_asset_items(
+            db, project_id, turned, user_id=user_id
+        )
+    return schemas.AssetInteractionUpdateOut(items=items)
 
 
 @router.post(

@@ -1,0 +1,110 @@
+"""Turning photos by quarters of a full turn, with everything that belongs to them."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any, Sequence
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from ..storage import PosixStorage
+from .derivatives import DERIVATIVE_SIZES, create_missing_derivatives, find_preview
+
+logger = logging.getLogger("arciva.turning")
+
+# Two turns of one photo at once would both start from the same orientation.
+_lock = asyncio.Lock()
+
+
+def _turn_once(quick_fix: dict[str, Any]) -> dict[str, Any]:
+    """Adjustments that do to a photo turned clockwise what these did before."""
+    result = dict(quick_fix)
+    crop = quick_fix.get("crop")
+    if crop:
+        crop = result["crop"] = dict(crop)
+        ratio = crop.get("aspect_ratio")
+        if isinstance(ratio, (int, float)) and ratio > 0:
+            crop["aspect_ratio"] = 1 / ratio
+        elif isinstance(ratio, str) and ":" in ratio:
+            crop["aspect_ratio"] = ":".join(reversed(ratio.split(":", 1)))
+        rect = crop.get("rect")
+        if rect:
+            crop["rect"] = {
+                "x": min(max(1 - rect["y"] - rect["height"], 0), 1),
+                "y": rect["x"],
+                "width": rect["height"],
+                "height": rect["width"],
+            }
+    geometry = quick_fix.get("geometry")
+    if geometry:
+        result["geometry"] = {
+            **geometry,
+            # The left edge is on top now, and the top edge is on the right.
+            "vertical": geometry.get("horizontal") or 0.0,
+            "horizontal": -(geometry.get("vertical") or 0.0),
+            "flipVertical": bool(geometry.get("flipHorizontal")),
+            "flipHorizontal": bool(geometry.get("flipVertical")),
+        }
+    return result
+
+
+def turn_edits(edits: dict[str, Any] | None, quarters: int) -> dict[str, Any] | None:
+    quick_fix = (edits or {}).get("quick_fix")
+    if not quick_fix:
+        return edits
+    for _ in range(quarters % 4):
+        quick_fix = _turn_once(quick_fix)
+    return {**edits, "quick_fix": quick_fix}
+
+
+async def turn_photos(
+    db: AsyncSession, asset_ids: Sequence[UUID], quarters: int, *, user_id: UUID
+) -> list[UUID]:
+    """Turn photos clockwise and return those for which it was possible."""
+    storage = PosixStorage.from_env()
+    turned: list[UUID] = []
+    async with _lock:
+        for asset_id in asset_ids:
+            asset = await db.scalar(
+                select(models.Asset)
+                .where(
+                    models.Asset.id == asset_id,
+                    models.Asset.user_id == user_id,
+                    models.Asset.status == models.AssetStatus.READY,
+                )
+                .execution_options(populate_existing=True)
+            )
+            if asset is None:
+                continue
+            asset.turn = ((asset.turn or 0) + quarters) % 4
+            if quarters % 2:
+                asset.width, asset.height = asset.height, asset.width
+            try:
+                await create_missing_derivatives(
+                    db, asset, storage, tuple(DERIVATIVE_SIZES)
+                )
+                if not find_preview(asset, storage):
+                    raise FileNotFoundError("the photo has no file to turn")
+            except (OSError, ValueError) as exc:
+                logger.warning("turn_photos: asset=%s failed: %s", asset_id, exc)
+                await db.rollback()
+                continue
+            states = await db.scalars(
+                select(models.MetadataState)
+                .join(
+                    models.ProjectAsset,
+                    models.ProjectAsset.id == models.MetadataState.link_id,
+                )
+                .where(models.ProjectAsset.asset_id == asset_id)
+                # Photos that were removed from a project can come back.
+                .execution_options(populate_existing=True, include_deleted=True)
+            )
+            for state in states:
+                state.edits = turn_edits(state.edits, quarters)
+            await db.commit()
+            turned.append(asset_id)
+    return turned

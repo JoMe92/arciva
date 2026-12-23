@@ -324,6 +324,12 @@ class AssetInteractionUpdate(BaseModel):
     rejected: Optional[bool] = None
 
 
+class PhotosTurn(BaseModel):
+    asset_ids: List[UUID] = Field(min_length=1, max_length=50)
+    # Quarters of a full turn, clockwise.
+    quarters: int = Field(ge=1, le=3)
+
+
 class AssetInteractionUpdateOut(BaseModel):
     items: List[AssetListItem]
 

@@ -496,6 +496,16 @@ class ImageHubProjectListResponse(BaseModel):
     next_cursor: Optional[str] = None
 
 
+class ImageHubFacet(BaseModel):
+    name: str
+    asset_count: int
+
+
+class ImageHubFacets(BaseModel):
+    cameras: List[ImageHubFacet]
+    lenses: List[ImageHubFacet]
+
+
 class ImageHubAssetsPage(BaseModel):
     assets: List[HubAsset]
     total: int

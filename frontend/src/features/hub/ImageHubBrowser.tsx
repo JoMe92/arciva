@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   fetchImageHubProjects,
   fetchImageHubAssets,
+  fetchImageHubFacets,
   type ImageHubAssetsPage,
   type ImageHubProject,
 } from '../../shared/api/hub'
@@ -171,6 +177,11 @@ export default function ImageHubBrowser({
     if (tab === 'date') return { mode: tab, ...dateSelection }
     return { mode: tab }
   }, [tab, activeProjectId, dateSelection])
+  const { data: facets } = useQuery({
+    queryKey: ['imagehub-facets'],
+    queryFn: fetchImageHubFacets,
+    enabled: filtersOpen,
+  })
   const assetQueryKey = ['imagehub-assets', source, filtersPayload]
 
   const assetQuery = useInfiniteQuery({
@@ -299,8 +310,14 @@ export default function ImageHubBrowser({
 
   const filterCount =
     filters.types.size +
-    [filters.rating > 0, filters.label !== 'Any', filters.dateFrom, filters.dateTo].filter(Boolean)
-      .length
+    [
+      filters.rating > 0,
+      filters.label !== 'Any',
+      filters.dateFrom,
+      filters.dateTo,
+      filters.camera,
+      filters.lens,
+    ].filter(Boolean).length
   const sourceLabel =
     tab === 'all'
       ? 'All photos'
@@ -409,16 +426,16 @@ export default function ImageHubBrowser({
           type="search"
           aria-label="Search photos"
           className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[120px] sm:flex-1 lg:h-10"
-          placeholder="Search file or project name"
+          placeholder="Search name, camera, May 2024…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         {compact ? null : viewSwitch}
-        {oneRow ? <div className="order-last ml-auto">{summary}</div> : null}
+        {oneRow && !filtersOpen ? <div className="order-last ml-auto">{summary}</div> : null}
       </div>
 
       {filtersOpen ? (
-        <div className="touch-panel grid grid-cols-2 gap-2 text-[13px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+        <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
           {compact ? viewSwitch : null}
           <div className="flex items-center gap-1 lg:gap-2">
             <span className="sr-only font-medium lg:not-sr-only">Type</span>
@@ -479,31 +496,73 @@ export default function ImageHubBrowser({
               ))}
             </select>
           </label>
-          {(['dateFrom', 'dateTo'] as const).map((key) => (
-            <label
-              key={key}
-              className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
-            >
-              <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
-              <input
-                type="date"
-                value={filters[key] ?? ''}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
-                }
-                className={`${fieldClass} min-h-11 lg:min-h-0`}
-              />
-            </label>
-          ))}
-          {filterCount ? (
-            <button
-              type="button"
-              onClick={() => setFilters(createDefaultFilters())}
-              className="px-2 font-semibold underline"
-            >
-              Clear filters
-            </button>
-          ) : null}
+          {(['camera', 'lens'] as const).map((key) => {
+            const options = facets?.[key === 'camera' ? 'cameras' : 'lenses'] ?? []
+            // A photo that was just deleted may have been the only one with the chosen value.
+            if (!options.length && !filters[key]) return null
+            return (
+              <label
+                key={key}
+                className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
+              >
+                <span className="font-medium">{key === 'camera' ? 'Camera' : 'Lens'}</span>
+                <select
+                  value={filters[key] ?? ''}
+                  onChange={(event) =>
+                    setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
+                  }
+                  className={`${fieldClass} lg:max-w-44`}
+                >
+                  <option value="">{key === 'camera' ? 'All cameras' : 'All lenses'}</option>
+                  {options.map((option) => (
+                    <option key={option.name} value={option.name}>
+                      {option.name} ({option.asset_count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )
+          })}
+          <div className="contents lg:flex lg:gap-4">
+            {(['dateFrom', 'dateTo'] as const).map((key) => (
+              <label
+                key={key}
+                className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
+              >
+                <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
+                <input
+                  type="date"
+                  value={filters[key] ?? ''}
+                  onChange={(event) =>
+                    setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
+                  }
+                  className={`${fieldClass} min-h-11 lg:min-h-0`}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="col-span-full flex items-center justify-end gap-2 empty:hidden">
+            {filterCount ? (
+              <button
+                type="button"
+                onClick={() => setFilters(createDefaultFilters())}
+                className="px-2 font-semibold underline"
+              >
+                Clear filters
+              </button>
+            ) : null}
+            {compact ? (
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
+              >
+                {assetQuery.isFetching && !tiles.length
+                  ? 'Show photos'
+                  : `Show ${countLabel(total)}`}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

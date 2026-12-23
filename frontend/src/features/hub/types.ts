@@ -11,6 +11,8 @@ export type HubFilterState = {
   label: 'Any' | ColorLabelValue
   dateFrom?: string
   dateTo?: string
+  camera?: string
+  lens?: string
 }
 
 export type HubTile = {

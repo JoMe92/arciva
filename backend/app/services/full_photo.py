@@ -11,8 +11,8 @@ import arciva_imaging
 
 #: Moving around in a photo takes a few seconds, reading it again half of one.
 KEEP_SECONDS = 60
-#: Two photos with 24 megapixels need 144 MB.
-MAX_PHOTOS = 2
+#: Four photos with 24 megapixels, as in a comparison, need 288 MB.
+MAX_PHOTOS = 4
 MAX_PIXELS = 100_000_000
 
 
@@ -32,8 +32,9 @@ class FullPhotos:
             PhotoKey, asyncio.Task[arciva_imaging.FinishedPhoto]
         ] = OrderedDict()
         self._timers: dict[PhotoKey, asyncio.TimerHandle] = {}
-        # One photo at a time uses all processor cores already.
-        self._rendering = asyncio.Semaphore(1)
+        # Reading a photo needs one processor core and adjusting it all of them. On a
+        # Raspberry Pi 5, two at a time are fastest; more only need more memory.
+        self._rendering = asyncio.Semaphore(2)
 
     async def region(
         self,

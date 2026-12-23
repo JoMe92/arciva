@@ -51,7 +51,7 @@ const isTyping = (target: EventTarget | null) =>
   (target.isContentEditable ||
     target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
 
-/** C and V copy and paste edits, holding B shows the original, Delete removes the photo,
+/** C and V copy and paste edits, Shift+C compares the selected photos, holding B shows the original, Delete removes the photo,
  *  R turns it to the right and with Shift to the left. */
 export function useEditShortcuts(actions: {
   onCopy?: () => void
@@ -60,6 +60,7 @@ export function useEditShortcuts(actions: {
   onRemove?: () => void
   onTurn?: (quarters: 1 | 3) => void
   onSelectAll?: () => void
+  onCompareSelected?: () => void
 }) {
   const latest = useRef(actions)
   useEffect(() => {
@@ -79,7 +80,8 @@ export function useEditShortcuts(actions: {
       }
       if (key === 'delete') latest.current.onRemove?.()
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
-      if (key === 'c') latest.current.onCopy?.()
+      if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
+      else if (key === 'c') latest.current.onCopy?.()
       if (key === 'v') latest.current.onPaste?.()
       if (key === 'b') latest.current.onCompare?.(true)
     }

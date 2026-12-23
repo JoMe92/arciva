@@ -24,6 +24,8 @@ export type Photo = {
   placeholderRatio: PlaceholderRatio
   /** Width / height of the original, if known. */
   aspectRatio?: number | null
+  /** Width of the original in pixels, if known. */
+  pixelWidth?: number | null
   isPreview: boolean
   previewOrder: number | null
   metadataWarnings: string[]

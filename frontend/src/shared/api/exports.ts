@@ -1,4 +1,4 @@
-import { requireBase, withBase } from './base'
+import { requireBase } from './base'
 
 export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG'
 export type RawHandlingStrategy = 'raw' | 'developed'
@@ -25,14 +25,10 @@ export type ExportProgressSnapshot = {
 
 export type ExportJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 
-export type ExportPhotosResponse = {
-  jobId: string
-  status: ExportJobStatus
-  exported: number
-  downloadUrl?: string | null
-  downloadFilename?: string | null
-  /** The exported photo, if the export is one image rather than an archive. */
-  image?: File | null
+/** A file on the server, which the browser can save without loading it first. */
+export type ExportedFile = {
+  url: string
+  filename: string
 }
 
 export type ExportPhotosOptions = {
@@ -59,7 +55,7 @@ const MAX_POLL_MS = 1200
 export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
   options: ExportPhotosOptions = {}
-): Promise<ExportPhotosResponse> {
+): Promise<ExportedFile> {
   if (!payload.projectId) {
     throw new Error('Project id required for exports.')
   }
@@ -96,18 +92,8 @@ export async function exportSelectedPhotos(
   options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })
 
   job = await waitForJobCompletion(job.id, normalizedTotal, options)
-  const blob = await downloadArtifact(job, options)
-  const filename = job.artifact_filename ?? `arciva-export-${job.id.slice(0, 8)}.zip`
-  const downloadUrl = typeof URL !== 'undefined' ? URL.createObjectURL(blob) : null
-
-  return {
-    jobId: job.id,
-    status: job.status,
-    exported: job.exported_files ?? normalizedTotal,
-    downloadUrl,
-    downloadFilename: filename,
-    image: blob.type.startsWith('image/') ? new File([blob], filename, { type: blob.type }) : null,
-  }
+  if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
+  return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }
 
 /** Exports each photo on its own, for devices that can do little with an archive. */
@@ -115,23 +101,63 @@ export async function exportAsImages(
   payload: ExportPhotosPayload,
   options: ExportPhotosOptions = {}
 ): Promise<File[]> {
-  const total = payload.photoIds.length
+  const { photoIds } = payload
   const images: File[] = []
-  options.onProgress?.({ completed: 0, total })
-  for (const photoId of payload.photoIds) {
-    const { image, downloadUrl } = await exportSelectedPhotos(
-      { ...payload, photoIds: [photoId] },
-      { signal: options.signal }
-    )
-    if (downloadUrl) URL.revokeObjectURL(downloadUrl)
-    if (!image) throw new Error('The server did not return an image.')
-    images.push(image)
-    options.onProgress?.({ completed: images.length, total })
+  const stop = new AbortController()
+  const abort = () => stop.abort()
+  if (options.signal?.aborted) abort()
+  options.signal?.addEventListener('abort', abort)
+  let next = 0
+  let completed = 0
+  options.onProgress?.({ completed, total: photoIds.length })
+  const work = async () => {
+    while (next < photoIds.length && !stop.signal.aborted) {
+      const index = next++
+      const { url, filename } = await exportSelectedPhotos(
+        { ...payload, photoIds: [photoIds[index]] },
+        { signal: stop.signal }
+      )
+      const res = await fetch(url, { credentials: 'include', signal: stop.signal })
+      if (!res.ok) throw new Error(await res.text())
+      const blob = await res.blob()
+      images[index] = new File([blob], filename, { type: blob.type })
+      completed += 1
+      if (!stop.signal.aborted) options.onProgress?.({ completed, total: photoIds.length })
+    }
+    if (options.signal?.aborted) throw createAbortError()
+  }
+  try {
+    // The server renders one photo of each export; two at once use its processor best.
+    await Promise.all([work(), work()])
+  } finally {
+    // After a failure, the other photo is of no use.
+    abort()
+    options.signal?.removeEventListener('abort', abort)
   }
   return images
 }
 
 async function waitForJobCompletion(
+  jobId: string,
+  total: number,
+  options: ExportPhotosOptions
+): Promise<ExportJobRecord> {
+  try {
+    return await pollJob(jobId, total, options)
+  } catch (error) {
+    if (options.signal?.aborted) {
+      // Without waiting: nobody is interested in the answer.
+      fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${jobId}:cancel`), {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+      }).catch(() => {})
+    }
+    throw error
+  }
+}
+
+async function pollJob(
   jobId: string,
   total: number,
   options: ExportPhotosOptions
@@ -160,21 +186,6 @@ async function fetchJob(jobId: string, signal?: AbortSignal): Promise<ExportJobR
     throw new Error(await res.text())
   }
   return (await res.json()) as ExportJobRecord
-}
-
-async function downloadArtifact(job: ExportJobRecord, options: ExportPhotosOptions): Promise<Blob> {
-  if (!job.download_url) {
-    throw new Error(job.error_message ?? 'Export artifact unavailable.')
-  }
-  const downloadHref = withBase(job.download_url) ?? requireBase(job.download_url)
-  const res = await fetch(downloadHref, {
-    credentials: 'include',
-    signal: options.signal,
-  })
-  if (!res.ok) {
-    throw new Error(await res.text())
-  }
-  return await res.blob()
 }
 
 function delay(ms: number, signal?: AbortSignal) {

@@ -47,11 +47,8 @@ describe('ExportDialog', () => {
         photoIds.map((id) => new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }))
       )
     vi.mocked(exportSelectedPhotos).mockReset().mockResolvedValue({
-      jobId: 'job',
-      status: 'completed',
-      exported: 2,
-      downloadUrl: 'data:,',
-      downloadFilename: 'photos.zip',
+      url: 'https://server/photos.zip',
+      filename: 'photos.zip',
     })
     URL.createObjectURL = () => 'blob:x'
     URL.revokeObjectURL = () => {}
@@ -88,7 +85,7 @@ describe('ExportDialog', () => {
     open(Array.from({ length: 11 }, (_, index) => photo(`p${index}`)))
     start()
     expect(await screen.findByText('11 photos in a ZIP archive')).toBeTruthy()
-    expect(triggerBrowserDownload).toHaveBeenCalledWith('data:,', 'photos.zip')
+    expect(triggerBrowserDownload).toHaveBeenCalledWith('https://server/photos.zip', 'photos.zip')
   })
 
   it('downloads at once on a computer', async () => {

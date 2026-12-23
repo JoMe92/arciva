@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import subprocess
+import time
 import uuid
 import zipfile
 from datetime import datetime, timezone
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -110,6 +112,68 @@ async def test_export_with_contact_sheet_is_an_archive(client, add_photo):
     with zipfile.ZipFile(BytesIO(download.content)) as files:
         assert len(files.namelist()) == 2
         assert files.testzip() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "step", ["_render_image", "write_metadata", "_make_zip_archive"]
+)
+async def test_cancelled_export_stops(
+    client, add_photo, TestSessionLocal, monkeypatch, test_settings, step
+):
+    from backend.app.services import export_jobs
+
+    assets = [await add_photo(_jpeg()) for _ in range(12)]
+    calls = []
+    original = getattr(export_jobs, step)
+
+    def slow(*args):
+        calls.append(args)
+        time.sleep(0.05)
+        return original(*args)
+
+    monkeypatch.setattr(export_jobs, step, slow)
+    async with TestSessionLocal() as db:
+        job = models.ExportJob(
+            user_id=USER_ID,
+            project_id=add_photo.project_id,
+            photo_ids=[str(asset.id) for asset in assets],
+            settings={},
+            total_photos=len(assets),
+        )
+        db.add(job)
+        await db.commit()
+    task = asyncio.create_task(export_jobs.process_export_job(job.id))
+    while not calls:
+        await asyncio.sleep(0.005)
+    response = await client.post(f"/v1/export-jobs/{job.id}:cancel")
+    assert response.json()["status"] == "cancelled"
+    await task
+    assert len(calls) < len(assets)
+    state = (await client.get(f"/v1/export-jobs/{job.id}")).json()
+    assert state["status"] == "cancelled"
+    assert state["download_url"] is None
+    assert not (Path(test_settings.fs_exports_dir) / job.id.hex).exists()
+
+
+@pytest.mark.asyncio
+async def test_export_cancelled_before_it_starts(
+    client, add_photo, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import export_jobs
+
+    asset = await add_photo(_jpeg())
+    load, render = export_jobs._load_edits, MagicMock()
+
+    async def cancel_and_load(db, job, asset_ids):
+        assert (await client.post(f"/v1/export-jobs/{job.id}:cancel")).is_success
+        return await load(db, job, asset_ids)
+
+    monkeypatch.setattr(export_jobs, "_load_edits", cancel_and_load)
+    monkeypatch.setattr(export_jobs, "_render_image", render)
+    job, _ = await _export(client, add_photo.project_id, asset)
+    assert job["status"] == "cancelled"
+    render.assert_not_called()
 
 
 @pytest.mark.asyncio

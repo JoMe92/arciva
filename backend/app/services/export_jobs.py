@@ -6,6 +6,7 @@ import math
 import re
 import shutil
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ from uuid import UUID
 
 import arciva_imaging
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -26,6 +27,14 @@ from .raw_reader import RawReaderService
 from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
+
+# Decoding uses one core, everything after it all cores. More than two photos at once
+# are no faster and take 250 MB each.
+PARALLEL_PHOTOS = 2
+
+
+class ExportCancelled(Exception):
+    """The user no longer wants the export."""
 
 
 def _slugify(value: str) -> str:
@@ -264,7 +273,18 @@ async def process_export_job(job_id: UUID) -> None:
             logger.exception("process_export_job: failed to initialise job=%s", job_id)
             return
 
-        job.status = models.ExportJobStatus.RUNNING
+        started = await db.execute(
+            update(models.ExportJob)
+            .where(
+                models.ExportJob.id == job.id,
+                models.ExportJob.status != models.ExportJobStatus.CANCELLED,
+            )
+            .values(status=models.ExportJobStatus.RUNNING)
+        )
+        if not started.rowcount:
+            job.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+            return
         job.started_at = datetime.now(timezone.utc)
         job.error_message = None
         job.total_photos = len(resolved_ids)
@@ -278,11 +298,11 @@ async def process_export_job(job_id: UUID) -> None:
         exported: list[ExportedFile] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
+        pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
 
         try:
-            for index, (photo_id, asset_id) in enumerate(
-                zip(photo_ids, resolved_ids), start=1
-            ):
+            renderings = []
+            for photo_id, asset_id in zip(photo_ids, resolved_ids):
                 asset = asset_map.get(asset_id)
                 if not asset or not asset.storage_uri:
                     raise RuntimeError(f"Asset {asset_id} missing storage path")
@@ -298,39 +318,46 @@ async def process_export_job(job_id: UUID) -> None:
                 base_name = (
                     Path(asset.original_filename or str(asset.id)).stem or asset.id.hex
                 )
-                safe_base = _slugify(base_name)
-                dest_name = _generate_file_name(
-                    safe_base,
+                dest_path = files_dir / _generate_file_name(
+                    _slugify(base_name),
                     _output_extension(settings.output_format),
                     used_names,
                 )
-                dest_path = files_dir / dest_name
                 # A RAW photo may be exported through its paired JPEG, but the way
                 # the selected photo is turned counts.
                 turn = asset_map[photo_id].turn or 0
                 photo_edits = edits.get(photo_id) or turn_edits(
                     edits.get(asset_id), turn - (asset.turn or 0)
                 )
+                rendering = asyncio.get_running_loop().run_in_executor(
+                    pool,
+                    _render_image,
+                    source_path,
+                    dest_path,
+                    settings,
+                    photo_edits,
+                    turn,
+                )
+                renderings.append(
+                    (asset.original_filename, source_path, dest_path, rendering)
+                )
+
+            for index, (name, source_path, dest_path, rendering) in enumerate(
+                renderings, start=1
+            ):
                 try:
-                    copied = await asyncio.to_thread(
-                        _render_image,
-                        source_path,
-                        dest_path,
-                        settings,
-                        photo_edits,
-                        turn,
-                    )
+                    copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
-                    raise RuntimeError(
-                        f"Could not render {asset.original_filename}: {exc}"
-                    ) from exc
+                    raise RuntimeError(f"Could not render {name}: {exc}") from exc
                 exported.append(ExportedFile(source_path, dest_path, copied))
 
                 job.exported_files = index
                 job.progress = min(90, int((index / max(total, 1)) * 90))
                 await db.commit()
+                await _check_cancelled(db, job)
 
             await asyncio.to_thread(write_metadata, exported, settings.include_location)
+            await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
                 sheet_ext = _contact_sheet_extension(settings.contact_sheet_format)
@@ -343,6 +370,7 @@ async def process_export_job(job_id: UUID) -> None:
                     settings.contact_sheet_format,
                 )
 
+            await _check_cancelled(db, job)
             if len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
@@ -355,6 +383,17 @@ async def process_export_job(job_id: UUID) -> None:
                 await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)
             shutil.rmtree(files_dir, ignore_errors=True)
 
+            # In one step, so that a cancellation is never overwritten.
+            finished = await db.execute(
+                update(models.ExportJob)
+                .where(
+                    models.ExportJob.id == job.id,
+                    models.ExportJob.status == models.ExportJobStatus.RUNNING,
+                )
+                .values(status=models.ExportJobStatus.COMPLETED)
+            )
+            if not finished.rowcount:
+                raise ExportCancelled
             try:
                 job.artifact_path = storage.storage_key_for(artifact_path)
             except ValueError:
@@ -363,7 +402,6 @@ async def process_export_job(job_id: UUID) -> None:
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
-            job.status = models.ExportJobStatus.COMPLETED
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -371,6 +409,12 @@ async def process_export_job(job_id: UUID) -> None:
             )
             await db.commit()
             logger.info("process_export_job: completed job=%s", job.id)
+        except ExportCancelled:
+            logger.info("process_export_job: cancelled job=%s", job.id)
+            job.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+            await _stop(pool)
+            shutil.rmtree(job_dir, ignore_errors=True)
         except Exception as exc:  # pragma: no cover - best effort
             logger.exception("process_export_job: failed job=%s", job.id)
             job.status = models.ExportJobStatus.FAILED
@@ -378,7 +422,21 @@ async def process_export_job(job_id: UUID) -> None:
             job.finished_at = datetime.now(timezone.utc)
             job.progress = min(job.progress, 95)
             await db.commit()
+            await _stop(pool)
             shutil.rmtree(job_dir, ignore_errors=True)
+        finally:
+            await _stop(pool)
+
+
+async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:
+    await db.refresh(job, ["status"])
+    if job.status == models.ExportJobStatus.CANCELLED:
+        raise ExportCancelled
+
+
+async def _stop(pool: ThreadPoolExecutor) -> None:
+    """Skips photos that have not been begun and waits for the others."""
+    await asyncio.to_thread(pool.shutdown, cancel_futures=True)
 
 
 def _make_zip_archive(source_dir: Path, archive_path: Path) -> None:

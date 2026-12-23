@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import calendar
 import json
 import logging
@@ -8,12 +9,14 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
+from ..services import originals_archive
 from ..services.derivatives import derivative_urls
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.turning import turn_photos
@@ -487,4 +490,38 @@ async def get_asset_status(
 
     return schemas.ImageHubAssetStatus(
         already_linked=already_linked, other_projects=other
+    )
+
+
+@router.get("/originals", response_model=schemas.OriginalsSize)
+async def get_originals_size(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.OriginalsSize:
+    photos, size = await originals_archive.measure_originals(db, current_user.id)
+    return schemas.OriginalsSize(photos=photos, bytes=size)
+
+
+@router.get("/originals.zip")
+async def download_originals(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> StreamingResponse:
+    originals = await originals_archive.list_originals(db, current_user.id)
+    # The download can take hours; it needs no connection to the database.
+    await db.close()
+    members = await asyncio.to_thread(
+        originals_archive.find_members, originals, PosixStorage.from_env()
+    )
+    if not members:
+        raise HTTPException(404, "There are no photos yet.")
+    filename = f"photos-{datetime.now():%Y-%m-%d}.zip"
+    return StreamingResponse(
+        originals_archive.write_archive(members),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(originals_archive.archive_size(members)),
+            "Cache-Control": "no-store",
+        },
     )

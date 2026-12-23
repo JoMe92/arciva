@@ -119,9 +119,7 @@ import {
 import { CompareButton, useEditShortcuts } from './components/CompareButton'
 import DialogHeader from '../../components/DialogHeader'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
-import { useGeneralSettings } from '../../shared/settings/general'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
-import type { GeneralSettings } from '../../shared/settings/general'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
@@ -712,7 +710,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
-  const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
     enabled: experimentalUiEnabled,
@@ -724,12 +721,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
   const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
   const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
-  const handleGeneralSettingsSave = useCallback(
-    (nextSettings: GeneralSettings) => {
-      setGeneralSettings(nextSettings)
-    },
-    [setGeneralSettings]
-  )
   const resolveActionTargetIds = useCallback(
     (primaryId: string | null) => {
       if (primaryId && selectedPhotoIds.has(primaryId)) {
@@ -2930,9 +2921,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       <GeneralSettingsDialog
         open={generalSettingsOpen}
-        settings={generalSettings}
         onClose={closeGeneralSettings}
-        onSave={handleGeneralSettingsSave}
       />
       <ExportDialog
         isOpen={exportDialogOpen}

@@ -26,8 +26,6 @@ import ProjectSettingsButton from '../components/ProjectSettingsButton'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import { FilterIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { useGeneralSettings } from '../shared/settings/general'
-import type { GeneralSettings } from '../shared/settings/general'
 
 const MONTHS = [
   'January',
@@ -392,16 +390,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const [notice, setNotice] = useState<Notice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
   const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
   const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
   const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
-  const handleGeneralSettingsSave = useCallback(
-    (nextSettings: GeneralSettings) => {
-      setGeneralSettings(nextSettings)
-    },
-    [setGeneralSettings]
-  )
   const isMobileLayout = useCompactLayout().compact
 
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -889,12 +880,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         busy={deleteMutation.isPending}
         error={deleteError}
       />
-      <GeneralSettingsDialog
-        open={generalSettingsOpen}
-        settings={generalSettings}
-        onClose={closeGeneralSettings}
-        onSave={handleGeneralSettingsSave}
-      />
+      <GeneralSettingsDialog open={generalSettingsOpen} onClose={closeGeneralSettings} />
     </div>
   )
 }

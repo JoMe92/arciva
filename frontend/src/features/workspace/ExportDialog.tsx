@@ -4,9 +4,11 @@ import ModalShell from '../../components/modals/ModalShell'
 import {
   exportAsImages,
   exportSelectedPhotos,
+  type ExportedFile,
   type ExportPhotosPayload,
 } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { canShare, prefersSharing } from '../../shared/share'
 import { CheckIcon, ChevronRightIcon } from './components/icons'
 import {
   EXPORT_PURPOSES,
@@ -32,20 +34,13 @@ type ExportDialogProps = {
   onClose: () => void
 }
 
-type Result = { count: number; images: File[]; download: { url: string; filename: string }[] }
+type Result = { count: number; images: File[]; download: ExportedFile[] }
 
 const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
 const quiet = `${pill} border-[var(--border,#E1D3B9)]`
 const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
 
 const countPhotos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
-
-const canShare = (files: File[]) => files.length > 0 && Boolean(navigator.canShare?.({ files }))
-
-/** On these devices an image belongs into the photo app, which only the share sheet reaches. */
-const prefersSharing = () =>
-  Boolean(window.matchMedia?.('(pointer: coarse)').matches) &&
-  canShare([new File([''], 'photo.jpg', { type: 'image/jpeg' })])
 
 export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
   // Each export starts afresh.
@@ -109,12 +104,7 @@ function ExportContent({
           download: images.map((file) => ({ url: URL.createObjectURL(file), filename: file.name })),
         }
       } else {
-        const { downloadUrl, downloadFilename } = await exportSelectedPhotos(payload, options)
-        next = {
-          count,
-          images: [],
-          download: [{ url: downloadUrl ?? '', filename: downloadFilename ?? 'photos.zip' }],
-        }
+        next = { count, images: [], download: [await exportSelectedPhotos(payload, options)] }
       }
       setResult(next)
       if (!(prefersSharing() && canShare(next.images))) download(next.download)

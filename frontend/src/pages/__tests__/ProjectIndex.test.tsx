@@ -13,7 +13,6 @@ import {
 import { updateAssetPreview } from '../../shared/api/assets'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
 import { ThemeProvider } from '../../shared/theme'
-import { BulkExportProvider } from '../../shared/bulkExport/BulkImageExportContext'
 
 vi.mock('../../shared/api/projects', () => ({
   listProjects: vi.fn(),
@@ -54,11 +53,9 @@ function renderPage(archiveMode = false) {
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
-        <BulkExportProvider>
-          <MemoryRouter>
-            <ProjectIndex archiveMode={archiveMode} />
-          </MemoryRouter>
-        </BulkExportProvider>
+        <MemoryRouter>
+          <ProjectIndex archiveMode={archiveMode} />
+        </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
   )

@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HubViewMode, VirtualMetrics } from '../types'
 import { useFastScroll } from '../../../shared/hooks/useFastScroll'
+import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
+import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
+import { newPlace, type GridPlace } from '../../../shared/gridPlace'
+import { MIN_COLUMNS } from '../../../shared/thumbSize'
 import TimelineHandle from './TimelineHandle'
 
 type VirtualizedGridProps<T> = {
@@ -10,8 +14,16 @@ type VirtualizedGridProps<T> = {
   rowHeight: number | ((columnWidth: number) => number)
   columnWidth: number
   gap: number
+  /** Thumbnails of the shared size, which two fingers change. */
+  pinch?: boolean
+  /** Kept by the owner, to return to the same photos later. */
+  place?: React.RefObject<GridPlace>
+  /** Another list starts at the top. */
+  listKey?: string
+  /** The item that is open over the grid, or -1. */
+  openIndex?: number
   /** `passing` is true while the list moves too fast to look at photos. */
-  renderItem: (item: T, passing: boolean) => React.ReactNode
+  renderItem: (item: T, passing: boolean, tileWidth: number) => React.ReactNode
   onScrollMetrics?: (metrics: VirtualMetrics) => void
   /** Date of an item, for lists sorted by date. Long lists then get a handle. */
   dateLabel?: (item: T) => string
@@ -27,6 +39,10 @@ export default function VirtualizedAssetGrid<T>({
   rowHeight: rowHeightOption,
   columnWidth,
   gap,
+  pinch = false,
+  place,
+  listKey = '',
+  openIndex,
   renderItem,
   onScrollMetrics,
   dateLabel,
@@ -77,8 +93,8 @@ export default function VirtualizedAssetGrid<T>({
     if (viewMode === 'list') return 1
     if (!viewportWidth) return 1
     const rawColumns = Math.floor((viewportWidth - 2 * PADDING + gap) / (columnWidth + gap))
-    return Math.max(1, rawColumns)
-  }, [viewMode, viewportWidth, columnWidth, gap])
+    return Math.max(pinch ? MIN_COLUMNS : 1, rawColumns)
+  }, [viewMode, viewportWidth, columnWidth, gap, pinch])
 
   const actualColumnWidth = (viewportWidth - 2 * PADDING - gap * (columns - 1)) / columns
   const rowHeight =
@@ -86,6 +102,21 @@ export default function VirtualizedAssetGrid<T>({
       ? rowHeightOption
       : Math.round(rowHeightOption(actualColumnWidth))
   const rowStride = rowHeight + gap
+  const ownPlace = useRef(newPlace())
+  const layout = { columns, stride: rowStride, offset: 0, place: place ?? ownPlace }
+  useKeepPlace(scroller, {
+    ...layout,
+    listKey,
+    open: openIndex,
+    ready: viewportWidth > 0,
+    onMove: setScrollTop,
+  })
+  usePinchColumns(scroller, {
+    ...layout,
+    enabled: pinch && viewMode === 'grid',
+    width: viewportWidth - 2 * PADDING,
+    gap,
+  })
   const overscan = 3
   const totalRows = Math.max(1, Math.ceil(items.length / columns))
   const startRow = Math.max(0, Math.floor(scrollTop / rowStride) - overscan)
@@ -105,7 +136,10 @@ export default function VirtualizedAssetGrid<T>({
 
   return (
     <div className="relative h-full">
-      <div ref={setScrollRef} className="h-full overflow-y-auto overscroll-contain">
+      <div
+        ref={setScrollRef}
+        className={`h-full overflow-y-auto overscroll-contain [overflow-anchor:none] ${pinch ? 'touch-pan-y' : ''}`}
+      >
         <div
           style={{
             paddingTop,
@@ -122,7 +156,7 @@ export default function VirtualizedAssetGrid<T>({
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             }}
           >
-            {visible.map((item) => renderItem(item, passing))}
+            {visible.map((item) => renderItem(item, passing, actualColumnWidth))}
           </div>
         </div>
       </div>

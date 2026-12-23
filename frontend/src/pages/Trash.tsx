@@ -9,6 +9,7 @@ import type { VirtualMetrics } from '../features/hub/types'
 import { countLabel, groupAssetsByPair } from '../features/hub/utils'
 import { deleteForGood, fetchTrash, moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useThumbSize } from '../shared/thumbSize'
 
 const buttonClass =
   'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
@@ -16,6 +17,7 @@ const buttonClass =
 /** Deleted photos, until they are restored or deleted for good. */
 export default function Trash() {
   const { compact } = useCompactLayout()
+  const thumbSize = useThumbSize()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirming, setConfirming] = useState<string[] | 'all' | null>(null)
@@ -136,15 +138,17 @@ export default function Trash() {
                 items={tiles}
                 viewMode="grid"
                 rowHeight={(width) => (compact ? width : (width * 2) / 3 + 56)}
-                columnWidth={compact ? 96 : 220}
+                columnWidth={compact ? thumbSize : 220}
+                pinch={compact}
                 gap={compact ? 4 : 12}
                 onScrollMetrics={handleScrollMetrics}
-                renderItem={(tile) => (
+                renderItem={(tile, _, width) => (
                   <AssetTile
                     key={tile.id}
                     tile={tile}
                     viewMode="grid"
                     compact={compact}
+                    width={compact ? Math.round(width) : undefined}
                     selected={selected.has(tile.id)}
                     onClick={() =>
                       setSelected((prev) => {

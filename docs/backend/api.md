@@ -92,6 +92,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/image-hub/assets` | Search and filter the library |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
 | `POST /v1/image-hub/assets:turn`, `assets:date` | Turn photos, change the capture date |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |

@@ -20,6 +20,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 - **Errors:** answer with a fitting status code and a clear message, without internal details. Never log passwords or tokens.
 - **Comments:** explain why, not what.
 - **Interface:** build it from the [design system](design-system/README.md): its components, classes and tokens. If something is missing, add it there first.
+- **Processes:** other instances of Arciva may run on the same machine, among them the one of the user. Remember the PID of each process you start, and end only that one. Never use `pkill -f` or `killall`: the pattern also matches the worker of the user, and new photos then stay in the queue.
 - **Dependencies:** use pnpm 12. Do not commit a lockfile that another version has rewritten.
 
 ## Before you finish

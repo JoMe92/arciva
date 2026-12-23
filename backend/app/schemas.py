@@ -586,6 +586,11 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
+class ProcessingState(BaseModel):
+    # False while imported photos wait without anybody working on them.
+    running: bool
+
+
 class NetworkAccess(BaseModel):
     # False if whoever set up the server decides about it.
     available: bool

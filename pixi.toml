@@ -60,7 +60,7 @@ cmd = "pnpm --dir frontend run lint"
 
 [tasks.build-native]
 cmd = "pip install ./native"
-inputs = ["native/src", "native/Cargo.toml", "native/Cargo.lock", "native/pyproject.toml"]
+inputs = ["native/src/**", "native/build.rs", "native/Cargo.toml", "native/Cargo.lock", "native/pyproject.toml"]
 
 # Lets a local setup find photos that lie on their side. The Docker image has it.
 [tasks.fetch-orientation-model]

@@ -26,7 +26,7 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
-from backend.app.services import edit_images, modern_photos
+from backend.app.services import edit_images, jobs, modern_photos
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -660,6 +660,27 @@ async def startup(ctx):
     logger.info("OpenTelemetry instrumented for worker")
 
 
+async def waiting_photos() -> list[UUID]:
+    """Photos that are not processed yet, the oldest first."""
+    query = (
+        select(models.Asset.id)
+        .where(
+            models.Asset.status.in_(
+                [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
+            )
+        )
+        .order_by(models.Asset.queued_at)
+    )
+    async with SessionLocal() as db:
+        rows = await db.scalars(query, execution_options={"include_deleted": True})
+        return list(rows)
+
+
+async def startup_with_redis(ctx):
+    await startup(ctx)
+    await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
+
+
 async def shutdown(ctx):
     tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
     for task in tasks:
@@ -684,5 +705,7 @@ class WorkerSettings:
     # processing takes.
     poll_delay = 0.1
     cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
-    on_startup = startup
+    # Tells the API that a worker is there.
+    health_check_interval = jobs.WORKER_SIGN_SECONDS
+    on_startup = startup_with_redis
     on_shutdown = shutdown

@@ -136,6 +136,7 @@ import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { ProcessingNotice } from './components/ProcessingNotice'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 240
@@ -1571,6 +1572,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photoShown,
   ])
 
+  const photosWait = useMemo(() => photos.some(isWaiting), [photos])
+
   // Custom events vom Grid
   useEffect(() => {
     if (!id) return
@@ -1580,14 +1583,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (!id) return
     // Photos that failed stay without an image, asking again does not help.
-    const waiting = (photo: Photo) =>
-      !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
-    if (!photos.some(waiting)) return
+    if (!photosWait) return
     const timer = window.setInterval(() => {
       refreshAssets()
     }, 4000)
     return () => window.clearInterval(timer)
-  }, [id, photos, refreshAssets])
+  }, [id, photosWait, photos, refreshAssets])
 
   useEffect(() => {
     if (!photosMissing) return
@@ -2731,6 +2732,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
           />
         ) : null}
+        {photosWait ? <ProcessingNotice /> : null}
         {photosMissing ? (
           <div
             role="alert"
@@ -3012,6 +3014,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 }
 
 const NO_SUGGESTIONS: Suggestions = {}
+
+const isWaiting = (photo: Photo) =>
+  !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
 
 const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
 

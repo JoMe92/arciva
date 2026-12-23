@@ -1,4 +1,4 @@
-import { withBase } from './base'
+import { requireBase, withBase } from './base'
 import { read } from './early'
 import { errorFrom } from './request'
 
@@ -378,4 +378,28 @@ export async function applyQuickFixBatch(
     throw await errorFrom(res)
   }
   return (await res.json()) as AssetInteractionUpdateResponse
+}
+
+/** A part of a photo in full size as a JPEG. All but `photo_width` are fractions. */
+export async function fetchPhotoPart(
+  assetId: string,
+  part: {
+    x: number
+    y: number
+    width: number
+    height: number
+    photo_width: number
+    adjustments: object | null
+  },
+  signal: AbortSignal
+): Promise<Blob> {
+  const res = await fetch(requireBase(`/v1/assets/${assetId}/region`), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(part),
+    signal,
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return res.blob()
 }

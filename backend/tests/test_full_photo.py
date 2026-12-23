@@ -1,0 +1,107 @@
+import asyncio
+import uuid
+from io import BytesIO
+
+import pytest
+from PIL import Image
+
+from backend.app import models
+from backend.app.services import full_photo
+from backend.app.services.full_photo import FullPhotos, PhotoKey
+
+from test_image_pipeline import add_photo  # noqa: F401
+
+
+def _photo(size=(1200, 800)):
+    """Dark, but bright in the right lower quarter."""
+    width, height = size
+    image = Image.new("RGB", size, (40, 40, 40))
+    image.paste((200, 200, 200), (width // 2, height // 2, width, height))
+    data = BytesIO()
+    image.save(data, "JPEG", quality=95)
+    return data.getvalue()
+
+
+def _region(response):
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/jpeg"
+    return Image.open(BytesIO(response.content))
+
+
+@pytest.mark.asyncio
+async def test_parts_of_a_photo(client, add_photo, TestSessionLocal):  # noqa: F811
+    photo = await add_photo(_photo())
+    url = f"/v1/assets/{photo.id}/region"
+    part = {"x": 0.55, "y": 0.6, "width": 0.4, "height": 0.3, "photo_width": 9000}
+
+    image = _region(await client.post(url, json=part))
+    assert image.size == (480, 240)
+    plain = image.getpixel((100, 100))[0]
+    assert abs(plain - 200) < 5
+    small = _region(await client.post(url, json={**part, "photo_width": 600}))
+    assert small.size == (240, 120)
+
+    brighter = {"exposure": {"exposure": 0.3}, "crop": {"rect": None}}
+    image = _region(await client.post(url, json={**part, "adjustments": brighter}))
+    assert image.getpixel((100, 100))[0] > plain + 10
+
+    async with TestSessionLocal() as db:
+        (await db.get_one(models.Asset, photo.id)).turn = 1
+        await db.commit()
+    # The bright quarter is at the lower left now.
+    image = _region(await client.post(url, json=part))
+    assert image.size == (320, 360)
+    assert image.getpixel((100, 100))[0] < 60
+
+    for wrong in ({"x": 1}, {"width": 0}, {"photo_width": 0}):
+        response = await client.post(url, json={**part, **wrong})
+        assert response.status_code == 422
+
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        (await db.get_one(models.Asset, photo.id)).user_id = other.id
+        await db.commit()
+    assert (await client.post(url, json=part)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_photo_is_read_once_and_forgotten(tmp_path, monkeypatch):
+    read = []
+    finished = full_photo.arciva_imaging.FinishedPhoto
+
+    def _read(source, *args):
+        read.append(source)
+        return finished(source, *args)
+
+    monkeypatch.setattr(full_photo.arciva_imaging, "FinishedPhoto", _read)
+    keys = []
+    for name in "abc":
+        path = tmp_path / name
+        path.write_bytes(_photo((300, 200)))
+        keys.append(PhotoKey(path, None, 0))
+    a, b, c = keys
+    photos, part = FullPhotos(), (0.0, 0.0, 0.5, 0.5)
+    await asyncio.gather(*(photos.region(a, part, 300) for _ in range(5)))
+    assert len(read) == 1
+    # Only the last two stay.
+    for key in (b, a, c, a):
+        await photos.region(key, part, 300)
+    assert len(read) == 3
+    await photos.region(b, part, 300)
+    assert len(read) == 4
+    monkeypatch.setattr(full_photo, "MAX_PIXELS", 60_000)
+    await photos.region(a, part, 300)
+    assert list(photos._photos) == [a]
+    # And no photo stays for long.
+    monkeypatch.setattr(full_photo, "KEEP_SECONDS", 0.01)
+    await photos.region(a, part, 300)
+    await asyncio.sleep(0.05)
+    assert not photos._photos and not photos._timers
+
+    broken = tmp_path / "broken"
+    broken.write_bytes(b"no photo")
+    with pytest.raises(ValueError):
+        await photos.region(PhotoKey(broken, None, 0), part, 300)
+    assert not photos._photos

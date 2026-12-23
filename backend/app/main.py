@@ -157,7 +157,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         yield
 
-    app = FastAPI(title="Arciva API", version="0.32.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.33.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 

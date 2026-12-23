@@ -97,6 +97,44 @@ fn export_photo(
     .map_err(|e: String| PyValueError::new_err(e))
 }
 
+/// A photo with Quick Fix adjustments (JSON) in full size, to cut parts from.
+#[pyclass(frozen)]
+struct FinishedPhoto(photo::Finished);
+
+#[pymethods]
+impl FinishedPhoto {
+    #[new]
+    #[pyo3(signature = (source, adjustments=None, quarters=0))]
+    fn new(
+        py: Python<'_>,
+        source: Source,
+        adjustments: Option<String>,
+        quarters: u8,
+    ) -> PyResult<Self> {
+        py.detach(|| {
+            let photo = photo::open(&source.read()?, quarters)?;
+            photo::Finished::new(photo, adjustments.as_deref())
+        })
+        .map(Self)
+        .map_err(|e: String| PyValueError::new_err(e))
+    }
+
+    /// `(width, height)`
+    #[getter]
+    fn size(&self) -> (u32, u32) {
+        self.0.dimensions()
+    }
+
+    /// The part `(x, y, width, height)`, given as fractions of the photo, as a JPEG in
+    /// which the whole photo would be `photo_width` wide.
+    fn region(&self, py: Python<'_>, part: [f64; 4], photo_width: u32) -> PyResult<Py<PyBytes>> {
+        let jpeg = py
+            .detach(|| self.0.region(part, photo_width))
+            .map_err(PyValueError::new_err)?;
+        Ok(PyBytes::new(py, &jpeg).unbind())
+    }
+}
+
 /// The JSON of the photos in `rows`, with the URLs of the images that exist.
 #[pyfunction]
 fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyResult<Py<PyBytes>> {
@@ -108,6 +146,7 @@ fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyR
 
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<FinishedPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)

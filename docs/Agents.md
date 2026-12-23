@@ -23,7 +23,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 
 ## Before you finish
 
-1. Run the [checks](contributing/conventions.md#checks) for all parts you changed, including the frontend tests, which CI does not run.
+1. Run the [checks](contributing/conventions.md#checks) for all parts you changed.
 2. Update specification and documentation if behaviour, API or settings changed.
 3. Use [Conventional Commits](contributing/conventions.md#commits-and-pull-requests).
 4. Report honestly what you tested and what you did not.

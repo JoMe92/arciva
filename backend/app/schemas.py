@@ -950,6 +950,8 @@ class LensDistortionSettings(BaseModel):
 
 
 class QuickFixAdjustments(BaseModel):
+    #: Camera profile of a RAW photo, see services/camera_profiles.py.
+    profile: Optional[str] = Field(default=None, max_length=80)
     crop: Optional[CropSettings] = None
     exposure: Optional[ExposureSettings] = None
     color: Optional[ColorSettings] = None
@@ -964,6 +966,26 @@ class QuickFixAdjustments(BaseModel):
     dehaze: Optional[DehazeSettings] = None
     denoise: Optional[DenoiseSettings] = None
     distortion: Optional[LensDistortionSettings] = None
+
+
+class CameraProfileOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    #: Made from photos of such cameras, not from what the maker says about the look.
+    measured: bool
+    #: Whether the camera of the photo has this look itself.
+    in_camera: bool
+
+
+class PhotoProfilesOut(BaseModel):
+    #: Not for RAW files whose compression cannot be read, and not for other photos.
+    available: bool
+    camera: Optional[str] = None
+    #: The look the camera was set to.
+    used: Optional[str] = None
+    #: The standard comes first.
+    profiles: List[CameraProfileOut]
 
 
 class PhotoRegionIn(BaseModel):

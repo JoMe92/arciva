@@ -395,3 +395,30 @@ async def test_costs_little_before_anything_is_asked(chat):
     assert size + len(agent.INSTRUCTIONS) < 22_000
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
+
+
+@pytest.mark.asyncio
+async def test_camera_profile_is_set_and_survives_other_looks(
+    chat, client, add_photo  # noqa: F811
+):
+    ids = [str((await add_photo(_photo((s, 500)))).id) for s in (861, 862)]
+    project = str(add_photo.project_id)
+    call = await chat(project_id=project, selected=ids)
+    first, second = call.n(ids[0]), call.n(ids[1])
+
+    async def profile(photo: str) -> str | None:
+        detail = await call.details(photo)
+        return detail["in_project"].get("adjustments", {}).get("profile")
+
+    await call("adjust_photos", photos=first, advanced={"profile": "fujifilm-velvia"})
+    assert await profile(ids[0]) == "fujifilm-velvia"
+    # A photo without a profile has none to copy.
+    await call("adjust_photos", photos=second, contrast=1.2)
+    await call("apply_style", photos=first, from_photo=second)
+    assert await profile(ids[0]) == "fujifilm-velvia"
+    await call("match_look", photos=first, example=second)
+    assert await profile(ids[0]) == "fujifilm-velvia"
+    await call("apply_style", photos=second, from_photo=first)
+    assert await profile(ids[1]) == "fujifilm-velvia"
+    with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
+        await call("adjust_photos", photos=first, advanced={"profile": "velvia"})

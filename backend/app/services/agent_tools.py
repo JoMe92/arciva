@@ -16,6 +16,7 @@ one call does the work for all of them.
 from __future__ import annotations
 
 import asyncio
+import copy
 import inspect
 import io
 import json
@@ -33,7 +34,7 @@ from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
 from .. import schemas
 from ..imaging import common_jpeg
-from . import knowledge, look_match
+from . import camera_profiles, knowledge, look_match
 from .contact_sheet import contact_sheet
 from .guide import TOPICS
 
@@ -59,6 +60,8 @@ _SLIDERS = {
 }
 #: These depend on the single photo.
 _FRAMING = ("crop", "geometry", "distortion")
+#: What the edits of the look build on. The profile develops a RAW photo.
+_BASIS = (*_FRAMING, "profile")
 #: Pictures to compare, side by side.
 _COMPARED = (512, 512)
 #: Some results are enough to judge many photos by.
@@ -395,7 +398,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if len(places) > 3:
                 step.label = f"{label} ({number} of {len(places)})"
             before = await api.adjustments(photo_id, project_id)
-            wanted = edit(photo_id, {k: dict(v) for k, v in before.items()})
+            wanted = edit(photo_id, copy.deepcopy(before))
             if inspect.isawaitable(wanted):
                 wanted = await wanted
             if wanted is None:
@@ -705,6 +708,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         roundness, feather}, sharpen {amount, radius, threshold}, crop {rotation in
         degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1, k2}.
+        profile: the look of the camera, only for RAW photos, such as
+        fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """
         given = locals()
         values = {name: given[name] for name in _SLIDERS if given[name] is not None}
@@ -727,7 +732,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             for group, settings in (advanced or {}).items():
                 if settings is None:
                     adjustments.pop(group, None)
-                elif group == "crop":
+                elif group in ("crop", "profile"):
                     adjustments[group] = settings
                 else:
                     adjustments[group] = {**adjustments.get(group, {}), **settings}
@@ -862,7 +867,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             )
 
         async def compared(place: tuple[str, str], after: _Adjustments) -> Image:
-            framing = {k: v for k, v in after.items() if k in _FRAMING}
+            framing = {k: v for k, v in after.items() if k in _BASIS}
             before = await render(place[0], framing, _COMPARED[0])
             now = await render(place[0], after, _COMPARED[0])
             cells = [*shown, ("before", before), ("now", now)]
@@ -882,7 +887,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         found: dict[str, look_match.Match] = {}
 
         async def edit(photo_id: str, adjustments: _Adjustments) -> _Adjustments:
-            framing = {k: v for k, v in adjustments.items() if k in _FRAMING}
+            framing = {k: v for k, v in adjustments.items() if k in _BASIS}
             source = await render(photo_id, framing)
             [photo] = await api.photos([photo_id])
             result = await asyncio.to_thread(
@@ -1540,6 +1545,10 @@ def check_advanced(advanced: _Adjustments) -> None:
                         check(value, part, f"{where}.{name}")
 
     check(advanced, schemas.QuickFixAdjustments, "advanced")
+    profile = advanced.get("profile")
+    if profile is not None and profile not in camera_profiles.PROFILES:
+        names = ", ".join(camera_profiles.PROFILES)
+        raise ToolError(f"There is no profile {profile!r}, but: {names}")
     try:
         schemas.QuickFixAdjustments.model_validate(advanced)
     except ValidationError as exc:
@@ -1569,6 +1578,9 @@ def _with_style(
 
     def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
         framing = {k: v for k, v in adjustments.items() if k in _FRAMING}
-        return {**{k: v for k, v in style.items() if k not in _FRAMING}, **framing}
+        copied = {k: v for k, v in style.items() if k not in _FRAMING}
+        if "profile" in adjustments:
+            copied.setdefault("profile", adjustments["profile"])
+        return {**copied, **framing}
 
     return edit

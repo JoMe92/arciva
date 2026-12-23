@@ -2280,6 +2280,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const quickFixControls = useMemo(
     () => ({
+      photo: currentPhoto,
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
@@ -2304,6 +2305,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       applyQuickFixChange,
       autoAdjustOpenPhoto,
       cropping,
+      currentPhoto,
       currentQuickFixState,
       handleApplyLook,
       handleQuickFixGlobalReset,

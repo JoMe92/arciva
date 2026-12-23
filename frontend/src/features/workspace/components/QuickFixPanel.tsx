@@ -15,10 +15,12 @@ import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 import { LooksTool } from './LooksTool'
+import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import type { QuickFixAction } from '../autoActions'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
+  { group: 'profile', title: 'Profile', label: 'Profile' },
   { group: null, title: 'Looks', label: 'Looks' },
   { group: 'crop', title: 'Crop & Align', label: 'Crop' },
   { group: 'exposure', title: 'Exposure', label: 'Exposure' },
@@ -39,6 +41,8 @@ type QuickFixPanelProps = {
   compact?: boolean
   hasSelection: boolean
   selectionCount: number
+  /** The open photo. RAW photos have camera profiles. */
+  photo?: ProfilePhoto | null
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
@@ -84,6 +88,7 @@ function QuickFixPanelComponent({
   compact = false,
   hasSelection,
   selectionCount,
+  photo = null,
   onStartCrop,
   onTurn,
   onAuto,
@@ -109,15 +114,18 @@ function QuickFixPanelComponent({
   const [liveState, setLiveState] = useState<QuickFixState | null>(null)
   const liveStateRef = useRef<QuickFixState | null>(null)
   const firstControlRef = useRef<HTMLButtonElement | null>(null)
-  const [tool, setTool] = useState(lastTool)
+  const [chosenTool, setTool] = useState(lastTool)
+  const hasProfiles = photo?.type === 'RAW'
+  // The tool stays chosen for the next RAW photo.
+  const tool = chosenTool === 'Profile' && !hasProfiles ? 'Exposure' : chosenTool
   const chooseTool = (title: string, button: HTMLElement) => {
     setTool(title)
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }
 
   useEffect(() => {
-    lastTool = tool
-  }, [tool])
+    lastTool = chosenTool
+  }, [chosenTool])
 
   useEffect(() => {
     // Focus the first control when the panel mounts
@@ -373,6 +381,22 @@ function QuickFixPanelComponent({
                     : null}
             </div>
           )}
+
+      {hasProfiles ? (
+        <QuickFixGroup
+          title="Profile"
+          subtitle={profileTitle(quickFix.profile.id)}
+          defaultOpen={false}
+        >
+          <ProfileTool
+            key={photo.id}
+            photo={photo}
+            value={quickFix.profile.id}
+            disabled={controlsDisabled}
+            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+          />
+        </QuickFixGroup>
+      ) : null}
 
       {onApplyLook ? (
         <QuickFixGroup title="Looks">
@@ -966,6 +990,7 @@ function QuickFixPanelComponent({
         >
           {TOOLS.map(({ group, title, label }) => {
             if (!group && !onApplyLook) return null
+            if (group === 'profile' && !hasProfiles) return null
             const changed = group && quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
             return (
               <button

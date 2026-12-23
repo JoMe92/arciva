@@ -440,7 +440,7 @@ async def test_copied_export_loses_the_location(
 async def test_raw_photo_is_developed_for_export(client, add_photo, monkeypatch):
     developed = b"P6 300 200 255\n" + bytes((200, 40, 40)) * (300 * 200)
     monkeypatch.setattr(
-        RawPyAdapter, "develop", lambda self, path, deep=False: developed
+        RawPyAdapter, "develop", lambda self, path, deep=False, profile=None: developed
     )
     asset = await add_photo(b"sensor data", "photo.arw")
     job, image = await _export(client, add_photo.project_id, asset)

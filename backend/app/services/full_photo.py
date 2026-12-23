@@ -9,6 +9,8 @@ from typing import NamedTuple
 
 import arciva_imaging
 
+from ..adapters.raw_py import RawPyAdapter, RawPyAdapterError
+
 #: Moving around in a photo takes a few seconds, reading it again half of one.
 KEEP_SECONDS = 60
 #: Four photos with 24 megapixels, as in a comparison, need 288 MB.
@@ -22,6 +24,8 @@ class PhotoKey(NamedTuple):
     source: Path
     adjustments: str | None
     turn: int
+    #: The camera profile if `source` is a RAW file.
+    profile: str | None = None
 
 
 class FullPhotos:
@@ -59,7 +63,7 @@ class FullPhotos:
         try:
             # Others may wait for the same photo.
             photo = await asyncio.shield(task)
-        except (ValueError, OSError):
+        except (RawPyAdapterError, ValueError, OSError):
             self._forget(key)
             raise
         width, height = photo.size
@@ -68,12 +72,14 @@ class FullPhotos:
 
     async def _render(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
         async with self._rendering:
-            return await asyncio.to_thread(
-                arciva_imaging.FinishedPhoto,
-                str(key.source),
-                key.adjustments,
-                key.turn,
-            )
+            return await asyncio.to_thread(self._finish, key)
+
+    @staticmethod
+    def _finish(key: PhotoKey) -> arciva_imaging.FinishedPhoto:
+        source: str | bytes = str(key.source)
+        if key.profile:
+            source = RawPyAdapter().develop(key.source, profile=key.profile)
+        return arciva_imaging.FinishedPhoto(source, key.adjustments, key.turn)
 
     def _forget(self, key: PhotoKey) -> None:
         self._photos.pop(key, None)

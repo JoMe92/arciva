@@ -1,9 +1,8 @@
 //! Develops RAW photos: from the values of the sensor to an image.
 //!
 //! `Linear` holds what the sensor saw, before any decision about brightness and
-//! contrast. `Curve` makes a photo of it that is as bright as the one of the camera.
+//! contrast. Those are up to `profile`.
 
-use image::RgbImage;
 use rayon::prelude::*;
 
 /// Rows that one processor core handles at a time. A multiple of the size of all color
@@ -83,6 +82,41 @@ impl Linear {
             height,
             pixels,
         })
+    }
+
+    /// Averages of squares, so that the long edge is at least `long_edge` if the photo
+    /// is that large, and less than twice of it.
+    pub fn small(&self, long_edge: usize) -> Self {
+        let step = (self.width.max(self.height) / long_edge).max(1);
+        let (width, height) = ((self.width / step).max(1), (self.height / step).max(1));
+        let (across, down) = (step.min(self.width), step.min(self.height));
+        let count = (across * down) as u64;
+        let mut pixels = vec![0u16; width * height * 3];
+        pixels
+            .par_chunks_mut(width * 3)
+            .enumerate()
+            .for_each(|(y, row)| {
+                let mut sums = vec![0u64; width * 3];
+                for line in y * step..y * step + down {
+                    let line = &self.pixels[line * self.width * 3..][..width * across * 3];
+                    let sums = sums.as_chunks_mut::<3>().0;
+                    for (sum, square) in sums.iter_mut().zip(line.chunks_exact(across * 3)) {
+                        for pixel in square.as_chunks::<3>().0 {
+                            for (sum, value) in sum.iter_mut().zip(pixel) {
+                                *sum += *value as u64;
+                            }
+                        }
+                    }
+                }
+                for (value, sum) in row.iter_mut().zip(sums) {
+                    *value = ((sum + count / 2) / count) as u16;
+                }
+            });
+        Self {
+            width,
+            height,
+            pixels,
+        }
     }
 
     /// Turns by the number that LibRaw gives: 3, 5 and 6 for a half turn and a quarter
@@ -322,162 +356,6 @@ impl Planes {
 /// By the square of the distance.
 const WEIGHTS: [f32; 9] = [1.0, 0.61, 0.37, 0.0, 0.14, 0.08, 0.0, 0.0, 0.02];
 
-/// From linear Rec. 2020 to linear sRGB.
-const TO_SRGB: [[f32; 3]; 3] = [
-    [1.6605, -0.5876, -0.0728],
-    [-0.1246, 1.1329, -0.0083],
-    [-0.0182, -0.1006, 1.1187],
-];
-
-fn to_srgb(pixel: &[u16; 3]) -> [u16; 3] {
-    let [r, g, b] = pixel.map(|value| value as f32);
-    TO_SRGB.map(|row| (row[0] * r + row[1] * g + row[2] * b + 0.5) as u16)
-}
-
-fn encoded(linear: f32) -> f32 {
-    if linear <= 0.003_130_8 {
-        linear * 12.92
-    } else {
-        1.055 * linear.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-/// Decides how bright each linear value is in the photo. Works on linear sRGB and
-/// returns values that are ready to be shown.
-pub struct Curve {
-    /// Pairs of the usual brightness and the wanted one, from 0 to 1.
-    points: Vec<[f32; 2]>,
-}
-
-impl Curve {
-    /// Brighter than the sensor saw it, with soft highlights, like most cameras do it.
-    pub fn standard() -> Self {
-        Self {
-            points: vec![
-                [0.0, 0.0],
-                [0.1, 0.1],
-                [0.25, 0.33],
-                [0.4, 0.56],
-                [0.55, 0.75],
-                [0.7, 0.88],
-                [0.85, 0.96],
-                [1.0, 1.0],
-            ],
-        }
-    }
-
-    /// Makes the photo as bright as `reference`, the picture of the camera.
-    pub fn like(photo: &Linear, reference: &RgbImage) -> Self {
-        const POINTS: usize = 48;
-        let mut seen = small(photo);
-        let mut wanted: Vec<u8> = reference.as_raw().clone();
-        if seen.len() < 3000 || wanted.len() < 3000 {
-            return Self::standard();
-        }
-        seen.sort_unstable();
-        wanted.sort_unstable();
-        let mut points = vec![[0.0f32, 0.0f32]];
-        for index in 1..POINTS {
-            let share = index as f32 / POINTS as f32;
-            // More points at both ends, where there are few pixels.
-            let share = share * share * (3.0 - 2.0 * share);
-            let pick = |length: usize| (share * (length - 1) as f32) as usize;
-            let from = encoded(seen[pick(seen.len())] as f32 / 65535.0);
-            let to = wanted[pick(wanted.len())] as f32 / 255.0;
-            let [last_from, last_to] = points[points.len() - 1];
-            // Areas of one color say nothing about the values in between.
-            if from - last_from < 0.015 || from > 0.985 {
-                continue;
-            }
-            // Neither flat nor steep, which would look posterized.
-            let slope = ((to - last_to) / (from - last_from)).clamp(0.15, 4.0);
-            points.push([from, (last_to + slope * (from - last_from)).min(1.0)]);
-        }
-        if points.len() < 4 {
-            return Self::standard();
-        }
-        points.push([1.0, 1.0]);
-        for _ in 0..2 {
-            let before = points.clone();
-            for index in 1..points.len() - 1 {
-                let near = (before[index - 1][1] + before[index + 1][1]) / 2.0;
-                points[index][1] = (before[index][1] + near) / 2.0;
-            }
-        }
-        Self { points }
-    }
-
-    fn table<T: Copy + Default + Send>(&self, finish: impl Fn(f32) -> T) -> Vec<T> {
-        let mut segment = 0;
-        (0..=u16::MAX)
-            .map(|value| {
-                let from = encoded(value as f32 / 65535.0);
-                while segment + 2 < self.points.len() && from > self.points[segment + 1][0] {
-                    segment += 1;
-                }
-                let ([x0, y0], [x1, y1]) = (self.points[segment], self.points[segment + 1]);
-                finish((y0 + (y1 - y0) * (from - x0) / (x1 - x0)).clamp(0.0, 1.0))
-            })
-            .collect()
-    }
-
-    /// The photo as a binary PPM file with 8 or 16 bits per color, in sRGB.
-    pub fn apply(&self, photo: &Linear, deep: bool) -> Vec<u8> {
-        let maximum = if deep { 65535 } else { 255 };
-        let mut file = format!("P6 {} {} {maximum}\n", photo.width, photo.height).into_bytes();
-        let start = file.len();
-        let depth = if deep { 2 } else { 1 };
-        file.resize(start + photo.pixels.len() * depth, 0);
-        let row = photo.width * 3;
-        let rows = file[start..]
-            .par_chunks_mut(row * depth)
-            .zip(photo.pixels.par_chunks(row));
-        if deep {
-            let table = self.table(|value| ((value * 65535.0 + 0.5) as u16).to_be_bytes());
-            rows.for_each(|(out, line)| {
-                let pixels = out.as_chunks_mut::<6>().0.iter_mut();
-                for (out, pixel) in pixels.zip(line.as_chunks::<3>().0) {
-                    let color = to_srgb(pixel).map(|value| table[value as usize]);
-                    out.copy_from_slice(color.as_flattened());
-                }
-            });
-        } else {
-            let table = self.table(|value| (value * 255.0 + 0.5) as u8);
-            rows.for_each(|(out, line)| {
-                let pixels = out.as_chunks_mut::<3>().0.iter_mut();
-                for (out, pixel) in pixels.zip(line.as_chunks::<3>().0) {
-                    *out = to_srgb(pixel).map(|value| table[value as usize]);
-                }
-            });
-        }
-        file
-    }
-}
-
-/// Averages of squares all over the photo, in linear sRGB.
-fn small(photo: &Linear) -> Vec<u16> {
-    const COLUMNS: usize = 400;
-    let step = (photo.width.max(photo.height) / COLUMNS).max(1);
-    let side = step.min(6);
-    (0..photo.height / step)
-        .into_par_iter()
-        .flat_map_iter(|y| {
-            (0..photo.width / step).flat_map(move |x| {
-                let mut sums = [0u32; 3];
-                for dy in 0..side {
-                    let at = ((y * step + dy) * photo.width + x * step) * 3;
-                    for pixel in photo.pixels[at..at + side * 3].as_chunks::<3>().0 {
-                        for (sum, value) in sums.iter_mut().zip(pixel) {
-                            *sum += *value as u32;
-                        }
-                    }
-                }
-                to_srgb(&sums.map(|sum| (sum / (side * side) as u32) as u16))
-            })
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -540,6 +418,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn small_photos_are_averages() {
+        let photo = develop("RGGB", |x, _| [if x < 75 { 0.2 } else { 0.6 }; 3]);
+        let small = photo.small(50);
+        assert_eq!((small.width, small.height), (50, 43));
+        assert_eq!(small.pixels.len(), 50 * 43 * 3);
+        for (x, wanted) in [(5, 0.2), (45, 0.6)] {
+            let value = small.pixels[(20 * 50 + x) * 3] as f32 / 65535.0;
+            assert!((value - wanted).abs() < 0.01, "{value}");
+        }
+        let same = photo.small(1000);
+        assert_eq!(same.pixels, photo.pixels);
+        assert_eq!(photo.small(1).pixels.len(), 3);
     }
 
     #[test]

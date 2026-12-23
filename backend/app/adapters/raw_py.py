@@ -282,7 +282,9 @@ class RawPyAdapter:
             thumbnail=thumbnail,
         )
 
-    def develop(self, path: Path, deep: bool = False) -> bytes:
+    def develop(
+        self, path: Path, deep: bool = False, profile: Optional[str] = None
+    ) -> bytes:
         """
         Develop a RAW file at full size, as bright as the picture of the camera.
 
@@ -296,6 +298,9 @@ class RawPyAdapter:
             Filesystem path pointing to a RAW image.
         deep : bool
             Whether to return 16 instead of 8 bits per color.
+        profile : Optional[str]
+            The camera profile, which gives the photo its look. By default, and if it
+            does not exist, the standard one.
 
         Returns
         -------
@@ -315,19 +320,63 @@ class RawPyAdapter:
                     if picture:
                         return picture
                     raise
-                red, _, blue = raw.camera_whitebalance[:3]
-                foveon = raw.raw_type == rawpy.RawType.Stack
-                if picture and foveon and not (red and blue):
+                if picture and self._has_no_balance(raw):
                     return picture
                 # Each photo takes all processor cores and up to 1 GB.
                 with _developing:
-                    photo = linear_photo(raw)
-                    reference = _reference(thumbnail)
-                    if reference:
-                        photo = photo.corrected(reference) or photo
-                    return photo.finish(reference, deep)
+                    photo, reference = self._linear(raw, thumbnail)
+                    return photo.finish(reference, deep, profile)
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
+
+    def small(
+        self, path: Path, long_edge: int
+    ) -> tuple[arciva_imaging.LinearPhoto, Optional[bytes]]:
+        """
+        Read a RAW file for previews with several profiles.
+
+        Parameters
+        ----------
+        path : Path
+            Filesystem path pointing to a RAW image.
+        long_edge : int
+            The photo is at least this large, unless the file is smaller.
+
+        Returns
+        -------
+        tuple[LinearPhoto, Optional[bytes]]
+            The colors and the reference for the brightness, both for ``finish``.
+        """
+
+        if rawpy is None:  # pragma: no cover - guarded import path
+            raise RawPyAdapterError("rawpy is not installed")
+        try:
+            with rawpy.imread(str(path)) as raw:
+                thumbnail = self._extract_thumbnail(raw)
+                raw.unpack()
+                if self._has_no_balance(raw):
+                    raise RawPyAdapterError("the white balance is unknown")
+                with _developing:
+                    photo, reference = self._linear(raw, thumbnail)
+                    return photo.small(long_edge), reference
+        except (rawpy.LibRawError, ValueError) as exc:
+            raise RawPyAdapterError(str(exc)) from exc
+
+    @staticmethod
+    def _has_no_balance(raw: Any) -> bool:
+        """Cameras by Sigma whose white balance LibRaw does not know."""
+        red, _, blue = raw.camera_whitebalance[:3]
+        return raw.raw_type == rawpy.RawType.Stack and not (red and blue)
+
+    @staticmethod
+    def _linear(
+        raw: Any, thumbnail: Optional[RawPyThumbnail]
+    ) -> tuple[arciva_imaging.LinearPhoto, Optional[bytes]]:
+        """The photo without the errors of the lens, and the picture of the camera."""
+        photo, reference = linear_photo(raw), _reference(thumbnail)
+        if reference:
+            photo = photo.corrected(reference) or photo
+        return photo, reference
 
     @staticmethod
     def _full_size_picture(

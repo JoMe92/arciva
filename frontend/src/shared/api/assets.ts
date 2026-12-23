@@ -301,6 +301,8 @@ export type QuickFixGeometrySettingsPayload = {
 }
 
 export type QuickFixAdjustmentsPayload = {
+  /** Camera profile of a RAW photo. */
+  profile?: string | null
   crop?: QuickFixCropSettingsPayload | null
   exposure?: QuickFixExposureSettingsPayload | null
   color?: QuickFixColorSettingsPayload | null

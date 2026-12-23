@@ -9,6 +9,7 @@ mod jpeg;
 mod lens;
 mod list;
 mod photo;
+mod profile;
 mod raw;
 mod similar;
 
@@ -205,6 +206,14 @@ impl LinearPhoto {
         (self.0.width, self.0.height)
     }
 
+    /// The same photo, small enough to try many profiles on it.
+    fn small(&self, py: Python<'_>, long_edge: usize) -> PyResult<Self> {
+        if long_edge == 0 {
+            return Err(PyValueError::new_err("the size must not be 0"));
+        }
+        Ok(Self(py.detach(|| self.0.small(long_edge))))
+    }
+
     /// The photo with straight lines and bright corners, as far as the camera corrected
     /// them in `reference`, its picture. None if there is nothing to correct.
     fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
@@ -217,24 +226,34 @@ impl LinearPhoto {
     }
 
     /// The photo in sRGB as a PPM file, with 16 bits per color if `deep`. It becomes as
-    /// bright as `reference`, the picture the camera made of it.
-    #[pyo3(signature = (reference=None, deep=false))]
+    /// bright as `reference`, the picture the camera made of it, and gets the look of
+    /// the camera `profile`. Without one, or an unknown one, that is the standard.
+    #[pyo3(signature = (reference=None, deep=false, profile=None))]
     fn finish(
         &self,
         py: Python<'_>,
         reference: Option<Vec<u8>>,
         deep: bool,
+        profile: Option<String>,
     ) -> PyResult<Py<PyBytes>> {
         let file = py
             .detach(|| {
-                let curve = match reference {
+                let exposure = match reference {
                     Some(bytes) => {
                         let reference = photo::open(&bytes, 0)?.image.into_rgb8();
-                        raw::Curve::like(&self.0, &reference)
+                        profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
                     }
-                    None => raw::Curve::standard(),
+                    None => profile::USUAL_EXPOSURE,
                 };
-                Ok(curve.apply(&self.0, deep))
+                let size = (self.0.width, self.0.height);
+                let profile = profile.as_deref();
+                Ok(profile::develop(
+                    &self.0.pixels,
+                    size,
+                    exposure,
+                    profile,
+                    deep,
+                ))
             })
             .map_err(|e: String| PyValueError::new_err(e))?;
         Ok(PyBytes::new(py, &file).unbind())
@@ -281,6 +300,19 @@ fn similar_photos(
         .map_err(PyValueError::new_err)
 }
 
+/// Camera profiles as `(id, name, maker, description, measured)`, in the order to show
+/// them. `maker` is empty for the one that suits all cameras.
+#[pyfunction]
+fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static str, bool)> {
+    profile::all()
+        .iter()
+        .map(|p| {
+            let measured = p.origin == profile::Origin::Measured;
+            (&*p.id, &*p.name, &*p.maker, &*p.description, measured)
+        })
+        .collect()
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<FinishedPhoto>()?;
@@ -290,5 +322,6 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
+    module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

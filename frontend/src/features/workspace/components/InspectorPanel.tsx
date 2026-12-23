@@ -16,6 +16,7 @@ import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '..
 import { COLOR_MAP } from '../utils'
 
 import { QuickFixPanel } from './QuickFixPanel'
+import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { QuickFixAction } from '../autoActions'
 
@@ -30,6 +31,7 @@ type RightPanelTarget = 'keyData' | 'projects' | 'metadata'
 export type InspectorTab = 'details' | 'quick-fix'
 
 type QuickFixControlsProps = {
+  photo?: ProfilePhoto | null
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
   onAuto: (action: QuickFixAction) => void
@@ -435,6 +437,7 @@ export function InspectorPanel({
                 compact={isMobilePanel}
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
+                photo={quickFixControls?.photo}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onAuto={quickFixControls?.onAuto}

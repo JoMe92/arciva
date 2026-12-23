@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { linkAssetsToProject } from '../../../shared/api/assets'
 import { createProject, type ProjectApiResponse } from '../../../shared/api/projects'
@@ -8,6 +8,12 @@ import { getImageHubSettings } from '../../../shared/api/settings'
 import type { HubTile } from '../types'
 import { countLabel, photosNotInProject } from '../utils'
 import ProjectPicker from './ProjectPicker'
+
+const SETTINGS_QUERY = {
+  queryKey: ['image-hub-settings'],
+  queryFn: getImageHubSettings,
+  staleTime: 5 * 60 * 1000,
+}
 
 type AddToProjectDialogProps = {
   tiles: HubTile[]
@@ -20,11 +26,8 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<ProjectApiResponse | null>(null)
-  const { data: settings } = useQuery({
-    queryKey: ['image-hub-settings'],
-    queryFn: getImageHubSettings,
-    staleTime: 5 * 60 * 1000,
-  })
+  const queryClient = useQueryClient()
+  const { data: settings, isPending: settingsPending } = useQuery(SETTINGS_QUERY)
   const [chosenKeep, setKeep] = useState<boolean | null>(null)
   const keep = chosenKeep ?? settings?.metadata_inheritance !== 'never'
   const inProjects = tiles.some((tile) =>
@@ -35,11 +38,17 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
     setBusy(true)
     setError(null)
     try {
+      let inheritLatest = inProjects && keep
+      if (inheritLatest && chosenKeep === null) {
+        // A quick choice must not overrule a setting that is still loading.
+        const { metadata_inheritance } = await queryClient.ensureQueryData(SETTINGS_QUERY)
+        inheritLatest = metadata_inheritance !== 'never'
+      }
       const project = await destination()
       const assetIds = tiles
         .flatMap((tile) => photosNotInProject(tile, project.id))
         .map((photo) => photo.asset_id)
-      await linkAssetsToProject(project.id, { assetIds, inheritLatest: inProjects && keep })
+      await linkAssetsToProject(project.id, { assetIds, inheritLatest })
       onAdded(project, assetIds)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '')
@@ -60,6 +69,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
             <input
               type="checkbox"
               checked={keep}
+              disabled={settingsPending}
               onChange={(event) => setKeep(event.target.checked)}
               className="h-5 w-5 flex-shrink-0 accent-[var(--primary,#A56A4A)]"
             />

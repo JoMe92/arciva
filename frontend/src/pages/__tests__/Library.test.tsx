@@ -11,6 +11,7 @@ import {
 } from '../../shared/api/hub'
 import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
+import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
@@ -192,6 +193,26 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+
+  it('waits for the setting before it takes over edits', async () => {
+    let answer = (_: { metadata_inheritance: 'never' }) => {}
+    vi.mocked(getImageHubSettings).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(linkAssetsToProject).not.toHaveBeenCalled()
+    answer({ metadata_inheritance: 'never' })
+    await waitFor(() =>
+      expect(linkAssetsToProject).toHaveBeenCalledWith('Coast', {
+        assetIds: ['one'],
+        inheritLatest: false,
+      })
+    )
   })
 
   it('creates a project once, even if adding the open photo fails at first', async () => {

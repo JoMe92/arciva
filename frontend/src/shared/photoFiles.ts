@@ -1,11 +1,22 @@
 /** Photos that some systems do not count as images. */
-const MORE = ['heic', 'heif', 'hif', 'avif', 'dng', 'raf', 'cr2', 'cr3', 'nef', 'arw', 'rw2', 'orf']
+const MORE = [
+  ...['heic', 'heif', 'hif', 'avif'],
+  ...['dng', 'raf', 'cr2', 'cr3', 'nef', 'arw', 'rw2', 'orf', 'raw'],
+]
+
+/** Phones and tablets, which have a gallery instead of folders. */
+export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
 
 /**
  * What the file dialog offers. With more than images, phones would open their file manager
  * instead of the gallery, and they know their own formats.
  */
 export const photoFiles = () =>
-  window.matchMedia?.('(pointer: coarse)').matches
-    ? 'image/*'
-    : ['image/*', ...MORE.map((extension) => `.${extension}`)].join(',')
+  isTouchDevice() ? 'image/*' : ['image/*', ...MORE.map((extension) => `.${extension}`)].join(',')
+
+export const extensionOf = (name: string) =>
+  name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : ''
+
+/** Folders also contain other files. */
+export const isPhotoFile = (file: File) =>
+  file.type.startsWith('image/') || MORE.includes(extensionOf(file.name))

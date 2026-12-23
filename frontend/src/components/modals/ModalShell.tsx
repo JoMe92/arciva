@@ -15,6 +15,8 @@ export interface ModalShellProps {
   headerRight?: React.ReactNode
   footerLeft?: React.ReactNode
   footerRight?: React.ReactNode
+  /** Takes the whole height and more width, for a grid of photos. */
+  wide?: boolean
   children: React.ReactNode
 }
 
@@ -35,6 +37,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   headerRight,
   footerLeft,
   footerRight,
+  wide = false,
   children,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -104,7 +107,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           event.stopPropagation()
           onClose()
         }}
-        className="dialog-panel w-full max-w-2xl shadow-2xl outline-none"
+        className={`dialog-panel w-full shadow-2xl outline-none ${wide ? 'h-[94dvh] lg:h-[min(90dvh,820px)] lg:max-w-6xl' : 'max-w-2xl'}`}
       >
         <DialogHeader
           title={title}

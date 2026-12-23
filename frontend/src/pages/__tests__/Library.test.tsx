@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
+import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
   fetchImageHubAssets,
   fetchImageHubFacets,
@@ -72,6 +73,7 @@ function renderLibrary() {
               }
             />
           </Routes>
+          <ImportStatus />
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
@@ -320,7 +322,7 @@ describe('Library', () => {
     await tile('one')
     const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
     fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
-    await screen.findByText('Import finished')
+    await screen.findByText('1 photo imported')
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
     await screen.findByText(/Workspace/)

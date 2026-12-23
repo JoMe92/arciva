@@ -89,11 +89,6 @@ export type FetchImageHubAssetsParams = {
   filters?: ImageHubAssetFilters
 }
 
-export type ImageHubAssetStatus = {
-  already_linked: boolean
-  other_projects: string[]
-}
-
 function buildQueryString(params: Record<string, string | number | null | undefined>) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
@@ -208,12 +203,5 @@ export function fetchImageHubMatches(projectId: string, filters: ImageHubAssetFi
   return get<string[]>(
     '/v1/image-hub/matches',
     buildQueryString({ project_id: projectId, filters: serializeFilters(filters) })
-  )
-}
-
-export function fetchImageHubAssetStatus(assetId: string, currentProjectId?: string | null) {
-  return get<ImageHubAssetStatus>(
-    '/v1/image-hub/asset-status',
-    buildQueryString({ asset_id: assetId, current_project_id: currentProjectId })
   )
 }

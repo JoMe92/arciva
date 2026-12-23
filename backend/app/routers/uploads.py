@@ -42,6 +42,39 @@ class UploadSession(TypedDict, total=False):
 UPLOAD_TOKENS: dict[str, UploadSession] = {}
 
 
+def _hand_over(storage: PosixStorage, received: Path, existing: models.Asset) -> None:
+    """Drop the second file of a photo, unless the first one never arrived in full."""
+    if storage.has_original(existing.storage_uri):
+        received.unlink(missing_ok=True)
+    else:
+        received.replace(storage.temp_path_for(str(existing.id)))
+
+
+async def _process(db: AsyncSession, asset: models.Asset) -> None:
+    """Leave the photo to the worker."""
+    asset.status = models.AssetStatus.QUEUED
+    asset.queued_at = datetime.now(timezone.utc)
+    asset.processing_started_at = None
+    asset.completed_at = None
+    asset.last_error = None
+    await db.commit()
+
+    redis = None
+    try:
+        redis = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
+        await redis.enqueue_job("ingest_asset", str(asset.id))
+    except Exception as exc:
+        asset.status = models.AssetStatus.ERROR
+        asset.last_error = f"enqueue_failed: {exc!r}"
+        await db.commit()
+        logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
+        raise HTTPException(503, "failed to enqueue ingest job")
+    finally:
+        if redis is not None:
+            await redis.close()
+    logger.info("upload_complete: enqueue success asset=%s", asset.id)
+
+
 @router.post(
     "/projects/{project_id}/uploads/init",
     response_model=schemas.UploadInitOut,
@@ -177,14 +210,19 @@ async def upload_file(
     max_bytes = settings.max_upload_mb * 1024 * 1024
     total = 0
     hasher = hashlib.sha256()
-    with temp_path.open("wb") as f:
-        async for chunk in request.stream():
-            total += len(chunk)
-            if total > max_bytes:
-                temp_path.unlink(missing_ok=True)
-                raise HTTPException(413, "file too large")
-            hasher.update(chunk)
-            f.write(chunk)
+    # Only a file that arrived as a whole gets the name that is looked for later.
+    part = temp_path.with_suffix(".part")
+    try:
+        with part.open("wb") as f:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "file too large")
+                hasher.update(chunk)
+                f.write(chunk)
+        part.replace(temp_path)
+    finally:
+        part.unlink(missing_ok=True)
 
     sha = hasher.hexdigest()
     session["sha256"] = sha
@@ -196,7 +234,7 @@ async def upload_file(
 
     if duplicate:
         session["duplicate_asset_id"] = str(duplicate.id)
-        storage.remove_temp(asset_id)
+        _hand_over(storage, temp_path, duplicate)
         session["temp_removed"] = True
         logger.info(
             "upload_file: dedupe hit asset=%s existing=%s",
@@ -215,7 +253,7 @@ async def upload_file(
         key, duplicate = await find_content_key(db, asset, sha)
         if duplicate:
             session["duplicate_asset_id"] = str(duplicate.id)
-            storage.remove_temp(asset_id)
+            _hand_over(storage, temp_path, duplicate)
             session["temp_removed"] = True
             logger.info(
                 "upload_file: dedupe hit via constraint asset=%s existing=%s",
@@ -289,39 +327,16 @@ async def upload_complete(
             asset.id,
             existing.id,
         )
+        if not storage.has_original(existing.storage_uri):
+            await _process(db, existing)
+            return {
+                "status": models.AssetStatus.QUEUED.value,
+                "asset_id": existing.id,
+            }
         return {
             "status": models.AssetStatus.DUPLICATE.value,
             "asset_id": existing.id,
         }
 
-    now = datetime.now(timezone.utc)
-    logger.info(
-        "upload_complete: asset=%s status=%s -> QUEUED",
-        asset.id,
-        asset.status,
-    )
-    asset.status = models.AssetStatus.QUEUED
-    asset.queued_at = now
-    asset.processing_started_at = None
-    asset.completed_at = None
-    asset.last_error = None
-    await db.commit()
-
-    # enqueue ARQ job
-    settings = get_settings()
-    redis = None
-    try:
-        redis = await create_pool(RedisSettings.from_dsn(settings.redis_url))
-        await redis.enqueue_job("ingest_asset", str(asset.id))
-    except Exception as exc:
-        asset.status = models.AssetStatus.ERROR
-        asset.last_error = f"enqueue_failed: {exc!r}"
-        await db.commit()
-        logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
-        raise HTTPException(503, "failed to enqueue ingest job")
-    finally:
-        if redis is not None:
-            await redis.close()
-
-    logger.info("upload_complete: enqueue success asset=%s", asset.id)
+    await _process(db, asset)
     return {"status": models.AssetStatus.QUEUED.value}

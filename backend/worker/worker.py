@@ -37,7 +37,7 @@ from backend.app.services.derivatives import (
     create_missing_derivatives,
     store_derivative,
 )
-from backend.app.services.trash import delete_expired
+from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.utils.assets import detect_asset_format
 
 # OpenTelemetry Imports
@@ -569,11 +569,13 @@ async def index_photos(ctx):
 
 
 async def delete_expired_photos(ctx):
-    """Delete photos that have been in the trash for too long."""
+    """Delete photos that were in the trash for too long or never arrived."""
+    storage = PosixStorage.from_env()
     async with SessionLocal() as db:
-        await delete_expired(
-            db, PosixStorage.from_env(), get_settings().trash_retention_days
-        )
+        await delete_expired(db, storage, get_settings().trash_retention_days)
+        arrived = await tidy_unfinished_uploads(db, storage)
+    for asset_id in arrived:
+        await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 
 
 async def startup(ctx):

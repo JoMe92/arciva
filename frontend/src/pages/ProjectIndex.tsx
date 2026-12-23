@@ -716,9 +716,10 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   )
 
   const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const nothingToFilter = Boolean(apiProjects) && !filtered.length && !hasAnyFilters
   const header = (
     <AppHeader title={title}>
-      {isMobileLayout ? (
+      {nothingToFilter ? null : isMobileLayout ? (
         <button
           type="button"
           onClick={toggleFilters}

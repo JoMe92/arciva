@@ -2388,6 +2388,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
     ) : null
 
+  // Both show the photo, in the same place.
+  const photoPanel: InspectorTab | null =
+    !isMobileLayout || !currentPhoto
+      ? null
+      : activeMobilePanel === 'edit'
+        ? 'quick-fix'
+        : activeMobilePanel === 'details'
+          ? 'details'
+          : null
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
       collapsed={false}
@@ -2515,7 +2524,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       {photoOnly ? null : (
       <TopBar
         photoPosition={
-          isMobileLayout && view === 'detail' && currentPhoto
+          photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
             ? `${current + 1} of ${visible.length}`
             : undefined
         }
@@ -2639,9 +2648,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     mode="mobile"
                   />
                 </div>
-              ) : activeMobilePanel === 'details' && currentPhoto ? (
-                renderMobileInspector('details')
-              ) : activeMobilePanel === 'edit' && currentPhoto ? (
+              ) : photoPanel ? (
                 <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
                   <div
                     className={
@@ -2662,7 +2669,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                           : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
                       }
                     >
-                      {renderMobileInspector('quick-fix')}
+                      {renderMobileInspector(photoPanel)}
                     </div>
                   )}
                 </div>

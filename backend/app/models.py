@@ -201,6 +201,9 @@ class Asset(Base):
     camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Quarters of a full turn, clockwise, that the user gave the upright photo.
+    # Width and height are those of the turned photo.
+    turn: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     pixel_format: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     pixel_hash: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, unique=False

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import TurnIcon from '../../../components/TurnIcon'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -53,6 +54,7 @@ export function TopBar({
   onPasteEdits,
   onUndo,
   onRemove,
+  onTurn,
 }: {
   projectName: string
   onBack: () => void
@@ -85,6 +87,8 @@ export function TopBar({
   onUndo?: () => void
   /** Undefined while no photo is open or selected. */
   onRemove?: (target: 'project' | 'trash') => void
+  /** Quarters of a full turn, clockwise. */
+  onTurn?: (quarters: 1 | 3) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -234,6 +238,13 @@ export function TopBar({
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
     },
+    ...([1, 3] as const).map((quarters) => ({
+      key: `turn-${quarters}`,
+      label: quarters === 1 ? 'Turn right' : 'Turn left',
+      icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
+      onSelect: () => onTurn?.(quarters),
+      disabled: !onTurn,
+    })),
     {
       key: 'remove',
       label: 'Remove from project',
@@ -719,6 +730,8 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
+  { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },
   { keys: 'Hold B', description: 'Show the photo without edits' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },

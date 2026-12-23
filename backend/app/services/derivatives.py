@@ -6,9 +6,10 @@ import asyncio
 import os
 import uuid
 from pathlib import Path
-from typing import NamedTuple
+from typing import Iterable, NamedTuple
 
 import arciva_imaging
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,9 +35,21 @@ BACKFILLED_VARIANTS = (MEDIUM_VARIANT, LARGE_PREVIEW_VARIANT)
 PREVIEW_VARIANTS = (LARGE_PREVIEW_VARIANT, RAW_PREVIEW_VARIANT, GRID_VARIANT)
 
 
+def file_variant(variant: str, turn: int | None) -> str:
+    """Each orientation has its own files, so turning never changes one in use."""
+    if not turn or variant == RAW_PREVIEW_VARIANT:
+        return variant
+    return f"{variant}.r{turn}"
+
+
 def _versioned(url: str, sha256: str, variant: str) -> str:
     """Name the content in the URL, so browsers may cache it forever."""
     return f"{url}?v={sha256[:16]}-{variant}"
+
+
+def _previews(turn: int | None) -> Iterable[str]:
+    # The preview of a RAW file is kept as it is, so it only fits an unturned photo.
+    return (v for v in PREVIEW_VARIANTS if not turn or v != RAW_PREVIEW_VARIANT)
 
 
 class DerivativeUrls(NamedTuple):
@@ -55,24 +68,31 @@ def derivative_urls(asset: models.Asset, storage: PosixStorage) -> DerivativeUrl
     base = f"/v1/assets/{asset.id}"
 
     def url(path: str, variant: str) -> str | None:
-        if f"{variant}.jpg" not in names:
+        name = file_variant(variant, asset.turn)
+        if f"{name}.jpg" not in names:
             return None
-        return _versioned(f"{base}/{path}", asset.sha256, variant)
+        return _versioned(f"{base}/{path}", asset.sha256, name)
 
     return DerivativeUrls(
         url("thumbs/256", THUMB_VARIANT),
         url(f"derivatives/{MEDIUM_VARIANT}", MEDIUM_VARIANT),
         url(f"derivatives/{GRID_VARIANT}", GRID_VARIANT),
-        next(filter(None, (url("preview", v) for v in PREVIEW_VARIANTS)), None),
+        next(filter(None, (url("preview", v) for v in _previews(asset.turn))), None),
     )
 
 
-def find_preview(sha256: str, storage: PosixStorage) -> tuple[str, Path] | None:
-    for variant in PREVIEW_VARIANTS:
-        path = storage.find_derivative(sha256, variant, "jpg")
-        if path:
-            return variant, path
-    return None
+def find_file(
+    asset: models.Asset, variant: str, storage: PosixStorage
+) -> tuple[str, Path] | None:
+    """The file for the orientation of a photo and its name in URLs."""
+    name = file_variant(variant, asset.turn)
+    path = storage.find_derivative(asset.sha256, name, "jpg")
+    return (name, path) if path else None
+
+
+def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path] | None:
+    files = (find_file(asset, v, storage) for v in _previews(asset.turn))
+    return next(filter(None, files), None)
 
 
 def _replace_file(path: Path, data: bytes) -> None:
@@ -95,7 +115,7 @@ async def store_derivative(
     data: bytes,
     size: tuple[int, int],
 ) -> None:
-    path = storage.derivative_path(sha256, variant, "jpg")
+    path = storage.derivative_path(sha256, file_variant(variant, asset.turn), "jpg")
     await asyncio.to_thread(_replace_file, path, data)
 
     # Two jobs may create the same derivative at once, so the row is upserted.
@@ -116,25 +136,25 @@ async def store_derivative(
 
 
 async def create_missing_derivatives(
-    db: AsyncSession, asset: models.Asset, storage: PosixStorage
+    db: AsyncSession,
+    asset: models.Asset,
+    storage: PosixStorage,
+    variants: Iterable[str] = BACKFILLED_VARIANTS,
 ) -> bool:
-    """Create the sizes that did not exist when a photo was imported."""
+    """Create the sizes that do not exist yet for the orientation of a photo."""
     if not asset.sha256:
         return False
-    missing = [
-        variant
-        for variant in BACKFILLED_VARIANTS
-        if not storage.find_derivative(asset.sha256, variant, "jpg")
-    ]
+    missing = [v for v in variants if not find_file(asset, v, storage)]
     if not missing:
         return False
-    source = None
-    if LARGE_PREVIEW_VARIANT not in missing:
-        # Much faster to read than the original.
-        source = storage.find_derivative(asset.sha256, LARGE_PREVIEW_VARIANT, "jpg")
-    if source is None:
+    turn = asset.turn or 0
+    # Much faster to read than the original.
+    large = find_file(asset, LARGE_PREVIEW_VARIANT, storage)
+    if large:
+        source, turn = large[1], 0
+    else:
         source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
-    if source is None:
+    if source is None and asset.storage_uri:
         source = storage.path_from_key(asset.storage_uri)
     if source is None or not source.exists():
         return False
@@ -142,6 +162,7 @@ async def create_missing_derivatives(
         arciva_imaging.process_photo,
         str(source),
         [DERIVATIVE_SIZES[variant] for variant in missing],
+        turn,
     )
     for variant, (data, width, height) in zip(missing, images):
         await store_derivative(
@@ -154,3 +175,22 @@ async def create_missing_derivatives(
             size=(width, height),
         )
     return True
+
+
+async def use_existing_derivatives(
+    db: AsyncSession, asset: models.Asset, storage: PosixStorage, quarters: int
+) -> None:
+    """Let the records name the files of the orientation a photo was turned to."""
+    rows = await db.scalars(
+        select(models.Derivative)
+        .where(models.Derivative.asset_id == asset.id)
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        file = find_file(asset, row.variant, storage)
+        key = storage.storage_key_for(file[1]) if file else row.storage_key
+        if key == row.storage_key:
+            continue
+        row.storage_key = key
+        if quarters % 2:
+            row.width, row.height = row.height, row.width

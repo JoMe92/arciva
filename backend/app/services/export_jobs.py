@@ -23,6 +23,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, write_metadata
 from .raw_reader import RawReaderService
+from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
 
@@ -82,6 +83,7 @@ def _render_image(
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
+    turn: int = 0,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,6 +93,7 @@ def _render_image(
         source = RawPyAdapter().develop(source_path)
     elif (
         adjustments is None
+        and not turn
         and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
         and _is_lossless_format(source_path, settings.output_format)
     ):
@@ -108,6 +111,7 @@ def _render_image(
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
             else None
         ),
+        turn,
     )
     return False
 
@@ -301,14 +305,20 @@ async def process_export_job(job_id: UUID) -> None:
                     used_names,
                 )
                 dest_path = files_dir / dest_name
+                # A RAW photo may be exported through its paired JPEG, but the way
+                # the selected photo is turned counts.
+                turn = asset_map[photo_id].turn or 0
+                photo_edits = edits.get(photo_id) or turn_edits(
+                    edits.get(asset_id), turn - (asset.turn or 0)
+                )
                 try:
                     copied = await asyncio.to_thread(
                         _render_image,
                         source_path,
                         dest_path,
                         settings,
-                        # A RAW photo may be exported through its paired JPEG.
-                        edits.get(photo_id) or edits.get(asset_id),
+                        photo_edits,
+                        turn,
                     )
                 except (OSError, ValueError, RuntimeError) as exc:
                     raise RuntimeError(

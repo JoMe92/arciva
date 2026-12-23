@@ -121,12 +121,14 @@ export function MobileGridToolbar({
   selecting,
   selectedCount,
   onToggleSelecting,
+  onSelectAll,
   onImport,
 }: {
   count: number
   selecting: boolean
   selectedCount: number
   onToggleSelecting: () => void
+  onSelectAll: () => void
   onImport: () => void
 }) {
   const label = selecting
@@ -140,7 +142,16 @@ export function MobileGridToolbar({
         {label}
       </span>
       <div className="flex items-center">
-        {selecting ? null : (
+        {selecting ? (
+          <button
+            type="button"
+            onClick={onSelectAll}
+            disabled={selectedCount >= count}
+            className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+          >
+            Select all
+          </button>
+        ) : (
           <button
             type="button"
             onClick={onImport}

@@ -55,6 +55,8 @@ _LOCATION_REMOVAL = (
     "-IPTC:City=",
     "-IPTC:Province-State=",
     "-IPTC:Country-PrimaryLocation*=",
+    "-QuickTime:GPSCoordinates=",
+    "-QuickTime:LocationInformation=",
 )
 
 
@@ -66,6 +68,8 @@ class ExportedFile:
     copied: bool
     #: Corrected capture date.
     taken_at: datetime | None = None
+    #: Not every video can be changed, which is no problem for those without a place.
+    may_have_place: bool = True
 
 
 def _date_tags(file: ExportedFile) -> list[str]:
@@ -109,8 +113,9 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     dated = [[*_date_tags(file), str(file.path)] for file in copied if file.taken_at]
     if dated and (problem := _run(dated)):
         logger.warning("Exported originals without the corrected date: %s", problem)
-    if copied and not include_location:
-        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in copied])
+    placed = [file for file in copied if file.may_have_place]
+    if placed and not include_location:
+        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in placed])
         if problem:
             raise RuntimeError(f"Could not remove the location: {problem}")
 

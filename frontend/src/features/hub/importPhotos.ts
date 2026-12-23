@@ -8,6 +8,7 @@ import {
   type InitUploadResponse,
 } from '../../shared/api/uploads'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
+import { folderOf } from '../../shared/droppedFiles'
 import { refreshWhenProcessed } from './importStatus'
 
 const PARALLEL_UPLOADS = 3
@@ -31,6 +32,7 @@ async function uploadPhoto(
       filename: file.name,
       sizeBytes: file.size,
       mimeType: file.type || 'application/octet-stream',
+      folder: folderOf(file) || undefined,
     }
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })

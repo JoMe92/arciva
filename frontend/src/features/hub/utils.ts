@@ -42,6 +42,7 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.origin) payload.origin = filters.origin
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
 }

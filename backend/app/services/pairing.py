@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
+from .folders import shot_folders
 
 logger = logging.getLogger("arciva.pairing")
 
@@ -77,12 +78,20 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         if has_raw or row.pair_id
     ]
 
+    # Cameras give the same names again, and exports keep those of their originals.
+    folders = await shot_folders(db, project_id) if rows else {}
+
     buckets: Dict[str, Dict[str, List[Tuple[_Link, _Photo]]]] = {}
     display_names: Dict[str, str] = {}
 
     for link, asset, base, kind in rows:
         if not kind or not base:
             continue
+        folder = folders.get(asset.id, "")
+        if folder is None:
+            continue
+        if folder:
+            base = f"{folder}/{base}"
         key = base.lower()
         bucket = buckets.setdefault(key, {"jpeg": [], "raw": []})
         bucket[kind].append((link, asset))

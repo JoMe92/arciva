@@ -2,8 +2,8 @@ import type { ImageHubAsset, ImageHubAssetFilters } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 
 export type HubViewMode = 'grid' | 'list'
-export type HubBrowserTab = 'all' | 'project' | 'date'
-export type ImgType = 'JPEG' | 'RAW'
+export type HubBrowserTab = 'all' | 'project' | 'date' | 'folder'
+export type ImgType = 'JPEG' | 'RAW' | 'VIDEO'
 
 export type HubFilterState = {
   types: Set<ImgType>
@@ -14,6 +14,7 @@ export type HubFilterState = {
   camera?: string
   lens?: string
   aiPicks?: boolean
+  origin?: 'original' | 'export'
 }
 
 export type HubTile = {

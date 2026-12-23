@@ -47,6 +47,17 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Browse by folder
+The library SHALL offer the folders the photos were imported from as a tree. A folder SHALL show its photos and those of all folders below it. The search SHALL find photos by the names of their folders.
+
+#### Scenario: A month
+- **WHEN** a user chooses the folder "05" in "2026"
+- **THEN** the photos of "2026/05" and of the folders in it are shown
+
+#### Scenario: Originals only
+- **WHEN** a user filters by "Originals only"
+- **THEN** no photo that is marked as an export is shown
+
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
 
@@ -245,6 +256,10 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 #### Scenario: RAW and JPEG
 - **WHEN** a shot has a RAW and a JPEG file
 - **THEN** both count as one photo, and go to the trash together
+
+#### Scenario: Exported photo
+- **WHEN** an export looks like its original
+- **THEN** they form no group, so that the original is not suggested for the trash
 
 #### Scenario: Keep the best
 - **WHEN** a user chooses "Keep only the best" and moves the marked photos to the trash

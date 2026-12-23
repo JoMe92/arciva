@@ -1,6 +1,14 @@
 import type { AssetDetail } from '../../shared/api/assets'
 import { captureTime } from '../../shared/captureTime'
-import type { InspectorField } from './types'
+import type { InspectorField, Photo } from './types'
+
+/** What the badge of a photo says. */
+export const typeLabel = ({
+  type,
+  exported,
+  displayType,
+}: Pick<Photo, 'type' | 'exported' | 'displayType'>) =>
+  displayType ?? (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type)
 
 type Metadata = Record<string, unknown> | null | undefined
 
@@ -72,6 +80,7 @@ const asText = (value: unknown) =>
 /** Elsewhere, only RAW files and all others are told apart. */
 function fileType(name: string, type: string) {
   const extension = /\.(\w+)$/.exec(name)?.[1].toUpperCase()
+  if (type === 'VIDEO') return `Video (${extension ?? 'unknown'})`
   return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
 }
 
@@ -98,6 +107,8 @@ export function buildPhotoFacts(
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
     ['File Name', detail?.original_filename ?? photo.name],
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
+    ['Folder', detail?.folders?.join(', ') || null],
+    ['Origin', detail?.exported ? 'Export, not the original' : null],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
     ['Import Date', formatDate(photo.importedAt)],

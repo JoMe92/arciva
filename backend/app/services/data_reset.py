@@ -7,6 +7,7 @@ TABLE_DELETE_ORDER = [
     "bulk_image_exports",
     "export_jobs",
     "derivatives",
+    "asset_folders",
     "arriving_records",
     "move_photos",
     "moves",

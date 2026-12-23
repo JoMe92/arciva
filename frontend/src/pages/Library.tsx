@@ -4,12 +4,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
+import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { droppedFiles } from '../shared/droppedFiles'
-import { isPhotoFile, photoFiles } from '../shared/photoFiles'
+import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
@@ -20,7 +21,10 @@ export default function Library() {
   const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
 
-  const importFiles = (files: File[]) => startImport(files.filter(isPhotoFile), queryClient)
+  const [importing, setImporting] = useState(false)
+  const importFiles = (files: File[]) => startImport(files.filter(isMediaFile), queryClient)
+  // Phones have a gallery instead of folders, which needs no question first.
+  const askForFiles = () => (isTouchDevice() ? fileInputRef.current?.click() : setImporting(true))
 
   return (
     <div
@@ -76,7 +80,7 @@ export default function Library() {
         )}
         <button
           type="button"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={askForFiles}
           aria-label="Import photos"
           title="Import photos"
           className={
@@ -92,11 +96,7 @@ export default function Library() {
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
-          <ImageHubBrowser
-            mode="page"
-            onPickingChanged={setPicking}
-            onImport={() => fileInputRef.current?.click()}
-          />
+          <ImageHubBrowser mode="page" onPickingChanged={setPicking} onImport={askForFiles} />
         </div>
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
@@ -107,6 +107,15 @@ export default function Library() {
       </main>
       {compact && !picking ? <BottomNav /> : null}
 
+      {importing ? (
+        <ImportDialog
+          onClose={() => setImporting(false)}
+          onFiles={(files) => {
+            importFiles(files)
+            setImporting(false)
+          }}
+        />
+      ) : null}
       <input
         ref={fileInputRef}
         type="file"

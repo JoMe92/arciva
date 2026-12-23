@@ -231,6 +231,24 @@ class Asset(Base):
     )
 
 
+class AssetFolder(Base):
+    """A folder that a photo was in when it was imported. A copy can be in another."""
+
+    __tablename__ = "asset_folders"
+    __table_args__ = (Index("ix_asset_folders_user_path", "user_id", "path"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # From the folder the user chose, with "/" between the names.
+    path: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # The name says that the folder has finished photos instead of originals.
+    exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
 class ProjectAssetPair(Base):
     __tablename__ = "project_asset_pairs"
 

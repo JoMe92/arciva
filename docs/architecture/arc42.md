@@ -45,6 +45,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `users`, `user_sessions` | Accounts and logins |
 | `projects` | Projects with client, description, tags, cover and archive state |
 | `assets` | One row for each photo of an account: file, dates, camera, state, trash |
+| `asset_folders` | The folders a file was in when it was imported, and whether they are for exports |
 | `project_assets` | Which photo is in which project |
 | `asset_metadata_states` | Stars, label, pick, reject and edits, for each photo **in a project** |
 | `project_asset_pairs` | RAW and JPEG files that belong together |

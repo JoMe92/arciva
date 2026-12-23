@@ -31,6 +31,8 @@ Open the settings below the purposes to change:
 - **Pairs of RAW and JPEG:** develop the RAW file, or use the JPEG of the camera.
 - **Include where they were taken:** the location is left out unless you choose this. Consider this before you publish photos taken at home.
 
+**Videos** are copied as they are, whatever the format and size, and without a watermark. Without **Include where they were taken**, the place noted in the file is removed. A track that action cameras record during the video stays in it.
+
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
 Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title and keywords.

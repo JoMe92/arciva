@@ -102,7 +102,16 @@ export default function AssetTile({
 }: AssetTileProps) {
   const { primary } = tile
   const date = photoDateLabel(primary)
-  const type = tile.isPaired && tile.secondary ? 'JPEG + RAW' : primary.type
+  const type =
+    tile.isPaired && tile.secondary
+      ? 'JPEG + RAW'
+      : primary.type === 'VIDEO'
+        ? primary.exported
+          ? 'Exported video'
+          : 'Video'
+        : primary.exported
+          ? 'Export'
+          : primary.type
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
 
@@ -125,7 +134,7 @@ export default function AssetTile({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${primary.original_filename}, ${date}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'

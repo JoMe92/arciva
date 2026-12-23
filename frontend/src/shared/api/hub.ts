@@ -15,12 +15,14 @@ export type ImageHubProjectListResponse = {
   next_cursor?: string | null
 }
 
-export type ImageHubAssetType = 'JPEG' | 'RAW'
+export type ImageHubAssetType = 'JPEG' | 'RAW' | 'VIDEO'
 
 export type ImageHubAsset = {
   asset_id: string
   original_filename: string
   type: ImageHubAssetType
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
   width?: number | null
   height?: number | null
   camera_model?: string | null
@@ -76,6 +78,8 @@ export type ImageHubAssetFilters = {
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
+  /** Finished photos, or all others. */
+  origin?: 'original' | 'export'
   /** Only these photos, in this order. */
   ids?: string[]
 }
@@ -88,11 +92,13 @@ export type FetchImageHubProjectParams = {
 }
 
 export type FetchImageHubAssetsParams = {
-  mode: 'all' | 'project' | 'date'
+  mode: 'all' | 'project' | 'date' | 'folder'
   projectId?: string
   year?: number
   month?: number
   day?: number
+  /** With the folders below it. */
+  folder?: string
   cursor?: string | null
   view?: 'grid' | 'list'
   limit?: number
@@ -120,6 +126,7 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.origin) payload.origin = filters.origin
   if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
@@ -155,6 +162,7 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
       year: params.year,
       month: params.month,
       day: params.day,
+      folder: params.folder,
       cursor: params.cursor,
       view: params.view,
       limit: params.limit,
@@ -162,6 +170,21 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
     })
   )
 }
+
+export type ImageHubFolder = {
+  path: string
+  /** Including the folders below. */
+  asset_count: number
+  /** Its name says that it has finished photos. */
+  exported: boolean
+}
+
+/** The folders the photos were imported from, each after the one it is in. */
+export const fetchImageHubFolders = (filters?: ImageHubAssetFilters) =>
+  get<ImageHubFolder[]>(
+    '/v1/image-hub/folders',
+    buildQueryString({ filters: serializeFilters(filters) })
+  )
 
 /** Quarters of a full turn, clockwise. */
 export type Quarters = 1 | 2 | 3

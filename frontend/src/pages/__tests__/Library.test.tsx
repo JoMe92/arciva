@@ -8,6 +8,7 @@ import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
   fetchImageHubAssets,
   fetchImageHubFacets,
+  fetchImageHubFolders,
   fetchImageHubProjects,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
@@ -22,6 +23,7 @@ vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
+  fetchImageHubFolders: vi.fn(),
   turnLibraryPhotos: vi.fn(),
 }))
 
@@ -111,9 +113,53 @@ describe('Library', () => {
     fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
     renderLibrary()
     expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeInTheDocument()
+    const button = screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!
     const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    fireEvent.click(button)
+    vi.unstubAllGlobals()
+    // Phones open their gallery at once.
     expect(click).toHaveBeenCalledOnce()
+    fireEvent.click(button)
+    expect(await screen.findByRole('button', { name: /A whole folder/ })).toBeInTheDocument()
+    expect(screen.queryByText('From the library')).toBeNull()
+  })
+
+  it('shows the folders and the photos of one of them', async () => {
+    vi.mocked(fetchImageHubFolders).mockResolvedValue([
+      { path: '2026', asset_count: 9, exported: false },
+      { path: '2026/05', asset_count: 9, exported: false },
+      { path: '2026/05/Export', asset_count: 2, exported: true },
+      { path: '2026/06', asset_count: 4, exported: false },
+    ])
+    fetchAssets.mockResolvedValue({
+      assets: [
+        { ...photo('one'), exported: true },
+        { ...photo('two'), type: 'VIDEO' },
+      ],
+      total: 2,
+      buckets: [],
+    })
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Folders' }))
+    // The year is open, as there is no other. Its months are not.
+    const may = await screen.findByRole('button', { name: 'Folders in 05' })
+    expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull()
+    fireEvent.click(may)
+    fireEvent.click(await screen.findByRole('button', { name: /^Export/ }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: 'folder', folder: '2026/05/Export' })
+      )
+    )
+    expect(await screen.findByRole('button', { name: /^one.jpg.*, export/ })).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /^two.jpg.*, video/ }))
+    const video = await screen.findByLabelText('two.jpg', { selector: 'video' })
+    expect(video).toHaveAttribute('src', expect.stringContaining('/v1/assets/two/video'))
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
+    fireEvent.error(video)
+    expect(screen.getByRole('link', { name: 'Download the video' })).toBeInTheDocument()
   })
 
   it('narrows down to a project', async () => {

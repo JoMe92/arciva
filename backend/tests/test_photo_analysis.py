@@ -375,6 +375,9 @@ async def test_suggestions_are_taken_over_and_back(
 async def test_picks_are_the_best_of_the_whole_library(
     add_photo, db_session  # noqa: F811
 ):
+    # Photos of other tests are in the same library.
+    await db_session.execute(update(models.PhotoAnalysis).values(score=60))
+    await db_session.commit()
     assets = [await add_photo(_photo((720 + n, 300))) for n in range(5)]
     scores = [99, 98, 97, 96, 84]
     for asset, score in zip(assets, scores):

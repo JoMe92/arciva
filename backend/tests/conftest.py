@@ -156,8 +156,6 @@ def app(test_settings, TestSessionLocal, test_engine):
 
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
-    db_module.get_db = _get_db_override  # type: ignore[assignment]
-
     # override get_current_user
     from backend.app import security
     from backend.app import models
@@ -177,6 +175,9 @@ def app(test_settings, TestSessionLocal, test_engine):
     from backend.app.main import create_app
 
     application = create_app()
+    # Not replaced in the module: what a test file imported before would keep the real
+    # one, and a request would get two sessions.
+    application.dependency_overrides[db_module.get_db] = _get_db_override
     return application
 
 

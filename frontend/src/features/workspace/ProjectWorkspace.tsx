@@ -2081,7 +2081,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
   }, [])
-  const { turn, turningRef } = useTurnPhotos({
+  const { turn, turningRef, inOrder } = useTurnPhotos({
     projectId: id,
     saveEdits,
     onTurned: showTurned,
@@ -2098,6 +2098,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       scheduleQuickFixSaves(states)
     },
     [scheduleQuickFixSaves]
+  )
+  /** For undo and redo, which must not overtake a turn. */
+  const restoreQuickFixStates = useCallback(
+    (states: Record<string, QuickFixState>) => inOrder(() => setQuickFixStates(states)),
+    [inOrder, setQuickFixStates]
   )
   const applyQuickFixChange = useCallback(
     (
@@ -2136,8 +2141,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
       history.push({
         description,
-        undo: () => setQuickFixStates(undoStates),
-        redo: () => setQuickFixStates(redoStates),
+        undo: () => restoreQuickFixStates(undoStates),
+        redo: () => restoreQuickFixStates(redoStates),
       })
       setQuickFixStates(redoStates)
     },
@@ -2147,8 +2152,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       history,
       photos,
       quickFixStateByPhoto,
+      restoreQuickFixStates,
       selectedPhotoIds,
       setQuickFixStates,
+      turningRef,
     ]
   )
   const handleQuickFixGroupReset = useCallback(
@@ -2176,12 +2183,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!Object.keys(redoStates).length) return
       history.push({
         description,
-        undo: () => setQuickFixStates(undoStates),
-        redo: () => setQuickFixStates(redoStates),
+        undo: () => restoreQuickFixStates(undoStates),
+        redo: () => restoreQuickFixStates(redoStates),
       })
       setQuickFixStates(redoStates)
     },
-    [history, quickFixStateByPhoto, setQuickFixStates]
+    [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
   /** Takes over adjustments and crop of the same photo in another project. */
   const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
@@ -2200,8 +2207,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       const step = {
         description: 'Use adjustments',
-        undo: () => setQuickFixStates({ [assetId]: before }),
-        redo: () => setQuickFixStates({ [assetId]: next }),
+        undo: () => restoreQuickFixStates({ [assetId]: before }),
+        redo: () => restoreQuickFixStates({ [assetId]: next }),
       }
       history.push(step)
       step.redo()

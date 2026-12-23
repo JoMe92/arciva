@@ -27,8 +27,22 @@ export function useTurnPhotos({
   const queryClient = useQueryClient()
   // One turn after the other, so quick clicks add up.
   const queueRef = useRef<Promise<unknown>>(Promise.resolve())
+  const pendingRef = useRef(0)
   /** Photos whose edits must not change right now. */
   const turningRef = useRef(new Set<string>())
+
+  /** Runs a change of edits at once, or after the turns that were asked for before it. */
+  const inOrder = useCallback((task: () => void | Promise<void>) => {
+    if (!pendingRef.current) {
+      const result = task()
+      if (!result) return
+      pendingRef.current += 1
+      queueRef.current = result.finally(() => (pendingRef.current -= 1))
+      return
+    }
+    pendingRef.current += 1
+    queueRef.current = queueRef.current.then(task).finally(() => (pendingRef.current -= 1))
+  }, [])
 
   const run = useCallback(
     async (ids: string[], quarters: Turn) => {
@@ -80,7 +94,7 @@ export function useTurnPhotos({
       if (!projectId || !ids.length) return
       let turned: string[] = []
       const enqueue = (list: () => string[], by: Turn, done: () => void) => {
-        queueRef.current = queueRef.current.then(async () => {
+        inOrder(async () => {
           const wanted = list()
           if (!wanted.length) return
           wanted.forEach((id) => turningRef.current.add(id))
@@ -111,7 +125,7 @@ export function useTurnPhotos({
       pushStep(step)
       enqueue(() => ids, quarters, showDone)
     },
-    [notify, projectId, pushStep, run]
+    [inOrder, notify, projectId, pushStep, run]
   )
-  return { turn, turningRef }
+  return { turn, turningRef, inOrder }
 }

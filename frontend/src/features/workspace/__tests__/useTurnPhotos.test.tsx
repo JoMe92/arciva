@@ -16,7 +16,7 @@ function setup(saveEdits = vi.fn().mockResolvedValue(true)) {
       <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
     ),
   })
-  return { ...spies, turn: result.current.turn }
+  return { ...spies, ...result.current }
 }
 
 beforeEach(() => {
@@ -59,4 +59,25 @@ it('does not turn photos with edits that are not saved', async () => {
   await waitFor(() => expect(notify).toHaveBeenCalled())
   expect(notify.mock.lastCall![0].message).toContain('could not be saved')
   expect(turnPhotos).not.toHaveBeenCalled()
+})
+
+it('changes edits only after the turns that were asked for before', async () => {
+  const { turn, inOrder, notify } = setup()
+  const order: string[] = []
+  vi.mocked(turnPhotos).mockImplementation(async (_, ids, quarters) => {
+    order.push(`turn ${quarters}`)
+    return ids.map(item)
+  })
+  act(() => inOrder(() => void order.push('at once')))
+  expect(order).toEqual(['at once'])
+  act(() => {
+    turn(['a', 'b'], 1)
+    turn(['a', 'b'], 3)
+    inOrder(() => void order.push('edits'))
+  })
+  await waitFor(() => expect(order).toContain('edits'))
+  expect(order).toEqual(['at once', 'turn 1', 'turn 3', 'edits'])
+  await waitFor(() => expect(notify).toHaveBeenCalledTimes(2))
+  act(() => inOrder(() => void order.push('idle again')))
+  expect(order).toContain('idle again')
 })

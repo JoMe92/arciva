@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable, NamedTuple
 
 import arciva_imaging
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -174,3 +175,22 @@ async def create_missing_derivatives(
             size=(width, height),
         )
     return True
+
+
+async def use_existing_derivatives(
+    db: AsyncSession, asset: models.Asset, storage: PosixStorage, quarters: int
+) -> None:
+    """Let the records name the files of the orientation a photo was turned to."""
+    rows = await db.scalars(
+        select(models.Derivative)
+        .where(models.Derivative.asset_id == asset.id)
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        file = find_file(asset, row.variant, storage)
+        key = storage.storage_key_for(file[1]) if file else row.storage_key
+        if key == row.storage_key:
+            continue
+        row.storage_key = key
+        if quarters % 2:
+            row.width, row.height = row.height, row.width

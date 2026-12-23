@@ -1,9 +1,10 @@
 //! Encoders for exported photos.
 
 use crate::jpeg;
-use crate::photo::{flatten, Rendered};
+use crate::photo::{flatten, Decoded, Rendered};
 use flate2::{Compress, Compression, FlushCompress, Status};
-use image::{DynamicImage, RgbImage, RgbaImage};
+use image::codecs::{png::PngEncoder, tiff::TiffEncoder as WholeTiffEncoder};
+use image::{DynamicImage, ImageEncoder, ImageResult, RgbImage, RgbaImage};
 use jpeg_encoder::SamplingFactor;
 use rayon::prelude::*;
 use std::io::{Cursor, Seek, Write};
@@ -49,6 +50,32 @@ pub fn encode(photo: Rendered, format: Format) -> Result<Vec<u8>, String> {
         Format::Png => encode_png(&photo),
         Format::Tiff => encode_tiff(&photo),
     }
+}
+
+/// A PNG or TIFF with more than 8 bits per color, if the photo has them. Nothing for
+/// other photos and formats, which `encode` is for.
+pub fn encode_deep(photo: &Decoded, format: Format) -> Option<Vec<u8>> {
+    let color = photo.image.color();
+    if color.bytes_per_pixel() <= color.channel_count() {
+        return None;
+    }
+    let mut out = Cursor::new(Vec::new());
+    match format {
+        Format::Jpeg { .. } => return None,
+        Format::Png => write_whole(photo, PngEncoder::new(&mut out)),
+        Format::Tiff => write_whole(photo, WholeTiffEncoder::new(&mut out)),
+    }
+    // Some kinds of pixels do not exist in both formats.
+    .ok()?;
+    Some(out.into_inner())
+}
+
+fn write_whole(photo: &Decoded, mut encoder: impl ImageEncoder) -> ImageResult<()> {
+    if let Some(icc) = photo.icc() {
+        // Both formats have profiles.
+        let _ = encoder.set_icc_profile(icc.to_vec());
+    }
+    photo.image.write_with_encoder(encoder)
 }
 
 fn row_bytes(photo: &Rendered) -> (usize, usize) {
@@ -331,6 +358,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn all_bits_survive_turning() {
+        use crate::photo::open;
+        use image::{ImageBuffer, ImageFormat, Luma, Rgb};
+        let rgb = ImageBuffer::from_fn(40, 20, |x, y| Rgb([x as u16 * 999, y as u16 * 777, 12345]));
+        let gray = ImageBuffer::from_fn(40, 20, |x, _| Luma([x as u16 * 999]));
+        for image in [DynamicImage::from(rgb), DynamicImage::from(gray)] {
+            for (name, kind) in [("PNG", ImageFormat::Png), ("TIFF", ImageFormat::Tiff)] {
+                let mut source = Cursor::new(Vec::new());
+                image.write_to(&mut source, kind).unwrap();
+                let photo = open(source.get_ref(), 1).unwrap();
+                let file = encode_deep(&photo, Format::parse(name, 0).unwrap()).unwrap();
+                assert!(image::load_from_memory(&file).unwrap() == image.rotate90());
+                assert!(encode_deep(&photo, Format::Jpeg { quality: 90 }).is_none());
+            }
+        }
+        let flat = encode(photo(4, 4, false), Format::Png).unwrap();
+        assert!(encode_deep(&open(&flat, 1).unwrap(), Format::Png).is_none());
     }
 
     #[test]

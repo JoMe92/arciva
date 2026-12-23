@@ -31,9 +31,22 @@ pub struct Rendered {
     pub icc: Option<Vec<u8>>,
 }
 
-struct Decoded {
-    image: DynamicImage,
+pub struct Decoded {
+    pub image: DynamicImage,
     icc: Option<Vec<u8>>,
+}
+
+impl Decoded {
+    /// The color profile of the pixels as they are.
+    pub fn icc(&self) -> Option<&[u8]> {
+        self.icc.as_deref()
+    }
+
+    /// The color profile once the pixels are 8-bit RGB. One for gray does not fit then.
+    fn into_rgb(self) -> (DynamicImage, Option<Vec<u8>>) {
+        let is_rgb = self.image.color().has_color();
+        (self.image, self.icc.filter(|_| is_rgb))
+    }
 }
 
 /// Decodes to an upright image.
@@ -47,17 +60,21 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let icc = decoder.icc_profile().ok().flatten();
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
-    let is_rgb = matches!(
-        decoder.color_type(),
-        image::ColorType::Rgb8 | image::ColorType::Rgba8 | image::ColorType::Rgb16
-    );
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
     image.apply_orientation(orientation);
-    Ok(Decoded {
-        image,
-        // A gray or CMYK profile does not describe the RGB pixels produced here.
-        icc: icc.filter(|_| is_rgb),
-    })
+    Ok(Decoded { image, icc })
+}
+
+/// Decodes to an upright image and turns it clockwise.
+pub fn open(bytes: &[u8], quarters: u8) -> Result<Decoded, String> {
+    let mut photo = decode(bytes)?;
+    photo.image = match quarters % 4 {
+        1 => photo.image.rotate90(),
+        2 => photo.image.rotate180(),
+        3 => photo.image.rotate270(),
+        _ => photo.image,
+    };
+    Ok(photo)
 }
 
 /// Turns by quarters of a full turn, clockwise.
@@ -126,7 +143,7 @@ fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
 }
 
 pub fn process(bytes: &[u8], sizes: &[u32], quarters: u8) -> Result<Processed, String> {
-    let Decoded { image, icc } = decode(bytes)?;
+    let (image, icc) = decode(bytes)?.into_rgb();
     let (mut width, mut height) = (image.width(), image.height());
 
     // Photos with equal fingerprints are treated as duplicates, so the hash covers
@@ -177,18 +194,11 @@ pub fn process(bytes: &[u8], sizes: &[u32], quarters: u8) -> Result<Processed, S
 }
 
 pub fn render(
-    bytes: &[u8],
+    photo: Decoded,
     adjustments: Option<&str>,
     long_edge: Option<u32>,
-    quarters: u8,
 ) -> Result<Rendered, String> {
-    let Decoded { image, icc } = decode(bytes)?;
-    let image = match quarters % 4 {
-        1 => image.rotate90(),
-        2 => image.rotate180(),
-        3 => image.rotate270(),
-        _ => image,
-    };
+    let (image, icc) = photo.into_rgb();
     let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
@@ -298,10 +308,9 @@ mod tests {
     fn long_edge_applies_to_the_cropped_photo() {
         let source = jpeg(600, 400);
         let result = render(
-            &source,
+            open(&source, 0).unwrap(),
             Some(r#"{"crop":{"aspect_ratio":1.0}}"#),
             Some(200),
-            0,
         )
         .unwrap();
         assert_eq!((result.width, result.height), (200, 200));
@@ -316,7 +325,7 @@ mod tests {
         let png = png.into_inner();
 
         for adjustments in [None, Some(r#"{"exposure":{"exposure":0.5}}"#)] {
-            let result = render(&png, adjustments, Some(32), 0).unwrap();
+            let result = render(open(&png, 0).unwrap(), adjustments, Some(32)).unwrap();
             assert!(result.has_alpha);
             assert_eq!(result.pixels.len(), 32 * 16 * 4);
             assert!(result.pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0));
@@ -353,7 +362,7 @@ mod tests {
             assert!(pixels.get_pixel(x, y).0[0] > 200);
             assert!(pixels.get_pixel(small.0 - x, small.1 - y).0[0] < 50);
 
-            let export = render(&source, None, None, quarters).unwrap();
+            let export = render(open(&source, quarters).unwrap(), None, None).unwrap();
             assert_eq!((export.width, export.height), size);
             assert!(export.pixels[((y * 2 * size.0 + x * 2) * 3) as usize] > 200);
         }
@@ -362,6 +371,6 @@ mod tests {
     #[test]
     fn damaged_files_are_errors() {
         assert!(process(b"not an image", &[64], 0).is_err());
-        assert!(render(&jpeg(8, 8), Some("{"), None, 0).is_err());
+        assert!(render(open(&jpeg(8, 8), 0).unwrap(), Some("{"), None).is_err());
     }
 }

@@ -123,6 +123,12 @@ async def test_turned_everywhere(client, add_photo, TestSessionLocal):  # noqa: 
 
     (item,) = await turn(3, asset.id)
     assert (item["width"], item["height"]) == (600, 400)
+    detail = await client.get(f"/v1/assets/{asset.id}")
+    sizes = {
+        d["variant"]: (d["width"], d["height"]) for d in detail.json()["derivatives"]
+    }
+    assert sizes["preview_2048"] == (600, 400)
+    assert sizes["thumb_256"] == (256, 171)
     assert _corner((await client.get(item["preview_url"])).content) == "top left"
 
 
@@ -170,3 +176,21 @@ async def test_raw_photo_keeps_its_turn_when_its_jpeg_is_exported(
         _, exported = await _export(client, project, asset)
         assert exported.size == size
         assert exported.convert("L").resize((1, 1)).getpixel((0, 0)) > 240
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("output_format", ["PNG", "TIFF"])
+async def test_turned_export_keeps_bit_depth(
+    client, add_photo, TestSessionLocal, output_format  # noqa: F811
+):
+    with BytesIO() as buffer:
+        Image.new("I;16", (60, 40), 12345).save(buffer, format=output_format)
+        asset = await add_photo(buffer.getvalue(), f"scan.{output_format.lower()}")
+    async with TestSessionLocal() as db:
+        (await db.get(models.Asset, asset.id)).turn = 1
+        await db.commit()
+    _, image = await _export(
+        client, add_photo.project_id, asset, output_format=output_format
+    )
+    assert (image.mode, image.size) == ("I;16", (40, 60))
+    assert image.getpixel((5, 5)) == 12345

@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
-from .derivatives import DERIVATIVE_SIZES, create_missing_derivatives, find_preview
+from .derivatives import (
+    DERIVATIVE_SIZES,
+    create_missing_derivatives,
+    find_preview,
+    use_existing_derivatives,
+)
 
 logger = logging.getLogger("arciva.turning")
 
@@ -89,6 +94,7 @@ async def turn_photos(
                 )
                 if not find_preview(asset, storage):
                     raise FileNotFoundError("the photo has no file to turn")
+                await use_existing_derivatives(db, asset, storage, quarters)
             except (OSError, ValueError) as exc:
                 logger.warning("turn_photos: asset=%s failed: %s", asset_id, exc)
                 await db.rollback()

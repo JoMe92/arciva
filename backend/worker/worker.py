@@ -415,7 +415,10 @@ async def ingest_asset(ctx, asset_id: str):
             asset.storage_uri = storage.storage_key_for(final_path)
             asset.width = width
             asset.height = height
-            asset.taken_at = taken_at
+            # The user may have chosen a date, even while the photo was processed.
+            await db.refresh(asset, ["date_chosen", "taken_at"])
+            if not asset.date_chosen:
+                asset.taken_at = taken_at
             asset.status = models.AssetStatus.READY
             asset.completed_at = datetime.now(timezone.utc)
             asset.metadata_warnings = _warnings_to_text(warnings)
@@ -499,7 +502,9 @@ async def correct_capture_dates(ctx):
     corrected = 0
     async with SessionLocal() as db:
         rows = await db.execute(
-            select(models.Asset.id, models.Asset.taken_at, *tags),
+            select(models.Asset.id, models.Asset.taken_at, *tags).where(
+                models.Asset.date_chosen.is_not(True)
+            ),
             execution_options={"include_deleted": True},
         )
         for row in rows.all():
@@ -509,12 +514,16 @@ async def correct_capture_dates(ctx):
             stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
             if stored == noted:
                 continue
-            await db.execute(
+            # The user may have chosen a date in the meantime.
+            result = await db.execute(
                 update(models.Asset)
-                .where(models.Asset.id == row.id)
+                .where(
+                    models.Asset.id == row.id,
+                    models.Asset.date_chosen.is_not(True),
+                )
                 .values(taken_at=noted)
             )
-            corrected += 1
+            corrected += result.rowcount
         await db.commit()
     if corrected:
         logger.info("correct_capture_dates: corrected=%s", corrected)

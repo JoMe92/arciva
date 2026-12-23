@@ -160,3 +160,10 @@ On phones, the preview, all formats, the background and the button of the social
 #### Scenario: Small phone
 - **WHEN** a user opens the social media image on a phone with 360×640
 - **THEN** the preview, the formats, the background and "Share or save" are visible
+
+### Requirement: Corrected dates in exports
+Exported photos SHALL carry the corrected capture date.
+
+#### Scenario: Scan with a date
+- **WHEN** a photo whose date was set to 12 July 1998 is exported
+- **THEN** other programs show 12 July 1998 as its capture date

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import TurnIcon from '../../../components/TurnIcon'
 import {
+  CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExportIcon,
@@ -55,6 +56,7 @@ export function TopBar({
   onUndo,
   onRemove,
   onTurn,
+  onChangeDate,
 }: {
   projectName: string
   onBack: () => void
@@ -89,6 +91,7 @@ export function TopBar({
   onRemove?: (target: 'project' | 'trash') => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  onChangeDate?: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -245,6 +248,13 @@ export function TopBar({
       onSelect: () => onTurn?.(quarters),
       disabled: !onTurn,
     })),
+    {
+      key: 'date',
+      label: 'Change capture date',
+      icon: <CalendarIcon className="h-5 w-5" />,
+      onSelect: () => onChangeDate?.(),
+      disabled: !onChangeDate,
+    },
     {
       key: 'remove',
       label: 'Remove from project',

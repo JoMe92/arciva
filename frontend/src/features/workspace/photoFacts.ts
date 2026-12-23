@@ -27,10 +27,9 @@ function toNumber(value: unknown): number | null {
 
 const rounded = (value: number, decimals: number) => String(Number(value.toFixed(decimals)))
 
-export function formatDate(source: unknown): string | null {
-  if (typeof source !== 'string' || !source.trim()) return null
-  // EXIF writes 2024:05:01 12:30:00
-  const parsed = new Date(source.trim().replace(/^(\d{4}):(\d\d):(\d\d) /, '$1-$2-$3T'))
+export function formatDate(source: string | null | undefined): string | null {
+  if (!source) return null
+  const parsed = new Date(source)
   if (Number.isNaN(parsed.getTime())) return null
   return new Intl.DateTimeFormat(undefined, {
     year: 'numeric',
@@ -84,9 +83,8 @@ export function buildPhotoFacts(
   const facts: [string, string | null][] = [
     [
       'Capture Date',
-      formatDate(pick(metadata, ['datetimeoriginal'])) ??
-        formatDate(captureTime(detail?.taken_at) ?? photo.capturedAt) ??
-        'Unknown',
+      // Not the date in the file, which may be corrected.
+      formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
     ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
     ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],

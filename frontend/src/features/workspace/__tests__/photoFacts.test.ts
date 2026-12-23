@@ -2,11 +2,12 @@ import type { AssetDetail } from '../../../shared/api/assets'
 import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatDate } from '../photoFacts'
 
 const photo = { name: 'a.jpg', type: 'JPEG', importedAt: '2026-01-02T10:00:00Z' }
-const facts = (metadata: Record<string, unknown> | null) =>
+const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
   Object.fromEntries(
     buildPhotoFacts(
       {
         metadata,
+        taken_at,
         original_filename: 'a.jpg',
         size_bytes: 2048,
         width: 30,
@@ -17,7 +18,7 @@ const facts = (metadata: Record<string, unknown> | null) =>
   )
 
 it('starts with the capture data', () => {
-  const values = facts({
+  const exif = {
     'EXIF:Model': 'X-T5',
     'EXIF:LensModel': 'XF 35mm',
     'EXIF:FNumber': 2.8,
@@ -26,7 +27,8 @@ it('starts with the capture data', () => {
     'EXIF:FocalLength': 35,
     'EXIF:DateTimeOriginal': '2024:05:01 12:30:00',
     'MakerNotes:ISOSetting': 9,
-  })
+  }
+  const values = facts(exif, '2024-05-01T12:30:00Z')
   expect(values).toMatchObject({
     Camera: 'X-T5',
     Lens: 'XF 35mm',
@@ -36,6 +38,10 @@ it('starts with the capture data', () => {
   })
   expect(values['Capture Date']).toBe(formatDate('2024-05-01T12:30:00'))
   expect(Object.keys(values)[0]).toBe('Capture Date')
+  // A corrected date counts more than the one in the file.
+  expect(facts(exif, '1998-07-12T10:00:00Z')['Capture Date']).toBe(
+    formatDate('1998-07-12T10:00:00')
+  )
 })
 
 it('leaves out what the file does not have', () => {

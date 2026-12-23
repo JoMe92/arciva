@@ -60,6 +60,7 @@ export function InspectorPanel({
   selectionCount,
   otherProjects,
   onUseAdjustments,
+  onChangeDate,
   facts,
   metadataSummary,
   metadataRows,
@@ -79,6 +80,8 @@ export function InspectorPanel({
   selectionCount: number
   otherProjects: ProjectRef[]
   onUseAdjustments: (project: ProjectRef) => Promise<void> | void
+  /** Opens the dialog for the capture date. */
+  onChangeDate?: () => void
   facts: InspectorField[]
   metadataSummary: MetadataSummary | null
   metadataRows: InspectorField[]
@@ -122,7 +125,23 @@ export function InspectorPanel({
 
   const keyDataRows = useMemo(
     () => [
-      ...facts,
+      ...facts.map((fact) =>
+        fact.label === 'Capture Date' && onChangeDate
+          ? {
+              ...fact,
+              value: (
+                <button
+                  type="button"
+                  onClick={onChangeDate}
+                  aria-label={`Change capture date: ${fact.value}`}
+                  className="-my-2 min-h-9 py-2 text-right underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:-my-3 pointer-coarse:min-h-11"
+                >
+                  {fact.value}
+                </button>
+              ),
+            }
+          : fact
+      ),
       { label: 'Rating', value: formatRatingValue(metadataSummary?.rating) },
       {
         label: 'Color Label',
@@ -130,7 +149,7 @@ export function InspectorPanel({
       },
       { label: 'Pick/Reject', value: metadataSummary?.pickRejectLabel ?? '—' },
     ],
-    [facts, metadataSummary]
+    [facts, metadataSummary, onChangeDate]
   )
 
   const ensureSectionOpen = useCallback((target: RightPanelTarget) => {

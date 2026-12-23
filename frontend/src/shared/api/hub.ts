@@ -168,6 +168,33 @@ export const turnLibraryPhotos = (assetIds: string[], quarters: 1 | 3) =>
     body: JSON.stringify({ asset_ids: assetIds, quarters }),
   })
 
+export type PhotoDatesChange = {
+  /** Time on the clock of the camera, without a zone. */
+  taken_at?: string
+  shift_seconds?: number
+  from_file?: true
+}
+type RestoredDate = {
+  asset_id: string
+  taken_at: string | null
+  /** False if the date in the file may replace this one. */
+  chosen: boolean
+}
+export type PhotoDate = RestoredDate & { previous: string | null; previous_chosen: boolean }
+
+/** Returns the photos that have another date now. */
+export const changePhotoDates = (assetIds: string[], change: PhotoDatesChange) =>
+  request<PhotoDate[]>('/v1/image-hub/assets:date', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds, ...change }),
+  })
+
+export const restorePhotoDates = (dates: RestoredDate[]) =>
+  request<PhotoDate[]>('/v1/image-hub/assets:date', {
+    method: 'POST',
+    body: JSON.stringify({ dates }),
+  })
+
 export type ImageHubFacet = { name: string; asset_count: number }
 export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
 

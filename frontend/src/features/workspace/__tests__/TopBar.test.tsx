@@ -104,6 +104,7 @@ describe('TopBar layout', () => {
       'Paste edits',
       'Turn right',
       'Turn left',
+      'Change capture date',
       'Remove from project',
       'Move to trash',
       'Stack JPEG + RAW',

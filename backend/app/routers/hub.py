@@ -18,6 +18,7 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import originals_archive
 from ..services.derivatives import derivative_urls
+from ..services.photo_dates import change_dates
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
@@ -381,6 +382,16 @@ async def turn_library_photos(
         )
         for asset in assets
     ]
+
+
+@router.post("/assets:date", response_model=list[schemas.PhotoDate])
+async def change_photo_dates(
+    body: schemas.PhotoDatesChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoDate]:
+    """Correct capture dates. The answer has the photos that were changed."""
+    return await change_dates(db, body, user_id=current_user.id)
 
 
 @router.get("/matches", response_model=list[UUID])

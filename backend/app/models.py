@@ -175,6 +175,8 @@ class Asset(Base):
     taken_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set by the user. The date in the file must not replace it.
+    date_chosen: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
 
     storage_uri: Mapped[Optional[str]] = mapped_column(
         Text, nullable=True

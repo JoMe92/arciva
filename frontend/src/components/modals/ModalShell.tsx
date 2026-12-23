@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import DialogHeader from '../DialogHeader'
+import { trapTab } from '../../shared/trapTab'
 
 export interface ModalShellProps {
   title: string
@@ -90,6 +91,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         aria-label={title}
         tabIndex={-1}
         onKeyDown={(event) => {
+          trapTab(event, panelRef.current)
           if (event.key !== 'Escape' || closeDisabled) return
           event.stopPropagation()
           onClose()

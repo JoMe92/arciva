@@ -172,6 +172,11 @@ describe('Library', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add to project' })
     expect(dialog).toHaveFocus()
     expect(await screen.findByRole('button', { name: /Alps.*Already added/ })).toBeDisabled()
+    // Tab goes round inside the dialog.
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(screen.getByLabelText('Keep ratings and edits from other projects')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    expect(screen.getByRole('button', { name: 'Close Add to project' })).toHaveFocus()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(open).toHaveFocus()

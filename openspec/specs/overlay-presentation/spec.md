@@ -31,7 +31,7 @@ Fixed bars and sheets SHALL keep their controls outside device safe-area insets.
 - **THEN** the bottom navigation adds that inset below its buttons
 
 ### Requirement: Keyboard in dialogs
-A dialog SHALL take the focus when it opens, close with Escape unless it is busy, and return the focus afterwards.
+A dialog SHALL take the focus when it opens, keep it inside, close with Escape unless it is busy, and return the focus afterwards.
 
 #### Scenario: Close with Escape
 - **WHEN** a dialog is open and a user presses Escape

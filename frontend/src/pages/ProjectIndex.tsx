@@ -11,6 +11,7 @@ import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
 import EmptyState from '../components/EmptyState'
+import SwitchHint from '../features/moving/SwitchHint'
 import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import { startImport } from '../features/hub/importPhotos'
@@ -719,6 +720,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
                 ? undefined
                 : { label: 'Import photos', onSelect: () => fileInputRef.current?.click() }
             }
+            extra={baseProjects.length ? undefined : <SwitchHint />}
           >
             {baseProjects.length
               ? null

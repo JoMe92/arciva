@@ -329,6 +329,41 @@ class RawPyAdapter:
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 
+    def white_balance(
+        self, path: Path
+    ) -> Optional[tuple[list[float], list[list[float]]]]:
+        """
+        What the camera multiplied red, green and blue by, and its colors from XYZ.
+
+        Parameters
+        ----------
+        path : Path
+            Filesystem path pointing to a RAW image.
+
+        Returns
+        -------
+        Optional[tuple[list[float], list[list[float]]]]
+            None if LibRaw does not know them for this camera.
+        """
+
+        if rawpy is None:  # pragma: no cover - guarded import path
+            raise RawPyAdapterError("rawpy is not installed")
+        try:
+            with rawpy.imread(str(path)) as raw:
+                balance = [float(value) for value in raw.camera_whitebalance[:3]]
+                from_xyz = np.array(raw.rgb_xyz_matrix, dtype=float)[:3]
+                to_srgb = np.array(raw.color_matrix, dtype=float)[:3, :3]
+                if not from_xyz.any() and abs(np.linalg.det(to_srgb)) > 1e-6:
+                    # DNG files bring another one, for colors balanced for daylight.
+                    daylight = np.array(raw.daylight_whitebalance[:3], dtype=float)
+                    balanced = np.linalg.inv(to_srgb) @ np.linalg.inv(_XYZ_FROM_SRGB)
+                    from_xyz = balanced / daylight[:, None]
+        except rawpy.LibRawError as exc:
+            raise RawPyAdapterError(str(exc)) from exc
+        if min(balance) <= 0 or not from_xyz.any() or not np.isfinite(from_xyz).all():
+            return None
+        return balance, from_xyz.tolist()
+
     def small(
         self, path: Path, long_edge: int
     ) -> tuple[arciva_imaging.LinearPhoto, Optional[bytes]]:

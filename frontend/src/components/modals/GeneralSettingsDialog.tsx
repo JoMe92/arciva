@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import AiSettings from '../../features/ai/AiSettings'
 import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
@@ -216,6 +217,20 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
           <AiSettings />
         </div>
         <NetworkSettings />
+        <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
+          <h3 className="text-[15px] font-semibold">Switch from another app</h3>
+          <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+            Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others,
+            with ratings, keywords, albums and edits.
+          </p>
+          <Link
+            to="/switch"
+            onClick={onClose}
+            className="inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px] hover:border-[var(--text-muted,#6B645B)]"
+          >
+            Choose the app
+          </Link>
+        </section>
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">

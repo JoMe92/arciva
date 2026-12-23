@@ -18,6 +18,7 @@ from .photo_index import (
     index_photo,
     keep_description,
     photo_description,
+    photo_keywords,
 )
 from .photo_suggestions import load_suggestions
 from .derivatives import derivative_urls, listed_images
@@ -352,6 +353,7 @@ async def asset_detail(
         derivatives=derivatives,
         metadata=public_metadata(asset.metadata_json),
         description=photo_description(asset.metadata_json),
+        keywords=photo_keywords(asset.metadata_json, asset.keywords),
         ai_rating=suggestion.rating if suggestion else None,
         ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,

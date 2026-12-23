@@ -1,0 +1,17 @@
+import { Link } from 'react-router-dom'
+
+/** For somebody who has nothing here yet, but photos in another app. */
+export default function SwitchHint() {
+  return (
+    <Link
+      to="/switch"
+      className="mt-2 w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-left text-sm hover:border-[var(--text-muted,#6B645B)]"
+    >
+      <span className="block font-semibold">Switch from another app</span>
+      <span className="mt-0.5 block text-[var(--text-muted,#6B645B)]">
+        Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others, with
+        ratings, keywords, albums and edits.
+      </span>
+    </Link>
+  )
+}

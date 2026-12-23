@@ -192,7 +192,7 @@ def create_app() -> FastAPI:
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
-    app = FastAPI(title="Arciva API", version="0.48.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.49.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 

@@ -23,6 +23,17 @@ Every color variable that the interface uses SHALL be defined for the light and 
 - **WHEN** a component uses a color variable that the stylesheet does not define
 - **THEN** the automated tests fail
 
+### Requirement: Design system
+The interface SHALL be described by the design system in `docs/design-system`. The tokens, classes and components it names SHALL exist, and its pairs of colors SHALL have a contrast of at least 4.5 to 1 for text and 3 to 1 for shapes in both themes.
+
+#### Scenario: A token is renamed
+- **WHEN** a token, class or component is renamed, but not in the design system
+- **THEN** the automated tests fail
+
+#### Scenario: A color becomes too pale
+- **WHEN** a color is changed so that one of the pairs loses its contrast in one theme
+- **THEN** the automated tests fail
+
 ### Requirement: Choice of the theme
 The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
 

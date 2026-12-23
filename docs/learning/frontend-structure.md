@@ -17,6 +17,7 @@ frontend/
     │   ├── hub/         Library: grid, filters, viewer, import
     │   ├── projects/    Helpers for the list of projects
     │   └── workspace/   A project: grid, detail, editing, export
+    ├── design-system/  Tokens, classes for controls, page that shows all elements
     ├── components/      Parts used in several places, and dialogs in modals/
     └── shared/          Requests in api/, hooks, icons, theme
 ```

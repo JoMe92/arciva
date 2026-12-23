@@ -1,0 +1,107 @@
+/* Design tokens, explained in docs/design-system/foundations.md. The colors of both themes are
+   in index.css. Here they get names for Tailwind, for example `bg-surface` for `--surface`. */
+
+@theme inline {
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-focus: var(--focus);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-contrast: var(--primary-contrast);
+  --color-ai: var(--ai);
+  --color-danger: var(--danger);
+  --color-danger-fill: var(--danger-fill);
+  --color-danger-surface: var(--danger-surface);
+  --color-danger-border: var(--danger-border);
+  --color-warning-text: var(--warning-text);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
+  --color-success-text: var(--success-text);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
+  --color-on-photo: var(--on-photo);
+  --color-photo-control: var(--photo-control);
+  --color-photo-backdrop: var(--photo-backdrop);
+}
+
+@theme static {
+  /* Text styles: size, line height and weight belong together. */
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--font-weight: 600;
+  --text-title2: 1.125rem;
+  --text-title2--line-height: 1.5rem;
+  --text-title2--font-weight: 600;
+  --text-headline: 1rem;
+  --text-headline--line-height: 1.25rem;
+  --text-headline--font-weight: 600;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-subhead--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption2: 0.6875rem;
+  --text-caption2--line-height: 0.875rem;
+  --text-caption2--font-weight: 600;
+
+  /* Shapes, named by what they are for. Controls use `rounded-full`. */
+  --radius-dialog: 1.5rem;
+  --radius-card: 1rem;
+  --radius-item: 0.75rem;
+  --radius-tile: 0.5rem;
+
+  /* Only for what floats above the page. */
+  --shadow-raised: 0 4px 12px rgb(31 30 27 / 0.14);
+  --shadow-popover: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-dialog: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+
+  /* Heights of controls and bars, for example `h-control`. */
+  --spacing-control: 2.75rem;
+  --spacing-control-compact: 2.25rem;
+  --spacing-bar: 3.5rem;
+  --spacing-bar-wide: 4rem;
+
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  --duration-fast: 120ms;
+  --duration-medium: 180ms;
+  --duration-slow: 300ms;
+
+  /* The same in both themes: photos look best on a dark, neutral ground. */
+  --on-photo: #ffffff;
+  --photo-control: rgb(0 0 0 / 0.6);
+  --photo-backdrop: #161513;
+  --backdrop: rgb(0 0 0 / 0.4);
+
+  /* What lies above what. Nothing in between: a new layer gets a name here. */
+  --layer-raised: 10;
+  --layer-bar: 40;
+  --layer-status: 60;
+  --layer-assistant: 65;
+  --layer-popover: 70;
+  --layer-dialog: 72;
+  --layer-drop: 73;
+  --layer-notice: 75;
+  --layer-menu: 80;
+  --layer-pointer: 90;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+    --duration-slow: 0ms;
+  }
+}

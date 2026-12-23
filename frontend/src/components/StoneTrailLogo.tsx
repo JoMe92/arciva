@@ -12,12 +12,12 @@ type StoneTrailLogoProps = {
 }
 
 /**
- * The Archiver logo (three pebbles inside a ring) with the wordmark and an optional
+ * The Arciva logo (three pebbles inside a ring) with the wordmark and an optional
  * slogan. It is static: no hover or pointer affordances.
  */
 export function StoneTrailLogo({
   className = '',
-  title = 'Archiver',
+  title = 'Arciva',
   slogan,
   showLabel = true,
 }: StoneTrailLogoProps) {

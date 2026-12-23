@@ -4,7 +4,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import ProjectIndex from '../ProjectIndex'
-import { listProjects, updateProject, type ProjectApiResponse } from '../../shared/api/projects'
+import {
+  createProject,
+  listProjects,
+  updateProject,
+  type ProjectApiResponse,
+} from '../../shared/api/projects'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
 import { ThemeProvider } from '../../shared/theme'
 import { BulkExportProvider } from '../../shared/bulkExport/BulkImageExportContext'
@@ -85,6 +90,38 @@ describe('ProjectIndex', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
   })
 
+  it('creates a project with only a name', async () => {
+    vi.mocked(createProject).mockResolvedValue(project('p3', 'Coast'))
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    expect(dialog.getAllByRole('textbox')).toHaveLength(1)
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    expect(await dialog.findByText('Project name is required.')).toBeInTheDocument()
+    fireEvent.change(dialog.getByLabelText('Project name'), { target: { value: ' Coast ' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p3'))
+    expect(vi.mocked(createProject).mock.calls[0][0]).toMatchObject({ title: 'Coast', tags: [] })
+  })
+
+  it('keeps what was typed if creating fails, also a tag that was not added', async () => {
+    vi.mocked(createProject).mockRejectedValue(new Error('No connection'))
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    fireEvent.change(dialog.getByLabelText('Project name'), { target: { value: 'Coast' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Description, client and tags' }))
+    fireEvent.change(dialog.getByLabelText('Client'), { target: { value: 'ACME' } })
+    fireEvent.change(dialog.getByLabelText('New tag'), { target: { value: 'sea' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    expect(await dialog.findByText(/No connection/)).toBeInTheDocument()
+    expect(dialog.getByDisplayValue('Coast')).toBeInTheDocument()
+    expect(vi.mocked(createProject).mock.calls[0][0]).toMatchObject({
+      client: 'ACME',
+      tags: ['sea'],
+    })
+  })
+
   it('shows archived projects only in the archive', async () => {
     renderPage(true)
     expect(await screen.findByText('Baltic')).toBeInTheDocument()
@@ -140,7 +177,7 @@ describe('ProjectIndex', () => {
     const dialog = await openSettings('p1')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: /save/i }))
-    expect(await dialog.findByText('Server is busy')).toBeInTheDocument()
+    expect(await dialog.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
     expect(screen.getByText('Alps')).toBeInTheDocument()
   })

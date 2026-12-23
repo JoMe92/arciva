@@ -8,8 +8,10 @@ import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ExportIcon,
   FolderIcon,
   FolderPlusIcon,
+  InfoIcon,
 } from '../../workspace/components/icons'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import type { HubTile } from '../types'
@@ -31,6 +33,8 @@ type PhotoViewerProps = {
   onAdd: () => void
   onTurn: (quarters: 1 | 3) => void
   onChangeDate: () => void
+  onExport: () => void
+  onShowDetails: () => void
   onDelete: () => void
   onClose: () => void
 }
@@ -44,6 +48,8 @@ export default function PhotoViewer({
   onAdd,
   onTurn,
   onChangeDate,
+  onExport,
+  onShowDetails,
   onDelete,
   onClose,
 }: PhotoViewerProps) {
@@ -83,6 +89,8 @@ export default function PhotoViewer({
     else if (event.key === 'Delete') onDelete()
     else if (event.ctrlKey || event.metaKey) return
     else if (event.key.toLowerCase() === 'f' && !event.altKey) setPhotoOnly(!photoOnly)
+    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
+    else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
@@ -98,6 +106,7 @@ export default function PhotoViewer({
     event.stopPropagation()
   }
 
+  const position = `${index + 1} / ${total}`
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
@@ -114,7 +123,7 @@ export default function PhotoViewer({
       className={`fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
     >
       <div
-        className={`h-14 flex-shrink-0 items-center gap-2 px-2 ${photoOnly ? 'hidden' : 'flex'}`}
+        className={`h-14 flex-shrink-0 items-center px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
           type="button"
@@ -131,33 +140,34 @@ export default function PhotoViewer({
           className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
         >
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
-          <p className="truncate text-xs text-white/70">
+          <p className="truncate text-[11px] text-white/70 sm:text-xs">
             <span className="underline decoration-dotted underline-offset-2">
               {photoDateLabel(photo)}
             </span>
-            {photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
+            {compact ? ` · ${index + 1}/${total}` : ''}
+            {!compact && photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
           </p>
         </button>
-        <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">
-          {index + 1} / {total}
-        </span>
+        {compact ? null : (
+          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
+        )}
         <button
           type="button"
-          onClick={() => onTurn(3)}
-          aria-label="Turn left"
-          title="Turn left (Shift + R)"
+          onClick={onShowDetails}
+          aria-label="Details"
+          title="Details (I)"
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
-          <TurnIcon left className="h-5 w-5" />
+          <InfoIcon className="h-5 w-5" aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={() => onTurn(1)}
-          aria-label="Turn right"
-          title="Turn right (R)"
+          onClick={onExport}
+          aria-label="Export"
+          title="Export (E)"
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
-          <TurnIcon className="h-5 w-5" />
+          <ExportIcon className="h-5 w-5" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -215,6 +225,24 @@ export default function PhotoViewer({
         >
           <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
           Add to project
+        </button>
+        <button
+          type="button"
+          onClick={() => onTurn(3)}
+          aria-label="Turn left"
+          title="Turn left (Shift + R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+        >
+          <TurnIcon left className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onTurn(1)}
+          aria-label="Turn right"
+          title="Turn right (R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+        >
+          <TurnIcon className="h-5 w-5" />
         </button>
         {photo.projects?.map((project) => (
           <Link

@@ -7,7 +7,8 @@ export type ExportSizeMode = 'original' | 'resize'
 export type ContactSheetFormat = 'JPEG' | 'TIFF' | 'PDF'
 
 export type ExportPhotosPayload = {
-  projectId: string
+  /** Null for photos of the library. */
+  projectId: string | null
   photoIds: string[]
   outputFormat: ExportFileFormat
   rawHandling: RawHandlingStrategy
@@ -17,6 +18,8 @@ export type ExportPhotosPayload = {
   contactSheetEnabled: boolean
   contactSheetFormat: ContactSheetFormat
   includeLocation: boolean
+  /** Without them, photos are exported as they were taken. */
+  includeEdits: boolean
 }
 
 export type ExportProgressSnapshot = {
@@ -39,7 +42,7 @@ export type ExportPhotosOptions = {
 
 type ExportJobRecord = {
   id: string
-  project_id: string
+  project_id: string | null
   status: ExportJobStatus
   progress: number
   total_photos: number
@@ -57,9 +60,6 @@ export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
   options: ExportPhotosOptions = {}
 ): Promise<ExportedFile> {
-  if (!payload.projectId) {
-    throw new Error('Project id required for exports.')
-  }
   const totalPhotos = Math.max(payload.photoIds.length, 1)
   options.onProgress?.({ completed: 0, total: totalPhotos })
 
@@ -75,6 +75,7 @@ export async function exportSelectedPhotos(
       contact_sheet_enabled: payload.contactSheetEnabled,
       contact_sheet_format: payload.contactSheetFormat,
       include_location: payload.includeLocation,
+      include_edits: payload.includeEdits,
     },
   }
 

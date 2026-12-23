@@ -440,6 +440,8 @@ class ExportJobSettings(BaseModel):
     contact_sheet_enabled: bool = False
     contact_sheet_format: ExportContactSheetFormat = ExportContactSheetFormat.PDF
     include_location: bool = False
+    # Otherwise the photos are exported as they were taken.
+    include_edits: bool = True
 
     @model_validator(mode="after")
     def validate_resize(self):
@@ -456,14 +458,16 @@ class ExportJobSettings(BaseModel):
 
 
 class ExportJobCreate(BaseModel):
-    project_id: UUID
+    # Without a project, any photos of the user, with the edits they have in the
+    # project they were added to last.
+    project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(default_factory=list, min_length=1)
     settings: ExportJobSettings
 
 
 class ExportJobOut(BaseModel):
     id: UUID
-    project_id: UUID
+    project_id: Optional[UUID] = None
     status: ExportJobStatus
     progress: int
     total_photos: int

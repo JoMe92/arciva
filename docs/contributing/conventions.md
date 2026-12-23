@@ -34,14 +34,14 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
-CI uses `black` 24.3.0. **The frontend tests do not run in CI**, so run them yourself.
+CI uses `black` 24.3.0.
 
 ## CI
 
 | Workflow | Task |
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
-| `frontend-ci.yml` | Lint and build |
+| `frontend-ci.yml` | Lint, tests and build |
 | `docker-check.yml` | Builds the image |
 | `codeql.yml` | Security analysis |
 | `commit-lint.yml` | Title of the pull request |

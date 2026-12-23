@@ -37,8 +37,16 @@ _TEXT_TAGS = (
     "EXIF:ImageDescription",
     "EXIF:Artist",
 )
+_TITLE_TAGS = ("XMP:Title", "IPTC:ObjectName")
+_COPYRIGHT_TAGS = ("XMP:Rights", "IPTC:CopyrightNotice", "EXIF:Copyright")
 DESCRIPTION_TAG = "XMP:Description"
 _DESCRIPTION_TAGS = (DESCRIPTION_TAG, "IPTC:Caption-Abstract")
+#: What the search must not find any more if the user wrote something else.
+_REPLACED_TAGS = {
+    "title": _TITLE_TAGS,
+    "caption": (*_DESCRIPTION_TAGS, "EXIF:ImageDescription"),
+    "keywords": _KEYWORD_TAGS,
+}
 _MAX_NAME = 255
 _MAX_WORDS = 10
 _MONTHS = {
@@ -67,8 +75,33 @@ def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
 
 
-def photo_description(metadata: Mapping[str, Any] | None) -> str | None:
+def _first_text(metadata: Mapping[str, Any] | None, tags: Sequence[str]) -> str | None:
+    texts = (_text((metadata or {}).get(tag)) for tag in tags)
+    return next(filter(None, texts), None)
+
+
+def photo_title(
+    metadata: Mapping[str, Any] | None, texts: Mapping[str, Any] | None = None
+) -> str | None:
+    if texts and "title" in texts:
+        return texts["title"] or None
+    return _first_text(metadata, _TITLE_TAGS)
+
+
+def photo_copyright(
+    metadata: Mapping[str, Any] | None, texts: Mapping[str, Any] | None = None
+) -> str | None:
+    if texts and "copyright" in texts:
+        return texts["copyright"] or None
+    return _first_text(metadata, _COPYRIGHT_TAGS)
+
+
+def photo_description(
+    metadata: Mapping[str, Any] | None, texts: Mapping[str, Any] | None = None
+) -> str | None:
     """Written by a person or by Claude. Cameras use another tag for their name."""
+    if texts and "caption" in texts:
+        return texts["caption"] or None
     for tag in _DESCRIPTION_TAGS:
         text = (metadata or {}).get(tag)
         if isinstance(text, str) and text.strip():
@@ -90,9 +123,13 @@ def keep_description(
 
 
 def photo_keywords(
-    metadata: Mapping[str, Any] | None, more: Sequence[str] | None
+    metadata: Mapping[str, Any] | None,
+    more: Sequence[str] | None,
+    texts: Mapping[str, Any] | None = None,
 ) -> list[str]:
-    """Those in the file and those another program had for the photo."""
+    """Those of the user, or those in the file and those another program had."""
+    if texts and "keywords" in texts:
+        return list(texts["keywords"])
     words: dict[str, str] = {}
     for tag in _KEYWORD_TAGS:
         value = (metadata or {}).get(tag)
@@ -108,8 +145,10 @@ def build_index(
     filename: str,
     metadata: Mapping[str, Any] | None,
     keywords: Sequence[str] | None = None,
+    texts: Mapping[str, Any] | None = None,
 ) -> PhotoIndex:
     data = metadata or {}
+    replaced = {tag for name in texts or () for tag in _REPLACED_TAGS.get(name, ())}
     make, model = _text(data.get("EXIF:Make")), _text(data.get("EXIF:Model"))
     # Many models repeat the maker: "Canon" and "Canon EOS R5".
     if make and not model.lower().startswith(make.split()[0].lower()):
@@ -123,8 +162,12 @@ def build_index(
         ),
         "",
     )
-    texts = [*(_text(data.get(tag)) for tag in _TEXT_TAGS), *(keywords or [])]
-    words = dict.fromkeys(filter(None, texts))
+    found = [_text(data.get(tag)) for tag in _TEXT_TAGS if tag not in replaced]
+    if "keywords" not in (texts or {}):
+        found += keywords or []
+    for value in (texts or {}).values():
+        found += value if isinstance(value, list) else [_text(value)]
+    words = dict.fromkeys(filter(None, found))
     return PhotoIndex(
         model[:_MAX_NAME] or None,
         lens[:_MAX_NAME] or None,
@@ -134,7 +177,9 @@ def build_index(
 
 
 def index_photo(asset: models.Asset) -> None:
-    index = build_index(asset.original_filename, asset.metadata_json, asset.keywords)
+    index = build_index(
+        asset.original_filename, asset.metadata_json, asset.keywords, asset.texts
+    )
     asset.camera, asset.lens, asset.search_terms = index
 
 

@@ -33,7 +33,7 @@ Open the settings below the purposes to change:
 
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
-Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title and keywords.
+Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
 
 **From the library:** a photo gets the edits of the project it was added to last. You can also export it without edits.
 

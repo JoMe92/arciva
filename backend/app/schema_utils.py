@@ -32,6 +32,7 @@ ADDED_COLUMNS = {
         "lens",
         "search_terms",
         "keywords",
+        "texts",
         "turn",
         "date_chosen",
     ),

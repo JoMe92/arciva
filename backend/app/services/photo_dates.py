@@ -26,7 +26,7 @@ def corrected_date(asset: models.Asset) -> datetime | None:
     return date if date != capture_date(asset.metadata_json or {}) else None
 
 
-async def _with_pairs(db: AsyncSession, asset_ids: set[UUID]) -> set[UUID]:
+async def with_pairs(db: AsyncSession, asset_ids: set[UUID]) -> set[UUID]:
     """Adds the other file of each JPEG and RAW pair.
 
     A file can have another partner in each project, so theirs are added as well.
@@ -55,7 +55,7 @@ async def change_dates(
     """Returns the photos that have another date now."""
     restored = {photo.asset_id: photo for photo in change.dates or ()}
     asset_ids: Sequence[UUID] = list(
-        restored or await _with_pairs(db, set(change.asset_ids or ()))
+        restored or await with_pairs(db, set(change.asset_ids or ()))
     )
     changed: list[schemas.PhotoDate] = []
     asset = models.Asset

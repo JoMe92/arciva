@@ -58,6 +58,7 @@ import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
 import {
   CalendarIcon,
+  LabelIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
@@ -65,7 +66,9 @@ import {
 } from '../workspace/components/icons'
 import { useEditShortcuts } from '../workspace/components/CompareButton'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
@@ -479,6 +482,12 @@ export default function ImageHubBrowser({
     setDating(list)
   }
   const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
+  const [writing, setWriting] = useState<string[] | null>(null)
+  const askForTexts = (list: HubTile[]) => {
+    setNotice(null)
+    setWriting(list.map((tile) => tile.primary.asset_id))
+  }
+  const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const askForExport = (list: HubTile[]) => {
@@ -559,6 +568,13 @@ export default function ImageHubBrowser({
       shortLabel: 'Date',
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(pickedTiles),
+    },
+    {
+      key: 'texts',
+      label: 'Title and keywords',
+      shortLabel: 'Keywords',
+      icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => askForTexts(pickedTiles),
     },
     {
       key: 'trash',
@@ -1093,6 +1109,10 @@ export default function ImageHubBrowser({
               setDetailsShown(false)
               askForDate([tiles[openIndex]])
             }}
+            onChangeTexts={() => {
+              setDetailsShown(false)
+              askForTexts([tiles[openIndex]])
+            }}
             onClose={() => setDetailsShown(false)}
           />
         ) : null}
@@ -1120,6 +1140,16 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {writing ? (
+          <PhotoTextsDialog
+            photoIds={writing}
+            onChange={async (change) => {
+              await changeTexts(writing, change)
+              setPicked(null)
+            }}
+            onClose={() => setWriting(null)}
           />
         ) : null}
         {adding ? (

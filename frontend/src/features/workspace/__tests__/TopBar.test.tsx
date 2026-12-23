@@ -122,6 +122,7 @@ describe('TopBar layout', () => {
       'Turn right',
       'Turn upright',
       'Change capture date',
+      'Title and keywords',
       'Remove from project',
       'Move to trash',
       'Stack RAW pairs',

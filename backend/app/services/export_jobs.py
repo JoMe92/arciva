@@ -22,7 +22,7 @@ from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
-from .export_metadata import ExportedFile, write_metadata
+from .export_metadata import ExportedFile, text_bytes, write_metadata
 from .photo_dates import corrected_date
 from . import camera_profiles, modern_photos, watermark
 from .raw_reader import RawReaderService
@@ -137,6 +137,7 @@ def _render_image(
     edits: dict[str, Any] | None = None,
     turn: int = 0,
     images: Path | None = None,
+    metadata_bytes: int = METADATA_BYTES,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -182,7 +183,7 @@ def _render_image(
         sharpen,
         watermark.draw(settings.watermark) if settings.watermark else None,
         (
-            settings.max_file_kb * 1024 - METADATA_BYTES
+            max(settings.max_file_kb * 1024 - metadata_bytes, 1024)
             if settings.max_file_kb
             else None
         ),
@@ -399,6 +400,7 @@ async def process_export_job(job_id: UUID) -> None:
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
+                    METADATA_BYTES + text_bytes(asset.texts),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 
@@ -412,7 +414,13 @@ async def process_export_job(job_id: UUID) -> None:
                         f"Could not render {asset.original_filename}: {exc}"
                     ) from exc
                 exported.append(
-                    ExportedFile(source_path, dest_path, copied, corrected_date(asset))
+                    ExportedFile(
+                        source_path,
+                        dest_path,
+                        copied,
+                        corrected_date(asset),
+                        asset.texts,
+                    )
                 )
 
                 job.exported_files = index

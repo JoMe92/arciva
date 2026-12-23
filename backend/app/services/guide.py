@@ -118,6 +118,14 @@ TOPICS: dict[str, Topic] = {
         "photo",
         (_MORE, "Change capture date"),
     ),
+    "texts": Topic(
+        "Open or select photos, “More actions”, “Title and keywords”. One photo shows "
+        "its title, caption, keywords and copyright; for several, filled fields are set "
+        "for all and keywords can be added or removed. The search finds them and "
+        "exports contain them. The original file does not change.",
+        "photo",
+        (_MORE, "Title and keywords"),
+    ),
     "export": Topic(
         "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "
         "size” keeps all pixels, “To edit further” writes TIFF; “Own settings” has the "

@@ -790,8 +790,5 @@ class LookOut(BaseModel):
     adjustments: dict[str, Any]
 
 
-class QuickFixBatchApply(BaseModel):
-    asset_ids: List[UUID] = Field(..., min_length=1)
-    auto_exposure: bool = False
-    auto_white_balance: bool = False
-    auto_crop: bool = False
+class SuggestedAdjustmentsRequest(BaseModel):
+    asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)

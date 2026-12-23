@@ -21,6 +21,7 @@ import { COLOR_MAP } from '../utils'
 
 import { QuickFixPanel } from './QuickFixPanel'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
+import type { QuickFixAction } from '../autoActions'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
 const RIGHT_PANEL_CONTENT_ID = `${RIGHT_PANEL_ID}-content`
@@ -35,6 +36,7 @@ export type InspectorTab = 'details' | 'quick-fix'
 type QuickFixControlsProps = {
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
+  onAuto: (action: QuickFixAction) => void
   cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -377,6 +379,7 @@ export function InspectorPanel({
                 selectionCount={selectionCount}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => { })}
                 onTurn={quickFixControls?.onTurn}
+                onAuto={quickFixControls?.onAuto}
                 cropping={quickFixControls?.cropping ?? false}
                 quickFixState={quickFixControls?.quickFixState ?? null}
                 onQuickFixChange={quickFixControls?.onQuickFixChange ?? (() => { })}

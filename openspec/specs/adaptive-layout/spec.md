@@ -140,7 +140,7 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen
-- **THEN** exposure, white balance and crop can be corrected one by one or together
+- **THEN** exposure, white balance and horizon can be corrected one by one or together
 
 ### Requirement: Same names on every device
 Changing a photo SHALL be called "Edit" and its data "Info" on every device.

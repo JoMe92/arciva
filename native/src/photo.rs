@@ -90,7 +90,7 @@ pub fn turned(image: RgbImage, quarters: u8) -> RgbImage {
 }
 
 /// Size after limiting the long edge, without enlarging.
-fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
+pub fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
     let longest = width.max(height);
     if longest <= long_edge {
         return (width, height);
@@ -130,7 +130,7 @@ fn resize_pixels(
     Ok(target.into_vec())
 }
 
-fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
+pub fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
     let pixels = resize_pixels(
         image.as_raw(),
         image.dimensions(),

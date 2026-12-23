@@ -15,6 +15,7 @@ import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 import { LooksTool } from './LooksTool'
+import type { QuickFixAction } from '../autoActions'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
@@ -41,6 +42,8 @@ type QuickFixPanelProps = {
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  /** Sets the values of a tool to those that suit the photo. */
+  onAuto?: (action: QuickFixAction) => void
   cropping: boolean
   quickFixState: QuickFixState | null
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -83,6 +86,7 @@ function QuickFixPanelComponent({
   selectionCount,
   onStartCrop,
   onTurn,
+  onAuto,
   cropping,
   quickFixState,
   onQuickFixChange,
@@ -396,6 +400,15 @@ function QuickFixPanelComponent({
             >
               Reset
             </button>
+          ) : onAuto ? (
+            <button
+              type="button"
+              disabled={controlsDisabled || cropping}
+              onClick={() => onAuto('auto_crop')}
+              className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+            >
+              Straighten
+            </button>
           ) : null}
         </div>
         {onTurn ? (
@@ -417,7 +430,10 @@ function QuickFixPanelComponent({
         ) : null}
       </QuickFixGroup>
 
-      <QuickFixGroup title="Exposure" data-testid="quickfix-group-exposure">
+      <QuickFixGroup
+        title="Exposure"
+        onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_exposure') : undefined}
+      >
         <div className="space-y-4">
           <SliderControl
             label="Exposure"
@@ -506,7 +522,10 @@ function QuickFixPanelComponent({
         sliderEvents={sliderEvents}
       />
 
-      <QuickFixGroup title="Color">
+      <QuickFixGroup
+        title="Color"
+        onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_white_balance') : undefined}
+      >
         <div className="space-y-4">
           <SliderControl
             label="Temperature"

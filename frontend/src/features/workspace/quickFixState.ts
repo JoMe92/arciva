@@ -21,6 +21,9 @@ export type QuickFixExposureState = {
 export type QuickFixColorState = {
   temperature: number
   tint: number
+  saturation: number
+  /** Saturation that changes pale colors more than strong ones. */
+  vibrance: number
 }
 
 // New: Curves
@@ -173,6 +176,8 @@ function sanitizeColorSettings(payload: unknown): QuickFixColorState {
   return {
     temperature: sanitizeNumber(data.temperature, defaults.temperature),
     tint: sanitizeNumber(data.tint, defaults.tint),
+    saturation: sanitizeNumber(data.saturation, defaults.saturation),
+    vibrance: sanitizeNumber(data.vibrance, defaults.vibrance),
   }
 }
 
@@ -234,7 +239,13 @@ function sanitizeHslSettings(payload: unknown): QuickFixHslState {
   // Implementation omitted for brevity, returning defaults if malformed
   if (!data) return { ...defaults }
   // Only handle if structure matches roughly
-  return { ...defaults, ...data }
+  const hsl: QuickFixHslState = { ...defaults, ...data }
+  for (const key of Object.keys(defaults) as (keyof QuickFixHslState)[]) {
+    // Earlier versions saved up to 30, but 1 already is the largest shift.
+    const hue = Math.max(-1, Math.min(1, sanitizeNumber(hsl[key]?.hue, 0)))
+    hsl[key] = { ...defaults[key], ...hsl[key], hue }
+  }
+  return hsl
 }
 
 function sanitizeSplitToningSettings(payload: unknown): QuickFixSplitToningState {
@@ -263,7 +274,7 @@ function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
 const DEFAULT_STATE: QuickFixState = {
   crop: { rotation: 0, aspectRatio: null, rect: null },
   exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0 },
-  color: { temperature: 0, tint: 0 },
+  color: { temperature: 0, tint: 0, saturation: 0, vibrance: 0 },
   curves: {
     intensity: 1,
     master: [...DEFAULT_CURVE],
@@ -353,7 +364,10 @@ export const exposureEqual = (a: QuickFixExposureState, b: QuickFixExposureState
   Math.abs(a.shadows - b.shadows) < 1e-3
 
 export const colorEqual = (a: QuickFixColorState, b: QuickFixColorState) =>
-  Math.abs(a.temperature - b.temperature) < 1e-3 && Math.abs(a.tint - b.tint) < 1e-3
+  Math.abs(a.temperature - b.temperature) < 1e-3 &&
+  Math.abs(a.tint - b.tint) < 1e-3 &&
+  Math.abs(a.saturation - b.saturation) < 1e-3 &&
+  Math.abs(a.vibrance - b.vibrance) < 1e-3
 
 export const detailEqual = (a: QuickFixDetailState, b: QuickFixDetailState) =>
   Math.abs(a.sharpenAmount - b.sharpenAmount) < 1e-3 &&

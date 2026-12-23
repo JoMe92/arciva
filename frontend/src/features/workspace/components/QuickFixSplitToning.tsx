@@ -23,10 +23,10 @@ export function QuickFixSplitToning({ state, onChange, disabled, onReset, slider
                         value={state.highlightHue}
                         min={0}
                         max={360}
-                        step={1}
+                        steps={360}
+                        format={(value) => `${Math.round(value)}°`}
                         disabled={disabled}
                         onChange={(v) => onChange((prev) => ({ ...prev, highlightHue: v }))}
-                        format={(v) => Math.round(v).toString()}
                         {...sliderEvents}
                     />
                     <SliderControl
@@ -34,7 +34,6 @@ export function QuickFixSplitToning({ state, onChange, disabled, onReset, slider
                         value={state.highlightSat}
                         min={0}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => onChange((prev) => ({ ...prev, highlightSat: v }))}
                         {...sliderEvents}
@@ -49,10 +48,10 @@ export function QuickFixSplitToning({ state, onChange, disabled, onReset, slider
                         value={state.shadowHue}
                         min={0}
                         max={360}
-                        step={1}
+                        steps={360}
+                        format={(value) => `${Math.round(value)}°`}
                         disabled={disabled}
                         onChange={(v) => onChange((prev) => ({ ...prev, shadowHue: v }))}
-                        format={(v) => Math.round(v).toString()}
                         {...sliderEvents}
                     />
                     <SliderControl
@@ -60,7 +59,6 @@ export function QuickFixSplitToning({ state, onChange, disabled, onReset, slider
                         value={state.shadowSat}
                         min={0}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => onChange((prev) => ({ ...prev, shadowSat: v }))}
                         {...sliderEvents}
@@ -72,7 +70,6 @@ export function QuickFixSplitToning({ state, onChange, disabled, onReset, slider
                     value={state.balance}
                     min={-1}
                     max={1}
-                    step={0.05}
                     disabled={disabled}
                     onChange={(v) => onChange((prev) => ({ ...prev, balance: v }))}
                     {...sliderEvents}

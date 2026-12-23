@@ -67,6 +67,8 @@ say(type="result", **result)
 
 @pytest_asyncio.fixture
 async def program(tmp_path, app, test_settings, TestSessionLocal, monkeypatch):
+    if sys.platform == "win32":
+        pytest.skip("Windows does not run the script that stands in for the program")
     script = tmp_path / "claude"
     script.write_text(PROGRAM.format(python=sys.executable, folder=str(tmp_path)))
     script.chmod(0o755)

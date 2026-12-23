@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from functools import wraps
 import asyncio
-import contextlib
 import logging
 import os
 from datetime import datetime, timezone
@@ -638,14 +637,17 @@ async def startup(ctx):
 
 
 async def shutdown(ctx):
-    if task := ctx.get("analysis"):
+    tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
+    for task in tasks:
         task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 class WorkerSettings:
-    redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
+    # Without Redis, backend/worker/local.py runs the jobs.
+    redis_settings = (
+        RedisSettings.from_dsn(SETTINGS.redis_url) if SETTINGS.redis_url else None
+    )
     functions = [
         ingest_asset,
         create_missing_previews,

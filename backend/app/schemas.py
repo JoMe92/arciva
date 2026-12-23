@@ -520,6 +520,17 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
+class NetworkAccess(BaseModel):
+    # False if whoever set up the server decides about it.
+    available: bool
+    enabled: bool
+    urls: List[str]
+
+
+class NetworkAccessChange(BaseModel):
+    enabled: bool
+
+
 class PhotosToCheck(BaseModel):
     # Each one takes up to a few seconds.
     asset_ids: List[UUID] = Field(min_length=1, max_length=8)

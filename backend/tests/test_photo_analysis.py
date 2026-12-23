@@ -50,6 +50,8 @@ print((here / "result.json").read_text())
 def claude(tmp_path, test_settings, monkeypatch):
     import sys
 
+    if sys.platform == "win32":
+        pytest.skip("Windows does not run the script that stands in for the program")
     folder = tmp_path / "program"
     folder.mkdir()
     program = folder / "claude"
@@ -314,10 +316,12 @@ def test_rating_keeps_other_values_of_a_sidecar(tmp_path):
 
     raw = tmp_path / "photo.arw"
     raw.write_bytes(_photo())
-    _write_annotations_sync(raw, models.MetadataState(rating=3), "Zeile ü")
+    _write_annotations_sync(
+        raw, models.MetadataState(rating=3), "Zeile\n-XMP:Rating=1\nü"
+    )
     _write_annotations_sync(raw, models.MetadataState(rating=5))
     metadata = read_exif(Path(sidecar_path(raw)))[2]
-    assert metadata["XMP:Description"] == "Zeile ü"
+    assert metadata["XMP:Description"] == "Zeile -XMP:Rating=1 ü"
     assert metadata["XMP:Rating"] == 5
 
 
@@ -335,7 +339,9 @@ async def _analyzed(db, asset_id, score, description="A photo.", words=()):
 
 
 @pytest.mark.asyncio
-async def test_suggestions_are_taken_over_and_back(client, add_photo, db_session):
+async def test_suggestions_are_taken_over_and_back(
+    client, add_photo, db_session  # noqa: F811
+):
     project = add_photo.project_id
     free, rated, unseen = [await add_photo(_photo((700 + n, 300))) for n in range(3)]
     for asset in (free, rated):
@@ -366,7 +372,9 @@ async def test_suggestions_are_taken_over_and_back(client, add_photo, db_session
 
 
 @pytest.mark.asyncio
-async def test_picks_are_the_best_of_the_whole_library(add_photo, db_session):
+async def test_picks_are_the_best_of_the_whole_library(
+    add_photo, db_session  # noqa: F811
+):
     assets = [await add_photo(_photo((720 + n, 300))) for n in range(5)]
     scores = [99, 98, 97, 96, 84]
     for asset, score in zip(assets, scores):
@@ -381,7 +389,7 @@ async def test_picks_are_the_best_of_the_whole_library(add_photo, db_session):
 
 @pytest.mark.asyncio
 async def test_search_by_meaning(
-    client, switched_on, add_photo, db_session, monkeypatch
+    client, switched_on, add_photo, db_session, monkeypatch  # noqa: F811
 ):
     project = str(add_photo.project_id)
     forest, beach, city = [await add_photo(_photo((740 + n, 300))) for n in range(3)]
@@ -455,7 +463,7 @@ def text_answers(monkeypatch, TestSessionLocal):
 
 @pytest.mark.asyncio
 async def test_search_with_embeddings(
-    client, switched_on, add_photo, db_session, monkeypatch, text_answers
+    client, switched_on, add_photo, db_session, monkeypatch, text_answers  # noqa: F811
 ):
     monkeypatch.setattr(photo_search, "CANDIDATES", 1)
     project = str(add_photo.project_id)

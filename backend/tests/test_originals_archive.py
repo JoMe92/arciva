@@ -52,6 +52,7 @@ def _by_the_library(members):
             )
             info = zipfile.ZipInfo(member.name, time)
             info.external_attr = 0o644 << 16
+            info.create_system = 3  # Unix, also when the test runs on Windows
             large = member.size * 1.05 > zipfile.ZIP64_LIMIT
             content = member.source
             with archive.open(info, "w", force_zip64=large) as file:

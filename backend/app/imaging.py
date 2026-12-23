@@ -71,6 +71,9 @@ def _parse_exif_datetime(value: Optional[Any]) -> Optional[datetime]:
 
 
 def _command_from_raw(raw: str) -> Optional[list[str]]:
+    # A path as it is, which may have spaces and the separators of Windows.
+    if Path(raw).is_file():
+        return [raw]
     parts = shlex.split(raw)
     if not parts:
         return None

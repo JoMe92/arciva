@@ -624,9 +624,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         photos: _Photos, project: str | None = None, without_adjustments: bool = False
     ) -> Image:
         """See one photo or example picture large, with its adjustments, or up to 30 small
-        with their numbers in one picture, as they were taken. Costs much more than reading the lines of
-        find_photos, so look only if they do not answer the question, and rather at many
-        together."""
+        with their numbers in one picture, as they were taken. Costs much more than
+        reading the lines of find_photos, so look only if they do not answer the question,
+        and rather at many together."""
         if photos in turn.pictures:
             async with turn.step("Looking at your example picture"):
                 jpeg = await asyncio.to_thread(example_jpeg, turn.pictures[photos])

@@ -10,6 +10,7 @@ from uuid import UUID
 
 from .. import models
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
+from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
 
@@ -106,15 +107,27 @@ def _state_arguments(state: models.MetadataState) -> list[str]:
 def _write_with_exiftool(
     path: Path, arguments: list[str], *, sidecar: Path | None
 ) -> bool:
-    cmd = _get_exiftool_cmd() + ["-overwrite_original"]
+    options = [*FILE_NAME_OPTIONS, "-overwrite_original"]
     target = path
     if sidecar is not None and sidecar.exists():
         # Only the given values change. Others, like a description, stay.
         target = sidecar
     elif sidecar is not None:
-        cmd += ["-o", str(sidecar)]
+        options += ["-o", str(sidecar)]
+    lines = [*options, *arguments, str(target)]
+    # Every line is an argument, so a line break in one would start another.
+    if any("\n" in line or "\r" in line for line in lines):
+        logger.warning("annotations: line break in the arguments path=%s", path)
+        return False
     try:
-        subprocess.run([*cmd, *arguments, str(target)], check=True, capture_output=True)
+        # The arguments go in as UTF-8, whatever the encoding of the system is.
+        subprocess.run(
+            [*_get_exiftool_cmd(), "-@", "-"],
+            input="\n".join(lines).encode(),
+            check=True,
+            capture_output=True,
+            creationflags=NO_CONSOLE,
+        )
         return True
     except FileNotFoundError:
         logger.warning("annotations: exiftool missing path=%s", path)
@@ -131,7 +144,7 @@ def _write_annotations_sync(
 ) -> None:
     arguments = _state_arguments(state) if state else []
     if description:
-        arguments.append(f"-XMP-dc:Description={description}")
+        arguments.append(f"-XMP-dc:Description={' '.join(description.split())}")
     if not arguments:
         return
     sidecar = sidecar_path(path)

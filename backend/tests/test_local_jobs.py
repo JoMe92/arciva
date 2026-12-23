@@ -1,0 +1,88 @@
+import asyncio
+import uuid
+
+import pytest
+
+from backend.app import models
+from backend.app.services import jobs
+from backend.worker import local, worker
+
+from test_image_pipeline import _jpeg, add_photo  # noqa: F401
+
+
+@pytest.fixture
+def local_jobs(client, TestSessionLocal, monkeypatch):
+    async def no_startup(_ctx):
+        return None
+
+    monkeypatch.setattr(worker, "startup", no_startup)
+    for module in (worker, local):
+        monkeypatch.setattr(module, "SessionLocal", TestSessionLocal)
+    queue = local.LocalJobs(2)
+    jobs.use_local_queue(queue)
+    yield queue
+    jobs.use_local_queue(None)
+
+
+@pytest.mark.asyncio
+async def test_upload_is_processed_without_redis(client, local_jobs):
+    await local_jobs.start()
+    data = _jpeg((640, 360), (10, 200, 77))
+    body = {"filename": "p.jpg", "size_bytes": len(data), "mime": "image/jpeg"}
+    start = (await client.post("/v1/uploads/init", json=body)).json()
+    headers = {"X-Upload-Token": start["upload_token"]}
+    url = f"/v1/uploads/{start['asset_id']}"
+    assert (await client.put(url, content=data, headers=headers)).is_success
+    response = await client.post("/v1/uploads/complete", json=start)
+    assert response.is_success, response.text
+    await local_jobs.join()
+    await local_jobs.stop()
+    detail = (await client.get(f"/v1/assets/{start['asset_id']}")).json()
+    assert (detail["status"], detail["width"]) == ("READY", 640)
+
+
+@pytest.mark.asyncio
+async def test_new_start_continues(
+    client, local_jobs, add_photo, TestSessionLocal  # noqa: F811
+):
+    # Waited when the program ended.
+    asset = await add_photo(_jpeg((644, 360), (3, 20, 177)), imported=False)
+    await local_jobs.start()
+    await local_jobs.join()
+    await local_jobs.stop()
+    async with TestSessionLocal() as db:
+        stored = await db.get(models.Asset, asset.id)
+        assert stored.status == models.AssetStatus.READY
+
+
+@pytest.mark.asyncio
+async def test_endless_work_ends_with_the_program(client, local_jobs, monkeypatch):
+    async def startup(ctx):
+        for name in ("analysis", "vectors"):
+            ctx[name] = asyncio.create_task(asyncio.sleep(3600))
+
+    monkeypatch.setattr(worker, "startup", startup)
+    await local_jobs.start()
+    await local_jobs.stop()
+    assert local_jobs._context["analysis"].cancelled()
+    assert local_jobs._context["vectors"].cancelled()
+
+
+@pytest.mark.asyncio
+async def test_broken_job_does_not_stop_the_others(client, local_jobs, monkeypatch):
+    done = []
+
+    async def job(_ctx, name):
+        if name == "bad":
+            raise RuntimeError("bad")
+        done.append(name)
+
+    local_jobs._functions["job"] = job
+    await local_jobs.start()
+    for name in ("bad", "bad", "bad", "good"):
+        await jobs.enqueue("job", name)
+    await local_jobs.join()
+    await local_jobs.stop()
+    assert done == ["good"]
+    with pytest.raises(ValueError):
+        await jobs.enqueue(f"unknown-{uuid.uuid4()}")

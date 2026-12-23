@@ -13,6 +13,7 @@ import logging
 import os
 import shlex
 import shutil
+import sys
 import tempfile
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -20,6 +21,7 @@ from typing import Any
 from uuid import UUID
 
 from ..deps import get_settings
+from ..exiftool import NO_CONSOLE
 from ..imaging import common_jpeg
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,12 @@ STATUS_TIMEOUT_SECONDS = 15
 ANSWER_TIMEOUT_SECONDS = 180
 # Lines have the pictures the assistant looked at.
 _LONGEST_LINE = 32 * 1024 * 1024
+
+_KEPT_VARIABLES = ("PATH", "HOME", "LANG")
+if sys.platform == "win32":
+    # Programs do not start there without some of these.
+    _KEPT_VARIABLES += ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP")
+    _KEPT_VARIABLES += ("USERPROFILE", "APPDATA", "LOCALAPPDATA")
 
 # Codex has no single switch for "only answer".
 CODEX_TOOLS = (
@@ -92,17 +100,26 @@ def _config_variable() -> str:
 
 
 def sign_in_command(user_id: UUID) -> str:
-    folder = shlex.quote(str(config_dir(user_id)))
-    program = shlex.quote(_program() or "")
     # The server has no browser that could be opened.
     login = "login --device-auth" if _is_codex() else "auth login"
+    if sys.platform == "win32":  # For PowerShell
+        folder, program = (
+            "'" + str(part).replace("'", "''") + "'"
+            for part in (config_dir(user_id), _program() or "")
+        )
+        return (
+            f"mkdir -Force {folder} | Out-Null; "
+            f"$env:{_config_variable()}={folder}; & {program} {login}"
+        )
+    folder = shlex.quote(str(config_dir(user_id)))
+    program = shlex.quote(_program() or "")
     # Codex wants the folder to exist.
     return f"mkdir -p {folder} && {_config_variable()}={folder} {program} {login}"
 
 
 def _environment(user_id: UUID) -> dict[str, str]:
     # Nothing else: neither secrets of the server nor an API key somebody else pays for.
-    kept = {k: v for k in ("PATH", "HOME", "LANG") if (v := os.environ.get(k))}
+    kept = {k: v for k in _KEPT_VARIABLES if (v := os.environ.get(k))}
     return {**kept, _config_variable(): str(config_dir(user_id))}
 
 
@@ -127,6 +144,7 @@ async def _start(
         env={**_environment(user_id), **(extra or {})},
         cwd=folder or config,
         limit=_LONGEST_LINE,
+        creationflags=NO_CONSOLE,
     )
 
 

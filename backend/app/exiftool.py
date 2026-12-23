@@ -6,16 +6,20 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Callable
 
 logger = logging.getLogger("arciva.exiftool")
 
-_READY = b"{ready}\n"
+_READY = b"{ready}"
 _ANSWER_SECONDS = 60
 # The process needs about 30 MB, which a small computer can use otherwise.
 _IDLE_SECONDS = 60
+# Windows has its own encoding of names, and opens a console for each program.
+FILE_NAME_OPTIONS = ["-charset", "filename=utf8"] if sys.platform == "win32" else []
+NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class ExifToolError(RuntimeError):
@@ -84,17 +88,21 @@ class ExifTool:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT if self._messages else subprocess.DEVNULL,
+                creationflags=NO_CONSOLE,
             )
         assert process.stdin and process.stdout
         # Ends the reading below if a file makes exiftool hang.
         watchdog = threading.Timer(self._answer_seconds, process.kill)
         watchdog.start()
         try:
-            process.stdin.write("\n".join([*arguments, "-execute\n"]).encode())
+            process.stdin.write(
+                "\n".join([*FILE_NAME_OPTIONS, *arguments, "-execute\n"]).encode()
+            )
             process.stdin.flush()
             lines: list[bytes] = []
             for line in process.stdout:
-                if line == _READY:
+                # Windows ends lines with \r\n.
+                if line.rstrip() == _READY:
                     return b"".join(lines)
                 lines.append(line)
         finally:

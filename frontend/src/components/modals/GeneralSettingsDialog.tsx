@@ -6,6 +6,7 @@ import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import AppearanceSettings from '../AppearanceSettings'
+import NetworkSettings from '../NetworkSettings'
 import AccountSettings from '../../features/auth/AccountSettings'
 import { formatBytes } from '../../shared/formatBytes'
 import type { ExperimentalStorageStatus } from '../../shared/api/settings'
@@ -214,6 +215,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AiSettings />
         </div>
+        <NetworkSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">

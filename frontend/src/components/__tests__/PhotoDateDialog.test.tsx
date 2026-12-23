@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import PhotoDateDialog from '../modals/PhotoDateDialog'
 
+const flags = { chosen: true, previous: null, previous_chosen: false }
 const notify = vi.fn()
 const onClose = vi.fn()
 
@@ -37,7 +38,7 @@ describe('capture date', () => {
   })
 
   it('sets a date and restores the previous one', async () => {
-    const changed = { asset_id: 'a', taken_at: '1998-07-12T12:00:00Z', previous: null }
+    const changed = { asset_id: 'a', ...flags, taken_at: '1998-07-12T12:00:00Z' }
     answer(() => Response.json([changed]))
     render(<Dates ids={['a']} />)
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
@@ -48,7 +49,7 @@ describe('capture date', () => {
     const { message, step } = notify.mock.calls[0][0]
     expect(message).toBe('Date of 1 photo changed.')
     await step.undo()
-    expect(bodies[1]).toEqual({ dates: [{ asset_id: 'a', taken_at: null }] })
+    expect(bodies[1]).toEqual({ dates: [{ asset_id: 'a', taken_at: null, chosen: false }] })
   })
 
   it('moves dates and tells which photos have none', async () => {
@@ -68,7 +69,7 @@ describe('capture date', () => {
   })
 
   it('offers undo if only the other file of a pair changed', async () => {
-    answer(() => Response.json([{ asset_id: 'raw', taken_at: 'x', previous: null }]))
+    answer(() => Response.json([{ asset_id: 'raw', ...flags, taken_at: 'x' }]))
     render(<Dates ids={['jpeg']} />)
     type('Date', '1998-07-12')
     save()
@@ -76,7 +77,7 @@ describe('capture date', () => {
     const { message, step } = notify.mock.calls[0][0]
     expect(message).toBe('Date of 1 photo changed.')
     await step.undo()
-    expect(bodies[1]).toEqual({ dates: [{ asset_id: 'raw', taken_at: null }] })
+    expect(bodies[1]).toEqual({ dates: [{ asset_id: 'raw', taken_at: null, chosen: false }] })
   })
 
   it('stays open with the reason if it fails', async () => {

@@ -104,26 +104,54 @@ async def test_restart_and_reprocessing_keep_the_chosen_date(
 
 
 @pytest.mark.asyncio
+async def test_undo_lets_the_file_decide_again(
+    client, add_photo, change, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    from backend.worker import worker
+
+    exif = _camera_exif()
+    exif[0x8298] = "Undo"  # Every photo is stored only once.
+    photo = await add_photo(_jpeg(exif=exif))
+    changed = (await change(photo, taken_at="1998-07-12T10:00:00"))[str(photo.id)]
+    await change(
+        dates=[
+            {
+                "asset_id": str(photo.id),
+                "taken_at": changed["previous"],
+                "chosen": changed["previous_chosen"],
+            }
+        ]
+    )
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    assert await _date(client, photo) == "2024-05-01T10:20:30Z"
+
+
+@pytest.mark.asyncio
 async def test_pairs_and_other_accounts(
     client, add_photo, change, TestSessionLocal  # noqa: F811
 ):
-    jpeg, raw, foreign = [await add_photo(_jpeg()) for _ in range(3)]
+    jpeg, raw, copy, foreign = [await add_photo(_jpeg()) for _ in range(4)]
+    response = await client.post("/v1/projects", json={"title": "Second"})
+    second = uuid.UUID(response.json()["id"])
     async with TestSessionLocal() as db:
-        db.add(
-            models.ProjectAssetPair(
-                project_id=add_photo.project_id,
-                basename="pair",
-                jpeg_asset_id=jpeg.id,
-                raw_asset_id=raw.id,
+        # The RAW file has another partner in another project.
+        for project_id, partner in ((add_photo.project_id, jpeg), (second, copy)):
+            db.add(
+                models.ProjectAssetPair(
+                    project_id=project_id,
+                    basename="pair",
+                    jpeg_asset_id=partner.id,
+                    raw_asset_id=raw.id,
+                )
             )
-        )
         other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
         db.add(other)
         await db.commit()
         other_id = other.id
     await _set(TestSessionLocal, foreign, user_id=other_id)
     changed = await change(jpeg, foreign, taken_at="2001-02-03T04:05:00")
-    assert set(changed) == {str(jpeg.id), str(raw.id)}
+    assert set(changed) == {str(jpeg.id), str(raw.id), str(copy.id)}
     async with TestSessionLocal() as db:
         assert (await db.get_one(models.Asset, foreign.id)).taken_at is None
 

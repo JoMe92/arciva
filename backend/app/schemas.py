@@ -357,10 +357,13 @@ CameraTime = Annotated[
 class PhotoDateIn(BaseModel):
     asset_id: UUID
     taken_at: Optional[UtcDatetime] = None
+    #: False if the date in the file may replace this one.
+    chosen: bool = True
 
 
 class PhotoDate(PhotoDateIn):
     previous: Optional[UtcDatetime] = None
+    previous_chosen: bool = False
 
 
 class PhotoDatesChange(BaseModel):

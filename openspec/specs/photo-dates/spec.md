@@ -39,7 +39,7 @@ A user SHALL be able to return to the date that is stored in the file.
 - **THEN** the photo has the date of the camera again, or none if the file has none
 
 ### Requirement: Pairs stay together
-A JPEG and a RAW file of the same shot SHALL get the same change.
+A JPEG and a RAW file of the same shot SHALL get the same change, in every project that pairs them.
 
 #### Scenario: Stacked pair
 - **WHEN** the date of a stacked pair is set

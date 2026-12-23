@@ -174,7 +174,13 @@ export type PhotoDatesChange = {
   shift_seconds?: number
   from_file?: true
 }
-export type PhotoDate = { asset_id: string; taken_at: string | null; previous: string | null }
+type RestoredDate = {
+  asset_id: string
+  taken_at: string | null
+  /** False if the date in the file may replace this one. */
+  chosen: boolean
+}
+export type PhotoDate = RestoredDate & { previous: string | null; previous_chosen: boolean }
 
 /** Returns the photos that have another date now. */
 export const changePhotoDates = (assetIds: string[], change: PhotoDatesChange) =>
@@ -183,7 +189,7 @@ export const changePhotoDates = (assetIds: string[], change: PhotoDatesChange) =
     body: JSON.stringify({ asset_ids: assetIds, ...change }),
   })
 
-export const restorePhotoDates = (dates: Omit<PhotoDate, 'previous'>[]) =>
+export const restorePhotoDates = (dates: RestoredDate[]) =>
   request<PhotoDate[]>('/v1/image-hub/assets:date', {
     method: 'POST',
     body: JSON.stringify({ dates }),

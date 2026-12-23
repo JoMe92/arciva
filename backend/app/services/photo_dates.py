@@ -27,18 +27,25 @@ def corrected_date(asset: models.Asset) -> datetime | None:
 
 
 async def _with_pairs(db: AsyncSession, asset_ids: set[UUID]) -> set[UUID]:
-    """Adds the other file of each JPEG and RAW pair."""
+    """Adds the other file of each JPEG and RAW pair.
+
+    A file can have another partner in each project, so theirs are added as well.
+    """
     pair = models.ProjectAssetPair
     result = set(asset_ids)
     ids = list(asset_ids)
-    for start in range(0, len(ids), _CHUNK):
-        chunk = ids[start : start + _CHUNK]
-        rows = await db.execute(
-            select(pair.jpeg_asset_id, pair.raw_asset_id).where(
-                or_(pair.jpeg_asset_id.in_(chunk), pair.raw_asset_id.in_(chunk))
+    while ids:
+        found: set[UUID] = set()
+        for start in range(0, len(ids), _CHUNK):
+            chunk = ids[start : start + _CHUNK]
+            rows = await db.execute(
+                select(pair.jpeg_asset_id, pair.raw_asset_id).where(
+                    or_(pair.jpeg_asset_id.in_(chunk), pair.raw_asset_id.in_(chunk))
+                )
             )
-        )
-        result.update(asset_id for row in rows for asset_id in row)
+            found.update(asset_id for row in rows for asset_id in row)
+        ids = list(found - result)
+        result |= found
     return result
 
 
@@ -46,13 +53,13 @@ async def change_dates(
     db: AsyncSession, change: schemas.PhotoDatesChange, *, user_id: UUID
 ) -> list[schemas.PhotoDate]:
     """Returns the photos that have another date now."""
-    restored = {photo.asset_id: photo.taken_at for photo in change.dates or ()}
+    restored = {photo.asset_id: photo for photo in change.dates or ()}
     asset_ids: Sequence[UUID] = list(
         restored or await _with_pairs(db, set(change.asset_ids or ()))
     )
     changed: list[schemas.PhotoDate] = []
     asset = models.Asset
-    columns = [asset.id, asset.taken_at]
+    columns = [asset.id, asset.taken_at, asset.date_chosen]
     if change.from_file:
         columns.append(asset.metadata_json)
     for start in range(0, len(asset_ids), _CHUNK):
@@ -62,10 +69,12 @@ async def change_dates(
                 asset.user_id == user_id,
             )
         )
-        for asset_id, before, *metadata in rows:
-            before = _camera_time(before)
+        for asset_id, before, before_chosen, *metadata in rows:
+            before, before_chosen = _camera_time(before), bool(before_chosen)
+            chosen = not change.from_file
             if restored:
-                after = restored[asset_id]
+                after = restored[asset_id].taken_at
+                chosen = restored[asset_id].chosen
             elif change.from_file:
                 # Without data of the file, there is nothing to return to.
                 after = capture_date(metadata[0]) if metadata[0] else before
@@ -74,17 +83,25 @@ async def change_dates(
             else:
                 after = change.taken_at
             after = _camera_time(after)
-            if after != before:
+            if after != before or (restored and chosen != before_chosen):
                 changed.append(
                     schemas.PhotoDate(
-                        asset_id=asset_id, taken_at=after, previous=before
+                        asset_id=asset_id,
+                        taken_at=after,
+                        chosen=chosen,
+                        previous=before,
+                        previous_chosen=before_chosen,
                     )
                 )
     if changed:
         await db.execute(
             update(asset),
             [
-                {"id": photo.asset_id, "taken_at": photo.taken_at, "date_chosen": True}
+                {
+                    "id": photo.asset_id,
+                    "taken_at": photo.taken_at,
+                    "date_chosen": photo.chosen,
+                }
                 for photo in changed
             ],
         )

@@ -29,10 +29,14 @@ export function usePhotoDates({
         notify({ message: undated ? `Nothing to move.${missed}` : 'The dates were right already.' })
         return
       }
-      const put = (date: 'taken_at' | 'previous', message: string) => async () => {
+      const put = (undo: boolean, message: string) => async () => {
         try {
           await restorePhotoDates(
-            changed.map((photo) => ({ asset_id: photo.asset_id, taken_at: photo[date] }))
+            changed.map((photo) => ({
+              asset_id: photo.asset_id,
+              taken_at: undo ? photo.previous : photo.taken_at,
+              chosen: undo ? photo.previous_chosen : photo.chosen,
+            }))
           )
           await refresh()
           notify({ message })
@@ -43,8 +47,8 @@ export function usePhotoDates({
       }
       const step = {
         description: 'Change date',
-        undo: put('previous', `Previous date of ${photos(count)} restored.`),
-        redo: put('taken_at', `Date of ${photos(count)} changed.`),
+        undo: put(true, `Previous date of ${photos(count)} restored.`),
+        redo: put(false, `Date of ${photos(count)} changed.`),
       }
       pushStep?.(step)
       await refresh()

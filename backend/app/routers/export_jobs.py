@@ -64,26 +64,26 @@ async def start_export_job(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    await ensure_project_access(db, project_id=body.project_id, user_id=current_user.id)
     photo_ids = list(dict.fromkeys(body.photo_ids))
-    rows = (
-        (
-            await db.execute(
-                select(models.ProjectAsset.asset_id).where(
-                    models.ProjectAsset.project_id == body.project_id,
-                    models.ProjectAsset.asset_id.in_(photo_ids),
-                    models.ProjectAsset.user_id == current_user.id,
-                )
-            )
+    if body.project_id:
+        await ensure_project_access(
+            db, project_id=body.project_id, user_id=current_user.id
         )
-        .scalars()
-        .all()
-    )
-    found = set(rows)
+        known = select(models.ProjectAsset.asset_id).where(
+            models.ProjectAsset.project_id == body.project_id,
+            models.ProjectAsset.asset_id.in_(photo_ids),
+            models.ProjectAsset.user_id == current_user.id,
+        )
+    else:
+        known = select(models.Asset.id).where(
+            models.Asset.id.in_(photo_ids), models.Asset.user_id == current_user.id
+        )
+    found = set(await db.scalars(known))
     missing = [str(pid) for pid in photo_ids if pid not in found]
     if missing:
+        place = "project" if body.project_id else "library"
         raise HTTPException(
-            status_code=400, detail=f"Photo(s) not part of project: {missing}"
+            status_code=400, detail=f"Photo(s) not part of {place}: {missing}"
         )
     job = models.ExportJob(
         user_id=current_user.id,

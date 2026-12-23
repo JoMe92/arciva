@@ -12,6 +12,7 @@ const payload: ExportPhotosPayload = {
   contactSheetEnabled: false,
   contactSheetFormat: 'PDF',
   includeLocation: false,
+  includeEdits: true,
 }
 
 describe('exports', () => {

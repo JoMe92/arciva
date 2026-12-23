@@ -110,6 +110,27 @@ export async function exportSelectedPhotos(
   }
 }
 
+/** Exports each photo on its own, for devices that can do little with an archive. */
+export async function exportAsImages(
+  payload: ExportPhotosPayload,
+  options: ExportPhotosOptions = {}
+): Promise<File[]> {
+  const total = payload.photoIds.length
+  const images: File[] = []
+  options.onProgress?.({ completed: 0, total })
+  for (const photoId of payload.photoIds) {
+    const { image, downloadUrl } = await exportSelectedPhotos(
+      { ...payload, photoIds: [photoId] },
+      { signal: options.signal }
+    )
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl)
+    if (!image) throw new Error('The server did not return an image.')
+    images.push(image)
+    options.onProgress?.({ completed: images.length, total })
+  }
+  return images
+}
+
 async function waitForJobCompletion(
   jobId: string,
   total: number,

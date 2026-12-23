@@ -30,7 +30,3 @@ The interface is older than this design system. When you change one of these pla
 | Segments | `Segmented` in `ImageHubBrowser.tsx`, and the views in `TopBar.tsx` | One component |
 | Labels in capitals | `KeyDataGrid.tsx`, `ProjectIndex.tsx`, settings | `text-caption text-text-muted` |
 | Levels as numbers (`z-[72]`) | About 20 | `z-(--layer-dialog)` |
-
-## To decide
-
-- `frontend/moockup/` holds an old draft of buttons in 23 tones. Nothing uses it, and it contradicts this design system.

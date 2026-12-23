@@ -1,0 +1,108 @@
+# HTTP API
+
+The web app uses this API, and you can use it in scripts. A running server describes every request and response at `/docs`, and as OpenAPI at `/openapi.json`. This page gives the overview.
+
+> Arciva is in alpha: paths and fields can change with any release.
+
+## Log in
+
+The API uses a session cookie, `arciva_session`, which is valid for 14 days.
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"…"}' http://localhost:8000/auth/login
+curl -b cookies.txt http://localhost:8000/v1/projects
+```
+
+Without a valid session, the answer is 401. After 10 wrong passwords per address and minute, it is 429. Everybody only sees their own data.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /auth/signup` | Is the first account still to be created? |
+| `POST /auth/signup` | Create the first account |
+| `POST /auth/accounts` | Add an account (logged in) |
+| `POST /auth/login`, `POST /auth/logout` | Start and end a session |
+| `POST /auth/password` | Change the password |
+| `GET /auth/me` | The current account |
+
+## Projects
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `POST /v1/projects` | List, create |
+| `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
+| `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
+| `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
+| `POST /v1/projects/{id}/assets:link` | Add photos from the library |
+| `POST /v1/projects/{id}/assets:remove`, `assets:restore` | Take photos out, and undo it |
+| `POST /v1/projects/{id}/assets:turn` | Turn photos |
+| `POST /v1/projects/{id}/assets/interactions:apply` | Set stars, label, pick, reject |
+| `PATCH /v1/projects/{id}/assets/{asset_id}/quick-fix` | Save the edits |
+| `POST /v1/projects/{id}/assets/suggested-adjustments` | Automatic corrections |
+| `PUT /v1/projects/{id}/assets/{asset_id}/preview` | Choose the cover |
+
+## Upload
+
+| Request | Purpose |
+| --- | --- |
+| `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
+| `POST /v1/uploads/init` | Announce a file for the library |
+| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
+| `POST /v1/uploads/complete` | Start the processing |
+
+Tokens are kept in memory. A restart of the API ends open uploads, and the API must run as a single process.
+
+## Photos
+
+| Request | Purpose |
+| --- | --- |
+| `GET /v1/assets/{id}` | Details and metadata |
+| `GET /v1/assets/{id}/projects` | The projects that use the photo |
+| `GET /v1/assets/{id}/thumbs/256` | Small preview |
+| `GET /v1/assets/{id}/preview` | Large preview |
+| `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
+| `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
+| `POST /v1/assets/{id}/reprocess` | Process the photo again |
+
+A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
+
+## Library, looks and trash
+
+| Request | Purpose |
+| --- | --- |
+| `GET /v1/image-hub/assets` | Search and filter the library |
+| `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
+| `GET /v1/image-hub/asset-status` | Progress of the processing |
+| `GET /v1/image-hub/similar` | Groups of similar photos |
+| `POST /v1/image-hub/assets:turn`, `assets:date` | Turn photos, change the capture date |
+| `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
+| `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `POST /v1/trash` | List the trash, move photos there |
+| `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
+
+## Export
+
+See [Export service](export-service.md).
+
+## AI
+
+All of these are limited to the account that asks. `/docs` on a development server shows the fields.
+
+| Request | Effect |
+| --- | --- |
+| `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
+| `POST /v1/ai/photos` | Analyze photos from before |
+| `POST /v1/ai/search` | Search by meaning |
+| `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
+| `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
+| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant |
+| `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
+| `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question, undo an answer |
+| `POST /v1/assets:find-turns` | Find photos that are not upright |
+
+## Server
+
+`GET`, `PUT /v1/network-access` opens the desktop application to other devices.
+
+
+`GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.

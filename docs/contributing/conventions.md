@@ -1,24 +1,67 @@
-# Contributing & Workflow
+# Contributing
 
-This repo follows the guardrails in `Agents.md`. Use this guide as the human-friendly summary.
+Set up the project first: [Development setup](../backend/dev-guide.md).
 
-## Commit style
-- Use [Conventional Commits](https://www.conventionalcommits.org/) such as `feat(api): add project upload endpoint`.
-- Keep work on focused branches (e.g., `feat/backend-ingest`), then open PRs with context and testing notes.
+## How a change comes in
 
-## Coding expectations
-- Backend: Python 3.11+, FastAPI services with type hints, docstrings, and layered architecture (`routers/`, `services/`, `models/`, `schemas/`).
-- Frontend: React + TypeScript with modular components, TanStack Query for data flows, Tailwind for styling.
-- Update or add documentation whenever APIs or UI flows change.
+1. Create a branch from `develop`, for example `feat/photo-notes`.
+2. For changes in behaviour, read the matching specification in [`openspec/specs`](../../openspec/specs), and update it. Larger changes start as a proposal in `openspec/changes`.
+3. Write the code with tests, and update the documentation. Changes that a user sees belong in the [user guide](../user-guide/README.md), with new pictures if needed (see [Website](../../website/README.md)), new settings in [Configuration](../configuration.md).
+4. Run the [checks](#checks).
+5. Open a pull request to `develop`. Say what changes, why, and how you tested it.
 
-## Quality bar
-1. Format & lint (`black`, `ruff`, `mypy` for backend, ESLint/Prettier for frontend).
-2. Run targeted tests before pushing (unit + workflow scripts in readmes).
-3. Document significant architecture decisions via ADRs.
+**The repository is public.** Never commit photos of real people or places, screenshots that show them, tokens, or `.env` files.
 
-## Automation guardrails
-- `Agents.md` codifies requirements for AI assistants touching the repo. Reference it directly if you script or automate changes.
+## Commits and pull requests
 
-## Need more detail?
-- Architecture background: [arc42 overview](../architecture/arc42.md)
-- Dev environment runbooks: [Backend guide](../backend/dev-guide.md), [Local infra](../operations/local-infra.md)
+Commits and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, for example `feat(api): add project upload endpoint`. CI checks the title of the pull request.
+
+Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`, `build`, `ci`, `revert`.
+
+## Code
+
+- **Python:** 3.11, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
+- **TypeScript:** ESLint must pass. Requests belong in `src/shared/api/`, and colours come from the variables in `src/index.css`.
+- **Rust:** `cargo fmt`, and no warnings from `clippy`. Image processing that needs much computing power belongs here and not in Python.
+- **Both screen sizes:** check every change of the interface on a phone and a desktop.
+
+## Checks
+
+| Part | Commands |
+| --- | --- |
+| Backend, in `backend/` | `black --check .`, `flake8 .`, `pytest -q` |
+| Rust, in `native/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` |
+| Website, in `website/` | `npm ci`, `npm test` |
+| Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
+
+CI uses `black` 24.3.0. **The frontend tests do not run in CI**, so run them yourself.
+
+## CI
+
+| Workflow | Task |
+| --- | --- |
+| `backend-ci.yml` | Checks and tests for Python and Rust |
+| `frontend-ci.yml` | Lint and build |
+| `docker-check.yml` | Builds the image |
+| `codeql.yml` | Security analysis |
+| `commit-lint.yml` | Title of the pull request |
+| `release-drafter.yml` | Draft of the release notes |
+| `docker-release.yml` | Publishes the image |
+| `desktop.yml` | Builds and tests the desktop application, and attaches it to a release |
+| `website.yml` | Checks the website of the user guide, and publishes it from `main` |
+
+You can run a workflow on your machine with [act](https://github.com/nektos/act), which is part of the Pixi environment and needs Docker:
+
+```bash
+pixi run act -W .github/workflows/backend-ci.yml
+```
+
+## Releases
+
+1. Set the new version in `backend/app/main.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
+2. Publish the GitHub release with the tag `vX.Y.Z`.
+3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
+
+## Decisions
+
+Record decisions that shape the architecture as a [decision record](../architecture/adrs/README.md).

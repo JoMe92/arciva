@@ -51,6 +51,7 @@ Thumbs.db
 !.env.example
 .secrets
 .secrets_classic
+frontend/.certs/
 
 # Misc Backups & local scratch
 *.bak

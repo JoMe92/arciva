@@ -1,5 +1,7 @@
 # Arciva — Stone Trail Color System (v1.1, Improved)
 
+> **Status.** Design guideline, not a description of the code. The values in use are in `frontend/src/index.css`, and the binding behaviour is in [`openspec/specs`](../../openspec/specs), mainly `appearance`, `adaptive-layout` and `overlay-presentation`. Some tokens and patterns below were never implemented. Arciva is a web app; the notes on native iOS and Android apps do not apply today.
+
 **Owner:** Design System Team  
 **Applies to:** Web (React, Tailwind/CSS), iOS, Android  
 **Effective date:** 2025‑11‑09  

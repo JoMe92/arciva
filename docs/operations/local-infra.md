@@ -1,47 +1,51 @@
-# Local infrastructure (no Compose)
+# Running without containers
 
-Run Arciva locally on Linux without Docker/Compose using the Pixi-managed toolchain.
+Runs the API, the worker and the web app directly on your machine. Use it on arm64, where the [Pixi setup](../backend/dev-guide.md) is not available, or if you do not want Docker.
 
-## Prerequisites
-- Linux with Python 3.11+, Node 20+
-- Redis running locally; Postgres optional (SQLite works out of the box)
-- Pixi installed: `curl -fsSL https://pixi.sh/install.sh | bash`
-- Absolute paths for DB/media (e.g. `$HOME/arciva-data/db/app.db` and `$HOME/arciva-data/media`)
+## What you need
 
-## 1) Install dependencies
+- Python 3.11
+- [Rust](https://rustup.rs/), to build `native/`
+- exiftool (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libimage-exiftool-perl`)
+- Redis on port 6379
+- Node 24 and pnpm 12, see [Frontend setup](../frontend/setup.md)
+
+PostgreSQL is optional. Without it, Arciva uses SQLite.
+
+## Set up
+
 ```bash
-pixi install   # sets up Python, pnpm, exiftool, all deps
-```
-
-## 2) Configure env + data
-```bash
+python3.11 -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements.txt ./native
 cp backend/.env.example .env
-cp frontend/.env.example frontend/.env.local
-pixi run setup   # creates DB schema + media folders under .dev/app-data by default
+mkdir -p ~/arciva-data/db ~/arciva-data/media
 ```
-Key vars in `.env`:
-- `APP_DB_PATH`, `APP_MEDIA_ROOT` — must be absolute and writable
-- `REDIS_URL` — defaults to `redis://127.0.0.1:6379/0`
-- `DATABASE_URL` — set to Postgres DSN if you want Postgres instead of SQLite
-- `ALLOWED_ORIGINS__*` — CORS; keep `ALLOW_LAN_FRONTEND_ORIGINS=true` for LAN devices
 
-## 3) Start services
-Use your local Redis/Postgres instead of containers:
+The database is created at the first start. For PostgreSQL, set `DATABASE_URL` in `.env`.
+
+## Run
+
+Use one terminal for each, in the repository folder:
+
 ```bash
-USE_DOCKER=false pixi run dev-stack
-# or start pieces:
-pixi run dev-backend
-PYTHONPATH=. pixi run python -m arq backend.worker.worker.WorkerSettings
-pixi run dev-frontend
+. .venv/bin/activate && uvicorn backend.app.main:app --reload --port 8000
 ```
 
-## 4) Verify
-- API: http://localhost:8000/docs
-- Frontend: http://localhost:5173
-- Data/logs: `.dev/app-data` and `.dev/logs` (or your custom paths)
+```bash
+. .venv/bin/activate && PYTHONPATH=. arq backend.worker.worker.WorkerSettings
+```
 
-## 5) Backup/cleanup
-- SQLite DB: copy the file at `APP_DB_PATH`
-- Media: archive `APP_MEDIA_ROOT` (uploads/originals/derivatives/exports)
-- Logs: `.dev/logs`
-- Stop everything: `pixi run down`
+```bash
+pnpm --filter ./frontend dev
+```
+
+Open <http://localhost:5173>. The API is documented at <http://localhost:8000/docs>.
+
+With Pixi available, `USE_DOCKER=false pixi run dev-stack` starts the same, using your own Redis.
+
+After a change in `native/`, run `pip install ./native` again and restart both Python processes.
+
+## Data
+
+The photos and the database are in `~/arciva-data`, as set in `.env`, and the logs in `.dev/logs`. To start from scratch, stop everything and delete that data folder.

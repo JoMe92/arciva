@@ -128,6 +128,18 @@ describe('ProjectIndex', () => {
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
   })
 
+  it('offers two ways to begin', async () => {
+    server = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'No projects yet' })).toBeInTheDocument()
+    const picker = screen.getByLabelText('Photos to import') as HTMLInputElement
+    const click = vi.spyOn(picker, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos' }))
+    expect(click).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+    expect(await screen.findByRole('dialog', { name: 'New project' })).toBeInTheDocument()
+  })
+
   it('explains an empty archive without offering to create a project', async () => {
     server = [project('p1', 'Alps')]
     renderPage(true)

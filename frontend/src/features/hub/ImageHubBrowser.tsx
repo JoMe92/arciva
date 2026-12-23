@@ -36,6 +36,8 @@ import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
 import NoticeBar from '../../components/NoticeBar'
+import EmptyState from '../../components/EmptyState'
+import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
@@ -154,6 +156,8 @@ type ImageHubBrowserProps = {
   currentProjectId?: string | null
   /** While photos are picked on a phone, their actions replace the navigation. */
   onPickingChanged?: (picking: boolean) => void
+  /** Offered while there are no photos at all. */
+  onImport?: () => void
 }
 
 export default function ImageHubBrowser({
@@ -163,6 +167,7 @@ export default function ImageHubBrowser({
   onTilesLoaded,
   currentProjectId,
   onPickingChanged,
+  onImport,
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -589,10 +594,16 @@ export default function ImageHubBrowser({
     </div>
   )
 
+  // Nothing to search or filter.
+  const libraryEmpty =
+    !!onImport && tab === 'all' && !filtersPayload && !loading && !assetQuery.error && !tiles.length
+
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
-        <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+        <div
+          className={`flex-wrap items-center gap-2 lg:gap-3 ${libraryEmpty ? 'hidden' : 'flex'}`}
+        >
           {summaryOnTop && picking ? (
             // Narrow screens have no room for the source as well, which then stays as it is.
             <p
@@ -646,7 +657,7 @@ export default function ImageHubBrowser({
           </button>
         </div>
 
-        {filtersOpen ? (
+        {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
             {compact ? viewSwitch : null}
             <div className="flex items-center gap-1 lg:gap-2">
@@ -814,7 +825,7 @@ export default function ImageHubBrowser({
             aria-label="Photos"
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           >
-            {titleRow ? (
+            {titleRow && !libraryEmpty ? (
               <div
                 // Wider screens show the number of photos next to the search.
                 className={`flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9 ${summaryOnTop && tab === 'all' ? 'sm:hidden' : ''}`}
@@ -923,10 +934,18 @@ export default function ImageHubBrowser({
                     </button>
                   </>
                 )
+              ) : libraryEmpty ? (
+                <div className="flex h-full items-center justify-center overflow-auto">
+                  <EmptyState
+                    icon={<LibraryIcon />}
+                    title="No photos yet"
+                    action={{ label: 'Import photos', onSelect: onImport }}
+                  >
+                    All your photos will be here, whether or not they belong to a project.
+                  </EmptyState>
+                </div>
               ) : (
-                message(
-                  mode === 'page' ? 'No photos yet. Import some to get started.' : 'No photos.'
-                )
+                message('No photos.')
               )}
             </div>
             {loadingStopped && tiles.length ? (

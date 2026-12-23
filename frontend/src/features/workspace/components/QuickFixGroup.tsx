@@ -23,7 +23,22 @@ export function QuickFixGroup({
     const activeGroup = useContext(ActiveGroupContext)
 
     if (activeGroup !== null) {
-        return activeGroup === title ? <section aria-label={title}>{children}</section> : null
+        if (activeGroup !== title) return null
+        return (
+            <section aria-label={title}>
+                {onAuto ? (
+                    <button
+                        type="button"
+                        onClick={onAuto}
+                        aria-label={`Auto ${title.toLowerCase()}`}
+                        className="mb-2 h-11 w-full rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[13px] font-semibold text-[var(--text,#1F1E1B)] active:bg-[var(--surface-muted,#F3EBDD)]"
+                    >
+                        Auto
+                    </button>
+                ) : null}
+                {children}
+            </section>
+        )
     }
 
     return (
@@ -49,6 +64,7 @@ export function QuickFixGroup({
                     <button
                         type="button"
                         onClick={onAuto}
+                        aria-label={`Auto ${title.toLowerCase()}`}
                         className="rounded-md bg-[var(--surface-muted,#F3EBDD)] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text,#1F1E1B)] hover:bg-[var(--border,#EDE1C6)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
                     >
                         Auto

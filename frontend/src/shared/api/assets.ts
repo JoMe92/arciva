@@ -351,33 +351,32 @@ export async function saveQuickFixAdjustments(
   return (await res.json()) as AssetDetail
 }
 
-export type QuickFixBatchApplyPayload = {
-  assetIds: string[]
-  autoExposure?: boolean
-  autoWhiteBalance?: boolean
-  autoCrop?: boolean
+/** Values that suit a photo. A part is missing if there is nothing to go by. */
+export type SuggestedAdjustments = {
+  exposure?: { exposure: number; contrast: number; highlights: number; shadows: number }
+  color?: { temperature: number; tint: number }
+  /** Straightens the photo without empty corners. */
+  crop?: {
+    rotation: number
+    rect: { x: number; y: number; width: number; height: number }
+  }
 }
 
-export async function applyQuickFixBatch(
+/** Analyses up to 100 photos. Those that cannot be read are missing in the answer. */
+export async function suggestAdjustments(
   projectId: string,
-  payload: QuickFixBatchApplyPayload
-): Promise<AssetInteractionUpdateResponse> {
-  const body = {
-    asset_ids: payload.assetIds,
-    auto_exposure: payload.autoExposure,
-    auto_white_balance: payload.autoWhiteBalance,
-    auto_crop: payload.autoCrop,
-  }
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!, {
+  assetIds: string[]
+): Promise<Record<string, SuggestedAdjustments>> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ asset_ids: assetIds }),
   })
   if (!res.ok) {
     throw await errorFrom(res)
   }
-  return (await res.json()) as AssetInteractionUpdateResponse
+  return (await res.json()) as Record<string, SuggestedAdjustments>
 }
 
 /** A part of a photo in full size as a JPEG. All but `photo_width` are fractions. */

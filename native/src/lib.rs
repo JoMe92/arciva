@@ -3,6 +3,7 @@
 //! Decoding, resizing and edits run here without holding the Python GIL, and so does
 //! the list of all photos of a project.
 
+mod auto;
 mod export;
 mod jpeg;
 mod list;
@@ -135,6 +136,17 @@ impl FinishedPhoto {
     }
 }
 
+/// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
+/// fine or cannot be judged is missing.
+#[pyfunction]
+fn suggest_adjustments(py: Python<'_>, source: Source) -> PyResult<String> {
+    py.detach(|| {
+        let suggestion = auto::suggest(&source.read()?)?;
+        serde_json::to_string(&suggestion).map_err(|e| e.to_string())
+    })
+    .map_err(PyValueError::new_err)
+}
+
 /// The JSON of the photos in `rows`, with the URLs of the images that exist.
 #[pyfunction]
 fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyResult<Py<PyBytes>> {
@@ -149,5 +161,6 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<FinishedPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

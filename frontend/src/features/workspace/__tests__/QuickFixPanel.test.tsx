@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createDefaultQuickFixState } from '../quickFixState'
 
-function renderPanel(compact: boolean) {
+function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
   const state = createDefaultQuickFixState()
   state.vignette.amount = -0.4
   render(
@@ -14,6 +14,7 @@ function renderPanel(compact: boolean) {
       selectionCount={1}
       onStartCrop={vi.fn()}
       cropping={false}
+      onAuto={onAuto}
       quickFixState={state}
       onQuickFixChange={vi.fn()}
       onQuickFixGroupReset={vi.fn()}
@@ -48,6 +49,21 @@ describe('QuickFixPanel', () => {
       fireEvent.click(button)
       expect(screen.getAllByRole('region')).toHaveLength(1)
     }
+  })
+
+  it.each([true, false])('sets a tool to what suits the photo (compact: %s)', (compact) => {
+    const onAuto = vi.fn()
+    renderPanel(compact, onAuto)
+    const open = (name: string) => {
+      if (compact) fireEvent.click(screen.getByRole('button', { name }))
+    }
+    open('Exposure')
+    fireEvent.click(screen.getByRole('button', { name: 'Auto exposure' }))
+    open('Color')
+    fireEvent.click(screen.getByRole('button', { name: 'Auto color' }))
+    open('Crop')
+    fireEvent.click(screen.getByRole('button', { name: 'Straighten' }))
+    expect(onAuto.mock.calls).toEqual([['auto_exposure'], ['auto_white_balance'], ['auto_crop']])
   })
 
   it('shows all groups on larger screens', () => {

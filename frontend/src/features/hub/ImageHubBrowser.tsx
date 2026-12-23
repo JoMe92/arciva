@@ -627,7 +627,12 @@ export default function ImageHubBrowser({
   const pickedLabel =
     compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
   const summary = (
-    <div className="flex flex-shrink-0 items-center gap-1">
+    <div
+      className={`flex items-center gap-1 ${
+        // All actions must be reachable, however long their names are.
+        pickedTiles.length && !compact ? 'min-w-0 flex-wrap' : 'flex-shrink-0'
+      }`}
+    >
       <span
         className={`text-xs text-[var(--text-muted,#6B645B)] ${summaryOnTop ? 'max-sm:sr-only' : ''}`}
         aria-live="polite"
@@ -653,7 +658,7 @@ export default function ImageHubBrowser({
               type="button"
               onClick={onSelect}
               aria-label={label}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] xl:px-3 ${
                 danger ? 'text-[var(--danger,#C73A37)]' : ''
               }`}
             >

@@ -621,7 +621,10 @@ async def startup(ctx):
 
 
 class WorkerSettings:
-    redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
+    # Without Redis, backend/worker/local.py runs the jobs.
+    redis_settings = (
+        RedisSettings.from_dsn(SETTINGS.redis_url) if SETTINGS.redis_url else None
+    )
     functions = [
         ingest_asset,
         create_missing_previews,

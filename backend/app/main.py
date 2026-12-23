@@ -22,8 +22,10 @@ from .routers import (
     trash,
     export_jobs,
     auth,
+    network,
 )
 from .logging_utils import setup_logging
+from .services import jobs
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -155,7 +157,19 @@ def create_app() -> FastAPI:
         startup_logger.info("Ensuring base schema on %s", db_label)
         await ensure_base_schema()
         startup_logger.info("Base schema ready on %s", db_label)
-        yield
+        if s.redis_url:
+            yield
+            return
+        from backend.worker.local import LocalJobs
+
+        local_jobs = LocalJobs(s.worker_concurrency)
+        jobs.use_local_queue(local_jobs)
+        await local_jobs.start()
+        try:
+            yield
+        finally:
+            jobs.use_local_queue(None)
+            await local_jobs.stop()
 
     app = FastAPI(title="Arciva API", version="0.47.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
@@ -181,9 +195,13 @@ def create_app() -> FastAPI:
     app.include_router(looks.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)
+    app.include_router(network.router)
 
     @app.get("/health")
     async def health():
+        # Lets a second start of the desktop application find the first one.
+        if s.app_env == "desktop":
+            return {"ok": True, "app": "arciva-desktop"}
         return {"ok": True}
 
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))

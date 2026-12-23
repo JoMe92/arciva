@@ -6,6 +6,8 @@ const API_BASE = (() => {
   if (typeof window === 'undefined') {
     return ''
   }
+  // The server that sent the page also has the API, whatever its port is.
+  if (import.meta.env.PROD && !import.meta.env.VITE_API_PORT) return window.location.origin
   const apiPort = (import.meta.env.VITE_API_PORT ?? '8000').toString()
   const protocol = window.location.protocol || 'http:'
   const hostname = window.location.hostname || 'localhost'

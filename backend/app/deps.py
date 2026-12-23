@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     app_db_path: str = "/data/db/app.db"
     app_media_root: str = "/data/media"
     database_url: str = ""
+    # Empty: this process does the work of the worker as well.
     redis_url: str = "redis://127.0.0.1:6379/0"
 
     fs_root: str = ""

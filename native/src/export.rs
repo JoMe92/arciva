@@ -16,6 +16,8 @@ use tiff::Directory;
 const BLOCK_BYTES: usize = 512 * 1024;
 /// Higher levels take twice as long for files that are 5 % smaller.
 const LEVEL: u32 = 3;
+/// Below this, a JPEG is of no use.
+const LOWEST_QUALITY: u8 = 20;
 
 #[derive(Clone, Copy)]
 pub enum Format {
@@ -35,7 +37,12 @@ impl Format {
     }
 }
 
-pub fn encode(photo: Rendered, format: Format) -> Result<Vec<u8>, String> {
+/// `max_bytes` limits the size of a JPEG, at the cost of its quality.
+pub fn encode(
+    photo: Rendered,
+    format: Format,
+    max_bytes: Option<usize>,
+) -> Result<Vec<u8>, String> {
     match format {
         Format::Jpeg { quality } => {
             let size = "unexpected image size";
@@ -45,11 +52,38 @@ pub fn encode(photo: Rendered, format: Format) -> Result<Vec<u8>, String> {
             } else {
                 RgbImage::from_raw(photo.width, photo.height, photo.pixels).ok_or(size)?
             };
-            jpeg::encode(&image, photo.icc.as_deref(), quality, SamplingFactor::F_1_1)
+            encode_jpeg(&image, photo.icc.as_deref(), quality, max_bytes)
         }
         Format::Png => encode_png(&photo),
         Format::Tiff => encode_tiff(&photo),
     }
+}
+
+/// The best quality up to `quality` that is small enough.
+fn encode_jpeg(
+    image: &RgbImage,
+    icc: Option<&[u8]>,
+    quality: u8,
+    max_bytes: Option<usize>,
+) -> Result<Vec<u8>, String> {
+    let encode = |quality| jpeg::encode(image, icc, quality, SamplingFactor::F_1_1);
+    let best = encode(quality)?;
+    let Some(most) = max_bytes.filter(|most| best.len() > *most) else {
+        return Ok(best);
+    };
+    let mut fitting = None;
+    let (mut low, mut high) = (LOWEST_QUALITY, quality.saturating_sub(1));
+    while low <= high {
+        let middle = low + (high - low) / 2;
+        let file = encode(middle)?;
+        if file.len() <= most {
+            fitting = Some(file);
+            low = middle + 1;
+        } else {
+            high = middle - 1;
+        }
+    }
+    fitting.ok_or_else(|| "it does not fit into the largest file size".into())
 }
 
 /// A PNG or TIFF with more than 8 bits per color, if the photo has them. Nothing for
@@ -341,7 +375,7 @@ mod tests {
                 for name in ["PNG", "TIFF"] {
                     let format = Format::parse(name, 0).unwrap();
                     let expected = photo(width, height, has_alpha);
-                    let file = encode(photo(width, height, has_alpha), format).unwrap();
+                    let file = encode(photo(width, height, has_alpha), format, None).unwrap();
                     let mut decoder = image::ImageReader::new(Cursor::new(&file))
                         .with_guessed_format()
                         .unwrap()
@@ -361,6 +395,18 @@ mod tests {
     }
 
     #[test]
+    fn jpegs_get_as_small_as_asked() {
+        let format = Format::Jpeg { quality: 90 };
+        let best = encode(photo(300, 200, false), format, None).unwrap();
+        let same = encode(photo(300, 200, false), format, Some(best.len())).unwrap();
+        assert!(same == best);
+        let most = best.len() * 2 / 3;
+        let small = encode(photo(300, 200, false), format, Some(most)).unwrap();
+        assert!(small.len() <= most && small.len() > most / 2);
+        assert!(encode(photo(300, 200, false), format, Some(100)).is_err());
+    }
+
+    #[test]
     fn all_bits_survive_turning() {
         use crate::photo::open;
         use image::{ImageBuffer, ImageFormat, Luma, Rgb};
@@ -376,7 +422,7 @@ mod tests {
                 assert!(encode_deep(&photo, Format::Jpeg { quality: 90 }).is_none());
             }
         }
-        let flat = encode(photo(4, 4, false), Format::Png).unwrap();
+        let flat = encode(photo(4, 4, false), Format::Png, None).unwrap();
         assert!(encode_deep(&open(&flat, 1).unwrap(), Format::Png).is_none());
     }
 
@@ -384,7 +430,7 @@ mod tests {
     fn jpeg_shows_transparency_in_white() {
         let mut transparent = photo(16, 16, true);
         transparent.pixels = [200, 0, 0, 0].repeat(256);
-        let file = encode(transparent, Format::Jpeg { quality: 90 }).unwrap();
+        let file = encode(transparent, Format::Jpeg { quality: 90 }, None).unwrap();
         let decoded = image::load_from_memory(&file).unwrap().into_rgb8();
         assert!(decoded.pixels().all(|p| p.0.iter().all(|v| *v > 250)));
     }

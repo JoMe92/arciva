@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchPhotoPart } from '../../shared/api/assets'
+import { fetchPhotoPart } from '../api/assets'
 
 /** A part of a photo, as fractions of its width and height. */
 export type PhotoPart = { x: number; y: number; width: number; height: number }
@@ -11,6 +11,9 @@ type SharpPart = PhotoPart & {
   /** Width of the whole photo for which this part is sharp, in pixels of the screen. */
   photoWidth: number
 }
+
+/** Smaller photos have no more pixels than their preview. */
+export const PREVIEW_LONG_EDGE = 2048
 
 /** The photo has come to rest. */
 const SETTLED_MS = 150

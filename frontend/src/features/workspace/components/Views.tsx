@@ -19,7 +19,7 @@ import { CropFrame } from './CropFrame'
 import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
-import { useSharpPart } from '../useSharpPart'
+import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
 export function GridView({
@@ -221,9 +221,6 @@ function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
 }
 
 type Point = { x: number; y: number }
-
-/** Smaller photos have no more pixels than their preview. */
-const PREVIEW_LONG_EDGE = 2048
 
 export function DetailView({
   items,

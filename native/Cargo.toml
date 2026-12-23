@@ -1,6 +1,6 @@
 [package]
 name = "arciva-imaging"
-version = "0.33.0"
+version = "0.34.0"
 edition = "2021"
 description = "Native image pipeline for Arciva"
 license = "MIT"

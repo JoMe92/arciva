@@ -33,11 +33,38 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
   return result
 }
 
+/** The color profile of a JPEG, which may be split into several parts. */
+export function profileOfJpeg(file: ArrayBuffer): Uint8Array | null {
+  const bytes = new Uint8Array(file)
+  const view = new DataView(file)
+  const parts: Uint8Array[] = []
+  for (let at = 2; at + 4 <= bytes.length && bytes[at] === 0xff;) {
+    const marker = bytes[at + 1]
+    // The image begins.
+    if (marker === 0xda) break
+    const length = view.getUint16(at + 2)
+    const segment = bytes.subarray(at + 4, at + 2 + length)
+    if (marker === 0xe2 && String.fromCharCode(...segment.subarray(0, 12)) === 'ICC_PROFILE\0')
+      parts[segment[12]] = segment.subarray(14)
+    at += 2 + length
+  }
+  const found = parts.filter(Boolean)
+  if (!found.length) return null
+  const profile = new Uint8Array(found.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of found) {
+    profile.set(part, at)
+    at += part.length
+  }
+  return profile
+}
+
 /** `pixels` has one value (gray) or four values (RGBA) for each pixel. */
 export async function encodePng(
   pixels: Uint8Array | Uint8ClampedArray,
   width: number,
-  height: number
+  height: number,
+  profile: Uint8Array | null = null
 ): Promise<Blob> {
   const channels = pixels.length / (width * height)
   if (channels !== 1 && channels !== 4) throw new Error('Unexpected number of pixels')
@@ -61,10 +88,21 @@ export async function encodePng(
   const parts = [
     new Uint8Array(SIGNATURE),
     chunk('IHDR', header),
+    ...(profile ? [chunk('iCCP', await packedProfile(profile))] : []),
     chunk('IDAT', packed),
     chunk('IEND', new Uint8Array()),
   ]
   return new Blob(parts as BlobPart[], { type: 'image/png' })
+}
+
+async function packedProfile(profile: Uint8Array): Promise<Uint8Array> {
+  const packed = await through(profile, new CompressionStream('deflate'))
+  const name = new TextEncoder().encode('photo')
+  // Two zeros: the end of the name, and the only way of packing.
+  const data = new Uint8Array(name.length + 2 + packed.length)
+  data.set(name)
+  data.set(packed, name.length + 2)
+  return data
 }
 
 function paeth(a: number, b: number, c: number): number {

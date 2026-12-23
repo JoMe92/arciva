@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { decodePng, encodePng } from '../png'
+import { decodePng, encodePng, profileOfJpeg } from '../png'
 
 describe('PNG files', () => {
   it('keep the colors of transparent pixels', async () => {
@@ -35,6 +35,24 @@ describe('PNG files', () => {
         ])
       }
     }
+  })
+
+  it('keep the color profile of a JPEG', async () => {
+    const letters = (text: string) => Array.from(text, (letter) => letter.charCodeAt(0))
+    const segment = (marker: number, data: number[]) => [0xff, marker, 0, data.length + 2, ...data]
+    const part = (number: number, text: string) =>
+      segment(0xe2, [...letters('ICC_PROFILE\0'), number, 2, ...letters(text)])
+    const start = [0xff, 0xd8, ...segment(0xe0, letters('JFIF'))]
+    // The order of the parts is not fixed.
+    const jpeg = [...start, ...part(2, 'file'), ...part(1, 'pro'), 0xff, 0xda, 0, 2]
+    const profile = profileOfJpeg(Uint8Array.from(jpeg).buffer)
+    expect(new TextDecoder().decode(profile!)).toBe('profile')
+    expect(profileOfJpeg(Uint8Array.from([...start, 0xff, 0xda]).buffer)).toBeNull()
+
+    const pixels = Uint8Array.from({ length: 16 }, (_, index) => index)
+    const png = await (await encodePng(pixels, 2, 2, profile)).arrayBuffer()
+    expect(new TextDecoder('latin1').decode(png)).toContain('iCCPphoto\0\0')
+    expect(Array.from((await decodePng(png)).data)).toEqual(Array.from(pixels))
   })
 
   it('refuses other files', async () => {

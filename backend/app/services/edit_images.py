@@ -52,8 +52,10 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
             if max(width, height) > MAX_SIDE or width * height > MAX_PIXELS:
                 raise ValueError("The image is too large.")
             target = BytesIO()
+            compact = _compact(image)
             # Nothing else from the file is kept.
-            _compact(image).save(target, "PNG", compress_level=4)
+            profile = None if compact.mode == "L" else image.info.get("icc_profile")
+            compact.save(target, "PNG", compress_level=4, icc_profile=profile)
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise ValueError("This is not a PNG image.") from exc
     png = target.getvalue()
@@ -71,20 +73,15 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
     return name
 
 
-def for_screen(path: Path, preview: Path | None) -> bytes:
+def for_screen(path: Path) -> bytes:
     """The PNG as the editor needs it.
 
     Parts of a photo are kept with the color values of the photo, as exports need them.
     Browsers turn those of the preview into sRGB, and so must be done here.
     """
     data = path.read_bytes()
-    if preview is None:
-        return data
     with Image.open(BytesIO(data)) as file:
-        if file.mode == "L":
-            return data
-        with Image.open(preview) as photo:
-            profile = photo.info.get("icc_profile")
+        profile = file.info.get("icc_profile")
         if not profile:
             return data
         image = file.convert("RGBA")

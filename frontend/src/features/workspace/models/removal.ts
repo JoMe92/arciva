@@ -1,6 +1,6 @@
 import { fetchPhotoPart } from '../../../shared/api/assets'
 import { storeEditImage } from '../../../shared/api/editImages'
-import { encodePng } from '../../../shared/png'
+import { encodePng, profileOfJpeg } from '../../../shared/png'
 import { bitmapPixels } from '../layers/photoPixels'
 import type { Patch, Stroke } from '../layers/types'
 import { createDefaultQuickFixState, quickFixStateToPayload } from '../quickFixState'
@@ -95,7 +95,7 @@ async function readPart(
   state: QuickFixState,
   [x, y, width, height]: Rect,
   ratio: number
-): Promise<ImageData> {
+): Promise<{ image: ImageData; profile: Uint8Array | null }> {
   const scale = scaleOf(ratio)
   const longest = Math.max(width * scale[0], height * scale[1])
   const jpeg = await fetchPhotoPart(
@@ -114,7 +114,8 @@ async function readPart(
     },
     new AbortController().signal
   )
-  return bitmapPixels(await createImageBitmap(jpeg, { colorSpaceConversion: 'none' }))
+  const bitmap = await createImageBitmap(jpeg, { colorSpaceConversion: 'none' })
+  return { image: bitmapPixels(bitmap), profile: profileOfJpeg(await jpeg.arrayBuffer()) }
 }
 
 /** Replaces something with what could be behind it. Null if nothing is marked. */
@@ -128,7 +129,7 @@ export async function removeFromPhoto(
   const place = placeOf(unwanted, ratio)
   if (!place) return null
   const part = surroundings(place, ratio)
-  const image = await readPart(source, state, part, ratio)
+  const { image, profile } = await readPart(source, state, part, ratio)
   const { width, height, data } = image
 
   // Objects shine a little into what is around them, so that a border would stay.
@@ -154,7 +155,10 @@ export async function removeFromPhoto(
     patch.set(filled.subarray(from * 4, (from + patchWidth) * 4), y * patchWidth * 4)
     for (let x = 0; x < patchWidth; x++) patch[(y * patchWidth + x) * 4 + 3] = cover[from + x]
   }
-  const name = await storeEditImage(source.assetId, await encodePng(patch, patchWidth, patchHeight))
+  const name = await storeEditImage(
+    source.assetId,
+    await encodePng(patch, patchWidth, patchHeight, profile)
+  )
   return {
     type: 'patch',
     image: name,

@@ -450,13 +450,11 @@ async def get_edit_image(
     current_user: models.User = Depends(get_current_user),
 ):
     asset = await _ready_asset(db, asset_id, current_user)
-    storage = PosixStorage.from_env()
-    path = storage.edit_images(asset.id) / f"{name}.png"
+    path = PosixStorage.from_env().edit_images(asset.id) / f"{name}.png"
     if not path.is_file():
         raise HTTPException(404, "This image does not exist.")
-    preview = derivatives.find_preview(asset, storage)
     await db.close()
-    png = await asyncio.to_thread(edit_images.for_screen, path, preview and preview[1])
+    png = await asyncio.to_thread(edit_images.for_screen, path)
     # The name stands for the content.
     headers = {"Cache-Control": "private, max-age=31536000, immutable"}
     return Response(png, media_type="image/png", headers=headers)

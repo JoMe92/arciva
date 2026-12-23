@@ -166,19 +166,30 @@ async def test_model_files(client, monkeypatch, tmp_path):
     assert (await client.get("/v1/edit-models/other.onnx")).status_code == 404
 
 
-def test_colors_for_the_screen(tmp_path):
-    """Parts of a photo look like the preview, which has a color profile."""
-    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
-    preview = tmp_path / "preview.jpg"
-    Image.new("RGB", (8, 8)).save(preview, icc_profile=profile)
-    part = tmp_path / "part.png"
-    # Transparent places keep their colors, as soft edges need them.
-    Image.new("RGBA", (4, 4), (200, 60, 30, 0)).save(part)
-    shown = Image.open(BytesIO(edit_images.for_screen(part, preview)))
-    color = shown.getpixel((1, 1))
-    assert color == pytest.approx((200, 60, 30, 0), abs=2)
+def test_colors_for_the_screen():
+    """Parts of a photo look like its preview, which browsers turn into sRGB."""
+    # Has red and blue the other way round.
+    profile = bytearray(
+        ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    )
+    red, blue = profile.index(b"rXYZ"), profile.index(b"bXYZ")
+    profile[red : red + 4], profile[blue : blue + 4] = b"bXYZ", b"rXYZ"
+    storage, asset_id = PosixStorage.from_env(), uuid.uuid4()
 
-    mask = tmp_path / "mask.png"
-    Image.new("L", (4, 4), 99).save(mask)
-    assert edit_images.for_screen(mask, preview) == mask.read_bytes()
-    assert edit_images.for_screen(part, None) == part.read_bytes()
+    def shown(image, **options):
+        with BytesIO() as buffer:
+            image.save(buffer, "PNG", **options)
+            name = edit_images.store(storage, asset_id, buffer.getvalue())
+        path = storage.edit_images(asset_id) / f"{name}.png"
+        with Image.open(path) as kept:
+            # Exports use the values of the photo.
+            assert kept.getpixel((1, 1)) == image.getpixel((1, 1))
+        return Image.open(BytesIO(edit_images.for_screen(path))).getpixel((1, 1))
+
+    # Transparent places keep their colors, as soft edges need them.
+    part = Image.new("RGBA", (4, 4), (200, 60, 30, 0))
+    changed = shown(part, icc_profile=bytes(profile))
+    assert changed == pytest.approx((30, 60, 200, 0), abs=3)
+    assert shown(part) == (200, 60, 30, 0)
+    mask = Image.new("L", (4, 4), 99)
+    assert shown(mask, icc_profile=bytes(profile)) == 99

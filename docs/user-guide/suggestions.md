@@ -11,7 +11,7 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first three need nothing else, and no photo leaves your server. The others are off until you [switch them on](#switch-on-the-ai). They are new after version 0.47.0, as is turning photos upright.
+The first three need nothing else, and no photo leaves your server. The others are off until you [switch them on](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
 
 ## Automatic corrections
 

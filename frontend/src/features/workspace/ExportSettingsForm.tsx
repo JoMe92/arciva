@@ -6,9 +6,6 @@ const MIN_LONG_EDGE = 256
 const MAX_LONG_EDGE = 12_000
 const QUALITIES = [70, 80, 90, 100]
 
-const control =
-  'h-11 w-full rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[14px]'
-
 export function longEdgeError({ sizeMode, longEdge }: ExportSettingsSnapshot) {
   if (sizeMode === 'original' || (longEdge >= MIN_LONG_EDGE && longEdge <= MAX_LONG_EDGE)) {
     return null
@@ -46,7 +43,7 @@ export const exportSettingsError = (settings: ExportSettingsSnapshot) =>
 
 function Problem({ children }: { children: ReactNode }) {
   return children ? (
-    <p role="alert" className="mt-1 text-[12px] text-[var(--danger,#C73A37)]">
+    <p role="alert" className="field-error">
       {children}
     </p>
   ) : null
@@ -54,8 +51,8 @@ function Problem({ children }: { children: ReactNode }) {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block text-[13px] font-medium">
-      <span className="mb-1 block">{label}</span>
+    <label className="field-label">
+      {label}
       {children}
     </label>
   )
@@ -90,7 +87,7 @@ export function ExportSettingsForm({
           onChange={(event) =>
             onChange({ outputFormat: event.target.value as typeof settings.outputFormat })
           }
-          className={control}
+          className="field"
         >
           <option value="JPEG">JPEG</option>
           <option value="PNG">PNG</option>
@@ -102,7 +99,7 @@ export function ExportSettingsForm({
           <select
             value={settings.jpegQuality}
             onChange={(event) => onChange({ jpegQuality: Number(event.target.value) })}
-            className={control}
+            className="field"
           >
             {QUALITIES.map((value) => (
               <option key={value} value={value}>
@@ -129,7 +126,7 @@ export function ExportSettingsForm({
               )
             }
             aria-invalid={Boolean(error)}
-            className={control}
+            className="field"
           />
         </Field>
         <Problem>{error}</Problem>
@@ -145,7 +142,7 @@ export function ExportSettingsForm({
                 : { contactSheetEnabled: false }
             )
           }}
-          className={control}
+          className="field"
         >
           <option value="">None</option>
           <option value="PDF">PDF</option>
@@ -160,7 +157,7 @@ export function ExportSettingsForm({
             onChange={(event) =>
               onChange({ rawHandling: event.target.value as typeof settings.rawHandling })
             }
-            className={control}
+            className="field"
           >
             <option value="developed">Use the JPEG of the camera</option>
             <option value="raw">Develop the RAW file</option>
@@ -181,7 +178,7 @@ export function ExportSettingsForm({
                 onChange({ maxFileKb: event.target.value ? Number(event.target.value) : null })
               }
               aria-invalid={Boolean(limitError)}
-              className={control}
+              className="field"
             />
           </Field>
           <Problem>{limitError}</Problem>
@@ -191,7 +188,7 @@ export function ExportSettingsForm({
         <select
           value={settings.sharpening}
           onChange={(event) => onChange({ sharpening: event.target.value as ExportSharpening })}
-          className={control}
+          className="field"
         >
           <option value="none">Off</option>
           <option value="low">Low</option>
@@ -207,7 +204,7 @@ export function ExportSettingsForm({
             setOwnName(own)
             onChange({ namePattern: own ? settings.namePattern || '{name}' : event.target.value })
           }}
-          className={control}
+          className="field"
         >
           {NAME_CHOICES.map(({ pattern, label }) => (
             <option key={pattern} value={pattern}>
@@ -227,11 +224,11 @@ export function ExportSettingsForm({
               spellCheck={false}
               onChange={(event) => onChange({ namePattern: event.target.value })}
               aria-invalid={Boolean(nameError)}
-              className={control}
+              className="field"
             />
           </Field>
           <Problem>{nameError}</Problem>
-          <p className="mt-1 text-[12px] text-[var(--text-muted,#6B645B)]">
+          <p className="field-hint">
             Possible: {NAME_PARTS.map((part) => `{${part}}`).join(' ')}
           </p>
         </div>
@@ -243,7 +240,7 @@ export function ExportSettingsForm({
             maxLength={100}
             placeholder="None"
             onChange={(event) => changeMark({ text: event.target.value })}
-            className={control}
+            className="field"
           />
         </Field>
       </div>
@@ -253,7 +250,7 @@ export function ExportSettingsForm({
             <select
               value={watermark.place}
               onChange={(event) => changeMark({ place: event.target.value as WatermarkPlace })}
-              className={control}
+              className="field"
             >
               <option value="bottom-right">Bottom right</option>
               <option value="bottom-left">Bottom left</option>
@@ -268,7 +265,7 @@ export function ExportSettingsForm({
               onChange={(event) =>
                 changeMark({ tone: event.target.value as typeof watermark.tone })
               }
-              className={control}
+              className="field"
             >
               <option value="light">White</option>
               <option value="dark">Black</option>
@@ -282,7 +279,7 @@ export function ExportSettingsForm({
               step={5}
               value={Math.round(watermark.size * 100)}
               onChange={(event) => changeMark({ size: Number(event.target.value) / 100 })}
-              className="h-11 w-full accent-[var(--primary,#A56A4A)]"
+              className="h-control w-full accent-primary"
             />
           </Field>
           <Field label={`Opacity of the watermark: ${Math.round(watermark.opacity * 100)} %`}>
@@ -293,7 +290,7 @@ export function ExportSettingsForm({
               step={5}
               value={Math.round(watermark.opacity * 100)}
               onChange={(event) => changeMark({ opacity: Number(event.target.value) / 100 })}
-              className="h-11 w-full accent-[var(--primary,#A56A4A)]"
+              className="h-control w-full accent-primary"
             />
           </Field>
         </>

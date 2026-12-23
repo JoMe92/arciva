@@ -31,7 +31,7 @@ With the Vite server, the web app calls port 8000 of the host it was opened from
 
 - [Frontend structure](../learning/frontend-structure.md) explains the folders.
 - Server data goes through TanStack Query, with the requests in `src/shared/api/`.
-- Colours and other design values are CSS variables in `src/index.css`. There is no `tailwind.config.js`. Use the variables instead of fixed colours, so that the dark theme works.
+- The interface follows the [design system](../design-system/README.md). Its values are in `src/index.css` and `src/design-system/`; there is no `tailwind.config.js`. The development server shows all elements on <http://localhost:5173/design-system.html>.
 - Edits are previewed by the WASM renderer in a web worker, in `src/features/workspace/worker/`.
 - Every change must work on a phone and on a desktop.
 

@@ -318,6 +318,8 @@ export type QuickFixAdjustmentsPayload = {
   dehaze?: any | null
   denoise?: any | null
   distortion?: any | null
+  layers?: any[] | null
+  retouch?: any[] | null
 }
 
 export async function previewQuickFix(
@@ -347,7 +349,8 @@ export async function saveQuickFixAdjustments(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
+    // The server keeps layers and repairs that are not mentioned.
+    body: JSON.stringify({ layers: [], retouch: [], ...payload }),
   })
   if (!res.ok) {
     throw await errorFrom(res)

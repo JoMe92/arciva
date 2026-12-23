@@ -8,9 +8,9 @@
 - [x] 2.3 Exports and magnified parts with layers and repairs
 
 ## 3. App
-- [ ] 3.1 List of layers, adjustments of the chosen one
-- [ ] 3.2 Masks on the photo: gradients, brush, brightness, color
-- [ ] 3.3 Clone and heal
+- [x] 3.1 List of layers, adjustments of the chosen one
+- [x] 3.2 Masks on the photo: gradients, brush, brightness, color
+- [x] 3.3 Clone and heal
 
 ## 4. Models
 - [ ] 4.1 Find an object by a click

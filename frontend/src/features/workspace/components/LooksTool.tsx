@@ -6,7 +6,7 @@ import { deleteLook, fetchLooks, saveLook } from '../../../shared/api/looks'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
 import {
   areQuickFixStatesEqual,
-  hasLook,
+  hasPortableLook,
   quickFixStateFromApi,
   quickFixStateToPayload,
   withFraming,
@@ -169,7 +169,7 @@ export function LooksTool({
         </div>
       ) : null}
 
-      {hasLook(state) ? (
+      {hasPortableLook(state) ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()

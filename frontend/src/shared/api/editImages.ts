@@ -1,0 +1,25 @@
+import { requireBase } from './base'
+import { errorFrom } from './request'
+
+/** Keeps an image that the edits of a photo refer to by the returned name. */
+export async function storeEditImage(assetId: string, png: Blob): Promise<string> {
+  const res = await fetch(requireBase(`/v1/assets/${assetId}/edit-images`), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'image/png' },
+    body: png,
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return ((await res.json()) as { name: string }).name
+}
+
+export async function fetchEditImage(
+  assetId: string,
+  name: string,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  const url = requireBase(`/v1/assets/${assetId}/edit-images/${name}?v=${name}`)
+  const res = await fetch(url, { credentials: 'include', signal })
+  if (!res.ok) throw await errorFrom(res)
+  return res.arrayBuffer()
+}

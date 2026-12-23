@@ -1,30 +1,28 @@
 import { useCallback, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { turnPhotos, type AssetDetail, type AssetListItem } from '../../shared/api/assets'
 import { countLabel } from '../hub/utils'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 8
 
+export type Turn = 1 | 3
 type Step = { description: string; undo: () => void; redo: () => void }
-type Turn = 1 | 3
 
 /** Turns photos on the server, which also turns their crops in all projects. */
 export function useTurnPhotos({
-  projectId,
+  turnBatch,
+  onFinished,
   saveEdits,
-  onTurned,
   notify,
   pushStep,
 }: {
-  projectId: string | undefined
+  /** Returns the photos that were turned, and shows them. */
+  turnBatch: (ids: string[], quarters: Turn) => Promise<string[]>
+  onFinished: () => void
   /** Has to be finished before the server turns the edits. Returns false if it failed. */
-  saveEdits: (ids: string[]) => Promise<boolean>
-  onTurned: (items: AssetListItem[]) => void
+  saveEdits?: (ids: string[]) => Promise<boolean>
   notify: (notice: { message: string; step?: Step }) => void
-  pushStep: (step: Step) => void
+  pushStep?: (step: Step) => void
 }) {
-  const queryClient = useQueryClient()
   // One turn after the other, so quick clicks add up.
   const queueRef = useRef<Promise<unknown>>(Promise.resolve())
   const pendingRef = useRef(0)
@@ -49,49 +47,28 @@ export function useTurnPhotos({
       const turned: string[] = []
       let reason = ''
       try {
-        if (!(await saveEdits(ids))) throw new Error('Their edits could not be saved.')
+        if (saveEdits && !(await saveEdits(ids))) {
+          throw new Error('Their edits could not be saved.')
+        }
         for (let start = 0; start < ids.length; start += BATCH) {
           if (ids.length > BATCH) {
             notify({ message: `Turning photos: ${start} of ${ids.length}…` })
           }
-          const items = await turnPhotos(projectId!, ids.slice(start, start + BATCH), quarters)
-          for (const item of items) {
-            turned.push(item.id)
-            // The details would show the old picture until they are loaded again.
-            queryClient.setQueryData<AssetDetail>(
-              ['asset-detail', item.id, projectId],
-              (old) =>
-                old && {
-                  ...old,
-                  width: item.width,
-                  height: item.height,
-                  thumb_url: item.thumb_url,
-                  preview_url: item.preview_url,
-                  metadata_state: old.metadata_state && {
-                    ...old.metadata_state,
-                    edits: item.metadata_state?.edits ?? null,
-                  },
-                }
-            )
-          }
-          onTurned(items)
+          turned.push(...(await turnBatch(ids.slice(start, start + BATCH), quarters)))
         }
       } catch (error) {
         console.error('Failed to turn photos', error)
         reason = error instanceof Error ? error.message : ''
       }
-      void queryClient.invalidateQueries({
-        predicate: ({ queryKey }) =>
-          /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
-      })
+      onFinished()
       return { turned, reason }
     },
-    [notify, onTurned, projectId, queryClient, saveEdits]
+    [notify, onFinished, saveEdits, turnBatch]
   )
 
   const turn = useCallback(
     (ids: string[], quarters: Turn, count = ids.length) => {
-      if (!projectId || !ids.length) return
+      if (!ids.length) return
       let turned: string[] = []
       const enqueue = (list: () => string[], by: Turn, done: () => void) => {
         inOrder(async () => {
@@ -122,10 +99,10 @@ export function useTurnPhotos({
         redo: () => enqueue(() => turned, quarters, showDone),
       }
       const showDone = () => notify({ message: `${countLabel(count)} turned.`, step })
-      pushStep(step)
+      pushStep?.(step)
       enqueue(() => ids, quarters, showDone)
     },
-    [inOrder, notify, projectId, pushStep, run]
+    [inOrder, notify, pushStep, run]
   )
   return { turn, turningRef, inOrder }
 }

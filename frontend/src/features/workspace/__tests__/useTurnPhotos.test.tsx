@@ -1,56 +1,47 @@
-import React from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useTurnPhotos } from '../useTurnPhotos'
-import { turnPhotos, type AssetListItem } from '../../../shared/api/assets'
 
-vi.mock('../../../shared/api/assets', () => ({ turnPhotos: vi.fn() }))
-
-const item = (id: string) => ({ id, status: 'READY' }) as AssetListItem
+const turnBatch = vi.fn<(ids: string[], quarters: 1 | 3) => Promise<string[]>>()
 
 function setup(saveEdits = vi.fn().mockResolvedValue(true)) {
-  const spies = { saveEdits, onTurned: vi.fn(), notify: vi.fn(), pushStep: vi.fn() }
-  const { result } = renderHook(() => useTurnPhotos({ projectId: 'p1', ...spies }), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-    ),
-  })
+  const spies = { saveEdits, onFinished: vi.fn(), notify: vi.fn(), pushStep: vi.fn() }
+  const { result } = renderHook(() => useTurnPhotos({ turnBatch, ...spies }))
   return { ...spies, ...result.current }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(turnPhotos).mockImplementation(async (_, ids) => ids.map(item))
+  turnBatch.mockImplementation(async (ids) => ids)
 })
 
 it('turns a selection in small batches and undoes it', async () => {
-  const { turn, notify, pushStep, onTurned } = setup()
+  const { turn, notify, pushStep, onFinished } = setup()
   const ids = Array.from({ length: 10 }, (_, index) => `a${index}`)
   act(() => turn(ids, 1))
   await waitFor(() =>
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ step: expect.anything() }))
   )
   expect(notify.mock.lastCall![0].message).toBe('10 photos turned.')
-  expect(vi.mocked(turnPhotos).mock.calls.map((call) => call[1].length)).toEqual([8, 2])
-  expect(onTurned).toHaveBeenCalledTimes(2)
+  expect(turnBatch.mock.calls.map((call) => call[0].length)).toEqual([8, 2])
+  expect(onFinished).toHaveBeenCalledTimes(1)
 
   act(() => pushStep.mock.lastCall![0].undo())
-  await waitFor(() => expect(turnPhotos).toHaveBeenCalledTimes(4))
-  expect(vi.mocked(turnPhotos).mock.lastCall![2]).toBe(3)
+  await waitFor(() => expect(turnBatch).toHaveBeenCalledTimes(4))
+  expect(turnBatch.mock.lastCall![1]).toBe(3)
   await waitFor(() =>
     expect(notify).toHaveBeenLastCalledWith({ message: '10 photos turned back.' })
   )
 })
 
 it('says how many photos could not be turned and undoes only the others', async () => {
-  vi.mocked(turnPhotos).mockImplementation(async (_, ids) => ids.slice(1).map(item))
+  turnBatch.mockImplementation(async (ids) => ids.slice(1))
   const { turn, notify, pushStep } = setup()
   act(() => turn(['a', 'b'], 3))
   await waitFor(() => expect(notify).toHaveBeenCalled())
   expect(notify.mock.lastCall![0].message).toBe('1 photo could not be turned.')
   act(() => pushStep.mock.lastCall![0].undo())
-  await waitFor(() => expect(turnPhotos).toHaveBeenLastCalledWith('p1', ['b'], 1))
+  await waitFor(() => expect(turnBatch).toHaveBeenLastCalledWith(['b'], 1))
 })
 
 it('does not turn photos with edits that are not saved', async () => {
@@ -58,15 +49,15 @@ it('does not turn photos with edits that are not saved', async () => {
   act(() => turn(['a'], 1))
   await waitFor(() => expect(notify).toHaveBeenCalled())
   expect(notify.mock.lastCall![0].message).toContain('could not be saved')
-  expect(turnPhotos).not.toHaveBeenCalled()
+  expect(turnBatch).not.toHaveBeenCalled()
 })
 
 it('changes edits only after the turns that were asked for before', async () => {
   const { turn, inOrder, notify } = setup()
   const order: string[] = []
-  vi.mocked(turnPhotos).mockImplementation(async (_, ids, quarters) => {
+  turnBatch.mockImplementation(async (ids, quarters) => {
     order.push(`turn ${quarters}`)
-    return ids.map(item)
+    return ids
   })
   act(() => inOrder(() => void order.push('at once')))
   expect(order).toEqual(['at once'])

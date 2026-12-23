@@ -17,6 +17,7 @@ export default function Library() {
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [upload, setUpload] = useState<Upload | null>(null)
+  const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const uploading = upload !== null && upload.done < upload.total
 
@@ -93,7 +94,7 @@ export default function Library() {
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
-          <ImageHubBrowser mode="page" />
+          <ImageHubBrowser mode="page" onPickingChanged={setPicking} />
         </div>
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
@@ -102,7 +103,7 @@ export default function Library() {
           </div>
         ) : null}
       </main>
-      {compact ? <BottomNav /> : null}
+      {compact && !picking ? <BottomNav /> : null}
 
       {upload ? (
         <div

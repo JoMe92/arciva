@@ -10,6 +10,7 @@ import {
   fetchImageHubProjects,
   fetchImageHubAssets,
   fetchImageHubFacets,
+  turnLibraryPhotos,
   type ImageHubAssetsPage,
   type ImageHubProject,
 } from '../../shared/api/hub'
@@ -24,6 +25,7 @@ import {
   photosNotInProject,
   withoutAssets,
   withProject,
+  withTurned,
 } from './utils'
 import { useDebouncedValue } from './hooks'
 import ProjectList from './components/ProjectList'
@@ -31,12 +33,16 @@ import DateTree from './components/DateTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
+import ActionBar, { type BarAction } from '../../components/ActionBar'
 import NoticeBar from '../../components/NoticeBar'
+import TurnIcon from '../../components/TurnIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoViewer from './components/PhotoViewer'
 import { ChevronRightIcon, FilterIcon, FolderPlusIcon } from '../workspace/components/icons'
+import { useEditShortcuts } from '../workspace/components/CompareButton'
+import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 
 const PAGE_SIZE = 100
@@ -123,6 +129,8 @@ type ImageHubBrowserProps = {
   onBack?: () => void
   onProjectChanged?: (project: ImageHubProject | null) => void
   onDateSelectionChanged?: (label: string) => void
+  /** While photos are picked on a phone, their actions replace the navigation. */
+  onPickingChanged?: (picking: boolean) => void
 }
 
 export default function ImageHubBrowser({
@@ -134,6 +142,7 @@ export default function ImageHubBrowser({
   onBack,
   onProjectChanged,
   onDateSelectionChanged,
+  onPickingChanged,
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -249,18 +258,26 @@ export default function ImageHubBrowser({
   const showPhoto = (tile: HubTile, replace = false) =>
     navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
 
-  // Photos picked on the library page, to move them to the trash.
+  // Photos picked on the library page.
   const queryClient = useQueryClient()
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const lastPickedRef = useRef<string | null>(null)
   const [notice, setNotice] = useState<{
     message: string
-    undoIds?: string[]
-    projectId?: string
+    /** Shown as "Undo" unless it has another label. */
+    action?: () => void
+    actionLabel?: string
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const pickedTiles = picked ? tiles.filter((tile) => picked.has(tile.id)) : []
+  const picking = picked !== null
+  useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
+  // Photos that are still loading would be missing without a notice.
+  const pickAll =
+    mode === 'page' && tiles.length && !hasNextPage
+      ? () => setPicked(new Set(tiles.map((tile) => tile.id)))
+      : undefined
 
   const pick = (tile: HubTile, range: boolean) => {
     const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
@@ -293,7 +310,10 @@ export default function ImageHubBrowser({
     setPicked(null)
     try {
       await moveToTrash(ids)
-      setNotice({ message: `${countLabel(ids.length)} moved to the trash.`, undoIds: ids })
+      setNotice({
+        message: `${countLabel(ids.length)} moved to the trash.`,
+        action: () => void undoTrash(ids),
+      })
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
       setNotice({ message: `Could not move the photos to the trash. ${reason}`.trim() })
@@ -326,7 +346,11 @@ export default function ImageHubBrowser({
     void queryClient.invalidateQueries({ queryKey: ['imagehub-projects'] })
     void queryClient.invalidateQueries({ queryKey: ['projects'] })
     const count = adding?.length ?? 0
-    setNotice({ message: `${countLabel(count)} added to ${project.title}.`, projectId: project.id })
+    setNotice({
+      message: `${countLabel(count)} added to ${project.title}.`,
+      action: () => navigate(`/projects/${project.id}`),
+      actionLabel: 'Open',
+    })
     setAdding(null)
     setPicked(null)
   }
@@ -337,6 +361,75 @@ export default function ImageHubBrowser({
     else navigate(-1)
     void trashTiles([tiles[openIndex]])
   }
+
+  const turnBatch = useCallback(
+    async (ids: string[], quarters: 1 | 3) => {
+      const turned = await turnLibraryPhotos(ids, quarters)
+      // A list that is still loading would bring the old pictures back.
+      await queryClient.cancelQueries({ queryKey: ['imagehub-assets'] })
+      queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
+        { queryKey: ['imagehub-assets'] },
+        (data) => data && withTurned(data, turned)
+      )
+      return turned.map((photo) => photo.asset_id)
+    },
+    [queryClient]
+  )
+  const refreshAfterTurn = useCallback(() => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|imagehub-projects|projects$)/.test(String(queryKey[0])),
+    })
+  }, [queryClient])
+  const notifyTurn = useCallback(
+    ({ message, step }: { message: string; step?: { undo: () => void } }) =>
+      setNotice({ message, action: step?.undo }),
+    []
+  )
+  const { turn } = useTurnPhotos({
+    turnBatch,
+    onFinished: refreshAfterTurn,
+    notify: notifyTurn,
+  })
+  const turnTiles = (turned: HubTile[], quarters: 1 | 3) =>
+    turn(
+      turned.flatMap((tile) => tile.assetIds),
+      quarters,
+      turned.length
+    )
+
+  const pickedActions: BarAction[] = [
+    {
+      key: 'add',
+      label: 'Add to project',
+      icon: <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => setAdding(pickedTiles),
+    },
+    {
+      key: 'left',
+      label: 'Turn left',
+      icon: <TurnIcon left className="h-5 w-5" />,
+      onSelect: () => turnTiles(pickedTiles, 3),
+    },
+    {
+      key: 'right',
+      label: 'Turn right',
+      icon: <TurnIcon className="h-5 w-5" />,
+      onSelect: () => turnTiles(pickedTiles, 1),
+    },
+    {
+      key: 'trash',
+      label: 'Move to trash',
+      icon: <TrashIcon className="h-5 w-5" />,
+      onSelect: () => void trashTiles(pickedTiles),
+      danger: true,
+    },
+  ]
+  useEditShortcuts({
+    onSelectAll: pickAll,
+    onTurn: pickedTiles.length ? (quarters) => turnTiles(pickedTiles, quarters) : undefined,
+    onRemove: pickedTiles.length ? () => void trashTiles(pickedTiles) : undefined,
+  })
 
   const filterCount =
     filters.types.size +
@@ -367,37 +460,44 @@ export default function ImageHubBrowser({
     />
   )
 
+  // Low screens have no height to spare for a second row.
+  const oneRow = short && tab === 'all'
+  const pickedLabel =
+    compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
+  // Phones have no room for both.
+  const countInTitle = picking && compact && tab === 'all' && !oneRow
   const summary = (
     <div className="flex flex-shrink-0 items-center gap-1">
       <span className="text-xs text-[var(--text-muted,#6B645B)]" aria-live="polite">
-        {picked ? `${pickedTiles.length} selected` : null}
+        {picked && !countInTitle ? pickedLabel : null}
         {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
         {picked ? null : countLabel(total)}
       </span>
-      {pickedTiles.length ? (
+      {picking ? (
         <button
           type="button"
-          onClick={() => setAdding(pickedTiles)}
-          aria-label="Add to project"
-          title="Add to project"
-          className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
+          onClick={pickAll}
+          disabled={!pickAll || pickedTiles.length === tiles.length}
+          className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
         >
-          <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />
-          {compact ? null : 'Add to project'}
+          Select all
         </button>
       ) : null}
-      {pickedTiles.length ? (
-        <button
-          type="button"
-          onClick={() => void trashTiles(pickedTiles)}
-          aria-label="Move to trash"
-          title="Move to trash"
-          className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[var(--danger,#C73A37)] hover:bg-[var(--surface-hover,#F4EBDD)] lg:h-9"
-        >
-          <TrashIcon className="h-5 w-5" />
-          {compact ? null : 'Move to trash'}
-        </button>
-      ) : null}
+      {pickedTiles.length && !compact
+        ? pickedActions.map(({ key, label, icon, onSelect, danger }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={onSelect}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] ${
+                danger ? 'text-[var(--danger,#C73A37)]' : ''
+              }`}
+            >
+              {icon}
+              {label}
+            </button>
+          ))
+        : null}
       {mode === 'page' && tiles.length ? (
         <button
           type="button"
@@ -413,8 +513,6 @@ export default function ImageHubBrowser({
       ) : null}
     </div>
   )
-  // Low screens have no height to spare for a second row.
-  const oneRow = short && tab === 'all'
 
   const fieldClass =
     'rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 max-lg:w-full'
@@ -426,366 +524,378 @@ export default function ImageHubBrowser({
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
-      <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-        {onBack ? (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
+        <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-semibold lg:h-10"
+            >
+              Back
+            </button>
+          ) : null}
+          <Segmented
+            label="Source"
+            options={SOURCES}
+            value={tab}
+            onChange={(next) => {
+              setTab(next)
+              setSourceOpen(next !== 'all')
+            }}
+          />
           <button
             type="button"
-            onClick={onBack}
-            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-semibold lg:h-10"
+            aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+            className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold sm:order-last sm:ml-0 lg:h-10 ${
+              filtersOpen || filterCount
+                ? 'border-[var(--text,#1F1E1B)]'
+                : 'border-[var(--border,#E1D3B9)]'
+            }`}
           >
-            Back
+            <FilterIcon className="h-4 w-4" aria-hidden="true" />
+            {compact ? (
+              filterCount || null
+            ) : (
+              <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
+            )}
           </button>
-        ) : null}
-        <Segmented
-          label="Source"
-          options={SOURCES}
-          value={tab}
-          onChange={(next) => {
-            setTab(next)
-            setSourceOpen(next !== 'all')
-          }}
-        />
-        <button
-          type="button"
-          aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen((open) => !open)}
-          className={`ml-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold sm:order-last sm:ml-0 lg:h-10 ${
-            filtersOpen || filterCount
-              ? 'border-[var(--text,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)]'
-          }`}
-        >
-          <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          {compact ? (
-            filterCount || null
-          ) : (
-            <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
-          )}
-        </button>
-        <input
-          type="search"
-          aria-label="Search photos"
-          className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[120px] sm:flex-1 lg:h-10"
-          placeholder="Search name, camera, May 2024…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {compact ? null : viewSwitch}
-        {oneRow && !filtersOpen ? <div className="order-last ml-auto">{summary}</div> : null}
-      </div>
+          <input
+            type="search"
+            aria-label="Search photos"
+            className="h-11 w-full rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm sm:w-auto sm:min-w-[120px] sm:flex-1 lg:h-10"
+            placeholder="Search name, camera, May 2024…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {compact ? null : viewSwitch}
+          {oneRow && !filtersOpen ? <div className="order-last ml-auto">{summary}</div> : null}
+        </div>
 
-      {filtersOpen ? (
-        <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
-          {compact ? viewSwitch : null}
-          <div className="flex items-center gap-1 lg:gap-2">
-            <span className="sr-only font-medium lg:not-sr-only">Type</span>
-            {(['JPEG', 'RAW'] as const).map((type) => {
-              const active = filters.types.has(type)
+        {filtersOpen ? (
+          <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+            {compact ? viewSwitch : null}
+            <div className="flex items-center gap-1 lg:gap-2">
+              <span className="sr-only font-medium lg:not-sr-only">Type</span>
+              {(['JPEG', 'RAW'] as const).map((type) => {
+                const active = filters.types.has(type)
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setFilters((prev) => {
+                        const types = new Set(prev.types)
+                        if (!types.delete(type)) types.add(type)
+                        return { ...prev, types }
+                      })
+                    }
+                    className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                  >
+                    {type}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <span className="font-medium">Rating</span>
+              <select
+                value={filters.rating}
+                onChange={(event) =>
+                  setFilters((prev) => ({ ...prev, rating: Number(event.target.value) }))
+                }
+                className={fieldClass}
+              >
+                {RATING_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <span className="font-medium">Label</span>
+              <select
+                value={filters.label}
+                onChange={(event) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    label: event.target.value as 'Any' | ColorLabelValue,
+                  }))
+                }
+                className={fieldClass}
+              >
+                <option value="Any">All labels</option>
+                {LABEL_OPTIONS.map((label) => (
+                  <option key={label} value={label}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(['camera', 'lens'] as const).map((key) => {
+              const options = facets?.[key === 'camera' ? 'cameras' : 'lenses'] ?? []
+              // A photo that was just deleted may have been the only one with the chosen value.
+              if (!options.length && !filters[key]) return null
               return (
-                <button
-                  key={type}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    setFilters((prev) => {
-                      const types = new Set(prev.types)
-                      if (!types.delete(type)) types.add(type)
-                      return { ...prev, types }
-                    })
-                  }
-                  className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                <label
+                  key={key}
+                  className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
                 >
-                  {type}
-                </button>
+                  <span className="font-medium">{key === 'camera' ? 'Camera' : 'Lens'}</span>
+                  <select
+                    value={filters[key] ?? ''}
+                    onChange={(event) =>
+                      setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
+                    }
+                    className={`${fieldClass} lg:max-w-44`}
+                  >
+                    <option value="">{key === 'camera' ? 'All cameras' : 'All lenses'}</option>
+                    {options.map((option) => (
+                      <option key={option.name} value={option.name}>
+                        {option.name} ({option.asset_count})
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )
             })}
-          </div>
-          <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-            <span className="font-medium">Rating</span>
-            <select
-              value={filters.rating}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, rating: Number(event.target.value) }))
-              }
-              className={fieldClass}
-            >
-              {RATING_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-            <span className="font-medium">Label</span>
-            <select
-              value={filters.label}
-              onChange={(event) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  label: event.target.value as 'Any' | ColorLabelValue,
-                }))
-              }
-              className={fieldClass}
-            >
-              <option value="Any">All labels</option>
-              {LABEL_OPTIONS.map((label) => (
-                <option key={label} value={label}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(['camera', 'lens'] as const).map((key) => {
-            const options = facets?.[key === 'camera' ? 'cameras' : 'lenses'] ?? []
-            // A photo that was just deleted may have been the only one with the chosen value.
-            if (!options.length && !filters[key]) return null
-            return (
-              <label
-                key={key}
-                className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
-              >
-                <span className="font-medium">{key === 'camera' ? 'Camera' : 'Lens'}</span>
-                <select
-                  value={filters[key] ?? ''}
-                  onChange={(event) =>
-                    setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
-                  }
-                  className={`${fieldClass} lg:max-w-44`}
+            <div className="contents lg:flex lg:gap-4">
+              {(['dateFrom', 'dateTo'] as const).map((key) => (
+                <label
+                  key={key}
+                  className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
                 >
-                  <option value="">{key === 'camera' ? 'All cameras' : 'All lenses'}</option>
-                  {options.map((option) => (
-                    <option key={option.name} value={option.name}>
-                      {option.name} ({option.asset_count})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )
-          })}
-          <div className="contents lg:flex lg:gap-4">
-            {(['dateFrom', 'dateTo'] as const).map((key) => (
-              <label
-                key={key}
-                className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
-              >
-                <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
-                <input
-                  type="date"
-                  value={filters[key] ?? ''}
-                  onChange={(event) =>
-                    setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
-                  }
-                  className={`${fieldClass} min-h-11 lg:min-h-0`}
-                />
-              </label>
-            ))}
-          </div>
-          <div className="col-span-full flex items-center justify-end gap-2 empty:hidden">
-            {filterCount ? (
-              <button
-                type="button"
-                onClick={() => setFilters(createDefaultFilters())}
-                className="px-2 font-semibold underline"
-              >
-                Clear filters
-              </button>
-            ) : null}
-            {compact ? (
-              <button
-                type="button"
-                onClick={() => setFiltersOpen(false)}
-                className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
-              >
-                {assetQuery.isFetching && !tiles.length
-                  ? 'Show photos'
-                  : `Show ${countLabel(total)}`}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row lg:gap-4">
-        {tab === 'all' ? null : (
-          <aside
-            className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
-          >
-            {tab === 'project' ? (
-              <ProjectList
-                projects={projects}
-                isLoading={projectQuery.isLoading}
-                error={projectQuery.error}
-                activeProjectId={activeProjectId}
-                onSelectProject={(id) => {
-                  setSelectedProjectId(id)
-                  setSourceOpen(false)
-                }}
-                hasMore={projectQuery.hasNextPage}
-                onLoadMore={() => projectQuery.fetchNextPage()}
-                isFetchingMore={projectQuery.isFetchingNextPage}
-              />
-            ) : (
-              <DateTree
-                filtersPayload={filtersPayload}
-                selection={dateSelection}
-                onSelect={(next) => {
-                  setDateSelection(next)
-                  if (next.day || !next.year) setSourceOpen(false)
-                }}
-              />
-            )}
-          </aside>
-        )}
-
-        <section
-          aria-label="Photos"
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-        >
-          {oneRow ? null : (
-            <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
-              {compact && tab !== 'all' ? (
+                  <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
+                  <input
+                    type="date"
+                    value={filters[key] ?? ''}
+                    onChange={(event) =>
+                      setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
+                    }
+                    className={`${fieldClass} min-h-11 lg:min-h-0`}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="col-span-full flex items-center justify-end gap-2 empty:hidden">
+              {filterCount ? (
                 <button
                   type="button"
-                  aria-expanded={sourceOpen && !filtersOpen}
-                  onClick={() => {
-                    setSourceOpen(filtersOpen || !sourceOpen)
-                    setFiltersOpen(false)
-                  }}
-                  className="flex h-11 min-w-0 items-center gap-2 font-semibold"
+                  onClick={() => setFilters(createDefaultFilters())}
+                  className="px-2 font-semibold underline"
                 >
-                  <span className="truncate">{sourceLabel}</span>
-                  <ChevronRightIcon
-                    className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
-                    aria-hidden="true"
-                  />
+                  Clear filters
                 </button>
-              ) : (
-                <h2 className="truncate font-semibold">{sourceLabel}</h2>
-              )}
-              {summary}
+              ) : null}
+              {compact ? (
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
+                >
+                  {assetQuery.isFetching && !tiles.length
+                    ? 'Show photos'
+                    : `Show ${countLabel(total)}`}
+                </button>
+              ) : null}
             </div>
+          </div>
+        ) : null}
+
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row lg:gap-4">
+          {tab === 'all' ? null : (
+            <aside
+              className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
+            >
+              {tab === 'project' ? (
+                <ProjectList
+                  projects={projects}
+                  isLoading={projectQuery.isLoading}
+                  error={projectQuery.error}
+                  activeProjectId={activeProjectId}
+                  onSelectProject={(id) => {
+                    setSelectedProjectId(id)
+                    setSourceOpen(false)
+                  }}
+                  hasMore={projectQuery.hasNextPage}
+                  onLoadMore={() => projectQuery.fetchNextPage()}
+                  isFetchingMore={projectQuery.isFetchingNextPage}
+                />
+              ) : (
+                <DateTree
+                  filtersPayload={filtersPayload}
+                  selection={dateSelection}
+                  onSelect={(next) => {
+                    setDateSelection(next)
+                    if (next.day || !next.year) setSourceOpen(false)
+                  }}
+                />
+              )}
+            </aside>
           )}
 
-          <div className="min-h-0 flex-1">
-            {assetQuery.error && !tiles.length ? (
-              message(
-                <>
-                  <p role="alert">Could not load the photos. {assetQuery.error.message}</p>
+          <section
+            aria-label="Photos"
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          >
+            {oneRow ? null : (
+              <div className="flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9">
+                {compact && tab !== 'all' ? (
                   <button
                     type="button"
-                    onClick={() => assetQuery.refetch()}
-                    className="h-11 px-3 font-semibold underline"
-                  >
-                    Try again
-                  </button>
-                </>
-              )
-            ) : loading ? (
-              message('Loading photos…')
-            ) : tiles.length ? (
-              <VirtualizedAssetGrid
-                // A new source starts at the top.
-                key={JSON.stringify(assetQueryKey)}
-                items={tiles}
-                viewMode={viewMode}
-                rowHeight={
-                  viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
-                }
-                columnWidth={compact ? 96 : 220}
-                gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
-                renderItem={(tile, passing) => (
-                  <AssetTile
-                    key={tile.id}
-                    tile={tile}
-                    passing={passing}
-                    viewMode={viewMode}
-                    compact={compact}
-                    selected={
-                      mode === 'select' ? !!selectedIds?.has(tile.id) : picked?.has(tile.id)
-                    }
-                    disabled={
-                      mode === 'select' && !photosNotInProject(tile, currentProjectId).length
-                    }
-                    onClick={(event) => {
-                      if (mode === 'select') onToggleSelection?.(tile.id, tile)
-                      else if (picked) pick(tile, event.shiftKey)
-                      else showPhoto(tile)
-                    }}
-                  />
-                )}
-                onScrollMetrics={handleScrollMetrics}
-                dateLabel={tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)}
-              />
-            ) : filtersPayload ? (
-              message(
-                <>
-                  <p>No photos match the search and filters.</p>
-                  <button
-                    type="button"
+                    aria-expanded={sourceOpen && !filtersOpen}
                     onClick={() => {
-                      setSearch('')
-                      setFilters(createDefaultFilters())
+                      setSourceOpen(filtersOpen || !sourceOpen)
+                      setFiltersOpen(false)
                     }}
-                    className="h-11 px-3 font-semibold underline"
+                    className="flex h-11 min-w-0 items-center gap-2 font-semibold"
                   >
-                    Show all photos
+                    <span className="truncate">{sourceLabel}</span>
+                    <ChevronRightIcon
+                      className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
+                      aria-hidden="true"
+                    />
                   </button>
-                </>
-              )
-            ) : (
-              message(mode === 'page' ? 'No photos yet. Import some to get started.' : 'No photos.')
+                ) : (
+                  <h2 className="truncate font-semibold" aria-live="polite">
+                    {countInTitle ? pickedLabel : sourceLabel}
+                  </h2>
+                )}
+                {summary}
+              </div>
             )}
-          </div>
-          {loadingStopped && tiles.length ? (
-            <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
-              <span>Older photos could not be loaded.</span>
-              <button
-                type="button"
-                disabled={isFetching}
-                onClick={fetchOlder}
-                className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
-              >
-                {isFetching ? 'Loading…' : 'Try again'}
-              </button>
-            </div>
-          ) : null}
-        </section>
-      </div>
 
-      {openIndex >= 0 ? (
-        <PhotoViewer
-          tiles={tiles}
-          index={openIndex}
-          total={hasNextPage ? total : tiles.length}
-          onIndexChange={(index) => {
-            showPhoto(tiles[index], true)
-            if (index >= tiles.length - LOAD_AHEAD) loadMore()
-          }}
-          onAdd={() => setAdding([tiles[openIndex]])}
-          onDelete={trashOpenPhoto}
-          onClose={() => navigate(-1)}
+            <div className="min-h-0 flex-1">
+              {assetQuery.error && !tiles.length ? (
+                message(
+                  <>
+                    <p role="alert">Could not load the photos. {assetQuery.error.message}</p>
+                    <button
+                      type="button"
+                      onClick={() => assetQuery.refetch()}
+                      className="h-11 px-3 font-semibold underline"
+                    >
+                      Try again
+                    </button>
+                  </>
+                )
+              ) : loading ? (
+                message('Loading photos…')
+              ) : tiles.length ? (
+                <VirtualizedAssetGrid
+                  // A new source starts at the top.
+                  key={JSON.stringify(assetQueryKey)}
+                  items={tiles}
+                  viewMode={viewMode}
+                  rowHeight={
+                    viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
+                  }
+                  columnWidth={compact ? 96 : 220}
+                  gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
+                  renderItem={(tile, passing) => (
+                    <AssetTile
+                      key={tile.id}
+                      tile={tile}
+                      passing={passing}
+                      viewMode={viewMode}
+                      compact={compact}
+                      selected={
+                        mode === 'select' ? !!selectedIds?.has(tile.id) : picked?.has(tile.id)
+                      }
+                      disabled={
+                        mode === 'select' && !photosNotInProject(tile, currentProjectId).length
+                      }
+                      onClick={(event) => {
+                        if (mode === 'select') onToggleSelection?.(tile.id, tile)
+                        else if (picked) pick(tile, event.shiftKey)
+                        else showPhoto(tile)
+                      }}
+                    />
+                  )}
+                  onScrollMetrics={handleScrollMetrics}
+                  dateLabel={
+                    tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)
+                  }
+                />
+              ) : filtersPayload ? (
+                message(
+                  <>
+                    <p>No photos match the search and filters.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('')
+                        setFilters(createDefaultFilters())
+                      }}
+                      className="h-11 px-3 font-semibold underline"
+                    >
+                      Show all photos
+                    </button>
+                  </>
+                )
+              ) : (
+                message(
+                  mode === 'page' ? 'No photos yet. Import some to get started.' : 'No photos.'
+                )
+              )}
+            </div>
+            {loadingStopped && tiles.length ? (
+              <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
+                <span>Older photos could not be loaded.</span>
+                <button
+                  type="button"
+                  disabled={isFetching}
+                  onClick={fetchOlder}
+                  className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
+                >
+                  {isFetching ? 'Loading…' : 'Try again'}
+                </button>
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        {openIndex >= 0 ? (
+          <PhotoViewer
+            tiles={tiles}
+            index={openIndex}
+            total={hasNextPage ? total : tiles.length}
+            onIndexChange={(index) => {
+              showPhoto(tiles[index], true)
+              if (index >= tiles.length - LOAD_AHEAD) loadMore()
+            }}
+            onAdd={() => setAdding([tiles[openIndex]])}
+            onTurn={(quarters) => turnTiles([tiles[openIndex]], quarters)}
+            onDelete={trashOpenPhoto}
+            onClose={() => navigate(-1)}
+          />
+        ) : null}
+        {notice ? (
+          <NoticeBar
+            notice={notice}
+            onClose={closeNotice}
+            actionLabel={notice.actionLabel}
+            onUndo={notice.action}
+          />
+        ) : null}
+        {adding ? (
+          <AddToProjectDialog tiles={adding} onAdded={showAdded} onClose={() => setAdding(null)} />
+        ) : null}
+      </div>
+      {picking && compact ? (
+        <ActionBar
+          actions={pickedActions}
+          disabled={!pickedTiles.length}
+          rail={short}
+          // The page has a margin, which the bar does not need.
+          className={short ? 'nav-rail' : '-mx-3'}
         />
       ) : null}
-      {notice ? (
-        <NoticeBar
-          notice={notice}
-          onClose={closeNotice}
-          actionLabel={notice.projectId ? 'Open' : undefined}
-          onUndo={
-            notice.projectId
-              ? () => navigate(`/projects/${notice.projectId}`)
-              : notice.undoIds
-                ? () => void undoTrash(notice.undoIds!)
-                : undefined
-          }
-        />
-      ) : null}
-      {adding ? (
-        <AddToProjectDialog tiles={adding} onAdded={showAdded} onClose={() => setAdding(null)} />
-      ) : null}
-    </div>
+    </>
   )
 }

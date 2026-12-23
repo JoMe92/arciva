@@ -83,6 +83,18 @@ Arciva is a project-first archive for photo projects. It keeps project cards wit
 - **Volume Permissions**: Ensure Docker Desktop has access to the drive.
 - **Line Endings**: Clone with `git config core.autocrlf input` to avoid script errors.
 
+## Accounts
+
+The first visitor of a new server creates the first account, so open it right after the
+installation. After that, sign-up is closed: whoever is logged in adds more accounts under
+**Settings → Add account**. Every account has its own library.
+
+Forgotten the password? Set a new one on the server:
+
+```bash
+docker compose -f deploy/docker-compose.arciva.yml exec app python -m backend.tools.set_password me@example.com
+```
+
 ## Configuration
 
 ### Environment Variables (`deploy/.env.arciva`)

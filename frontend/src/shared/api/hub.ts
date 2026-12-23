@@ -1,5 +1,5 @@
 import { requireBase } from './base'
-import { request } from './request'
+import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 
 export type ImageHubProject = {
@@ -123,7 +123,7 @@ async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   const res = await fetch(requireBase(query ? `${path}?${query}` : path), {
     credentials: 'include',
   })
-  if (!res.ok) throw new Error((await res.text()) || `Request failed with status ${res.status}`)
+  if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
 

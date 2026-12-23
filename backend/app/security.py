@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import secrets
+import time
 import uuid
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from argon2 import PasswordHasher, exceptions as argon2_exceptions
 from fastapi import Depends, HTTPException, Request, Response
@@ -30,17 +34,55 @@ class SessionContext:
     session: models.UserSession
 
 
-def hash_password(password: str) -> str:
-    return _PASSWORD_HASHER.hash(password)
+# One hash at a time: each takes 100 MB of memory.
+_hashing = asyncio.Lock()
+
+MAX_WRONG_PASSWORDS = 10
+WRONG_PASSWORD_WINDOW_SECONDS = 60
+#: Times of the last wrong passwords by email address.
+_wrong_passwords: dict[str, deque[float]] = {}
 
 
-def verify_password(password: str, hashed: str) -> bool:
+async def hash_password(password: str) -> str:
+    async with _hashing:
+        return await asyncio.to_thread(_PASSWORD_HASHER.hash, password)
+
+
+async def verify_password(password: str, hashed: str | None) -> bool:
+    """Takes as long for an account that does not exist (``None``)."""
+    async with _hashing:
+        return await asyncio.to_thread(_verify, password, hashed)
+
+
+@lru_cache
+def _unknown_hash() -> str:
+    return _PASSWORD_HASHER.hash(secrets.token_urlsafe(32))
+
+
+def _verify(password: str, hashed: str | None) -> bool:
     try:
-        return _PASSWORD_HASHER.verify(hashed, password)
-    except argon2_exceptions.VerifyMismatchError:
+        return _PASSWORD_HASHER.verify(hashed or _unknown_hash(), password)
+    except (argon2_exceptions.VerificationError, argon2_exceptions.InvalidHashError):
         return False
-    except argon2_exceptions.VerificationError:
+
+
+async def check_login(email: str, password: str, user: models.User | None) -> bool:
+    """Whether the password is right. Raises 429 after too many wrong ones."""
+    now = time.monotonic()
+    for key, times in list(_wrong_passwords.items()):
+        while times and now - times[0] > WRONG_PASSWORD_WINDOW_SECONDS:
+            times.popleft()
+        if not times:
+            del _wrong_passwords[key]
+    attempts = _wrong_passwords.setdefault(email, deque())
+    if len(attempts) >= MAX_WRONG_PASSWORDS:
+        raise HTTPException(429, "Too many attempts. Please wait a minute.")
+    # Counted before the check, so that many requests at once do not get around it.
+    attempts.append(now)
+    if not await verify_password(password, user.password_hash if user else None):
         return False
+    _wrong_passwords.pop(email, None)
+    return True
 
 
 def _hash_token(raw: str) -> str:

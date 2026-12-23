@@ -33,3 +33,8 @@ it('opens the photo at its place if it is gone', () => {
   expect(show(0, 1, 3)).toBe('3')
   expect(show(0, 1)).toBe('1')
 })
+
+it('opens the first photo after a step in an empty list', () => {
+  expect(open(-1, [0, 1])()).toBeUndefined()
+  expect(open(-1, [])(3, 4)).toBe('3')
+})

@@ -21,8 +21,10 @@ export function useOpenPhotoPlace(
         return
       }
     }
-    if (current >= visible.length) {
-      setCurrent(visible.length - 1)
+    // An empty list leaves any number behind, even a negative one.
+    const possible = Math.max(0, Math.min(current, visible.length - 1))
+    if (possible !== current) {
+      setCurrent(possible)
       return
     }
     openIdRef.current = visible[current].id

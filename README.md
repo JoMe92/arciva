@@ -34,6 +34,8 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 | --- | --- |
 | Install Arciva on a server | [Installation](docs/installation.md) |
 | Use it on one computer | [Desktop application](docs/desktop.md) |
+| Set up Claude Code or Codex for the AI | [Set up the AI](docs/ai-setup.md) |
+| See everything it can do | [What Arciva can do](docs/user-guide/overview.md) |
 | Learn to use it | [User guide](docs/user-guide/README.md) |
 | Change settings of the server | [Configuration](docs/configuration.md) |
 | Update, back up or repair a server | [Operations](docs/self-hosting.md) |

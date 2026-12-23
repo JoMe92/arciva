@@ -5,6 +5,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 ## Using Arciva
 
 - [User guide](user-guide/README.md): from the first login to the export
+  - [What Arciva can do](user-guide/overview.md)
   - [Projects](user-guide/projects.md)
   - [Importing photos](user-guide/importing.md)
   - [Library, similar photos and trash](user-guide/library.md)
@@ -20,6 +21,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 
 - [Desktop application](desktop.md): Windows, macOS, Linux and WSL, without Docker
 - [Installation](installation.md): Linux, Raspberry Pi and Windows
+- [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
 - [Configuration](configuration.md): all settings, where data is stored, HTTPS
 - [Operations](self-hosting.md): updates, backup, restore, passwords, logs, problems
 

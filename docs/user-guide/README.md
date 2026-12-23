@@ -2,6 +2,8 @@
 
 This guide explains how to work with Arciva. If there is no server yet, install the [desktop application](../desktop.md), or set up a [server](../installation.md).
 
+For a quick look at everything, see [What Arciva can do](overview.md).
+
 ## Two ideas to know first
 
 - **The library** holds every photo of your account, once.
@@ -33,6 +35,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 
 ## All topics
 
+- [What Arciva can do](overview.md)
 - [Projects](projects.md)
 - [Importing photos](importing.md)
 - [Library, similar photos and trash](library.md)

@@ -93,7 +93,7 @@ export function home({ base, version, repository, shot }) {
   <section class="hero">
     <h1>Your photos, sorted into projects, on your own computer or server</h1>
     <p>Import from camera, computer or phone. Choose the best, edit them, and export the result, all in the browser.</p>
-    <p class="actions"><a class="button" href="${base}desktop/">Install on this computer</a><a class="button quiet" href="${base}installation/">Install on a server</a><a class="button quiet" href="${base}guide/">Read the guide</a></p>
+    <p class="actions"><a class="button" href="${base}desktop/">Install on this computer</a><a class="button quiet" href="${base}installation/">Install on a server</a><a class="button quiet" href="${base}guide/overview/">See what it can do</a></p>
     ${picture('project-grid', 'A project with photos from Iceland in Arciva', true)}
   </section>
   ${row('projects', 'The start page with five projects', 'Projects are the heart of it', 'A trip, a client, a day: each gets a project. The same photo can be in several projects with its own edits in each, and is stored only once.', 'guide/projects/', 'How projects work')}

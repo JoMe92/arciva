@@ -76,6 +76,18 @@ The tests need neither Redis nor PostgreSQL. To test with your own photos, see [
 
 You must be logged in for this. See the [HTTP API](api.md).
 
+## Build the desktop application
+
+```bash
+pnpm --filter ./frontend build
+pip install -r backend/requirements.txt -r packaging/requirements.txt ./native
+python packaging/fetch_tools.py
+pyinstaller --noconfirm packaging/arciva.spec   # dist/arciva
+python -m backend.desktop                       # or run it from the source
+```
+
+PyInstaller builds only for the system it runs on. The workflow uses one computer for each.
+
 ## Problems
 
 | Problem | Solution |

@@ -47,7 +47,7 @@ These are paths inside the container. To change where data is on your disk, chan
 
 ### Upright photos and AI
 
-See [Suggestions and AI](user-guide/suggestions.md) for what these functions do and what is sent. The AI needs an installation without Docker, because the image contains neither Claude Code nor Codex.
+See [Suggestions and AI](user-guide/suggestions.md) for what these functions do and what is sent. [Set up the AI](ai-setup.md) explains the installation. It works only without Docker, because the image contains neither Claude Code nor Codex.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

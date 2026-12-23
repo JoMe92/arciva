@@ -3,9 +3,11 @@ export const SECTIONS = [
   {
     title: 'Start here',
     pages: [
+      { source: 'user-guide/overview.md', path: 'guide/overview/', nav: 'What Arciva can do' },
       { source: 'user-guide/README.md', path: 'guide/', nav: 'First steps' },
       { source: 'desktop.md', path: 'desktop/', nav: 'Desktop application' },
       { source: 'installation.md', path: 'installation/', nav: 'Installation on a server' },
+      { source: 'ai-setup.md', path: 'ai-setup/', nav: 'Set up the AI' },
       { source: 'configuration.md', path: 'configuration/', nav: 'Configuration' },
     ],
   },

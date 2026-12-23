@@ -32,6 +32,8 @@ Use the search on the start page, or filter by year, month, client and tags. The
 
 Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.
 
+![The window for the details of a project](images/project-details.webp "Details of a project")
+
 ## Archive
 
 **Archive** hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.

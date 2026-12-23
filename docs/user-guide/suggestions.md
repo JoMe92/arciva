@@ -51,9 +51,7 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 > The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
 
-1. Install [Claude Code](https://code.claude.com/docs/en/setup) on the computer that runs Arciva. For [Codex](https://developers.openai.com/codex/cli), also set [`AI_PROGRAM=codex`](../configuration.md#upright-photos-and-ai).
-2. Open **Settings → AI**. Run the command shown there on that computer, and sign in. Arciva never sees your login.
-3. Choose **Turn on**. New photos are analyzed from now on. For older ones, choose **Analyze … photos from before**.
+[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on** in **Settings → AI**.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
@@ -69,13 +67,17 @@ The AI describes in English what a photo shows, so that the search finds it, and
 
 ![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and a ✦. Your own stars look different.")
 
-- Click the suggestion to take it over. **Use AI ratings** does this for all selected photos.
+![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
+
+- **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
 
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. It takes a few seconds.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. It takes a few seconds. **Search for words** takes you back.
+
+![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 
 ### Assistant
 
@@ -94,7 +96,13 @@ The normal search finds words while you type. **Search by meaning** finds photos
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 
+In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+
+![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
+
 **You stay in control:**
+
+![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. No answer counts as no.")
 
 - You see each step, can stop at any time, and undo everything an answer changed at once.
 - It asks before it moves photos to the trash, removes them from a project, or changes more than 50.

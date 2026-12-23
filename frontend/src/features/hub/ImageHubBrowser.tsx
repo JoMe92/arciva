@@ -40,8 +40,15 @@ import TrashIcon from '../../shared/icons/TrashIcon'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoViewer from './components/PhotoViewer'
-import { ChevronRightIcon, FilterIcon, FolderPlusIcon } from '../workspace/components/icons'
+import {
+  CalendarIcon,
+  ChevronRightIcon,
+  FilterIcon,
+  FolderPlusIcon,
+} from '../workspace/components/icons'
 import { useEditShortcuts } from '../workspace/components/CompareButton'
+import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 
@@ -295,7 +302,8 @@ export default function ImageHubBrowser({
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|imagehub-|project-matches|projects$|trash$)/.test(String(queryKey[0])),
     })
   }
 
@@ -381,7 +389,7 @@ export default function ImageHubBrowser({
         /^(asset-detail|imagehub-projects|projects$)/.test(String(queryKey[0])),
     })
   }, [queryClient])
-  const notifyTurn = useCallback(
+  const notifyStep = useCallback(
     ({ message, step }: { message: string; step?: { undo: () => void } }) =>
       setNotice({ message, action: step?.undo }),
     []
@@ -389,7 +397,7 @@ export default function ImageHubBrowser({
   const { turn } = useTurnPhotos({
     turnBatch,
     onFinished: refreshAfterTurn,
-    notify: notifyTurn,
+    notify: notifyStep,
   })
   const turnTiles = (turned: HubTile[], quarters: 1 | 3) =>
     turn(
@@ -397,6 +405,14 @@ export default function ImageHubBrowser({
       quarters,
       turned.length
     )
+
+  const [dating, setDating] = useState<HubTile[] | null>(null)
+  const askForDate = (list: HubTile[]) => {
+    // A message would cover the dialog.
+    setNotice(null)
+    setDating(list)
+  }
+  const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
 
   const pickedActions: BarAction[] = [
     {
@@ -416,6 +432,12 @@ export default function ImageHubBrowser({
       label: 'Turn right',
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(pickedTiles, 1),
+    },
+    {
+      key: 'date',
+      label: 'Change date',
+      icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => askForDate(pickedTiles),
     },
     {
       key: 'trash',
@@ -871,6 +893,7 @@ export default function ImageHubBrowser({
             }}
             onAdd={() => setAdding([tiles[openIndex]])}
             onTurn={(quarters) => turnTiles([tiles[openIndex]], quarters)}
+            onChangeDate={() => askForDate([tiles[openIndex]])}
             onDelete={trashOpenPhoto}
             onClose={() => navigate(-1)}
           />
@@ -881,6 +904,20 @@ export default function ImageHubBrowser({
             onClose={closeNotice}
             actionLabel={notice.actionLabel}
             onUndo={notice.action}
+          />
+        ) : null}
+        {dating ? (
+          <PhotoDateDialog
+            count={dating.length}
+            takenAt={dating.find((tile) => tile.primary.taken_at)?.primary.taken_at}
+            onChange={async (change) => {
+              await changeDates(
+                dating.map((tile) => tile.primary.asset_id),
+                change
+              )
+              setPicked(null)
+            }}
+            onClose={() => setDating(null)}
           />
         ) : null}
         {adding ? (

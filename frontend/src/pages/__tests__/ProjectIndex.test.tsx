@@ -10,6 +10,7 @@ import {
   updateProject,
   type ProjectApiResponse,
 } from '../../shared/api/projects'
+import { updateAssetPreview } from '../../shared/api/assets'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
 import { ThemeProvider } from '../../shared/theme'
 import { BulkExportProvider } from '../../shared/bulkExport/BulkImageExportContext'
@@ -20,6 +21,8 @@ vi.mock('../../shared/api/projects', () => ({
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
 }))
+
+vi.mock('../../shared/api/assets', () => ({ updateAssetPreview: vi.fn(async () => ({})) }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -154,6 +157,31 @@ describe('ProjectIndex', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
     expect(await screen.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.getByText('Alps')).toBeInTheDocument()
+  })
+
+  it('chooses another cover in the settings', async () => {
+    const preview = (id: string, order: number) => ({
+      asset_id: id,
+      thumb_url: `/thumb/${id}.jpg`,
+      order,
+      width: 600,
+      height: 400,
+    })
+    server[0].preview_images = [preview('a', 0), preview('b', 1)]
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
+    server[0].preview_images = [preview('b', 0), preview('a', 1)]
+    fireEvent.click(dialog.getByRole('button', { name: 'Preview image 2' }))
+    // Browsers drop the focus of a button that gets disabled.
+    ;(document.activeElement as HTMLElement).blur()
+    await waitFor(() =>
+      expect(screen.getByTestId('project-card-open-p1').querySelector('img')!.src).toContain('/b.')
+    )
+    expect(updateAssetPreview).toHaveBeenCalledWith('p1', 'b', true, { makePrimary: true })
+    // What was typed is still there.
+    expect(dialog.getByDisplayValue('Dolomites')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
   })
 
   it('saves project details', async () => {

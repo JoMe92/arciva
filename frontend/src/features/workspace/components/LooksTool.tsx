@@ -87,7 +87,7 @@ export function LooksTool({
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(look.id)}
                     aria-label={`Delete ${look.name} for good`}
-                    className="h-11 min-w-0 flex-1 rounded-xl bg-[#B42318] px-2 text-[13px] font-semibold text-white disabled:opacity-60"
+                    className="h-11 min-w-0 flex-1 rounded-xl bg-[var(--danger-fill,#B42318)] px-2 text-[13px] font-semibold text-white disabled:opacity-60"
                   >
                     Delete
                   </button>
@@ -177,7 +177,7 @@ export function LooksTool({
         </form>
       ) : null}
       {failed ? (
-        <p role="alert" className="text-xs text-[#B42318]">
+        <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
           {failed}
         </p>
       ) : null}

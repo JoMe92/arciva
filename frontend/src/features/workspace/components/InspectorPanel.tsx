@@ -293,12 +293,12 @@ export function InspectorPanel({
                   {metadataLoading ? (
                     <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading details…</p>
                   ) : null}
-                  {metadataError ? <p className="text-xs text-[#B42318]">{metadataError}</p> : null}
+                  {metadataError ? <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p> : null}
                   {metadataWarnings.length ? (
-                    <ul className="space-y-1 rounded-[12px] border border-[#F59E0B]/40 bg-[#FFF7ED] px-3 py-2 text-[11px] text-[#B45309]">
+                    <ul className="space-y-1 rounded-[12px] border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] px-3 py-2 text-[11px] text-[var(--warning-text,#92400E)]">
                       {metadataWarnings.map((warning) => (
                         <li key={warning} className="flex items-start gap-2">
-                          <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#F59E0B] text-[10px]">
+                          <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[10px]">
                             !
                           </span>
                           <span className="flex-1 break-words">{warning}</span>

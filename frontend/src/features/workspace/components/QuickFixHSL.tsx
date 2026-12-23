@@ -50,7 +50,7 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                                 onClick={() => setActiveChannel(key)}
                                 disabled={disabled}
                                 title={label}
-                                className={`touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-gray-300 transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
+                                className={`touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-[var(--border-strong,#C8BFAF)] transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
                                 style={{ backgroundColor: color }}
                                 aria-label={label}
                                 aria-pressed={isActive}

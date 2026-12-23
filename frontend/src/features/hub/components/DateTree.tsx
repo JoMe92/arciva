@@ -30,7 +30,8 @@ export default function DateTree({ filtersPayload, selection, onSelect }: DateTr
 
   if (isLoading)
     return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">Loading dates…</div>
-  if (error) return <div className="p-4 text-xs text-[#B42318]">Failed to load dates</div>
+  if (error)
+    return <div className="p-4 text-xs text-[var(--danger,#C73A37)]">Failed to load dates</div>
   if (!years?.length)
     return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">No dates found</div>
 

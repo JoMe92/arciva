@@ -247,7 +247,7 @@ export function CullingBar({
           aria-label="Reject"
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
-          className={flagClass(photo.rejected, 'bg-[var(--danger,#C73A37)]')}
+          className={flagClass(photo.rejected, 'bg-[var(--danger-fill,#B42318)]')}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />

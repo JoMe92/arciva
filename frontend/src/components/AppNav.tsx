@@ -1,11 +1,14 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import UserMenu from '../features/auth/UserMenu'
 import { useAuth } from '../features/auth/AuthContext'
 import LogoutIcon from '../shared/icons/LogoutIcon'
-import { useTheme } from '../shared/theme'
+import SettingsIcon from '../shared/icons/SettingsIcon'
+import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
+import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { FolderIcon } from '../features/workspace/components/icons'
 
@@ -99,11 +102,11 @@ export function AppHeader({
   children,
 }: {
   title: string
-  /** Actions shown in the menu of compact layouts, next to logging out. */
+  /** Actions shown in the menu of compact layouts, next to the settings and logging out. */
   menuItems?: OverflowMenuItem[]
   children?: React.ReactNode
 }) {
-  const { mode, toggle } = useTheme()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const { logout } = useAuth()
   const { compact } = useCompactLayout()
   const pages = usePages()
@@ -111,12 +114,7 @@ export function AppHeader({
   return (
     <header className="safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div className="flex h-14 items-center gap-2 px-3 lg:h-16 lg:gap-6 lg:px-6">
-        <StoneTrailLogo
-          className="shrink-0"
-          showLabel={!compact}
-          mode={mode}
-          onToggleTheme={toggle}
-        />
+        <StoneTrailLogo className="shrink-0" showLabel={!compact} />
         {compact ? (
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
@@ -144,6 +142,12 @@ export function AppHeader({
               items={[
                 ...menuItems,
                 {
+                  key: 'settings',
+                  label: 'Settings',
+                  icon: <SettingsIcon className="h-4 w-4" />,
+                  onSelect: () => setSettingsOpen(true),
+                },
+                {
                   key: 'logout',
                   label: 'Log out',
                   icon: <LogoutIcon className="h-4 w-4" />,
@@ -154,10 +158,22 @@ export function AppHeader({
               ]}
             />
           ) : (
-            <UserMenu variant="compact" />
+            <>
+              <ProjectSettingsButton
+                onClick={() => setSettingsOpen(true)}
+                title="Application settings"
+              />
+              <UserMenu variant="compact" />
+            </>
           )}
         </div>
       </div>
+      {settingsOpen
+        ? createPortal(
+            <GeneralSettingsDialog open onClose={() => setSettingsOpen(false)} />,
+            document.body
+          )
+        : null}
     </header>
   )
 }

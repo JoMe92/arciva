@@ -109,7 +109,8 @@ export function OverlayDialog({
         {footer ? (
           <div className="flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-4 pt-3 sm:px-6 short:hidden">
             {footer}
-            <div className={compact ? 'safe-bottom pb-3' : 'pb-3'} />
+            <div className="h-3" />
+            {compact ? <div className="safe-bottom" /> : null}
           </div>
         ) : null}
       </div>
@@ -193,7 +194,7 @@ export type BadgeConfig = { label: string; tone: BadgeTone; icon?: React.ReactNo
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
   success: 'bg-[var(--success,#34B37A)] text-white',
   warning: 'bg-[var(--warning,#E4AD07)] text-[var(--text,#1F1E1B)]',
-  danger: 'bg-[var(--danger,#C73A37)] text-white',
+  danger: 'bg-[var(--danger-fill,#B42318)] text-white',
   muted: 'bg-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]',
   accent: 'bg-[var(--accent,#D7C5A6)] text-[var(--on-accent,#3A2F23)]',
 }

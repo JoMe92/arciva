@@ -4,6 +4,7 @@ import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
+import AppearanceSettings from '../AppearanceSettings'
 import AccountSettings from '../../features/auth/AccountSettings'
 import { formatBytes } from '../../shared/formatBytes'
 import type { ExperimentalStorageStatus } from '../../shared/api/settings'
@@ -61,20 +62,20 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
   const storageStatusBadge = (status: ExperimentalStorageStatus) => {
     if (status === 'available') {
       return (
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
+        <span className="inline-flex items-center rounded-full bg-[var(--success-surface,#ECFDF5)] px-2 py-0.5 text-[11px] text-[var(--success-text,#047857)]">
           Available
         </span>
       )
     }
     if (status === 'missing') {
       return (
-        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">
+        <span className="inline-flex items-center rounded-full bg-[var(--danger-surface,#FDF2F2)] px-2 py-0.5 text-[11px] text-[var(--danger,#C73A37)]">
           Not available
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800">
+      <span className="inline-flex items-center rounded-full bg-[var(--warning-surface,#FFF7ED)] px-2 py-0.5 text-[11px] text-[var(--warning-text,#92400E)]">
         Not writable
       </span>
     )
@@ -90,7 +91,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
         )
       }
       if (storageErrorMessage) {
-        return <p className="text-[12px] text-red-600">{storageErrorMessage}</p>
+        return <p className="text-[12px] text-[var(--danger,#C73A37)]">{storageErrorMessage}</p>
       }
       return (
         <p className="text-[12px] text-[var(--text-muted,#6B645B)]">
@@ -116,7 +117,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
             className={`flex items-center gap-2 rounded-2xl border px-3 py-2 text-[13px] ${
               location.status === 'available'
                 ? 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
-                : 'border-red-200 bg-red-50'
+                : 'border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)]'
             }`}
           >
             <span className="flex-1 truncate font-mono" title={location.path}>
@@ -137,7 +138,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
           <div className="flex items-center gap-2">
             {storageStatusBadge(location.status)}
             {location.message ? (
-              <span className="text-[11px] text-red-600">{location.message}</span>
+              <span className="text-[11px] text-[var(--danger,#C73A37)]">{location.message}</span>
             ) : null}
           </div>
         </div>
@@ -162,7 +163,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
                   {location.path}
                 </p>
                 {location.message ? (
-                  <p className="text-[11px] text-red-600">{location.message}</p>
+                  <p className="text-[11px] text-[var(--danger,#C73A37)]">{location.message}</p>
                 ) : null}
               </div>
               <div className="text-[11px] uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
@@ -205,7 +206,10 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
   return (
     <ModalShell title="Settings" onClose={onClose}>
       <div className="space-y-6">
-        <AccountSettings />
+        <AppearanceSettings />
+        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
+          <AccountSettings />
+        </div>
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
@@ -232,18 +236,18 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
           </div>
         </section>
         {experimentalUiEnabled ? (
-          <section className="mt-8 space-y-4 border-t border-dashed border-red-200 pt-6">
+          <section className="mt-8 space-y-4 border-t border-dashed border-[var(--danger-border,#F7C9C9)] pt-6">
             <div className="flex items-center gap-2">
               <h3 className="text-[13px] font-semibold text-[var(--text,#1F1E1B)]">
                 Experimental (Developer Only)
               </h3>
-              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-700">
+              <span className="inline-flex items-center rounded-full bg-[var(--danger-surface,#FDF2F2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--danger,#C73A37)]">
                 Experimental
               </span>
             </div>
-            <div className="space-y-4 rounded-3xl border border-red-200 bg-red-50/40 p-4">
+            <div className="space-y-4 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] p-4">
               <div>
-                <p className="text-[13px] font-semibold text-red-700">
+                <p className="text-[13px] font-semibold text-[var(--danger,#C73A37)]">
                   ⚠ Experimental feature for local development only. Behavior may change or be
                   removed later.
                 </p>
@@ -253,12 +257,12 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
                 </p>
               </div>
               {storageSuccess ? (
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] text-emerald-700">
+                <div className="rounded-2xl border border-[var(--success-border,#A7F3D0)] bg-[var(--success-surface,#ECFDF5)] px-3 py-2 text-[12px] text-[var(--success-text,#047857)]">
                   {storageSuccess}
                 </div>
               ) : null}
               {experimentalStorage?.warning_active ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+                <div className="rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
                   Experimental storage configuration: one or more paths are not available. Some
                   images may be missing until all locations are connected.
                 </div>

@@ -51,3 +51,10 @@ Times at which something happened in Arciva, such as an import, SHALL be shown i
 #### Scenario: Import after midnight
 - **WHEN** a photo is imported at 00:10 in Berlin and viewed there
 - **THEN** the import date is this day, 00:10
+
+### Requirement: Decisions about a photo in its info
+The info SHALL list rating, color label and whether the photo was picked or rejected only if there is one.
+
+#### Scenario: Nothing decided
+- **WHEN** a photo has no rating, no color label and was neither picked nor rejected
+- **THEN** its info has no rows for them

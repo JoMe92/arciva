@@ -26,8 +26,8 @@ const iconProps = {
 
 const PAGES = [
   { to: '/', label: 'Projects', Icon: FolderIcon },
-  // The trash belongs to the library.
-  { to: '/library', label: 'Library', Icon: LibraryIcon, also: '/trash' },
+  // The other pages belong to the library.
+  { to: '/library', label: 'Library', Icon: LibraryIcon, also: ['/trash', '/similar'] },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]
 
@@ -35,7 +35,7 @@ function usePages() {
   const { pathname } = useLocation()
   return PAGES.map((page) => ({
     ...page,
-    active: pathname === page.to || pathname === page.also,
+    active: pathname === page.to || page.also?.includes(pathname),
     current: pathname === page.to ? ('page' as const) : undefined,
   }))
 }

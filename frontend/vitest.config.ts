@@ -8,7 +8,7 @@ export default defineConfig({
     setupFiles: './vitest.setup.ts',
     globals: true,
     // Otherwise stylesheets are empty in tests.
-    css: { include: /index\.css/ },
+    css: { include: /index\.css|design-system/ },
     testTimeout: 20000,
   },
 })

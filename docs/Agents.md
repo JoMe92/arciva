@@ -19,6 +19,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 - **Python:** type hints everywhere, `list[int]` instead of `List[int]`, 88 characters.
 - **Errors:** answer with a fitting status code and a clear message, without internal details. Never log passwords or tokens.
 - **Comments:** explain why, not what.
+- **Interface:** build it from the [design system](design-system/README.md): its components, classes and tokens. If something is missing, add it there first.
 - **Dependencies:** use pnpm 12. Do not commit a lockfile that another version has rewritten.
 
 ## Before you finish

@@ -20,6 +20,7 @@ import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 import { LayersTool } from './LayersTool'
 import { LooksTool } from './LooksTool'
+import { VersionsTool, type VersionsOf } from './VersionsTool'
 import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import { RetouchTool } from './RetouchTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -29,6 +30,7 @@ import type { QuickFixAction } from '../autoActions'
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
   { group: 'profile', title: 'Profile', label: 'Profile' },
   { group: null, title: 'Looks', label: 'Looks' },
+  { group: null, title: 'Versions', label: 'Versions' },
   { group: 'crop', title: 'Crop & Align', label: 'Crop' },
   { group: 'layers', title: 'Layers', label: 'Layers' },
   { group: 'retouch', title: 'Retouch', label: 'Retouch' },
@@ -68,6 +70,8 @@ type QuickFixPanelProps = {
   onQuickFixGlobalReset: () => void
   /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
   onApplyLook?: (look: QuickFixState) => void
+  /** Whose versions to offer. Without it, there are none. */
+  versions?: VersionsOf
   previewBusy: boolean
   saving: boolean
   errorMessage: string | null
@@ -112,6 +116,7 @@ function QuickFixPanelComponent({
   onQuickFixGroupReset: onPhotoGroupReset,
   onQuickFixGlobalReset,
   onApplyLook,
+  versions,
   previewBusy,
   saving,
   errorMessage,
@@ -138,6 +143,7 @@ function QuickFixPanelComponent({
     ({ title, group }) =>
       title === chosenTool &&
       (group !== 'profile' || hasProfiles) &&
+      (title !== 'Versions' || versions) &&
       (local || (group !== 'layers' && group !== 'retouch')) &&
       (!onLayer || isLayerTool(group))
   )
@@ -455,6 +461,17 @@ function QuickFixPanelComponent({
       {onApplyLook && !onLayer ? (
         <QuickFixGroup title="Looks">
           <LooksTool state={quickFixState} disabled={controlsDisabled} onApply={onApplyLook} />
+        </QuickFixGroup>
+      ) : null}
+
+      {versions && !onLayer ? (
+        <QuickFixGroup title="Versions" defaultOpen={false}>
+          <VersionsTool
+            key={versions.photoId}
+            {...versions}
+            state={quickFixState}
+            disabled={controlsDisabled}
+          />
         </QuickFixGroup>
       ) : null}
 
@@ -1078,7 +1095,8 @@ function QuickFixPanelComponent({
           className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
         >
           {TOOLS.map(({ group, title, label }) => {
-            if (!group && !onApplyLook) return null
+            if (title === 'Looks' && !onApplyLook) return null
+            if (title === 'Versions' && !versions) return null
             if (group === 'profile' && !hasProfiles) return null
             if (!local && (group === 'layers' || group === 'retouch')) return null
             if (onLayer && !isLayerTool(group)) return null

@@ -49,6 +49,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `asset_metadata_states` | Stars, label, pick, reject and edits, for each photo **in a project** |
 | `project_asset_pairs` | RAW and JPEG files that belong together |
 | `derivatives` | Available previews |
+| `edit_versions` | Edits of a photo in a project that were kept under a name |
 | `looks` | Own looks |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |

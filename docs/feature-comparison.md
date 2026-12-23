@@ -12,7 +12,7 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | --- | --- | --- | --- |
 | 1 | Export: watermark, names from a pattern, sharpening for the output, largest file size | L C | Done |
 | 2 | Histogram, warning for clipped highlights and shadows, before and after side by side | L C | Done |
-| 3 | Versions of the edits of a photo (snapshots, virtual copies, variants) | L C | Planned |
+| 3 | Versions of the edits of a photo (snapshots, virtual copies, variants) | L C | Done |
 | 4 | Edit title, caption, keywords and copyright, for many photos at once | L C | Planned |
 | 5 | Smart albums: saved filters that fill themselves | L C | Planned |
 | 6 | Choose which edits are copied to other photos | L C | Planned |

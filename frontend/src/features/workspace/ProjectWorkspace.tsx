@@ -1945,7 +1945,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useAgentChanges(() => void refreshAssets())
   const refreshAfterTurn = useCallback(() => {
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) => /^(asset-detail|edit-versions|imagehub-|projects$)/.test(String(queryKey[0])),
     })
   }, [queryClient])
   const { turn, turnUpright, turningRef, inOrder } = useTurnPhotos({
@@ -2115,6 +2115,35 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       transferLook(look, new Set(ids), 'Apply look')
     },
     [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
+  )
+  /** Brings back all edits of the open photo, with its crop. */
+  const applyVersion = useCallback(
+    (next: QuickFixState) => {
+      if (!currentAssetId || turningRef.current.has(currentAssetId)) return
+      const own = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      if (areQuickFixStatesEqual(own, next)) return
+      history.push({
+        description: 'Apply version',
+        undo: () => restoreQuickFixStates({ [currentAssetId]: own }),
+        redo: () => restoreQuickFixStates({ [currentAssetId]: next }),
+      })
+      setQuickFixStates({ [currentAssetId]: next })
+    },
+    [
+      currentAssetId,
+      history,
+      quickFixStateByPhoto,
+      restoreQuickFixStates,
+      setQuickFixStates,
+      turningRef,
+    ]
+  )
+  const versions = useMemo(
+    () =>
+      projectId && currentAssetId
+        ? { projectId, photoId: currentAssetId, onApply: applyVersion }
+        : undefined,
+    [applyVersion, currentAssetId, projectId]
   )
   /** A stacked photo stands for its RAW and its JPEG file. */
   const fileIdsOf = useCallback(
@@ -2329,6 +2358,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       onApplyLook: handleApplyLook,
+      versions,
       previewBusy: false,
       saving: quickFixSaving,
       errorMessage: quickFixError,
@@ -2352,6 +2382,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixAdjustingChange,
       handleStartCrop,
       local,
+      versions,
       turnOpenPhoto,
       quickFixError,
       quickFixSaving,

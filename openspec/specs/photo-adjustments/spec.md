@@ -95,6 +95,33 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** the photo has no edits other than crop and geometry
 - **THEN** saving is not offered
 
+### Requirement: Versions
+A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
+
+#### Scenario: Bring back
+- **WHEN** a user taps a version
+- **THEN** the open photo has exactly the edits of the version, other selected photos stay as they are, and one undo brings the earlier edits back
+
+#### Scenario: Same name
+- **WHEN** a user saves a version under a name that a version of this photo has
+- **THEN** that version is replaced
+
+#### Scenario: Photo without edits
+- **WHEN** a user saves a version of a photo without edits
+- **THEN** the version is kept, and choosing it removes all edits
+
+#### Scenario: Turned photo
+- **WHEN** a photo is turned after a version was saved
+- **THEN** crop, masks and repairs of the version are turned as well
+
+#### Scenario: Images of masks
+- **WHEN** only a version still uses the image of a mask or a repair
+- **THEN** the cleanup keeps this image
+
+#### Scenario: Too many
+- **WHEN** a photo has 50 versions and another one is saved
+- **THEN** it is refused with a message
+
 ### Requirement: Readable sliders
 A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.
 

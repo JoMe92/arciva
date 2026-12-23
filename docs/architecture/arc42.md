@@ -1,114 +1,117 @@
-# Arciva — Architecture (arc42-lite)
+# Architecture overview
 
-> Scope: Alpha release that ships a FastAPI API + ingest worker, React SPA, PostgreSQL, Redis/ARQ, and POSIX media storage (volumes). Default packaging is Docker/Compose; the API also serves the built SPA.
+This page describes how Arciva is built today. The reasons for the main decisions are in the [decision records](adrs/README.md), and the binding behaviour is in [`openspec/specs`](../../openspec/specs).
 
----
+## Goals
 
-## 1. Introduction & Goals
-**Business goals**
-- Project-based photo management (create projects, import photos, browse).
-- Clean separation of **metadata** (DB) and **binaries** (object storage).
-- Cross-project reuse (import from existing assets without re-upload).
+- Photographers manage and edit their photos in projects, on their own server.
+- Originals are safe, and edits can be undone at any time.
+- Browsing stays fast with thousands of photos on a Raspberry Pi 5, the reference machine.
+- Phone and desktop are equally important.
 
-**Quality goals**
-- Durable originals, fast browsing (thumbnails), stable identifiers, traceable states.
+## Overview
 
-**Stakeholders**
-- Product/engineering (you), end users/photographers, future ops.
+```mermaid
+flowchart LR
+  Browser["Browser<br/>React app, WASM renderer"] -->|HTTP, port 8000| API["app<br/>FastAPI, serves the web app"]
+  API -->|jobs| Redis[(Redis)]
+  Redis --> Worker["worker<br/>ARQ"]
+  API --> DB[(PostgreSQL<br/>or SQLite)]
+  Worker --> DB
+  API --> Files[/"Media folder"/]
+  Worker --> Files
+  API -.->|traces| Jaeger
+  Worker -.->|traces| Jaeger
+```
 
----
+| Part | Task | Code |
+| --- | --- | --- |
+| **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
+| **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
+| **Image pipeline** | Decoding, scaling, edits, encoding, comparison of similar photos. Rust, called from Python in both processes. | `native/` |
+| **Web app** | User interface and live preview of edits | `frontend/` |
+| **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
+| **Redis** | Queue between app and worker | |
+| **Media folder** | All image files, in a normal file system. There is no object storage. | `backend/app/storage.py` |
 
-## 2. Constraints
-- Linux-first and containerised: Docker/Compose for deploys; Pixi + Docker for local dev.
-- Backend: FastAPI (async), Python 3.11+. DB: PostgreSQL (SQLite supported for dev/single-node). Queue: Redis (ARQ worker). Storage: POSIX path/volume by default; S3/MinIO adapter on the roadmap.
-- Small team; auth is basic email/password with session cookies.
+`app` and `worker` run from the same image and must see the same media folder.
 
----
+The [desktop application](../desktop.md) runs all of this in one process, with SQLite and without Redis (`backend/desktop/`, `backend/worker/local.py`).
 
-## 3. Context & Scope
-**External actors**: React SPA (browser), Object Storage (MinIO/S3 or POSIX FS), Redis, PostgreSQL.
+## Data
 
-**System boundary**: REST API exposes project/asset CRUD, presigned upload (when using object storage), and asset browsing.
+| Table | Content |
+| --- | --- |
+| `users`, `user_sessions` | Accounts and logins |
+| `projects` | Projects with client, description, tags, cover and archive state |
+| `assets` | One row for each photo of an account: file, dates, camera, state, trash |
+| `project_assets` | Which photo is in which project |
+| `asset_metadata_states` | Stars, label, pick, reject and edits, for each photo **in a project** |
+| `project_asset_pairs` | RAW and JPEG files that belong together |
+| `derivatives` | Available previews |
+| `looks` | Own looks |
+| `export_jobs` | Exports and their progress |
 
----
+```text
+media/
+  uploads/                       unfinished uploads
+  originals/<sha256>.<ext>       photos, and .xmp files for RAW ratings
+  derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
+  exports/                       finished exports
+```
 
-## 4. Solution Strategy
-- **Metadata in PostgreSQL**, **binaries in object storage**. Optional POSIX via pluggable adapter.
-- **Content-addressed** global asset store (SHA-256) + **project links**.
-- **Immutable originals**; **derived variants** (thumbnails/previews) are versioned.
-- **Async ingest** (worker via Redis queue) for hashing, EXIF, thumbnails.
-- **UUIDv4** for public IDs; DB handles relationships and uniqueness.
+The database changes its own schema at the start, see [Change the database](../backend/dev-guide.md#change-the-database).
 
----
+## Main processes
 
-## 5. Building Block View (C4: Context/Containers/Key Components)
-**Containers**
-- API service (FastAPI): routing, auth, presigned URLs, metadata CRUD.
-- Worker (ARQ/RQ): ingest pipeline (hash → EXIF → thumbs → DB update).
-- PostgreSQL: projects, assets, project_assets, derivatives.
-- Object Storage: `uploads/`, `originals/`, `derivatives/`. (Or POSIX directories.)
+### Import
 
-**Key Components**
-- ProjectController, AssetController, ImportController.
-- StorageAdapter (S3/MinIO or POSIX).
-- IngestPipeline services (Hasher, ExifReader, DerivativeGenerator).
+1. The browser announces the file and receives an upload token.
+2. It sends the bytes to the API, which writes them to `uploads/`.
+3. The API puts the job `ingest_asset` into the queue.
+4. The worker calculates the checksum. If the account already has this photo, the existing one is used.
+5. In one pass, Rust decodes the photo and creates all previews, while exiftool reads the metadata.
+6. The file moves to `originals/`, and the photo becomes `READY`.
 
----
+### Editing
 
-## 6. Runtime View (Main Scenarios)
-**Create Project** → API inserts project → returns JSON.
+The browser renders the preview with the WASM build of `quickfix-renderer`. Only the settings are saved, in `asset_metadata_states`. When you zoom in, the server renders the visible part from the original. Server and browser use the same renderer, so an export looks like the preview.
 
-**Upload** → `uploads/init` → browser uploads to storage → `uploads/complete` → worker processes → asset READY with derivatives.
+### Export
 
-**Import From Other Project** → API creates links in `project_assets` (no binary copy).
+The export runs in the API process, see [Export service](../backend/export-service.md).
 
-**Delete (per project)** → unlink; GC removes binary when refcount == 0 after grace period.
+### AI
 
----
+Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
 
-## 7. Deployment View (Docker/Compose)
-- Compose brings up `app` (API + bundled SPA), `worker`, `postgres`, and `redis`. Media/logs/db live on named volumes. For dev, Pixi scripts can start the same topology or run services directly on the host (SQLite + POSIX storage by default).
+### Deleting
 
----
+Taking a photo out of a project removes a link. Moving it to the trash sets a time stamp. The worker deletes photos for good after 30 days, daily at 4:00 and at its start.
 
-## 8. Cross-cutting Concepts
-- Identifiers: `project_id`, `asset_id` (UUIDv4), `sha256` for dedupe.
-- Derivatives: JPEG with the ICC profile of the original; 256, 1024 and 2048 px on the long edge.
-- Decoding, resizing and edits run in the Rust module `native/`. It uses the same renderer crate as the browser preview, so exports match what the user sees.
-- Observability: structured logs; metrics for ingest duration, queue depth, errors.
-- Security: presigned uploads (if S3/MinIO), size/mime limits, least-privilege storage keys.
-- Data protection: client/notes may be PII → export/delete capabilities later.
+## Rules that apply everywhere
 
----
+- **Accounts:** every query is limited to the account of the user. Accounts never share files, even if the content is the same.
+- **Originals:** the image data is never changed. Turning, dates and edits are only in the database. Stars, labels and picks are an exception: they are also written as XMP into the file, or into an `.xmp` file for RAW.
+- **Colour:** previews and exports keep the colour profile of the original.
+- **Errors:** a photo that cannot be processed gets the state `ERROR` or `MISSING_SOURCE` and does not stop others.
+- **Security:** passwords are hashed with Argon2. The session cookie is `HttpOnly`, `SameSite=lax`, and `Secure` in production.
+- **Observability:** logs in files and on the console, traces with OpenTelemetry. There are no metrics.
 
-## 9. Architecture Decisions (see ADRs for details)
-- DB vs object storage; content-addressing; async ingest; immutable originals; mono-repo; queue selection; storage adapter abstraction.
+## Known limits
 
----
+- The API must run as **one process**: upload tokens are in its memory, and exports run in it. A restart ends both.
+- There are no roles, and projects cannot be shared between accounts.
+- There is no password reset by email.
+- Files are only stored on a local or mounted file system.
 
-## 10. Quality Requirements
-- Latency: p95 `GET /projects` < 200 ms; grid page < 400 ms with cached thumbs.
-- Durability: originals protected by storage versioning (when available) + backups.
+## Terms
 
----
-
-## 11. Risks & Mitigations
-- Large RAWs → streaming uploads, max size, thumbnails async.
-- Eventual consistency → clear asset states and UI placeholders.
-- GC safety → refcounts + grace period + idempotent deletes.
-
----
-
-## 12. Glossary
-- **Original**: uploaded source file (immutable).
-- **Derivative**: computed variant (thumbnail/preview).
-- **Content-addressed**: storage key derived from file hash.
-
----
-
-## Appendix — Parking Lot
-- Multi-tenancy model (single DB with tenant_id vs. DB-per-tenant).
-- AuthN/AuthZ (OIDC vs. local JWT) and roles/permissions.
-- Full-text/semantic search (pg_trgm, pgvector) and sync strategy.
-- Derivative formats (WebP/AVIF) and color management profiles.
-- Backup/restore RPO/RTO targets and runbooks.
+| Term | Meaning |
+| --- | --- |
+| **Asset** | A photo in the database |
+| **Original** | The imported file |
+| **Derivative** | A preview calculated from the original |
+| **Quick fix** | Name for edits in the code |
+| **Image hub** | Name for the library in the code |
+| **Ingest** | Processing after an upload |

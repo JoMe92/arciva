@@ -1,43 +1,31 @@
-# Learning: Architecture Concepts
+# Architecture concepts
 
-This document explains the high-level architectural patterns used in Arciva and *why* we chose them.
+The main patterns in Arciva, and why they were chosen. The [architecture overview](../architecture/arc42.md) has the details.
 
-## 1. The Decoupled Monolith
+## One repository, two applications
 
-Arciva is designed as a **monorepo** containing both the backend and frontend.
+Backend and frontend are in one repository and are released together as one container image. Still, they only talk over the HTTP API. That keeps the operation simple and the parts separate.
 
-* **Why?** It simplifies development and deployment. You can run the entire stack with a single command (`pixi run dev-stack`) or deploy it as a single Docker container.
-* **Decoupled**: Even though they live together, the Backend (FastAPI) and Frontend (React) communicate *only* via the HTTP API. This means you could theoretically swap out the frontend for a mobile app without changing the backend.
+## Slow work happens in the background
 
-## 2. The Worker Pattern (Asynchronous Processing)
+Processing a RAW file takes seconds. If the API did this during the request, others would have to wait. So the API only accepts the file and puts a job into a queue in Redis. A second process, the worker, does the work. See [Background jobs](async-workers.md).
 
-We separate **Request Handling** (API) from **Heavy Processing** (Worker).
+Exports are an exception. They run in the API process as background tasks, with the image processing in threads.
 
-* **The Problem**: Image processing (resizing, hashing) is CPU-intensive. If the API did this directly, the server would freeze for other users.
-* **The Solution**:
-    1. **API**: Accepts the upload, saves it to a temp file, and puts a "job" in a Queue (Redis). It returns immediately.
-    2. **Worker**: A background process watches the queue, picks up the job, and does the heavy lifting.
-* **Benefit**: The API remains lightning fast, even under load.
+## Files and metadata are separate
 
-## 3. Storage Abstraction
+Photos are files in a folder, and everything about them is in the database. The class `PosixStorage` in `backend/app/storage.py` is the only place that knows the folder structure.
 
-The code rarely interacts with the filesystem directly using `open()`. Instead, we use a `PosixStorage` class (see `backend/app/storage.py`).
+Originals are named after the SHA-256 checksum of their content. The same file therefore has the same name, which makes duplicates easy to find.
 
-* **Why?**
-  * **Testability**: We can easily mock the storage in tests.
-  * **Flexibility**: If we want to support Amazon S3 or Google Cloud Storage in the future, we just create an `S3Storage` class that implements the same interface. The rest of the code won't need to change.
+## Edits are settings
 
-## 4. Feature-Based Frontend Architecture
+Edits do not produce a new image. Arciva saves only the settings, for example "exposure +0.5", and applies them when showing or exporting. You can change them at any time without losing quality, and each project can have its own.
 
-In the frontend (`frontend/src/features/`), we organize code by **Domain Feature** (e.g., `auth`, `projects`, `workspace`) rather than by technical type (e.g., `components`, `hooks`).
+## One renderer for browser and server
 
-* **Why?**
-  * **Scalability**: As the app grows, a flat `components/` folder becomes unmanageable.
-  * **Cohesion**: Everything related to "Projects" (the API calls, the UI components, the types) is in one place.
+The edits are written in Rust, in the project `quickfix-renderer`. It is compiled to WebAssembly for the browser, and used by `native/` on the server. The preview and the export match because they run the same code.
 
-## 5. Hybrid Database Support
+## Two databases
 
-The backend is designed to run on both **PostgreSQL** (for production/multi-user) and **SQLite** (for simple local use).
-
-* **How?** We use **SQLAlchemy**, which abstracts the SQL differences away.
-* **Benefit**: Developers can get started instantly with SQLite (no Docker needed), while production deployments get the robustness of Postgres.
+SQLAlchemy works with PostgreSQL and with SQLite. SQLite needs no server and suits development. Every query must work on both.

@@ -1,14 +1,14 @@
 # Architecture Decision Records
 
-ADRs capture the key technical decisions that shape the system. Each record follows the Context → Decision → Alternatives → Consequences template.
+ADRs capture the key technical decisions that shape the system. Each record contains status, context, decision, alternatives and consequences. The text of a decision stays as it was made; the status says what applies today. For a new decision, copy an existing record and take the next number.
 
-| ID | Title |
-| --- | --- |
-| [ADR-0001](ADR-0001-metadata-storage.md) | Metadata in PostgreSQL, Binaries in Object Storage |
-| [ADR-0002](ADR-0002-content-addressing.md) | Content-Addressed Global Asset Store |
-| [ADR-0003](ADR-0003-immutable-originals.md) | Immutable Originals; Versioned Derivatives |
-| [ADR-0004](ADR-0004-async-post-upload.md) | Asynchronous Post-Upload Processing |
-| [ADR-0005](ADR-0005-mono-repo.md) | Mono-Repo Structure |
-| [ADR-0006](ADR-0006-queue-library.md) | Queue Library: ARQ (Async) or RQ (Simple) |
-| [ADR-0007](ADR-0007-storage-adapter.md) | Pluggable Storage Adapter |
-| [ADR-0008](ADR-0008-stable-identifiers.md) | Stable Identifiers (UUIDv4) |
+| ID | Title | Today |
+| --- | --- | --- |
+| [ADR-0001](ADR-0001-metadata-storage.md) | Metadata in PostgreSQL, Binaries in Object Storage | Changed: files in a folder, no object storage |
+| [ADR-0002](ADR-0002-content-addressing.md) | Content-Addressed Global Asset Store | Changed: deleting through the trash |
+| [ADR-0003](ADR-0003-immutable-originals.md) | Immutable Originals; Versioned Derivatives | Accepted, except for ratings |
+| [ADR-0004](ADR-0004-async-post-upload.md) | Asynchronous Post-Upload Processing | Accepted |
+| [ADR-0005](ADR-0005-mono-repo.md) | Mono-Repo Structure | Accepted |
+| [ADR-0006](ADR-0006-queue-library.md) | Queue Library: ARQ (Async) or RQ (Simple) | Accepted: ARQ |
+| [ADR-0007](ADR-0007-storage-adapter.md) | Pluggable Storage Adapter | Partly: only the file system |
+| [ADR-0008](ADR-0008-stable-identifiers.md) | Stable Identifiers (UUIDv4) | Accepted |

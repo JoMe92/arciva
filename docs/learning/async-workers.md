@@ -1,52 +1,45 @@
-# Learning: Async Workers & Background Jobs
+# Background jobs with ARQ
 
-Arciva uses a "Worker" process to handle heavy tasks in the background, keeping the API fast and responsive.
+[ARQ](https://arq-docs.helpmanual.io/) runs jobs outside of a request. Redis holds the queue between the API and the worker.
 
-## The Problem
+## From upload to finished photo
 
-When a user uploads a 50MB RAW photo, we need to:
+1. **The API adds a job**, after the upload is complete:
 
-1. Calculate its SHA256 hash (for deduplication).
-2. Extract EXIF metadata.
-3. Generate multiple thumbnails (256px, 1024px).
+   ```python
+   # backend/app/routers/uploads.py
+   await redis.enqueue_job("ingest_asset", str(asset.id))
+   ```
 
-If we did this in the API request, the user would wait 10+ seconds for a response.
+2. **Redis keeps it** until the worker is free.
+3. **The worker runs the function** with this name:
 
-## The Solution: Arq & Redis
+   ```python
+   # backend/worker/worker.py
+   async def ingest_asset(ctx, asset_id: str): ...
+   ```
 
-We use **Arq**, a job queue built on **Redis**.
+4. The function writes the result to the database, and the browser asks for the state of the photo until it is `READY`.
 
-1. **API (Producer)**: Receives the file, saves it to a temp location, and *enqueues* a job.
+## The jobs
 
-    ```python
-    # backend/app/routers/uploads.py
-    await redis.enqueue_job("ingest_asset", asset_id=str(asset.id))
-    ```
+| Job | Task |
+| --- | --- |
+| `ingest_asset` | Checksum, duplicates, metadata, previews |
+| `create_missing_previews` | Create previews that older versions did not have |
+| `correct_capture_dates` | Repair dates that older versions read wrongly |
+| `index_photos` | Prepare the search |
+| `delete_expired_photos` | Empty the trash and tidy unfinished uploads, daily at 4:00 and at the start |
 
-    This takes milliseconds. The user gets an immediate "202 Accepted".
+`WorkerSettings` at the end of the file lists them, together with the schedule and the number of parallel jobs (`WORKER_CONCURRENCY`).
 
-2. **Redis (Broker)**: Holds the job in a list until a worker is free.
+## Write a job
 
-3. **Worker (Consumer)**: A separate process (running `backend/worker/worker.py`) picks up the job and executes it.
+- **It must be able to run twice.** The worker can be stopped in the middle, and ARQ then starts the job again.
+- **Catch errors and save them.** ARQ does not repeat a job that failed with an ordinary error. `ingest_asset` sets the state `ERROR`, so that the user sees it.
+- **Do not block.** Calculations belong in a thread, for example with `asyncio.to_thread`.
+- **Register it** in `WorkerSettings.functions`, and restart the worker. It does not reload by itself.
 
-## Worker Implementation
+## Watch it
 
-The worker code lives in `backend/worker/worker.py`.
-
-```python
-async def ingest_asset(ctx, asset_id: str):
-    # 1. Load asset from DB
-    # 2. Calculate Hash
-    # 3. Generate Thumbnails
-    # 4. Update DB status to 'READY'
-```
-
-### Key Concepts
-
-* **Concurrency**: The worker can process multiple jobs at once (controlled by `WORKER_CONCURRENCY`).
-* **Retries**: If a job fails (e.g., network blip), Arq can automatically retry it.
-* **Idempotency**: Jobs should be safe to run multiple times. We check the asset status at the start to ensure we don't re-process a completed asset.
-
-## Monitoring
-
-You can monitor the worker using **Jaeger** (see [Distributed Tracing](./jaeger.md)) or by checking the logs (`logs/worker.out.log`).
+Read `.dev/logs/worker.out.log` and `worker.err.log` in development, or `arciva logs worker` on a server. [Jaeger](jaeger.md) shows how long each job takes.

@@ -1,0 +1,52 @@
+# Questions and problems
+
+## Photos
+
+**Some photos of my project are missing.**
+Rejected photos are hidden at first: switch off **Hide rejects** in the filters. Check for other active filters or a date, then look in the [trash](library.md#trash). Photos you removed from the project are still in the library.
+
+**A photo stays in "processing".**
+Large RAW files take a while, mainly during a big import. If nothing changes, ask whoever runs the server to check the [worker](../self-hosting.md#problems).
+
+**I imported photos, but there are fewer than before.**
+Exact duplicates are stored once, and files that are not photos are left out.
+
+**My photos have the wrong time.**
+The camera clock was probably wrong. Correct all of them in one step with [Move](library.md#correct-the-capture-date).
+
+**I deleted a photo by accident.**
+Open the trash in the library and choose **Restore**. After 30 days, or **Delete for good**, only a backup of the server helps.
+
+## Editing and export
+
+**Do my edits change the original?**
+No, the image stays as you imported it. Only stars, colours and picks are added to the details of the file, see [Rate photos](choosing.md#rate-photos).
+
+**A photo looks different in another project.**
+Every project has its own edits. Use **Info → Also in → Use adjustments** to take them over.
+
+**My export is no longer available.**
+Exports are kept for 24 hours. Start it again.
+
+**My export presets are gone.**
+They are stored in the browser. Another device or cleared browser data means new presets.
+
+## Account and access
+
+**I forgot my password.**
+There is no email for this. Whoever runs the server can [set a new one](../self-hosting.md#accounts-and-passwords).
+
+**I log in, but land on the login page again.**
+You probably use an `http://` address. The server needs [HTTPS](../configuration.md#https).
+
+**Logging in is refused although the password is right.**
+After 10 wrong attempts, wait a minute.
+
+**Can others on the server see my photos?**
+Not in Arciva: each account has its own library. Whoever runs the server can open the files on its disk.
+
+**Can I share a project with another account?**
+No. Export the photos and send them.
+
+**I cannot install Arciva on my phone.**
+Installing needs HTTPS, see [Arciva on the phone](phone.md#install).

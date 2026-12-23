@@ -1,0 +1,109 @@
+# What Arciva can do
+
+All functions at a glance, with a picture and a link to the details. New here? Begin with the [first steps](README.md).
+
+- [Collect: projects and library](#collect-projects-and-library)
+- [Choose the best](#choose-the-best)
+- [Edit](#edit)
+- [Let Arciva help](#let-arciva-help)
+- [Hand over to the AI](#hand-over-to-the-ai)
+- [Export and share](#export-and-share)
+- [On every device](#on-every-device)
+
+## Collect: projects and library
+
+![The start page with five projects](images/projects.webp "Projects: one for each trip, client or day")
+
+- **Create projects** with a name, a client, a description, tags and a cover, find them again, and archive finished ones. [Projects](projects.md)
+- **Use a photo in several projects.** It is stored once and has its own rating and edits in each. [How projects and photos belong together](projects.md#how-projects-and-photos-belong-together)
+
+![The window for the details of a project](images/project-details.webp "Details of a project, with archive and delete")
+
+- **Import** files, folders, or photos from the library, by dropping them or from the phone. JPEG, PNG, TIFF, HEIC, AVIF, WebP and RAW. It runs in the background, and duplicates are recognised. [Importing photos](importing.md)
+
+![The import window](images/import.webp "Import")
+
+- **Search the library** by name, camera, lens, keyword and date, or filter it. [Find photos](library.md#find-photos)
+- **Work with many photos at once**: add to a project, export, turn, change the date, move to the trash. [Work with several photos](library.md#work-with-several-photos)
+
+![The library with three selected photos and the actions for them](images/library-select.webp "The library holds every photo once.")
+
+- **Correct dates** if the clock of the camera was wrong. [Correct the capture date](library.md#correct-the-capture-date)
+- **Restore from the trash** within 30 days. [Trash](library.md#trash)
+
+## Choose the best
+
+![An open photo with its details](images/photo-info.webp "An open photo with camera, lens and exposure")
+
+- **Rate** with stars, colour labels, pick and reject, with one key each. [Rate photos](choosing.md#rate-photos)
+- **Filter and sort** by everything you rated, by type or by date. [Filter and sort](choosing.md#filter-and-sort)
+- **Compare** two to four photos at the same zoom. [Compare](choosing.md#compare)
+- **Stack RAW and JPEG** files of the same shot. [RAW and JPEG pairs](choosing.md#raw-and-jpeg-pairs)
+
+![Two photos side by side](images/compare.webp "Compare")
+
+## Edit
+
+![The editing tools beside a photo](images/edit-exposure.webp "Every change is visible at once and can be undone.")
+
+- **Crop, straighten and turn.** [Tools](editing.md#tools)
+- **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, curves, HSL and split toning.
+- **Detail and effects:** sharpening, noise reduction, clarity, dehaze, grain, vignette and geometry.
+
+![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
+
+- **Looks:** use built-in ones, save your own, and copy edits from one photo to others. [Editing](editing.md)
+
+The image in the original never changes.
+
+## Let Arciva help
+
+These functions run on your own computer or server and need no subscription.
+
+- **Correct automatically**: exposure, white balance and a straight horizon. [Automatic corrections](suggestions.md#automatic-corrections)
+
+![A dark photo before the correction](images/auto-before.webp "Before") ![The same photo after the correction](images/auto-after.webp "After")
+
+- **Find similar photos** and keep the best of each group. [Best of similar photos](suggestions.md#best-of-similar-photos)
+
+![Groups of similar photos with a suggestion for each](images/similar.webp "Similar photos")
+
+- **Turn photos upright** that lie on their side. [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side)
+
+## Hand over to the AI
+
+Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-setup.md) shows how. The pictures show example values.
+
+- **Suggested ratings** for each photo, which you take over or ignore, and descriptions that the search finds. [Descriptions and suggested ratings](suggestions.md#descriptions-and-suggested-ratings)
+
+![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Suggestions have a dashed border.")
+
+- **Search by meaning**, in your own words and language. [Search by meaning](suggestions.md#search-by-meaning)
+
+![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
+
+- **Assistant**: edit, sort, rate and export by asking, transfer the look of a picture, or learn how something works. It asks before large changes, and every answer can be undone. [Assistant](suggestions.md#assistant)
+
+![The assistant asks before it moves two photos to the trash](images/ai-task.webp "You decide about the trash.")
+
+## Export and share
+
+![The export window with three purposes](images/export.webp "Export by purpose: to share, full size, or to edit further")
+
+- **Export** JPEG, TIFF or PNG in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
+- **Create an image for social media** with a border in the right format. [Social media image](exporting.md#social-media-image)
+- **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
+
+![The window Social media image](images/social.webp "Social media image")
+
+## On every device
+
+![A project on a phone](images/phone-grid.webp "Photos") ![Editing on a phone](images/phone-edit.webp "Editing") ![The export on a phone](images/phone-export.webp "Export")
+
+- **Phone and tablet:** all functions, made for the thumb. Install it like an app. [Arciva on the phone](phone.md)
+- **Windows, macOS and Linux:** as a program in its own window. [Desktop application](../desktop.md)
+- **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
+- **Several people:** each account has its own library. [Settings](README.md#settings)
+- **Light or dark**, and [shortcuts](shortcuts.md) for quick work on a keyboard.
+
+![A project in the dark theme](images/project-dark.webp "The dark theme")

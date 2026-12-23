@@ -1,82 +1,44 @@
-# Learning: React & Vite Frontend
+# React and Vite
 
-The Arciva frontend is a Single Page Application (SPA) built with **React**, **TypeScript**, and **Vite**. It prioritizes speed, type safety, and a scalable architecture.
+The web app uses [React](https://react.dev/) with TypeScript, and [Vite](https://vite.dev/) to develop and build it. For the setup, see [Frontend setup](../frontend/setup.md).
 
-## Core Concepts
+## Data from the server
 
-### 1. Feature-Based Architecture
-
-Instead of grouping files by type (e.g., `components/`, `hooks/`), we group them by **domain feature**. This makes the codebase easier to navigate as it grows.
-
-**Structure (`frontend/src/features/`):**
-
-* `auth/`: Login forms, user context, auth hooks.
-* `projects/`: Project list, project card components, API calls for projects.
-* `workspace/`: The main photo editing interface.
-
-**Inside a Feature Folder:**
-
-* `components/`: React components specific to this feature.
-* `api/`: Functions that call the backend API (using `fetch` or `axios`).
-* `hooks/`: Custom React hooks (often wrapping React Query).
-* `types.ts`: TypeScript interfaces for this domain.
-
-### 2. Server State with React Query
-
-We use **TanStack Query (React Query)** to manage data fetching. It handles caching, loading states, and re-fetching automatically.
-
-**Example (Fetching Projects):**
+[TanStack Query](https://tanstack.com/query/latest) loads data, keeps it, and refreshes it. The requests themselves are functions in `src/shared/api/`. Simplified:
 
 ```tsx
-// features/projects/api/useProjects.ts
-import { useQuery } from '@tanstack/react-query';
-
-export const useProjects = () => {
-  return useQuery({
-    queryKey: ['projects'],
-    queryFn: async () => {
-      const res = await fetch('/api/projects');
-      if (!res.ok) throw new Error('Network response was not ok');
-      return res.json();
-    }
-  });
-};
+const { data: looks, isError } = useQuery({
+  queryKey: ['looks'],
+  queryFn: listLooks,
+})
 ```
 
-**Usage in Component:**
+The `queryKey` names the data. After a change, mark it as outdated, and every component that shows it is refreshed:
 
 ```tsx
-const { data: projects, isLoading, error } = useProjects();
-
-if (isLoading) return <Spinner />;
-if (error) return <ErrorBanner message={error.message} />;
-
-return <ProjectList items={projects} />;
+queryClient.invalidateQueries({ queryKey: ['looks'] })
 ```
 
-### 3. Styling with TailwindCSS
+Do not copy server data into `useState`. It would become outdated.
 
-We use **TailwindCSS** for styling. It allows us to write styles directly in our JSX using utility classes, ensuring consistency and reducing context switching.
+## Styling
 
-**Example:**
+[Tailwind](https://tailwindcss.com/docs) provides classes for layout and spacing. Colours come from CSS variables in `src/index.css`, which change with the theme:
 
 ```tsx
-<div className="p-4 bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
-  <h2 className="text-xl font-bold text-gray-800">{project.name}</h2>
-</div>
+<div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text)]">
 ```
 
-### 4. Build Tool: Vite
+A fixed colour such as `bg-white` would stay white in the dark theme.
 
-**Vite** is our build tool. It provides:
+## Many photos
 
-* **Instant Server Start**: Uses native ES modules during dev.
-* **Hot Module Replacement (HMR)**: Updates the UI instantly when you save a file.
-* **Optimized Build**: Bundles the app for production using Rollup.
+A project can contain thousands of photos. The grids only create elements for those on or near the screen. Keep this in mind when you change them: work done per photo adds up quickly on a phone.
 
-## Further Reading
+## Heavy work
 
-* [React Documentation](https://react.dev/)
-* [TanStack Query Docs](https://tanstack.com/query/latest)
-* [TailwindCSS Docs](https://tailwindcss.com/docs)
-* [Vite Guide](https://vitejs.dev/guide/)
+Rendering edits happens in a web worker. The page sends the settings and receives the image, and stays responsive in between.
+
+## Installable app
+
+`vite-plugin-pwa` creates the manifest and the service worker during the build. The service worker keeps the app itself, but never the answers of the API. In development it is off. See [HTTPS on your development machine](../frontend/dev-https.md).

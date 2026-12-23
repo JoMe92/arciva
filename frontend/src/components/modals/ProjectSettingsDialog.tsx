@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
 import { createDraft, finishDraft } from './projectDraft'
+import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
 
 export interface ProjectSettingsDialogProps {
@@ -13,6 +14,7 @@ export interface ProjectSettingsDialogProps {
   onArchive: (id: string) => void
   onUnarchive: (id: string) => void
   existingTags: string[]
+  onSelectCover: (projectId: string, assetId: string) => Promise<void>
   onRequestDelete?: (project: Project) => void
 }
 
@@ -24,12 +26,14 @@ function ProjectSettingsContent({
   onArchive,
   onUnarchive,
   existingTags,
+  onSelectCover,
   onRequestDelete,
 }: Omit<ProjectSettingsDialogProps, 'open' | 'project'> & { project: Project }) {
   const [draft, setDraft] = useState(() => createDraft(project))
   const [titleError, setTitleError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const formId = useId()
   const previews = [...(project.previewImages ?? [])].sort((a, b) => a.order - b.order)
 
@@ -49,6 +53,18 @@ function ProjectSettingsContent({
       setSubmitError(error instanceof Error ? error.message : '')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const chooseCover = async (assetId: string) => {
+    setSubmitError(null)
+    setChoosing(true)
+    try {
+      await onSelectCover(project.id, assetId)
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : '')
+    } finally {
+      setChoosing(false)
     }
   }
 
@@ -101,35 +117,35 @@ function ProjectSettingsContent({
           </p>
         ) : null}
         {previews.length ? (
-          <section>
-            <p className="mb-1 text-[13px] font-medium">Preview images</p>
-            <div className="flex gap-3 overflow-x-auto rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-3">
-              {previews.map((img, idx) => {
-                const key = img.assetId ?? `${img.url}-${idx}`
-                const isPrimary = idx === 0
-                return (
-                  <div
-                    key={key}
-                    className={`relative h-24 w-32 shrink-0 overflow-hidden rounded-xl border ${isPrimary ? 'border-[var(--primary,#A56A4A)]' : 'border-[var(--border,#E1D3B9)] opacity-90'}`}
-                    title={isPrimary ? 'Current cover' : `Preview ${idx + 1}`}
-                  >
-                    {img.url ? (
-                      <img
-                        src={img.url}
-                        alt={`${project.title} preview ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[11px] text-[var(--text-muted,#6B645B)]">
-                        No preview
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 bg-black/45 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-white">
-                      {isPrimary ? 'Cover' : `#${idx + 1}`}
-                    </div>
-                  </div>
-                )
-              })}
+          <section role="group" aria-label="Cover">
+            <p className="mb-1 text-[13px] font-medium" aria-hidden="true">
+              Cover
+            </p>
+            <div className="flex gap-2 overflow-x-auto p-1">
+              {previews.map(({ assetId, url, srcSet }, index) => (
+                <button
+                  key={assetId ?? url}
+                  type="button"
+                  aria-label={`Preview image ${index + 1}`}
+                  aria-pressed={index === 0}
+                  disabled={!assetId || choosing}
+                  onClick={() => void chooseCover(assetId!)}
+                  className="relative h-24 w-32 flex-shrink-0 overflow-hidden rounded-xl aria-pressed:ring-2 aria-pressed:ring-[var(--primary,#A56A4A)]"
+                >
+                  <img
+                    src={url}
+                    srcSet={srcSet}
+                    sizes="128px"
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                  {index === 0 ? (
+                    <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]">
+                      <CheckIcon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  ) : null}
+                </button>
+              ))}
             </div>
           </section>
         ) : null}

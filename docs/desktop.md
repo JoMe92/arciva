@@ -14,6 +14,8 @@ run `arciva-windows-x64-setup.exe`, which needs no administrator. Elsewhere, unp
 package and start `arciva` or `Arciva.app`. They are not signed yet, so Windows and
 macOS warn at the first start.
 
+On Linux, `./arciva menu` adds Arciva to the menu. Run it again after moving the folder.
+
 ## Phone and other devices
 
 Turn on **Settings → Phone and other devices** and open the address shown there on the
@@ -27,6 +29,26 @@ On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an a
 ```bash
 ./arciva serve              # http://<address of the computer>:8000
 ./arciva serve --port 9000 --data-dir /srv/arciva
+```
+
+To start it together with a Raspberry Pi or another Linux computer, unpack the package in
+your home folder and save this as `~/.config/systemd/user/arciva.service`:
+
+```ini
+[Unit]
+Description=Arciva
+
+[Service]
+ExecStart=%h/arciva/arciva serve
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user enable --now arciva
+loginctl enable-linger      # also runs while nobody is logged in
 ```
 
 On Windows, use `arciva-server.exe serve`. Whoever opens a new server first creates the first account.

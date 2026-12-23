@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .. import models, schemas
@@ -10,19 +12,19 @@ from ..security import get_current_user
 router = APIRouter(prefix="/v1/network-access", tags=["network"])
 
 
-def _state(access) -> schemas.NetworkAccess:
+async def _state(access) -> schemas.NetworkAccess:
     if access is None:
         return schemas.NetworkAccess(available=False, enabled=False, urls=[])
-    return schemas.NetworkAccess(
-        available=True, enabled=access.enabled, urls=access.urls()
-    )
+    # Looking up the addresses can take a while, and must not stop everything else.
+    urls = await asyncio.to_thread(access.urls)
+    return schemas.NetworkAccess(available=True, enabled=access.enabled, urls=urls)
 
 
 @router.get("", response_model=schemas.NetworkAccess)
 async def get_network_access(
     request: Request, _: models.User = Depends(get_current_user)
 ) -> schemas.NetworkAccess:
-    return _state(getattr(request.app.state, "network_access", None))
+    return await _state(getattr(request.app.state, "network_access", None))
 
 
 @router.put("", response_model=schemas.NetworkAccess)
@@ -41,4 +43,4 @@ async def set_network_access(
         raise HTTPException(
             409, f"Port {access.port} is used by another program."
         ) from exc
-    return _state(access)
+    return await _state(access)

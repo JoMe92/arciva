@@ -13,6 +13,7 @@ from pathlib import Path
 
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop.environment import Preferences, default_data_dir, prepare
+from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
 from backend.desktop.server import (
     LOCAL_PORT,
     NETWORK_PORT,
@@ -27,9 +28,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve"],
+        choices=["window", "serve", "menu"],
         default="window",
-        help="window: work on this computer (default). serve: only for browsers.",
+        help="window: work on this computer (default). serve: only for browsers. "
+        "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
     parser.add_argument("--host", default="0.0.0.0", help="address of `serve`")
@@ -91,6 +93,12 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
     except ImportError:
         return False
     webview.settings["ALLOW_DOWNLOADS"] = True
+    if sys.platform == "linux":
+        try:
+            let_downloads_work()
+        except ImportError as exc:
+            print(f"No window: {exc}", file=sys.stderr)
+            return False
     if sys.platform == "linux" and not _can_isolate_pages():
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
@@ -117,6 +125,7 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
             private_mode=False,
             storage_path=str(data_dir / "window"),
             gui="qt" if sys.platform == "linux" else None,
+            icon=str(icon_path()) if sys.platform == "linux" else None,
         )
     except webview.errors.WebViewException as exc:
         print(f"No window: {exc}", file=sys.stderr)
@@ -161,7 +170,13 @@ def main(arguments: list[str] | None = None) -> int:
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
-    options = _parser().parse_args(arguments)
+    parser = _parser()
+    options = parser.parse_args(arguments)
+    if options.mode == "menu":
+        if sys.platform != "linux" or not getattr(sys, "frozen", False):
+            parser.error("menu is only for the built program on Linux")
+        print(f"Added {add_to_menu()}")
+        return 0
     data_dir = (options.data_dir or default_data_dir()).expanduser().absolute()
     prepare(data_dir)
     if options.mode == "serve":

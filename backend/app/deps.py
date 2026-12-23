@@ -8,6 +8,7 @@ import logging
 import os
 import json
 import socket
+import sys
 
 
 class Settings(BaseSettings):
@@ -118,21 +119,23 @@ def _validate_media_root(raw: str) -> Path:
 
 
 def _detect_local_ipv4_addresses() -> List[str]:
-    """Return non-loopback IPv4 addresses assigned to this host."""
-    ips: set[str] = set()
-    try:
-        host_name = socket.gethostname()
-        for info in socket.getaddrinfo(host_name, None, family=socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
+    """Return non-loopback IPv4 addresses of this host, the one it uses itself first."""
+    ips: list[str] = []
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("8.8.8.8", 80))
-            ips.add(sock.getsockname()[0])
+            ips.append(sock.getsockname()[0])
     except OSError:
         pass
-    return [ip for ip in ips if not ip.startswith("127.")]
+    # macOS asks the network for its own name, which can take longer than half a minute.
+    if not ips or sys.platform != "darwin":
+        try:
+            host_name = socket.gethostname()
+            for info in socket.getaddrinfo(host_name, None, family=socket.AF_INET):
+                ips.append(info[4][0])
+        except OSError:
+            pass
+    return [ip for ip in dict.fromkeys(ips) if not ip.startswith("127.")]
 
 
 def _subdir(root: Path, name: str) -> Path:

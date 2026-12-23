@@ -11,11 +11,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import httpx
 import pytest
 
 from backend.app.imaging import _command_from_raw
+from backend.desktop import linux
 from backend.desktop.environment import Preferences
 
 from test_image_pipeline import _jpeg
@@ -172,3 +174,65 @@ def test_path_of_exiftool_with_spaces(tmp_path):
     tool.parent.mkdir()
     tool.write_bytes(b"")
     assert _command_from_raw(str(tool)) == [str(tool)]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux")
+def test_menu_entry(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setattr(linux, "icon_path", lambda: Path("/opt/my apps/icon.png"))
+    monkeypatch.setattr(sys, "executable", "/opt/my $apps/100%/arciva")
+
+    entry = linux.add_to_menu().read_text(encoding="utf-8")
+
+    assert 'Exec="/opt/my \\\\$apps/100%%/arciva"\n' in entry
+    assert "Icon=/opt/my apps/icon.png\n" in entry
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux")
+def test_window_saves_downloads(tmp_path, monkeypatch):
+    qt = pytest.importorskip("webview.platforms.qt", exc_type=ImportError)
+    from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
+    from PySide6.QtWidgets import QFileDialog
+
+    offered = []
+
+    def choose(_window, _title, path):
+        offered.append(Path(path).name)
+        return answers.pop(0), ""
+
+    answers = [str(tmp_path / "mine.jpg"), ""]
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose)
+    monkeypatch.setattr(qt.BrowserView, "on_download_requested", None)
+    linux.let_downloads_work()
+
+    # Has only the functions that this version of Qt has.
+    download = create_autospec(QWebEngineDownloadRequest, instance=True)
+    download.suggestedFileName.return_value = "photo.jpg"
+    qt.BrowserView.on_download_requested(None, download)
+    download.setDownloadDirectory.assert_called_once_with(str(tmp_path))
+    download.setDownloadFileName.assert_called_once_with("mine.jpg")
+    download.accept.assert_called_once_with()
+
+    download.reset_mock()
+    qt.BrowserView.on_download_requested(None, download)
+    download.cancel.assert_called_once_with()
+    download.accept.assert_not_called()
+    assert offered == ["photo.jpg", "photo.jpg"]
+
+
+def test_mac_does_not_look_up_its_name(monkeypatch):
+    from backend.app import deps
+
+    def lookup(*_args, **_options):
+        raise AssertionError("takes long")
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect(("8.8.8.8", 80))
+        except OSError:
+            pytest.skip("no network")
+        address = sock.getsockname()[0]
+    monkeypatch.setattr(deps.sys, "platform", "darwin")
+    monkeypatch.setattr(deps.socket, "getaddrinfo", lookup)
+
+    assert deps._detect_local_ipv4_addresses() == [address]

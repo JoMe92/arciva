@@ -157,7 +157,7 @@ async def upload_file(
     session = UPLOAD_TOKENS.get(sid)
     token = session.get("token") if session else None
     if not token or token != x_upload_token:
-        raise HTTPException(401, "invalid upload token")
+        raise HTTPException(403, "invalid upload token")
 
     asset = (
         await db.execute(

@@ -19,6 +19,7 @@ import { CropFrame } from './CropFrame'
 import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
+import { useSharpPart } from '../useSharpPart'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 
 export function GridView({
@@ -219,6 +220,11 @@ function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
   )
 }
 
+type Point = { x: number; y: number }
+
+/** Smaller photos have no more pixels than their preview. */
+const PREVIEW_LONG_EDGE = 2048
+
 export function DetailView({
   items,
   index,
@@ -229,7 +235,7 @@ export function DetailView({
   paginatorRef,
   zoom = 1,
   minZoom = 1,
-  maxZoom = 4,
+  maxZoom: usualMaxZoom = 4,
   zoomStep = 1.2,
   assetDimensions,
   onZoomChange,
@@ -325,6 +331,15 @@ export function DetailView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
+  // Far enough to see the real pixels of the photo.
+  const realZoom =
+    assetDimensions?.width && assetDimensions.height && containerSize.width && containerSize.height
+      ? Math.max(
+          assetDimensions.width / containerSize.width,
+          assetDimensions.height / containerSize.height
+        ) / window.devicePixelRatio
+      : 1
+  const maxZoom = Math.max(usualMaxZoom, realZoom)
   const clampZoomValue = useCallback(
     (value: number) => {
       if (!Number.isFinite(value)) return minZoom
@@ -429,7 +444,11 @@ export function DetailView({
   }, [cur?.placeholderRatio])
 
   // The decoded image knows its real ratio; the placeholder ratio is only a guess.
-  const [loadedRatio, setLoadedRatio] = useState<{ id: string; ratio: number } | null>(null)
+  const [loadedRatio, setLoadedRatio] = useState<{
+    id: string
+    ratio: number
+    width: number
+  } | null>(null)
 
   const cropPhotoRatio = cropDraft?.photoRatio
   const detailAspectRatio = useMemo(() => {
@@ -485,10 +504,15 @@ export function DetailView({
     [clampPanValue]
   )
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPan((prev) => clampPanState(prev))
-  }, [clampPanState])
+  // `pan` is a dependency because zooming may move the photo too far. The state stays the
+  // same object if there is nothing to correct.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- before the screen shows it
+    setPan((prev) => {
+      const next = clampPanState(prev)
+      return next.x === prev.x && next.y === prev.y ? prev : next
+    })
+  }, [clampPanState, pan])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -496,6 +520,32 @@ export function DetailView({
     dragStateRef.current = null
     setIsDragging(false)
   }, [cur?.id])
+
+  // Several events can arrive before the next render.
+  const zoomRef = useRef(zoomValue)
+  useLayoutEffect(() => {
+    zoomRef.current = zoomValue
+  }, [zoomValue])
+  /** Zooms and moves the photo so that what was at `from` is at `to`, on the screen. */
+  const zoomTo = useCallback(
+    (value: number, from?: Point, to: Point | undefined = from) => {
+      const box = viewerRef.current?.getBoundingClientRect()
+      if (!onZoomChange || !box) return
+      const next = clampZoomValue(value)
+      const factor = next / zoomRef.current
+      zoomRef.current = next
+      const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      const start = from ?? middle
+      const end = to ?? middle
+      // Kept inside of the photo once its new size is known.
+      setPan((prev) => ({
+        x: end.x - middle.x - (start.x - middle.x - prev.x) * factor,
+        y: end.y - middle.y - (start.y - middle.y - prev.y) * factor,
+      }))
+      onZoomChange(next)
+    },
+    [clampZoomValue, onZoomChange]
+  )
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -539,17 +589,22 @@ export function DetailView({
 
   // Pinch to zoom and double tap, for touch only.
   const pinchPointersRef = useRef(new Map<number, { x: number; y: number }>())
-  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null)
-  const lastTapRef = useRef(0)
-  const pinchDistance = () => {
+  const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
+  const [pinching, setPinching] = useState(false)
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
+  const fingers = () => {
     const [a, b] = Array.from(pinchPointersRef.current.values())
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    }
   }
   const handleTouchDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch' || !onZoomChange || cropModeActive) return
     pinchPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pinchPointersRef.current.size === 2) {
-      pinchRef.current = { distance: pinchDistance(), zoom: zoomValue }
+      pinchRef.current = { ...fingers(), zoom: zoomValue }
+      setPinching(true)
       cancelSwipeTracking()
       dragStateRef.current = null
     }
@@ -558,41 +613,52 @@ export function DetailView({
     if (!pinchPointersRef.current.has(event.pointerId)) return
     pinchPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const pinch = pinchRef.current
-    if (!pinch || !pinch.distance || !onZoomChange) return
-    onZoomChange(clampZoomValue((pinch.zoom * pinchDistance()) / pinch.distance))
+    if (!pinch || !pinch.distance || pinchPointersRef.current.size !== 2) return
+    const { distance, middle } = fingers()
+    zoomTo((pinch.zoom * distance) / pinch.distance, pinch.middle, middle)
+    pinch.middle = middle
   }
   const handleTouchEnd = (event: React.PointerEvent<HTMLDivElement>, released: boolean) => {
     const start = pinchPointersRef.current.get(event.pointerId)
     if (!start) return
     pinchPointersRef.current.delete(event.pointerId)
     if (pinchRef.current) {
-      if (!pinchPointersRef.current.size) pinchRef.current = null
+      if (!pinchPointersRef.current.size) {
+        pinchRef.current = null
+        setPinching(false)
+      }
       return
     }
     const swipe = swipeStateRef.current
     const moved = swipe ? Math.abs(event.clientX - swipe.startX) > 10 : isDragging && zoomValue <= 1
     if (!released || moved || !onZoomChange) return
-    if (event.timeStamp - lastTapRef.current < 300) {
-      lastTapRef.current = 0
-      onZoomChange(zoomValue > minZoom ? minZoom : Math.min(maxZoom, 2.5))
+    const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
+    if (tap.time - lastTapRef.current.time < 300) {
+      lastTapRef.current = { time: 0, x: 0, y: 0 }
+      zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
     } else {
-      lastTapRef.current = event.timeStamp
+      lastTapRef.current = tap
     }
   }
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
-  const handleWheelZoom = useCallback(
-    (event: React.WheelEvent<HTMLDivElement>) => {
-      if (!onZoomChange || !cur || cropModeActive) return
+  // Not `onWheel`, which cannot keep the browser from zooming the whole page.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !onZoomChange || cropModeActive) return
+    const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      const direction = event.deltaY < 0 ? zoomStep : 1 / zoomStep
-      const nextZoom = clampZoomValue(zoomValue * direction)
-      if (nextZoom === zoomValue) return
-      onZoomChange(() => nextZoom)
-    },
-    [clampZoomValue, cropModeActive, cur, onZoomChange, zoomStep, zoomValue]
-  )
+      const step = event.deltaY < 0 ? zoomStep : 1 / zoomStep
+      // Two fingers on a trackpad send many small steps.
+      const small = event.ctrlKey && Math.abs(event.deltaY) < 20
+      const next = zoomRef.current * (small ? Math.exp(-event.deltaY / 100) : step)
+      if (clampZoomValue(next) !== zoomRef.current)
+        zoomTo(next, { x: event.clientX, y: event.clientY })
+    }
+    viewer.addEventListener('wheel', handleWheel, { passive: false })
+    return () => viewer.removeEventListener('wheel', handleWheel)
+  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
 
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
@@ -638,7 +704,11 @@ export function DetailView({
           onLoad={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget
             if (naturalWidth && naturalHeight) {
-              setLoadedRatio({ id: cur.id, ratio: naturalWidth / naturalHeight })
+              setLoadedRatio({
+                id: cur.id,
+                ratio: naturalWidth / naturalHeight,
+                width: naturalWidth,
+              })
             }
           }}
           // The image of the grid is already cached and holds the place meanwhile.
@@ -678,7 +748,7 @@ export function DetailView({
       const ratio = rendered.image.width / rendered.image.height
       // Rounded sizes of a draft must not make the photo jump.
       if (prev?.id === rendered.assetId && Math.abs(prev.ratio / ratio - 1) < 0.004) return prev
-      return { id: rendered.assetId, ratio }
+      return { id: rendered.assetId, ratio, width: rendered.image.width }
     })
   }, [rendered])
   // The part of the photo that is on the screen, as fractions of the photo.
@@ -690,6 +760,20 @@ export function DetailView({
     width: shownWidth,
     height: shownHeight,
   }
+
+  const sharp = useSharpPart({
+    assetId: cur?.id,
+    previewUrl: cur?.previewSrc,
+    previewWidth: rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0),
+    adjustments: quickFixPayload,
+    visible: visiblePart,
+    photoWidth: scaledWidth * window.devicePixelRatio,
+    enabled:
+      !cropModeActive &&
+      !adjusting &&
+      zoomValue > 1 &&
+      Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
+  })
 
   useEffect(() => {
     ensureThumbVisible('smooth')
@@ -765,7 +849,6 @@ export function DetailView({
                     endPointerInteraction(event)
                     handleSwipePointerCancel(event)
                   }}
-                  onWheel={handleWheelZoom}
                 >
                   <div
                     className="absolute left-1/2 top-1/2"
@@ -773,7 +856,7 @@ export function DetailView({
                       width: baseSize.width || undefined,
                       height: baseSize.height || undefined,
                       transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
-                      transition: isDragging ? 'none' : 'transform 120ms ease-out',
+                      transition: isDragging || pinching ? 'none' : 'transform 120ms ease-out',
                     }}
                   >
                     <div className="relative h-full w-full">
@@ -797,6 +880,28 @@ export function DetailView({
                       ) : null}
                     </div>
                   </div>
+                  {sharp ? (
+                    // Not inside of the scaled element, where some browsers blur it.
+                    <img
+                      src={sharp.url}
+                      alt=""
+                      draggable={false}
+                      data-testid="sharp-part"
+                      className="pointer-events-none absolute max-w-none select-none"
+                      style={{
+                        left: containerSize.width / 2 + pan.x + (sharp.x - 0.5) * scaledWidth,
+                        top: containerSize.height / 2 + pan.y + (sharp.y - 0.5) * scaledHeight,
+                        width: sharp.width * scaledWidth,
+                        height: sharp.height * scaledHeight,
+                        transition:
+                          isDragging || pinching
+                            ? 'none'
+                            : ['left', 'top', 'width', 'height']
+                                .map((name) => `${name} 120ms ease-out`)
+                                .join(', '),
+                      }}
+                    />
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -806,7 +911,7 @@ export function DetailView({
                 minZoom={minZoom}
                 maxZoom={maxZoom}
                 step={zoomStep}
-                onZoom={(next) => onZoomChange(clampZoomValue(next))}
+                onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}
                 onMove={(x, y) =>
                   setPan(clampPanState({ x: (0.5 - x) * scaledWidth, y: (0.5 - y) * scaledHeight }))

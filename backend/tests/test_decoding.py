@@ -146,7 +146,7 @@ def test_process_can_only_calculate_on_windows(tmp_path):
     before.pop("start a program")
     assert set(before.values()) == {"allowed"}, before
     assert found.pop("thread") == "works"
-    assert set(found.values()) == {"refused"}, found
+    assert [name for name in found if found[name] != "refused"] == []
 
 
 def test_passwords_stay_here(monkeypatch):

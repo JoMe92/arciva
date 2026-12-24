@@ -53,7 +53,13 @@ import {
   type GridSelectOptions,
   type MobileWorkspacePanel,
 } from './types'
-import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
+import {
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -65,6 +71,7 @@ import {
   hasLook,
   hasPortableLook,
   copyGroups,
+  mirrorEdits,
   groupsToCopy,
   withFraming,
   withoutLook,
@@ -2101,6 +2108,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
+  /** Each photo keeps its own crop and geometry. */
+  const mirrorOpenPhoto = useCallback(
+    (axis: MirrorAxis) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      transferEdits(
+        all ? selectedPhotoIds : [currentAssetId],
+        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        (own) => mirrorEdits(own, axis)
+      )
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+  )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
     (look: QuickFixState, ids: Iterable<string>, description: string) =>
@@ -2419,6 +2439,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       photo: currentPhoto,
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
+      onMirror: mirrorOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
       cropping,
       local,

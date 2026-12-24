@@ -76,7 +76,7 @@ The tests with real RAW files are skipped if the files are missing. `python tool
 ## Try the import by hand
 
 1. `POST /v1/uploads/init` returns an asset ID and an upload token.
-2. `PUT /v1/uploads/{asset_id}` sends the file, with the token in `X-Upload-Token`.
+2. `PUT /v1/uploads/{asset_id}` sends the file, with the token in `X-Upload-Token`. After a break, `GET` on the same path says how much arrived, and `Upload-Offset` sends the rest.
 3. `POST /v1/uploads/complete` starts the processing.
 4. `GET /v1/image-hub/asset-status` shows the progress until `READY`.
 

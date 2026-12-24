@@ -115,7 +115,7 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 ## Known limits
 
-- The API must run as **one process**: upload tokens are in its memory, and exports run in it. A restart ends both.
+- The API must run as **one process**: it keeps two requests from writing the same upload, and exports run in it. A restart ends exports. Uploads go on.
 - There are no roles, and projects cannot be shared between accounts.
 - There is no password reset by email.
 - Files are only stored on a local or mounted file system.

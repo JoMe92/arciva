@@ -18,6 +18,7 @@ vi.mock('../../shared/api/uploads', () => ({
   initUpload: vi.fn(async () => ({ assetId: 'a', uploadToken: 't' })),
   initDirectUpload: vi.fn(async () => ({ assetId: 'a', uploadToken: 't' })),
   putUpload: vi.fn(),
+  receivedBytes: vi.fn(async () => 0),
   completeUpload: vi.fn(),
 }))
 vi.mock('../../features/auth/AuthContext', () => ({

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Iterable, Sequence
 from uuid import UUID
 
@@ -216,6 +217,14 @@ async def empty_trash(
     return deleted
 
 
+def _is_arriving(part: Path, before: datetime) -> bool:
+    """Whether a large file still grows, or did so until lately."""
+    try:
+        return part.stat().st_mtime >= before.timestamp()
+    except FileNotFoundError:
+        return False
+
+
 async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> list[str]:
     """Delete photos whose upload broke off, and return those that arrived after all."""
     before = datetime.now(timezone.utc) - UPLOAD_TIME
@@ -230,6 +239,8 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
     ).all()
     arrived, broken = [], []
     for asset in unfinished:
+        if _is_arriving(storage.part_path_for(str(asset.id)), before):
+            continue
         complete = asset.sha256 and storage.temp_path_for(str(asset.id)).is_file()
         (arrived if complete else broken).append(asset)
     arrived_ids = [str(asset.id) for asset in arrived]

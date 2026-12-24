@@ -1,8 +1,8 @@
 ## 1. Server
 - [x] 1.1 Ask with checksums what is new, present, in the trash or deleted
 - [x] 1.2 Remember merged and deleted files
-- [ ] 1.3 Uploads continue after a break and after a restart
-- [ ] 1.4 The import in the browser skips files that are already there
+- [x] 1.3 Uploads continue after a break and after a restart
+- [x] 1.4 The import in the browser skips files that are already there (over HTTPS, up to 100 MB)
 
 ## 2. Drafts, collages and posts in the web app
 - [ ] 2.1 Rust packages for rendering and layout without Python

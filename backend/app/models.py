@@ -287,6 +287,23 @@ class AssetFolder(Base):
     exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
+class Upload(Base):
+    """A file that is on its way. It goes on after a break, also of the server."""
+
+    __tablename__ = "uploads"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # What the device says about the file, if it does.
+    sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # The photo of the account that already has this file.
+    duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+
+
 class KnownFile(Base):
     """A file that an account sent, but that is not the original of a photo.
 

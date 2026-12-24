@@ -424,25 +424,36 @@ class ProjectUpdate(BaseModel):
 
 
 # Uploads/Assets
+# Of the whole file, as lowercase hex.
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class UploadInitIn(BaseModel):
     filename: str
     size_bytes: int
     mime: str
     # Where the file was, from the folder the user chose.
     folder: Optional[str] = Field(default=None, max_length=4000)
+    # Finds a file that is already there, and errors on the way.
+    sha256: Optional[Sha256] = None
 
 
 class UploadInitOut(BaseModel):
     asset_id: UUID
     upload_token: str
     max_bytes: int
+    # The account has the file already. It need not be sent, only completed.
+    known: bool = False
+
+
+class UploadStateOut(BaseModel):
+    # The next request goes on from here.
+    received: int
+    complete: bool
 
 
 class FilesCheckIn(BaseModel):
-    # SHA-256 of the whole files, as lowercase hex.
-    checksums: list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]] = Field(
-        max_length=1000
-    )
+    checksums: list[Sha256] = Field(max_length=1000)
 
 
 class CheckedFileOut(BaseModel):

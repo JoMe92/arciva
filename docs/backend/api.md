@@ -50,11 +50,14 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | --- | --- |
 | `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file. |
-| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, and its `sha256`. If the answer says `known`, the account has the file: skip the bytes and complete it. |
+| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
+| `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
 
-Tokens are kept in memory. A restart of the API ends open uploads, and the API must run as a single process.
+Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
+
+`PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, and 422 if it does not have the announced checksum.
 
 ## Moving from another app
 

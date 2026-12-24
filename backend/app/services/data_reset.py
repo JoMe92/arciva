@@ -9,6 +9,7 @@ TABLE_DELETE_ORDER = [
     "galleries",
     "derivatives",
     "asset_folders",
+    "uploads",
     "known_files",
     "arriving_records",
     "move_photos",

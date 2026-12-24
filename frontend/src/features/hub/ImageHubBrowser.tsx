@@ -73,8 +73,10 @@ import {
 } from '../workspace/components/icons'
 import { useEditShortcuts } from '../workspace/components/CompareButton'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -504,6 +506,12 @@ export default function ImageHubBrowser({
     setDating(list)
   }
   const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
+  const [placing, setPlacing] = useState<HubTile[] | null>(null)
+  const askForPlace = (list: HubTile[]) => {
+    setNotice(null)
+    setPlacing(list)
+  }
+  const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
@@ -579,6 +587,7 @@ export default function ImageHubBrowser({
     },
     {
       key: 'upright',
+      more: true,
       label: 'Turn upright',
       shortLabel: 'Upright',
       icon: <UprightIcon className="h-5 w-5" />,
@@ -586,13 +595,23 @@ export default function ImageHubBrowser({
     },
     {
       key: 'date',
+      more: true,
       label: 'Change date',
       shortLabel: 'Date',
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(pickedTiles),
     },
     {
+      key: 'place',
+      more: true,
+      label: 'Change place',
+      shortLabel: 'Place',
+      icon: <MapIcon className="h-5 w-5" />,
+      onSelect: () => askForPlace(pickedTiles),
+    },
+    {
       key: 'texts',
+      more: true,
       label: 'Title and keywords',
       shortLabel: 'Keywords',
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
@@ -1158,6 +1177,10 @@ export default function ImageHubBrowser({
               setDetailsShown(false)
               askForDate([tiles[openIndex]])
             }}
+            onChangePlace={() => {
+              setDetailsShown(false)
+              askForPlace([tiles[openIndex]])
+            }}
             onChangeTexts={() => {
               setDetailsShown(false)
               askForTexts([tiles[openIndex]])
@@ -1189,6 +1212,20 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {placing ? (
+          <PhotoPlaceDialog
+            photoIds={placing.map((tile) => tile.primary.asset_id)}
+            takenAt={placing.find((tile) => tile.primary.taken_at)?.primary.taken_at}
+            onChange={async (change) => {
+              await changePlaces(
+                placing.map((tile) => tile.primary.asset_id),
+                change
+              )
+              setPicked(null)
+            }}
+            onClose={() => setPlacing(null)}
           />
         ) : null}
         {writing ? (

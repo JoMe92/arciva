@@ -254,6 +254,34 @@ export const changePhotoTexts = (assetIds: string[], change: PhotoTextsChange) =
 
 export const restorePhotoTexts = (photos: TextsOfPhoto[]) => postTexts({ photos })
 
+export type Place = { latitude: number; longitude: number }
+/** Without values, the photo has no place. Null stands for the place in the file. */
+type ChosenPlace = Place | { latitude: null; longitude: null } | null
+export type PhotoPlacesChange = {
+  place?: ChosenPlace
+  track?: {
+    points: [number, number, number][]
+    /** How far the clock of the camera was ahead of UTC. */
+    utc_offset_minutes: number
+    replace: boolean
+  }
+  from_file?: true
+}
+type PlaceOfPhoto = { asset_id: string; place: ChosenPlace }
+export type ChangedPlace = PlaceOfPhoto & { previous: ChosenPlace }
+
+const postPlaces = (body: object) =>
+  request<ChangedPlace[]>('/v1/image-hub/assets:place', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have another place now. */
+export const changePhotoPlaces = (assetIds: string[], change: PhotoPlacesChange) =>
+  postPlaces({ asset_ids: assetIds, ...change })
+
+export const restorePhotoPlaces = (photos: PlaceOfPhoto[]) => postPlaces({ photos })
+
 export type ImageHubFacet = { name: string; asset_count: number }
 export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
 

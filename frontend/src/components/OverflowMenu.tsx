@@ -39,7 +39,11 @@ export function OverflowMenu({
   trigger?: { content: React.ReactNode; className: string }
   disabled?: boolean
 }) {
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
+  const [position, setPosition] = useState<{
+    top?: number
+    bottom?: number
+    left: number
+  } | null>(null)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const open = position !== null
@@ -57,8 +61,10 @@ export function OverflowMenu({
     const rect = buttonRef.current?.getBoundingClientRect()
     if (!rect) return
     const maxLeft = window.innerWidth - MENU_WIDTH - MARGIN
+    // From a bar at the bottom, there is only room above.
+    const below = rect.top < window.innerHeight / 2
     setPosition({
-      top: rect.bottom + 8,
+      ...(below ? { top: rect.bottom + 8 } : { bottom: window.innerHeight - rect.top + 8 }),
       left: Math.max(MARGIN, Math.min(rect.right - MENU_WIDTH, maxLeft)),
     })
   }
@@ -119,7 +125,7 @@ export function OverflowMenu({
                 style={{
                   ...position,
                   width: MENU_WIDTH,
-                  maxHeight: `calc(100dvh - ${position.top + MARGIN}px)`,
+                  maxHeight: `calc(100dvh - ${(position.top ?? position.bottom ?? 0) + MARGIN}px)`,
                 }}
               >
                 {items.map((item, index) => (

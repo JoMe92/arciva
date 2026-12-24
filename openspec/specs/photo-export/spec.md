@@ -50,7 +50,7 @@ An exported photo SHALL contain the capture time, camera, lens and exposure valu
 - **THEN** the file contains both, and is shown upright
 
 ### Requirement: Location only on request
-An exported photo SHALL contain the place where it was taken only if the user chose this for the export.
+An exported photo SHALL contain the place where it was taken only if the user chose this for the export. A place that the user chose for the photo SHALL replace the one in the file.
 
 #### Scenario: Default
 - **WHEN** a photo with GPS data is exported without further choices

@@ -67,7 +67,7 @@ A user SHALL be able to save a search with filters under a name, open it and del
 - **THEN** saving is not offered
 
 ### Requirement: Map
-The library SHALL show on a map where photos were taken, from the metadata of the files, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
+The library SHALL show on a map where photos were taken, from the metadata of the files or as the user chose, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
 
 #### Scenario: Photos close to each other
 - **WHEN** several photos are so close that their markers would cover each other
@@ -84,6 +84,29 @@ The library SHALL show on a map where photos were taken, from the metadata of th
 #### Scenario: Photos of earlier versions
 - **WHEN** Arciva is updated from a version without the map
 - **THEN** the photos that are already there appear on it, without importing them again
+
+### Requirement: Choose the place
+A user SHALL be able to choose where one or many own photos were taken: on a map, by the name of a town, by coordinates, or from GPS tracks in GPX files. They SHALL be able to remove the place and to return to the one in the file. The original file MUST NOT change. Both files of a JPEG and RAW pair SHALL get the same place. Searching for a town MUST NOT ask other servers.
+
+#### Scenario: Photos without a place
+- **WHEN** a user selects 40 photos and chooses a town
+- **THEN** all of them are on the map there, and one undo restores the previous places
+
+#### Scenario: Track
+- **WHEN** a user chooses a GPX file and the time zone of the camera
+- **THEN** each photo gets the place between the two track points around its capture time, and the user is told how many photos stayed the same
+
+#### Scenario: No track point near
+- **WHEN** the nearest track point is more than 15 minutes away, and the device did not rest at one place
+- **THEN** the photo stays as it is
+
+#### Scenario: Photo with a place
+- **WHEN** a photo has a place already and the user did not choose to replace it
+- **THEN** the track does not change it
+
+#### Scenario: Photo of somebody else
+- **WHEN** a request contains a photo of another account
+- **THEN** this photo is not changed
 
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.

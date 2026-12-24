@@ -33,6 +33,7 @@ ADDED_COLUMNS = {
         "search_terms",
         "keywords",
         "texts",
+        "place",
         "turn",
         "date_chosen",
         "latitude",

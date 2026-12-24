@@ -7,6 +7,7 @@ known from the database, so a new start continues where the last one stopped.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 from typing import Any
 
@@ -21,14 +22,18 @@ class LocalJobs:
     def __init__(self, concurrency: int) -> None:
         self._concurrency = max(1, concurrency)
         self._functions = {f.__name__: f for f in worker.WorkerSettings.functions}
-        self._queue: asyncio.Queue[tuple[str, tuple[str, ...]]] = asyncio.Queue()
+        # Within the same rank, the number keeps the order.
+        self._queue: asyncio.PriorityQueue[tuple[int, int, str, tuple[str, ...]]] = (
+            asyncio.PriorityQueue()
+        )
+        self._numbers = itertools.count()
         self._tasks: list[asyncio.Task[None]] = []
         self._context: dict[str, Any] = {"redis": self}
 
-    async def enqueue_job(self, function: str, *args: str) -> None:
+    async def enqueue_job(self, function: str, *args: str, first: bool = False) -> None:
         if function not in self._functions:
             raise ValueError(f"unknown job: {function}")
-        self._queue.put_nowait((function, args))
+        self._queue.put_nowait((0 if first else 1, next(self._numbers), function, args))
 
     async def start(self) -> None:
         for asset_id in await worker.waiting_photos():
@@ -52,7 +57,7 @@ class LocalJobs:
 
     async def _work(self) -> None:
         while True:
-            function, args = await self._queue.get()
+            _, _, function, args = await self._queue.get()
             try:
                 await self._functions[function](self._context, *args)
             except Exception:

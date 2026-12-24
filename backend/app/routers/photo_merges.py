@@ -59,7 +59,7 @@ async def merge_photos(
     sources = await _sources(project_id, body, db, user.id)
     asset = await photo_merges.create(db, project_id, sources, body, user_id=user.id)
     try:
-        await jobs.enqueue("ingest_asset", str(asset.id))
+        await jobs.enqueue("ingest_asset", str(asset.id), first=True)
     except Exception:
         # It waits for the next start of the worker, like uploads.
         logger.exception("merge: asset=%s not queued", asset.id)

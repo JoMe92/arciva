@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import { ProgressSlot } from '../../hub/progressSlot'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import {
@@ -641,6 +642,7 @@ export function TopBar({
             {resetInHeader && filterCount && !photoPosition ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
+            <ProgressSlot />
             <SaveStatus compact />
             <AgentButton compact />
             <OverflowMenu items={menuItems} />
@@ -679,6 +681,7 @@ export function TopBar({
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
+        <ProgressSlot />
         <SaveStatus />
         {view === 'grid' && (room === null || room >= 1200) ? (
           <label

@@ -89,6 +89,10 @@ export type ImageHubAssetFilters = {
   dateTo?: string
   cameras?: string[]
   lenses?: string[]
+  /** Kinds, such as "bicycle". All of them have to be in the photo. */
+  things?: string[]
+  /** Ids of people and things with a name, all in the photo. */
+  subjects?: string[]
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
@@ -138,6 +142,8 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
   if (filters.cameras?.length) payload.cameras = filters.cameras
   if (filters.lenses?.length) payload.lenses = filters.lenses
+  if (filters.things?.length) payload.things = filters.things
+  if (filters.subjects?.length) payload.subjects = filters.subjects
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
@@ -315,9 +321,13 @@ export const changePhotoPlaces = (assetIds: string[], change: PhotoPlacesChange)
 export const restorePhotoPlaces = (photos: PlaceOfPhoto[]) => postPlaces({ photos })
 
 export type ImageHubFacet = { name: string; asset_count: number }
-export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
+export type ImageHubFacets = {
+  cameras: ImageHubFacet[]
+  lenses: ImageHubFacet[]
+  things: (ImageHubFacet & { key: string })[]
+}
 
-/** Cameras and lenses that occur in the library or in a project. */
+/** Cameras, lenses and kinds of things that occur in the library or in a project. */
 export function fetchImageHubFacets(projectId?: string) {
   return get<ImageHubFacets>('/v1/image-hub/facets', buildQueryString({ project_id: projectId }))
 }

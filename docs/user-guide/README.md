@@ -55,8 +55,10 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **Account:** change your password, or add an account for somebody else. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
+- **People and things:** finds what is in your photos, and where else it is, see [People and things](suggestions.md#people-and-things).
 - **Phone and other devices:** only in the desktop application. Lets other devices in your network open Arciva.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
+- **Storage of the originals:** only if the server keeps them on a [drive of their own](../network-storage.md). Shows whether it is connected.
 - **Storage:** how much of the disk is used and free, and about how many more photos fit, see [Is there enough space?](importing.md#is-there-enough-space).
 - **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
 

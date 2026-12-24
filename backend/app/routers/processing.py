@@ -10,6 +10,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services import broken_photos, jobs
+from ..storage import PosixStorage
 
 router = APIRouter(prefix="/v1/processing", tags=["processing"])
 
@@ -34,4 +35,17 @@ async def get_processing_state(
             schemas.BrokenPhoto(asset_id=asset.id, name=asset.original_filename)
             for asset in await broken_photos.recently_broken(db, current_user.id)
         ],
+        originals=PosixStorage.from_env().location.state(),
+    )
+
+
+@router.get("/originals", response_model=schemas.OriginalsPlace)
+async def get_originals_place(
+    _: models.User = Depends(get_current_user),
+) -> schemas.OriginalsPlace:
+    location = PosixStorage.from_env().location
+    return schemas.OriginalsPlace(
+        chosen=location.chosen,
+        state=location.state(),
+        folder=str(location.folder) if location.chosen else None,
     )

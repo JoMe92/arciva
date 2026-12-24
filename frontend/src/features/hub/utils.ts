@@ -40,6 +40,8 @@ export function buildFilters(
   }
   if (filters.camera) payload.cameras = [filters.camera]
   if (filters.lens) payload.lenses = [filters.lens]
+  if (filters.things?.length) payload.things = filters.things
+  if (filters.subjects?.length) payload.subjects = filters.subjects
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
@@ -60,6 +62,8 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     label: album.labels?.[0] ?? 'Any',
     camera: album.cameras?.[0],
     lens: album.lenses?.[0],
+    things: album.things,
+    subjects: album.subjects,
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,

@@ -21,6 +21,7 @@ from .. import models, schemas
 from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from .export_metadata import (
     ExportedFile,
@@ -494,6 +495,8 @@ async def process_export_job(job_id: UUID) -> None:
                     copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
                     name = _name_of(asset)
+                    # Without their drive, all photos are gone, and none is damaged.
+                    await asyncio.to_thread(storage.location.check_now)
                     if not _unreadable(exc, files_dir):
                         raise ExportFailed(f"Could not export {name}: {exc}") from exc
                     logger.warning(
@@ -608,7 +611,7 @@ async def process_export_job(job_id: UUID) -> None:
             job.status = models.ExportJobStatus.FAILED
             job.error_message = (
                 str(exc)
-                if isinstance(exc, ExportFailed)
+                if isinstance(exc, (ExportFailed, OriginalsUnavailable))
                 else "The server could not finish the export. Please try again."
             )
             job.finished_at = datetime.now(timezone.utc)

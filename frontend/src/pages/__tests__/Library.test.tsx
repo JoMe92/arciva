@@ -37,7 +37,7 @@ vi.mock('../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../shared/api/processing', () => ({
-  fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0 })),
+  fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
 }))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../shared/api/assets', () => ({
@@ -228,6 +228,7 @@ describe('Library', () => {
     vi.mocked(fetchImageHubFacets).mockResolvedValue({
       cameras: [{ name: 'Canon EOS R5', asset_count: 2 }],
       lenses: [],
+      things: [],
     })
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))

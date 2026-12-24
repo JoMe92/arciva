@@ -25,6 +25,9 @@ Box = tuple[float, float, float, float]
 MAX_FILL_BYTES = 8 * 1024 * 1024
 MAX_FILL_SIDE = 1024
 
+#: Of the masks.
+MASK_SIDE = 256
+
 _SIDE = 1024
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)

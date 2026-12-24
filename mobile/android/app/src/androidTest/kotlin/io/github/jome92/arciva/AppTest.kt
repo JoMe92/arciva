@@ -100,13 +100,26 @@ class AppTest {
         return run("window.answer")!!.trim('"')
     }
 
-    /** What the device shows now. The build puts it next to the results. */
+    /**
+     * Waits until the device shows a page: a page can be there and nobody sees it. The build
+     * puts the picture next to the results.
+     */
     private fun photograph(name: String) {
-        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        Thread.sleep(1_000)
-        File(folder, "$name.png").outputStream().use {
-            instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+        val end = System.currentTimeMillis() + 30_000
+        var picture: Bitmap
+        var colors: Int
+        do {
+            Thread.sleep(1_000)
+            picture = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+            // Without the bars of the system.
+            val pixels = IntArray(picture.width * picture.height / 2)
+            picture.getPixels(pixels, 0, picture.width, 0, picture.height / 4, picture.width, picture.height / 2)
+            colors = pixels.distinct().size
+        } while (colors < 20 && System.currentTimeMillis() < end)
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { folder ->
+            File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        assertTrue("$name shows only $colors colors", colors >= 20)
     }
 
     @Test

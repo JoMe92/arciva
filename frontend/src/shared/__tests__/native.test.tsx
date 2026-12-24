@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ConnectServer from '../../pages/ConnectServer'
 import { triggerBrowserDownload } from '../downloads'
 import { addSharing, isNative, needsServer } from '../native'
+import { primeTheme } from '../theme'
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>]
 
@@ -72,6 +73,13 @@ describe('app for phones', () => {
     triggerBrowserDownload('blob:https://photos.example.com/1', 'collage.png')
     await waitFor(() => expect(methods()).toEqual(['create', 'append', 'save']))
     expect(calls[0][2]).toEqual({ name: 'collage.png', type: 'image/png' })
+  })
+
+  it('shows icons of the system that fit the theme', () => {
+    window.localStorage.setItem('arciva-theme-mode', 'dark')
+    primeTheme()
+    window.localStorage.removeItem('arciva-theme-mode')
+    expect(calls).toEqual([['SystemBars', 'setStyle', { style: 'DARK' }]])
   })
 
   it('asks for the server, and says why it did not work', async () => {

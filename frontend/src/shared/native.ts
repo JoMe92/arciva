@@ -24,6 +24,13 @@ export const connectServer = (address: string) =>
 export const disconnectServer = () =>
   bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {})
 
+/** Icons of the system that can be seen on the page. The app only knows the mode of the phone. */
+export function styleSystemBars(mode: 'light' | 'dark') {
+  bridge()
+    ?.nativePromise('SystemBars', 'setStyle', { style: mode.toUpperCase() })
+    .catch(() => undefined)
+}
+
 /** A multiple of 3, so that the parts are complete in Base64. */
 const PART_BYTES = 3 * 256 * 1024
 

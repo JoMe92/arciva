@@ -49,7 +49,7 @@ For color: **Flat**, **Lab print**, **Portrait**, **Vivid**, **Golden**, **Cool 
 
 ## Add what the scan does not know
 
-A scanner writes its own name and the day of the scan into the file. Select the photos and choose **Film data** in the menu or with a right-click, or **Change film data** in the **Film** tab:
+A scanner writes its own name and the day of the scan into the file. Select the photos and choose **Film data** under **Actions** or with a right-click, or **Change film data** in the **Film** tab:
 
 - **Film:** film, the ISO you exposed for, format and roll. Arciva suggests common films and what you entered before.
 - **Frame:** for one photo its number. For several, **Number the frames, beginning with** counts them in the order they are shown. If the last frame comes first, choose the order **File name** under **Filters** before.
@@ -60,7 +60,7 @@ A scanner writes its own name and the day of the scan into the file. Select the 
 
 With several photos, empty fields stay as they are. The data belongs to the photo in all projects. You find it in the details, the search finds it, and exports contain it: camera, lens and exposure where other programs look for them, the rest in the comment of the file.
 
-The **capture date** and the **place** have their own dialogs: choose them in the **Film** tab, or **Change capture date** and **Change place** in the menu. For many photos, the date can be set for all, or be shifted.
+The **capture date** and the **place** have their own dialogs: choose them in the **Film** tab, or **Change capture date** and **Change place** under **Actions**. For many photos, the date can be set for all, or be shifted.
 
 ## Good to know
 

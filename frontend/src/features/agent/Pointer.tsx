@@ -23,7 +23,8 @@ export function findControl(names: string[]): Element | undefined {
     (element) => !element.closest('.agent-panel') && element.getClientRects().length > 0
   )
   return (
-    seen.find((element) => names.includes(nameOf(element))) ??
+    // The first name is the best one, wherever it is on the page.
+    names.map((name) => seen.find((element) => nameOf(element) === name)).find(Boolean) ??
     seen.find((element) => names.some((name) => nameOf(element).startsWith(`${name} `)))
   )
 }

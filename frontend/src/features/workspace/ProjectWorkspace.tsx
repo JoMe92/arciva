@@ -175,6 +175,8 @@ import {
 } from '../../shared/api/trash'
 import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
+import SelectionBar from './components/SelectionBar'
+import type { PhotoActions } from './components/photoActions'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
@@ -3275,6 +3277,35 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   ]
     .filter(Boolean)
     .join(' · ')
+  const photoActions: PhotoActions = {
+    selectedCount: actionCount,
+    onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
+    onCompose:
+      socialPhotos.length && !cropping
+        ? () =>
+            setComposing(
+              socialPhotos.map(({ id, aspectRatio }) => ({
+                id,
+                ratio: aspectRatio ?? undefined,
+              }))
+            )
+        : undefined,
+    onCopyEdits: canCopyEdits ? copyEdits : undefined,
+    onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+    onPasteChosen: choosePaste,
+    onRemove: actionCount > 0 && !cropping ? handleRemovePhotos : undefined,
+    onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
+    onUpright: actionCount > 0 && !cropping ? uprightSelection : undefined,
+    onChangeDate: actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined,
+    onChangePlace: actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined,
+    onChangeTexts: actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined,
+    onChangeFilmData:
+      actionCount > 0 && !cropping ? () => askForFilmData(selectedPhotos) : undefined,
+    onPrint: visible.length && !cropping ? () => setPrinting(true) : undefined,
+    onShareGallery: visible.length && !cropping ? () => setSharing(true) : undefined,
+    onMerge: stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined,
+    stack: stackActions,
+  }
   const cullingBar =
     view === 'detail' && currentPhoto ? (
       <CullingBar
@@ -3283,6 +3314,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suggested={withSuggestion([currentPhoto]).length}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
         position={photoPosition}
+        photoActions={isMobileLayout ? undefined : photoActions}
         onChange={(patch) => mark(resolveActionTargetIds(currentPhoto.id), patch)}
       />
     ) : (
@@ -3292,54 +3324,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
         onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
         position={photoPosition}
+        photoActions={isMobileLayout ? undefined : photoActions}
         onChange={(patch) => mark(selectedPhotoIds, patch)}
       />
     )
   const mobileNav = photoOnly ? null : selectionBarShown ? (
-    <ActionBar
+    <SelectionBar
       rail={isShortLayout}
-      disabled={!actionCount}
-      actions={[
-        {
-          key: 'edit',
-          label: 'Edit',
-          icon: <SlidersIcon className="h-5 w-5" aria-hidden="true" />,
-          onSelect: () => selectMobilePanel('edit'),
-        },
-        {
-          key: 'left',
-          label: 'Turn left',
-          shortLabel: 'Left',
-          icon: <TurnIcon left className="h-5 w-5" />,
-          onSelect: () => turnSelection(3),
-        },
-        {
-          key: 'right',
-          label: 'Turn right',
-          shortLabel: 'Right',
-          icon: <TurnIcon className="h-5 w-5" />,
-          onSelect: () => turnSelection(1),
-        },
-        {
-          key: 'upright',
-          label: 'Turn upright',
-          shortLabel: 'Upright',
-          icon: <UprightIcon className="h-5 w-5" />,
-          onSelect: uprightSelection,
-        },
-        {
-          key: 'export',
-          label: 'Export',
-          icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
-          onSelect: () => setExportDialogOpen(true),
-        },
-        {
-          key: 'remove',
-          label: 'Remove',
-          icon: <FolderMinusIcon className="h-5 w-5" />,
-          onSelect: () => handleRemovePhotos('project'),
-        },
-      ]}
+      photoActions={photoActions}
+      onEdit={() => selectMobilePanel('edit')}
+      onExport={() => setExportDialogOpen(true)}
     />
   ) : (
     <MobileNav
@@ -3438,51 +3432,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             nextAfterRating={nextAfterRating}
             onNextAfterRatingChange={setNextAfterRating}
-            selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
-            onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
-            onCompose={
-              socialPhotos.length && !cropping
-                ? () =>
-                    setComposing(
-                      socialPhotos.map(({ id, aspectRatio }) => ({
-                        id,
-                        ratio: aspectRatio ?? undefined,
-                      }))
-                    )
-                : undefined
-            }
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
-            onCopyEdits={canCopyEdits ? copyEdits : undefined}
-            onPasteEdits={canPasteEdits ? pasteEdits : undefined}
-            onPasteChosen={choosePaste}
             onUndo={history.canUndo ? history.undo : undefined}
-            onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
-            onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
-            onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
-            onMerge={
-              stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined
-            }
-            stack={stackActions}
-            onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
-            onShareGallery={visible.length && !cropping ? () => setSharing(true) : undefined}
-            onChangeDate={
-              actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
-            }
-            onChangePlace={
-              actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined
-            }
-            onChangeTexts={
-              actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined
-            }
-            onChangeFilmData={
-              actionCount > 0 && !cropping ? () => askForFilmData(selectedPhotos) : undefined
-            }
             filmStudio={filmStudio}
             onToggleFilmStudio={cropping ? undefined : toggleFilmStudio}
+            {...photoActions}
+            actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
             backLabel={
               !isMobileLayout || compactAtRoot

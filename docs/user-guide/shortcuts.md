@@ -19,6 +19,7 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `H` | Histogram |
 | `J` | Mark lost highlights and shadows, while the histogram is shown |
 | `C` / `V` | Copy / paste edits |
+| `Shift`+`V` | Choose which edits to paste |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Shift`+`C` | Compare two to four selected photos |
 | `S` | Slideshow of the selected photos, or of all |

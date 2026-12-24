@@ -90,6 +90,7 @@ const isTyping = (target: EventTarget | null) =>
 export function useEditShortcuts(actions: {
   onCopy?: () => void
   onPaste?: () => void
+  onPasteChosen?: () => void
   onCompare?: (active: boolean) => void
   onRemove?: () => void
   onTurn?: (quarters: 1 | 3) => void
@@ -121,7 +122,8 @@ export function useEditShortcuts(actions: {
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()
       if (key === 's') latest.current.onSlideshow?.()
-      if (key === 'v') latest.current.onPaste?.()
+      if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
+      else if (key === 'v') latest.current.onPaste?.()
       if (key === 'y') latest.current.onSplit?.()
       if (key === 'h') latest.current.onHistogram?.()
       if (key === 'j') latest.current.onClipping?.()

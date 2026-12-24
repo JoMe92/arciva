@@ -66,3 +66,6 @@ ux-audit-output/
 # Desktop application
 /packaging/tools/
 /build/
+# Changes of one server, see docs/installation.md
+deploy/docker-compose.local.yml
+deploy/Caddyfile

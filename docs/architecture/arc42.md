@@ -20,8 +20,8 @@ flowchart LR
   Worker --> DB
   API --> Files[/"Media folder"/]
   Worker --> Files
-  API -.->|traces| Jaeger
-  Worker -.->|traces| Jaeger
+  API --> Reader["Processes that read<br/>RAW, HEIC and videos"]
+  Worker --> Reader
 ```
 
 | Part | Task | Code |
@@ -29,6 +29,7 @@ flowchart LR
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
 | **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
+| **Readers** | LibRaw, libheif and FFmpeg in processes without rights, see [ADR-0009](adrs/ADR-0009-isolated-decoding.md) | `backend/app/decoding/` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |
@@ -42,7 +43,8 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 
 | Table | Content |
 | --- | --- |
-| `users`, `user_sessions` | Accounts and logins |
+| `users`, `user_sessions` | Accounts, second factor, and the devices that are logged in |
+| `security_events` | Logins and changes of accounts, for 180 days |
 | `projects` | Projects with client, description, tags, cover and archive state |
 | `assets` | One row for each photo of an account: file, dates, camera, texts, state, trash |
 | `asset_folders` | The folders a file was in when it was imported, and whether they are for exports |
@@ -110,14 +112,19 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 - **Originals:** the image data is never changed. Turning, dates and edits are only in the database. Stars, labels and picks are an exception: they are also written as XMP into the file, or into an `.xmp` file for RAW.
 - **Colour:** previews and exports keep the colour profile of the original.
 - **Errors:** a photo that cannot be processed gets the state `ERROR` or `MISSING_SOURCE` and does not stop others.
-- **Security:** passwords are hashed with Argon2. The session cookie is `HttpOnly`, `SameSite=lax`, and `Secure` in production.
+- **Security:**
+  - Passwords are hashed with Argon2, a few at a time and without holding a connection to the database. Attempts are limited for each account and each address (`services/attempts.py`).
+  - The session cookie is `HttpOnly`, `SameSite=lax`, and `Secure` with the prefix `__Host-` over HTTPS.
+  - `middleware.py` refuses large requests without a login and changes from other websites, and adds the content security policy. Code from other places, `eval` and scripts within the HTML do not run.
+  - The containers run as a normal user with a file system that they cannot change. Only `app` and `worker` reach the internet.
 - **Observability:** logs in files and on the console, traces with OpenTelemetry. There are no metrics.
 
 ## Known limits
 
 - The API must run as **one process**: upload tokens are in its memory, and exports run in it. A restart ends both.
-- There are no roles, and projects cannot be shared between accounts.
+- Besides the owner, there are no roles, and projects cannot be shared between accounts.
 - There is no password reset by email.
+- The attempts for logins are counted in memory, and forgotten at a restart.
 - Files are only stored on a local or mounted file system.
 
 ## Terms

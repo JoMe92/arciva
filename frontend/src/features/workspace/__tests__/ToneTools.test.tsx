@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { rememberGroup } from '../components/openGroups'
 import {
   BlackWhiteTool,
   ColorGradingTool,
@@ -42,6 +43,13 @@ function show<T>(Tool: (props: ToolProps<T>) => React.ReactNode, initial: T, sli
 
 const slide = (name: string, value: number) =>
   fireEvent.change(screen.getByRole('slider', { name }), { target: { value } })
+
+// On a new device, most tools are closed.
+beforeEach(() =>
+  ['Levels', 'Black & White', 'Color Grading', 'Point Color'].forEach((title) =>
+    rememberGroup(title, true)
+  )
+)
 
 describe('Levels', () => {
   it('changes one channel, and keeps black below white', () => {

@@ -100,12 +100,12 @@ If several photos are selected, choose between:
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 
-## Collages and posts
+## Collages, posts and films
 
 A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage or post** from the menu. On a phone in the library, it is under **More**.
+2. Choose **New collage, post or film** from the menu. On a phone in the library, it is under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 
@@ -123,6 +123,23 @@ The draft saves itself. If you changed it on two devices at the same time, Arciv
 **Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
 
 If a photo of a draft is moved to the trash, its place stays empty until you restore the photo or remove the place.
+
+### Films
+
+A film shows your photos one after another, as a video for phones, televisions and social media.
+
+1. Select photos, and choose **New collage, post or film** from the menu.
+2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
+3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
+4. **Play** shows the film in the browser.
+5. Choose **Export**, then **Film (MP4)**.
+
+- **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
+- **Transition** lets the pages fade into each other, or changes them at once.
+- **Slow movement** makes the pages a little larger or smaller while they are shown.
+- **Add photos** makes a new page for each photo.
+
+The film has Full HD, 30 pictures a second and no sound. Add music in the app where you post it. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
 
 ## Download all originals
 

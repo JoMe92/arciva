@@ -1099,7 +1099,7 @@ export function DetailView({
         ) : cur ? (
           <>
             <div
-              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
+              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
             >
               <div
                 ref={viewerRef}

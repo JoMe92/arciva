@@ -7,6 +7,7 @@ import {
   useThumbSize,
   type ThumbSize,
 } from '../shared/thumbSize'
+import { setPhotoGround, usePhotoGround, type PhotoGround } from '../shared/photoGround'
 import SegmentedChoice from './SegmentedChoice'
 
 const OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -21,11 +22,19 @@ const SIZES: { value: ThumbSize; label: string }[] = [
   { value: 'large', label: 'Large' },
 ]
 
+const GROUNDS: { value: PhotoGround; label: string }[] = [
+  { value: 'auto', label: 'Automatic' },
+  { value: 'light', label: 'Light gray' },
+  { value: 'medium', label: 'Gray' },
+  { value: 'dark', label: 'Dark gray' },
+]
+
 /** Theme and thumbnails of the application on this device. */
 export default function AppearanceSettings() {
   const { preference, setPreference } = useTheme()
   const { compact } = useCompactLayout()
   const thumbSize = useThumbSize()
+  const ground = usePhotoGround()
   return (
     <section className="space-y-3">
       <h3 className="text-[15px] font-semibold">Appearance</h3>
@@ -39,6 +48,17 @@ export default function AppearanceSettings() {
       {preference === 'system' ? (
         <p className="text-[13px] text-[var(--text-muted,#6B645B)]">Follows this device.</p>
       ) : null}
+      <h4 className="pt-1 text-[14px] font-semibold">Around an open photo</h4>
+      <SegmentedChoice
+        label="Around an open photo"
+        name="photo-ground"
+        options={GROUNDS}
+        value={ground}
+        onChange={setPhotoGround}
+      />
+      <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+        A neutral gray, so that you see the colors of the photo as they are.
+      </p>
       {compact ? (
         <>
           <h4 className="pt-1 text-[14px] font-semibold">Thumbnails</h4>

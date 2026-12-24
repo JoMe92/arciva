@@ -130,12 +130,17 @@ describe('exports', () => {
         id: 'job',
         status: files === 2 ? 'completed' : 'running',
         exported_files: files,
+        progress: files * 40,
         total_photos: 2,
         download_url: '/file',
       })
     })
     await exportSelectedPhotos(payload)
-    expect(asked).toEqual(['export-jobs', 'job?known_files=0', 'job?known_files=1'])
+    expect(asked).toEqual([
+      'export-jobs',
+      'job?known_files=0&known_progress=0',
+      'job?known_files=1&known_progress=40',
+    ])
   })
 
   it('tells the server when it is cancelled', async () => {

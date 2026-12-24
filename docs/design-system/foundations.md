@@ -151,4 +151,6 @@ A photo can have any colour, so the theme does not help. These tokens are the sa
 - `--on-photo` is white, for text and icons.
 - `--photo-control` is black at 60 %. This is the least at which white text can be read on a white photo. Without it, do not put text on a photo.
 
+Around a photo that is edited lies `--photo-ground`, always a gray without colour, because a warm surface makes a photo look colder. It follows the theme until the user chooses light, medium or dark in the settings.
+
 Inside the viewer, buttons need no ground of their own: they are white, with `hover:bg-white/10`.

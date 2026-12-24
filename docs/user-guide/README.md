@@ -54,6 +54,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 
 - **Appearance:** light, dark, or as your system is set. The dark theme is also in the menu of a project.
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
+- **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.
 - **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).

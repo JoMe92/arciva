@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import SegmentedChoice from '../../components/SegmentedChoice'
 import { createCreation } from '../../shared/api/creations'
 import { FORMAT_GROUPS, FORMATS, MAX_ITEMS, MAX_PAGES, newDocument } from './document'
 
@@ -16,6 +17,13 @@ const lastFormat = () => {
   return FORMATS.find((format) => format.id === id) ?? FORMATS[0]
 }
 
+const WIDE = FORMATS.find(({ id }) => id === 'wide')!
+const FILM_GROUPS = FORMAT_GROUPS.filter(({ formats }) => formats[0].unit === 'px')
+const KINDS = [
+  { value: 'pages', label: 'Images or PDF' },
+  { value: 'film', label: 'Film' },
+]
+
 const countPages = (count: number) => `${count} page${count === 1 ? '' : 's'}`
 
 /** Starts a draft with the chosen photos, and opens it. */
@@ -23,26 +31,37 @@ export default function NewCreationDialog({
   photos,
   projectId,
   title: suggestedTitle,
+  film: startWithFilm = false,
   onClose,
 }: {
   photos: ChosenPhoto[]
   /** The project whose edits the photos have. */
   projectId: string | null
   title: string
+  film?: boolean
   onClose: () => void
 }) {
   const formId = useId()
   const navigate = useNavigate()
+  const [film, setFilm] = useState(startWithFilm)
   const [title, setTitle] = useState(suggestedTitle)
-  const [format, setFormat] = useState(lastFormat)
-  const [perPage, setPerPage] = useState(photos.length <= MAX_ITEMS ? 0 : 1)
-  const [fill, setFill] = useState(true)
+  const [format, setFormat] = useState(() => (startWithFilm ? WIDE : lastFormat()))
+  const [perPage, setPerPage] = useState(!startWithFilm && photos.length <= MAX_ITEMS ? 0 : 1)
+  // In a film, photos of another shape than the screen are shown as a whole.
+  const [fill, setFill] = useState(!startWithFilm)
+  const chooseKind = (next: string) => {
+    const isFilm = next === 'film'
+    setFilm(isFilm)
+    setFill(!isFilm)
+    setPerPage(isFilm || photos.length > MAX_ITEMS ? 1 : 0)
+    setFormat(isFilm ? WIDE : lastFormat())
+  }
   const onOne = Math.min(perPage || Math.max(1, photos.length), MAX_ITEMS)
   const pages = Math.max(1, Math.ceil(photos.length / onOne))
   const create = useMutation({
     mutationFn: () =>
       createCreation({
-        kind: format.unit === 'px' ? 'post' : 'collage',
+        kind: film ? 'film' : format.unit === 'px' ? 'post' : 'collage',
         title: title.trim() || 'Untitled',
         project_id: projectId,
         document: newDocument(
@@ -51,12 +70,13 @@ export default function NewCreationDialog({
           {
             perPage: onOne,
             fill,
+            film,
             ratios: Object.fromEntries(photos.map(({ id, ratio }) => [id, ratio])),
           }
         ),
       }),
     onSuccess: ({ id }) => {
-      localStorage.setItem(FORMAT_KEY, format.id)
+      if (!film) localStorage.setItem(FORMAT_KEY, format.id)
       navigate(`/creations/${id}`)
     },
   })
@@ -64,7 +84,7 @@ export default function NewCreationDialog({
 
   return createPortal(
     <ModalShell
-      title="New collage or post"
+      title="New collage, post or film"
       subtitle={
         photos.length ? `${photos.length} photo${photos.length === 1 ? '' : 's'}` : undefined
       }
@@ -82,6 +102,18 @@ export default function NewCreationDialog({
         }}
         className="space-y-4"
       >
+        <SegmentedChoice
+          label="What it becomes"
+          name="creation-kind"
+          options={KINDS}
+          value={film ? 'film' : 'pages'}
+          onChange={chooseKind}
+        />
+        {film ? (
+          <p className="field-hint">
+            The pages follow each other in a video. You choose how long they are shown.
+          </p>
+        ) : null}
         <label className="field-label">
           Format
           <select
@@ -91,7 +123,7 @@ export default function NewCreationDialog({
             }
             className="field"
           >
-            {FORMAT_GROUPS.map((group) => (
+            {(film ? FILM_GROUPS : FORMAT_GROUPS).map((group) => (
               <optgroup key={group.label} label={group.label}>
                 {group.formats.map(({ id, label }) => (
                   <option key={id} value={id}>

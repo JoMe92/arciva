@@ -1212,6 +1212,20 @@ class CreationPage(BaseModel):
     items: list[
         Annotated[Union[CreationPhoto, CreationText], Field(discriminator="type")]
     ] = Field(default_factory=list, max_length=60)
+    # In a film. Without it, the page is shown as long as the others.
+    seconds: Optional[float] = Field(default=None, ge=1, le=60)
+
+
+class CreationFilm(BaseModel):
+    """How the pages follow each other in a film."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    # For each page, with its transition.
+    seconds: float = Field(default=4, ge=1, le=60)
+    transition: Literal["none", "fade"] = "fade"
+    # The pages become slowly larger or smaller.
+    motion: bool = True
 
 
 class CreationSize(BaseModel):
@@ -1237,16 +1251,18 @@ class CreationDocument(BaseModel):
     version: Literal[1] = 1
     size: CreationSize
     pages: list[CreationPage] = Field(min_length=1, max_length=100)
+    # Set if the draft is a film.
+    film: Optional[CreationFilm] = None
 
 
-CreationFormat = Literal["JPEG", "PNG", "PDF"]
+CreationFormat = Literal["JPEG", "PNG", "PDF", "MP4"]
 CreationTitle = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
 
 
 class CreationIn(BaseModel):
-    kind: Literal["collage", "post"]
+    kind: Literal["collage", "post", "film"]
     title: CreationTitle
     project_id: Optional[UUID] = None
     document: CreationDocument

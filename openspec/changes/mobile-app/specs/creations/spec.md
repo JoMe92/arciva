@@ -65,3 +65,18 @@ The editor SHALL save changes without a button, also when it is closed, and SHAL
 #### Scenario: Changed on another device
 - **WHEN** the draft was changed on another device meanwhile
 - **THEN** the user can keep the own version as a copy or open the other one
+
+### Requirement: Films
+A user SHALL be able to make a film of a draft: its pages follow each other, each for a time of its own if wanted, with or without a transition and a slow movement. The film SHALL be an MP4 file with H.264 and at most 1920 pixels on its long edge. It SHALL look like the preview in the editor. A film of more than 15 minutes SHALL be refused with a message.
+
+#### Scenario: Film of chosen photos
+- **WHEN** a user makes a film of three photos with 4 seconds for each page, and 2 seconds for the second one
+- **THEN** the film has 10 seconds, and shows the photos in this order without cutting them off
+
+#### Scenario: Stopped
+- **WHEN** a user closes the window while the film is made
+- **THEN** the server stops after the page it is working on
+
+#### Scenario: More photos
+- **WHEN** a user adds two photos to a film
+- **THEN** each gets a page of its own after the shown one

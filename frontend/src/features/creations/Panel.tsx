@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import type {
+  CreationFilm,
   CreationItem,
   CreationPage,
   CreationPhoto,
@@ -8,14 +9,18 @@ import type {
   CreationText,
 } from '../../shared/api/creations'
 import {
+  FILM_SECONDS,
+  filmLength,
   FORMAT_GROUPS,
   FORMATS,
   formatOf,
   LINE_HEIGHT,
+  MAX_FILM_MINUTES,
   MAX_ZOOM,
   roundTo,
   SIZE_LIMITS,
   textHeight,
+  timeLabel,
   type Spacing,
 } from './document'
 
@@ -339,6 +344,90 @@ export function ItemPanel({
           Remove
         </button>
       </div>
+    </div>
+  )
+}
+
+const TRANSITIONS: { value: CreationFilm['transition']; label: string }[] = [
+  { value: 'fade', label: 'Fade' },
+  { value: 'none', label: 'Cut' },
+]
+
+/** How the pages follow each other. */
+export function FilmPanel({
+  film,
+  pages,
+  current,
+  onFilm,
+  onSeconds,
+}: {
+  film: CreationFilm
+  pages: CreationPage[]
+  current: number
+  onFilm: (film: CreationFilm, step?: string) => void
+  /** How long this page is shown. Null for as long as the others. */
+  onSeconds: (seconds: number | null, step?: string) => void
+}) {
+  const length = filmLength(pages, film)
+  const own = pages[current].seconds ?? null
+  const [least, most] = FILM_SECONDS
+  return (
+    <div className="space-y-4 border-b border-border pb-4">
+      <h2 className="flex justify-between gap-2 text-body font-semibold">
+        <span>Film</span>
+        <span className="tabular-nums">{timeLabel(length)}</span>
+      </h2>
+      {length > MAX_FILM_MINUTES * 60 ? (
+        <p role="alert" className="field-error">
+          Up to {MAX_FILM_MINUTES} minutes are possible.
+        </p>
+      ) : null}
+      <NumberField
+        label="Seconds for each page"
+        value={film.seconds}
+        min={least}
+        max={most}
+        step={0.5}
+        onChange={(seconds) => onFilm({ ...film, seconds }, 'film seconds')}
+      />
+      <label className="flex min-h-control items-center justify-between gap-3 text-body">
+        Another time for this page
+        <input
+          type="checkbox"
+          role="switch"
+          checked={own !== null}
+          onChange={({ target }) => onSeconds(target.checked ? film.seconds : null)}
+          className="switch"
+        />
+      </label>
+      {own !== null ? (
+        <NumberField
+          key={current}
+          label="Seconds for this page"
+          value={own}
+          min={least}
+          max={most}
+          step={0.5}
+          onChange={(seconds) => onSeconds(seconds, 'page seconds')}
+        />
+      ) : null}
+      <SegmentedChoice
+        label="Transition"
+        name="transition"
+        options={TRANSITIONS}
+        value={film.transition}
+        onChange={(transition) => onFilm({ ...film, transition })}
+      />
+      <label className="flex min-h-control items-center justify-between gap-3 text-body">
+        Slow movement
+        <input
+          type="checkbox"
+          role="switch"
+          checked={film.motion}
+          onChange={({ target }) => onFilm({ ...film, motion: target.checked })}
+          className="switch"
+        />
+      </label>
     </div>
   )
 }

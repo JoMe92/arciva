@@ -32,6 +32,7 @@ from .export_metadata import (
 from .photo_dates import corrected_date
 from . import (
     camera_profiles,
+    creation_film,
     creation_pages,
     modern_photos,
     print_pages,
@@ -63,6 +64,10 @@ class ExportCancelled(Exception):
 
 # With less, a photo may have failed because the disk is full.
 _SPARE_BYTES = 64 * 1024 * 1024
+
+
+#: Percent of the progress of a film.
+_PHOTOS_OF_A_FILM = 25
 
 
 def _unreadable(exc: Exception, folder: Path) -> bool:
@@ -414,12 +419,20 @@ async def process_export_job(job_id: UUID) -> None:
                 title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
             edges: dict[UUID, int] = {}
+            photo_share = 90
             if settings.print_pages:
                 settings = _for_pages(
                     settings, print_pages.long_edge(settings.print_pages)
                 )
             elif settings.creation:
-                edges = creation_pages.long_edges(settings.creation.document)
+                document = settings.creation.document
+                if settings.creation.format == "MP4":
+                    edges = creation_pages.long_edges(
+                        document, creation_film.scale_of(document.size)
+                    )
+                    photo_share = _PHOTOS_OF_A_FILM
+                else:
+                    edges = creation_pages.long_edges(document)
                 settings = _for_pages(settings, max(edges.values()))
             asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
             edits = await load_edits(db, job, set(asset_map))
@@ -529,7 +542,7 @@ async def process_export_job(job_id: UUID) -> None:
                     )
                     skipped.append(name)
                     dest_path.unlink(missing_ok=True)
-                    await _count(db, job, index, total)
+                    await _count(db, job, index, total, photo_share)
                     continue
                 is_video = videos.supports(source_path)
                 exported.append(
@@ -545,7 +558,7 @@ async def process_export_job(job_id: UUID) -> None:
                     )
                 )
                 exported_ids.append(photo_id)
-                await _count(db, job, index, total)
+                await _count(db, job, index, total, photo_share)
 
             job.skipped = skipped
             # Otherwise the database stays locked while the files are finished.
@@ -682,10 +695,10 @@ def _missing_on_a_page(skipped: list[str]) -> str:
 
 
 async def _count(
-    db: AsyncSession, job: models.ExportJob, finished: int, total: int
+    db: AsyncSession, job: models.ExportJob, finished: int, total: int, share: int
 ) -> None:
     job.exported_files = finished
-    job.progress = min(90, int((finished / max(total, 1)) * 90))
+    job.progress = min(share, int((finished / max(total, 1)) * share))
     await db.commit()
     await _check_cancelled(db, job)
 
@@ -701,14 +714,25 @@ async def _write_creation(
     folder = job_dir / "pages"
     folder.mkdir()
     stem = file_stem(f"{creation.title}.x")
-    files = creation_pages.write_files(creation, photos, folder, stem)
+    is_film = creation.format == "MP4"
+    if is_film:
+        files = creation_film.write_film(creation.document, photos, folder, stem)
+    else:
+        files = creation_pages.write_files(creation, photos, folder, stem)
     written: Path | None = None
+    pages = 0
     while path := await asyncio.to_thread(next, files, None):
         written = path
+        pages += 1
+        if is_film:
+            # Most of the time goes into the film, and not into its photos.
+            done = pages / len(creation.document.pages)
+            job.progress = round(_PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * done)
+            await db.commit()
         await _check_cancelled(db, job)
     if written is None:
         raise RuntimeError("The draft has no pages")
-    if creation.format == "PDF" or len(creation.document.pages) == 1:
+    if creation.format in ("PDF", "MP4") or len(creation.document.pages) == 1:
         artifact = job_dir / written.name
         written.replace(artifact)
     else:

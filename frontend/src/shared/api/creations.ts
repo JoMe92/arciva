@@ -27,11 +27,29 @@ export type CreationText = CreationPlace & {
 
 export type CreationItem = CreationPhoto | CreationText
 /** The last item is on top. */
-export type CreationPage = { background: string; items: CreationItem[] }
+export type CreationPage = {
+  background: string
+  items: CreationItem[]
+  /** In a film. Without it, the page is shown as long as the others. */
+  seconds?: number | null
+}
+/** How the pages follow each other in a film. */
+export type CreationFilm = {
+  seconds: number
+  transition: 'none' | 'fade'
+  /** The pages become slowly larger or smaller. */
+  motion: boolean
+}
 export type CreationSize = { width: number; height: number; unit: 'mm' | 'px' }
-export type CreationDocument = { version: 1; size: CreationSize; pages: CreationPage[] }
-export type CreationKind = 'collage' | 'post'
-export type CreationFormat = 'JPEG' | 'PNG' | 'PDF'
+export type CreationDocument = {
+  version: 1
+  size: CreationSize
+  pages: CreationPage[]
+  /** Set if the draft is a film. */
+  film?: CreationFilm | null
+}
+export type CreationKind = 'collage' | 'post' | 'film'
+export type CreationFormat = 'JPEG' | 'PNG' | 'PDF' | 'MP4'
 
 type CreationInfo = {
   id: string

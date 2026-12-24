@@ -228,10 +228,11 @@ export function Sidebar({
                                               type="button"
                                               onClick={() => onSelectDay(dayNode)}
                                               aria-current={isSelected ? 'date' : undefined}
-                                              className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition ${isSelected
-                                                ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
-                                                : 'text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]'
-                                                }`}
+                                              className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition ${
+                                                isSelected
+                                                  ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
+                                                  : 'text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]'
+                                              }`}
                                             >
                                               <span>{dayNode.label}</span>
                                               <span className="ml-auto text-[10px] opacity-70">
@@ -563,7 +564,7 @@ function ProjectOverviewDetails({
       </div>
       <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide">Total images</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide">Photos</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
             {data.assetCount}
           </p>
@@ -573,7 +574,9 @@ function ProjectOverviewDetails({
           <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
         </div>
       </div>
-      {updateError ? <p className="text-[11px] text-[var(--danger,#C73A37)]">{updateError}</p> : null}
+      {updateError ? (
+        <p className="text-[11px] text-[var(--danger,#C73A37)]">{updateError}</p>
+      ) : null}
     </div>
   )
 }

@@ -42,6 +42,7 @@ import { GridView, DetailView } from './components/Views'
 import {
   commonCulling,
   CullingBar,
+  HiddenRejects,
   MobileGridToolbar,
   MobileNav,
   SlidersIcon,
@@ -150,7 +151,7 @@ import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
 import { warmUpRenderer } from './worker/client'
-import NoticeBar from '../../components/NoticeBar'
+import NoticeBar, { type Notice } from '../../components/NoticeBar'
 import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
 import {
@@ -173,13 +174,13 @@ import {
   LayoutListIcon,
   PlayIcon,
   PreviewIcon,
+  FolderMinusIcon,
 } from './components/icons'
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
-import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
@@ -773,9 +774,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const handleInspectorTabChange = useCallback((tab: InspectorTab) => {
     setActiveInspectorTab(tab)
   }, [])
-  const history = useHistory<void>()
-  const [notice, setNotice] = useState<{ message: string; step?: HistoryItem<void> } | null>(null)
+  const steps = useHistory<void>()
+  const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
+  const history = {
+    ...steps,
+    undo: useCallback(() => {
+      // Its "Undo" would offer what has just been done.
+      setNotice((shown) => (shown?.step ? null : shown))
+      steps.undo()
+    }, [steps.undo]),
+  }
 
   const [liveQuickFix, setLiveQuickFix] = useState<{
     assetId: string | null
@@ -1343,7 +1352,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const stacks = usePhotoStacks(id, {
     photoCount: photos.length,
     onError: (error) =>
-      setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
+      setNotice({
+        message: `The stack could not be changed. ${error.message}`.trim(),
+        failed: true,
+      }),
   })
   const { matches, ranks } = finder
   const { data: suggestions = NO_SUGGESTIONS } = useQuery({
@@ -1605,6 +1617,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
+
+  // Not a filter for the user, but still the reason why the numbers differ.
+  const hiddenRejects =
+    !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0
+  const showRejects = () => setHideRejected(false)
 
   const applyChanges = useCallback(() => {
     // Placeholder for future non-destructive edit syncing.
@@ -2297,7 +2314,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       step.redo()
       setNotice({ message: `Adjustments of “${source.name}” applied.`, step })
     } catch {
-      setNotice({ message: `The adjustments of “${source.name}” could not be loaded.` })
+      setNotice({
+        message: `The adjustments of “${source.name}” could not be loaded.`,
+        failed: true,
+      })
     }
   }
   const handleApplyLook = useCallback(
@@ -2367,7 +2387,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!ids.length) return
     const fail = async (error: unknown) => {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `The photos could not be changed. ${reason}`.trim() })
+      setNotice({ message: `The photos could not be changed. ${reason}`.trim(), failed: true })
       await refreshAssets()
     }
     const refreshOthers = () => {
@@ -2401,7 +2421,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const step = { description: 'Remove photos', undo: restore, redo: remove }
     history.push(step)
     setNotice({
-      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash' : 'removed from the project'}.`,
+      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash.' : `removed from “${projectName}”. Still in the library.`}`,
       step,
     })
     void remove()
@@ -2422,6 +2442,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setNotice({
         message:
           `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`.trim(),
+        failed: true,
       })
     const accept = async () => {
       const accepted = await acceptRatings(ids, id)
@@ -3032,7 +3053,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {
           key: 'remove',
           label: 'Remove',
-          icon: <TrashIcon className="h-5 w-5" />,
+          icon: <FolderMinusIcon className="h-5 w-5" />,
           onSelect: () => handleRemovePhotos('project'),
         },
       ]}
@@ -3060,7 +3081,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <NoResults onReset={resetFilters} />
+      <NoResults
+        onReset={resetFilters}
+        onSearchMeaning={
+          finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
+        }
+      />
     </div>
   ) : view === 'grid' ? (
     <div className="relative h-full">
@@ -3267,6 +3293,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' ? (
                     <MobileGridToolbar
                       count={visible.length}
+                      hiddenRejects={hiddenRejects}
+                      onShowRejects={showRejects}
                       selecting={selecting}
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
@@ -3351,6 +3379,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   className="m-3"
                 />
               )}
+              {hiddenRejects && view === 'grid' ? (
+                <p className="flex items-center gap-1.5 px-3 pt-2 text-footnote text-text-muted">
+                  {countLabel(visible.length)} ·{' '}
+                  <HiddenRejects count={hiddenRejects} onShow={showRejects} />
+                </p>
+              ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
             </main>

@@ -45,6 +45,8 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
   }, [starts, question])
 
   return {
+    /** Photos of the library that this search cannot find yet. */
+    unknown: ai ? ai.new + ai.waiting + ai.failed : 0,
     available,
     active,
     pending: active && isFetching,

@@ -175,7 +175,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds. Therefore it never holds the only way to something important, and never an error that the user has to solve.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) stays until it is closed. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
 
 ## Message
 

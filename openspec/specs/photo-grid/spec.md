@@ -59,3 +59,17 @@ A user SHALL be able to put photos of a project on a stack, choose the photo on 
 #### Scenario: Photo on top is removed
 - **WHEN** the photo on top is removed from the project
 - **THEN** another photo of the stack is on top
+
+### Requirement: Hidden rejects are explained
+While rejected photos are hidden and no filter is set, the grid SHALL say how many are hidden and offer to show them.
+
+#### Scenario: Four of 41 photos are rejected
+- **WHEN** a user opens the grid of this project
+- **THEN** it says "37 photos · 4 rejected hidden" with a button to show them
+
+### Requirement: The whole tile is one target
+A click on the name below a photo SHALL do the same as a click on the photo.
+
+#### Scenario: Click on the name
+- **WHEN** a user clicks the file name of a photo in the grid
+- **THEN** the photo is selected

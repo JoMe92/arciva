@@ -12,7 +12,7 @@ export function usePhotoPlaces({
   pushStep,
 }: {
   refresh: () => Promise<unknown> | void
-  notify: (notice: { message: string; step?: Step }) => void
+  notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
   return useCallback(
@@ -43,7 +43,7 @@ export function usePhotoPlaces({
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The places could not be changed. ${reason}`.trim() })
+          notify({ message: `The places could not be changed. ${reason}`.trim(), failed: true })
         }
       }
       const step = {

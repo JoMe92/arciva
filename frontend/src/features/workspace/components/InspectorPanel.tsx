@@ -359,7 +359,7 @@ export function InspectorPanel({
                   id={RIGHT_KEY_SECTION_ID}
                   ref={keyDataSectionRef}
                   icon={<InfoIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Key Data"
+                  label="Key data"
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >

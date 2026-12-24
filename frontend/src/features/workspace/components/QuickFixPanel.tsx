@@ -859,7 +859,7 @@ function QuickFixPanelComponent({
       <QuickFixGroup title={onLayer ? 'Detail' : 'Detail & Denoise'}>
         <div className="space-y-4">
           <SliderControl
-            label="Sharpen Amount"
+            label="Sharpness"
             value={displayedState.detail.sharpenAmount}
             min={0}
             max={1}
@@ -1191,7 +1191,7 @@ function QuickFixPanelComponent({
           <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
           <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">Distortion</h4>
           <SliderControl
-            label="K1 (Main)"
+            label="Lens distortion"
             value={displayedState.geometry.distortionK1}
             min={-1}
             max={1}
@@ -1205,7 +1205,7 @@ function QuickFixPanelComponent({
             {...sliderEvents}
           />
           <SliderControl
-            label="K2 (Fine)"
+            label="Fine correction"
             value={displayedState.geometry.distortionK2}
             min={-1}
             max={1}

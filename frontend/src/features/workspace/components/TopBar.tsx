@@ -260,7 +260,7 @@ export function TopBar({
       ? [
           {
             key: 'quick-fix',
-            label: 'Auto enhance',
+            label: 'Auto',
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
             disabled: !canExport,
@@ -638,6 +638,8 @@ export function TopBar({
               max={Math.max(240, minGridSize + 80)}
               value={gridSize}
               onChange={(event) => onGridSizeChange(Number(event.target.value))}
+              // The arrow keys belong to the photos again.
+              onPointerUp={(event) => event.currentTarget.blur()}
               aria-label="Thumbnail size"
               className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
             />

@@ -27,7 +27,9 @@ const start = (names: string[]) => act(async () => startImport(names.map(file), 
 
 beforeEach(() => {
   client.clear()
-  vi.mocked(fetchProcessingState).mockReset().mockResolvedValue({ running: true, waiting: 0 })
+  vi.mocked(fetchProcessingState)
+    .mockReset()
+    .mockResolvedValue({ running: true, waiting: 0, originals: 'connected' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(initUpload)
     .mockReset()
@@ -135,27 +137,54 @@ it('adds photos to an import that is running, at most three at a time', async ()
 })
 
 it('goes on after the upload until the server has prepared all photos', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 4 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 4,
+    originals: 'connected',
+  })
   show()
   await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg'])
   expect(await screen.findByText('Preparing photos, 4 left')).toBeInTheDocument()
 
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 1 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 1,
+    originals: 'connected',
+  })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('Preparing photos, 1 left')).toBeInTheDocument()
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
 
   await act(async () => forgetImport())
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 0 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 0,
+    originals: 'connected',
+  })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('All photos are ready')).toBeInTheDocument()
 })
 
 it('shows photos that still wait after the page was loaded again', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false, waiting: 7 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: false,
+    waiting: 7,
+    originals: 'connected',
+  })
   show()
   expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).toBeNull()
+})
+
+it('says that photos wait for the drive with the originals', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 7,
+    originals: 'not_connected',
+  })
+  show()
+  expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
+  expect(screen.getByText(/storage with the originals is not connected/)).toBeInTheDocument()
 })
 
 it('shows the next import although the one before was hidden', async () => {

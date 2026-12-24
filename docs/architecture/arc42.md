@@ -64,7 +64,9 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 ```text
 media/
   uploads/                       unfinished uploads
-  originals/<sha256>.<ext>       photos, and .xmp files for RAW ratings
+  originals/<account>/<year>/<month>/<file name>
+                                 photos, and .xmp files for RAW ratings (or in ORIGINALS_DIR)
+  moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
   exports/                       finished exports
@@ -82,7 +84,7 @@ The database changes its own schema at the start, see [Change the database](../b
 3. The API puts the job `ingest_asset` into the queue.
 4. The worker calculates the checksum. If the account already has this photo, the existing one is used.
 5. In one pass, Rust decodes the photo and creates all previews, while exiftool reads the metadata.
-6. The file moves to `originals/`, and the photo becomes `READY`.
+6. The file moves to its month in `originals/`, and the photo becomes `READY` (`backend/app/services/original_places.py`). If its capture date changes later, the worker moves the file. If the originals are on a [drive of their own](../network-storage.md) that is gone, the photo waits in the queue before step 4 (`backend/app/originals.py`).
 7. A RAW photo is `READY` with the picture of the camera. `backend/app/services/raw_development.py` develops it when no import waits, one at a time and with low priority. `assets.developed` says which photos still wait.
 
 Open pages ask for changes instead of loading their lists again (`GET …/changes`). `assets.changed_at`, `project_assets.added_at` and `asset_metadata_states.updated_at` say what is new.

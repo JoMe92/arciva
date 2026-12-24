@@ -1,10 +1,11 @@
 //! Native image pipeline for Arciva.
 //!
 //! Decoding, resizing and edits run here without holding the Python GIL, and so does
-//! the list of all photos of a project.
+//! the lists of the photos in a project and in the library.
 
 mod align;
 mod auto;
+mod background;
 mod blend;
 mod export;
 mod finish;
@@ -21,6 +22,7 @@ use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// A photo given as a file path or as encoded bytes.
@@ -60,7 +62,7 @@ fn process_photo(
     whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| photo::process(&source.read()?, &sizes, quarters, whole))
+        .detach(|| background::run(|| photo::process(&source.read()?, &sizes, quarters, whole)))
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -229,7 +231,7 @@ impl LinearPhoto {
             balance,
             matrix,
         };
-        py.detach(|| raw::Linear::from_mosaic(&values, &sensor))
+        py.detach(|| background::run(|| raw::Linear::from_mosaic(&values, &sensor)))
             .map(|photo| Self(photo.upright(flip)))
             .map_err(PyValueError::new_err)
     }
@@ -271,9 +273,11 @@ impl LinearPhoto {
     /// them in `reference`, its picture. None if there is nothing to correct.
     fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
         py.detach(|| {
-            let reference = photo::open(&reference, 0)?.image.into_rgb8();
-            let lens = lens::Lens::find(&self.0, &reference);
-            Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+            background::run(|| {
+                let reference = photo::open(&reference, 0)?.image.into_rgb8();
+                let lens = lens::Lens::find(&self.0, &reference);
+                Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+            })
         })
         .map_err(|e: String| PyValueError::new_err(e))
     }
@@ -291,22 +295,24 @@ impl LinearPhoto {
     ) -> PyResult<Py<PyBytes>> {
         let file = py
             .detach(|| {
-                let exposure = match reference {
-                    Some(bytes) => {
-                        let reference = photo::open(&bytes, 0)?.image.into_rgb8();
-                        profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
-                    }
-                    None => profile::USUAL_EXPOSURE,
-                };
-                let size = (self.0.width, self.0.height);
-                let profile = profile.as_deref();
-                Ok(profile::develop(
-                    &self.0.pixels,
-                    size,
-                    exposure,
-                    profile,
-                    deep,
-                ))
+                background::run(|| {
+                    let exposure = match reference {
+                        Some(bytes) => {
+                            let reference = photo::open(&bytes, 0)?.image.into_rgb8();
+                            profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
+                        }
+                        None => profile::USUAL_EXPOSURE,
+                    };
+                    let size = (self.0.width, self.0.height);
+                    let profile = profile.as_deref();
+                    Ok(profile::develop(
+                        &self.0.pixels,
+                        size,
+                        exposure,
+                        profile,
+                        deep,
+                    ))
+                })
             })
             .map_err(|e: String| PyValueError::new_err(e))?;
         Ok(PyBytes::new(py, &file).unbind())
@@ -331,6 +337,32 @@ fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyR
         .detach(|| list::to_json(&rows, &images))
         .map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &json).unbind())
+}
+
+/// The JSON of the library photos in `rows`, with their projects in `links`. If the
+/// project `within` is given, only its pairs count. `pairs` has those that no project
+/// knows, or is `None` if the user wants to see both files.
+#[pyfunction]
+#[pyo3(signature = (rows, links, images, within=None, pairs=None))]
+fn library_list(
+    py: Python<'_>,
+    rows: Vec<list::LibraryRow>,
+    links: Vec<list::LinkRow>,
+    images: list::Images,
+    within: Option<String>,
+    pairs: Option<HashMap<String, String>>,
+) -> PyResult<Py<PyBytes>> {
+    let json = py
+        .detach(|| list::library_json(&rows, &links, &images, within.as_deref(), pairs.as_ref()))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &json).unbind())
+}
+
+/// From now on, what this thread asks for gives way to everything else on the computer.
+/// There is no way back, so the thread must be one of its own.
+#[pyfunction]
+fn work_in_background() {
+    background::enter();
 }
 
 /// Short descriptions of what image files show, for `similar_photos`. Files that cannot
@@ -438,5 +470,7 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
+    module.add_function(wrap_pyfunction!(library_list, module)?)?;
+    module.add_function(wrap_pyfunction!(work_in_background, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

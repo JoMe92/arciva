@@ -26,6 +26,10 @@ from ..adapters.raw_py import (
 
 logger = logging.getLogger("arciva.raw")
 
+_ORIENTATION = 274
+#: Long edge of the smallest picture that fills a tile and most of a phone.
+_MIN_SHOWN = 1024
+
 
 class RawReaderProcessingError(RuntimeError):
     """
@@ -52,6 +56,8 @@ class RawReadResult:
     warnings : List[str]
         Non-fatal issues encountered during processing (e.g., missing
         thumbnails).
+    photo_size : Optional[Tuple[int, int]]
+        Width and height that the photo will have once it is developed.
     """
 
     preview_bytes: Optional[bytes]
@@ -59,6 +65,21 @@ class RawReadResult:
     preview_height: Optional[int]
     metadata: Dict[str, Any]
     warnings: List[str]
+    photo_size: Optional[Tuple[int, int]] = None
+
+    @property
+    def can_be_shown(self) -> bool:
+        """Whether the picture of the camera is good enough until it is developed."""
+        if not self.preview_bytes:
+            return False
+        try:
+            picture = Image.open(BytesIO(self.preview_bytes))
+            noted = picture.getexif().get(_ORIENTATION, 1)
+        except (OSError, ValueError, SyntaxError):
+            return False
+        # Without that note, a photo in portrait format would lie on its side.
+        is_upright = noted != 1 or not self.metadata.get("rawpy", {}).get("flip")
+        return is_upright and max(picture.size) >= _MIN_SHOWN
 
 
 class RawReaderService:
@@ -167,6 +188,7 @@ class RawReaderService:
             preview_height=preview_height,
             metadata=metadata,
             warnings=warnings,
+            photo_size=raw_result.photo_size,
         )
 
     @staticmethod

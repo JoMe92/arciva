@@ -9,7 +9,8 @@ import {
 } from '../../shared/api/uploads'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
-import { refreshWhenProcessed } from './importStatus'
+import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { expectChanges } from '../../shared/hooks/useChanges'
 
 const PARALLEL_UPLOADS = 3
 const DONE_VISIBLE_MS = 8000
@@ -21,7 +22,6 @@ const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }
 async function uploadPhoto(
   file: File,
   projectId: string | undefined,
-  queryClient: QueryClient,
   onSent?: (bytes: number) => void,
   about?: () => Promise<AboutPhoto>
 ): Promise<boolean> {
@@ -58,24 +58,26 @@ async function uploadPhoto(
   if (about) await describeUpload(init.assetId, await about())
   const done = await completeUpload(init.assetId, init.uploadToken)
   begun.delete(file)
-  refreshWhenProcessed(done?.assetId ?? init.assetId, queryClient)
+  expectChanges()
   return done?.status === 'DUPLICATE'
 }
 
 /** Imports photos into the library, or also into a project. Resolves to the failed ones. */
 export async function importPhotos(
   files: File[],
-  queryClient: QueryClient,
   { projectId, onProgress }: { projectId?: string; onProgress?: (done: number) => void } = {}
 ): Promise<File[]> {
   const failed: File[] = []
-  const waiting = [...files]
+  const waiting = [
+    ...files.filter(({ name }) => !isRawFile(name)),
+    ...files.filter(({ name }) => isRawFile(name)),
+  ]
   let done = 0
 
   const uploadNext = async () => {
     for (let file = waiting.shift(); file; file = waiting.shift()) {
       try {
-        await uploadPhoto(file, projectId, queryClient)
+        await uploadPhoto(file, projectId)
       } catch (error) {
         console.error(`Failed to upload ${file.name}:`, error)
         failed.push(file)
@@ -115,7 +117,6 @@ export type ImportState = {
 let items: Item[] = []
 let client: QueryClient | null = null
 let state: ImportState | null = null
-let arrived: Record<string, number> = {}
 let workers = 0
 let round = 0
 let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -189,9 +190,14 @@ function publish() {
   listeners.forEach((listener) => listener())
 }
 
+const isSlow = (name: string) => isRawFile(name) || isVideoFile(name)
+
 async function work() {
   for (;;) {
-    const item = items.find(({ state: at }) => at === 'waiting')
+    // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
+    const item =
+      items.find(({ state: at, file }) => at === 'waiting' && !isSlow(file.name)) ??
+      items.find(({ state: at }) => at === 'waiting')
     if (!item || !client) return
     item.state = 'sending'
     try {
@@ -199,12 +205,9 @@ async function work() {
         item.sent = Math.min(bytes, item.file.size)
         publish()
       }
-      const known = await uploadPhoto(item.file, item.projectId, client, onSent, item.about)
+      const known = await uploadPhoto(item.file, item.projectId, onSent, item.about)
       item.state = known ? 'known' : 'added'
       item.sent = item.file.size
-      const { projectId } = item
-      if (projectId && items.includes(item))
-        arrived = { ...arrived, [projectId]: (arrived[projectId] ?? 0) + 1 }
     } catch (error) {
       console.error(`Failed to upload ${item.file.name}:`, error)
       item.state = 'failed'
@@ -261,7 +264,3 @@ export function forgetImport() {
 }
 
 export const useImport = () => useSyncExternalStore(subscribe, () => state)
-
-/** Rises with every photo that arrives in the project. */
-export const useArrivedPhotos = (projectId?: string) =>
-  useSyncExternalStore(subscribe, () => (projectId && arrived[projectId]) || 0)

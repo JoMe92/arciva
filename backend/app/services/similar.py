@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..storage import PosixStorage
 from ..constants import VIDEO_FORMATS
-from .derivatives import THUMB_VARIANT
+from .derivatives import THUMB_VARIANT, file_variant
 from .folders import origin_condition
 from .photo_index import PHOTO_DATE
 
@@ -68,10 +68,16 @@ def _collect_shots(photos: list[Any]) -> list[Shot]:
 def _group(shots: list[Shot], storage: PosixStorage) -> list[SimilarGroup]:
     missing = {s.photo.sha256 for s in shots if s.photo.sha256 not in _looks}
     # The orientation of the file, so turning a photo changes nothing.
+    names = [file_variant(THUMB_VARIANT, 0, developed) for developed in (True, False)]
     paths = {
         sha: path
         for sha in missing
-        if (path := storage.find_derivative(sha, THUMB_VARIANT, "jpg"))
+        if (
+            path := next(
+                filter(None, (storage.find_derivative(sha, n, "jpg") for n in names)),
+                None,
+            )
+        )
     }
     _looks.update(
         zip(paths, arciva_imaging.describe_photos(list(paths.values())), strict=True)

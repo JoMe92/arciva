@@ -17,11 +17,12 @@ from backend.app.originals import (
     OriginalsLocation,
     OriginalsUnavailable,
 )
-from backend.app.services import trash
+from backend.app.services import raw_development, trash
 from backend.app.storage import PosixStorage, copy_checked
 from backend.tools.move_originals import KEPT, MoveError, move_originals
 from backend.worker import worker
 
+from test_fast_import import _raw
 from test_image_pipeline import _jpeg, add_photo  # noqa: F401
 from test_trash import USER, make  # noqa: F401
 
@@ -222,6 +223,40 @@ async def test_drive_disappears_during_the_import(
     assert asset.status == models.AssetStatus.QUEUED
     assert drive.storage.temp_path_for(str(asset.id)).exists()
     assert not list(drive.folder.iterdir())
+
+
+@pytest.mark.asyncio
+async def test_raw_photo_is_developed_once_the_drive_is_back(
+    drive,
+    add_photo,  # noqa: F811
+    db_session,
+    monkeypatch,
+    TestSessionLocal,
+):
+    monkeypatch.setattr(raw_development, "SessionLocal", TestSessionLocal)
+    asset = await add_photo(_raw(0.37), "waits.DNG", imported=False)
+    assert (await worker.ingest_asset({}, str(asset.id))).get("ok")
+    failed: set = set()
+
+    drive.disconnect()
+    assert not await raw_development.develop_next(failed)
+    drive.connect()
+
+    # Gone while it is developed: the picture of the camera must not stay for good.
+    with monkeypatch.context() as patch:
+
+        def develop(_self, _path):
+            drive.disconnect()
+
+        patch.setattr(raw_development.RawReaderService, "develop", develop)
+        assert not await raw_development.develop_next(failed)
+    asset = await _stored(db_session, asset)
+    assert asset.developed is False and not failed
+
+    drive.connect()
+    assert await raw_development.develop_next(failed)
+    asset = await _stored(db_session, asset)
+    assert asset.developed is None and not failed
 
 
 @pytest.mark.asyncio

@@ -78,6 +78,8 @@ class RawPyReadResult:
         CFA channel order description (e.g., ``RGBG``).
     thumbnail : Optional[RawPyThumbnail]
         Embedded thumbnail details when available.
+    photo_size : Optional[tuple[int, int]]
+        Width and height that the photo will have once it is developed.
     """
 
     width: Optional[int]
@@ -87,6 +89,7 @@ class RawPyReadResult:
     flip: Optional[int]
     color_description: Optional[str]
     thumbnail: Optional[RawPyThumbnail]
+    photo_size: Optional[tuple[int, int]] = None
 
 
 # One RAW photo at a time. They use all cores and a lot of memory.
@@ -336,6 +339,9 @@ class RawPyAdapter:
                 flip = self._to_int(getattr(sizes, "flip", None))
                 color_desc = self._decode_bytes(getattr(raw, "color_desc", b""))
                 thumbnail = self._extract_thumbnail(raw)
+                photo_size = _photo_area(sizes)[2:]
+                if flip in (5, 6):
+                    photo_size = photo_size[::-1]
         except (
             rawpy.LibRawError
         ) as exc:  # pragma: no cover - passthrough for envs without RAWs
@@ -349,6 +355,7 @@ class RawPyAdapter:
             flip=flip,
             color_description=color_desc,
             thumbnail=thumbnail,
+            photo_size=photo_size,
         )
 
     def develop(

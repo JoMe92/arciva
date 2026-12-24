@@ -31,6 +31,10 @@ Arciva SHALL recognise the folder by a mark, and SHALL NOT write to a folder wit
 - **WHEN** the drive disappears while a photo is processed
 - **THEN** the photo waits, and nothing is written to the empty folder
 
+#### Scenario: The drive disappears before a RAW photo is developed
+- **WHEN** an imported RAW photo still shows the picture of the camera and the drive is gone
+- **THEN** it keeps that picture, and is developed once the drive is back
+
 #### Scenario: Looking at photos
 - **WHEN** the drive is gone
 - **THEN** the library, projects and previews work, and an export says that the storage is not connected

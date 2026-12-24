@@ -155,7 +155,7 @@ _LIST_COLUMNS = (
         "asset",
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
-        " width height turn",
+        " width height turn developed",
     ),
     _bundle(
         "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
@@ -195,7 +195,7 @@ async def photo_ids_in_order(
     return list((await db.scalars(query)).all())
 
 
-def _raw(model: type, columns: str) -> list:
+def raw_columns(model: type, columns: str) -> list:
     """Columns as SQLite stores them, without a Python object for every value."""
     raw = []
     for name in columns.split():
@@ -208,18 +208,19 @@ def _raw(model: type, columns: str) -> list:
 
 # The fields of `Row` in native/src/list.rs, in the same order.
 _RAW_COLUMNS = (
-    *_raw(
+    *raw_columns(
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
         " width height turn",
     ),
-    *_raw(models.ProjectAsset, "is_preview preview_order"),
-    *_raw(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
-    *_raw(
+    *raw_columns(models.ProjectAsset, "is_preview preview_order"),
+    *raw_columns(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    *raw_columns(
         models.MetadataState,
         "rating color_label picked rejected edits source_project_id",
     ),
     is_exported().label("exported"),
+    *raw_columns(models.Asset, "developed"),
 )
 
 
@@ -228,11 +229,14 @@ async def photo_list_json(
     project_id: UUID,
     *,
     user_id: UUID,
-    limit: int | None,
+    limit: int | None = None,
     sort: PhotoOrder,
+    asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
     query = _photos_query(_RAW_COLUMNS, project_id, user_id, sort).limit(limit)
+    if asset_ids is not None:
+        query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
     images = listed_images(PosixStorage.from_env())
     return await asyncio.to_thread(arciva_imaging.photo_list, rows, images)

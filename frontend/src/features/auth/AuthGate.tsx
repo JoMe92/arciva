@@ -1,11 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react'
 import StoneTrailLogo from '../../components/StoneTrailLogo'
-import { signupOpen } from '../../shared/api/auth'
+import { signupState } from '../../shared/api/auth'
+import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { useAuth } from './AuthContext'
 
 type AuthMode = 'login' | 'signup'
 
-const MIN_PASSWORD_LENGTH = 8
+/** Status of a login whose password is right, but that needs a second factor. */
+const CODE_NEEDED = 428
+
+/** Whether others in the network could read the password on its way. */
+function isReadable({ protocol, hostname }: Location): boolean {
+  const isPrivate =
+    /^(localhost|127\.|\[::1\]|10\.0\.2\.2$)/.test(hostname) ||
+    // Tailscale encrypts what is sent to these.
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(hostname) ||
+    hostname.endsWith('.ts.net')
+  return protocol === 'http:' && !isPrivate
+}
 
 /** On a phone, the keyboard would cover the page before anybody has read it. */
 const hasKeyboard = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false
@@ -15,13 +27,20 @@ export const AuthGate: React.FC = () => {
   const [mode, setMode] = useState<AuthMode>('login')
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const [codeAsked, setCodeAsked] = useState(false)
+  const [setupCodeNeeded, setSetupCodeNeeded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-    signupOpen().then(
-      (open) => active && open && setMode('signup'),
+    signupState().then(
+      ({ open, needs_code }) => {
+        if (!active || !open) return
+        setMode('signup')
+        setSetupCodeNeeded(needs_code)
+      },
       // The login shows what is wrong with the connection.
       () => {}
     )
@@ -36,16 +55,24 @@ export const AuthGate: React.FC = () => {
     // From the fields: some password managers fill them without telling the page.
     const data = new FormData(event.currentTarget)
     const authenticate = mode === 'login' ? login : signup
+    const code = String(data.get('code') ?? '').trim() || undefined
     setError(null)
     setPasswordShown(false)
     setSubmitting(true)
     try {
-      await authenticate(String(data.get('email')), String(data.get('password')))
+      await authenticate(String(data.get('email')), String(data.get('password')), code)
     } catch (err) {
+      if ((err as { status?: number }).status === CODE_NEEDED) {
+        setCodeAsked(true)
+        return
+      }
       setError((err instanceof Error && err.message) || 'Authentication failed')
       // Ready for the next attempt.
-      passwordRef.current?.focus()
-      passwordRef.current?.select()
+      const field = codeAsked
+        ? formRef.current?.querySelector<HTMLInputElement>('[name="code"]')
+        : passwordRef.current
+      field?.focus()
+      field?.select()
     } finally {
       setSubmitting(false)
     }
@@ -68,6 +95,7 @@ export const AuthGate: React.FC = () => {
         </div>
         <div className="mx-auto flex w-full max-w-6xl flex-1 items-start justify-center px-4 sm:items-center pb-12 pt-6 sm:pt-10 lg:pb-16 short:pb-3 short:pt-2">
           <form
+            ref={formRef}
             onSubmit={handleSubmit}
             className="w-full max-w-md rounded-3xl short:max-w-2xl short:px-5 short:py-3 border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
           >
@@ -95,7 +123,9 @@ export const AuthGate: React.FC = () => {
                 />
               </label>
               <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
-                Password
+                {mode === 'signup'
+                  ? `Password (at least ${MIN_PASSWORD_LENGTH} characters)`
+                  : 'Password'}
                 <span className="relative mt-1 block">
                   <input
                     ref={passwordRef}
@@ -121,6 +151,34 @@ export const AuthGate: React.FC = () => {
                 </span>
               </label>
             </div>
+            {codeAsked || setupCodeNeeded ? (
+              <label className="field-label mb-4">
+                {codeAsked ? 'Code of your authenticator app' : 'Setup code'}
+                <input
+                  // Asked for only now, so it is what the user does next.
+                  autoFocus={codeAsked}
+                  name="code"
+                  autoComplete={codeAsked ? 'one-time-code' : 'off'}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  maxLength={100}
+                  required
+                  className="field"
+                />
+                <span className="field-hint">
+                  {codeAsked
+                    ? 'Without your phone, use one of your recovery codes.'
+                    : 'It is in the log of the server, so that nobody else can set it up.'}
+                </span>
+              </label>
+            ) : null}
+            {isReadable(window.location) ? (
+              <p className="message message--warning mb-4">
+                This connection is not encrypted. Others in this network can read your password and
+                see your photos.
+              </p>
+            ) : null}
             {error ? (
               <div
                 role="alert"

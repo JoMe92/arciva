@@ -68,7 +68,7 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
         return name
     with NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as file:
         file.write(png)
-    os.chmod(file.name, 0o644)
+    os.chmod(file.name, 0o640)
     os.replace(file.name, path)
     return name
 

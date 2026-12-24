@@ -1,19 +1,17 @@
-"""Photos in formats that only a library outside of the native module can read."""
+"""Photos in formats that only a library outside of the native module can read.
+
+It does so in a process of its own, see `decoding`.
+"""
 
 from __future__ import annotations
 
-from io import BytesIO
 from pathlib import Path
 
-import pi_heif
-from PIL import Image, ImageOps
+from PIL import Image
+
+from ..decoding import pool
 
 EXTENSIONS = {".heic", ".heif", ".hif", ".avif"}
-#: Hardly any visible loss. The pixels of these formats are compressed much more.
-JPEG_QUALITY = 93
-
-# Lets Pillow open HEIC. It opens AVIF on its own.
-pi_heif.register_heif_opener()
 
 
 def supports(name: str | Path) -> bool:
@@ -22,7 +20,7 @@ def supports(name: str | Path) -> bool:
 
 def to_jpeg(path: Path) -> bytes:
     """The upright photo in full size. Raises ValueError if it cannot be read."""
-    return _convert(path, "JPEG", quality=JPEG_QUALITY)
+    return _convert(path, "JPEG")
 
 
 def to_tiff(path: Path) -> bytes:
@@ -46,22 +44,9 @@ def write_avif(source: Path, destination: Path, jpeg_quality: int) -> None:
         )
 
 
-def _convert(path: Path, output_format: str, **options) -> bytes:
+def _convert(path: Path, output_format: str) -> bytes:
+    request = {"operation": "convert", "format": output_format}
     try:
-        with Image.open(path) as image:
-            profile = image.info.get("icc_profile")
-            upright = ImageOps.exif_transpose(image)
-            if upright.has_transparency_data:
-                # Like in the previews of other photos.
-                rgba = upright.convert("RGBA")
-                upright = Image.new("RGB", rgba.size, "white")
-                upright.paste(rgba, mask=rgba)
-            else:
-                upright = upright.convert("RGB")
-    # Damaged files raise nearly anything.
-    except Exception as exc:
+        return pool.ask("pictures", path, request)[1]
+    except pool.DecodingError as exc:
         raise ValueError(f"cannot decode {path.suffix or 'photo'}: {exc}") from exc
-    buffer = BytesIO()
-    upright.info.clear()
-    upright.save(buffer, output_format, icc_profile=profile, **options)
-    return buffer.getvalue()

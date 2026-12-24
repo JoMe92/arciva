@@ -42,6 +42,8 @@ Add the folder to **both** `app` and `worker` in `deploy/docker-compose.local.ym
       - /mnt/photos:/data/originals
 ```
 
+The folder has to belong to the user `PUID` from `deploy/.env.arciva`, because Arciva does not run as root. New files can be read by this user and the group `PGID` only.
+
 Set `ORIGINALS_DIR=/data/originals` in `deploy/.env.arciva`, and run:
 
 ```bash
@@ -107,7 +109,7 @@ If you also want to bring the photos to another drive, do that first.
 
 ## When the drive is gone
 
-**Settings → Storage of the originals** shows the folder and whether it is connected, **Settings → Storage** how much is free. Without the drive:
+**Settings → Storage of the originals** shows whether the drive is connected, and to the owner of the server also the folder. **Settings → Storage** shows how much is free. Without the drive:
 
 - You can go on browsing, searching, rating and editing.
 - Uploads are accepted. The photos wait on the server and are processed when the drive is back.

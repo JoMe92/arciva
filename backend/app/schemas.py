@@ -37,25 +37,107 @@ UtcDatetime = Annotated[
 class UserOut(BaseModel):
     id: UUID
     email: EmailStr
+    is_owner: bool = False
+    second_factor: bool = False
+
+
+class MeOut(UserOut):
+    #: Devices that logged in for the first time and that the user has not looked at.
+    new_devices: int = 0
 
 
 class AuthSignupRequest(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    # What makes a good one is decided in services/passwords.py.
+    password: str = Field(..., max_length=1024)
+    setup_code: Optional[str] = Field(default=None, max_length=100)
 
 
 class AuthLoginRequest(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    password: str = Field(..., max_length=1024)
+    # Of the authenticator app, or one of the recovery codes.
+    code: Optional[str] = Field(default=None, max_length=40)
 
 
 class PasswordChange(BaseModel):
-    current_password: str
-    new_password: str = Field(..., min_length=8)
+    current_password: str = Field(..., max_length=1024)
+    new_password: str = Field(..., max_length=1024)
 
 
 class SignupState(BaseModel):
     open: bool
+    needs_code: bool = False
+
+
+class OwnPassword(BaseModel):
+    """The password of the user who is logged in, for changes that matter."""
+
+    own_password: str = Field(..., max_length=1024)
+
+
+class AccountCreate(OwnPassword):
+    email: EmailStr
+    password: str = Field(..., max_length=1024)
+
+
+class AccountPassword(OwnPassword):
+    new_password: str = Field(..., max_length=1024)
+    # For somebody who lost the phone and the recovery codes.
+    remove_second_factor: bool = False
+
+
+class AccountLock(OwnPassword):
+    locked: bool
+
+
+class AccountOut(BaseModel):
+    id: UUID
+    email: str
+    is_owner: bool
+    locked: bool
+    second_factor: bool
+    created_at: UtcDatetime
+    last_seen_at: Optional[UtcDatetime]
+    used_bytes: int
+
+
+class SecondFactorSetup(BaseModel):
+    secret: str
+    # A picture as a data address.
+    qr_code: str
+
+
+class SecondFactorCode(BaseModel):
+    code: str = Field(..., max_length=40)
+
+
+class SecondFactorRemoval(OwnPassword):
+    code: str = Field(..., max_length=40)
+
+
+class RecoveryCodes(BaseModel):
+    codes: List[str]
+
+
+class DeviceOut(BaseModel):
+    id: UUID
+    name: str
+    ip_address: Optional[str]
+    created_at: UtcDatetime
+    last_seen_at: UtcDatetime
+    current: bool
+    # Whether it logged in for the first time since the user last looked.
+    new: bool
+
+
+class SecurityEventOut(BaseModel):
+    kind: str
+    email: Optional[str]
+    detail: Optional[str]
+    device: Optional[str]
+    ip_address: Optional[str]
+    created_at: UtcDatetime
 
 
 class AiState(BaseModel):
@@ -310,64 +392,6 @@ class MetadataInheritanceMode(str, Enum):
     NEVER = "never"
 
 
-class DatabasePathStatus(str, Enum):
-    READY = "ready"
-    INVALID = "invalid"
-    NOT_ACCESSIBLE = "not_accessible"
-    NOT_WRITABLE = "not_writable"
-
-
-class DatabasePathUpdate(BaseModel):
-    path: str = Field(..., min_length=1)
-
-
-class DatabasePathSettings(BaseModel):
-    path: str
-    status: DatabasePathStatus
-    message: Optional[str] = None
-    requires_restart: bool = False
-
-
-class PhotoStorePathStatus(str, Enum):
-    AVAILABLE = "available"
-    MISSING = "missing"
-    NOT_WRITABLE = "not_writable"
-
-
-class PhotoStoreLocation(BaseModel):
-    id: str
-    path: str
-    role: Literal["primary", "secondary"]
-    status: PhotoStorePathStatus
-    message: Optional[str] = None
-
-
-class PhotoStoreSettings(BaseModel):
-    enabled: bool
-    developer_only: bool
-    warning_active: bool
-    last_option: Optional[str] = None
-    locations: List[PhotoStoreLocation] = Field(default_factory=list)
-
-
-class PhotoStoreValidationRequest(BaseModel):
-    path: str = Field(..., min_length=1)
-    mode: Literal["fresh", "load", "move", "add"] | None = "fresh"
-
-
-class PhotoStoreValidationResult(BaseModel):
-    path: str
-    valid: bool
-    message: Optional[str] = None
-
-
-class PhotoStoreApplyRequest(BaseModel):
-    path: str = Field(..., min_length=1)
-    mode: Literal["fresh", "load"]
-    acknowledge: bool = False
-
-
-# Projects
 def _clean_tags(tags: List[str]) -> List[str]:
     """Trim tags and drop empty and repeated ones."""
     return list(dict.fromkeys(tag.strip() for tag in tags if tag.strip()))
@@ -428,9 +452,9 @@ class ProjectUpdate(BaseModel):
 
 # Uploads/Assets
 class UploadInitIn(BaseModel):
-    filename: str
-    size_bytes: int
-    mime: str
+    filename: str = Field(min_length=1, max_length=1024)
+    size_bytes: int = Field(ge=0)
+    mime: str = Field(max_length=255)
     # Where the file was, from the folder the user chose.
     folder: Optional[str] = Field(default=None, max_length=4000)
 
@@ -727,15 +751,29 @@ class PairSettings(BaseModel):
     stack_pairs: bool
 
 
+class UpdateCheckIn(BaseModel):
+    enabled: bool
+
+
+class UpdateCheck(UpdateCheckIn):
+    #: Only if it is newer than this server.
+    version: Optional[str] = None
+    url: Optional[str] = None
+
+
 class NetworkAccess(BaseModel):
     # False if whoever set up the server decides about it.
     available: bool
     enabled: bool
+    # What the user chose. It is closed, without any address, in other networks.
+    scope: Optional[Literal["tailscale", "home"]] = None
     urls: List[str]
 
 
 class NetworkAccessChange(BaseModel):
     enabled: bool
+    # Only the encrypted network of Tailscale, or the network of this moment as well.
+    scope: Literal["tailscale", "home"] = "tailscale"
 
 
 class PhotosToCheck(BaseModel):
@@ -2200,6 +2238,8 @@ class GalleryIn(BaseModel):
     downloads: bool = False
     #: Without it, the link works until the gallery is deleted.
     expires_at: Optional[AwareDatetime] = None
+    #: What visitors have to enter. None leaves it as it is, an empty text removes it.
+    password: Optional[str] = Field(default=None, max_length=200)
 
     @field_validator("title", mode="before")
     @classmethod
@@ -2219,11 +2259,20 @@ class GalleryOut(BaseModel):
     downloads: bool
     expires_at: Optional[UtcDatetime]
     created_at: UtcDatetime
-    token: str
+    #: None if the link cannot be shown any more, because SECRET_KEY has changed.
+    token: Optional[str]
     total: int
     finished: int
     status: Literal["rendering", "ready", "failed"]
     error_message: Optional[str]
+    has_password: bool
+    # How often the gallery was opened, and when last.
+    views: int
+    last_viewed_at: Optional[UtcDatetime]
+
+
+class GalleryPassword(BaseModel):
+    password: str = Field(..., max_length=200)
 
 
 class SharedPhoto(BaseModel):

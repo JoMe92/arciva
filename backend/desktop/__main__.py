@@ -11,6 +11,12 @@ import threading
 import webbrowser
 from pathlib import Path
 
+if sys.argv[1:2] == ["--read-photos"]:
+    # Before anything of the application is loaded, see `backend/app/decoding`.
+    from backend.app.decoding.child import main as read_photos
+
+    os._exit(read_photos(sys.argv[2:]))
+
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop.environment import Preferences, default_data_dir, prepare
 from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
@@ -34,7 +40,12 @@ def _parser() -> argparse.ArgumentParser:
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
-    parser.add_argument("--host", default="0.0.0.0", help="address of `serve`")
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="address of `serve` (default: only this computer). 0.0.0.0 opens it to "
+        "all networks without encryption.",
+    )
     parser.add_argument(
         "--port",
         type=int,
@@ -69,6 +80,12 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
     )
     server.start()
     print(f"Arciva runs at http://localhost:{port}", flush=True)
+    if host in ("127.0.0.1", "localhost"):
+        print(
+            "Only this computer can open it. For other devices, run "
+            f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
+            flush=True,
+        )
     _wait_for_end(server)
     server.stop()
     return 0
@@ -111,7 +128,8 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
         window.events.loaded.wait(60)
         # The page is there when React has drawn something.
         for _ in range(60):
-            text = window.evaluate_js("document.getElementById('root')?.innerText")
+            # Not `evaluate_js`: it uses eval, which the page does not allow.
+            text = window.run_js("document.getElementById('root')?.innerText")
             if text:
                 result.append(text)
                 break

@@ -63,7 +63,11 @@ fn process_photo(
     whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| background::run(|| photo::process(&source.read()?, &sizes, quarters, whole)))
+        .detach(|| {
+            let bytes = source.read()?;
+            let _turn = photo::wait_for_memory(&bytes);
+            background::run(|| photo::process(&bytes, &sizes, quarters, whole))
+        })
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -262,6 +266,12 @@ impl LinearPhoto {
         (self.0.width, self.0.height)
     }
 
+    /// What `from_pixels` takes, as bytes in the order of this computer.
+    fn pixels(&self, py: Python<'_>) -> Py<PyBytes> {
+        let bytes: Vec<u8> = self.0.pixels.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        PyBytes::new(py, &bytes).unbind()
+    }
+
     /// The same photo, small enough to try many profiles on it.
     fn small(&self, py: Python<'_>, long_edge: usize) -> PyResult<Self> {
         if long_edge == 0 {
@@ -426,6 +436,12 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
         .collect()
 }
 
+/// Refuses photos with more pixels from now on, before they need memory.
+#[pyfunction]
+fn limit_pixels(pixels: u64) {
+    photo::limit_pixels(pixels);
+}
+
 /// Merges photos and writes the result to `target` as a JPEG. Returns its size.
 ///
 /// Each photo is `(path, quarters, focal)`: how often to turn it, and the focal length as
@@ -525,6 +541,7 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
+    module.add_function(wrap_pyfunction!(limit_pixels, module)?)?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;

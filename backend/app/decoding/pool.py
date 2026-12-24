@@ -1,0 +1,256 @@
+"""Starts the processes that read photos, and hands them the files."""
+
+from __future__ import annotations
+
+import logging
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, BinaryIO
+
+from ..child_environment import without_secrets
+from ..deps import get_settings
+from . import protocol
+
+logger = logging.getLogger("arciva.decoding")
+
+#: Of each kind. More would only take turns with the processor.
+_MOST_PROCESSES = 2
+#: The largest photos take a small computer about a minute.
+_ANSWER_SECONDS = 300
+_START_SECONDS = 60
+#: Each needs about 100 MB, which a small computer can use otherwise.
+_IDLE_SECONDS = 60
+#: Then a new one takes over, in case a photo has changed something in it.
+_MOST_PHOTOS = 200
+#: In a packed application there is no Python that could run a module.
+FROZEN_OPTION = "--read-photos"
+
+_background = threading.local()
+
+
+class DecodingError(RuntimeError):
+    """The photo cannot be read. `kind` is the name of the error in the process."""
+
+    def __init__(self, text: str, kind: str = "") -> None:
+        super().__init__(text)
+        self.kind = kind
+
+
+def work_in_background() -> None:
+    """What this thread asks for from now on gives way to everything else."""
+    import arciva_imaging
+
+    _background.active = True
+    arciva_imaging.work_in_background()
+
+
+class _Process:
+    def __init__(self, kind: str, background: bool) -> None:
+        pixels = str(get_settings().max_megapixels * 1_000_000)
+        arguments = [kind, pixels, *(["background"] if background else [])]
+        if getattr(sys, "frozen", False):
+            command = [sys.executable, FROZEN_OPTION, *arguments]
+        else:
+            command = [sys.executable, "-m", f"{__package__}.child", *arguments]
+        self._connection: socket.socket | None = None
+        if sys.platform == "win32":
+            from . import windows
+
+            try:
+                self._process: Any = windows.Process(command, _environment())
+            except OSError as exc:
+                raise DecodingError(f"cannot lock in the process: {exc}") from exc
+            self._target: BinaryIO = self._process.stdin
+            self._source: BinaryIO = self._process.stdout
+        else:
+            ours, theirs = socket.socketpair()
+            with theirs:
+                self._process = subprocess.Popen(
+                    command,
+                    stdin=theirs,
+                    stdout=subprocess.DEVNULL,
+                    env=_environment(),
+                    # Ctrl+C in a terminal is meant for Arciva, which then ends it.
+                    start_new_session=True,
+                )
+            self._connection = ours
+            self._target = ours.makefile("wb")
+            self._source = ours.makefile("rb")
+        self.photos = 0
+        self.idle_since = 0.0
+        try:
+            info, _ = self._receive(_START_SECONDS)
+        except (EOFError, OSError) as exc:
+            self.end()
+            raise DecodingError(f"cannot start the process for photos: {exc}") from exc
+        if "ready" not in info:
+            self.end()
+            raise DecodingError(f"no protection for photos: {info.get('text')}")
+        logger.info("reads %s with %s", kind, ", ".join(info["ready"]) or "no limits")
+        if sys.platform == "linux" and "seccomp" not in info["ready"]:
+            logger.warning("this system cannot lock in the process that reads photos")
+
+    def ask(
+        self, source: Path | bytes, request: dict[str, Any]
+    ) -> tuple[dict[str, Any], bytes]:
+        self.photos += 1
+        turn_taken = False
+        try:
+            self._send(source, request)
+            while True:
+                info, data = self._receive(_ANSWER_SECONDS)
+                if "turn" not in info:
+                    return info, data
+                if turn_taken:
+                    raise protocol.BrokenMessage("it asks twice for its turn")
+                _developing.acquire()
+                turn_taken = True
+                protocol.send(self._target, {})
+        finally:
+            if turn_taken:
+                _developing.release()
+
+    def _send(self, source: Path | bytes, request: dict[str, Any]) -> None:
+        if isinstance(source, bytes):
+            self._target.write(protocol.WITHOUT_FILE)
+            protocol.send(self._target, request, source)
+        elif self._connection is None:
+            with source.open("rb") as file:
+                number = self._process.hand_over(file)
+            self._target.write(protocol.WITH_FILE)
+            protocol.send(self._target, {**request, "handle": number})
+        else:
+            with source.open("rb") as file:
+                socket.send_fds(self._connection, [protocol.WITH_FILE], [file.fileno()])
+            protocol.send(self._target, request)
+
+    def _receive(self, seconds: float) -> tuple[dict[str, Any], bytes]:
+        # Ends the reading if a file keeps the process busy forever.
+        timer = threading.Timer(seconds, self._process.kill)
+        timer.daemon = True
+        timer.start()
+        try:
+            return protocol.receive(self._source)
+        finally:
+            timer.cancel()
+
+    @property
+    def is_alive(self) -> bool:
+        return self._process.poll() is None
+
+    def end(self) -> None:
+        self._process.kill()
+        self._process.wait()
+        for opened in (self._target, self._source, self._connection):
+            try:
+                if opened:
+                    opened.close()
+            except OSError:
+                pass
+
+
+#: One RAW photo at a time. They use all cores and a lot of memory.
+_developing = threading.Lock()
+
+
+class _Pool:
+    """Thread-safe. Processes start when they are needed and stop when idle."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._idle: dict[tuple[str, bool], list[_Process]] = {}
+        self._places: dict[tuple[str, bool], threading.BoundedSemaphore] = {}
+        self._timer: threading.Timer | None = None
+
+    def ask(
+        self, kind: str, source: Path | bytes, request: dict[str, Any]
+    ) -> tuple[dict[str, Any], bytes]:
+        key = (kind, getattr(_background, "active", False))
+        with self._lock:
+            places = self._places.setdefault(
+                key, threading.BoundedSemaphore(_MOST_PROCESSES)
+            )
+        with places:
+            process = self._take(key) or _Process(*key)
+            try:
+                answer = process.ask(source, request)
+            except FileNotFoundError:
+                # Nothing was sent.
+                self._give_back(key, process)
+                raise
+            except (EOFError, OSError) as exc:
+                process.end()
+                logger.warning("the process that reads %s has ended", kind)
+                raise DecodingError("the file cannot be read") from exc
+            except BaseException:
+                process.end()
+                raise
+            self._give_back(key, process)
+        if "error" in answer[0]:
+            raise DecodingError(str(answer[0].get("text")), str(answer[0]["error"]))
+        return answer
+
+    def _take(self, key: tuple[str, bool]) -> _Process | None:
+        with self._lock:
+            idle = self._idle.get(key, [])
+            while idle:
+                process = idle.pop()
+                if process.is_alive:
+                    return process
+                process.end()
+        return None
+
+    def _give_back(self, key: tuple[str, bool], process: _Process) -> None:
+        if process.photos >= _MOST_PHOTOS:
+            process.end()
+            return
+        process.idle_since = time.monotonic()
+        with self._lock:
+            self._idle.setdefault(key, []).append(process)
+            if self._timer is None:
+                self._wait_for_idle()
+
+    def _wait_for_idle(self) -> None:
+        self._timer = threading.Timer(_IDLE_SECONDS, self._end_idle)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _end_idle(self) -> None:
+        oldest = time.monotonic() - _IDLE_SECONDS
+        with self._lock:
+            for processes in self._idle.values():
+                for process in [p for p in processes if p.idle_since <= oldest]:
+                    processes.remove(process)
+                    process.end()
+            self._timer = None
+            if any(self._idle.values()):
+                self._wait_for_idle()
+
+    def end_all(self) -> None:
+        with self._lock:
+            for processes in self._idle.values():
+                while processes:
+                    processes.pop().end()
+
+
+_pool = _Pool()
+ask = _pool.ask
+end_all = _pool.end_all
+
+
+def _environment() -> dict[str, str]:
+    kept = without_secrets()
+    # The folders of a virtual environment and of this checkout.
+    kept["PYTHONPATH"] = os.pathsep.join(path or os.getcwd() for path in sys.path)
+    # It would reserve memory for each core and has next to nothing to calculate.
+    kept["OPENBLAS_NUM_THREADS"] = "1"
+    # This process has compared it already, and the other one cannot read the sources.
+    kept["ARCIVA_NATIVE_CHECKED"] = "1"
+    # The packed application starts itself, but as another program.
+    kept["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return kept

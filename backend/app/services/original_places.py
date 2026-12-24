@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
@@ -92,6 +93,18 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
         user.originals_folder = folder
         await db.commit()
     return user.originals_folder
+
+
+def remove_empty_folders(storage: PosixStorage, folder: str) -> None:
+    """Take away what is left of an account. Files that are not ours stay."""
+    place = storage.path_from_key(f"{ORIGINALS_KEY}/{folder}")
+    if place is None or not place.is_dir():
+        return
+    for path, _, _ in os.walk(place, topdown=False):
+        try:
+            os.rmdir(path)
+        except OSError:
+            logger.info("remove_empty_folders: %s has other files", path)
 
 
 def _same_shot(

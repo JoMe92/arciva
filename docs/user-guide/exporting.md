@@ -59,7 +59,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
 2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
-3. Give the gallery a title. Choose how long the link works, and whether visitors get a download button.
+3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -67,10 +67,11 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
+- With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
 
-**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title or the end, or delete a gallery. A deleted link stops working at once.
+**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
-A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, first let [other devices](../desktop.md) open Arciva.
+A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can open it, so export the photos and send them instead.
 
 If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
 

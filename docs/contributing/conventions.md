@@ -45,6 +45,7 @@ CI uses `black` 24.3.0.
 | `frontend-ci.yml` | Lint, tests and build |
 | `android.yml` | Builds the app for Android, and tests it in an emulator |
 | `docker-check.yml` | Builds the image |
+| `android.yml` | Builds and tests the app for Android |
 | `codeql.yml` | Security analysis |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |

@@ -47,6 +47,8 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 In a project, choose **Share** at the top and then **Print**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
 
+![The window Print with a preview of the page](images/print.webp "Print")
+
 - **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
 - **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
 - **Below each photo:** nothing, its file name or its title.
@@ -70,6 +72,8 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
+
+![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
 
 **Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
@@ -109,6 +113,8 @@ A collage or post is a draft: Arciva keeps it, and you change it later on any de
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 
+![A collage of several photos with its settings](images/collage.webp "A collage")
+
 **Library → Collages** lists all your drafts. There you can also start with an empty page.
 
 - **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
@@ -132,6 +138,8 @@ If a photo of a draft is moved to the trash, its place stays empty until you res
 4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
 5. Choose **Export**, then **PDF**.
 
+![The pages of a photo book](images/book.webp "A photo book")
+
 **Extra paper on each side** is for print shops, which cut the pages after printing. Many ask for 3 mm. Photos at the edge of a page go on into it, so that no white line remains. Keep text some millimetres away from the edge.
 
 A book can have 100 pages. Ask your print shop for the exact size of its pages, and whether it wants the cover as a file of its own.
@@ -139,6 +147,8 @@ A book can have 100 pages. Ask your print shop for the exact size of its pages, 
 ### Films
 
 A film shows your photos and videos one after another, as a video for phones, televisions and social media.
+
+![A film with its settings](images/film.webp "A film of twelve photos")
 
 1. Select photos and videos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.

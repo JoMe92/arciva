@@ -182,7 +182,8 @@ type ImageHubBrowserProps = {
   /** `page` opens photos in the viewer, `select` picks them for a project. */
   mode: 'page' | 'select'
   selectedIds?: Set<string>
-  onToggleSelection?: (tileId: string, tile: HubTile) => void
+  /** Adds the tiles to the selection, or takes them out of it. */
+  onSelect?: (tiles: HubTile[], selected: boolean) => void
   /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
   onTilesLoaded?: (tiles: HubTile[]) => void
   /** Photos of this project cannot be selected again. */
@@ -196,7 +197,7 @@ type ImageHubBrowserProps = {
 export default function ImageHubBrowser({
   mode,
   selectedIds,
-  onToggleSelection,
+  onSelect,
   onTilesLoaded,
   currentProjectId,
   onPickingChanged,
@@ -389,20 +390,44 @@ export default function ImageHubBrowser({
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   // Photos that are still loading would be missing without a notice.
+  const selectable = useMemo(
+    () =>
+      mode === 'select'
+        ? tiles.filter((tile) => photosNotInProject(tile, currentProjectId).length)
+        : tiles,
+    [currentProjectId, mode, tiles]
+  )
   const pickAll =
-    mode === 'page' && tiles.length && !hasNextPage
-      ? () => setPicked(new Set(tiles.map((tile) => tile.id)))
+    selectable.length && !hasNextPage
+      ? () => {
+          if (mode === 'select') onSelect?.(selectable, true)
+          else setPicked(new Set(tiles.map((tile) => tile.id)))
+        }
       : undefined
+  const allSelected =
+    mode === 'select' &&
+    selectable.length > 0 &&
+    selectable.every((tile) => selectedIds?.has(tile.id))
 
   const pick = (tile: HubTile, range: boolean) => {
     const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
     const to = tiles.indexOf(tile)
     lastPickedRef.current = tile.id
+    const between = from >= 0 ? tiles.slice(Math.min(from, to), Math.max(from, to) + 1) : []
+    if (mode === 'select') {
+      if (from >= 0) {
+        const added = new Set(between)
+        onSelect?.(
+          selectable.filter((other) => added.has(other)),
+          true
+        )
+      } else onSelect?.([tile], !selectedIds?.has(tile.id))
+      return
+    }
     setPicked((prev) => {
       const next = new Set(prev)
       if (from >= 0) {
-        for (const other of tiles.slice(Math.min(from, to), Math.max(from, to) + 1))
-          next.add(other.id)
+        for (const other of between) next.add(other.id)
       } else if (!next.delete(tile.id)) next.add(tile.id)
       return next
     })
@@ -649,6 +674,7 @@ export default function ImageHubBrowser({
   ]
   useEditShortcuts({
     onSelectAll: pickAll,
+    inDialog: mode === 'select',
     onTurn: pickedTiles.length ? (quarters) => turnTiles(pickedTiles, quarters) : undefined,
     onRemove: pickedTiles.length ? () => void trashTiles(pickedTiles) : undefined,
   })
@@ -739,8 +765,10 @@ export default function ImageHubBrowser({
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
-        {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
-        {picked ? null : countLabel(total)}
+        {selectedIds?.size ? `${selectedIds.size} selected` : ''}
+        {/* On a phone, both numbers would leave no room for the name of the source. */}
+        {selectedIds?.size && !compact ? ' · ' : ''}
+        {picked || (selectedIds?.size && compact) ? null : countLabel(total)}
       </span>
       {picking ? (
         <button
@@ -750,6 +778,16 @@ export default function ImageHubBrowser({
           className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
         >
           Select all
+        </button>
+      ) : null}
+      {mode === 'select' && tiles.length ? (
+        <button
+          type="button"
+          onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}
+          disabled={!allSelected && !pickAll}
+          className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+        >
+          {allSelected ? 'Select none' : 'Select all'}
         </button>
       ) : null}
       {pickedTiles.length && !compact
@@ -1199,8 +1237,7 @@ export default function ImageHubBrowser({
                         mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                       }
                       onClick={(event) => {
-                        if (mode === 'select') onToggleSelection?.(tile.id, tile)
-                        else if (picked) pick(tile, event.shiftKey)
+                        if (mode === 'select' || picked) pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
                     />

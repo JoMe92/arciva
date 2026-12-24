@@ -6,7 +6,7 @@ import { groupAssetsByPair } from '../../hub/utils'
 import ImageHubImportPane from '../ImageHubImportPane'
 
 type BrowserProps = {
-  onToggleSelection: (id: string, tile: HubTile) => void
+  onSelect: (tiles: HubTile[], selected: boolean) => void
   onTilesLoaded: (tiles: HubTile[]) => void
 }
 let browser: BrowserProps
@@ -32,7 +32,7 @@ it('adds the second photo of a selected pair when it is loaded later', () => {
     onSelectionChange.mock.lastCall?.[0].map((item: ImageHubAsset) => item.asset_id)
 
   const [firstPage] = groupAssetsByPair([photo('raw', 'RAW')])
-  act(() => browser.onToggleSelection(firstPage.id, firstPage))
+  act(() => browser.onSelect([firstPage], true))
   expect(selection()).toEqual(['raw'])
 
   act(() => browser.onTilesLoaded(groupAssetsByPair([photo('raw', 'RAW'), photo('jpeg', 'JPEG')])))

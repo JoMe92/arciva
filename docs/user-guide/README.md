@@ -57,6 +57,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
 - **Phone and other devices:** only in the desktop application. Lets other devices in your network open Arciva.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
+- **Storage:** how much of the disk is used and free, and about how many more photos fit, see [Is there enough space?](importing.md#is-there-enough-space).
 - **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
 
 ![The settings with appearance, account and download](images/settings.webp "Settings")

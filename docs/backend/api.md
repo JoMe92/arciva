@@ -129,5 +129,6 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices.
 
+`GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
 `GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.

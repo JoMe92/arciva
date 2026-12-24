@@ -28,6 +28,7 @@ from ..services.photo_suggestions import (
     Suggestion,
     load_suggestions,
     pick_condition,
+    stars_condition,
 )
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
@@ -161,7 +162,7 @@ _ONLY = {
 
 
 async def _filter_conditions(
-    db: AsyncSession, filters: str | None, user_id: UUID
+    db: AsyncSession, filters: str | None, user_id: UUID, project_id: UUID | None
 ) -> list[ColumnElement[bool]]:
     """Translate the JSON filters of the client into conditions."""
     try:
@@ -194,7 +195,7 @@ async def _filter_conditions(
         conditions.append(func.upper(models.Asset.format) != "RAW")
 
     if ratings := data.get("ratings"):
-        conditions.append(func.coalesce(models.MetadataState.rating, 0) >= min(ratings))
+        conditions.append(stars_condition(user_id, min(ratings), project_id))
     if data.get("aiPicks"):
         conditions.append(await pick_condition(db, user_id))
     if only := data.get("only"):
@@ -397,7 +398,7 @@ async def _matching_photos(
         .where(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.user_id == user_id,
-            *await _filter_conditions(db, filters, user_id),
+            *await _filter_conditions(db, filters, user_id, project_id),
         )
     )
     if project_id:

@@ -496,6 +496,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         for what is missing in photos; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
+        minimum_stars: counts the stars the AI suggests for photos the user has not
+        rated as well. The lines show only the stars of the user.
         """
         filters: dict[str, Any] = {
             "search": words,

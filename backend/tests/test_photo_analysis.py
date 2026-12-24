@@ -1,6 +1,7 @@
 import io
 import json
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -388,6 +389,71 @@ async def test_picks_are_the_best_of_the_whole_library(
     assert [found[i].pick for i in ids] == [True, True, True, False, False]
     for asset in assets:
         await _analyzed(db_session, asset.id, 60)
+
+
+@pytest.mark.asyncio
+async def test_star_filter_counts_suggestions(
+    client, add_photo, db_session  # noqa: F811
+):
+    project = add_photo.project_id
+    names = ("suggested", "weak", "own", "low", "picked", "plain", "foreign")
+    photos = {
+        name: await add_photo(_photo((760 + n, 310))) for n, name in enumerate(names)
+    }
+    scores = {"suggested": 72, "weak": 69, "own": 10, "low": 95, "picked": 95}
+    for name, score in scores.items():
+        await _analyzed(db_session, photos[name].id, score)
+    # The analysis of another account must not count.
+    other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+    db_session.add(other)
+    await db_session.flush()
+    db_session.add(
+        models.PhotoAnalysis(
+            asset_id=photos["foreign"].id,
+            user_id=other.id,
+            status=models.AnalysisStatus.DONE,
+            score=95,
+        )
+    )
+    await db_session.commit()
+
+    async def change(project_id, name, **values):
+        response = await client.post(
+            f"/v1/projects/{project_id}/assets/interactions:apply",
+            json={"asset_ids": [str(photos[name].id)], **values},
+        )
+        assert response.status_code == 200, response.text
+
+    await change(project, "own", rating=4)
+    await change(project, "low", rating=2)
+    await change(project, "picked", picked=True)
+
+    async def found(stars, **params):
+        filters = json.dumps(
+            {"ratings": [stars], "ids": [str(p.id) for p in photos.values()]}
+        )
+        response = await client.get(
+            "/v1/image-hub/assets",
+            params={"mode": "all", "filters": filters, "limit": 50, **params},
+        )
+        assert response.status_code == 200, response.text
+        ids = {asset["asset_id"] for asset in response.json()["assets"]}
+        return {name for name, photo in photos.items() if str(photo.id) in ids}
+
+    for scope in ({}, {"project_id": str(project)}):
+        assert await found(4, **scope) == {"suggested", "own"}
+        assert await found(5, **scope) == set()
+        assert await found(1, **scope) == {"suggested", "weak", "own", "low"}
+
+    # The library shows the state of the project a photo was added to last.
+    link_id = await _link(db_session, photos["suggested"].id)
+    link = await db_session.get(models.ProjectAsset, link_id)
+    # SQLite notes whole seconds, and both links may be from the same one.
+    link.added_at = datetime.now(timezone.utc) + timedelta(days=1)
+    await db_session.commit()
+    await change(link.project_id, "suggested", rating=1)
+    assert await found(4) == {"own"}
+    assert await found(4, project_id=str(project)) == {"suggested", "own"}
 
 
 @pytest.mark.asyncio

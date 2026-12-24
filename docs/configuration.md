@@ -46,6 +46,13 @@ These are paths inside the container. To change where data is on your disk, chan
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 
+### Map
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MAP_TILES_URL` | – | Address of the pictures of a detailed map, for example `https://tiles.example.com/{z}/{x}/{y}.png`. Without it, the [map](user-guide/library.md#map) shows coasts, borders and towns that are part of Arciva. **With it, the browser asks this server for each part of the map, so whoever runs it learns which places you look at.** Follow its terms of use, or run your own. |
+| `MAP_TILES_ATTRIBUTION` | `© OpenStreetMap contributors` | The source that the map names. |
+
 ### Upright photos and AI
 
 See [Suggestions and AI](user-guide/suggestions.md) for what these functions do and what is sent. [Set up the AI](ai-setup.md) explains the installation. It works only without Docker, because the image contains neither Claude Code nor Codex.

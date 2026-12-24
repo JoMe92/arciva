@@ -65,6 +65,17 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
 }
 
+/** In degrees. West is greater than east if the area crosses the date line. */
+export type MapArea = { south: number; west: number; north: number; east: number }
+
+export type PhotoPlace = { latitude: number; longitude: number; asset_count: number }
+
+export type PhotoPlaces = {
+  places: PhotoPlace[]
+  /** The map in detail, if the server has one. */
+  tiles: { url: string; attribution: string } | null
+}
+
 export type ImageHubAssetFilters = {
   types?: ImageHubAssetType[]
   ratings?: number[]
@@ -76,6 +87,8 @@ export type ImageHubAssetFilters = {
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
+  /** Taken in this part of the map. */
+  area?: MapArea
   /** Only these photos, in this order. */
   ids?: string[]
 }
@@ -120,10 +133,13 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.area) payload.area = filters.area
   if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
 }
+
+export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
 async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   const query = search.toString()

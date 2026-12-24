@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     Text,
     Enum as SAEnum,
+    Float,
     ForeignKey,
     BigInteger,
     Integer,
@@ -211,6 +212,8 @@ class Asset(Base):
     camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     # From another program. Those in the file itself are in metadata_json.
     keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     # What the user wrote: title, caption, keywords and copyright. These replace those

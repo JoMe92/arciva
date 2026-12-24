@@ -5,6 +5,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
+import MapIcon from '../shared/icons/MapIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -43,6 +44,12 @@ export default function Library() {
         title="Library"
         menuItems={[
           {
+            key: 'map',
+            label: 'Map',
+            icon: <MapIcon className="h-5 w-5" />,
+            onSelect: () => navigate('/map'),
+          },
+          {
             key: 'similar',
             label: 'Similar photos',
             icon: <SimilarIcon className="h-5 w-5" />,
@@ -56,6 +63,15 @@ export default function Library() {
           },
         ]}
       >
+        {compact ? null : (
+          <Link
+            to="/map"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-medium hover:border-[var(--text-muted,#6B645B)]"
+          >
+            <MapIcon className="h-4 w-4" />
+            Map
+          </Link>
+        )}
         {compact ? null : (
           <Link
             to="/similar"

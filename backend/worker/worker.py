@@ -604,6 +604,7 @@ async def index_photos(ctx):
                     models.Asset.original_filename,
                     models.Asset.metadata_json,
                     models.Asset.keywords,
+                    models.Asset.texts,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),
@@ -613,8 +614,7 @@ async def index_photos(ctx):
             )
             rows = await db.execute(query, execution_options={"include_deleted": True})
             updates = [
-                {"id": id_, **build_index(name, metadata, keywords)._asdict()}
-                for id_, name, metadata, keywords in rows
+                {"id": id_, **build_index(*known)._asdict()} for id_, *known in rows
             ]
             if not updates:
                 break

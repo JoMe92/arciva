@@ -1,0 +1,2 @@
+/* In a layer, so that the design system decides about the colours. */
+@import 'leaflet/dist/leaflet.css' layer(base);

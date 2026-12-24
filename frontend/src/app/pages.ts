@@ -10,6 +10,7 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
 }
 
@@ -34,6 +35,9 @@ export function startPage(pathname: string) {
   } else if (pathname === '/similar') {
     requestEarly('/v1/image-hub/similar')
     code = pages.similar
+  } else if (pathname === '/map') {
+    requestEarly('/v1/image-hub/places')
+    code = pages.map
   } else if (pathname === '/switch') {
     code = pages.switch
   }

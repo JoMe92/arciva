@@ -16,6 +16,7 @@ const Library = lazy(pages.library)
 const Share = lazy(pages.share)
 const Trash = lazy(pages.trash)
 const Similar = lazy(pages.similar)
+const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
 
 const AppRoutes: React.FC = () => (
@@ -29,6 +30,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/share" element={<Share />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/similar" element={<Similar />} />
+        <Route path="/map" element={<PhotoMap />} />
         <Route path="/switch" element={<Switch />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}

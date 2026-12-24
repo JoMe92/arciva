@@ -22,7 +22,11 @@ export const profileTitle = (id: string | null) =>
         .join(' ')
     : 'Arciva Standard'
 
-export type ProfilePhoto = { id: string; type: 'JPEG' | 'RAW'; previewSrc?: string | null }
+export type ProfilePhoto = {
+  id: string
+  type: 'JPEG' | 'RAW' | 'VIDEO'
+  previewSrc?: string | null
+}
 
 /** Chooses how the RAW file becomes a picture. All other edits come after it. */
 export function ProfileTool({

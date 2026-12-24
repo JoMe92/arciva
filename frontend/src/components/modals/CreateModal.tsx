@@ -1,12 +1,15 @@
 import React, { useId, useState } from 'react'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
+import RestoreBackup from './RestoreBackup'
+import type { ProjectApiResponse } from '../../shared/api/projects'
 import { createDraft, finishDraft } from './projectDraft'
 
 export interface CreateModalProps {
   open: boolean
   onClose: () => void
   onCreate: (title: string, desc: string, client: string, tags: string[]) => void
+  onRestored: (project: ProjectApiResponse) => void
   existingTags: string[]
   busy?: boolean
   error?: string | null
@@ -15,6 +18,7 @@ export interface CreateModalProps {
 function CreateModalContent({
   onClose,
   onCreate,
+  onRestored,
   existingTags,
   busy = false,
   error,
@@ -56,6 +60,9 @@ function CreateModalContent({
           </p>
         ) : null}
       </form>
+      <div className="mt-6">
+        <RestoreBackup onRestored={onRestored} />
+      </div>
     </ModalShell>
   )
 }

@@ -9,7 +9,7 @@ from typing import Sequence
 from uuid import UUID
 
 from .. import models
-from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
+from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
 from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
@@ -56,7 +56,8 @@ def _should_use_sidecar(path: Path) -> bool:
     ext = path.suffix.lower()
     if ext in EMBEDDED_RAW_EXTENSIONS:
         return False
-    return ext in RAW_EXTENSIONS
+    # Writing into a video would copy all of it.
+    return ext in RAW_EXTENSIONS or ext in VIDEO_EXTENSIONS
 
 
 def sidecar_path(path: Path) -> Path:

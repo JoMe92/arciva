@@ -31,6 +31,8 @@ Open the settings below the purposes to change:
 - **Pairs of RAW and JPEG:** develop the RAW file, or use the JPEG of the camera.
 - **Include where they were taken:** the location is left out unless you choose this. Consider this before you publish photos taken at home.
 
+**Videos** are copied as they are, whatever the format and size, and without a watermark. Without **Include where they were taken**, the place noted in the file is removed. A track that action cameras record during the video stays in it.
+
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
 Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
@@ -74,7 +76,12 @@ If you run a reverse proxy, its log contains the full links. Arciva leaves the s
 
 ## Social media image
 
-In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour.
+In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour. **Border** leaves more space around the photo. Videos cannot be used.
+
+If several photos are selected, choose between:
+
+- **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
+- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 

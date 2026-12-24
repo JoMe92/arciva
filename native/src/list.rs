@@ -58,6 +58,8 @@ pub struct Row {
     edits: Option<String>,
     #[pyo3(item(21))]
     source_project_id: Option<String>,
+    #[pyo3(item(22))]
+    exported: Option<u8>,
 }
 
 /// Where the images of a photo are, and what they are called there and in URLs.
@@ -123,6 +125,7 @@ struct Photo<'a> {
     metadata_source_project_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     metadata_state: Option<Edits<'a>>,
+    exported: bool,
 }
 
 /// SQLite keeps ids without dashes.
@@ -250,7 +253,11 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         is_preview: row.is_preview == Some(1),
         preview_order: row.preview_order,
         basename: match &row.pair_id {
-            Some(_) => row.pair_basename.as_deref(),
+            // The name of the pair begins with its folder.
+            Some(_) => row
+                .pair_basename
+                .as_deref()
+                .and_then(|name| name.rsplit('/').next()),
             None => row.original_filename.as_deref().and_then(stem),
         },
         pair_id: row.pair_id.as_deref().map(uuid),
@@ -267,6 +274,7 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         rejected: row.rejected == Some(1),
         metadata_source_project_id: row.source_project_id.as_deref().map(uuid),
         metadata_state: row.edits.as_deref().and_then(edits),
+        exported: row.exported == Some(1),
         id,
     }
 }

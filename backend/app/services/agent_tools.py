@@ -193,6 +193,15 @@ def count(photos: int | list[Any], thing: str = "photo") -> str:
     return f"1 {thing}" if number == 1 else f"{number:,} {thing}s"
 
 
+def _size(size: int) -> str:
+    """As on the page, see formatBytes.ts."""
+    value, units = float(size), ["B", "KB", "MB", "GB", "TB"]
+    while value >= 1024 and len(units) > 1:
+        value /= 1024
+        units.pop(0)
+    return f"{value:.{0 if value >= 100 else 1 if value >= 10 else 2}f} {units[0]}"
+
+
 def adjustments_of(detail: dict[str, Any]) -> _Adjustments:
     edits = (detail.get("metadata_state") or {}).get("edits") or {}
     return edits.get("quick_fix") or {}
@@ -496,6 +505,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         for what is missing in photos; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
+        minimum_stars: counts the stars the AI suggests for photos the user has not
+        rated as well. The lines show only the stars of the user.
         """
         filters: dict[str, Any] = {
             "search": words,
@@ -1272,7 +1283,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         cover: _Photos | None = None,
     ) -> str:
         """Rename a project, change its client, note, tags or cover photo, archive it, or
-        show RAW and JPEG of the same shot as one."""
+        show RAW and JPEG of the same shot as one, here and everywhere else."""
         body = {
             "title": title,
             "client": client_name,
@@ -1535,6 +1546,30 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = f"Shows you: {topic}"
         then = "opens and highlights what to press" if guide.press else "opens"
         return f"{guide.text}\nThe page {then} as soon as you have answered."
+
+    @tool
+    async def storage_space() -> str:
+        """How full the disk of the server is, what the photos of the user take, and how
+        many more can be imported."""
+        async with turn.step("Checked the storage"):
+            disk = await api.json("GET", "/v1/storage-space")
+            mine = await api.json("GET", "/v1/image-hub/originals")
+        lines = [
+            f"Disk: {_size(disk['used_bytes'])} of {_size(disk['total_bytes'])} used, "
+            f"{_size(disk['free_bytes'])} free. All accounts and programs share it.",
+            f"Originals of the user: {count(mine['photos'])}, {_size(mine['bytes'])}.",
+        ]
+        if disk["photos_left"] is None:
+            lines.append(
+                "No photos yet to estimate from how many fit. Assume 10 MB for a JPEG and "
+                "40 MB for a RAW, and say so."
+            )
+        else:
+            lines.append(
+                f"Room for about {count(disk['photos_left'])} like the latest ones, which "
+                f"take {_size(disk['photo_bytes'])} each with previews. An estimate."
+            )
+        return "\n".join(lines)
 
     @tool
     async def describe_photos() -> str:

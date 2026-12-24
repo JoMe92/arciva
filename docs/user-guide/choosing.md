@@ -31,6 +31,8 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 **Filters** narrows the project by search, camera, lens, stars, colour, file type, and picked or rejected photos. You can sort by newest, oldest, last added or name. The date filter on the left shows a single day or month.
 
+The filter by stars also counts the stars [the AI suggests](suggestions.md#descriptions-and-suggested-ratings) for photos you have not rated yet.
+
 **Hide rejects** is switched on at first, so rejected photos disappear from the grid. Switch it off to see them again. If photos seem to be missing, check here first.
 
 ## Compare
@@ -69,7 +71,9 @@ Select the photos and choose one of the two in the menu. After a few seconds, a 
 
 ## RAW and JPEG pairs
 
-If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. [RAW photos](raw.md) explains how RAW files are developed.
+If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. The setting counts for the library and all projects. You also find it in the **Settings**, under **RAW and JPEG**.
+
+In the library, two files belong together if they have the same name and the same capture time. [RAW photos](raw.md) explains how RAW files are developed.
 
 ## Details of a photo
 

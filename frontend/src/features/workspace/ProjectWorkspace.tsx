@@ -26,7 +26,7 @@ import {
   type ProjectApiResponse,
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
-import { isRawFile } from '../../shared/photoFiles'
+import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
@@ -53,7 +53,13 @@ import {
   type GridSelectOptions,
   type MobileWorkspacePanel,
 } from './types'
-import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
+import {
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -65,6 +71,7 @@ import {
   hasLook,
   hasPortableLook,
   copyGroups,
+  mirrorEdits,
   groupsToCopy,
   withFraming,
   withoutLook,
@@ -115,6 +122,7 @@ import { useAnalyzedPhotos } from '../ai/useAi'
 import {
   acceptedMessage,
   openSuggestion,
+  shownStars,
   SuggestionsContext,
   type Suggestions,
 } from '../ai/suggestions'
@@ -486,6 +494,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
       typeof item.preview_order === 'number'
         ? item.preview_order
         : (existing?.previewOrder ?? null),
+    exported: item.exported ?? existing?.exported ?? false,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -607,6 +616,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     onSuccess: (updated) => {
       applyProjectUpdate(updated)
+      // The setting counts for the library and the other projects as well.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          /^(imagehub-assets|pair-settings|projects?)$/.test(String(queryKey[0])),
+      })
     },
   })
   const projectInfoMutation = useMutation({
@@ -948,6 +962,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photos])
   const [showJPEG, setShowJPEG] = useState(true)
   const [showRAW, setShowRAW] = useState(true)
+  const [showVideos, setShowVideos] = useState(true)
+  const [showExports, setShowExports] = useState(true)
   const [minStars, setMinStars] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
   const [onlyPicked, setOnlyPicked] = useState(false)
   const [hideRejected, setHideRejected] = useState(true)
@@ -1249,6 +1265,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setFilterColor('Any')
     setShowJPEG(true)
     setShowRAW(true)
+    setShowVideos(true)
+    setShowExports(true)
     setOnlyPicked(false)
     setHideRejected(true)
     clearDateFilter()
@@ -1264,7 +1282,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         acc.push({ ...photo, displayType: 'JPEG + RAW', isStacked: true })
         return acc
       }
-      acc.push({ ...photo, displayType: photo.displayType ?? photo.type, isStacked: false })
+      acc.push({ ...photo, isStacked: false })
       return acc
     }, [])
   }, [photos, stackPairsEnabled])
@@ -1275,6 +1293,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
   })
   const { matches, ranks } = finder
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
@@ -1287,8 +1311,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const typeOk =
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
-          : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
-      const ratingOk = p.rating >= minStars
+          : p.type === 'VIDEO'
+            ? showVideos
+            : p.type === 'RAW'
+              ? showRAW
+              : showJPEG
+      if (p.exported && !showExports) return false
+      const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
@@ -1309,7 +1338,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photoKeyMap,
     showJPEG,
     showRAW,
+    showVideos,
+    showExports,
     minStars,
+    suggestions,
     onlyPicked,
     hideRejected,
     filterColor,
@@ -1498,6 +1530,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (filterColor !== 'Any') count += 1
     if (!showJPEG) count += 1
     if (!showRAW) count += 1
+    if (!showVideos) count += 1
+    if (!showExports) count += 1
     if (onlyPicked) count += 1
     if (!hideRejected) count += 1
     if (selectedDayKey) count += 1
@@ -1508,6 +1542,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     filterColor,
     showJPEG,
     showRAW,
+    showVideos,
+    showExports,
     onlyPicked,
     hideRejected,
     selectedDayKey,
@@ -2101,6 +2137,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
+  /** Each photo keeps its own crop and geometry. */
+  const mirrorOpenPhoto = useCallback(
+    (axis: MirrorAxis) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      transferEdits(
+        all ? selectedPhotoIds : [currentAssetId],
+        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        (own) => mirrorEdits(own, axis)
+      )
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+  )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
     (look: QuickFixState, ids: Iterable<string>, description: string) =>
@@ -2262,12 +2311,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     void remove()
   }
-  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
-    queryKey: ['ai-suggestions', id],
-    queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
-    staleTime: 60_000,
-  })
   const withSuggestion = (list: Photo[]) =>
     list.filter((photo) => openSuggestion(photo, suggestions))
   const acceptAiRatings = (list: Photo[]) => {
@@ -2419,6 +2462,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       photo: currentPhoto,
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
+      onMirror: mirrorOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
       cropping,
       local,
@@ -2495,6 +2539,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  // A video has no edited picture that could be drawn.
+  const socialPhotos = (
+    actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  ).filter(({ type }) => type !== 'VIDEO')
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
@@ -2878,6 +2926,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               setShowJPEG,
               showRAW,
               setShowRAW,
+              showVideos,
+              setShowVideos,
+              showExports,
+              setShowExports,
               onlyPicked,
               setOnlyPicked,
               hideRejected,
@@ -2895,7 +2947,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
-            onOpenSocialExport={() => setSocialExportOpen(true)}
+            onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
@@ -3285,12 +3337,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={() => setPrinting(false)}
           />
         ) : null}
-        <SocialMediaExportModal
-          isOpen={socialExportOpen}
-          onClose={() => setSocialExportOpen(false)}
-          photo={visible[current] ?? null}
-          adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
-        />
+        {socialExportOpen && socialPhotos.length ? (
+          <SocialMediaExportModal
+            photos={socialPhotos}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => setSocialExportOpen(false)}
+          />
+        ) : null}
       </div>
     </SuggestionsContext.Provider>
   )
@@ -3303,7 +3356,8 @@ const isInWork = (status?: string | null) =>
 
 const isWaiting = (photo: Photo) => !photo.thumbSrc && isInWork(photo.status)
 
-const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
+const inferTypeFromName = (name: string): ImgType =>
+  isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min

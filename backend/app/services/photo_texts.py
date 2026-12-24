@@ -64,7 +64,7 @@ async def change_texts(
         for photo in change.photos or ()
     }
     asset_ids: Sequence[UUID] = list(
-        restored or await with_pairs(db, set(change.asset_ids or ()))
+        restored or await with_pairs(db, set(change.asset_ids or ()), user_id)
     )
     changed: list[schemas.PhotoTextsChanged] = []
     for start in range(0, len(asset_ids), _CHUNK):

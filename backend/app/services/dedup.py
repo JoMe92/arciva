@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..storage import PosixStorage
 from . import photo_stacks
+from .folders import take_over_folders
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
 
@@ -100,6 +101,7 @@ async def adopt_duplicate_asset(
         if created:
             linked += 1
 
+    await take_over_folders(db, duplicate_asset.id, existing_asset.id)
     await db.execute(
         delete(models.ProjectAsset).where(
             models.ProjectAsset.asset_id == duplicate_asset.id

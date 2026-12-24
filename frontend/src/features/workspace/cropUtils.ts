@@ -6,6 +6,9 @@ import type { QuickFixCropState } from './quickFixState'
  * around its centre, keeps its size, and the frame is cut out of the result.
  */
 
+/** Left and right change places, or top and bottom. */
+export type MirrorAxis = 'horizontal' | 'vertical'
+
 export type CropHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
 /** A crop that is being edited and not stored yet. */
@@ -35,6 +38,7 @@ export const CROP_RATIO_OPTIONS: { id: CropAspectRatioId; label: string; ratio?:
   { id: '3:2', label: '3:2', ratio: 3 / 2 },
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
   { id: '2:1', label: '2:1', ratio: 2 },
+  { id: 'own', label: 'Own' },
 ]
 
 export function clamp(value: number, min: number, max: number): number {
@@ -169,10 +173,39 @@ function withRatio(draft: CropDraft, ratio: number): CropDraft {
 
 export function chooseRatio(draft: CropDraft, ratioId: CropAspectRatioId): CropDraft {
   if (ratioId === 'free') return { ...draft, ratioId, ratio: null, frame: visibleFrame(draft) }
+  // Starts with the shape the frame has, until other numbers are entered.
+  if (ratioId === 'own') return { ...draft, ratioId, ratio: frameRatio(draft) }
   const option = CROP_RATIO_OPTIONS.find(({ id }) => id === ratioId)?.ratio
   if (!option) return withRatio({ ...draft, ratioId }, draft.photoRatio)
   // 4:3 means 3:4 on a portrait photo.
   return withRatio({ ...draft, ratioId }, draft.photoRatio < 1 ? 1 / option : option)
+}
+
+/** Beyond this, the frame would be a line. */
+const MAX_OWN_RATIO = 20
+
+/** Width / height of the frame as it is shown. */
+function frameRatio(draft: CropDraft): number {
+  const frame = visibleFrame(draft)
+  return (frame.width / frame.height) * draft.photoRatio
+}
+
+/** A ratio in numbers of the user, or the same draft if they make no usable frame. */
+export function chooseOwnRatio(draft: CropDraft, width: number, height: number): CropDraft {
+  const ratio = width / height
+  if (!(width > 0 && height > 0 && ratio <= MAX_OWN_RATIO && ratio >= 1 / MAX_OWN_RATIO))
+    return draft
+  return withRatio({ ...draft, ratioId: 'own' }, ratio)
+}
+
+/** Two numbers for a ratio: whole ones if they are small, like 7 and 5, or 2.39 and 1. */
+export function ratioNumbers(ratio: number): [number, number] {
+  for (let height = 1; height <= 20; height += 1) {
+    const width = Math.round(ratio * height)
+    if (width && Math.abs(width / height / ratio - 1) < 5e-4) return [width, height]
+  }
+  const round = (value: number) => Math.round(value * 100) / 100
+  return ratio >= 1 ? [round(ratio), 1] : [1, round(1 / ratio)]
 }
 
 /** Swaps width and height of a frame with a fixed ratio. */
@@ -188,7 +221,7 @@ function matchRatio(crop: QuickFixCropState, photoRatio: number): CropAspectRati
   if (crop.rect && same(ratio, photoRatio)) return 'original'
   const long = Math.max(ratio, 1 / ratio)
   const option = CROP_RATIO_OPTIONS.find((entry) => entry.ratio && same(long, entry.ratio))
-  return option?.id ?? 'original'
+  return option?.id ?? 'own'
 }
 
 export function createCropDraft(
@@ -232,6 +265,21 @@ export function cropFromDraft(draft: CropDraft): QuickFixCropState {
     }
   }
   return { rotation: 0 - draft.angle, aspectRatio: draft.ratio, rect }
+}
+
+/** The part that shows the same after the photo was mirrored. */
+export function mirrorCrop(crop: QuickFixCropState, axis: MirrorAxis): QuickFixCropState {
+  const { rect } = crop
+  return {
+    ...crop,
+    rotation: 0 - crop.rotation,
+    rect: rect && {
+      ...rect,
+      ...(axis === 'horizontal'
+        ? { x: clamp(1 - rect.x - rect.width, 0, 1) }
+        : { y: clamp(1 - rect.y - rect.height, 0, 1) }),
+    },
+  }
 }
 
 /** The same crop for another photo, which may have a different shape. */

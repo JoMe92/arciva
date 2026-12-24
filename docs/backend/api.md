@@ -31,6 +31,8 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | --- | --- |
 | `GET`, `POST /v1/projects` | List, create |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
+| `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
+| `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |
@@ -46,7 +48,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | Request | Purpose |
 | --- | --- |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
 | `POST /v1/uploads/complete` | Start the processing |
 
@@ -73,6 +75,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `GET /v1/assets/{id}/thumbs/256` | Small preview |
 | `GET /v1/assets/{id}/preview` | Large preview |
 | `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
+| `GET /v1/assets/{id}/video` | The original of a video, also in parts |
 | `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
@@ -91,8 +94,10 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
+| `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
-| `GET /v1/processing` | Whether a worker is running that processes imported photos |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
+| `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts` | Turn photos, change the capture date, the place, or title, caption, keywords and copyright |
@@ -131,5 +136,6 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices.
 
+`GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
 `GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.

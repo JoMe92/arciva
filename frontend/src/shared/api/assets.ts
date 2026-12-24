@@ -92,6 +92,8 @@ export type MetadataState = {
   color_label: ColorLabelValue
   picked: boolean
   rejected: boolean
+  /** Who gave the stars and why, if it was not the user. */
+  rating_basis?: { by: 'ai' | 'assistant'; reason: string | null; at: string } | null
   edits?: Record<string, unknown> | null
   source_project_id?: string | null
   created_at: string

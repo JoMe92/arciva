@@ -58,6 +58,7 @@ def new_state(
         picked=picked,
         rejected=rejected,
         edits=edits,
+        rating_basis=getattr(template, "rating_basis", None),
         source_project_id=inherit_source,
     )
 

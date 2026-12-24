@@ -40,6 +40,7 @@ ADDED_COLUMNS = {
         "longitude",
     ),
     "project_assets": ("removed_at", "stack_id"),
+    "asset_metadata_states": ("rating_basis",),
 }
 
 

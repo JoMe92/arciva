@@ -28,6 +28,13 @@ ANSWER = {
     "description": "A bridge in the fog.",
     "search_words": ["Bridge", "mist", "bridge"],
     "rotate_clockwise": 0,
+    "intent": "A quiet picture of shapes in the fog.",
+    "reasons": {
+        "technique": "The rail is sharp,\nthe sky has no detail.",
+        "composition": "The bridge leads into the picture.",
+        "subject": "The fog gives it a mood.",
+    },
+    "improve": ["darken the sky", ""],
     "technique": 80,
     "composition": 85,
     "subject": 90,
@@ -183,6 +190,13 @@ async def test_photo_is_described_and_a_rating_suggested(
     metadata = read_exif(path)[2]
     assert metadata["XMP:Description"] == ANSWER["description"]
     assert "XMP:Rating" not in metadata
+    # The file says why, too, but not where other programs look for stars.
+    assert metadata["XMP:AiScore"] == 85
+    assert metadata["XMP:AiSuggestedStars"] == 5
+    assert (
+        metadata["XMP:AiTechniqueReason"] == "The rail is sharp, the sky has no detail."
+    )
+    assert metadata["XMP:AiImprove"] == "darken the sky"
 
     arguments, environment, _ = json.loads((claude.folder / "call.json").read_text())
     assert arguments[arguments.index("--tools") + 1] == ""
@@ -568,3 +582,162 @@ def test_answers_of_codex():
             assistants.read_codex(
                 lines({"type": "turn.failed", "error": {"message": text}})
             )
+
+
+@pytest.mark.asyncio
+async def test_reasons_are_kept_for_the_owner_only(
+    app, client, claude, analysis, switched_on, import_photo, TestSessionLocal
+):
+    from backend.app.security import get_current_user
+
+    asset = await import_photo(_photo((680, 407)))
+    path = f"/v1/ai/photos/{asset.id}"
+    assert (await client.get(path)).status_code == 404
+    await analysis.analyze_waiting({})
+    opinion = (await client.get(path)).json()
+    assert (opinion["score"], opinion["rating"]) == (85, 5)
+    assert opinion["intent"] == ANSWER["intent"]
+    assert opinion["improve"] == ["darken the sky"]
+    assert opinion["judge"].startswith("Claude Code (")
+    assert opinion["judged_at"]
+    parts = {part["name"]: part for part in opinion["parts"]}
+    assert parts["subject"]["reason"] == "The fog gives it a mood."
+    # The score can be calculated again from what is said about it.
+    assert round(sum(p["score"] * p["weight"] for p in parts.values())) == 85
+
+    async with TestSessionLocal() as db:
+        other = models.User(
+            id=uuid.uuid4(), email=f"{uuid.uuid4()}@example.com", password_hash="x"
+        )
+        db.add(other)
+        await db.commit()
+    before = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: other
+    try:
+        assert (await client.get(path)).status_code == 404
+        await analysis_again(TestSessionLocal, analysis, other.id, asset.id)
+    finally:
+        if before:
+            app.dependency_overrides[get_current_user] = before
+        else:
+            del app.dependency_overrides[get_current_user]
+    assert not await analysis.analyze_waiting({})
+
+
+async def analysis_again(session, analysis, user_id, asset_id):
+    """Another account cannot have the photo judged."""
+    async with session() as db:
+        assert await analysis.judge_again(db, user_id, [asset_id]) == 0
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_judges_again_without_losing_the_first_result(
+    client, claude, analysis, switched_on, import_photo, db_session
+):
+    asset = await import_photo(_photo((690, 408)))
+    await analysis.analyze_waiting({})
+    row = await db_session.get(models.PhotoAnalysis, asset.id, populate_existing=True)
+    row.details = {"technique": 30, "composition": 30, "subject": 20}
+    row.score = 28
+    await db_session.commit()
+
+    async def opinion():
+        return (await client.get(f"/v1/ai/photos/{asset.id}")).json()
+
+    assert (await client.get("/v1/ai")).json()["unexplained"] == 1
+    # It says that nothing is known instead of making something up.
+    assert {part["reason"] for part in (await opinion())["parts"]} == {None}
+
+    again = {"again": True}
+    state = (await client.post("/v1/ai/photos", json=again)).json()
+    assert (state["waiting"], state["unexplained"]) == (1, 0)
+    assert (await opinion())["score"] == 28
+    # Switching off keeps the first result.
+    await client.put("/v1/ai", json={"enabled": False})
+    state = (await client.put("/v1/ai", json={"enabled": True})).json()
+    assert (state["waiting"], state["unexplained"]) == (0, 1)
+
+    # So does a second look that fails.
+    await client.post("/v1/ai/photos", json={**again, "asset_ids": [str(asset.id)]})
+    claude.answer(rotate_clockwise="up")
+    for _ in range(3):
+        assert await analysis.analyze_waiting({})
+    assert not await analysis.analyze_waiting({})
+    assert (await opinion())["score"] == 28
+
+    claude.answer()
+    await client.post("/v1/ai/photos", json={**again, "asset_ids": [str(asset.id)]})
+    assert await analysis.analyze_waiting({})
+    assert (await opinion())["parts"][0]["reason"]
+    assert (await client.get("/v1/ai")).json()["unexplained"] == 0
+
+
+@pytest.mark.asyncio
+async def test_numbers_without_reasons_are_refused(claude):
+    from backend.app.services.photo_opinion import look_at
+
+    claude.answer(reasons={**ANSWER["reasons"], "subject": " "})
+    with pytest.raises(ValueError):
+        await look_at(_photo(), user_id=USER)
+
+
+@pytest.mark.asyncio
+async def test_accepted_stars_say_where_they_come_from(
+    client, claude, analysis, switched_on, import_photo, db_session
+):
+    asset = await import_photo(_photo((700, 409)))
+    link_id = await _link(db_session, asset.id)
+    await analysis.analyze_waiting({})
+    state = await _state(db_session, link_id)
+    link = await db_session.get(models.ProjectAsset, link_id)
+    body = {"asset_ids": [str(asset.id)], "project_id": str(link.project_id)}
+    done = (await client.post("/v1/ai/ratings:accept", json=body)).json()
+    state = await _state(db_session, link_id)
+    assert state.rating_basis["by"] == "ai"
+    assert state.rating_basis["reason"] == "85 of 100 points"
+    detail = await client.get(
+        f"/v1/assets/{asset.id}", params={"project_id": str(link.project_id)}
+    )
+    assert detail.json()["metadata_state"]["rating_basis"]["by"] == "ai"
+
+    # A decision of the user replaces it, in the file as well.
+    path = f"/v1/projects/{link.project_id}/assets/interactions:apply"
+    rate = {"asset_ids": [str(asset.id)], "rating": 3}
+    reason = {"rating_reason": "Strong shapes."}
+    from backend.app.storage import PosixStorage
+
+    stored = await db_session.get(models.Asset, asset.id, populate_existing=True)
+    file = PosixStorage.from_env().path_from_key(stored.storage_uri)
+    assert (await client.post(path, json={**rate, **reason})).status_code == 200
+    assert (await _state(db_session, link_id)).rating_basis["by"] == "assistant"
+    said = read_exif(file)[2]["XMP:RatingBasis"]
+    assert said == "Given by the assistant: Strong shapes."
+    assert (await client.post(path, json=rate)).status_code == 200
+    assert (await _state(db_session, link_id)).rating_basis is None
+    assert not read_exif(file)[2].get("XMP:RatingBasis")
+    await client.post("/v1/ai/ratings:take-back", json={"links": done["links"]})
+
+
+def test_exported_originals_do_not_say_what_the_ai_finds_weak(tmp_path):
+    from backend.app import schemas
+    from backend.app.services.annotations import _write_annotations_sync
+    from backend.app.services.export_metadata import ExportedFile, write_metadata
+
+    photo = tmp_path / "photo.jpg"
+    photo.write_bytes(_photo())
+    opinion = schemas.AiOpinion(
+        score=28,
+        rating=1,
+        intent="A snapshot.",
+        parts=[],
+        improve=[],
+        judge="Claude Code",
+        judged_at=None,
+    )
+    _write_annotations_sync(photo, None, "A bridge.", opinion)
+    assert read_exif(photo)[2]["XMP:AiScore"] == 28
+    write_metadata([ExportedFile(photo, photo, copied=True)], include_location=True)
+    metadata = read_exif(photo)[2]
+    assert not [name for name in metadata if ":Ai" in name]
+    assert metadata["XMP:Description"] == "A bridge."

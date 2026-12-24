@@ -915,6 +915,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
   { keys: 'S', description: 'Slideshow' },
+  { keys: 'A', description: 'Open or close the assistant' },
   { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
   { keys: 'Shift + S', description: 'Open or close the stack' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },

@@ -328,6 +328,7 @@ async def asset_detail(
             color_label=color_label,
             picked=picked,
             rejected=rejected,
+            rating_basis=metadata.rating_basis,
             edits=metadata.edits,
             source_project_id=metadata.source_project_id,
             created_at=metadata.created_at,

@@ -295,6 +295,7 @@ async def _load_project_refs(
             project_id=project.id,
             picked=bool(metadata.picked),
             rejected=bool(metadata.rejected),
+            rating_basis=metadata.rating_basis,
             edits=metadata.edits,
             source_project_id=metadata.source_project_id,
             created_at=metadata.created_at,

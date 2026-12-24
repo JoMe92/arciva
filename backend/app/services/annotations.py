@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Sequence
 from uuid import UUID
 
-from .. import models
+from .. import models, schemas
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
-from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
+from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE, OWN_TAGS
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
 
@@ -103,6 +103,45 @@ def _state_arguments(state: models.MetadataState) -> list[str]:
         f"-XMP:Rating={max(0, min(int(state.rating or 0), 5))}",
         f"-XMP:Label={_color_value(state) or ''}",
         f"-XMP:PickLabel={_pick_label_value(state) or ''}",
+        f"-XMP-arciva:RatingBasis={_basis_value(state)}",
+    ]
+
+
+_GIVEN_BY = {
+    "ai": "Suggested by the AI and accepted",
+    "assistant": "Given by the assistant",
+}
+
+
+def _basis_value(state: models.MetadataState) -> str:
+    """Where the stars come from. Empty for those of the user, which removes it."""
+    basis = state.rating_basis
+    if not basis or not state.rating:
+        return ""
+    said = _GIVEN_BY[basis["by"]]
+    return _one_line(f"{said}: {basis['reason']}" if basis.get("reason") else said)
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _opinion_arguments(opinion: schemas.AiOpinion) -> list[str]:
+    values: dict[str, object] = {
+        "AiScore": opinion.score,
+        "AiSuggestedStars": opinion.rating,
+        "AiIntent": opinion.intent,
+        "AiImprove": "; ".join(opinion.improve),
+        "AiJudge": opinion.judge,
+        "AiJudgedAt": opinion.judged_at and opinion.judged_at.isoformat(),
+    }
+    for part in opinion.parts:
+        tag = f"Ai{part.name.capitalize()}"
+        values |= {tag: part.score, f"{tag}Reason": part.reason}
+    # An empty value removes what an earlier opinion said.
+    return [
+        f"-XMP-arciva:{tag}={_one_line(str('' if value is None else value))}"
+        for tag, value in values.items()
     ]
 
 
@@ -124,7 +163,7 @@ def _write_with_exiftool(
     try:
         # The arguments go in as UTF-8, whatever the encoding of the system is.
         subprocess.run(
-            [*_get_exiftool_cmd(), "-@", "-"],
+            [*_get_exiftool_cmd(), *OWN_TAGS, "-@", "-"],
             input="\n".join(lines).encode(),
             check=True,
             capture_output=True,
@@ -143,10 +182,13 @@ def _write_annotations_sync(
     path: Path,
     state: models.MetadataState | None,
     description: str | None = None,
+    opinion: schemas.AiOpinion | None = None,
 ) -> None:
     arguments = _state_arguments(state) if state else []
     if description:
         arguments.append(f"-XMP-dc:Description={' '.join(description.split())}")
+    if opinion:
+        arguments += _opinion_arguments(opinion)
     if not arguments:
         return
     sidecar = sidecar_path(path)
@@ -165,11 +207,15 @@ async def write_photo_metadata(
     asset: models.Asset,
     state: models.MetadataState | None,
     description: str | None,
+    opinion: schemas.AiOpinion | None = None,
 ) -> None:
-    """Write the rating and, if given, a description into the file of a photo."""
+    """Write what is given into the file of a photo: the rating, a description, and why
+    the AI suggests a rating."""
     path = _resolve_asset_path(asset, PosixStorage.from_env())
     if path:
-        await asyncio.to_thread(_write_annotations_sync, path, state, description)
+        await asyncio.to_thread(
+            _write_annotations_sync, path, state, description, opinion
+        )
 
 
 async def write_annotations_for_assets(

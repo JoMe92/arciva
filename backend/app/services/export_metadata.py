@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import json
 import logging
+import mmap
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -12,13 +13,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..exiftool import ExifTool, ExifToolError
+from ..exiftool import OWN_NAMESPACE, OWN_TAGS, ExifTool, ExifToolError
 from ..imaging import _get_exiftool_cmd
 
 logger = logging.getLogger("arciva.exports")
 
 # Apart from the one that reads, because that one hides its messages.
-_WRITER = ExifTool(_get_exiftool_cmd, messages=True)
+_WRITER = ExifTool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
 atexit.register(_WRITER.close)
 _FAILED = re.compile(r"^(Warning: )?Error", re.MULTILINE)
 _WRITTEN = re.compile(r"[1-9]\d* image files? (updated|unchanged)")
@@ -173,6 +174,8 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
                 *(_place_tags(file) if include_location else ()),
                 *_date_tags(file),
                 *_text_tags(file),
+                # What the AI finds weak in a photo is only for its owner.
+                *(["-XMP-arciva:All="] if _has_own_tags(file.path) else ()),
             ]
         )
     ]
@@ -182,6 +185,18 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
         problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in copied])
         if problem:
             raise RuntimeError(f"Could not remove the location: {problem}")
+
+
+def _has_own_tags(path: Path) -> bool:
+    try:
+        with (
+            path.open("rb") as file,
+            mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as content,
+        ):
+            return content.find(OWN_NAMESPACE) >= 0
+    except (OSError, ValueError):
+        # Missing or empty. exiftool says so when it is asked to remove something.
+        return True
 
 
 def _run(commands: list[list[str]]) -> str | None:

@@ -7,12 +7,16 @@ export type PageContext = AgentContext & {
   label?: string
 }
 
+type Level = 'page' | 'over'
+
 const NOTHING: PageContext = {}
 let open = false
 let settingsOpen = false
 let pointAt: string[][] | null = null
 let news: 'working' | 'finished' | null = null
 let context = NOTHING
+/** What a page shows, and what lies over it, such as a slideshow. */
+const shown: Record<Level, PageContext> = { page: NOTHING, over: NOTHING }
 let draft = ''
 let asked = 0
 const listeners = new Set<() => void>()
@@ -71,23 +75,30 @@ export const useAgentNews = () => useSyncExternalStore(subscribe, () => news)
 export const useAgentOpen = () => useSyncExternalStore(subscribe, () => open)
 export const usePageContext = () => useSyncExternalStore(subscribe, () => context)
 
-/** Tells the assistant what the page shows. Null for lists inside of a dialog. */
-export function useTellAgent(page: PageContext | null) {
+function setShown(level: Level, next: PageContext) {
+  shown[level] = next
+  const { page, over } = shown
+  // The project behind is still the one whose edits are meant.
+  context = over === NOTHING ? page : { project_id: page.project_id, ...over }
+  tell()
+}
+
+/** Tells the assistant what the page shows. Null for lists inside of a dialog. Views that
+ *  lie over a page say so with `over`, and count until they are closed. */
+export function useTellAgent(page: PageContext | null, level: Level = 'page') {
   const { project_id, photo_id, selected, label } = page ?? NOTHING
   const ids = selected?.join()
   const silent = !page
   useEffect(() => {
     if (silent) return
-    const own = { project_id, photo_id, selected: ids ? ids.split(',') : undefined, label }
-    context = own
-    tell()
+    const own: PageContext = { photo_id, selected: ids ? ids.split(',') : undefined, label }
+    if (project_id || level === 'page') own.project_id = project_id
+    setShown(level, own)
     return () => {
       // The next page may have said something already.
-      if (context !== own) return
-      context = NOTHING
-      tell()
+      if (shown[level] === own) setShown(level, NOTHING)
     }
-  }, [project_id, photo_id, ids, label, silent])
+  }, [project_id, photo_id, ids, label, silent, level])
 }
 
 export const agentChangedSomething = () => changeListeners.forEach((listener) => listener())

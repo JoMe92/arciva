@@ -1,7 +1,9 @@
 Each step can be released on its own.
 
 ## 0. Decide and measure
-- [ ] 0.1 Answer the open decisions in design.md
+Only 0.1, 0.5 and 0.6 come before step 1. The photos (0.2 to 0.4) do not exist yet, and have to come before step 2.
+
+- [ ] 0.1 Answer the open decisions in design.md. OpenCV and applying only by hand are decided.
 - [ ] 0.2 RAW photos of the chart in sun, shade and halogen light, outside of the repository
 - [ ] 0.3 One film with five exposures of the chart, digital photos beside it, and some usual scenes with both cameras
 - [ ] 0.4 Repeat the measurements with them, fix the limits, and correct design.md

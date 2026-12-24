@@ -204,7 +204,7 @@ New in the edits, next to `profile`:
 
 They are saved, undone, copied and exported like all edits. A project backup contains the profiles that its photos use.
 
-**Not automatic at first.** Applying a calibration to all photos of a camera would change finished work and all stored previews. The user applies it to the open photo, the selection, or all photos of this camera in the project, in one step that can be undone. "Always use for new photos of this camera" can follow.
+**Only when the user applies it.** Applying a calibration to all photos of a camera would change finished work and all stored previews. The user applies it to the open photo, the selection, or all photos of this camera in the project, in one step that can be undone. Creating a calibration changes no photo.
 
 ## API
 
@@ -258,20 +258,27 @@ Three places need care:
 
 | Step | Result | Risk |
 | --- | --- | --- |
-| 0. Real photos | Chart in sun, shade and halogen light, one roll with five exposures | Shows if the simulations hold |
-| 1. Calibration | Find, check, calibrate, white balance | Low |
-| 2. Film profiles | Guided tool, profiles by light | Medium: development and scan are not in our hands |
+| 1. Calibration | Find, check, calibrate, white balance | Low. Built and tested with drawn charts first |
+| Real photos | Chart in sun, shade and halogen light, one roll with five exposures | Shows if the simulations hold. They do not exist yet and will take a while |
+| 2. Film profiles | Guided tool, profiles by light | Medium: development and scan are not in our hands. Waits for the real photos |
 | 3. Files | `.cube` and `.dcp` | Low |
 
-Limits for going on, as a proposal: after step 0, the calibrated chart is below 2.5 on average in each light, and a film profile halves the difference to the scan in photos that were not used for it.
+Limits, as a proposal: with the real photos, the calibrated chart is below 2.5 on average in each light, and a film profile halves the difference to the scan in photos that were not used for it.
+
+## Decided
+
+| Question | Decision, 24 December 2026 |
+| --- | --- |
+| OpenCV, or an own detector in Rust? | OpenCV |
+| Apply calibrations automatically? | No. A calibration or profile only counts for photos to which the user applies it |
+| Wait for real photos? | Not with the calibration. Film profiles wait for them |
 
 ## Open decisions
 
 | Question | Recommendation |
 | --- | --- |
-| OpenCV, or an own detector in Rust? | OpenCV. It takes about 90 MB on the disk, but is tried and tested. On macOS 14, only the four corners would work, or Arciva asks for macOS 15. Our own would take less space and much more work. |
+| macOS 14, for which OpenCV has no package? | Set the four corners by hand there. The rest works without OpenCV |
 | Which charts? | ColorChecker Classic and Passport. SpyderCheckr next, if its values may be used. |
-| Apply calibrations automatically? | No, only by the user at first |
 | Share profiles between accounts? | Later, as a file |
 | Name in the interface | "Color chart". ColorChecker is a brand, and only describes which chart fits. |
 

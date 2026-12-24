@@ -23,11 +23,15 @@ The system SHALL show each patch as measured and as it should be, with the diffe
 - **THEN** they are marked and left out, and the message asks for a darker photo
 
 ### Requirement: Calibrate a camera
-The system SHALL calculate a calibration from the chart, for one or several kinds of light, and store it for the camera. Gray SHALL stay gray. Between daylight and halogen light it SHALL be mixed by the color temperature of the photo.
+The system SHALL calculate a calibration from the chart, for one or several kinds of light, and store it for the camera. Gray SHALL stay gray. It SHALL only change photos to which the user applies it. Between daylight and halogen light it SHALL be mixed by the color temperature of the photo.
 
 #### Scenario: Two lights
 - **WHEN** a calibration has charts in daylight and halogen light, and a photo was taken in between
 - **THEN** the photo is developed with a mixture of both
+
+#### Scenario: Created, but not applied
+- **WHEN** a user saves a calibration and does not apply it
+- **THEN** all photos of this camera, also new ones, look as before
 
 #### Scenario: Another camera
 - **WHEN** a calibration is applied to photos of several cameras

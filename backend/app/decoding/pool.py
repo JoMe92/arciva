@@ -59,17 +59,14 @@ class _Process:
             command = [sys.executable, "-m", f"{__package__}.child", *arguments]
         self._connection: socket.socket | None = None
         if sys.platform == "win32":
-            self._process = subprocess.Popen(
-                command,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                env=_environment(),
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-            assert self._process.stdin and self._process.stdout
-            self._target: BinaryIO = self._process.stdin  # type: ignore[assignment]
-            self._source: BinaryIO = self._process.stdout  # type: ignore[assignment]
+            from . import windows
+
+            try:
+                self._process: Any = windows.Process(command, _environment())
+            except OSError as exc:
+                raise DecodingError(f"cannot lock in the process: {exc}") from exc
+            self._target: BinaryIO = self._process.stdin
+            self._source: BinaryIO = self._process.stdout
         else:
             ours, theirs = socket.socketpair()
             with theirs:
@@ -123,9 +120,10 @@ class _Process:
             self._target.write(protocol.WITHOUT_FILE)
             protocol.send(self._target, request, source)
         elif self._connection is None:
-            # Windows cannot hand over an open file this way.
+            with source.open("rb") as file:
+                number = self._process.hand_over(file)
             self._target.write(protocol.WITH_FILE)
-            protocol.send(self._target, {**request, "path": str(source.absolute())})
+            protocol.send(self._target, {**request, "handle": number})
         else:
             with source.open("rb") as file:
                 socket.send_fds(self._connection, [protocol.WITH_FILE], [file.fileno()])

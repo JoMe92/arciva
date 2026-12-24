@@ -88,6 +88,67 @@ def test_process_can_only_calculate():
     assert set(found.values()) == {"PermissionError"}, found
 
 
+#: The same for Windows. The arguments are a file of the user and the port of a server.
+WINDOWS_PROBE = """
+import json, os, socket, subprocess, sys, threading
+from backend.app.decoding import sandbox
+
+file, port = sys.argv[1], int(sys.argv[2])
+found = {}
+
+def attempt(name, work):
+    try:
+        work()
+        found[name] = "allowed"
+    except OSError as exc:
+        found.setdefault(name, "refused")
+
+def look():
+    attempt("read a file", lambda: open(file).read())
+    attempt("read the system", lambda: open(os.environ["SYSTEMROOT"] + "/win.ini"))
+    attempt("write a file", lambda: open(file + ".new", "w"))
+    attempt("list files", lambda: os.listdir(os.path.dirname(file)))
+    attempt("connect", lambda: socket.create_connection(("127.0.0.1", port), 5))
+    attempt("start a program", lambda: subprocess.Popen(["cmd", "/c", "exit"]))
+
+look()
+before, found = found, {}
+active = sandbox.enter()
+look()
+thread = threading.Thread(target=lambda: (look(), found.update(thread="works")))
+thread.start()
+thread.join()
+print(json.dumps([active, before, found]), flush=True)
+os._exit(0)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="other systems lock differently")
+def test_process_can_only_calculate_on_windows(tmp_path):
+    import json
+    import socket
+
+    from backend.app.decoding import windows
+
+    file = tmp_path / "private.txt"
+    file.write_text("private")
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = str(server.getsockname()[1])
+        process = windows.Process(
+            [sys.executable, "-c", WINDOWS_PROBE, str(file), port],
+            pool._environment(),
+        )
+        answer = process.stdout.read()
+        process.wait()
+    active, before, found = json.loads(answer)
+    assert "locked token" in active
+    # Otherwise the probe itself would be wrong. A program would not get far even then.
+    before.pop("start a program")
+    assert set(before.values()) == {"allowed"}, before
+    assert found.pop("thread") == "works"
+    assert set(found.values()) == {"refused"}, found
+
+
 def test_passwords_stay_here(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "secret")
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:password@db/arciva")

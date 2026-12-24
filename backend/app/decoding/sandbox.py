@@ -217,17 +217,14 @@ def _enter_macos() -> list[str]:
 
 
 def _enter_windows() -> list[str]:
-    """No other programs, and nothing can be written into the files of the user.
-
-    Windows still lets such a process read. That needs an "AppContainer", which cannot
-    be entered by a process that already runs.
-    """
+    """Gives back the rights that `windows.py` lent for loading. None are left."""
     from ctypes import wintypes
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     security = ctypes.WinDLL("advapi32", use_last_error=True)
     handle = wintypes.HANDLE
     kernel.GetCurrentProcess.restype = handle
+    security.IsTokenRestricted.argtypes = [handle]
     kernel.CreateJobObjectW.restype = handle
     kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     kernel.AssignProcessToJobObject.argtypes = [handle, handle]
@@ -317,4 +314,8 @@ def _enter_windows() -> list[str]:
         ),
         "integrity",
     )
-    return ["job", "low integrity"]
+    check(security.IsTokenRestricted(token), "the token is not restricted")
+    kernel.CloseHandle.argtypes = [handle]
+    kernel.CloseHandle(token)
+    check(security.RevertToSelf(), "give back")
+    return ["job", "low integrity", "locked token"]

@@ -174,6 +174,16 @@ def _connect() -> tuple[BinaryIO, BinaryIO, Callable[[], BinaryIO | None]]:
     return source, target, open_file
 
 
+def _handed_over(request: dict[str, Any]) -> BinaryIO | None:
+    """Windows opens the file in this process and sends its number."""
+    if sys.platform != "win32" or "handle" not in request:
+        return None
+    import msvcrt
+
+    number = msvcrt.open_osfhandle(request["handle"], os.O_RDONLY | os.O_BINARY)
+    return os.fdopen(number, "rb")
+
+
 def _silence(*numbers: int) -> None:
     nothing = os.open(os.devnull, os.O_RDWR)
     for number in numbers:
@@ -221,8 +231,7 @@ def main(arguments: list[str]) -> int:
         except (protocol.BrokenMessage, OSError):
             return 0
         if opened is None:
-            path = request.get("path")
-            opened = open(path, "rb") if path else io.BytesIO(data)
+            opened = _handed_over(request) or io.BytesIO(data)
         with opened as file:
             info, result = _answer(operations, request, file)
         try:

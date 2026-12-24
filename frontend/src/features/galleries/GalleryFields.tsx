@@ -100,6 +100,34 @@ export function GalleryFields({
         />
         Offer a download button
       </label>
+      <label className="flex min-h-control items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
+          checked={options.selection}
+          onChange={(event) => onChange({ ...options, selection: event.target.checked })}
+          className="accent-primary"
+        />
+        Let visitors choose photos
+      </label>
+      {options.selection ? (
+        <label className="field-label">
+          Number of photos to choose (optional)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={500}
+            value={options.selection_limit ?? ''}
+            onChange={({ target }) =>
+              onChange({ ...options, selection_limit: target.value ? Number(target.value) : null })
+            }
+            className="field"
+          />
+          <span className="field-hint">
+            Visitors see it, but can choose more. They can also write a note for each photo.
+          </span>
+        </label>
+      ) : null}
     </div>
   )
 }

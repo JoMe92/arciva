@@ -30,6 +30,10 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   has_password: false,
   views: 0,
   last_viewed_at: null,
+  selection: false,
+  selection_limit: null,
+  selection_sent_at: null,
+  chosen: 0,
   ...patch,
 })
 
@@ -86,6 +90,8 @@ describe('Galleries', () => {
         title: 'Norway',
         downloads: true,
         expires_at: '2999-01-02T12:00:00Z',
+        selection: false,
+        selection_limit: null,
       })
     )
   })

@@ -33,5 +33,6 @@
 ## 5. Later
 - [ ] 5.1 Slideshows
 - [ ] 5.2 Photo books, selection by clients
+  - [x] Visitors of a gallery choose photos and write notes
 - [ ] 5.3 iPhone
 - [ ] 5.4 Stores

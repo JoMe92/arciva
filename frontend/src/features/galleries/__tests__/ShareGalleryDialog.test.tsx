@@ -24,6 +24,10 @@ const CREATED = {
   has_password: false,
   views: 0,
   last_viewed_at: null,
+  selection: false,
+  selection_limit: null,
+  selection_sent_at: null,
+  chosen: 0,
 }
 const open = (count = 2, title = 'Norway') =>
   render(

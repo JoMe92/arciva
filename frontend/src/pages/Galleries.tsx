@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState'
 import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import { formatDay, GalleryFields } from '../features/galleries/GalleryFields'
+import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
 import {
   changeGallery,
@@ -35,6 +36,7 @@ function describe(gallery: Gallery): string {
     gallery.has_password ? 'with password' : null,
     gallery.downloads ? 'with downloads' : null,
     views,
+    gallery.selection && !gallery.selection_sent_at ? `${gallery.chosen} chosen so far` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -46,6 +48,7 @@ export default function Galleries() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [changing, setChanging] = useState<Gallery | null>(null)
+  const [selection, setSelection] = useState<Gallery | null>(null)
   const [deleting, setDeleting] = useState<Gallery | null>(null)
   const [notice, setNotice] = useState<{ message: string } | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -67,6 +70,16 @@ export default function Galleries() {
 
   const actions = (gallery: Gallery) => (
     <>
+      {gallery.selection || gallery.chosen ? (
+        <button
+          type="button"
+          onClick={() => setSelection(gallery)}
+          aria-label={`Selection of ${gallery.title}`}
+          className="btn btn--secondary"
+        >
+          Selection
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => setChanging(gallery)}
@@ -135,6 +148,12 @@ export default function Galleries() {
                         the gallery, and create it again.
                       </p>
                     ) : null}
+                    {gallery.selection_sent_at ? (
+                      <p className="message message--success">
+                        {gallery.chosen} photo{gallery.chosen === 1 ? '' : 's'} chosen. The
+                        selection was sent on {formatDay(gallery.selection_sent_at)}.
+                      </p>
+                    ) : null}
                     {ended(gallery) ? (
                       <>
                         <p className="message message--warning">
@@ -154,6 +173,15 @@ export default function Galleries() {
         </div>
       </main>
       {compact ? <BottomNav /> : null}
+      {selection ? (
+        <GallerySelectionDialog
+          gallery={selection}
+          onClose={() => {
+            setSelection(null)
+            void refresh()
+          }}
+        />
+      ) : null}
       {changing ? (
         <ChangeDialog
           gallery={changing}
@@ -207,6 +235,8 @@ function ChangeDialog({
     title: gallery.title,
     downloads: gallery.downloads,
     expires_at: gallery.expires_at,
+    selection: gallery.selection,
+    selection_limit: gallery.selection_limit,
   })
   const change = useMutation({
     mutationFn: () => changeGallery(gallery.id, { ...options, title: options.title.trim() }),

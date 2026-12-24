@@ -22,6 +22,7 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | 10 | Merge photos: HDR and panorama | L C | Done, as JPEG |
 | 11 | Manual stacks, map, more export formats (AVIF) | L (C partly) | Done |
 | 12 | Set the place of photos by hand, or from a GPS track | L | Done |
+| 13 | Recognising people. Also animals and things, which neither program finds again | L C | Done, off by default |
 
 ## Not planned
 
@@ -31,7 +32,6 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | Printing with printer profiles, soft proofing | L C | A browser has no access to the printer driver. |
 | Ordering photo books, direct upload to stock agencies | L | Depends on contracts with companies. |
 | Generative filling in the cloud | L | Photos do not leave the server. **Remove** works without it. |
-| Recognising people | L C | Heavy for a Raspberry Pi, and needs a decision about biometric data first. |
 
 ## Already there
 

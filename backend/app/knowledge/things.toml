@@ -1,0 +1,1018 @@
+# What the detector finds, in groups that people search for.
+# `words` are found by the search as well, in English and German.
+
+# The names of the detector, in its order.
+detected = [
+    "None", "Person", "Sneakers", "Chair", "Other Shoes", "Hat", "Car", "Lamp",
+    "Glasses", "Bottle", "Desk", "Cup", "Street Lights", "Cabinet/shelf",
+    "Handbag/Satchel", "Bracelet", "Plate", "Picture/Frame", "Helmet", "Book", "Gloves",
+    "Storage box", "Boat", "Leather Shoes", "Flower", "Bench", "Potted Plant",
+    "Bowl/Basin", "Flag", "Pillow", "Boots", "Vase", "Microphone", "Necklace", "Ring",
+    "SUV", "Wine Glass", "Belt", "Monitor/TV", "Backpack", "Umbrella", "Traffic Light",
+    "Speaker", "Watch", "Tie", "Trash bin Can", "Slippers", "Bicycle", "Stool",
+    "Barrel/bucket", "Van", "Couch", "Sandals", "Basket", "Drum", "Pen/Pencil", "Bus",
+    "Wild Bird", "High Heels", "Motorcycle", "Guitar", "Carpet", "Cell Phone", "Bread",
+    "Camera", "Canned", "Truck", "Traffic cone", "Cymbal", "Lifesaver", "Towel",
+    "Stuffed Toy", "Candle", "Sailboat", "Laptop", "Awning", "Bed", "Faucet", "Tent",
+    "Horse", "Mirror", "Power outlet", "Sink", "Apple", "Air Conditioner", "Knife",
+    "Hockey Stick", "Paddle", "Pickup Truck", "Fork", "Traffic Sign", "Balloon",
+    "Tripod", "Dog", "Spoon", "Clock", "Pot", "Cow", "Cake", "Dinning Table", "Sheep",
+    "Hanger", "Blackboard/Whiteboard", "Napkin", "Other Fish", "Orange/Tangerine",
+    "Toiletry", "Keyboard", "Tomato", "Lantern", "Machinery Vehicle", "Fan",
+    "Green Vegetables", "Banana", "Baseball Glove", "Airplane", "Mouse", "Train",
+    "Pumpkin", "Soccer", "Skiboard", "Luggage", "Nightstand", "Tea pot", "Telephone",
+    "Trolley", "Head Phone", "Sports Car", "Stop Sign", "Dessert", "Scooter",
+    "Stroller", "Crane", "Remote", "Refrigerator", "Oven", "Lemon", "Duck",
+    "Baseball Bat", "Surveillance Camera", "Cat", "Jug", "Broccoli", "Piano", "Pizza",
+    "Elephant", "Skateboard", "Surfboard", "Gun", "Skating and Skiing shoes",
+    "Gas stove", "Donut", "Bow Tie", "Carrot", "Toilet", "Kite", "Strawberry",
+    "Other Balls", "Shovel", "Pepper", "Computer Box", "Toilet Paper",
+    "Cleaning Products", "Chopsticks", "Microwave", "Pigeon", "Baseball",
+    "Cutting/chopping Board", "Coffee Table", "Side Table", "Scissors", "Marker", "Pie",
+    "Ladder", "Snowboard", "Cookies", "Radiator", "Fire Hydrant", "Basketball", "Zebra",
+    "Grape", "Giraffe", "Potato", "Sausage", "Tricycle", "Violin", "Egg",
+    "Fire Extinguisher", "Candy", "Fire Truck", "Billiards", "Converter", "Bathtub",
+    "Wheelchair", "Golf Club", "Briefcase", "Cucumber", "Cigar/Cigarette",
+    "Paint Brush", "Pear", "Heavy Truck", "Hamburger", "Extractor", "Extension Cord",
+    "Tong", "Tennis Racket", "Folder", "American Football", "earphone", "Mask",
+    "Kettle", "Tennis", "Ship", "Swing", "Coffee Machine", "Slide", "Carriage", "Onion",
+    "Green beans", "Projector", "Frisbee", "Washing Machine/Drying Machine", "Chicken",
+    "Printer", "Watermelon", "Saxophone", "Tissue", "Toothbrush", "Ice cream",
+    "Hot-air balloon", "Cello", "French Fries", "Scale", "Trophy", "Cabbage", "Hot dog",
+    "Blender", "Peach", "Rice", "Wallet/Purse", "Volleyball", "Deer", "Goose", "Tape",
+    "Tablet", "Cosmetics", "Trumpet", "Pineapple", "Golf Ball", "Ambulance",
+    "Parking meter", "Mango", "Key", "Hurdle", "Fishing Rod", "Medal", "Flute", "Brush",
+    "Penguin", "Megaphone", "Corn", "Lettuce", "Garlic", "Swan", "Helicopter",
+    "Green Onion", "Sandwich", "Nuts", "Speed Limit Sign", "Induction Cooker", "Broom",
+    "Trombone", "Plum", "Rickshaw", "Goldfish", "Kiwi fruit", "Router/modem",
+    "Poker Card", "Toaster", "Shrimp", "Sushi", "Cheese", "Notepaper", "Cherry",
+    "Pliers", "CD", "Pasta", "Hammer", "Cue", "Avocado", "Hamimelon", "Flask",
+    "Mushroom", "Screwdriver", "Soap", "Recorder", "Bear", "Eggplant", "Board Eraser",
+    "Coconut", "Tape Measure/Ruler", "Pig", "Showerhead", "Globe", "Chips", "Steak",
+    "Crosswalk Sign", "Stapler", "Camel", "Formula 1", "Pomegranate", "Dishwasher",
+    "Crab", "Hoverboard", "Meat ball", "Rice Cooker", "Tuba", "Calculator", "Papaya",
+    "Antelope", "Parrot", "Seal", "Butterfly", "Dumbbell", "Donkey", "Lion", "Urinal",
+    "Dolphin", "Electric Drill", "Hair Dryer", "Egg tart", "Jellyfish", "Treadmill",
+    "Lighter", "Grapefruit", "Game board", "Mop", "Radish", "Baozi", "Target", "French",
+    "Spring Rolls", "Monkey", "Rabbit", "Pencil Case", "Yak", "Red Cabbage",
+    "Binoculars", "Asparagus", "Barbell", "Scallop", "Noddles", "Comb", "Dumpling",
+    "Oyster", "Table Tennis paddle", "Cosmetics Brush/Eyeliner Pencil", "Chainsaw",
+    "Eraser", "Lobster", "Durian", "Okra", "Lipstick", "Cosmetics Mirror", "Curling",
+    "Table Tennis",
+]
+
+[[group]]
+name = "Person"
+words = ["people", "mensch", "menschen", "personen"]
+
+[[group]]
+name = "Car"
+words = ["cars", "automobile", "auto", "autos", "pkw", "wagen", "suv", "sportwagen"]
+labels = ["Car", "SUV", "Sports Car", "Van", "Pickup Truck", "Formula 1"]
+
+[[group]]
+name = "Bicycle"
+words = ["bicycles", "bike", "bikes", "fahrrad", "fahrräder", "rad", "räder"]
+
+[[group]]
+name = "Motorcycle"
+words = ["motorcycles", "motorbike", "motorrad", "motorräder", "roller", "scooter"]
+labels = ["Motorcycle", "Scooter"]
+
+[[group]]
+name = "Truck"
+words = ["trucks", "lorry", "lkw", "lastwagen", "laster"]
+labels = ["Truck", "Heavy Truck", "Machinery Vehicle", "Fire Truck"]
+
+[[group]]
+name = "Bus"
+words = ["buses", "busse"]
+
+[[group]]
+name = "Ambulance"
+words = ["krankenwagen", "rettungswagen"]
+
+[[group]]
+name = "Train"
+words = ["trains", "zug", "züge", "eisenbahn"]
+
+[[group]]
+name = "Airplane"
+words = ["airplanes", "plane", "aircraft", "flugzeug", "flugzeuge"]
+
+[[group]]
+name = "Helicopter"
+words = ["hubschrauber", "helikopter"]
+
+[[group]]
+name = "Hot-air balloon"
+words = ["heißluftballon", "ballonfahrt"]
+
+[[group]]
+name = "Boat"
+words = [
+    "boats", "ship", "ships", "sailboat", "boot", "boote", "schiff", "schiffe",
+    "segelboot",
+]
+labels = ["Boat", "Ship", "Sailboat"]
+
+[[group]]
+name = "Carriage"
+words = ["kutsche", "rickshaw", "rikscha"]
+labels = ["Carriage", "Rickshaw"]
+
+[[group]]
+name = "Tricycle"
+words = ["dreirad"]
+
+[[group]]
+name = "Stroller"
+words = ["kinderwagen"]
+
+[[group]]
+name = "Wheelchair"
+words = ["rollstuhl"]
+
+[[group]]
+name = "Hoverboard"
+
+[[group]]
+name = "Skateboard"
+
+[[group]]
+name = "Crane"
+words = ["kran", "kräne"]
+
+[[group]]
+name = "Trolley"
+words = ["handwagen", "einkaufswagen"]
+
+[[group]]
+name = "Dog"
+animal = true
+words = ["dogs", "hund", "hunde"]
+
+[[group]]
+name = "Cat"
+animal = true
+words = ["cats", "katze", "katzen", "kater"]
+
+[[group]]
+name = "Horse"
+animal = true
+words = ["horses", "pferd", "pferde"]
+
+[[group]]
+name = "Bird"
+animal = true
+words = [
+    "birds", "vogel", "vögel", "duck", "ente", "pigeon", "taube", "goose", "gans",
+    "swan", "schwan", "parrot", "papagei", "chicken", "huhn", "penguin", "pinguin",
+]
+labels = [
+    "Wild Bird", "Pigeon", "Duck", "Goose", "Swan", "Parrot", "Chicken", "Penguin",
+]
+
+[[group]]
+name = "Cow"
+animal = true
+words = ["cows", "cattle", "kuh", "kühe", "rind", "yak"]
+labels = ["Cow", "Yak"]
+
+[[group]]
+name = "Sheep"
+animal = true
+words = ["schaf", "schafe"]
+
+[[group]]
+name = "Pig"
+animal = true
+words = ["pigs", "schwein", "schweine"]
+
+[[group]]
+name = "Deer"
+animal = true
+words = ["antelope", "reh", "hirsch", "antilope"]
+labels = ["Deer", "Antelope"]
+
+[[group]]
+name = "Donkey"
+animal = true
+words = ["esel"]
+
+[[group]]
+name = "Camel"
+animal = true
+words = ["kamel", "kamele"]
+
+[[group]]
+name = "Elephant"
+animal = true
+words = ["elephants", "elefant", "elefanten"]
+
+[[group]]
+name = "Zebra"
+animal = true
+words = ["zebras"]
+
+[[group]]
+name = "Giraffe"
+animal = true
+words = ["giraffen"]
+
+[[group]]
+name = "Lion"
+animal = true
+words = ["löwe", "löwen"]
+
+[[group]]
+name = "Bear"
+animal = true
+words = ["bears", "bär", "bären"]
+
+[[group]]
+name = "Monkey"
+animal = true
+words = ["monkeys", "affe", "affen"]
+
+[[group]]
+name = "Rabbit"
+animal = true
+words = ["rabbits", "hase", "hasen", "kaninchen"]
+
+[[group]]
+name = "Seal"
+animal = true
+words = ["robbe", "robben"]
+
+[[group]]
+name = "Dolphin"
+animal = true
+words = ["delfin", "delfine"]
+
+[[group]]
+name = "Fish"
+animal = true
+words = ["fisch", "fische", "goldfish", "goldfisch"]
+labels = ["Other Fish", "Goldfish"]
+
+[[group]]
+name = "Butterfly"
+animal = true
+words = ["butterflies", "schmetterling", "schmetterlinge"]
+
+[[group]]
+name = "Jellyfish"
+animal = true
+words = ["qualle", "quallen"]
+
+[[group]]
+name = "Crab"
+animal = true
+words = ["krabbe", "crayfish", "krebs"]
+labels = ["Crab", "Lobster"]
+
+[[group]]
+name = "Backpack"
+words = ["backpacks", "rucksack", "rucksäcke"]
+
+[[group]]
+name = "Bag"
+words = [
+    "bags", "handbag", "tasche", "taschen", "handtasche", "briefcase", "aktentasche",
+]
+labels = ["Handbag/Satchel", "Briefcase"]
+
+[[group]]
+name = "Luggage"
+words = ["suitcase", "koffer", "gepäck"]
+
+[[group]]
+name = "Wallet"
+words = ["purse", "geldbeutel", "geldbörse"]
+labels = ["Wallet/Purse"]
+
+[[group]]
+name = "Umbrella"
+words = ["umbrellas", "regenschirm", "schirm"]
+
+[[group]]
+name = "Hat"
+words = ["hats", "cap", "hut", "hüte", "mütze"]
+
+[[group]]
+name = "Helmet"
+words = ["helmets", "helm", "helme"]
+
+[[group]]
+name = "Glasses"
+words = ["brille", "sonnenbrille", "sunglasses"]
+
+[[group]]
+name = "Shoes"
+words = [
+    "shoe", "schuh", "schuhe", "sneakers", "boots", "stiefel", "sandalen", "turnschuhe",
+]
+labels = [
+    "Sneakers", "Other Shoes", "Leather Shoes", "Boots", "Slippers", "Sandals",
+    "High Heels",
+]
+
+[[group]]
+name = "Gloves"
+words = ["handschuhe"]
+
+[[group]]
+name = "Tie"
+words = ["krawatte", "fliege"]
+labels = ["Tie", "Bow Tie"]
+
+[[group]]
+name = "Belt"
+words = ["gürtel"]
+
+[[group]]
+name = "Watch"
+words = ["watches", "uhr", "armbanduhr"]
+
+[[group]]
+name = "Necklace"
+words = ["halskette", "kette"]
+
+[[group]]
+name = "Bracelet"
+words = ["armband"]
+
+[[group]]
+name = "Ring"
+words = ["rings", "ringe"]
+
+[[group]]
+name = "Mask"
+words = ["maske", "masken"]
+
+[[group]]
+name = "Camera"
+words = ["cameras", "kamera", "kameras"]
+
+[[group]]
+name = "Surveillance camera"
+words = ["überwachungskamera"]
+labels = ["Surveillance Camera"]
+
+[[group]]
+name = "Tripod"
+words = ["stativ"]
+
+[[group]]
+name = "Binoculars"
+words = ["fernglas"]
+
+[[group]]
+name = "Phone"
+words = ["cell phone", "mobile", "handy", "telefon", "smartphone"]
+labels = ["Cell Phone", "Telephone"]
+
+[[group]]
+name = "Laptop"
+words = ["notebook"]
+
+[[group]]
+name = "Tablet"
+
+[[group]]
+name = "Screen"
+words = ["monitor", "tv", "television", "fernseher", "bildschirm"]
+labels = ["Monitor/TV"]
+
+[[group]]
+name = "Keyboard"
+words = ["tastatur"]
+
+[[group]]
+name = "Mouse"
+words = ["computermaus"]
+
+[[group]]
+name = "Computer"
+words = ["rechner"]
+labels = ["Computer Box"]
+
+[[group]]
+name = "Router"
+words = ["modem"]
+labels = ["Router/modem"]
+
+[[group]]
+name = "Printer"
+words = ["drucker"]
+
+[[group]]
+name = "Projector"
+words = ["beamer"]
+
+[[group]]
+name = "Headphones"
+words = ["kopfhörer"]
+labels = ["Head Phone", "earphone"]
+
+[[group]]
+name = "Speaker"
+words = ["lautsprecher"]
+
+[[group]]
+name = "Microphone"
+words = ["mikrofon"]
+
+[[group]]
+name = "Remote control"
+words = ["fernbedienung"]
+labels = ["Remote"]
+
+[[group]]
+name = "Radio and recorder"
+words = ["recorder"]
+labels = ["Recorder"]
+
+[[group]]
+name = "CD"
+
+[[group]]
+name = "Calculator"
+words = ["taschenrechner"]
+
+[[group]]
+name = "Guitar"
+words = ["guitars", "gitarre", "gitarren"]
+
+[[group]]
+name = "Piano"
+words = ["klavier", "flügel"]
+
+[[group]]
+name = "Violin"
+words = ["geige", "violine"]
+
+[[group]]
+name = "Cello"
+
+[[group]]
+name = "Drum"
+words = ["drums", "trommel", "schlagzeug", "cymbal", "becken"]
+labels = ["Drum", "Cymbal"]
+
+[[group]]
+name = "Saxophone"
+words = ["saxophon"]
+
+[[group]]
+name = "Trumpet"
+words = ["trompete"]
+
+[[group]]
+name = "Trombone"
+words = ["posaune"]
+
+[[group]]
+name = "Tuba"
+
+[[group]]
+name = "Flute"
+words = ["flöte"]
+
+[[group]]
+name = "Ball"
+words = ["balls", "fußball", "football", "basketball", "volleyball", "tennisball"]
+labels = [
+    "Soccer", "Basketball", "Volleyball", "Baseball", "Tennis", "Golf Ball",
+    "American Football", "Other Balls",
+]
+
+[[group]]
+name = "Balloon"
+words = ["balloons", "luftballon", "luftballons"]
+
+[[group]]
+name = "Kite"
+words = ["drachen"]
+
+[[group]]
+name = "Racket"
+words = ["tennis racket", "schläger", "tennisschläger"]
+labels = ["Tennis Racket", "Table Tennis paddle"]
+
+[[group]]
+name = "Baseball bat"
+words = ["baseballschläger"]
+labels = ["Baseball Bat", "Baseball Glove"]
+
+[[group]]
+name = "Golf club"
+words = ["golfschläger"]
+labels = ["Golf Club"]
+
+[[group]]
+name = "Hockey stick"
+words = ["hockeyschläger"]
+labels = ["Hockey Stick"]
+
+[[group]]
+name = "Billiards"
+words = ["billard", "cue"]
+labels = ["Billiards", "Cue"]
+
+[[group]]
+name = "Table tennis"
+words = ["tischtennis"]
+labels = ["Table Tennis"]
+
+[[group]]
+name = "Curling"
+
+[[group]]
+name = "Frisbee"
+
+[[group]]
+name = "Surfboard"
+words = ["surfbrett"]
+
+[[group]]
+name = "Skis"
+words = ["ski", "schi"]
+labels = ["Skiboard"]
+
+[[group]]
+name = "Skates"
+words = ["ice skates", "schlittschuhe", "skischuhe"]
+labels = ["Skating and Skiing shoes"]
+
+[[group]]
+name = "Snowboard"
+
+[[group]]
+name = "Paddle"
+words = ["paddel", "ruder"]
+
+[[group]]
+name = "Lifebuoy"
+words = ["rettungsring"]
+labels = ["Lifesaver"]
+
+[[group]]
+name = "Fishing rod"
+words = ["angel"]
+labels = ["Fishing Rod"]
+
+[[group]]
+name = "Dumbbell"
+words = ["hantel", "barbell"]
+labels = ["Dumbbell", "Barbell"]
+
+[[group]]
+name = "Treadmill"
+words = ["laufband"]
+
+[[group]]
+name = "Hurdle"
+words = ["hürde"]
+
+[[group]]
+name = "Medal"
+words = ["medaille"]
+
+[[group]]
+name = "Trophy"
+words = ["pokal"]
+
+[[group]]
+name = "Target"
+words = ["zielscheibe"]
+
+[[group]]
+name = "Game"
+words = ["board game", "brettspiel", "spielkarten", "poker"]
+labels = ["Game board", "Poker Card"]
+
+[[group]]
+name = "Slide"
+words = ["rutsche"]
+
+[[group]]
+name = "Swing"
+words = ["schaukel"]
+
+[[group]]
+name = "Tent"
+words = ["zelt", "zelte"]
+
+[[group]]
+name = "Stuffed toy"
+words = ["plush", "teddy", "kuscheltier", "stofftier", "plüschtier"]
+labels = ["Stuffed Toy"]
+
+[[group]]
+name = "Chair"
+words = ["chairs", "stuhl", "stühle", "stool", "hocker"]
+labels = ["Chair", "Stool"]
+
+[[group]]
+name = "Bench"
+words = ["benches", "bank", "parkbank"]
+
+[[group]]
+name = "Couch"
+words = ["sofa"]
+
+[[group]]
+name = "Table"
+words = ["tables", "tisch", "tische", "desk", "schreibtisch"]
+labels = ["Desk", "Dinning Table", "Coffee Table", "Side Table", "Nightstand"]
+
+[[group]]
+name = "Bed"
+words = ["beds", "bett", "betten"]
+
+[[group]]
+name = "Cabinet"
+words = ["shelf", "schrank", "regal"]
+labels = ["Cabinet/shelf"]
+
+[[group]]
+name = "Pillow"
+words = ["kissen"]
+
+[[group]]
+name = "Carpet"
+words = ["teppich"]
+
+[[group]]
+name = "Mirror"
+words = ["spiegel"]
+labels = ["Mirror", "Cosmetics Mirror"]
+
+[[group]]
+name = "Picture"
+words = ["painting", "frame", "bild", "gemälde", "bilderrahmen"]
+labels = ["Picture/Frame"]
+
+[[group]]
+name = "Lamp"
+words = ["lamps", "lampe", "lampen"]
+
+[[group]]
+name = "Lantern"
+words = ["laterne", "laternen"]
+
+[[group]]
+name = "Street light"
+words = ["straßenlaterne", "straßenlampe"]
+labels = ["Street Lights"]
+
+[[group]]
+name = "Candle"
+words = ["candles", "kerze", "kerzen"]
+
+[[group]]
+name = "Clock"
+words = ["clocks", "wanduhr", "wecker"]
+
+[[group]]
+name = "Vase"
+words = ["vases", "vasen"]
+
+[[group]]
+name = "Flower"
+words = ["flowers", "blume", "blumen"]
+
+[[group]]
+name = "Potted plant"
+words = ["plant", "pflanze", "topfpflanze"]
+labels = ["Potted Plant"]
+
+[[group]]
+name = "Fan"
+words = ["ventilator"]
+
+[[group]]
+name = "Air conditioner"
+words = ["klimaanlage"]
+labels = ["Air Conditioner"]
+
+[[group]]
+name = "Radiator"
+words = ["heizung", "heizkörper"]
+
+[[group]]
+name = "Awning"
+words = ["markise"]
+
+[[group]]
+name = "Ladder"
+words = ["leiter"]
+
+[[group]]
+name = "Book"
+words = ["books", "buch", "bücher"]
+
+[[group]]
+name = "Globe"
+words = ["globus"]
+
+[[group]]
+name = "Blackboard"
+words = ["whiteboard", "tafel"]
+labels = ["Blackboard/Whiteboard"]
+
+[[group]]
+name = "Pen"
+words = ["pencil", "stift", "stifte"]
+labels = ["Pen/Pencil", "Marker", "Paint Brush", "Brush"]
+
+[[group]]
+name = "Office supplies"
+words = ["eraser", "stapler", "folder", "notepaper", "radiergummi", "ordner"]
+labels = ["Eraser", "Board Eraser", "Stapler", "Folder", "Notepaper", "Pencil Case"]
+
+[[group]]
+name = "Scissors"
+words = ["schere"]
+
+[[group]]
+name = "Tape"
+words = ["klebeband"]
+
+[[group]]
+name = "Key"
+words = ["keys", "schlüssel"]
+
+[[group]]
+name = "Tool"
+words = [
+    "tools", "werkzeug", "hammer", "screwdriver", "schraubenzieher", "pliers", "zange",
+    "drill", "bohrmaschine", "chainsaw", "kettensäge",
+]
+labels = [
+    "Hammer", "Screwdriver", "Pliers", "Electric Drill", "Chainsaw",
+    "Tape Measure/Ruler",
+]
+
+[[group]]
+name = "Shovel"
+words = ["schaufel", "spaten"]
+
+[[group]]
+name = "Broom"
+words = ["besen", "mop"]
+labels = ["Broom", "Mop"]
+
+[[group]]
+name = "Flag"
+words = ["flags", "flagge", "fahne", "fahnen"]
+
+[[group]]
+name = "Traffic light"
+words = ["ampel", "ampeln"]
+labels = ["Traffic Light"]
+
+[[group]]
+name = "Traffic sign"
+words = ["road sign", "verkehrsschild", "straßenschild", "stop sign", "stoppschild"]
+labels = ["Traffic Sign", "Stop Sign", "Speed Limit Sign", "Crosswalk Sign"]
+
+[[group]]
+name = "Traffic cone"
+words = ["leitkegel", "pylon"]
+
+[[group]]
+name = "Parking meter"
+words = ["parkuhr"]
+
+[[group]]
+name = "Fire hydrant"
+words = ["hydrant"]
+labels = ["Fire Hydrant"]
+
+[[group]]
+name = "Fire extinguisher"
+words = ["feuerlöscher"]
+labels = ["Fire Extinguisher"]
+
+[[group]]
+name = "Trash can"
+words = ["bin", "mülleimer", "mülltonne"]
+labels = ["Trash bin Can"]
+
+[[group]]
+name = "Megaphone"
+words = ["megafon"]
+
+[[group]]
+name = "Bottle"
+words = ["bottles", "flasche", "flaschen", "flask"]
+labels = ["Bottle", "Flask"]
+
+[[group]]
+name = "Cup"
+words = ["cups", "mug", "tasse", "tassen", "becher"]
+
+[[group]]
+name = "Wine glass"
+words = ["weinglas", "glas"]
+labels = ["Wine Glass"]
+
+[[group]]
+name = "Plate"
+words = ["plates", "teller"]
+
+[[group]]
+name = "Bowl"
+words = ["bowls", "schüssel", "schale"]
+labels = ["Bowl/Basin"]
+
+[[group]]
+name = "Cutlery"
+words = ["fork", "knife", "spoon", "gabel", "messer", "löffel", "besteck", "chopsticks"]
+labels = ["Fork", "Knife", "Spoon", "Chopsticks", "Tong"]
+
+[[group]]
+name = "Pot"
+words = ["topf", "töpfe", "pfanne"]
+
+[[group]]
+name = "Teapot"
+words = ["kettle", "teekanne", "kanne", "wasserkocher"]
+labels = ["Tea pot", "Kettle", "Jug"]
+
+[[group]]
+name = "Can"
+words = ["dose", "dosen"]
+labels = ["Canned"]
+
+[[group]]
+name = "Barrel"
+words = ["bucket", "fass", "eimer"]
+labels = ["Barrel/bucket"]
+
+[[group]]
+name = "Basket"
+words = ["korb", "körbe"]
+
+[[group]]
+name = "Box"
+words = ["storage box", "kiste", "karton", "schachtel"]
+labels = ["Storage box"]
+
+[[group]]
+name = "Cutting board"
+words = ["schneidebrett"]
+labels = ["Cutting/chopping Board"]
+
+[[group]]
+name = "Kitchen appliance"
+words = [
+    "toaster", "blender", "mixer", "microwave", "mikrowelle", "oven", "backofen",
+    "herd",
+]
+labels = [
+    "Toaster", "Blender", "Microwave", "Oven", "Gas stove", "Induction Cooker",
+    "Rice Cooker", "Extractor",
+]
+
+[[group]]
+name = "Coffee machine"
+words = ["kaffeemaschine"]
+labels = ["Coffee Machine"]
+
+[[group]]
+name = "Refrigerator"
+words = ["fridge", "kühlschrank"]
+
+[[group]]
+name = "Dishwasher"
+words = ["spülmaschine", "geschirrspüler"]
+
+[[group]]
+name = "Washing machine"
+words = ["waschmaschine", "trockner"]
+labels = ["Washing Machine/Drying Machine"]
+
+[[group]]
+name = "Sink"
+words = ["waschbecken", "spüle"]
+
+[[group]]
+name = "Faucet"
+words = ["tap", "wasserhahn"]
+
+[[group]]
+name = "Bathtub"
+words = ["badewanne"]
+
+[[group]]
+name = "Shower"
+words = ["dusche"]
+labels = ["Showerhead"]
+
+[[group]]
+name = "Toilet"
+words = ["toilette", "urinal"]
+labels = ["Toilet", "Urinal"]
+
+[[group]]
+name = "Toiletry"
+words = ["toiletries", "soap", "seife", "zahnbürste", "toothbrush"]
+labels = [
+    "Toiletry", "Soap", "Toothbrush", "Comb", "Hair Dryer", "Toilet Paper", "Tissue",
+    "Napkin", "Towel",
+]
+
+[[group]]
+name = "Cosmetics"
+words = ["kosmetik", "lipstick", "lippenstift"]
+labels = ["Cosmetics", "Lipstick", "Cosmetics Brush/Eyeliner Pencil"]
+
+[[group]]
+name = "Cleaning products"
+words = ["putzmittel"]
+labels = ["Cleaning Products"]
+
+[[group]]
+name = "Bread"
+words = ["brot", "brötchen"]
+
+[[group]]
+name = "Cake"
+words = ["kuchen", "torte", "dessert", "nachtisch"]
+labels = ["Cake", "Pie", "Dessert", "Egg tart"]
+
+[[group]]
+name = "Pizza"
+
+[[group]]
+name = "Burger"
+words = ["hamburger", "sandwich", "hot dog"]
+labels = ["Hamburger", "Sandwich", "Hot dog"]
+
+[[group]]
+name = "Sweets"
+words = ["cookies", "donut", "candy", "ice cream", "kekse", "süßigkeiten", "eis"]
+labels = ["Cookies", "Donut", "Candy", "Ice cream"]
+
+[[group]]
+name = "Meal"
+words = [
+    "food", "essen", "sushi", "pasta", "nudeln", "rice", "reis", "steak", "dumplings",
+]
+labels = [
+    "Sushi", "Pasta", "Noddles", "Rice", "Steak", "Meat ball", "Dumpling", "Baozi",
+    "Spring Rolls", "French Fries", "French", "Chips", "Sausage", "Shrimp", "Scallop",
+    "Oyster", "Cheese", "Egg",
+]
+
+[[group]]
+name = "Fruit"
+words = [
+    "fruits", "obst", "apple", "apfel", "banana", "banane", "orange", "strawberry",
+    "erdbeere", "grape", "traube",
+]
+labels = [
+    "Apple", "Banana", "Orange/Tangerine", "Lemon", "Strawberry", "Grape", "Pear",
+    "Peach", "Watermelon", "Pineapple", "Mango", "Plum", "Kiwi fruit", "Cherry",
+    "Hamimelon", "Coconut", "Pomegranate", "Papaya", "Grapefruit", "Durian", "Avocado",
+]
+
+[[group]]
+name = "Vegetables"
+words = [
+    "vegetable", "gemüse", "tomato", "tomate", "carrot", "karotte", "potato",
+    "kartoffel",
+]
+labels = [
+    "Green Vegetables", "Tomato", "Carrot", "Broccoli", "Cucumber", "Pepper", "Onion",
+    "Green Onion", "Potato", "Pumpkin", "Cabbage", "Red Cabbage", "Lettuce", "Garlic",
+    "Corn", "Eggplant", "Green beans", "Radish", "Asparagus", "Okra", "Nuts",
+    "Mushroom",
+]
+
+[[group]]
+name = "Cigarette"
+words = ["zigarette", "zigarre", "lighter", "feuerzeug"]
+labels = ["Cigar/Cigarette", "Lighter"]
+
+[[group]]
+name = "Weapon"
+words = ["gun", "waffe", "gewehr", "pistole"]
+labels = ["Gun"]
+
+[[group]]
+name = "Scale"
+words = ["waage"]
+
+[[group]]
+name = "Hanger"
+words = ["kleiderbügel"]
+
+[[group]]
+name = "Power outlet"
+words = ["steckdose", "extension cord", "verlängerungskabel"]
+labels = ["Power outlet", "Extension Cord", "Converter"]

@@ -228,6 +228,7 @@ describe('Library', () => {
     vi.mocked(fetchImageHubFacets).mockResolvedValue({
       cameras: [{ name: 'Canon EOS R5', asset_count: 2 }],
       lenses: [],
+      things: [],
     })
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))

@@ -131,6 +131,7 @@ import { fitPanels, type Side } from './panelFit'
 import { useAgentChanges, useTellAgent } from '../agent/agentStore'
 import { AgentButton } from '../agent/Agent'
 import RatingReasons from '../ai/RatingReasons'
+import InThisPhoto from '../things/InThisPhoto'
 import { useAi } from '../ai/useAi'
 import {
   acceptedMessage,
@@ -2914,14 +2915,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : null}
     </div>
   )
-  const ratingReasons =
-    currentPhoto && suggestions[currentPhoto.id] ? (
-      <RatingReasons
-        key={currentPhoto.id}
-        assetId={currentPhoto.id}
-        basis={currentPhoto.rating ? currentAssetDetail?.metadata_state?.rating_basis : null}
-      />
-    ) : null
+  const aboutPhoto = currentPhoto ? (
+    <div key={currentPhoto.id} className="space-y-3">
+      <InThisPhoto assetId={currentPhoto.id} />
+      {suggestions[currentPhoto.id] ? (
+        <RatingReasons
+          assetId={currentPhoto.id}
+          basis={currentPhoto.rating ? currentAssetDetail?.metadata_state?.rating_basis : null}
+        />
+      ) : null}
+    </div>
+  ) : null
   const cropControls =
     cropping && cropDraft ? (
       <CropControls
@@ -2956,7 +2960,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       facts={photoFacts}
       description={currentAssetDetail?.description}
       suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
-      reasons={ratingReasons}
+      about={aboutPhoto}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
       metadataWarnings={metadataWarnings}
@@ -3390,7 +3394,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 facts={photoFacts}
                 description={currentAssetDetail?.description}
                 suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
-                reasons={ratingReasons}
+                about={aboutPhoto}
                 metadataSummary={metadataSummary}
                 metadataRows={metadataRows}
                 metadataWarnings={metadataWarnings}

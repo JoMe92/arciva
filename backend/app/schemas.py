@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    StringConstraints,
     field_validator,
     model_validator,
 )
@@ -1195,9 +1196,131 @@ class ImageHubFacet(BaseModel):
     asset_count: int
 
 
+class ThingFacet(ImageHubFacet):
+    #: For the filter `things`.
+    key: str
+
+
 class ImageHubFacets(BaseModel):
     cameras: List[ImageHubFacet]
     lenses: List[ImageHubFacet]
+    #: Kinds of things the recognition found in the photos.
+    things: List[ThingFacet]
+
+
+class RecognitionState(BaseModel):
+    things: bool
+    people: bool
+    #: Why the photos wait.
+    problem: Optional[str]
+    #: Photos nobody asked about, and those by the state of their analysis.
+    new: int
+    waiting: int
+    done: int
+    failed: int
+
+
+class RecognitionSwitch(BaseModel):
+    """What is turned off is deleted, also the names."""
+
+    things: bool
+    people: bool
+
+
+ThingBox = Tuple[float, float, float, float]
+SubjectName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+]
+
+
+class SubjectRef(BaseModel):
+    id: UUID
+    #: Empty for a group nobody has named yet.
+    name: Optional[str]
+
+
+class ThingOut(BaseModel):
+    id: UUID
+    kind: Literal["person", "animal", "thing"]
+    #: What it is, such as "Bicycle". Empty if the user marked it.
+    label: Optional[str]
+    #: Left, top, width and height, as fractions of the upright photo.
+    box: ThingBox
+    has_face: bool
+    marked: bool
+    subject: Optional[SubjectRef]
+    #: The user said so. Otherwise it is a guess.
+    confirmed: bool
+
+
+class PhotoThings(BaseModel):
+    """`status` is that of the analysis, or null if nobody asked for it."""
+
+    status: Optional[Literal["waiting", "done", "failed"]]
+    things: List[ThingOut]
+
+
+class MarkThing(BaseModel):
+    """Either a place on the thing, whose outline is then found, or a box around it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["person", "thing"] = "thing"
+    x: Optional[float] = Field(None, ge=0, le=1)
+    y: Optional[float] = Field(None, ge=0, le=1)
+    box: Optional[ThingBox] = None
+
+    @model_validator(mode="after")
+    def _one_of_both(self) -> "MarkThing":
+        point = self.x is not None and self.y is not None
+        if point == (self.box is not None):
+            raise ValueError("Send either x and y, or box")
+        if self.box:
+            left, top, width, height = self.box
+            if min(left, top) < 0 or min(width, height) < 0.01:
+                raise ValueError("The box is too small or outside of the photo")
+            if left + width > 1.001 or top + height > 1.001:
+                raise ValueError("The box is outside of the photo")
+        return self
+
+
+class ThingMatch(BaseModel):
+    thing_id: UUID
+    asset: HubAsset
+    #: The user said that it is the same.
+    confirmed: bool
+    #: Probably the same, or only similar.
+    probable: bool
+
+
+class ThingMatches(BaseModel):
+    subject: Optional[SubjectRef]
+    matches: List[ThingMatch]
+
+
+class ThingAnswers(BaseModel):
+    """Which others are the same as this one, and which are not."""
+
+    same: List[UUID] = Field(default=[], max_length=500)
+    different: List[UUID] = Field(default=[], max_length=500)
+
+
+class NameIn(BaseModel):
+    name: SubjectName
+
+
+class SubjectOut(SubjectRef):
+    kind: Literal["person", "animal", "thing"]
+    hidden: bool
+    asset_count: int
+    #: The one that shows it best, for `/v1/things/{id}/picture`.
+    cover_thing_id: Optional[UUID]
+
+
+class SubjectChange(BaseModel):
+    name: Optional[SubjectName] = None
+    hidden: Optional[bool] = None
 
 
 class ImageHubFolder(BaseModel):
@@ -1911,6 +2034,9 @@ class AlbumFilters(BaseModel):
     )
     cameras: Optional[Names] = None
     lenses: Optional[Names] = None
+    #: Photos that show all of them.
+    things: Optional[Names] = None
+    subjects: Optional[Annotated[List[UUID], Field(min_length=1, max_length=20)]] = None
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
-from . import modern_photos
+from . import modern_photos, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -125,7 +125,9 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     """
     preview = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
     name = Path(asset.original_filename)
-    if preview or RawReaderService().supports(name) or modern_photos.supports(name):
+    if preview or any(
+        reader.supports(name) for reader in (RawReaderService(), modern_photos, videos)
+    ):
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
     return path if path and path.exists() else None
@@ -200,7 +202,7 @@ async def create_missing_derivatives(
         source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
     if source is None and asset.storage_uri:
         source = storage.path_from_key(asset.storage_uri)
-    if source is None or not source.exists():
+    if source is None or not source.exists() or videos.supports(source):
         return False
     if modern_photos.supports(source):
         # Imported by a version that could not read it.

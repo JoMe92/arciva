@@ -15,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from ..constants import VIDEO_FORMATS
 from .derivatives import THUMB_VARIANT
+from .folders import origin_condition
 from .photo_index import PHOTO_DATE
 
 #: What the photos show, by the content of the file. About 200 bytes each.
@@ -114,6 +116,9 @@ async def find_similar(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
             asset.sha256.is_not(None),
+            asset.format.not_in(VIDEO_FORMATS),
+            # An export looks like its original, which must not go to the trash for it.
+            origin_condition("original"),
         )
         .group_by(asset.id)
         .order_by(PHOTO_DATE, asset.original_filename)

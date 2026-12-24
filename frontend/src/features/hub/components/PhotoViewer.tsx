@@ -15,6 +15,7 @@ import {
   FolderPlusIcon,
   InfoIcon,
 } from '../../workspace/components/icons'
+import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
@@ -58,9 +59,12 @@ export default function PhotoViewer({
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
-  const [photoOnly, setPhotoOnly] = useState(false)
+  const [photoOnlyWanted, setPhotoOnly] = useState(false)
   const asking = useAgentOpen()
   const photo = tiles[index].primary
+  const isVideo = photo.type === 'VIDEO'
+  // A video has controls of its own.
+  const photoOnly = photoOnlyWanted && !isVideo
   const hasPrevious = index > 0
   const hasNext = index < tiles.length - 1
 
@@ -91,7 +95,7 @@ export default function PhotoViewer({
       onTurn(event.shiftKey ? 3 : 1)
     else if (event.key === 'Delete') onDelete()
     else if (event.ctrlKey || event.metaKey) return
-    else if (event.key.toLowerCase() === 'f' && !event.altKey) setPhotoOnly(!photoOnly)
+    else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
     else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
@@ -99,7 +103,7 @@ export default function PhotoViewer({
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else if (event.key === 'Tab') {
       const targets = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>('a, button:not(:disabled)') ?? []
+        dialogRef.current?.querySelectorAll<HTMLElement>('a, video, button:not(:disabled)') ?? []
       )
       const position = targets.indexOf(document.activeElement as HTMLElement)
       const next = position + (event.shiftKey ? -1 : 1)
@@ -113,7 +117,7 @@ export default function PhotoViewer({
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
-  const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${compact || photoOnly ? 'hidden' : 'flex'}`
+  const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${(compact && !isVideo) || photoOnly ? 'hidden' : 'flex'}`
 
   return createPortal(
     <div
@@ -191,20 +195,29 @@ export default function PhotoViewer({
             <AgentButton onPhoto />
           </div>
         ) : null}
-        <ZoomablePhoto
-          ref={zoomRef}
-          assetId={photo.asset_id}
-          name={photo.original_filename}
-          placeholder={placeholder}
-          preview={preview}
-          width={photo.width}
-          height={photo.height}
-          previous={neighbour(tiles[index - 1])}
-          next={neighbour(tiles[index + 1])}
-          onSwipe={step}
-          photoOnly={photoOnly}
-          onPhotoOnlyChange={setPhotoOnly}
-        />
+        {isVideo ? (
+          <VideoPlayer
+            key={photo.asset_id}
+            assetId={photo.asset_id}
+            name={photo.original_filename}
+            poster={preview}
+          />
+        ) : (
+          <ZoomablePhoto
+            ref={zoomRef}
+            assetId={photo.asset_id}
+            name={photo.original_filename}
+            placeholder={placeholder}
+            preview={preview}
+            width={photo.width}
+            height={photo.height}
+            previous={neighbour(tiles[index - 1])}
+            next={neighbour(tiles[index + 1])}
+            onSwipe={step}
+            photoOnly={photoOnly}
+            onPhotoOnlyChange={setPhotoOnly}
+          />
+        )}
         <button
           type="button"
           onClick={() => step(-1)}
@@ -236,24 +249,28 @@ export default function PhotoViewer({
           <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
           Add to project
         </button>
-        <button
-          type="button"
-          onClick={() => onTurn(3)}
-          aria-label="Turn left"
-          title="Turn left (Shift + R)"
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
-        >
-          <TurnIcon left className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onTurn(1)}
-          aria-label="Turn right"
-          title="Turn right (R)"
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
-        >
-          <TurnIcon className="h-5 w-5" />
-        </button>
+        {isVideo ? null : (
+          <>
+            <button
+              type="button"
+              onClick={() => onTurn(3)}
+              aria-label="Turn left"
+              title="Turn left (Shift + R)"
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+            >
+              <TurnIcon left className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onTurn(1)}
+              aria-label="Turn right"
+              title="Turn right (R)"
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+            >
+              <TurnIcon className="h-5 w-5" />
+            </button>
+          </>
+        )}
         {photo.projects?.map((project) => (
           <Link
             key={project.project_id}

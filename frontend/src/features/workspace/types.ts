@@ -2,7 +2,7 @@ import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
 import type { PhotoFinder } from './photoFinder'
 
-export type ImgType = 'JPEG' | 'RAW'
+export type ImgType = 'JPEG' | 'RAW' | 'VIDEO'
 export type ColorTag = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
 
 export type Photo = {
@@ -44,6 +44,8 @@ export type Photo = {
     top: boolean
   }
   hasEdits?: boolean
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
 }
 
 export type DateTreeDayNode = {
@@ -90,6 +92,10 @@ export type WorkspaceFilterControls = {
   setShowJPEG: (value: boolean) => void
   showRAW: boolean
   setShowRAW: (value: boolean) => void
+  showVideos: boolean
+  setShowVideos: (value: boolean) => void
+  showExports: boolean
+  setShowExports: (value: boolean) => void
   onlyPicked: boolean
   setOnlyPicked: (value: boolean) => void
   hideRejected: boolean

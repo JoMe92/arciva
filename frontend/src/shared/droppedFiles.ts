@@ -5,6 +5,9 @@ const paths = new WeakMap<File, string>()
 /** The path of a chosen or dropped file, from the folder that was chosen or dropped. */
 export const pathOf = (file: File) => paths.get(file) || file.webkitRelativePath || file.name
 
+/** The folder of a file, with those around it. Empty for a file chosen on its own. */
+export const folderOf = (file: File) => pathOf(file).split('/').slice(0, -1).join('/')
+
 const fileOf = async (entry: Entry) => {
   const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject))
   // Dropped files do not know their folder themselves.
@@ -25,24 +28,30 @@ async function entriesOf(folder: Entry): Promise<Entry[]> {
   }
 }
 
-async function filesIn(entry: Entry): Promise<File[]> {
-  if (entry.isFile) return [await fileOf(entry)]
-  const files: File[] = []
-  for (const child of await entriesOf(entry)) files.push(...(await filesIn(child)))
-  return files
+async function filesIn(entry: Entry, onUnreadable: (path: string) => void): Promise<File[]> {
+  try {
+    if (entry.isFile) return [await fileOf(entry)]
+    const files: File[] = []
+    for (const child of await entriesOf(entry))
+      for (const file of await filesIn(child, onUnreadable)) files.push(file)
+    return files
+  } catch {
+    // One of them, for example without permission, must not stop a whole year.
+    onUnreadable(entry.fullPath)
+    return []
+  }
 }
 
-/** All dropped files, including those in folders. */
-export async function droppedFiles(data: DataTransfer): Promise<File[]> {
+/** All dropped files, including those in folders. Names what cannot be read. */
+export async function droppedFiles(
+  data: DataTransfer,
+  onUnreadable: (path: string) => void = () => {}
+): Promise<File[]> {
   // Both are gone after the event, so they are read before anything is awaited.
   const files = Array.from(data.files)
   const entries = Array.from(data.items ?? []).flatMap(
     (item) => (item.webkitGetAsEntry?.() as Entry | null) ?? []
   )
   if (!entries.some((entry) => entry.isDirectory)) return files
-  try {
-    return (await Promise.all(entries.map(filesIn))).flat()
-  } catch {
-    return files
-  }
+  return (await Promise.all(entries.map((entry) => filesIn(entry, onUnreadable)))).flat()
 }

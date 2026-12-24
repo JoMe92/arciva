@@ -91,7 +91,7 @@ The system SHALL read HEIC, HEIF, HIF and AVIF photos, upright and with their co
 - **THEN** the import of the other photos goes on, and the file is kept with a warning
 
 ### Requirement: Choose photos for a project
-The import SHALL show each chosen photo once and let the user take photos out before importing them. Folders and drag and drop SHALL only be offered on devices with a mouse. Files that are no photos SHALL be left out.
+The import SHALL show each chosen photo once and let the user take photos out before importing them. Folders and drag and drop SHALL only be offered on devices with a mouse. Files that are neither photos nor videos SHALL be left out.
 
 #### Scenario: On a phone
 - **WHEN** a user taps "From this device" and chooses twelve photos in the gallery
@@ -101,12 +101,72 @@ The import SHALL show each chosen photo once and let the user take photos out be
 - **WHEN** a user drops a folder with photos and a text file
 - **THEN** the photos are shown, and the dialog says that one file was left out
 
+### Requirement: Import a folder with all folders in it
+On devices with a mouse, the library and projects SHALL import all photos, RAW files and videos of a chosen or dropped folder and of all folders below it. Before the import, the folders SHALL be listed, and the user SHALL be able to leave them out. A file that cannot be read SHALL be named and SHALL NOT stop the others.
+
+#### Scenario: A year
+- **WHEN** a user chooses the folder "2026", which has a folder for each month
+- **THEN** the photos, RAW files and videos of all months are imported
+
+#### Scenario: Without one folder
+- **WHEN** a user takes out the folder "2026/05/Export"
+- **THEN** its files are not imported, and all others are
+
+### Requirement: Folders are remembered
+The system SHALL store the folders of an imported file, starting with the chosen one. They SHALL only be visible to the account that imported the file.
+
+#### Scenario: Same file in two folders
+- **WHEN** the same file is in "Export" and in "Delivery"
+- **THEN** it is stored once and has both folders
+
+#### Scenario: Imported before
+- **WHEN** a photo without a folder is imported again as part of a folder
+- **THEN** it is recognised as a duplicate and gets the folder
+
+### Requirement: Exports are no originals
+A file whose folders all have a name for finished photos, such as "Export" or "Delivery", SHALL be marked as an export wherever photos are listed. RAW files SHALL always count as originals. An export SHALL NOT be paired with a RAW file.
+
+#### Scenario: Shooting with its own structure
+- **WHEN** a user imports "Original/IMG_1.CR3" and "Export/IMG_1.jpg" into a project
+- **THEN** both are shown on their own, and the JPEG is marked as an export
+
+#### Scenario: Same names in two months
+- **WHEN** "05/IMG_1.CR3" and "06/IMG_1.jpg" are imported into a project
+- **THEN** they are not paired
+
+#### Scenario: Folders by type
+- **WHEN** "05/RAW/IMG_1.CR3" and "05/JPEG/IMG_1.jpg" are imported into a project
+- **THEN** they are a pair
+
+### Requirement: Videos
+The system SHALL import videos, keep them unchanged, show a picture of them among the photos and play them in the library and in projects. Videos SHALL NOT be turned or edited, and SHALL be exported as they are.
+
+#### Scenario: Watch a video
+- **WHEN** a user opens a video
+- **THEN** it can be played from any position without loading all of it first
+
+#### Scenario: Unknown format
+- **WHEN** the browser cannot play a video
+- **THEN** the video is offered as a download
+
+#### Scenario: Too large
+- **WHEN** a file is larger than the server allows
+- **THEN** it is refused with the limit before it is sent
+
 ### Requirement: Import in the background
 The import SHALL go on while the user looks at photos or opens another page, and SHALL show its progress there. Photos SHALL appear in the project while others are still being uploaded.
 
 #### Scenario: Look at photos meanwhile
 - **WHEN** a user imports a hundred photos into a project and opens the library
 - **THEN** the import goes on and its progress is shown
+
+#### Scenario: Uploaded but not ready
+- **WHEN** all photos are uploaded and the server still prepares 600 of them
+- **THEN** every page says how many are left, also after it is loaded again, and says when all are ready
+
+#### Scenario: Nothing to import
+- **WHEN** a user chooses files for the library and none of them is a photo
+- **THEN** the library says so
 
 #### Scenario: Leave the app
 - **WHEN** a user closes the page while photos are being uploaded

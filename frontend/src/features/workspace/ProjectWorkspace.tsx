@@ -26,7 +26,7 @@ import {
   type ProjectApiResponse,
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
-import { isRawFile } from '../../shared/photoFiles'
+import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
@@ -496,6 +496,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
       typeof item.preview_order === 'number'
         ? item.preview_order
         : (existing?.previewOrder ?? null),
+    exported: item.exported ?? existing?.exported ?? false,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -617,6 +618,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     onSuccess: (updated) => {
       applyProjectUpdate(updated)
+      // The setting counts for the library and the other projects as well.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          /^(imagehub-assets|pair-settings|projects?)$/.test(String(queryKey[0])),
+      })
     },
   })
   const projectInfoMutation = useMutation({
@@ -958,6 +964,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photos])
   const [showJPEG, setShowJPEG] = useState(true)
   const [showRAW, setShowRAW] = useState(true)
+  const [showVideos, setShowVideos] = useState(true)
+  const [showExports, setShowExports] = useState(true)
   const [minStars, setMinStars] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
   const [onlyPicked, setOnlyPicked] = useState(false)
   const [hideRejected, setHideRejected] = useState(true)
@@ -1259,6 +1267,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setFilterColor('Any')
     setShowJPEG(true)
     setShowRAW(true)
+    setShowVideos(true)
+    setShowExports(true)
     setOnlyPicked(false)
     setHideRejected(true)
     clearDateFilter()
@@ -1274,7 +1284,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         acc.push({ ...photo, displayType: 'JPEG + RAW', isStacked: true })
         return acc
       }
-      acc.push({ ...photo, displayType: photo.displayType ?? photo.type, isStacked: false })
+      acc.push({ ...photo, isStacked: false })
       return acc
     }, [])
   }, [photos, stackPairsEnabled])
@@ -1303,7 +1313,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const typeOk =
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
-          : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
+          : p.type === 'VIDEO'
+            ? showVideos
+            : p.type === 'RAW'
+              ? showRAW
+              : showJPEG
+      if (p.exported && !showExports) return false
       const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
@@ -1325,6 +1340,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photoKeyMap,
     showJPEG,
     showRAW,
+    showVideos,
+    showExports,
     minStars,
     suggestions,
     onlyPicked,
@@ -1515,6 +1532,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (filterColor !== 'Any') count += 1
     if (!showJPEG) count += 1
     if (!showRAW) count += 1
+    if (!showVideos) count += 1
+    if (!showExports) count += 1
     if (onlyPicked) count += 1
     if (!hideRejected) count += 1
     if (selectedDayKey) count += 1
@@ -1525,6 +1544,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     filterColor,
     showJPEG,
     showRAW,
+    showVideos,
+    showExports,
     onlyPicked,
     hideRejected,
     selectedDayKey,
@@ -2520,6 +2541,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  // A video has no edited picture that could be drawn.
+  const socialPhotos = (
+    actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  ).filter(({ type }) => type !== 'VIDEO')
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
@@ -2917,6 +2942,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               setShowJPEG,
               showRAW,
               setShowRAW,
+              showVideos,
+              setShowVideos,
+              showExports,
+              setShowExports,
               onlyPicked,
               setOnlyPicked,
               hideRejected,
@@ -2934,7 +2963,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
-            onOpenSocialExport={() => setSocialExportOpen(true)}
+            onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
@@ -3325,9 +3354,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={() => setPrinting(false)}
           />
         ) : null}
-        {socialExportOpen && visible[current] ? (
+        {socialExportOpen && socialPhotos.length ? (
           <SocialMediaExportModal
-            photos={actionCount > 1 ? selectedPhotos : [visible[current]]}
+            photos={socialPhotos}
             adjustments={quickFixStateByPhoto}
             onClose={() => setSocialExportOpen(false)}
           />
@@ -3344,7 +3373,8 @@ const isInWork = (status?: string | null) =>
 
 const isWaiting = (photo: Photo) => !photo.thumbSrc && isInWork(photo.status)
 
-const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
+const inferTypeFromName = (name: string): ImgType =>
+  isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min

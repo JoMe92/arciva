@@ -78,7 +78,7 @@ async def change_places(
     """Returns the photos that have another place now."""
     restored = {photo.asset_id: photo.place for photo in change.photos or ()}
     asset_ids: Sequence[UUID] = list(
-        restored or await with_pairs(db, set(change.asset_ids or ()))
+        restored or await with_pairs(db, set(change.asset_ids or ()), user_id)
     )
     track = Track(change.track) if change.track else None
     changed: list[schemas.PhotoPlaceChanged] = []

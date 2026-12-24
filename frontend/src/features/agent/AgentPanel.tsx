@@ -16,12 +16,14 @@ import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
 import { setAgentFull, uncoverPage, useAgentFull, useAgentWidth } from './agentSize'
 import {
+  dropUnsent,
   setAgentOpen,
   setDraft,
   useAsked,
   useDraft,
   usePageContext,
   type PageContext,
+  type Unsent,
 } from './agentStore'
 import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
@@ -85,12 +87,12 @@ function useRoomAboveKeyboard() {
 }
 
 export default function AgentPanel() {
-  const { turns, loadError, working, ask, undo, forget } = useAgent()
+  const { turns, loadError, working, ask, unsent, sending, undo, forget } = useAgent()
   const ai = useAi().data
   const context = usePageContext()
   const text = useDraft()
   const bottom = useRoomAboveKeyboard()
-  const { pictures, problem, add, drop, clear } = usePictures()
+  const { pictures, problem, add, drop, clear, restore } = usePictures()
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -137,7 +139,8 @@ export default function AgentPanel() {
   const atEndRef = useRef(true)
   useLayoutEffect(() => {
     const list = listRef.current
-    if (list && turns?.length && atEndRef.current) list.scrollTop = list.scrollHeight
+    if (list && (turns?.length || unsent.length) && atEndRef.current)
+      list.scrollTop = list.scrollHeight
   })
 
   const arriving = pictures.some(({ id }) => !id)
@@ -146,29 +149,25 @@ export default function AgentPanel() {
   const send = (wanted: string) => {
     const request =
       wanted.trim() || (pictures.length ? 'Give my photo the look of this picture' : '')
-    if (!request || arriving || working || ask.isPending) return
+    if (!request || arriving || working || sending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
     // What somebody has begun to write is for another request.
     const draftStays = wanted === CONTINUE
     const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
-    ask.mutate(
-      { text: request, context: seen, pictures: sent },
-      {
-        onSuccess: () => {
-          if (draftStays) return
-          setDraft('')
-          clear()
-        },
-      }
-    )
+    ask({ key: Date.now(), text: request, context: seen, pictures: sent, problem: null })
+    if (draftStays) return
+    setDraft('')
+    clear()
+  }
+  const editAgain = (request: Unsent) => {
+    setDraft([request.text, text].filter(Boolean).join('\n\n'))
+    if (request.pictures.length) restore(request.pictures)
+    dropUnsent(({ key }) => key === request.key)
+    inputRef.current?.focus()
   }
   const failure =
-    ask.error?.message ??
-    undo.error?.message ??
-    forget.error?.message ??
-    problem ??
-    (turns ? null : loadError?.message)
+    undo.error?.message ?? forget.error?.message ?? problem ?? (turns ? null : loadError?.message)
 
   return (
     <aside
@@ -262,11 +261,11 @@ export default function AgentPanel() {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
       >
         <div className="agent-column space-y-5">
-          {turns && !turns.length ? (
+          {turns && !turns.length && !unsent.length ? (
             <Welcome
               company={ai?.company ?? ''}
               examples={examples(context)}
-              disabled={ask.isPending}
+              disabled={sending}
               onPick={send}
             />
           ) : null}
@@ -276,8 +275,16 @@ export default function AgentPanel() {
               turn={turn}
               newest={index === turns.length - 1}
               undoing={undo.isPending && undo.variables === turn.id}
-              onContinue={working || ask.isPending ? undefined : () => send(CONTINUE)}
+              onContinue={working || sending ? undefined : () => send(CONTINUE)}
               onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
+            />
+          ))}
+          {unsent.map((request) => (
+            <UnsentTurn
+              key={request.key}
+              request={request}
+              onRetry={working || sending ? undefined : () => ask(request)}
+              onEdit={() => editAgain(request)}
             />
           ))}
         </div>
@@ -306,7 +313,7 @@ export default function AgentPanel() {
                 <button
                   key={request}
                   type="button"
-                  disabled={ask.isPending}
+                  disabled={sending}
                   onClick={() => send(request)}
                   className="btn btn--secondary btn--compact flex-shrink-0"
                 >
@@ -409,7 +416,7 @@ export default function AgentPanel() {
                 type="submit"
                 aria-label="Send"
                 title="Send"
-                disabled={!ready || ask.isPending}
+                disabled={!ready || sending}
                 className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
               >
                 <svg
@@ -476,6 +483,69 @@ function Welcome({
   )
 }
 
+/** What the user has written, on the right as in every chat. */
+function Request({ text, pictures }: { text: string; pictures: string[] }) {
+  return (
+    <>
+      {pictures.length ? (
+        <div className="flex justify-end gap-2">
+          {pictures.map((id, index) => (
+            <img
+              key={id}
+              src={pictureUrl(id)}
+              alt={`Example ${index + 1}`}
+              loading="lazy"
+              className="max-h-32 min-w-0 rounded-card object-contain"
+            />
+          ))}
+        </div>
+      ) : null}
+      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-surface-muted px-4 py-2 text-body [overflow-wrap:anywhere]">
+        {text}
+      </p>
+    </>
+  )
+}
+
+/** A request on its way, or one that did not arrive. */
+function UnsentTurn({
+  request: { text, pictures, problem },
+  onRetry,
+  onEdit,
+}: {
+  request: Unsent
+  onRetry?: () => void
+  onEdit: () => void
+}) {
+  return (
+    <article className="space-y-3">
+      <Request text={text} pictures={pictures} />
+      {problem === null ? (
+        <p role="status" className="text-right text-footnote text-text-muted">
+          Sending…
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <p role="alert" className="basis-full text-right text-footnote text-danger">
+            Not sent. {problem}
+          </p>
+          <button type="button" onClick={onEdit} className="btn btn--plain btn--compact">
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={!onRetry}
+            className="btn btn--secondary btn--compact"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+    </article>
+  )
+}
+
 function Turn({
   turn,
   newest,
@@ -492,22 +562,7 @@ function Turn({
   const working = turn.state === 'working'
   return (
     <article className="space-y-3">
-      {turn.pictures.length ? (
-        <div className="flex justify-end gap-2">
-          {turn.pictures.map((id, index) => (
-            <img
-              key={id}
-              src={pictureUrl(id)}
-              alt={`Example ${index + 1}`}
-              loading="lazy"
-              className="max-h-32 min-w-0 rounded-2xl object-contain"
-            />
-          ))}
-        </div>
-      ) : null}
-      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-[var(--surface-muted,#F3EBDD)] px-4 py-2 text-[14px] [overflow-wrap:anywhere]">
-        {turn.request}
-      </p>
+      <Request text={turn.request} pictures={turn.pictures} />
       <Steps turn={turn} />
       {/* Only text: a picture or link in it could carry something out of the library. */}
       {turn.text ? (

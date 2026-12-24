@@ -1,6 +1,7 @@
 import { decodePng, encodePng } from '../png'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 /** Fractions of the upright photo. */
 export type ObjectPoint = { x: number; y: number; keep: boolean }
@@ -36,7 +37,7 @@ export async function fillOnServer(
   width: number,
   height: number
 ): Promise<Uint8Array> {
-  const res = await fetch(requireBase('/v1/edit-tools/fill'), {
+  const res = await send(requireBase('/v1/edit-tools/fill'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'image/png' },

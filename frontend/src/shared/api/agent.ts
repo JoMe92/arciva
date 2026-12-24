@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 export type AgentPhoto = { id: string; project_id: string | null }
 
@@ -60,7 +61,7 @@ export const askAgent = (text: string, context: AgentContext, pictures: string[]
 export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
 /** Sends an example picture. It stays out of the library. */
 export async function addPicture(file: File): Promise<{ id: string }> {
-  const response = await fetch(requireBase('/v1/agent/pictures'), {
+  const response = await send(requireBase('/v1/agent/pictures'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/octet-stream' },

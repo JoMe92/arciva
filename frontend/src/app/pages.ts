@@ -17,6 +17,7 @@ export const pages = {
   galleries: () => import('../pages/Galleries'),
   creations: () => import('../pages/Creations'),
   creationEditor: () => import('../pages/CreationEditor'),
+  notFound: () => import('../pages/NotFound'),
   sharedGallery: () => import('../pages/SharedGallery'),
 }
 

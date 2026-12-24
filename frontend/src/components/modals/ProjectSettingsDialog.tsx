@@ -1,7 +1,7 @@
-import React, { useId, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
-import { createDraft, finishDraft } from './projectDraft'
+import { createDraft, finishDraft, type ProjectDraft } from './projectDraft'
 import { backupUrl } from '../../shared/api/backups'
 import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
@@ -10,7 +10,7 @@ export interface ProjectSettingsDialogProps {
   open: boolean
   project: Project | null
   onClose: () => void
-  onSave: (p: Project) => void | Promise<void>
+  onSave: (p: Project) => Promise<void>
   archived: boolean
   onArchive: (id: string) => void
   onUnarchive: (id: string) => void
@@ -18,6 +18,8 @@ export interface ProjectSettingsDialogProps {
   onSelectCover: (projectId: string, assetId: string) => Promise<void>
   onRequestDelete?: (project: Project) => void
 }
+
+const SAVE_AFTER_MS = 800
 
 function ProjectSettingsContent({
   project,
@@ -33,28 +35,59 @@ function ProjectSettingsContent({
   const [draft, setDraft] = useState(() => createDraft(project))
   const [titleError, setTitleError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const [state, setState] = useState<'saving' | 'saved' | null>(null)
   const [choosing, setChoosing] = useState(false)
-  const formId = useId()
+  /** The newest values, also for a request that starts later. */
+  const draftRef = useRef(draft)
+  const savedRef = useRef(JSON.stringify(Object.values(finishDraft(draft))))
+  const busyRef = useRef<Promise<boolean> | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timerRef.current), [])
   const previews = [...(project.previewImages ?? [])].sort((a, b) => a.order - b.order)
 
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (saving) return
-    const { title, desc, client, tags } = finishDraft(draft)
+  /** Saves what has changed, one after the other. Says whether everything has arrived. */
+  const save = async (): Promise<boolean> => {
+    clearTimeout(timerRef.current)
+    if (busyRef.current) await busyRef.current
+    const { title, desc, client, tags } = finishDraft(draftRef.current)
     if (!title) {
       setTitleError('Project name is required.')
-      return
+      return false
     }
-    setSubmitError(null)
-    setSaving(true)
-    try {
-      await onSave({ ...project, title, blurb: desc, note: desc || null, client, tags })
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : '')
-    } finally {
-      setSaving(false)
-    }
+    const values = JSON.stringify([title, desc, client, tags])
+    if (values === savedRef.current) return true
+    setState('saving')
+    const request = onSave({ ...project, title, blurb: desc, note: desc || null, client, tags })
+      .then(() => {
+        savedRef.current = values
+        setSubmitError(null)
+        setState('saved')
+        return true
+      })
+      .catch((error: unknown) => {
+        setSubmitError(error instanceof Error ? error.message : '')
+        setState(null)
+        return false
+      })
+    busyRef.current = request
+    const done = await request
+    if (busyRef.current === request) busyRef.current = null
+    return done
+  }
+
+  const change = (patch: Partial<ProjectDraft>) => {
+    draftRef.current = { ...draftRef.current, ...patch }
+    setDraft(draftRef.current)
+    setTitleError(null)
+    clearTimeout(timerRef.current)
+    // A name that is being replaced is empty for a moment, and half a tag is none.
+    if (draftRef.current.title.trim() && patch.newTag === undefined)
+      timerRef.current = setTimeout(() => void save(), SAVE_AFTER_MS)
+  }
+
+  /** Stays open with the reason if something did not arrive. */
+  const saveThen = async (next: () => void) => {
+    if (await save()) next()
   }
 
   const chooseCover = async (assetId: string) => {
@@ -74,15 +107,27 @@ function ProjectSettingsContent({
   return (
     <ModalShell
       title={`Edit — ${project.title}`}
-      onClose={onClose}
-      formId={formId}
-      primaryLabel={saving ? 'Saving…' : 'Save'}
-      primaryDisabled={saving}
+      onClose={() => void saveThen(onClose)}
+      footerRight={
+        <>
+          <span role="status" className="text-footnote text-text-muted">
+            {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}
+          </span>
+          {submitError !== null || titleError ? (
+            <button type="button" onClick={onClose} className="btn btn--secondary">
+              Discard changes
+            </button>
+          ) : null}
+          <button type="button" onClick={() => void saveThen(onClose)} className="btn btn--primary">
+            {submitError !== null ? 'Try again' : 'Done'}
+          </button>
+        </>
+      }
       footerLeft={
         <>
           <button
             type="button"
-            onClick={() => (archived ? onUnarchive : onArchive)(project.id)}
+            onClick={() => void saveThen(() => (archived ? onUnarchive : onArchive)(project.id))}
             className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px]"
           >
             {archived ? 'Unarchive' : 'Archive'}
@@ -102,13 +147,17 @@ function ProjectSettingsContent({
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={(event) => void save(event)} className="space-y-4">
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void saveThen(onClose)
+        }}
+        className="space-y-4"
+      >
         <ProjectFields
           draft={draft}
-          onChange={(patch) => {
-            setDraft((prev) => ({ ...prev, ...patch }))
-            setTitleError(null)
-          }}
+          onChange={change}
           existingTags={existingTags}
           titleError={titleError}
         />

@@ -1,5 +1,6 @@
 import { withBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 export type MetadataInheritanceMode = 'always' | 'ask' | 'never'
 
@@ -18,7 +19,7 @@ export const changePairSettings = (settings: PairSettings) =>
   request<PairSettings>('/v1/settings/pairs', { method: 'PUT', body: JSON.stringify(settings) })
 
 export async function getImageHubSettings(): Promise<ImageHubSettings> {
-  const res = await fetch(withBase('/v1/settings/image-hub')!, {
+  const res = await send(withBase('/v1/settings/image-hub')!, {
     credentials: 'include',
   })
   if (!res.ok) {
@@ -28,7 +29,7 @@ export async function getImageHubSettings(): Promise<ImageHubSettings> {
 }
 
 export async function updateImageHubSettings(payload: ImageHubSettings): Promise<ImageHubSettings> {
-  const res = await fetch(withBase('/v1/settings/image-hub')!, {
+  const res = await send(withBase('/v1/settings/image-hub')!, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',

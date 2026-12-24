@@ -63,11 +63,11 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **THEN** its thumbnail becomes brighter while the slider moves
 
 #### Scenario: Ten photos
-- **WHEN** ten photos are selected, "Batch" is on and the user drags the exposure
+- **WHEN** ten photos are selected, "Edit all" is on and the user drags the exposure
 - **THEN** all ten thumbnails follow, and each keeps its other edits
 
-#### Scenario: Batch is off
-- **WHEN** ten photos are selected, "Batch" is off and the user drags the exposure
+#### Scenario: "Edit all" is off
+- **WHEN** ten photos are selected, "Edit all" is off and the user drags the exposure
 - **THEN** only the thumbnail of the open photo changes
 
 #### Scenario: Open the project again
@@ -166,7 +166,7 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
 
 #### Scenario: Apply to a selection
-- **WHEN** several photos are selected, "Batch" is on and a look is tapped
+- **WHEN** several photos are selected, "Edit all" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save

@@ -8,7 +8,6 @@ import {
   getTurns,
   undoTurn,
   type AgentAnswer,
-  type AgentContext,
   type AgentPlace,
   type AgentTurn,
 } from '../../shared/api/agent'
@@ -19,8 +18,12 @@ import {
   agentChangedSomething,
   isAgentOpen,
   setAgentNews,
+  dropUnsent,
+  putUnsent,
   setAgentSettings,
   setPointAt,
+  useUnsent,
+  type Unsent,
 } from './agentStore'
 
 const KEY = ['agent-turns']
@@ -125,17 +128,14 @@ export function useAgent() {
   const { client, turns, working, loadError, put, refreshPages } = useChat(true)
 
   const ask = useMutation({
-    mutationFn: ({
-      text,
-      context,
-      pictures,
-    }: {
-      text: string
-      context: AgentContext
-      pictures: string[]
-    }) => askAgent(text, context, pictures),
-    onSuccess: (turn) =>
-      client.setQueryData<Chat>(KEY, (old) => ({ turns: [...(old?.turns ?? []), turn] })),
+    mutationFn: ({ text, context, pictures }: Unsent) => askAgent(text, context, pictures),
+    // The user sees it at once, as in every chat, and learns there if it did not arrive.
+    onMutate: (request) => putUnsent({ ...request, problem: null }),
+    onSuccess: (turn, { key }) => {
+      client.setQueryData<Chat>(KEY, (old) => ({ turns: [...(old?.turns ?? []), turn] }))
+      dropUnsent((request) => request.key === key)
+    },
+    onError: (error, request) => putUnsent({ ...request, problem: error.message }),
   })
   const undo = useMutation({
     mutationFn: undoTurn,
@@ -146,7 +146,12 @@ export function useAgent() {
   })
   const forget = useMutation({
     mutationFn: forgetTurns,
-    onSuccess: () => client.setQueryData<Chat>(KEY, { turns: [] }),
+    onSuccess: () => {
+      client.setQueryData<Chat>(KEY, { turns: [] })
+      dropUnsent(({ problem }) => problem !== null)
+    },
   })
-  return { turns, loadError, working, ask, undo, forget }
+  const unsent = useUnsent()
+  const sending = unsent.some(({ problem }) => problem === null)
+  return { turns, loadError, working, ask: ask.mutate, unsent, sending, undo, forget }
 }

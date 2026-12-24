@@ -37,6 +37,11 @@ PRIVATE_PAGE = {
 }
 
 
+def _is_new(gallery: models.Gallery) -> bool:
+    """Whether a selection has arrived that the owner has not looked at."""
+    return gallery.selection_sent_at is not None and gallery.selection_seen_at is None
+
+
 def _out(gallery: models.Gallery, chosen: int = 0) -> schemas.GalleryOut:
     return schemas.GalleryOut(
         id=gallery.id,
@@ -55,6 +60,7 @@ def _out(gallery: models.Gallery, chosen: int = 0) -> schemas.GalleryOut:
         selection=bool(gallery.selection),
         selection_limit=gallery.selection_limit,
         selection_sent_at=gallery.selection_sent_at,
+        selection_new=_is_new(gallery),
         chosen=chosen,
     )
 
@@ -200,6 +206,9 @@ async def gallery_selection(
             models.Project.user_id == gallery.user_id,
         )
     )
+    if _is_new(gallery):
+        gallery.selection_seen_at = datetime.now(timezone.utc)
+        await db.commit()
     return schemas.GallerySelectionOut(
         project_id=project_id,
         sent_at=gallery.selection_sent_at,
@@ -389,6 +398,7 @@ async def send_selection(
     """The visitors have finished."""
     gallery.selection_sent_at = datetime.now(timezone.utc)
     gallery.selection_message = body.message.strip()
+    gallery.selection_seen_at = None
     await db.commit()
 
 

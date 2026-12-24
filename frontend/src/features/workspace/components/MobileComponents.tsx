@@ -160,8 +160,11 @@ export function MobileGridToolbar({
   onSelectAll,
   onCompare,
   onImport,
+  sort,
 }: {
   count: number
+  /** Shown while nothing is being selected. */
+  sort?: React.ReactNode
   hiddenRejects?: number
   onShowRejects?: () => void
   selecting: boolean
@@ -211,14 +214,18 @@ export function MobileGridToolbar({
             Select all
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={onImport}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)]"
-          >
-            <ImportIcon className="h-4 w-4" aria-hidden="true" />
-            Import
-          </button>
+          <>
+            {sort}
+            <button
+              type="button"
+              onClick={onImport}
+              aria-label="Import"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] max-[400px]:px-0"
+            >
+              <ImportIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="max-[400px]:hidden">Import</span>
+            </button>
+          </>
         )}
         <button
           type="button"
@@ -276,7 +283,7 @@ export function CullingBar({
   const flagClass = (active: boolean, tone: string) =>
     `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
       active
-        ? `${tone} border-transparent text-white`
+        ? `${tone} border-transparent`
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
   const photos = `${suggested} photo${suggested === 1 ? '' : 's'}`
@@ -315,7 +322,7 @@ export function CullingBar({
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
             aria-pressed={photo.rating >= value}
-            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-10' : 'w-10'} ${
+            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
                 ? 'text-[var(--primary,#A56A4A)]'
                 : suggestion && suggestion.rating >= value
@@ -351,7 +358,7 @@ export function CullingBar({
           aria-label="Pick"
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
-          className={flagClass(photo.picked, 'bg-[var(--success,#34B37A)]')}
+          className={flagClass(photo.picked, 'bg-success text-on-state')}
         >
           <svg
             viewBox="0 0 24 24"
@@ -371,7 +378,7 @@ export function CullingBar({
           aria-label="Reject"
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
-          className={flagClass(photo.rejected, 'bg-[var(--danger-fill,#B42318)]')}
+          className={flagClass(photo.rejected, 'bg-danger-fill text-white')}
         >
           <svg
             viewBox="0 0 24 24"

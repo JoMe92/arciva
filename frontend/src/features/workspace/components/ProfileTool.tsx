@@ -110,7 +110,7 @@ export function ProfileTool({
             className="absolute inset-0 h-full w-full object-cover"
           />
           {used ? (
-            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
               In camera
             </span>
           ) : null}
@@ -148,7 +148,7 @@ export function ProfileTool({
           <button
             type="button"
             onClick={() => setAllShown(true)}
-            className="h-11 w-full rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[13px] font-semibold text-[var(--text,#1F1E1B)]"
+            className="btn btn--secondary btn--compact w-full"
           >
             {`Show ${newer.length} from other cameras`}
           </button>

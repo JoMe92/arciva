@@ -47,6 +47,7 @@ ADDED_COLUMNS = {
         "selection_limit",
         "selection_sent_at",
         "selection_message",
+        "selection_seen_at",
         "project_id",
     ),
     "projects": ("tags", "archived_at", "moved_from"),

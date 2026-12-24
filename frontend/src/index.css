@@ -43,6 +43,7 @@ body {
   --accent: #d7c5a6;
   --success: #34b37a;
   --warning: #e4ad07;
+  --on-state: #1f1e1b;
   --danger: #c73a37;
   --danger-fill: #b42318;
   --danger-surface: #fdf2f2;
@@ -115,6 +116,7 @@ body {
   --accent: #e3d4b1;
   --success: #34b37a;
   --warning: #e4ad07;
+  --on-state: #1f1e1b;
   --danger: #f0837c;
   --danger-fill: #b42318;
   --danger-surface: #3a201e;
@@ -366,7 +368,7 @@ body {
 
 .install-hint__cta:focus-visible,
 .install-hint__dismiss:focus-visible {
-  outline: 2px solid var(--focus-ring, #c78772);
+  outline: 2px solid var(--focus, #a56a4a);
   outline-offset: 2px;
 }
 
@@ -411,7 +413,7 @@ body {
 }
 
 .icon-button:focus-visible {
-  outline: 2px solid var(--focus-ring, #c78772);
+  outline: 2px solid var(--focus, #a56a4a);
   outline-offset: 2px;
 }
 
@@ -598,29 +600,6 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   }
 }
 
-.ai-progress {
-  appearance: none;
-  overflow: hidden;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-muted, #f3ebdd);
-}
-
-.ai-progress::-webkit-progress-bar {
-  background: transparent;
-}
-
-.ai-progress::-webkit-progress-value {
-  border-radius: 999px;
-  background: var(--primary, #a56a4a);
-  transition: width 300ms ease-out;
-}
-
-.ai-progress::-moz-progress-bar {
-  border-radius: 999px;
-  background: var(--primary, #a56a4a);
-}
-
 /* iOS zooms the page when a focused field uses less than 16px. */
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
@@ -742,6 +721,8 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
     margin-block: -0.5rem;
     padding-block: 1.1875rem;
     background-clip: content-box;
+    /* Less the padding, this is round. One value would end the track in points. */
+    border-radius: 0.1875rem / 1.375rem;
   }
 }
 

@@ -122,21 +122,21 @@ export default function AssetTile({
 
   const typeBadge =
     type === 'JPEG' ? null : (
-      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
         {type}
       </span>
     )
 
   const phoneBadge = tile.phone ? (
     <span
-      className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+      className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
     >
       {tile.phone.problem ? 'Not backed up' : 'On phone'}
     </span>
   ) : null
 
   const addedBadge = (
-    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
       In project
     </span>
   )
@@ -149,7 +149,7 @@ export default function AssetTile({
       disabled={disabled}
       aria-pressed={selected}
       aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
-      className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
+      className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
           : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`

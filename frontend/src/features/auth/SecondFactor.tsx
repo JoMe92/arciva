@@ -37,7 +37,7 @@ export default function SecondFactor() {
 
   return (
     <div className="space-y-3">
-      <h4 className="font-semibold">Second factor</h4>
+      <h4 className="text-body font-semibold">Second factor</h4>
       {step.name === 'codes' ? (
         <div className="space-y-3">
           <p className="message message--warning">

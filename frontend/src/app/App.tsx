@@ -29,6 +29,8 @@ const Creations = lazy(pages.creations)
 const CreationEditor = lazy(pages.creationEditor)
 const SharedGallery = lazy(pages.sharedGallery)
 
+const NotFound = lazy(pages.notFound)
+
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
     <Suspense fallback={<div className="app-screen" />}>
@@ -49,7 +51,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/creations/:id" element={<CreationEditor />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
     <Agent />

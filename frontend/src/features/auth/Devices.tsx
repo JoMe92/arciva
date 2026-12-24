@@ -32,7 +32,7 @@ export default function Devices() {
 
   return (
     <div className="space-y-3">
-      <h4 className="font-semibold">Devices</h4>
+      <h4 className="text-body font-semibold">Devices</h4>
       <p className="field-hint">
         Your account is logged in on these devices. If you do not know one, log it out and change
         your password.

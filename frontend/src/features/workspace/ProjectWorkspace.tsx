@@ -175,6 +175,7 @@ import {
 } from '../../shared/api/trash'
 import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
+import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
 import type { PhotoActions } from './components/photoActions'
 import type { MergeKind } from '../../shared/api/photoMerges'
@@ -2039,7 +2040,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (!id || event.projectId !== id) return
         if (event.type === 'refused') {
           const which = event.assetIds.length === 1 ? 'A photo' : countLabel(event.assetIds.length)
-          setNotice({ message: `${which} could not be saved. ${event.reason}` })
+          setNotice({ message: `${which} could not be saved. ${event.reason}`, failed: true })
           void refreshAssets()
           return
         }
@@ -3555,17 +3556,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     />
                   ) : null}
                   {view === 'grid' ? (
-                    <MobileGridToolbar
-                      count={visible.length}
-                      hiddenRejects={hiddenRejects}
-                      onShowRejects={showRejects}
-                      selecting={selecting}
-                      selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
-                      onToggleSelecting={toggleSelecting}
-                      onSelectAll={selectAll}
-                      onCompare={selecting ? compareSelected : undefined}
-                      onImport={() => setImportOpen(true)}
-                    />
+                    <>
+                      <MobileGridToolbar
+                        sort={<SortSelect finder={finder} compact />}
+                        count={visible.length}
+                        hiddenRejects={hiddenRejects}
+                        onShowRejects={showRejects}
+                        selecting={selecting}
+                        selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                        onToggleSelecting={toggleSelecting}
+                        onSelectAll={selectAll}
+                        onCompare={selecting ? compareSelected : undefined}
+                        onImport={() => setImportOpen(true)}
+                      />
+                      <SortProblem finder={finder} />
+                    </>
                   ) : null}
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
@@ -3619,7 +3624,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label="Resize Project Overview panel"
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleLeftHandlePointerDown}
                 onKeyDown={handleLeftHandleKeyDown}
                 onDoubleClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
@@ -3643,11 +3648,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   className="m-3"
                 />
               )}
-              {hiddenRejects && view === 'grid' ? (
-                <p className="flex items-center gap-1.5 px-3 pt-2 text-footnote text-text-muted">
-                  {countLabel(visible.length)} ·{' '}
-                  <HiddenRejects count={hiddenRejects} onShow={showRejects} />
-                </p>
+              {hasAny && view === 'grid' ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
+                    <p className="flex items-center gap-1.5">
+                      {countLabel(visible.length)}
+                      {hiddenRejects ? (
+                        <>
+                          {' · '}
+                          <HiddenRejects count={hiddenRejects} onShow={showRejects} />
+                        </>
+                      ) : null}
+                    </p>
+                    <SortSelect finder={finder} />
+                  </div>
+                  <SortProblem finder={finder} />
+                </>
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
@@ -3666,7 +3682,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label="Resize photo panel"
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleRightHandlePointerDown}
                 onKeyDown={handleRightHandleKeyDown}
                 onDoubleClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}

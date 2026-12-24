@@ -33,6 +33,7 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   selection: false,
   selection_limit: null,
   selection_sent_at: null,
+  selection_new: false,
   chosen: 0,
   ...patch,
 })

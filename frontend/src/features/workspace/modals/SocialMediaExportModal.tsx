@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import ModalShell from '../../../components/modals/ModalShell'
+import { send } from '../../../shared/api/send'
 import { triggerBrowserDownload } from '../../../shared/downloads'
 import { canShare, prefersSharing } from '../../../shared/share'
 import { renderedPayload, type QuickFixState } from '../quickFixState'
@@ -38,7 +39,7 @@ async function loadPhoto(
   const payload = adjustments && renderedPayload(adjustments)
   if (payload)
     return createImageBitmap(await renderPhoto({ url, assetId: photo.id }, payload, signal))
-  const response = await fetch(url, { credentials: 'include', signal })
+  const response = await send(url, { credentials: 'include', signal })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
   return createImageBitmap(await response.blob())
 }
@@ -323,7 +324,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             {SOCIAL_TEMPLATES.map((item) => (
               <label
                 key={item.id}
-                className="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] px-1 py-1.5 text-center has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] px-1 py-1.5 text-center has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
               >
                 <input
                   type="radio"

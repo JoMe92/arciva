@@ -168,6 +168,38 @@ describe('Assistant', () => {
     ])
   })
 
+  it('shows a request at once, and keeps it if it does not arrive', async () => {
+    show()
+    const field = await screen.findByLabelText('Your request')
+    const online = fetch
+    let fail: (reason: Error) => void = () => undefined
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise((_, reject) => (fail = reject)) : online(url, init)
+    )
+    fireEvent.change(field, { target: { value: 'Darker, please' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(await screen.findByText('Darker, please')).toBeInTheDocument()
+    expect(screen.getByText('Sending…')).toBeInTheDocument()
+    expect(field).toHaveProperty('value', '')
+
+    act(() => fail(new TypeError('Failed to fetch')))
+    expect(await screen.findByText(/^Not sent\. No connection/)).toBeInTheDocument()
+    // Closing the chat does not lose it.
+    act(() => setAgentOpen(false))
+    act(() => setAgentOpen(true))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.queryByText(/^Not sent/)).toBeNull()
+    expect(screen.getByLabelText('Your request')).toHaveProperty('value', 'Darker, please')
+
+    fireEvent.keyDown(screen.getByLabelText('Your request'), { key: 'Enter' })
+    await screen.findByText('Sending…')
+    act(() => fail(new TypeError('Failed to fetch')))
+    vi.stubGlobal('fetch', online)
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(screen.queryByText(/^Not sent/)).toBeNull()
+  })
+
   it('sends example pictures, also without any words', async () => {
     URL.createObjectURL = () => 'blob:preview'
     URL.revokeObjectURL = () => undefined

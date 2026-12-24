@@ -3,6 +3,7 @@ import {
   chooseOwnRatio,
   chooseRatio,
   CROP_RATIO_OPTIONS,
+  ratioLabel,
   MAX_CROP_ANGLE,
   ratioNumbers,
   resetCropDraft,
@@ -87,7 +88,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
                   : 'border-[var(--border,#E1D3B9)]'
               }`}
             >
-              {label}
+              {ratioLabel(label, draft)}
             </button>
           ))}
         </div>
@@ -95,7 +96,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           type="button"
           aria-label="Turn frame"
           title="Turn frame"
-          disabled={!ratio || Math.abs(ratio - 1) < 0.01}
+          disabled={ratio !== null && Math.abs(ratio - 1) < 0.01}
           onClick={() => {
             setTurns((count) => count + 1)
             onChange(turnFrame(draft))

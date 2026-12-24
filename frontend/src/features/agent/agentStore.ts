@@ -7,6 +7,17 @@ export type PageContext = AgentContext & {
   label?: string
 }
 
+/** A request that the server does not have yet. */
+export type Unsent = {
+  key: number
+  text: string
+  context: AgentContext
+  /** What the server calls the example pictures. */
+  pictures: string[]
+  /** Why it could not be sent. Null while it is on its way. */
+  problem: string | null
+}
+
 type Level = 'page' | 'over'
 
 const NOTHING: PageContext = {}
@@ -19,6 +30,7 @@ let context = NOTHING
 const shown: Record<Level, PageContext> = { page: NOTHING, over: NOTHING }
 let draft = ''
 let asked = 0
+let unsent: Unsent[] = []
 const listeners = new Set<() => void>()
 const changeListeners = new Set<() => void>()
 
@@ -45,6 +57,18 @@ export function askInAgent(text = '') {
 export const useDraft = () => useSyncExternalStore(subscribe, () => draft)
 export function setDraft(text: string) {
   draft = text
+  tell()
+}
+/** Requests that are shown at once and leave when the server has them. They stay here, not in
+ *  the chat, which can be closed in the meantime. */
+export const useUnsent = () => useSyncExternalStore(subscribe, () => unsent)
+export function putUnsent(next: Unsent) {
+  const known = unsent.some(({ key }) => key === next.key)
+  unsent = known ? unsent.map((old) => (old.key === next.key ? next : old)) : [...unsent, next]
+  tell()
+}
+export function dropUnsent(gone: (request: Unsent) => boolean) {
+  unsent = unsent.filter((request) => !gone(request))
   tell()
 }
 /** Changes whenever the page leads somebody to the field for the request. */

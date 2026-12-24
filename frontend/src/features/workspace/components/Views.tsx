@@ -21,7 +21,8 @@ import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
 import BrokenPhoto from '../../../components/BrokenPhoto'
-import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
+import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
+import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
@@ -113,7 +114,7 @@ export function GridView({
               onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${problemOf(p) ? `, ${problemOf(p)}` : ''}`}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
             >
               {passing ? null : (
                 <GridImage
@@ -279,14 +280,7 @@ function Thumb({
   if (isBroken(photo)) return <BrokenPhoto />
   // The scan would only flash until the photo is there.
   if (developed === undefined) return null
-  if (!src || failed === src)
-    return (
-      <RawPlaceholder
-        ratio={photo.placeholderRatio}
-        title={photo.name || 'Placeholder image'}
-        fit="contain"
-      />
-    )
+  if (!src || failed === src) return <PendingPhoto name={photo.name || 'Photo'} />
   return (
     <img
       {...image}
@@ -586,8 +580,14 @@ export function DetailView({
       if (!container || !total) return
       const targetIndex = indexRef.current
       // The image itself may not exist yet, but its place is known.
-      const left = targetIndex * stripStride - container.scrollLeft
-      const right = left + THUMB + 2 * stripPadding - container.clientWidth
+      const place = targetIndex * stripStride - container.scrollLeft
+      // Who goes through the photos wants to see what comes next, on both sides.
+      const ahead = Math.max(
+        0,
+        Math.min(2 * stripStride, (container.clientWidth - THUMB) / 2 - stripPadding)
+      )
+      const left = place - ahead
+      const right = place + ahead + THUMB + 2 * stripPadding - container.clientWidth
       const distance = left < 0 ? left : right > 0 ? right : 0
       if (!distance) return
       container.scrollTo({
@@ -1001,11 +1001,7 @@ export function DetailView({
 
     return (
       <div className="pointer-events-none">
-        <RawPlaceholder
-          ratio={cur.placeholderRatio}
-          title={cur.name || 'Placeholder image'}
-          fit="contain"
-        />
+        <PendingPhoto name={cur.name || 'Photo'} large />
       </div>
     )
   }, [cur, developedSrc, quickFixState, renderError, rendered])
@@ -1326,7 +1322,7 @@ export function DetailView({
                 aria-label="Previous image"
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1335,7 +1331,7 @@ export function DetailView({
                 aria-label="Next image"
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1451,7 +1447,7 @@ export function DetailView({
 
 export function ThumbContent({ p }: { p: Photo }) {
   return (
-    <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
+    <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
       {typeLabel(p) === 'JPEG' ? null : (
         <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">

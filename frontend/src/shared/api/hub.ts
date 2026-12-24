@@ -2,6 +2,7 @@ import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 import type { PhotoChanges } from '../hooks/useChanges'
+import { send } from './send'
 
 export type ImageHubProject = {
   project_id: string
@@ -159,7 +160,7 @@ export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places
 
 async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   const query = search.toString()
-  const res = await fetch(requireBase(query ? `${path}?${query}` : path), {
+  const res = await send(requireBase(query ? `${path}?${query}` : path), {
     credentials: 'include',
   })
   if (!res.ok) throw await errorFrom(res)

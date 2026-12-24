@@ -724,6 +724,10 @@ class Gallery(Base):
         DateTime(timezone=True)
     )
     selection_message: Mapped[Optional[str]] = mapped_column(Text)
+    #: When the owner last looked at a selection that was sent.
+    selection_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
 

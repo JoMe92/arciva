@@ -2515,6 +2515,8 @@ class GalleryOut(BaseModel):
     selection: bool
     selection_limit: Optional[int]
     selection_sent_at: Optional[UtcDatetime]
+    #: It was sent, and the owner has not looked at it.
+    selection_new: bool
     #: How many photos visitors have chosen.
     chosen: int
 

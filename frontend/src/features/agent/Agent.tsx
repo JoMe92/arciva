@@ -26,7 +26,7 @@ export default function Agent() {
       {useAi().data?.enabled ? <EnabledAgent /> : null}
       {settings ? (
         <Suspense fallback={null}>
-          <Settings open onClose={() => setAgentSettings(false)} />
+          <Settings open section="ai" onClose={() => setAgentSettings(false)} />
         </Suspense>
       ) : null}
     </>

@@ -32,15 +32,22 @@ The dialogs for projects SHALL keep what was typed if saving fails, and SHALL sa
 - **THEN** the text stays in the field, the panel says that it is not saved yet, and "Try again" sends it again
 
 #### Scenario: Tag without "Add"
-- **WHEN** a user types a tag and saves without adding it first
+- **WHEN** a user types a tag and closes the dialog without adding it first
 - **THEN** the project has the tag
+
+### Requirement: Project settings save by themselves
+Changes in the settings of a project SHALL be saved shortly after they are made and when the dialog is closed, as in the panel of the project. The dialog SHALL say when they are saved. If something did not arrive, it MUST stay open, unless the user discards the changes.
+
+#### Scenario: Close at once
+- **WHEN** a user changes the name of a project and closes the settings immediately
+- **THEN** the project has the new name
 
 ### Requirement: Reachable project settings
 The buttons and tags in the settings of a project SHALL have a touch area at least 44 px high on touch screens.
 
 #### Scenario: Archive on a phone
 - **WHEN** a user opens the settings of a project at 360×640
-- **THEN** archive, delete, cancel and save are visible and at least 44 px high
+- **THEN** archive, delete and done are visible and at least 44 px high
 
 ### Requirement: Choose the cover
 A user SHALL be able to choose the cover of a project from its preview images on every device.

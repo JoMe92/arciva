@@ -25,7 +25,7 @@ If you come back within a few minutes, the library is as you left it.
 
 ## Work with several photos
 
-Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects. You can then:
+Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
 
 - **Add to project**, an existing or a new one
 - **Export**
@@ -41,7 +41,7 @@ Turning a photo or changing its date or texts applies everywhere: in the library
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (on a phone under **More**, in a project: **Change capture date** under **Actions**).
+Select photos and choose **Change date** (under **More**, in a project: **Change capture date** under **Actions**).
 
 | Choice | Use it for |
 | --- | --- |
@@ -55,7 +55,7 @@ The date in the original file stays as it is. Exports carry the new date.
 
 ## Choose the place
 
-Many cameras do not save where a photo was taken. Select photos and choose **Change place** (on a phone in the library under **More**), or click the place in the **Info** of a photo.
+Many cameras do not save where a photo was taken. Select photos and choose **Change place** (in the library under **More**), or click the place in the **Info** of a photo.
 
 | Choice | Use it for |
 | --- | --- |

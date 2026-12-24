@@ -1,42 +1,21 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
-import CollageIcon from '../shared/icons/CollageIcon'
-import LinkIcon from '../shared/icons/LinkIcon'
-import MapIcon from '../shared/icons/MapIcon'
-import PeopleIcon from '../shared/icons/PeopleIcon'
-import SimilarIcon from '../shared/icons/SimilarIcon'
-import TrashIcon from '../shared/icons/TrashIcon'
-import { useNarrowPage, useRoomBesideAgent } from '../features/agent/agentSize'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { droppedFiles } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
-
-/** Pages that belong to the library. */
-const LINKS = [
-  { to: '/map', label: 'Map', Icon: MapIcon },
-  { to: '/creations', label: 'Collages', Icon: CollageIcon },
-  { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
-  { to: '/people', label: 'People and things', Icon: PeopleIcon },
-  { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
-  { to: '/trash', label: 'Trash', Icon: TrashIcon },
-]
 
 const NOTHING_FOUND = { message: 'There are no photos or videos in what you chose.' }
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const { compact } = useCompactLayout()
-  const narrow = useNarrowPage()
-  const room = useRoomBesideAgent()
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
@@ -70,48 +49,13 @@ export default function Library() {
         void droppedFiles(event.dataTransfer).then(importFiles)
       }}
     >
-      <AppHeader
-        title="Library"
-        menuItems={LINKS.map(({ to, label, Icon }) => ({
-          key: to,
-          label,
-          icon: <Icon className="h-5 w-5" />,
-          onSelect: () => navigate(to),
-        }))}
-      >
-        {compact || narrow
-          ? null
-          : LINKS.map(({ to, label, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                aria-label={label}
-                title={label}
-                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted min-[1440px]:px-4 max-[1560px]:group-has-[[data-progress]]/header:px-0"
-              >
-                <Icon className="h-4 w-4" />
-                {/* Narrower windows have no room for the names, least of all during an import. */}
-                <span
-                  className={
-                    room !== null && room < 1560
-                      ? 'hidden'
-                      : 'max-[1440px]:hidden max-[1560px]:group-has-[[data-progress]]/header:hidden'
-                  }
-                >
-                  {label}
-                </span>
-              </Link>
-            ))}
+      <AppHeader title="Library">
         <button
           type="button"
           onClick={askForFiles}
           aria-label="Import photos"
           title="Import photos"
-          className={
-            compact
-              ? 'icon-button'
-              : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
-          }
+          className={compact ? 'icon-button' : 'btn btn--primary btn--compact'}
         >
           <ImportIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
           {compact ? null : 'Import'}

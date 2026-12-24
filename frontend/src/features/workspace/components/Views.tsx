@@ -30,7 +30,7 @@ import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
-import { PhotoGridLayout } from './PhotoGridLayout'
+import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
@@ -62,6 +62,7 @@ export function GridView({
   place,
   listKey,
   adjustmentsOf,
+  handle,
 }: {
   items: Photo[]
   size: number
@@ -81,6 +82,7 @@ export function GridView({
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */
   adjustmentsOf?: (photoId: string) => QuickFixState | null
+  handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
   if (compact) {
@@ -93,6 +95,7 @@ export function GridView({
         padding={4}
         dateLabel={dateLabel}
         place={place}
+        handle={handle}
         listKey={listKey}
         pinch
       >
@@ -101,6 +104,7 @@ export function GridView({
           const tile = (
             <button
               key={p.id}
+              data-grid-index={idx}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
@@ -156,6 +160,7 @@ export function GridView({
       captionHeight={30}
       dateLabel={dateLabel}
       place={place}
+      handle={handle}
       listKey={listKey}
     >
       {(p, idx, passing) => (
@@ -170,8 +175,16 @@ export function GridView({
         >
           <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
             <button
-              className="absolute inset-0 flex items-center justify-center focus:outline-none"
+              className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
               type="button"
+              data-grid-index={idx}
+              onKeyDown={(event) => {
+                // Like a double click. The space bar selects, like a click.
+                if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey)
+                  return
+                event.preventDefault()
+                onOpen(idx)
+              }}
               onClick={(event) =>
                 onSelect?.(idx, {
                   shiftKey: event.shiftKey,

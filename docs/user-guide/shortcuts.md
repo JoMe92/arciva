@@ -36,12 +36,19 @@ A right-click shows what you can do, with the shortcut beside it:
 | Key | Effect |
 | --- | --- |
 | `G` / `D` | Grid / detail view |
-| `←` `→`, `Home`, `End` | Move between photos |
+| `←` `→` | Move between photos |
+| `↑` `↓` | Photo above / below (grid) |
+| `Home` / `End` | First / last photo |
+| `Shift` with an arrow key, `Home` or `End` | Select all photos on the way (grid) |
+| `Enter` | Open the photo (grid) |
 | `F` | Show only the photo |
 | `I` | Info |
 | `1` to `5` | Stars. The same key again removes them |
-| `P` / `X` | Pick / reject |
-| `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label. The same key again removes it |
+| `Shift`+`1` to `5` | Stars, and on to the next photo |
+| `0` | Remove the stars |
+| `P` / `X` | Pick / reject. The same key again takes it back |
+| `U` | Remove pick and reject |
+| `6` `7` `8` `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
 | `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
@@ -56,7 +63,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Ctrl`+`A` | Select all photos |
 | `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
 | `Shift`+`S` | Open or close the stack |
-| `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
+| `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo. Counts for edits, stars, labels, picks, rejects and stacks |
 | `E` | Export |
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |

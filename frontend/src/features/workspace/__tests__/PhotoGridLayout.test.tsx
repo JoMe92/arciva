@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { PhotoGridLayout } from '../components/PhotoGridLayout'
+import { createRef } from 'react'
+import { PhotoGridLayout, type GridHandle } from '../components/PhotoGridLayout'
 
 const items = Array.from({ length: 5000 }, (_, index) => index)
 const tiles = () => screen.getAllByRole('button').map((tile) => Number(tile.textContent))
@@ -59,4 +60,37 @@ it('shows no photos while passing them, and a handle with the date if there is o
   expect(screen.queryByText('passing')).toBeNull()
   expect(screen.getByText('2000')).toBeInTheDocument()
   vi.useRealTimers()
+})
+
+it('scrolls to a photo for the keyboard and gives it the focus', () => {
+  const handle = createRef<GridHandle>()
+  render(
+    <div data-testid="scroller">
+      <PhotoGridLayout items={items} minTileWidth={100} gap={0} padding={0} handle={handle}>
+        {(item) => (
+          <button key={item} data-grid-index={item}>
+            {item}
+          </button>
+        )}
+      </PhotoGridLayout>
+    </div>
+  )
+  const scroller = screen.getByTestId('scroller')
+  Object.defineProperty(scroller, 'clientHeight', { value: 768 })
+  expect(handle.current?.columns).toBe(10)
+  act(() => handle.current?.show(13))
+  expect(scroller.scrollTop).toBe(0)
+  expect(screen.getByText('13')).toHaveFocus()
+
+  // This tile does not exist yet.
+  act(() => {
+    handle.current?.show(3000)
+    fireEvent.scroll(scroller)
+  })
+  expect(screen.getByText('3000')).toHaveFocus()
+  act(() => {
+    handle.current?.show(0)
+    fireEvent.scroll(scroller)
+  })
+  expect(scroller.scrollTop).toBe(0)
 })

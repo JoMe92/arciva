@@ -253,6 +253,7 @@ export function CullingBar({
   suggestion,
   suggested = 0,
   onUseSuggestion,
+  position,
   onChange,
 }: {
   value: Culling
@@ -262,6 +263,8 @@ export function CullingBar({
   /** How many of the photos have a suggestion the user has not decided about. */
   suggested?: number
   onUseSuggestion?: () => void
+  /** Where the user is. Phones say it in the header. */
+  position?: string
   onChange: (patch: InteractionPatch) => void
 }) {
   const flagClass = (active: boolean, tone: string) =>
@@ -319,6 +322,11 @@ export function CullingBar({
         ))}
         {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
       </div>
+      {position ? (
+        <p className="truncate text-footnote tabular-nums text-text-muted max-lg:hidden">
+          {position}
+        </p>
+      ) : null}
       <div className="flex items-center gap-1.5">
         <button
           type="button"

@@ -73,3 +73,17 @@ A click on the name below a photo SHALL do the same as a click on the photo.
 #### Scenario: Click on the name
 - **WHEN** a user clicks the file name of a photo in the grid
 - **THEN** the photo is selected
+
+### Requirement: Open a project where it was left
+A project SHALL open as a grid the first time. Later, it SHALL show the view and the photo that were shown last on this device. A link to a certain photo comes first. Logging out MUST forget it.
+
+#### Scenario: Continue the next day
+- **WHEN** a user leaves a project of 500 photos at photo 128 in the detail view and opens it the next day
+- **THEN** photo 128 is open in the detail view
+
+### Requirement: Progress while choosing
+Below an open photo, the project SHALL show its position, the number of photos, and how many of them are picked. Compact screens show it in the header.
+
+#### Scenario: After 41 picks
+- **WHEN** a user opens photo 128 of 500, of which 41 are picked
+- **THEN** it says "128 of 500 · 41 picked"

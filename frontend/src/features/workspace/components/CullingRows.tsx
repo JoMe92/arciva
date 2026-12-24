@@ -3,12 +3,12 @@ import type { ColorTag, InteractionPatch } from '../types'
 import { StarIcon } from './Common'
 import type { Culling } from './MobileComponents'
 
-const COLORS: Array<[Exclude<ColorTag, 'None'>, string]> = [
+const COLORS: Array<[Exclude<ColorTag, 'None'>, string | null]> = [
   ['Red', '6'],
   ['Yellow', '7'],
   ['Green', '8'],
   ['Blue', '9'],
-  ['Purple', '0'],
+  ['Purple', null],
 ]
 
 const ENTRY =
@@ -93,7 +93,7 @@ export default function CullingRows({
             role="menuitemradio"
             aria-checked={value.tag === tag}
             aria-label={`${tag} label`}
-            title={`${tag} (${key})`}
+            title={key ? `${tag} (${key})` : tag}
             onClick={() => onChange({ tag: value.tag === tag ? 'None' : tag })}
             className={ENTRY}
           >

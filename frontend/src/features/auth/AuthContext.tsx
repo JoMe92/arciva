@@ -4,6 +4,7 @@ import * as authApi from '../../shared/api/auth'
 import { forgetImport } from '../hub/importPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
+import { forgetVisits } from '../workspace/lastVisit'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -88,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error.status !== 401) throw error
     })
     forgetImport()
+    forgetVisits()
     queryClient.clear()
     setUser(null)
   }, [queryClient])

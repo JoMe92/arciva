@@ -2,7 +2,7 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. Change the size of the photos with the slider. Click a photo to select it, and open it in the **detail** view, or press `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. Change the size of the photos with the slider. Click a photo to select it, and open it in the **detail** view, or press `D`. `G` brings you back.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 
@@ -17,11 +17,16 @@ A project opens as a **grid**. Change the size of the photos with the slider. Cl
 | Stars | `1` to `5` | How good is it? |
 | Pick | `P` | It is in. |
 | Reject | `X` | It is out. The photo is hidden, but not deleted. |
-| Colour | `6` red, `7` yellow, `8` green, `9` blue, `0` purple | Your own meaning, for example "to edit". |
+| Colour | `6` red, `7` yellow, `8` green, `9` blue, purple with the mouse | Your own meaning, for example "to edit". |
 
 Marks apply to all selected photos. Click with `Ctrl` or `Shift` to select several, or press `Ctrl`+`A`.
 
 A way that works well: go through all photos once and only press `P` or `X`. Then filter by picked photos and give stars.
+
+- **Without the arrow key:** switch on **Next photo after rating** in the menu, and the next photo follows after every star, pick, reject and label. Or hold `Shift` while you press `1` to `5`, to go on just this once.
+- **How far you are** stands below the photo, for example "128 of 500 · 41 picked". On a phone, it is at the top.
+- **A wrong key:** `Ctrl`+`Z` takes back the last star, label, pick or reject, and shows the photo again. A message says what was undone. After a reject, you can also tap **Undo** in the message, for example on a phone.
+- `0` removes the stars, `U` removes a pick or reject.
 
 > Stars, colours and picks are also written into the details of the stored file, so that other programs can read them. For RAW files (except DNG), they go into a separate `.xmp` file. The image itself does not change.
 

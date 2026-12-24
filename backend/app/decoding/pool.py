@@ -249,6 +249,8 @@ def _environment() -> dict[str, str]:
     kept["PYTHONPATH"] = os.pathsep.join(path or os.getcwd() for path in sys.path)
     # It would reserve memory for each core and has next to nothing to calculate.
     kept["OPENBLAS_NUM_THREADS"] = "1"
+    # This process has compared it already, and the other one cannot read the sources.
+    kept["ARCIVA_NATIVE_CHECKED"] = "1"
     # The packed application starts itself, but as another program.
     kept["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     return kept

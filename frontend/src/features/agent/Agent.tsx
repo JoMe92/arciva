@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react'
+import { isTyping } from '../../shared/keyboard'
 import { SparkIcon } from '../ai/SparkIcon'
 import { useAi } from '../ai/useAi'
 import {
@@ -32,19 +33,15 @@ export default function Agent() {
   )
 }
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
-
 /** A opens and closes the chat, also over a photo that fills the screen. */
 function useAgentKey() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'a' || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      // A dialog wants an answer first.
-      if (isTyping(event.target) || document.querySelector('.dialog-backdrop')) return
+      // A dialog wants an answer first, and in a menu a letter finds an entry.
+      if (isTyping(event.target)) return
+      if (document.querySelector('.dialog-backdrop, [role="menu"]')) return
       event.preventDefault()
       event.stopPropagation()
       setAgentOpen(!isAgentOpen())

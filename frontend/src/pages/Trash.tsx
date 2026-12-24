@@ -1,13 +1,15 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import ContextMenu from '../components/ContextMenu'
+import { menuPlace, type MenuPlace } from '../components/menuPlace'
 import NoticeBar from '../components/NoticeBar'
 import EmptyState from '../components/EmptyState'
 import TrashIcon from '../shared/icons/TrashIcon'
 import ModalShell from '../components/modals/ModalShell'
 import AssetTile from '../features/hub/components/AssetTile'
 import VirtualizedAssetGrid from '../features/hub/components/VirtualizedAssetGrid'
-import type { VirtualMetrics } from '../features/hub/types'
+import type { HubTile, VirtualMetrics } from '../features/hub/types'
 import { countLabel, groupAssetsByPair } from '../features/hub/utils'
 import { deleteForGood, fetchTrash, moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -71,6 +73,15 @@ export default function Trash() {
       { message: `${countLabel(ids.length)} restored.`, undoIds: ids },
       'Could not restore the photos.'
     )
+  const toggle = (tile: HubTile) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(tile.id)) next.add(tile.id)
+      return next
+    })
+  const [menu, setMenu] = useState<{ place: MenuPlace; tile: HubTile } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const menuIds = menu ? (selected.has(menu.tile.id) ? selectedIds : [menu.tile.id]) : []
   const closeNotice = useCallback(() => setNotice(null), [])
   const undoIds = notice?.undoIds
 
@@ -152,13 +163,11 @@ export default function Trash() {
                     compact={compact}
                     width={compact ? Math.round(width) : undefined}
                     selected={selected.has(tile.id)}
-                    onClick={() =>
-                      setSelected((prev) => {
-                        const next = new Set(prev)
-                        if (!next.delete(tile.id)) next.add(tile.id)
-                        return next
-                      })
-                    }
+                    onClick={() => toggle(tile)}
+                    onContextMenu={(event) => {
+                      const place = menuPlace(event)
+                      if (place) setMenu({ place, tile })
+                    }}
                   />
                 )}
               />
@@ -176,6 +185,31 @@ export default function Trash() {
       </main>
       {compact ? <BottomNav /> : null}
 
+      {menu ? (
+        <ContextMenu
+          place={menu.place}
+          label="Photo"
+          title={
+            menuIds.length > 1 ? countLabel(menuIds.length) : menu.tile.primary.original_filename
+          }
+          items={[
+            { key: 'restore', label: 'Restore', onSelect: () => void restore(menuIds) },
+            {
+              key: 'select',
+              label: selected.has(menu.tile.id) ? 'Remove from the selection' : 'Select',
+              onSelect: () => toggle(menu.tile),
+            },
+            {
+              key: 'delete',
+              separated: true,
+              label: 'Delete for good…',
+              icon: <TrashIcon className="h-5 w-5" />,
+              onSelect: () => setConfirming(menuIds),
+            },
+          ]}
+          onClose={closeMenu}
+        />
+      ) : null}
       {confirming ? (
         <ModalShell
           title={confirming === 'all' ? 'Empty trash' : 'Delete for good'}

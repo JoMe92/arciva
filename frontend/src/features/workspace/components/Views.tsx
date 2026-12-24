@@ -53,6 +53,7 @@ export function GridView({
   gap = 12,
   onOpen,
   onSelect,
+  onMenu,
   onToggleStack,
   selectedIds,
   compact = false,
@@ -67,6 +68,8 @@ export function GridView({
   gap?: number
   onOpen: (idx: number) => void
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  /** A right-click on a photo, or a long press. */
+  onMenu?: (idx: number, event: React.MouseEvent) => void
   onToggleStack?: (photo: Photo) => void
   selectedIds?: Set<string>
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
@@ -100,6 +103,7 @@ export function GridView({
               key={p.id}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
+              onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${isBroken(p) ? ', could not be processed' : ''}`}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
@@ -157,6 +161,7 @@ export function GridView({
       {(p, idx, passing) => (
         <div
           key={p.id}
+          onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
               ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
@@ -410,6 +415,7 @@ export function DetailView({
   className = '',
   selectedIds,
   onSelect,
+  onMenu,
   paginatorRef,
   zoom = 1,
   minZoom = 1,
@@ -438,6 +444,7 @@ export function DetailView({
   className?: string
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  onMenu?: (idx: number, event: React.MouseEvent) => void
   paginatorRef?: React.Ref<HTMLDivElement>
   zoom?: number
   minZoom?: number
@@ -700,7 +707,7 @@ export function DetailView({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (cropModeActive || working || zoomValue <= 1) return
+      if (event.button !== 0 || cropModeActive || working || zoomValue <= 1) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       dragStateRef.current = {
@@ -1007,14 +1014,16 @@ export function DetailView({
     <div className={rootClass} style={{ gridTemplateRows }}>
       <div className="relative min-h-0 min-w-0 overflow-hidden">
         {cur?.type === 'VIDEO' ? (
-          <VideoPlayer
-            key={cur.id}
-            assetId={cur.id}
-            name={cur.name}
-            poster={cur.previewSrc}
-            onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
-            onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
-          />
+          <div className="absolute inset-0" onContextMenu={(event) => onMenu?.(index, event)}>
+            <VideoPlayer
+              key={cur.id}
+              assetId={cur.id}
+              name={cur.name}
+              poster={cur.previewSrc}
+              onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
+              onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
+            />
+          </div>
         ) : cur ? (
           <>
             <div
@@ -1027,6 +1036,7 @@ export function DetailView({
               >
                 <div
                   className="absolute inset-0"
+                  onContextMenu={(event) => onMenu?.(index, event)}
                   style={{
                     cursor: interactionCursor,
                     touchAction:
@@ -1271,6 +1281,7 @@ export function DetailView({
                     >
                       <button
                         data-thumb-index={i}
+                        onContextMenu={(event) => onMenu?.(i, event)}
                         onClick={(event) => {
                           if (onSelect) {
                             onSelect(i, {

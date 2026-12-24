@@ -12,6 +12,9 @@ import {
   PlayIcon,
   PrintIcon,
   SettingsIcon,
+  CopyIcon,
+  FolderMinusIcon,
+  PasteIcon,
   ShortcutIcon,
   MergeIcon,
   PanoramaIcon,
@@ -23,6 +26,7 @@ import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
+import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
@@ -35,7 +39,6 @@ import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
-const SHORTCUTS_LEGEND_ID = 'shortcuts-legend'
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
 export function TopBar({
@@ -286,6 +289,7 @@ export function TopBar({
       : []),
     {
       key: 'slideshow',
+      shortcut: 'S',
       label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
@@ -307,6 +311,7 @@ export function TopBar({
     },
     {
       key: 'copy-edits',
+      shortcut: 'C',
       label: 'Copy edits',
       icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => onCopyEdits?.(),
@@ -314,6 +319,7 @@ export function TopBar({
     },
     {
       key: 'paste-edits',
+      shortcut: 'V',
       label:
         onPasteEdits && selectedCount > 1
           ? `Paste edits to ${selectedCount} photos`
@@ -324,6 +330,7 @@ export function TopBar({
     },
     {
       key: 'paste-chosen',
+      shortcut: 'Shift + V',
       label: 'Paste some edits…',
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteChosen?.(),
@@ -331,6 +338,7 @@ export function TopBar({
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
+      shortcut: quarters === 1 ? 'R' : 'Shift + R',
       separated: quarters === 3,
       label: quarters === 1 ? 'Turn right' : 'Turn left',
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
@@ -382,6 +390,7 @@ export function TopBar({
     },
     {
       key: 'make-stack',
+      shortcut: 'Ctrl + G',
       separated: true,
       label: `Stack ${selectedCount} photos`,
       icon: <StackIcon className="h-5 w-5" />,
@@ -390,6 +399,7 @@ export function TopBar({
     },
     {
       key: 'open-stack',
+      shortcut: 'Shift + S',
       separated: !stack?.onStack,
       label: stack?.open ? 'Close stack' : 'Open stack',
       icon: <StackIcon className="h-5 w-5" />,
@@ -405,6 +415,7 @@ export function TopBar({
     },
     {
       key: 'unstack',
+      shortcut: 'Ctrl + Shift + G',
       label: 'Dissolve stack',
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onUnstack?.(),
@@ -412,6 +423,7 @@ export function TopBar({
     },
     {
       key: 'remove',
+      shortcut: 'Delete',
       separated: true,
       label: 'Remove from project',
       icon: <FolderMinusIcon className="h-5 w-5" />,
@@ -446,6 +458,7 @@ export function TopBar({
       : [
           {
             key: 'shortcuts',
+            shortcut: '?',
             label: 'Keyboard shortcuts',
             icon: <ShortcutIcon className="h-5 w-5" />,
             onSelect: () => setShortcutsOpen(true),
@@ -744,48 +757,6 @@ function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-function CopyIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...props}>
-      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
-      <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
-    </svg>
-  )
-}
-
-function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <rect x="5" y="5" width="14" height="15.5" rx="2" />
-      <path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9zM12 10v6.5m-2.5-2.5 2.5 2.5 2.5-2.5" />
-    </svg>
-  )
-}
-
-function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6" />
-    </svg>
-  )
-}
-
 function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -947,67 +918,6 @@ export function FiltersDialog({
           </label>
         </div>
       </div>
-    </OverlayDialog>
-  )
-}
-
-const SHORTCUTS: Array<{ keys: string; description: string }> = [
-  { keys: 'G', description: 'Switch to the grid view' },
-  { keys: 'D', description: 'Open detail view' },
-  { keys: 'P', description: 'Toggle pick for the selection' },
-  { keys: 'X', description: 'Reject the selected assets' },
-  { keys: '1-5', description: 'Apply a star rating' },
-  {
-    keys: '6 / 7 / 8 / 9 / 0',
-    description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
-  },
-  { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
-  { keys: 'Shift + V', description: 'Choose which edits to paste' },
-  { keys: 'F', description: 'Show only the photo' },
-  { keys: 'Shift + C', description: 'Compare two to four selected photos' },
-  { keys: 'S', description: 'Slideshow' },
-  { keys: 'A', description: 'Open or close the assistant' },
-  { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
-  { keys: 'Shift + S', description: 'Open or close the stack' },
-  { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
-  { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
-  { keys: 'Delete', description: 'Remove the selection from the project' },
-  { keys: 'Hold B', description: 'Show the photo without edits' },
-  { keys: 'Y', description: 'Show before and after side by side' },
-  { keys: 'H', description: 'Show the histogram' },
-  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
-  { keys: 'Left / Right arrows', description: 'Move between photos' },
-  { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
-]
-
-export function ShortcutsDialog({
-  onClose,
-  anchorRect,
-}: {
-  onClose: () => void
-  anchorRect?: DOMRect | null
-}) {
-  return (
-    <OverlayDialog
-      id={SHORTCUTS_LEGEND_ID}
-      title="Keyboard shortcuts"
-      onClose={onClose}
-      maxWidthClass="max-w-2xl"
-      anchorRect={anchorRect}
-    >
-      <ul className="grid gap-2 text-[11px] sm:grid-cols-2">
-        {SHORTCUTS.map((shortcut) => (
-          <li
-            key={shortcut.keys}
-            className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2"
-          >
-            <span className="font-mono text-[11px] text-[var(--text-muted,#6B645B)]">
-              {shortcut.keys}
-            </span>
-            <span className="text-right text-[var(--text,#1F1E1B)]">{shortcut.description}</span>
-          </li>
-        ))}
-      </ul>
     </OverlayDialog>
   )
 }

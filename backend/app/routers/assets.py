@@ -18,6 +18,7 @@ from ..services.pairing import sync_project_pairs
 from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link
+from ..services.photo_suggestions import rating_basis
 from ..services.links import link_assets_to_project
 from ..services.turning import turn_photos
 from ..services import (
@@ -761,6 +762,12 @@ async def apply_asset_interactions(
         state = metadata or await ensure_state_for_link(db, link)
         if rating_value is not None:
             state.rating = rating_value
+            # Whatever it was based on before, this is a new decision.
+            state.rating_basis = (
+                rating_basis("assistant", rating_value, body.rating_reason)
+                if rating_value and body.rating_reason
+                else None
+            )
         if color_value is not None:
             state.color_label = color_value
         if picked_value is not None:

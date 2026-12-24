@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapTab } from '../../../shared/trapTab'
+import { AgentButton } from '../../agent/Agent'
+import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import ZoomablePhoto, { WHOLE } from '../../hub/components/ZoomablePhoto'
 import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
 import type { Photo } from '../types'
@@ -52,6 +54,8 @@ export function Slideshow({
   const previous = photos[(index - 1 + count) % count]
   const next = photos[(index + 1) % count]
   const several = count > 1
+  const asking = useAgentOpen()
+  useTellAgent({ photo_id: current.id, label: current.name }, 'over')
 
   const show = (photo: Photo) => {
     setLastId(current.id)
@@ -64,7 +68,8 @@ export function Slideshow({
   }, [])
 
   // Nobody wants to lose the place that is being looked at.
-  const running = playing && several && view.zoom <= 1.001
+  // Nor the photo that a question is about.
+  const running = playing && several && view.zoom <= 1.001 && !asking
   const nextId = next.id
   const shownId = current.id
   useEffect(() => {
@@ -163,14 +168,14 @@ export function Slideshow({
     <div
       ref={dialogRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!asking}
       aria-label="Slideshow"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onPointerMove={(event) => {
         if (event.pointerType === 'mouse') wake()
       }}
-      className={`fixed inset-0 z-[70] bg-black text-white outline-none ${controls ? '' : 'cursor-none'}`}
+      className={`beside-assistant fixed inset-0 z-[70] bg-black text-white outline-none ${controls ? '' : 'cursor-none'}`}
     >
       {mounted.map((photo) => {
         const shown = photo.id === current.id
@@ -261,6 +266,7 @@ export function Slideshow({
               </select>
             </>
           ) : null}
+          <AgentButton onPhoto />
           <button type="button" onClick={close} className="btn btn--photo">
             Close
           </button>

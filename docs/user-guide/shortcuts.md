@@ -2,6 +2,12 @@
 
 On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** in the menu shows the most important ones.
 
+## Everywhere
+
+| Key | Effect |
+| --- | --- |
+| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
+
 ## In a project
 
 | Key | Effect |

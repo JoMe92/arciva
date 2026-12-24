@@ -458,6 +458,40 @@ fn merge_photos(
     })
 }
 
+/// Where the first layer of the adjustments (JSON) applies: `(width, height, mask)` with a
+/// value from 0 to 255 for each pixel of the photo. `images` has the images of its mask.
+#[pyfunction]
+#[pyo3(signature = (source, adjustments, images=None))]
+fn layer_mask(
+    py: Python<'_>,
+    source: Source,
+    adjustments: String,
+    images: Option<PathBuf>,
+) -> PyResult<(u32, u32, Py<PyBytes>)> {
+    let (width, height, mask) = py
+        .detach(|| {
+            let photo = photo::open(&source.read()?, 0)?;
+            photo::layer_mask(photo, &adjustments, images.as_deref())
+        })
+        .map_err(|e: String| PyValueError::new_err(e))?;
+    Ok((width, height, PyBytes::new(py, &mask).unbind()))
+}
+
+/// Moves the edge of a mask, which has a value for each pixel of the photo, to the edges in
+/// the photo, by up to `radius` pixels.
+#[pyfunction]
+fn refine_mask(
+    py: Python<'_>,
+    source: Source,
+    mask: Vec<u8>,
+    radius: usize,
+) -> PyResult<Py<PyBytes>> {
+    let refined = py
+        .detach(|| photo::refine_mask(photo::open(&source.read()?, 0)?, &mask, radius))
+        .map_err(|e: String| PyValueError::new_err(e))?;
+    Ok(PyBytes::new(py, &refined).unbind())
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
@@ -470,6 +504,8 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
+    module.add_function(wrap_pyfunction!(layer_mask, module)?)?;
+    module.add_function(wrap_pyfunction!(refine_mask, module)?)?;
     module.add_function(wrap_pyfunction!(library_list, module)?)?;
     module.add_function(wrap_pyfunction!(work_in_background, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)

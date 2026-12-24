@@ -1,5 +1,5 @@
 import type { AboutPhoto, CatalogMatch } from '../../shared/api/moves'
-import { pathOf } from '../../shared/droppedFiles'
+import { folderOf, pathOf } from '../../shared/droppedFiles'
 import { extensionOf, isPhotoFile, isRawFile } from '../../shared/photoFiles'
 import type { MovedPhoto } from '../hub/importPhotos'
 
@@ -19,8 +19,6 @@ export type ChosenFiles = {
 }
 
 export const nothingChosen = (): ChosenFiles => ({ catalogs: [], photos: [], sidecars: new Map() })
-
-export const folderOf = (file: File) => pathOf(file).split('/').slice(0, -1).join('/')
 
 /** Tells apart what a folder contains. */
 export function sortFiles(files: File[]): ChosenFiles {

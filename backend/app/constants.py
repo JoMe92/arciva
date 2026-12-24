@@ -34,6 +34,25 @@ RAW_EXTENSIONS: set[str] = {
     ".x3f",
 }
 
+# The frontend has the same list in shared/photoFiles.ts.
+VIDEO_EXTENSIONS: set[str] = {
+    ".3gp",
+    ".avi",
+    ".m2ts",
+    ".m4v",
+    ".mkv",
+    ".mov",
+    ".mp4",
+    ".mpeg",
+    ".mpg",
+    ".mts",
+    ".webm",
+    ".wmv",
+}
+
+#: What `detect_asset_format` calls them.
+VIDEO_FORMATS: set[str] = {ext.lstrip(".").upper() for ext in VIDEO_EXTENSIONS}
+
 # DNG files support embedded XMP writes, so we treat them as RAW files that do
 # not require sidecar generation.
 EMBEDDED_RAW_EXTENSIONS: set[str] = {".dng"}

@@ -426,6 +426,10 @@ export function InspectorPanel({
                   )}
                 </PanelSection>
               </div>
+            ) : quickFixControls?.photo?.type === 'VIDEO' ? (
+              <p className="p-3 text-body text-text-muted">
+                Videos can be watched, rated and exported, but not edited.
+              </p>
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}

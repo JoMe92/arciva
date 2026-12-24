@@ -24,13 +24,28 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once
 
-#### Scenario: RAW and JPEG of one shot
-- **WHEN** a project pairs the RAW and JPEG file of a shot
-- **THEN** the library shows them as one tile
-
 #### Scenario: Archived project
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library
+
+### Requirement: Stack RAW and JPEG everywhere
+A user SHALL be able to choose once for their account whether the RAW and the JPEG file of a shot are shown as one photo. The choice SHALL count in the library and in all projects, and SHALL be offered in the settings and in the menu of a project. Without a choice, pairs SHALL be stacked if a project stacked them in an earlier version. In the library, files that no project pairs SHALL be a pair if only these two have the same name and the same capture time. Files from a folder for exports are left out. Files of other accounts MUST NOT be paired.
+
+#### Scenario: Import into the library
+- **WHEN** pairs are stacked and a user imports the RAW and JPEG files of 100 shots into the library
+- **THEN** the library shows 100 photos, and actions apply to both files
+
+#### Scenario: Turned on in a project
+- **WHEN** a user turns stacking on in one project
+- **THEN** the library and the other projects stack pairs as well
+
+#### Scenario: Not stacked
+- **WHEN** stacking is off
+- **THEN** the library and the projects show both files
+
+#### Scenario: Same name again
+- **WHEN** a camera gave the same name to a RAW and a JPEG file of different shots
+- **THEN** they are two photos in the library
 
 ### Requirement: Narrow down the library
 The library SHALL offer projects, dates, a search and filters to narrow down the photos.
@@ -46,6 +61,17 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 #### Scenario: Search
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
+
+### Requirement: Browse by folder
+The library SHALL offer the folders the photos were imported from as a tree. A folder SHALL show its photos and those of all folders below it. The search SHALL find photos by the names of their folders.
+
+#### Scenario: A month
+- **WHEN** a user chooses the folder "05" in "2026"
+- **THEN** the photos of "2026/05" and of the folders in it are shown
+
+#### Scenario: Originals only
+- **WHEN** a user filters by "Originals only"
+- **THEN** no photo that is marked as an export is shown
 
 ### Requirement: Smart albums
 A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
@@ -325,6 +351,10 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 #### Scenario: RAW and JPEG
 - **WHEN** a shot has a RAW and a JPEG file
 - **THEN** both count as one photo, and go to the trash together
+
+#### Scenario: Exported photo
+- **WHEN** an export looks like its original
+- **THEN** they form no group, so that the original is not suggested for the trash
 
 #### Scenario: Keep the best
 - **WHEN** a user chooses "Keep only the best" and moves the marked photos to the trash

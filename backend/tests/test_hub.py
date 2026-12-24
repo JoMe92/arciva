@@ -109,8 +109,10 @@ async def test_list_hub_assets_filtering(client, TestSessionLocal):
     filter_bad = json.dumps({"ratings": [5]})
     r = await client.get(f"/v1/image-hub/assets?filters={filter_bad}")
     data = r.json()
-    assert len(data["assets"]) == 1
-    assert data["assets"][0]["rating"] == 5
+    # Photos of other tests may have five suggested stars.
+    ratings = {a["asset_id"]: a["rating"] for a in data["assets"]}
+    assert ratings[str(asset1.id)] == 5
+    assert str(asset2.id) not in ratings
 
     # Both should match if logic was >= 1? No, asset2 has no rating (0)
     filter_none = json.dumps({"ratings": [1]})

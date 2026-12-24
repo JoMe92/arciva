@@ -60,7 +60,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `export_jobs` | Exports and their progress |
 | `known_files` | Checksums of all files an account has or had, so that they are not sent again |
 | `uploads` | Files that are still arriving |
-| `creations` | Drafts: collages, posts and films, with the position of every photo and text |
+| `creations` | Drafts: collages, books and films, with the position of every photo and text |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text

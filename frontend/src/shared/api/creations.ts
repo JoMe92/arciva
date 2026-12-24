@@ -48,7 +48,7 @@ export type CreationDocument = {
   /** Set if the draft is a film. */
   film?: CreationFilm | null
 }
-export type CreationKind = 'collage' | 'post' | 'film'
+export type CreationKind = 'collage' | 'post' | 'film' | 'book'
 export type CreationFormat = 'JPEG' | 'PNG' | 'PDF' | 'MP4'
 
 type CreationInfo = {
@@ -140,7 +140,8 @@ export const restoreCreation = (id: string) =>
 /** Makes the finished file. Several images come as an archive, unless `page` names one. */
 export async function exportCreation(
   id: string,
-  body: { format: CreationFormat; page?: number },
+  /** `bleed` is more paper on each side in millimetres, which the printer cuts off. */
+  body: { format: CreationFormat; page?: number; bleed?: number },
   options: ExportPhotosOptions = {}
 ): Promise<ExportedFile> {
   const { job_id } = await request<{ job_id: string }>(`${PATH}/${id}/exports`, {

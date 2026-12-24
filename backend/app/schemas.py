@@ -1260,7 +1260,7 @@ CreationTitle = Annotated[
 
 
 class CreationIn(BaseModel):
-    kind: Literal["collage", "post", "film"]
+    kind: Literal["collage", "post", "film", "book"]
     title: CreationTitle
     project_id: Optional[UUID] = None
     document: CreationDocument
@@ -1275,6 +1275,8 @@ class CreationChange(BaseModel):
 
 class CreationExportIn(BaseModel):
     format: CreationFormat = "JPEG"
+    # More paper around each page in millimetres, which the printer cuts off.
+    bleed: float = Field(default=0, ge=0, le=20)
     # Only this page, counted from 1. For devices that can do little with an archive.
     page: Optional[int] = Field(default=None, ge=1)
 

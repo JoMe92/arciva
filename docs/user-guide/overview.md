@@ -106,7 +106,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 - **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
 - **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format, or a collage of several photos. [Social media image](exporting.md#social-media-image)
-- **Make collages, posts and films** with white space, exact positions and text, for print and social media. [Collages, posts and films](exporting.md#collages-posts-and-films)
+- **Make collages, books and films** with white space, exact positions and text, for print and social media. [Collages, books and films](exporting.md#collages-books-and-films)
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 
 ![The window Social media image](images/social.webp "Social media image")

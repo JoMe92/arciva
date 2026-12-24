@@ -18,7 +18,7 @@ import CollageIcon from '../shared/icons/CollageIcon'
 
 function describe({ kind, size, page_count, photo_count }: CreationSummary): string {
   return [
-    kind === 'film' ? 'Film' : null,
+    kind === 'film' ? 'Film' : kind === 'book' ? 'Photo book' : null,
     sizeLabel(size),
     page_count > 1 ? `${page_count} pages` : null,
     `${photo_count} photo${photo_count === 1 ? '' : 's'}`,
@@ -29,7 +29,7 @@ function describe({ kind, size, page_count, photo_count }: CreationSummary): str
 
 type Notice = { message: string; undo?: () => void }
 
-/** All collages, posts and films of the user. */
+/** All collages, books and films of the user. */
 export default function Creations() {
   const { compact } = useCompactLayout()
   const navigate = useNavigate()
@@ -54,7 +54,7 @@ export default function Creations() {
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title={compact ? 'Collages' : 'Collages, posts and films'}>
+      <AppHeader title={compact ? 'Collages' : 'Collages, books and films'}>
         {query.data?.length ? (
           <button
             type="button"
@@ -67,7 +67,7 @@ export default function Creations() {
       </AppHeader>
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-3 p-4 lg:py-6">
-          {compact ? null : <h1 className="text-lg font-semibold">Collages, posts and films</h1>}
+          {compact ? null : <h1 className="text-lg font-semibold">Collages, books and films</h1>}
           {query.error ? (
             <div className="p-6 text-center text-sm">
               <p role="alert">Could not load the drafts. {query.error.message}</p>
@@ -82,11 +82,11 @@ export default function Creations() {
           ) : !query.data.length ? (
             <EmptyState
               icon={<CollageIcon />}
-              title="No collages, posts or films"
-              action={{ label: 'New collage, post or film', onSelect: () => setCreating(true) }}
+              title="No collages, books or films"
+              action={{ label: 'New collage, book or film', onSelect: () => setCreating(true) }}
               secondAction={{ label: 'To the library', onSelect: () => navigate('/library') }}
             >
-              Select photos in the library or in a project, and choose “New collage, post or film”.
+              Select photos in the library or in a project, and choose “New collage, book or film”.
               Or start with an empty page.
             </EmptyState>
           ) : (

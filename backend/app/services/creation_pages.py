@@ -25,6 +25,55 @@ def scale_of(size: schemas.CreationSize) -> float:
     return min(scale, MAX_PAGE_EDGE / max(size.width, size.height))
 
 
+def with_bleed(
+    document: schemas.CreationDocument, bleed: float
+) -> schemas.CreationDocument:
+    """Larger pages, of which the printer cuts `bleed` off on each side.
+
+    Photos at an edge of the page go on into them, so that no white line is left if
+    the cut is not exact.
+    """
+    size = document.size
+    near = 0.2  # Millimetres
+
+    def moved(
+        item: schemas.CreationPhoto | schemas.CreationText,
+    ) -> schemas.CreationPhoto | schemas.CreationText:
+        left, top = item.x, item.y
+        right, bottom = left + item.width, top + item.height
+        if isinstance(item, schemas.CreationPhoto) and item.fill:
+            if left < near:
+                left = min(left, -bleed)
+            if top < near:
+                top = min(top, -bleed)
+            if right > size.width - near:
+                right = max(right, size.width + bleed)
+            if bottom > size.height - near:
+                bottom = max(bottom, size.height + bleed)
+        place = {
+            "x": left + bleed,
+            "y": top + bleed,
+            "width": right - left,
+            "height": bottom - top,
+        }
+        return item.model_copy(update=place)
+
+    return document.model_copy(
+        update={
+            "size": size.model_copy(
+                update={
+                    "width": size.width + 2 * bleed,
+                    "height": size.height + 2 * bleed,
+                }
+            ),
+            "pages": [
+                page.model_copy(update={"items": [moved(item) for item in page.items]})
+                for page in document.pages
+            ],
+        }
+    )
+
+
 def long_edges(
     document: schemas.CreationDocument, scale: float | None = None
 ) -> dict[UUID, int]:

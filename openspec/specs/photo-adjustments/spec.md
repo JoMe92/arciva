@@ -16,6 +16,41 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
 
+### Requirement: Changes arrive
+Edits, ratings, colour labels and picks SHALL be kept on the device until the server has confirmed them, and SHALL be sent again by themselves after an error. They SHALL survive a reload. A change of many photos SHALL be sent in one request. A message SHALL only say that something is done when it is saved.
+
+#### Scenario: Reload at once
+- **WHEN** a user corrects 24 photos automatically and reloads the page right after the message
+- **THEN** all 24 photos have their correction
+
+#### Scenario: No connection
+- **WHEN** the connection is lost while a user edits and rates photos
+- **THEN** the photos keep the changes, and the header says how many photos are not saved yet and offers "Try again"
+- **AND** the changes are sent when the connection is back, also after the page was closed and opened again
+
+#### Scenario: Error of the server
+- **WHEN** the server answers a rating with an error
+- **THEN** the stars stay, and the rating is sent again
+
+#### Scenario: Refused for good
+- **WHEN** a photo was removed from the project meanwhile
+- **THEN** a notice says that its changes could not be saved, and why
+
+#### Scenario: Changed on another device meanwhile
+- **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
+- **THEN** the later edit stays
+
+#### Scenario: Another account in the same browser
+- **WHEN** a user logs out with unsaved changes and another user logs in
+- **THEN** the changes are neither shown to nor sent for the other user
+
+### Requirement: Quiet state of saving
+The header SHALL show "Saving…" and "Saved" in a fixed place, without moving the controls. On a phone, it SHALL only speak up if something is not saved. Ctrl+S SHALL send waiting changes at once and confirm it. In text fields, Ctrl+Z SHALL undo typing and not change a photo.
+
+#### Scenario: Drag a slider
+- **WHEN** a user releases a slider
+- **THEN** no control moves, and the header shows "Saved" after the edit has arrived
+
 ### Requirement: Edits in the grid
 The grid of a project SHALL show every photo with its edits. While a slider moves, all visible photos that will get the change SHALL follow, without waiting for the slider to be released or the edits to be saved.
 

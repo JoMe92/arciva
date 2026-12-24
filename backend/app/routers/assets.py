@@ -29,6 +29,7 @@ from ..services import (
     edit_images,
     jobs,
     library,
+    quick_fixes,
     suggestions,
     videos,
 )
@@ -980,22 +981,7 @@ async def save_quick_fix(
         raise HTTPException(422, "An image of these edits is missing.")
 
     try:
-        current_edits = dict(metadata.edits or {})
-        quick_fix_payload = body.model_dump(mode="json", exclude_none=True)
-        # A page from before an update does not know these and must not delete them.
-        for name in ("layers", "retouch"):
-            if name not in body.model_fields_set:
-                quick_fix_payload[name] = (current_edits.get("quick_fix") or {}).get(
-                    name
-                )
-            if not quick_fix_payload.get(name):
-                quick_fix_payload.pop(name, None)
-        if quick_fix_payload:
-            current_edits["quick_fix"] = quick_fix_payload
-        else:
-            current_edits.pop("quick_fix", None)
-
-        metadata.edits = current_edits or None
+        metadata.edits = quick_fixes.merged_edits(metadata.edits, body)
         await db.commit()
         await db.refresh(metadata)
     except HTTPException:
@@ -1017,6 +1003,36 @@ async def save_quick_fix(
     return await assets_service.asset_detail(
         asset, db, storage, link=link, metadata=metadata
     )
+
+
+@router.post(
+    "/projects/{project_id}/assets/quick-fix:batch",
+    response_model=schemas.QuickFixBatchOut,
+)
+async def save_quick_fixes(
+    project_id: UUID,
+    body: schemas.QuickFixBatch,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Saves the edits of many photos at once.
+
+    Photos that cannot take their edits are named, and do not hold up the others.
+    """
+    await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
+    await ensure_asset_metadata_column(db)
+    saved, refused = await quick_fixes.save_many(
+        db, project_id, current_user.id, body.items
+    )
+    # Without ids, this would be the whole project.
+    items = (
+        await assets_service.load_asset_items(
+            db, project_id, saved, user_id=current_user.id
+        )
+        if saved
+        else []
+    )
+    return schemas.QuickFixBatchOut(items=items, refused=refused)
 
 
 @router.post(

@@ -38,8 +38,11 @@ function examples({ photo_id, selected, project_id }: PageContext): string[] {
     ]
   if (photo_id)
     return [
-      'Develop this photo in the style of Saul Leiter',
-      'Make it a bit brighter and warmer',
+      'What works in this photo, and what does not?',
+      'Develop this photo so that it looks its best, and tell me what you changed',
+      'Why does it have this rating?',
+      'How should I crop it?',
+      'Develop it in the style of Saul Leiter',
       'What could I do better when I take a photo like this?',
     ]
   if (project_id)
@@ -84,6 +87,7 @@ export default function AgentPanel() {
   const { pictures, problem, add, drop, clear } = usePictures()
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -94,8 +98,15 @@ export default function AgentPanel() {
     }
   }, [])
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
     // The keyboard of a phone would hide the examples.
     if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus()
+    return () => {
+      // A photo that fills the screen needs the focus for its keys.
+      if (panel?.contains(document.activeElement) || document.activeElement === document.body)
+        before?.focus({ preventScroll: true })
+    }
   }, [])
   const asked = useAsked()
   useEffect(() => {
@@ -137,6 +148,7 @@ export default function AgentPanel() {
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Assistant"
       onKeyDown={(event) => {
         // The page has shortcuts for single keys.
@@ -225,6 +237,21 @@ export default function AgentPanel() {
           <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
             About: {context.label}
           </p>
+        ) : null}
+        {turns?.length && !working && !text && context.photo_id ? (
+          <div role="group" aria-label="Questions about this photo" className="agent-questions">
+            {examples(context).map((request) => (
+              <button
+                key={request}
+                type="button"
+                disabled={ask.isPending}
+                onClick={() => send(request)}
+                className="btn btn--secondary btn--compact flex-shrink-0"
+              >
+                {request}
+              </button>
+            ))}
+          </div>
         ) : null}
         {pictures.length ? (
           <ul aria-label="Attached pictures" className="flex gap-2 px-1 pb-2">

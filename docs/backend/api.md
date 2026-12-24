@@ -81,6 +81,8 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
+| `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
 | `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
@@ -125,7 +127,8 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | Request | Effect |
 | --- | --- |
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
-| `POST /v1/ai/photos` | Analyze photos from before |
+| `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
+| `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
 | `POST /v1/ai/search` | Search by meaning |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |

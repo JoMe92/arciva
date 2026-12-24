@@ -1,5 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AI_KEY } from '../../ai/useAi'
+import { setAgentOpen } from '../../agent/agentStore'
 import { Slideshow } from '../components/Slideshow'
 import type { Photo } from '../types'
 
@@ -15,8 +18,13 @@ const photo = (id: string) =>
 const PHOTOS = ['a', 'b', 'c'].map(photo)
 
 const onClose = vi.fn()
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+client.setQueryData(AI_KEY, { company: 'Anthropic', enabled: true })
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+)
 const start = (props: Partial<React.ComponentProps<typeof Slideshow>> = {}) =>
-  render(<Slideshow photos={PHOTOS} adjustments={{}} onClose={onClose} {...props} />)
+  render(<Slideshow photos={PHOTOS} adjustments={{}} onClose={onClose} {...props} />, { wrapper })
 const shown = () => screen.getByRole('img').getAttribute('alt')
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const press = (key: string) => fireEvent.keyDown(screen.getByRole('dialog'), { key })
@@ -82,6 +90,16 @@ describe('Slideshow', () => {
     window.removeEventListener('keydown', behind)
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(behind).not.toHaveBeenCalled()
+  })
+
+  it('stays at a photo while the user asks the assistant about it', () => {
+    start()
+    fireEvent.click(screen.getByRole('button', { name: 'Assistant' }))
+    wait(60000)
+    expect(shown()).toBe('a.jpg')
+    act(() => setAgentOpen(false))
+    wait(5000)
+    expect(shown()).toBe('b.jpg')
   })
 
   it('has nothing to play with a single photo', () => {

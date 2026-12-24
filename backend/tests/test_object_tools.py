@@ -31,11 +31,12 @@ def _png(image: Image.Image) -> bytes:
         return buffer.getvalue()
 
 
-async def _with_preview(add_photo):  # noqa: F811
-    asset = await add_photo(_photo())
+async def _with_preview(add_photo, data=None):  # noqa: F811
+    data = data or _photo()
+    asset = await add_photo(data)
     storage = PosixStorage.from_env()
     path = storage.derivative_path(asset.sha256, LARGE_PREVIEW_VARIANT, "jpg")
-    path.write_bytes(_photo())
+    path.write_bytes(data)
     return asset
 
 

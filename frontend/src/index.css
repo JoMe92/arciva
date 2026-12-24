@@ -484,6 +484,52 @@ body:has(.nav-rail) #root .safe-x {
   }
 }
 
+/* Views that fill the screen make room, so that the photo can be seen while asking. */
+body:has(.beside-assistant) .agent-panel {
+  z-index: calc(var(--layer-popover) + 1);
+}
+
+body[data-agent='open'] .beside-assistant {
+  bottom: 60dvh;
+}
+
+body[data-agent='open'] .beside-assistant .viewer-actions {
+  display: none;
+}
+
+@media (max-width: 1023px) and (min-height: 500px) {
+  body[data-agent='open'] .app-screen--photo {
+    height: 40dvh;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  body[data-agent='open'] .beside-assistant {
+    right: 380px;
+    bottom: 0;
+  }
+
+  body[data-agent='open'] .beside-assistant .viewer-actions {
+    display: flex;
+  }
+}
+
+@media (max-height: 499px) {
+  body[data-agent='open'] .beside-assistant {
+    right: min(420px, 60vw);
+    bottom: 0;
+  }
+}
+
+.agent-questions {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0 0.25rem 0.5rem;
+  scrollbar-width: none;
+}
+
 .agent-thinking {
   animation: agent-thinking 1.6s ease-in-out infinite;
 }

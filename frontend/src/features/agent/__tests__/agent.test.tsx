@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/agent'
@@ -74,7 +74,12 @@ function Page() {
   return <p data-testid="path">{useLocation().pathname}</p>
 }
 
-function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}) {
+function Over() {
+  useTellAgent({ photo_id: 'b2', label: 'slide.jpg' }, 'over')
+  return null
+}
+
+function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, over = false) {
   const calls: [string, unknown][] = []
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -96,6 +101,7 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}) {
       <ThemeProvider>
         <MemoryRouter>
           <Page />
+          {over ? <Over /> : null}
           <AgentButton />
           <Agent />
         </MemoryRouter>
@@ -288,5 +294,39 @@ describe('Assistant', () => {
     expect(screen.queryByText('There.')).toBeNull()
     window.innerWidth = width
     act(() => void window.dispatchEvent(new Event('resize')))
+  })
+
+  it('means the photo that fills the screen, in the project behind it', async () => {
+    const calls = show([], {}, true)
+    expect(await screen.findByText('About: slide.jpg')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: /What works in this photo/ }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(calls[0][1]).toMatchObject({ context: { project_id: 'p1', photo_id: 'b2' } })
+  })
+
+  it('offers questions about the photo also later in a conversation', async () => {
+    const calls = show([turn({ state: 'done', text: 'Done.' })])
+    const group = await screen.findByRole('group', { name: 'Questions about this photo' })
+    fireEvent.click(within(group).getByRole('button', { name: 'Why does it have this rating?' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0][1]).toMatchObject({ text: 'Why does it have this rating?' })
+  })
+
+  it('opens and closes with A, but not while somebody types', async () => {
+    show()
+    const field = await screen.findByLabelText('Your request')
+    fireEvent.keyDown(field, { key: 'a' })
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    const dialog = document.body.appendChild(document.createElement('div'))
+    dialog.className = 'dialog-backdrop'
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    dialog.remove()
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(await screen.findByLabelText('Your request')).toBeTruthy()
   })
 })

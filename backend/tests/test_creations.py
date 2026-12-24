@@ -212,7 +212,7 @@ async def test_a_damaged_photo_leaves_no_hole_in_a_page(
     draft = await _create(client, _draft([_photo(broken.id), _photo(good.id)]))
     answer = await client.post(f"{URL}/{draft['id']}/exports", json={})
     assert answer.status_code == 201, answer.text
-    job = (await client.get(f"/v1/export-jobs/{answer.json()['id']}")).json()
+    job = (await client.get(f"/v1/export-jobs/{answer.json()['job_id']}")).json()
     assert job["status"] == "failed"
     assert job["error_message"].startswith("Could not be read: broken.jpg.")
 

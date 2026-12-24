@@ -1,6 +1,6 @@
 import shutil
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import arciva_imaging
 import pytest
@@ -163,3 +163,60 @@ async def test_photos_with_jobs_of_an_earlier_version_are_queued_again():
 
 def test_worker_gives_its_sign_in_time():
     assert worker.WorkerSettings.health_check_interval == jobs.WORKER_SIGN_SECONDS
+
+
+@pytest.mark.asyncio
+async def test_a_task_somebody_waits_for_is_queued_first(monkeypatch):
+    options = {}
+
+    class Redis:
+        async def enqueue_job(self, function, *args, **given):
+            options[args[0]] = given
+
+        async def close(self):
+            pass
+
+    async def connect():
+        return Redis()
+
+    monkeypatch.setattr(jobs, "connect", connect)
+    await jobs.enqueue("ingest_asset", "import")
+    await jobs.enqueue("ingest_asset", "merge", first=True)
+    assert options["import"] == {}
+    assert options["merge"]["_defer_until"] < datetime.now(timezone.utc)
+    # Without it, arq would drop the job as expired.
+    assert options["merge"]["_expires"] > timedelta(0)
+
+
+@pytest.mark.asyncio
+async def test_uploads_of_other_windows_are_reported(client, TestSessionLocal):
+    async def uploading() -> int:
+        return (await client.get("/v1/processing")).json()["uploading"]
+
+    def photo(user_id, age):
+        return models.Asset(
+            user_id=user_id,
+            original_filename="a.jpg",
+            mime="image/jpeg",
+            size_bytes=1,
+            status=models.AssetStatus.UPLOADING,
+            created_at=datetime.now(timezone.utc) - age,
+        )
+
+    me = uuid.UUID("12345678-1234-5678-1234-567812345678")
+    before = await uploading()
+    async with TestSessionLocal() as session:
+        other = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="mock"
+        )
+        session.add(other)
+        await session.flush()
+        session.add(photo(other.id, timedelta(0)))
+        # Broke off long ago.
+        session.add(photo(me, timedelta(hours=1)))
+        await session.commit()
+    assert await uploading() == before
+    async with TestSessionLocal() as session:
+        session.add(photo(me, timedelta(0)))
+        await session.commit()
+    assert await uploading() == before + 1

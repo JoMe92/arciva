@@ -47,7 +47,8 @@ def ready(client, add_photo, TestSessionLocal, monkeypatch):  # noqa: F811
 
     queued = []
 
-    async def enqueue(function, *args):
+    async def enqueue(function, *args, first=False):
+        assert first, "somebody waits for the result"
         queued.append((function, *args))
 
     monkeypatch.setattr(jobs, "enqueue", enqueue)

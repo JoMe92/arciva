@@ -540,7 +540,7 @@ function Turn({
           type="button"
           disabled={!onContinue}
           onClick={onContinue}
-          className="btn btn--secondary btn--compact"
+          className={`${pill} mr-2`}
         >
           Continue
         </button>

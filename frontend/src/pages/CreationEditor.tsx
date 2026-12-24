@@ -24,6 +24,7 @@ import FilmPreview from '../features/creations/FilmPreview'
 import { FilmPanel, ItemPanel, PagePanel } from '../features/creations/Panel'
 import Stage from '../features/creations/Stage'
 import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
+import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
 import {
@@ -98,6 +99,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const [adding, setAdding] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [allShown, setAllShown] = useState(false)
   const film = doc.film ?? null
 
   // Undo can take pages and items away.
@@ -202,8 +204,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     setPages([...pages.slice(0, current + 1), next, ...pages.slice(current + 1)])
     showPage(current + 1)
   }
-  const movePage = (to: number) => {
-    setPages(moved(pages, current, to))
+  const movePage = (to: number, from = current) => {
+    setPages(moved(pages, from, to))
     showPage(to)
   }
 
@@ -237,6 +239,9 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   /** For more scenes. */
   const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
   const pageItems = [
+    ...(pages.length > 1
+      ? [{ key: 'all', label: 'All pages', onSelect: () => setAllShown(true) }]
+      : []),
     {
       key: 'new-page',
       label: 'New page',
@@ -406,9 +411,16 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 >
                   <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
-                <span aria-live="polite" className="text-footnote tabular-nums">
-                  {current + 1} of {pages.length}
-                </span>
+                <button
+                  type="button"
+                  title="All pages"
+                  onClick={() => setAllShown(true)}
+                  className="btn btn--plain btn--compact px-2"
+                >
+                  <span aria-live="polite" className="text-footnote tabular-nums">
+                    {current + 1} of {pages.length}
+                  </span>
+                </button>
                 <button
                   type="button"
                   aria-label="Next page"
@@ -529,6 +541,22 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           most={film ? room : MAX_ITEMS - page.items.length}
           onAdd={addPhotos}
           onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {allShown ? (
+        <PageOverview
+          pages={pages}
+          size={size}
+          photos={draft.photos}
+          missing={draft.missing}
+          current={current}
+          book={creation.kind === 'book'}
+          onOpen={(index) => {
+            showPage(index)
+            setAllShown(false)
+          }}
+          onMove={(from, to) => movePage(to, from)}
+          onClose={() => setAllShown(false)}
         />
       ) : null}
       {playing && film ? (

@@ -304,6 +304,42 @@ def test_text_lies_in_its_lines():
     assert abs(middle[0] + middle[1] - 200) <= 3
 
 
+def test_more_paper_for_the_printer():
+    left, inner = uuid.uuid4(), uuid.uuid4()
+    draft = _draft(
+        [
+            _photo(left, width=100, height=150),
+            _photo(inner, x=20, y=20, width=60, height=40),
+            _photo(inner, width=100, height=150, fill=False),
+            _text("Title", x=10, y=100, width=80, height=10, size=8),
+            _photo(inner, x=-1, y=50, width=40, height=40),
+        ],
+        size=(100, 150, "mm"),
+    )
+    document = schemas.CreationDocument.model_validate(draft["document"])
+    larger = creation_pages.with_bleed(document, 3)
+    assert (larger.size.width, larger.size.height) == (106, 156)
+    places = [(i.x, i.y, i.width, i.height) for i in larger.pages[0].items]
+    # What fills the page goes on to the new edge. All others stay on the page.
+    assert places[0] == (0, 0, 106, 156)
+    assert places[1] == (23, 23, 60, 40)
+    assert places[2] == (3, 3, 100, 150)
+    assert places[3] == (13, 103, 80, 10)
+    assert places[4] == (0, 53, 42, 40)
+    assert document.size.width == 100
+
+
+@pytest.mark.asyncio
+async def test_export_with_more_paper(client, add_photo):  # noqa: F811
+    asset = await add_photo(_jpeg())
+    printed = _draft([_photo(asset.id)], size=(100, 150, "mm"), kind="book")
+    _, content = await _export(client, printed, "PDF", bleed=3)
+    assert _page_sizes(content) == [(106, 156)]
+    screen = await _create(client, _draft([_photo(asset.id)]))
+    answer = await client.post(f"{URL}/{screen['id']}/exports", json={"bleed": 3})
+    assert answer.status_code == 409
+
+
 def test_photos_are_only_as_large_as_needed():
     small, large = uuid.uuid4(), uuid.uuid4()
     draft = _draft(

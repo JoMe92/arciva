@@ -132,7 +132,7 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
 
-## Collages, posts and films
+## Collages, books and films
 
 | Key | Effect |
 | --- | --- |

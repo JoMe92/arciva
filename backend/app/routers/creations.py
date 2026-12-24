@@ -120,7 +120,9 @@ async def export(
 ) -> schemas.CreationJob:
     """Makes the finished files. The job is one of `/v1/export-jobs`."""
     try:
-        job = await creations.new_export(db, creation, body.format, body.page)
+        job = await creations.new_export(
+            db, creation, body.format, body.page, body.bleed
+        )
     except creations.CreationError as exc:
         raise HTTPException(409, str(exc)) from exc
     db.add(job)

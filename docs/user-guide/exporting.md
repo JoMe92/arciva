@@ -100,12 +100,12 @@ If several photos are selected, choose between:
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 
-## Collages, posts and films
+## Collages, books and films
 
 A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage, post or film** from the menu. On a phone in the library, it is under **More**.
+2. Choose **New collage, book or film** from the menu. On a phone in the library, it is under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 
@@ -124,11 +124,23 @@ The draft saves itself. If you changed it on two devices at the same time, Arciv
 
 If a photo of a draft is moved to the trash, its place stays empty until you restore the photo or remove the place.
 
+### Photo books
+
+1. Select photos, and choose **New collage, book or film** from the menu.
+2. Choose **Photo book** and a format. The title you enter goes on the cover.
+3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
+4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
+5. Choose **Export**, then **PDF**.
+
+**Extra paper on each side** is for print shops, which cut the pages after printing. Many ask for 3 mm. Photos at the edge of a page go on into it, so that no white line remains. Keep text some millimetres away from the edge.
+
+A book can have 100 pages. Ask your print shop for the exact size of its pages, and whether it wants the cover as a file of its own.
+
 ### Films
 
 A film shows your photos one after another, as a video for phones, televisions and social media.
 
-1. Select photos, and choose **New collage, post or film** from the menu.
+1. Select photos, and choose **New collage, book or film** from the menu.
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
 3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.

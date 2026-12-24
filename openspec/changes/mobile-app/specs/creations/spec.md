@@ -80,3 +80,18 @@ A user SHALL be able to make a film of a draft: its pages follow each other, eac
 #### Scenario: More photos
 - **WHEN** a user adds two photos to a film
 - **THEN** each gets a page of its own after the shown one
+
+### Requirement: Photo books
+A user SHALL be able to make a photo book of chosen photos: a cover with the title, and pages with all photos in their order. The number of photos SHALL change from page to page, or be the same on each. All pages SHALL be shown side by side, where a user opens and moves them. A PDF with a size in millimetres SHALL be able to have up to 20 mm more paper on each side, into which photos at an edge of the page go on, while everything else keeps its place and size on the page.
+
+#### Scenario: Book of chosen photos
+- **WHEN** a user makes a photo book of 60 photos
+- **THEN** it has a cover with the title, and all photos are on its pages in their order
+
+#### Scenario: Paper that is cut off
+- **WHEN** a user exports a book of 297 × 210 mm with 3 mm extra paper
+- **THEN** the pages of the PDF have 303 × 216 mm, and a photo that fills a page has no white line at its edge
+
+#### Scenario: Draft in pixels
+- **WHEN** a program asks for more paper around a draft in pixels
+- **THEN** the server answers with 409 and a message

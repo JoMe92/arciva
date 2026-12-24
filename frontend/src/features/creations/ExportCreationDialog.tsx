@@ -44,12 +44,14 @@ export default function ExportCreationDialog({
   const [format, setFormat] = useState<CreationFormat>(
     film ? 'MP4' : unit === 'mm' ? 'PDF' : 'JPEG'
   )
+  const [bleed, setBleed] = useState(0)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [files, setFiles] = useState<File[] | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   useEffect(() => () => abortRef.current?.abort(), [])
   const sharing = prefersSharing()
+  const paper = unit === 'mm' && bleed ? { bleed } : {}
 
   const make = async () => {
     const controller = new AbortController()
@@ -63,7 +65,7 @@ export default function ExportCreationDialog({
       if (!sharing) {
         const file = await exportCreation(
           id,
-          { format },
+          { format, ...paper },
           {
             signal,
             onProgress: ({ completed, total, percent = 0 }) =>
@@ -89,7 +91,7 @@ export default function ExportCreationDialog({
           await fetchExportedFile(
             await exportCreation(
               id,
-              { format, page },
+              { format, page, ...paper },
               {
                 signal,
                 onProgress:
@@ -165,6 +167,30 @@ export default function ExportCreationDialog({
             ? ` ${pages} images${sharing ? '' : ' in a ZIP archive'}.`
             : ''}
         </p>
+        {unit === 'mm' ? (
+          <label className="field-label">
+            Extra paper on each side
+            <select
+              value={bleed}
+              disabled={progress !== null}
+              onChange={({ target }) => {
+                setBleed(Number(target.value))
+                setFiles(null)
+              }}
+              className="field"
+            >
+              <option value={0}>None</option>
+              {[2, 3, 5].map((width) => (
+                <option key={width} value={width}>
+                  {width} mm
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">
+              Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.
+            </span>
+          </label>
+        ) : null}
         {files ? (
           <p role="status" className="message message--success">
             {files.length === 1 ? 'The file is ready.' : `${files.length} images are ready.`}

@@ -1,0 +1,134 @@
+import { requireBase, withBase } from './base'
+import { followExport, type ExportedFile, type ExportPhotosOptions } from './exports'
+import { request } from './request'
+
+/** In the unit of the page. Parts of it can lie outside of the page. */
+export type CreationPlace = { x: number; y: number; width: number; height: number }
+
+export type CreationPhoto = CreationPlace & {
+  type: 'photo'
+  asset_id: string
+  /** The place is filled and the photo cut off, instead of shown as a whole. */
+  fill: boolean
+  /** Which part is shown if the place is filled, from 0 (left, top) to 1. */
+  focus_x: number
+  focus_y: number
+  zoom: number
+}
+
+export type CreationText = CreationPlace & {
+  type: 'text'
+  /** Lines only break where the user breaks them. */
+  text: string
+  size: number
+  color: string
+  align: 'left' | 'center' | 'right'
+}
+
+export type CreationItem = CreationPhoto | CreationText
+/** The last item is on top. */
+export type CreationPage = { background: string; items: CreationItem[] }
+export type CreationSize = { width: number; height: number; unit: 'mm' | 'px' }
+export type CreationDocument = { version: 1; size: CreationSize; pages: CreationPage[] }
+export type CreationKind = 'collage' | 'post'
+export type CreationFormat = 'JPEG' | 'PNG' | 'PDF'
+
+type CreationInfo = {
+  id: string
+  kind: CreationKind
+  title: string
+  project_id: string | null
+  revision: number
+  created_at: string
+  updated_at: string
+}
+
+export type CreationSummary = CreationInfo & {
+  size: CreationSize
+  page_count: number
+  photo_count: number
+  first_page: CreationPage
+  thumbs: Record<string, string | null>
+}
+
+/** A photo with the edits that it has in the draft. */
+export type CreationAsset = {
+  id: string
+  name: string
+  raw: boolean
+  width: number | null
+  height: number | null
+  thumb_url: string | null
+  medium_url: string | null
+  grid_url: string | null
+  preview_url: string | null
+  edits: { quick_fix?: unknown } | null
+}
+
+export type Creation = CreationInfo & {
+  document: CreationDocument
+  photos: CreationAsset[]
+  /** Photos that are in the trash or deleted. */
+  missing: string[]
+}
+
+const PATH = '/v1/creations'
+
+/** The font of the texts, the same as in the finished files. */
+export const creationFontUrl = () => requireBase(`${PATH}/font.ttf`)
+
+const withUrls = (creation: Creation): Creation => ({
+  ...creation,
+  photos: creation.photos.map((photo) => ({
+    ...photo,
+    thumb_url: withBase(photo.thumb_url),
+    medium_url: withBase(photo.medium_url),
+    grid_url: withBase(photo.grid_url),
+    preview_url: withBase(photo.preview_url),
+  })),
+})
+
+export async function fetchCreations(): Promise<CreationSummary[]> {
+  const creations = await request<CreationSummary[]>(PATH)
+  return creations.map((creation) => ({
+    ...creation,
+    thumbs: Object.fromEntries(
+      Object.entries(creation.thumbs).map(([id, url]) => [id, withBase(url)])
+    ),
+  }))
+}
+
+export const fetchCreation = async (id: string) =>
+  withUrls(await request<Creation>(`${PATH}/${id}`))
+
+export const createCreation = async (
+  creation: Pick<Creation, 'kind' | 'title' | 'project_id' | 'document'>
+) => withUrls(await request<Creation>(PATH, { method: 'POST', body: JSON.stringify(creation) }))
+
+/** Fails with status 409 if another device changed the draft since `revision`. */
+export const saveCreation = async (
+  id: string,
+  change: Pick<Creation, 'revision' | 'title' | 'document'>
+) =>
+  withUrls(
+    await request<Creation>(`${PATH}/${id}`, { method: 'PUT', body: JSON.stringify(change) })
+  )
+
+export const trashCreation = (id: string) => request<void>(`${PATH}/${id}`, { method: 'DELETE' })
+
+export const restoreCreation = (id: string) =>
+  request<void>(`${PATH}/${id}/restore`, { method: 'POST' })
+
+/** Makes the finished file. Several images come as an archive, unless `page` names one. */
+export async function exportCreation(
+  id: string,
+  body: { format: CreationFormat; page?: number },
+  options: ExportPhotosOptions = {}
+): Promise<ExportedFile> {
+  const { job_id } = await request<{ job_id: string }>(`${PATH}/${id}/exports`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    signal: options.signal,
+  })
+  return followExport(job_id, options)
+}

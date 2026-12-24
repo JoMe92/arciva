@@ -7,8 +7,8 @@
 ## 2. Drafts, collages and posts in the web app
 - [x] 2.1 Format, table and API for drafts, with final positions so that no device has to calculate a layout
 - [x] 2.2 Export of drafts as image and PDF
-- [ ] 2.3 Collage with white space and exact positions
-- [ ] 2.4 Posts with the formats of the networks
+- [x] 2.3 Collage with white space and exact positions
+- [x] 2.4 Posts with the formats of the networks
 
 ## 3. Android: photos of the phone
 - [ ] 3.1 Test on a device: a grid with 50,000 photos, and a film with a transition

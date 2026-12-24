@@ -22,6 +22,7 @@ import {
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
+import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -67,6 +68,7 @@ export function TopBar({
   backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
+  onCompose,
   onCopyEdits,
   onPasteEdits,
   onPasteChosen,
@@ -111,6 +113,8 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
+  /** Starts a collage or post. */
+  onCompose?: () => void
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -284,6 +288,16 @@ export function TopBar({
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(onCompose
+      ? [
+          {
+            key: 'compose',
+            label: 'New collage or post…',
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: onCompose,
           },
         ]
       : []),

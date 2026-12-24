@@ -1,0 +1,344 @@
+import type {
+  CreationDocument,
+  CreationItem,
+  CreationPage,
+  CreationPhoto,
+  CreationPlace,
+  CreationSize,
+  CreationText,
+} from '../../shared/api/creations'
+import { collagePlaces } from '../workspace/socialCanvas'
+
+export type Format = CreationSize & {
+  id: string
+  label: string
+  /** What the apps cover with their own buttons, as fractions of the height. */
+  covered?: { top: number; bottom: number }
+}
+
+export const FORMAT_GROUPS: { label: string; formats: Format[] }[] = [
+  {
+    label: 'Social media',
+    formats: [
+      { id: 'portrait', label: 'Portrait 4:5', width: 2160, height: 2700, unit: 'px' },
+      { id: 'tall', label: 'Portrait 3:4', width: 2160, height: 2880, unit: 'px' },
+      { id: 'square', label: 'Square 1:1', width: 2160, height: 2160, unit: 'px' },
+      { id: 'landscape', label: 'Landscape 1.91:1', width: 2160, height: 1131, unit: 'px' },
+      {
+        id: 'story',
+        label: 'Story, Reel, TikTok 9:16',
+        width: 2160,
+        height: 3840,
+        unit: 'px',
+        covered: { top: 0.14, bottom: 0.2 },
+      },
+    ],
+  },
+  {
+    label: 'Print',
+    formats: [
+      { id: '10x15', label: '10 × 15 cm', width: 100, height: 150, unit: 'mm' },
+      { id: '13x18', label: '13 × 18 cm', width: 130, height: 180, unit: 'mm' },
+      { id: '20x20', label: '20 × 20 cm', width: 200, height: 200, unit: 'mm' },
+      { id: '30x30', label: '30 × 30 cm', width: 300, height: 300, unit: 'mm' },
+      { id: 'a5', label: 'A5', width: 148, height: 210, unit: 'mm' },
+      { id: 'a4', label: 'A4', width: 210, height: 297, unit: 'mm' },
+      { id: 'a4-landscape', label: 'A4 landscape', width: 297, height: 210, unit: 'mm' },
+      { id: 'a3', label: 'A3', width: 297, height: 420, unit: 'mm' },
+      { id: 'a3-landscape', label: 'A3 landscape', width: 420, height: 297, unit: 'mm' },
+    ],
+  },
+]
+export const FORMATS = FORMAT_GROUPS.flatMap(({ formats }) => formats)
+
+export const formatOf = ({ width, height, unit }: CreationSize) =>
+  FORMATS.find(
+    (format) => format.width === width && format.height === height && format.unit === unit
+  )
+
+/** The same limits as on the server. */
+export const SIZE_LIMITS = { mm: [20, 1200], px: [100, 7100] } as const
+export const MAX_ITEMS = 60
+export const MAX_PAGES = 100
+export const MAX_ZOOM = 8
+/** Distance between lines of text, as a part of the size of the letters. */
+export const LINE_HEIGHT = 1.25
+
+/** Tenths of a millimetre, or whole pixels. */
+export const roundTo = (value: number, unit: CreationSize['unit']) =>
+  unit === 'mm' ? Math.round(value * 10) / 10 : Math.round(value)
+
+const rounded = <T extends CreationPlace>(item: T, unit: CreationSize['unit']): T => ({
+  ...item,
+  x: roundTo(item.x, unit),
+  y: roundTo(item.y, unit),
+  width: Math.max(1, roundTo(item.width, unit)),
+  height: Math.max(1, roundTo(item.height, unit)),
+})
+
+export type Spacing = {
+  /** Around all photos, as a fraction of the short side of the page. */
+  border: number
+  /** Between the photos. */
+  gap: number
+}
+export const NORMAL_SPACING: Spacing = { border: 0.05, gap: 0.025 }
+
+/** The space that the photos of a page have, or the usual one if they lie freely. */
+export function spacingOf({ items }: CreationPage, { width, height }: CreationSize): Spacing {
+  const short = Math.min(width, height)
+  const [first, second] = items.filter(({ type }) => type === 'photo')
+  if (!first) return NORMAL_SPACING
+  const border = first.x / short
+  const beside = second && second.y === first.y
+  const gap = second
+    ? (beside ? second.x - first.x - first.width : second.y - first.y - first.height) / short
+    : border / 2
+  const regular = Math.abs(first.x - first.y) <= 1 && border >= 0 && border <= 0.3
+  return regular && gap >= 0 && gap <= 0.1 ? { border, gap } : NORMAL_SPACING
+}
+
+/** Width / height of photos, as they are shown with their edits. */
+export type Ratios = Record<string, number | undefined>
+const DEFAULT_RATIO = 1.5
+
+/** Puts the photos of a page in rows. Texts stay where they are. */
+export function arrange(
+  page: CreationPage,
+  size: CreationSize,
+  ratios: Ratios,
+  { border, gap }: Spacing
+): CreationPage {
+  const photos = page.items.filter((item) => item.type === 'photo')
+  if (!photos.length) return page
+  const places = collagePlaces(
+    photos.map(({ asset_id }) => ratios[asset_id] ?? DEFAULT_RATIO),
+    size,
+    border,
+    gap
+  )
+  let next = 0
+  return {
+    ...page,
+    items: page.items.map((item) =>
+      item.type === 'photo' ? rounded({ ...item, ...places[next++] }, size.unit) : item
+    ),
+  }
+}
+
+export const newPhoto = (assetId: string, place: CreationPlace, fill = true): CreationPhoto => ({
+  type: 'photo',
+  asset_id: assetId,
+  ...place,
+  fill,
+  focus_x: 0.5,
+  focus_y: 0.5,
+  zoom: 1,
+})
+
+const EMPTY_PLACE = { x: 0, y: 0, width: 1, height: 1 }
+
+export function newDocument(
+  photoIds: string[],
+  { width, height, unit }: CreationSize,
+  options: { perPage: number; fill: boolean; ratios: Ratios }
+): CreationDocument {
+  const size = { width, height, unit }
+  const pages: CreationPage[] = []
+  for (let first = 0; first < Math.max(1, photoIds.length); first += options.perPage) {
+    const items = photoIds
+      .slice(first, first + options.perPage)
+      .map((id) => newPhoto(id, EMPTY_PLACE, options.fill))
+    const page: CreationPage = { background: '#ffffff', items }
+    pages.push(arrange(page, size, options.ratios, NORMAL_SPACING))
+  }
+  return { version: 1, size, pages }
+}
+
+export const textHeight = ({ text, size }: Pick<CreationText, 'text' | 'size'>) =>
+  text.split('\n').length * size * LINE_HEIGHT
+
+export function newText({ width, height, unit }: CreationSize): CreationText {
+  const size = Math.max(1, roundTo(Math.min(width, height) * 0.06, unit))
+  const text = 'Your text'
+  const place = {
+    x: width * 0.1,
+    y: (height - size * LINE_HEIGHT) / 2,
+    width: width * 0.8,
+    height: size * LINE_HEIGHT,
+  }
+  return rounded({ type: 'text', text, size, color: '#1f1e1b', align: 'center', ...place }, unit)
+}
+
+/** Another size of the page: everything stays together, in the middle. */
+export function resizeDocument(
+  document: CreationDocument,
+  { width, height, unit }: CreationSize
+): CreationDocument {
+  const old = document.size
+  const scale = Math.min(width / old.width, height / old.height)
+  const left = (width - old.width * scale) / 2
+  const top = (height - old.height * scale) / 2
+  return {
+    ...document,
+    size: { width, height, unit },
+    pages: document.pages.map((page) => ({
+      ...page,
+      items: page.items.map((item) => {
+        const place = {
+          x: left + item.x * scale,
+          y: top + item.y * scale,
+          width: item.width * scale,
+          height: item.height * scale,
+        }
+        return item.type === 'text'
+          ? rounded({ ...item, ...place, size: Math.max(1, item.size * scale) }, unit)
+          : rounded({ ...item, ...place }, unit)
+      }),
+    })),
+  }
+}
+
+/** Lines that a moved edge has met, in the unit of the page. */
+export type Guides = { x?: number; y?: number }
+
+/** The smallest step that brings one of the edges to a line, if one is near. */
+function nearest(edges: number[], lines: number[], reach: number) {
+  let best: { step: number; line: number } | null = null
+  for (const edge of edges) {
+    for (const line of lines) {
+      const step = line - edge
+      if (Math.abs(step) <= reach && (!best || Math.abs(step) < Math.abs(best.step)))
+        best = { step, line }
+    }
+  }
+  return best
+}
+
+const linesOf = (length: number, others: { from: number; length: number }[]) => [
+  0,
+  length / 2,
+  length,
+  ...others.flatMap((other) => [
+    other.from,
+    other.from + other.length / 2,
+    other.from + other.length,
+  ]),
+]
+
+const across = (items: CreationPlace[]) => items.map(({ x, width }) => ({ from: x, length: width }))
+const down = (items: CreationPlace[]) => items.map(({ y, height }) => ({ from: y, length: height }))
+
+/** Moves an item. Near an edge or a middle of the page or of `others`, it meets it. */
+export function moveItem<T extends CreationItem>(
+  item: T,
+  by: { x: number; y: number },
+  size: CreationSize,
+  others: CreationPlace[] = [],
+  reach = 0
+): { item: T; guides: Guides } {
+  let x = item.x + by.x
+  let y = item.y + by.y
+  const guides: Guides = {}
+  if (reach > 0) {
+    const { width, height } = item
+    const toX = nearest([x, x + width / 2, x + width], linesOf(size.width, across(others)), reach)
+    const toY = nearest([y, y + height / 2, y + height], linesOf(size.height, down(others)), reach)
+    if (toX) {
+      x += toX.step
+      guides.x = toX.line
+    }
+    if (toY) {
+      y += toY.step
+      guides.y = toY.line
+    }
+  }
+  return { item: rounded({ ...item, x, y }, size.unit), guides }
+}
+
+export type Corner = { right: boolean; bottom: boolean }
+
+/**
+ * Pulls a corner. The opposite one stays. Texts get larger letters, and photos that are
+ * shown as a whole, or with `keep`, keep their proportions.
+ */
+export function resizeItem<T extends CreationItem>(
+  item: T,
+  corner: Corner,
+  by: { x: number; y: number },
+  size: CreationSize,
+  others: CreationPlace[] = [],
+  { reach = 0, keep = false } = {}
+): { item: T; guides: Guides } {
+  const least = Math.max(1, Math.min(size.width, size.height) / 50)
+  const guides: Guides = {}
+  let edgeX = (corner.right ? item.x + item.width : item.x) + by.x
+  let edgeY = (corner.bottom ? item.y + item.height : item.y) + by.y
+  const proportional = keep || item.type === 'text' || !item.fill
+  if (reach > 0 && !proportional) {
+    const toX = nearest([edgeX], linesOf(size.width, across(others)), reach)
+    const toY = nearest([edgeY], linesOf(size.height, down(others)), reach)
+    if (toX) edgeX = guides.x = toX.line
+    if (toY) edgeY = guides.y = toY.line
+  }
+  let width = Math.max(least, corner.right ? edgeX - item.x : item.x + item.width - edgeX)
+  let height = Math.max(least, corner.bottom ? edgeY - item.y : item.y + item.height - edgeY)
+  let scale = 1
+  if (proportional) {
+    scale = Math.max(width / item.width, height / item.height)
+    width = item.width * scale
+    height = item.height * scale
+  }
+  const place = {
+    x: corner.right ? item.x : item.x + item.width - width,
+    y: corner.bottom ? item.y : item.y + item.height - height,
+    width,
+    height,
+  }
+  const next = { ...item, ...place }
+  if (next.type === 'text') {
+    next.size = Math.max(1, roundTo(next.size * scale, size.unit))
+    next.height = textHeight(next)
+  }
+  return { item: rounded(next, size.unit), guides }
+}
+
+/** The topmost item at a point, or -1. */
+export function itemAt(items: CreationItem[], x: number, y: number): number {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]
+    const inside = x >= item.x && x <= item.x + item.width
+    if (inside && y >= item.y && y <= item.y + item.height) return index
+  }
+  return -1
+}
+
+export const moved = <T>(list: T[], from: number, to: number): T[] => {
+  const next = list.slice()
+  next.splice(to, 0, ...next.splice(from, 1))
+  return next
+}
+
+export const photoIdsOf = (pages: CreationPage[]) => [
+  ...new Set(
+    pages.flatMap(({ items }) =>
+      items.flatMap((item) => (item.type === 'photo' ? item.asset_id : []))
+    )
+  ),
+]
+
+/** How a size is shown: paper in centimetres, screens in pixels. */
+export const sizeLabel = ({ width, height, unit }: CreationSize) =>
+  unit === 'mm' ? `${width / 10} × ${height / 10} cm` : `${width} × ${height} px`
+
+/** Equal content, whatever order the fields have. */
+export const sameContent = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  const [left, right] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => sameContent(left[key], right[key]))
+  )
+}

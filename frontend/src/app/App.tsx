@@ -20,6 +20,8 @@ const Similar = lazy(pages.similar)
 const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
 const Galleries = lazy(pages.galleries)
+const Creations = lazy(pages.creations)
+const CreationEditor = lazy(pages.creationEditor)
 const SharedGallery = lazy(pages.sharedGallery)
 
 const AppRoutes: React.FC = () => (
@@ -36,6 +38,8 @@ const AppRoutes: React.FC = () => (
         <Route path="/map" element={<PhotoMap />} />
         <Route path="/switch" element={<Switch />} />
         <Route path="/galleries" element={<Galleries />} />
+        <Route path="/creations" element={<Creations />} />
+        <Route path="/creations/:id" element={<CreationEditor />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

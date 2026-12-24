@@ -148,11 +148,30 @@ export async function exportSelectedPhotos(
     signal: options.signal,
   })
   if (!createRes.ok) throw await errorFrom(createRes)
-  let job: ExportJobRecord = await createRes.json()
-  const normalizedTotal = job.total_photos ?? totalPhotos
-  options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })
+  return finishedFile(await createRes.json(), totalPhotos, options)
+}
 
-  job = await waitForJobCompletion(job, normalizedTotal, options)
+/** Waits for an export that something else has started. */
+export async function followExport(
+  id: string,
+  options: ExportPhotosOptions = {}
+): Promise<ExportedFile> {
+  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${id}`), {
+    credentials: 'include',
+    signal: options.signal,
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return finishedFile(await res.json(), 1, options)
+}
+
+async function finishedFile(
+  created: ExportJobRecord,
+  totalPhotos: number,
+  options: ExportPhotosOptions
+): Promise<ExportedFile> {
+  const total = created.total_photos ?? totalPhotos
+  options.onProgress?.({ completed: created.exported_files ?? 0, total })
+  const job = await waitForJobCompletion(created, total, options)
   if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
   return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }

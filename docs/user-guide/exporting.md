@@ -85,6 +85,30 @@ If several photos are selected, choose between:
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 
+## Collages and posts
+
+A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
+
+1. Select photos in a project or in the library.
+2. Choose **New collage or post** from the menu. On a phone in the library, it is under **More**.
+3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
+4. Arrange the page, and choose **Export**.
+
+**Library → Collages** lists all your drafts. There you can also start with an empty page.
+
+- **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
+- **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.
+- **Place freely:** drag a photo or a text. It snaps to the edges and middles of the page and of the others; hold `Alt` to prevent this. Pull a corner to change the size. For exact positions, enter the numbers in millimetres or pixels. Photos may overlap, and go beyond the page.
+- **Part of the photo:** **Fill** cuts the photo to its place. Zoom, and move it left, right, up or down. **Whole photo** shows all of it.
+- **Text:** lines break only where you press Enter. There is one font, with Latin, Greek and Cyrillic letters. Emoji are not possible.
+- **Show what the apps cover** marks the areas of a 9:16 page where Instagram and TikTok put their own buttons. They are approximate, and change with the apps.
+
+The draft saves itself. If you changed it on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
+
+**Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
+
+If a photo of a draft is moved to the trash, its place stays empty until you restore the photo or remove the place.
+
 ## Download all originals
 
 **Settings → Download all originals** gives you one ZIP file with all originals of your library, sorted into a folder for each day. Edits and photos in the trash are not included. If the download is interrupted, your browser can continue it.

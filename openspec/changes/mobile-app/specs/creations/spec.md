@@ -43,3 +43,25 @@ A deleted draft SHALL be restorable until the time for the trash is over, and SH
 #### Scenario: Undo
 - **WHEN** a user deletes a draft and takes it back
 - **THEN** it is as it was before
+
+### Requirement: Editor
+A user SHALL be able to start a draft from chosen photos, to move and resize photos and texts with a finger, a mouse, the keyboard and by entering numbers, and to undo every change. The page in the editor SHALL look like the exported file.
+
+#### Scenario: Post with several images
+- **WHEN** a user chooses three photos, the format 4:5 and one photo on a page
+- **THEN** the draft has three pages, and its export has three images in this order
+
+#### Scenario: White space
+- **WHEN** a user sets the white space around the photos to 10 %
+- **THEN** all photos of the page lie in rows, 10 % of the short side away from its edges
+
+#### Scenario: Phone
+- **WHEN** a user opens a draft on a phone
+- **THEN** the page and its settings are both visible, in portrait and in landscape
+
+### Requirement: Drafts save themselves
+The editor SHALL save changes without a button, also when it is closed, and SHALL say when something could not be saved.
+
+#### Scenario: Changed on another device
+- **WHEN** the draft was changed on another device meanwhile
+- **THEN** the user can keep the own version as a copy or open the other one

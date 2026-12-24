@@ -25,7 +25,9 @@ import {
   type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import CollageIcon from '../../shared/icons/CollageIcon'
 import LinkIcon from '../../shared/icons/LinkIcon'
+import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
@@ -574,6 +576,7 @@ export default function ImageHubBrowser({
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const [sharing, setSharing] = useState<string[] | null>(null)
+  const [composing, setComposing] = useState<ChosenPhoto[] | null>(null)
   const askForExport = (list: HubTile[]) => {
     setNotice(null)
     setExporting(list)
@@ -641,6 +644,26 @@ export default function ImageHubBrowser({
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),
     },
+    // A page cannot play a video.
+    ...(list.some(({ primary }) => primary.type !== 'VIDEO')
+      ? [
+          {
+            key: 'compose',
+            more: true,
+            label: 'New collage or post…',
+            shortLabel: 'Collage',
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: () =>
+              setComposing(
+                list.flatMap(({ primary: { type, asset_id, width, height } }) =>
+                  type === 'VIDEO'
+                    ? []
+                    : { id: asset_id, ratio: width && height ? width / height : undefined }
+                )
+              ),
+          },
+        ]
+      : []),
     {
       key: 'share-gallery',
       more: true,
@@ -1500,6 +1523,14 @@ export default function ImageHubBrowser({
               edited: hasLatestEdits(primary),
             }))}
             onClose={() => setExporting(null)}
+          />
+        ) : null}
+        {composing ? (
+          <NewCreationDialog
+            photos={composing}
+            projectId={null}
+            title=""
+            onClose={() => setComposing(null)}
           />
         ) : null}
         {sharing ? (

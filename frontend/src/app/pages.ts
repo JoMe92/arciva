@@ -13,6 +13,8 @@ export const pages = {
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
   galleries: () => import('../pages/Galleries'),
+  creations: () => import('../pages/Creations'),
+  creationEditor: () => import('../pages/CreationEditor'),
   sharedGallery: () => import('../pages/SharedGallery'),
 }
 
@@ -52,6 +54,11 @@ export function startPage(pathname: string) {
   } else if (pathname === '/galleries') {
     requestEarly('/v1/galleries')
     code = pages.galleries
+  } else if (pathname === '/creations') {
+    requestEarly('/v1/creations')
+    code = pages.creations
+  } else if (pathname.startsWith('/creations/')) {
+    code = pages.creationEditor
   }
   // The router shows the error when it needs the page.
   code().catch(() => undefined)

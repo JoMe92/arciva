@@ -181,6 +181,7 @@ import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
+import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 240
@@ -803,6 +804,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [printing, setPrinting] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
+  const [composing, setComposing] = useState<ChosenPhoto[] | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
@@ -3125,6 +3127,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
             onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
+            onCompose={
+              socialPhotos.length && !cropping
+                ? () =>
+                    setComposing(
+                      socialPhotos.map(({ id, aspectRatio }) => ({
+                        id,
+                        ratio: aspectRatio ?? undefined,
+                      }))
+                    )
+                : undefined
+            }
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
@@ -3555,6 +3568,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             photos={actionCount > 0 ? selectedPhotos : visible}
             projectId={projectId ?? null}
             onClose={() => setPrinting(false)}
+          />
+        ) : null}
+        {composing ? (
+          <NewCreationDialog
+            photos={composing}
+            projectId={projectId ?? null}
+            title={projectName}
+            onClose={() => setComposing(null)}
           />
         ) : null}
         {socialExportOpen && socialPhotos.length ? (

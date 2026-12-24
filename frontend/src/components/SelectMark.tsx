@@ -1,0 +1,46 @@
+import React from 'react'
+import { CheckIcon } from '../features/workspace/components/icons'
+
+/** The circle on a photo that says whether it is selected. */
+export function SelectMark({ selected }: { selected: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-white shadow ${
+        selected ? 'bg-primary text-primary-contrast' : 'bg-black/25'
+      }`}
+    >
+      {selected ? <CheckIcon className="h-4 w-4" /> : null}
+    </span>
+  )
+}
+
+/**
+ * The same circle as a button, for photos that do something else when they are clicked.
+ * Appears below the mouse. The parent has the classes `group` and `relative`.
+ */
+export function SelectButton({
+  name,
+  selected,
+  onClick,
+}: {
+  name: string
+  selected: boolean
+  onClick: (event: React.MouseEvent) => void
+}) {
+  return (
+    <button
+      type="button"
+      // The keys of the grid select as well, and the way through it stays short.
+      tabIndex={-1}
+      aria-label={`Select ${name}`}
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`absolute right-0 top-0 flex h-control min-w-control items-start justify-end p-1.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${
+        selected ? '' : 'opacity-0'
+      }`}
+    >
+      <SelectMark selected={selected} />
+    </button>
+  )
+}

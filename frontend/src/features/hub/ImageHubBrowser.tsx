@@ -1486,9 +1486,16 @@ export default function ImageHubBrowser({
                       }
                       onClick={(event) => {
                         if (tile.phone) setPhonePhoto(tile.phone)
-                        else if (mode === 'select' || picked) pick(tile, event.shiftKey)
+                        // Ctrl selects in every grid, without a button before.
+                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                          pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
+                      onSelect={
+                        mode === 'page' && !picked && !compact && !tile.phone
+                          ? (event) => pick(tile, event.shiftKey)
+                          : undefined
+                      }
                       onContextMenu={(event) => openTileMenu(tile, event)}
                     />
                   )}

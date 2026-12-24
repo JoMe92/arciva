@@ -132,7 +132,6 @@ describe('TopBar layout', () => {
       'Move to trash',
       'Stack RAW pairs',
       'Next photo after rating',
-      'Dark theme',
       'Settings',
       'User guide',
       'Log out',
@@ -140,6 +139,41 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('shows only what belongs to the open photo on a phone', () => {
+    render(
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="detail"
+          layout="mobile"
+          photoPosition="1 of 3"
+          onRemove={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW pairs' })).toBeNull()
+  })
+
+  it('has a menu for sharing on a desktop, and leaves the photos to the bar below', () => {
+    const onPrint = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" onPrint={onPrint} onTurn={vi.fn()} />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: /Turn|Print/ })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Print 3 photos' }))
+    expect(onPrint).toHaveBeenCalledOnce()
   })
 
   it('resets the filters from the header where there is no row for them', () => {
@@ -180,13 +214,7 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual([
-      'Stack RAW pairs',
-      'Next photo after rating',
-      'Dark theme',
-      'Settings',
-      'User guide',
-    ])
+    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Settings', 'User guide'])
   })
 
   it('starts one automatic correction', () => {

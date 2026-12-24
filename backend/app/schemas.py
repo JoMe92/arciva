@@ -1128,11 +1128,22 @@ class CropSettings(BaseModel):
             return 0.0
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+#: From -1 to 1, where 0 changes nothing.
+Change = Annotated[float, Field(ge=-1, le=1)]
+Degrees = Annotated[float, Field(ge=0, le=360)]
+
+
 class ExposureSettings(BaseModel):
     exposure: float = 0.0
     contrast: float = 1.0
     highlights: float = 0.0
     shadows: float = 0.0
+    #: The brightest and the darkest tones.
+    whites: Change = 0.0
+    blacks: Change = 0.0
+    #: The middle. Black and white stay.
+    brightness: Change = 0.0
 
 
 class ColorSettings(BaseModel):
@@ -1169,6 +1180,26 @@ class CurvesSettings(BaseModel):
     red: Optional[ChannelCurve] = None
     green: Optional[ChannelCurve] = None
     blue: Optional[ChannelCurve] = None
+    #: Changes the brightness and keeps the color.
+    luminance: Optional[ChannelCurve] = None
+
+
+class LevelRange(BaseModel):
+    """Spreads the tones from `black` to `white` over `outBlack` to `outWhite`."""
+
+    black: Share = 0.0
+    white: Share = 1.0
+    #: More than 1 makes the middle brighter.
+    gamma: Annotated[float, Field(ge=0.1, le=10)] = 1.0
+    outBlack: Share = 0.0
+    outWhite: Share = 1.0
+
+
+class LevelsSettings(BaseModel):
+    master: Optional[LevelRange] = None
+    red: Optional[LevelRange] = None
+    green: Optional[LevelRange] = None
+    blue: Optional[LevelRange] = None
 
 
 class HslRangeSettings(BaseModel):
@@ -1186,6 +1217,57 @@ class HslSettings(BaseModel):
     blue: Optional[HslRangeSettings] = None
     purple: Optional[HslRangeSettings] = None
     magenta: Optional[HslRangeSettings] = None
+
+
+class PointColor(BaseModel):
+    """Changes the colors that are similar to one from the photo."""
+
+    hue: Degrees
+    saturation: Share
+    luminance: Share
+    #: How different a color may be, in degrees and as shares.
+    hueRange: Annotated[float, Field(ge=1, le=180)] = 30.0
+    saturationRange: Annotated[float, Field(ge=0, le=2)] = 0.5
+    luminanceRange: Annotated[float, Field(ge=0, le=2)] = 0.5
+    hueShift: Change = 0.0
+    saturationShift: Change = 0.0
+    luminanceShift: Change = 0.0
+    #: How much similar colors become the chosen one.
+    uniformity: Share = 0.0
+
+
+class BlackWhiteSettings(BaseModel):
+    """Shades of gray, in which every color can be darker or brighter."""
+
+    enabled: bool = True
+    red: Change = 0.0
+    orange: Change = 0.0
+    yellow: Change = 0.0
+    green: Change = 0.0
+    aqua: Change = 0.0
+    blue: Change = 0.0
+    purple: Change = 0.0
+    magenta: Change = 0.0
+
+
+class GradingWheel(BaseModel):
+    hue: Degrees = 0.0
+    saturation: Share = 0.0
+    luminance: Change = 0.0
+
+
+class ColorGradingSettings(BaseModel):
+    shadows: Optional[GradingWheel] = None
+    midtones: Optional[GradingWheel] = None
+    highlights: Optional[GradingWheel] = None
+    #: All tones.
+    global_: Optional[GradingWheel] = Field(default=None, alias="global")
+    #: How much the parts overlap.
+    blending: Share = 0.5
+    balance: Change = 0.0
+
+    # `global` is a keyword of Python.
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
 
 class SplitToningSettings(BaseModel):
@@ -1207,6 +1289,19 @@ class SharpenSettings(BaseModel):
     amount: float = 0.0
     radius: float = 1.0
     threshold: float = 0.0
+    #: From 0 (everything) to 1 (only strong edges).
+    masking: Share = 0.0
+
+
+class TextureSettings(BaseModel):
+    amount: Change = 0.0
+
+
+class DefringeSettings(BaseModel):
+    """Takes the color from purple and green fringes at edges."""
+
+    purple: Share = 0.0
+    green: Share = 0.0
 
 
 class ClaritySettings(BaseModel):
@@ -1231,7 +1326,6 @@ class LensDistortionSettings(BaseModel):
 #: A mask may begin or end outside of the photo.
 Coordinate = Annotated[float, Field(ge=-10, le=10, allow_inf_nan=False)]
 Position = Tuple[Coordinate, Coordinate]
-Share = Annotated[float, Field(ge=0, le=1)]
 #: A length, as a fraction of the long edge of the photo.
 Length = Annotated[float, Field(ge=0, le=10)]
 Quarters = Annotated[int, Field(ge=0, le=3)]
@@ -1328,15 +1422,24 @@ MaskPart = Annotated[
 ]
 
 
+#: As many as the interface offers.
+PointColors = Annotated[List[PointColor], Field(max_length=8)]
+
+
 class LayerAdjustments(BaseModel):
     """The adjustments that make sense for a part of a photo."""
 
     exposure: Optional[ExposureSettings] = None
     color: Optional[ColorSettings] = None
+    levels: Optional[LevelsSettings] = None
     curves: Optional[CurvesSettings] = None
     hsl: Optional[HslSettings] = None
+    pointColors: Optional[PointColors] = None
+    blackWhite: Optional[BlackWhiteSettings] = None
+    colorGrading: Optional[ColorGradingSettings] = None
     splitToning: Optional[SplitToningSettings] = None
     sharpen: Optional[SharpenSettings] = None
+    texture: Optional[TextureSettings] = None
     clarity: Optional[ClaritySettings] = None
     dehaze: Optional[DehazeSettings] = None
 
@@ -1392,14 +1495,20 @@ class QuickFixAdjustments(BaseModel):
     color: Optional[ColorSettings] = None
     grain: Optional[GrainSettings] = None
     geometry: Optional[GeometrySettings] = None
+    levels: Optional[LevelsSettings] = None
     curves: Optional[CurvesSettings] = None
     hsl: Optional[HslSettings] = None
+    pointColors: Optional[PointColors] = None
+    blackWhite: Optional[BlackWhiteSettings] = None
+    colorGrading: Optional[ColorGradingSettings] = None
     splitToning: Optional[SplitToningSettings] = None
     vignette: Optional[VignetteSettings] = None
     sharpen: Optional[SharpenSettings] = None
+    texture: Optional[TextureSettings] = None
     clarity: Optional[ClaritySettings] = None
     dehaze: Optional[DehazeSettings] = None
     denoise: Optional[DenoiseSettings] = None
+    defringe: Optional[DefringeSettings] = None
     distortion: Optional[LensDistortionSettings] = None
     #: Repairs of single places, applied before everything else.
     retouch: Optional[List[RetouchStep]] = Field(default=None, max_length=500)

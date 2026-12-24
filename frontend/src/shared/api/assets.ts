@@ -315,6 +315,12 @@ export type QuickFixAdjustmentsPayload = {
   curves?: any | null // Simplified for shared type, ideally strict
   hsl?: any | null
   splitToning?: any | null
+  levels?: any | null
+  pointColors?: any[] | null
+  blackWhite?: any | null
+  colorGrading?: any | null
+  texture?: any | null
+  defringe?: any | null
   vignette?: any | null
   sharpen?: any | null
   clarity?: any | null

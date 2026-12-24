@@ -530,6 +530,33 @@ class PhotoStackIn(PhotoStack):
         return self
 
 
+class MergeKind(str, Enum):
+    HDR = "hdr"
+    PANORAMA = "panorama"
+
+
+class PanoramaShape(str, Enum):
+    FLAT = "flat"
+    CYLINDER = "cylinder"
+    SPHERE = "sphere"
+
+
+class PhotoMergeIn(BaseModel):
+    kind: MergeKind
+    asset_ids: list[UUID] = Field(min_length=2, max_length=40)
+    #: Only for panoramas. The one that suits the photos if empty.
+    shape: Optional[PanoramaShape] = None
+
+
+class PhotoMergeCreate(PhotoMergeIn):
+    #: Puts the photos on a stack, with the result on top.
+    stack: bool = False
+
+
+class PhotoMergeOut(BaseModel):
+    asset_id: UUID
+
+
 class AssetDerivativeOut(BaseModel):
     variant: str
     width: int

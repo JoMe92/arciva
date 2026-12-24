@@ -13,6 +13,8 @@ import {
   PrintIcon,
   SettingsIcon,
   ShortcutIcon,
+  MergeIcon,
+  PanoramaIcon,
   StackIcon,
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
@@ -25,6 +27,7 @@ import { countLabel } from '../../hub/utils'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
@@ -68,6 +71,7 @@ export function TopBar({
   onCompare,
   onSlideshow,
   onPrint,
+  onMerge,
   stack,
   photoPosition,
 }: {
@@ -114,6 +118,8 @@ export function TopBar({
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
   onPrint?: () => void
+  /** Makes one photo out of the selected ones. */
+  onMerge?: (kind: MergeKind) => void
   /** What can be done with stacks of the selected photos. */
   stack?: {
     onStack?: () => void
@@ -322,6 +328,21 @@ export function TopBar({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
+    },
+    {
+      key: 'merge-hdr',
+      separated: true,
+      label: 'Merge to HDR',
+      icon: <MergeIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('hdr'),
+      disabled: !onMerge,
+    },
+    {
+      key: 'merge-panorama',
+      label: 'Merge to panorama',
+      icon: <PanoramaIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('panorama'),
+      disabled: !onMerge,
     },
     {
       key: 'make-stack',

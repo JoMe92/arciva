@@ -321,6 +321,24 @@ class ProjectAsset(Base):
     )
 
 
+class PhotoMerge(Base):
+    """A photo that is made from others. The worker needs this until it has a file."""
+
+    __tablename__ = "photo_merges"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # "hdr" or "panorama".
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # That of a panorama, chosen by the photos if empty.
+    shape: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+
+
 class Derivative(Base):
     __tablename__ = "derivatives"
 

@@ -122,6 +122,26 @@ async def make_stack(
     await db.commit()
 
 
+async def replace_photo(
+    db: AsyncSession, old: models.ProjectAsset, new: models.ProjectAsset
+) -> None:
+    """The new photo takes the place of the old one, unless it has its own stack.
+
+    Does not commit.
+    """
+    if not old.stack_id or new.stack_id not in (None, old.stack_id):
+        return
+    if old.stack_id != old.asset_id:
+        new.stack_id = old.stack_id
+        return
+    others = await _links(
+        db, old.project_id, old.user_id, _LINK.stack_id, [old.stack_id]
+    )
+    ids = {new.asset_id, *(link.asset_id for link in others)}
+    await db.flush()
+    await _put(db, old.project_id, old.user_id, ids, new.asset_id)
+
+
 async def dissolve_stacks(
     db: AsyncSession, project_id: UUID, asset_ids: Sequence[UUID], *, user_id: UUID
 ) -> None:

@@ -120,6 +120,7 @@ import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
+import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
@@ -136,6 +137,7 @@ import {
 import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
+import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
@@ -748,6 +750,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
   const [printing, setPrinting] = useState(false)
+  const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
@@ -1828,6 +1831,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     queryFn: () => getAsset(currentAssetId as string, { projectId }),
     enabled: Boolean(currentAssetId && projectId),
     staleTime: 1000 * 60 * 5,
+    // Size, dimensions and camera are only known afterwards.
+    refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
   const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
     queryKey: ['asset-projects', currentAssetId],
@@ -2886,6 +2891,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
+            onMerge={
+              stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined
+            }
             stack={stackActions}
             onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
             onChangeDate={
@@ -3214,6 +3222,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           projectId={projectId ?? null}
           onClose={() => setExportDialogOpen(false)}
         />
+        {merging && projectId ? (
+          <MergeDialog
+            {...merging}
+            projectId={projectId}
+            onMerged={(photoId) => {
+              setMerging(null)
+              void queryClient.invalidateQueries({ queryKey: ['photo-stacks', projectId] })
+              void refreshAssets().then(() => stayWith(photoId))
+              setNotice({ message: 'The new photo is being made. It takes a moment.' })
+            }}
+            onClose={() => setMerging(null)}
+          />
+        ) : null}
         {printing ? (
           <PrintDialog
             photos={actionCount > 0 ? selectedPhotos : visible}
@@ -3234,8 +3255,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
 const NO_SUGGESTIONS: Suggestions = {}
 
-const isWaiting = (photo: Photo) =>
-  !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
+const isInWork = (status?: string | null) =>
+  ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(status ?? '')
+
+const isWaiting = (photo: Photo) => !photo.thumbSrc && isInWork(photo.status)
 
 const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
 

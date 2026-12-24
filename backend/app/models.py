@@ -308,6 +308,8 @@ class ProjectAsset(Base):
         ForeignKey("project_asset_pairs.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # The photo on top of the stack this one is in, see `services/photo_stacks.py`.
+    stack_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
 
     __table_args__ = (
         UniqueConstraint(

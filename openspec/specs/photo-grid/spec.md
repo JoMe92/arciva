@@ -40,3 +40,22 @@ On compact screens, a pinch on a grid SHALL change the number of columns, at lea
 #### Scenario: Without gestures
 - **WHEN** a user chooses large thumbnails in the settings at 390 px width
 - **THEN** library and projects show two photos per row
+
+### Requirement: Stacks
+A user SHALL be able to put photos of a project on a stack, choose the photo on top, and dissolve the stack. A closed stack SHALL show only the photo on top with the number of photos, and actions SHALL apply only to this photo. The files of a RAW and JPEG pair MUST stay in the same stack. Stacks SHALL be stored for each project, and MUST NOT be visible to other accounts.
+
+#### Scenario: Stack a series
+- **WHEN** a user selects three photos and stacks them
+- **THEN** the grid shows one of them with the number 3, also after a reload
+
+#### Scenario: Open a stack
+- **WHEN** a user clicks the number
+- **THEN** the other photos of the stack stand next to the photo on top
+
+#### Scenario: Photos from another stack
+- **WHEN** a user stacks a photo that is in another stack
+- **THEN** it leaves that stack, and the photos left there stay together if there are at least two
+
+#### Scenario: Photo on top is removed
+- **WHEN** the photo on top is removed from the project
+- **THEN** another photo of the stack is on top

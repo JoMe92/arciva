@@ -85,7 +85,8 @@ const isTyping = (target: EventTarget | null) =>
     target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
 
 /** Y shows before and after side by side, H the histogram and J what is too dark or bright.
- *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow, holding B shows the original, Delete removes the photo,
+ *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow and with Shift opens a stack,
+ *  Ctrl+G makes a stack and Ctrl+Shift+G dissolves it, holding B shows the original, Delete removes the photo,
  *  R turns it to the right and with Shift to the left. */
 export function useEditShortcuts(actions: {
   onCopy?: () => void
@@ -97,6 +98,9 @@ export function useEditShortcuts(actions: {
   onSelectAll?: () => void
   onCompareSelected?: () => void
   onSlideshow?: () => void
+  onStack?: () => void
+  onUnstack?: () => void
+  onToggleStack?: () => void
   onSplit?: () => void
   onHistogram?: () => void
   onClipping?: () => void
@@ -112,16 +116,20 @@ export function useEditShortcuts(actions: {
       if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
-        if (key !== 'a' || !latest.current.onSelectAll) return
+        const { onSelectAll, onStack, onUnstack } = latest.current
+        const grouping = event.shiftKey ? onUnstack : onStack
+        const action = key === 'a' ? onSelectAll : key === 'g' ? grouping : undefined
+        if (!action) return
         event.preventDefault()
-        latest.current.onSelectAll()
+        action()
         return
       }
       if (key === 'delete') latest.current.onRemove?.()
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()
-      if (key === 's') latest.current.onSlideshow?.()
+      if (key === 's' && event.shiftKey) latest.current.onToggleStack?.()
+      else if (key === 's') latest.current.onSlideshow?.()
       if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
       else if (key === 'v') latest.current.onPaste?.()
       if (key === 'y') latest.current.onSplit?.()

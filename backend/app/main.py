@@ -20,6 +20,7 @@ from .routers import (
     settings,
     hub,
     edit_versions,
+    photo_stacks,
     smart_albums,
     looks,
     moves,
@@ -219,6 +220,7 @@ def create_app() -> FastAPI:
     app.include_router(looks.router)
     app.include_router(edit_versions.router)
     app.include_router(smart_albums.router)
+    app.include_router(photo_stacks.router)
     app.include_router(moves.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)

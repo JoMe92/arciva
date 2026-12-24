@@ -68,6 +68,7 @@ export function TopBar({
   onCompare,
   onSlideshow,
   onPrint,
+  stack,
   photoPosition,
 }: {
   projectName: string
@@ -113,6 +114,14 @@ export function TopBar({
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
   onPrint?: () => void
+  /** What can be done with stacks of the selected photos. */
+  stack?: {
+    onStack?: () => void
+    onUnstack?: () => void
+    onToggle?: () => void
+    onPutOnTop?: () => void
+    open: boolean
+  }
   /** Which photo is open, on compact screens. */
   photoPosition?: string
 }) {
@@ -313,6 +322,36 @@ export function TopBar({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
+    },
+    {
+      key: 'make-stack',
+      separated: true,
+      label: `Stack ${selectedCount} photos`,
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onStack?.(),
+      disabled: !stack?.onStack,
+    },
+    {
+      key: 'open-stack',
+      separated: !stack?.onStack,
+      label: stack?.open ? 'Close stack' : 'Open stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onToggle?.(),
+      disabled: !stack?.onToggle,
+    },
+    {
+      key: 'stack-top',
+      label: 'Put on top of the stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onPutOnTop?.(),
+      disabled: !stack?.onPutOnTop,
+    },
+    {
+      key: 'unstack',
+      label: 'Dissolve stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onUnstack?.(),
+      disabled: !stack?.onUnstack,
     },
     {
       key: 'remove',
@@ -845,6 +884,8 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
   { keys: 'S', description: 'Slideshow' },
+  { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
+  { keys: 'Shift + S', description: 'Open or close the stack' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },

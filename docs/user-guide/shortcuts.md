@@ -24,6 +24,8 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `Shift`+`C` | Compare two to four selected photos |
 | `S` | Slideshow of the selected photos, or of all |
 | `Ctrl`+`A` | Select all photos |
+| `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
+| `Shift`+`S` | Open or close the stack |
 | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |

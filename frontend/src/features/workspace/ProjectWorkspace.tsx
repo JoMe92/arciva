@@ -121,6 +121,8 @@ import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
 import { PrintDialog } from './PrintDialog'
+import { arrangeStacks, withStacked } from './photoStacks'
+import { usePhotoStacks } from './usePhotoStacks'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar from '../../components/NoticeBar'
 import { captureTime } from '../../shared/captureTime'
@@ -1260,8 +1262,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }, [])
   }, [photos, stackPairsEnabled])
 
+  const stacks = usePhotoStacks(id, {
+    photoCount: photos.length,
+    onError: (error) =>
+      setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
+  })
   const { matches, ranks } = finder
-  const visible: Photo[] = useMemo(() => {
+  const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
         matches &&
@@ -1301,6 +1308,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     filterColor,
     stackPairsEnabled,
   ])
+  const visible = useMemo(
+    () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
+    [filtered, stacks.byPhoto, stacks.open]
+  )
 
   const selectedPhotos = useMemo(() => {
     if (!selectedPhotoIds.size) return []
@@ -1384,6 +1395,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Another page may ask for a photo of this project.
   const wantedPhotoId = (location.state as { photo?: string } | null)?.photo
   const shownWantedRef = useRef<string | null>(null)
+  // It may lie below others.
+  const wantedStack = wantedPhotoId && stacks.byPhoto.get(wantedPhotoId)?.cover_id
+  const { setStackOpen } = stacks
+  useEffect(() => {
+    if (wantedStack) setStackOpen(wantedStack, true)
+  }, [location.key, setStackOpen, wantedStack])
   useEffect(() => {
     if (!wantedPhotoId || shownWantedRef.current === location.key) return
     const index = visible.findIndex((photo) => photo.id === wantedPhotoId)
@@ -2517,6 +2534,44 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           )
       : undefined
   // A crop alone would take away all other edits of the photos.
+  const stackable = actionCount > 0 && !cropping ? selectedPhotos : []
+  const stacked = stackable.filter((photo) => photo.stack)
+  const onlyStacked = stackable.length === 1 ? stackable[0].stack : undefined
+  /** The photo on top stays when the others disappear below it. */
+  const stayWith = (photoId: string) => {
+    currentPhotoIdRef.current = photoId
+    setSelectedPhotoIds(new Set([photoId]))
+  }
+  const toggleStack = (photo: Photo) => {
+    if (!photo.stack) return
+    const { coverId, open } = photo.stack
+    const top = visible.find((other) => other.stack?.coverId === coverId && other.stack.top)
+    const inside = visible.find((other) => other.id === currentAssetId)?.stack?.coverId === coverId
+    if (open && inside && top) stayWith(top.id)
+    stacks.setStackOpen(coverId, !open)
+  }
+  const stackActions = {
+    onStack:
+      stackable.length > 1
+        ? () => {
+            const top = stackable.find((photo) => photo.id === currentAssetId) ?? stackable[0]
+            stacks.stack(withStacked(stackable, stacks.byPhoto), top.id)
+            stayWith(top.id)
+          }
+        : undefined,
+    onUnstack: stacked.length ? () => stacks.unstack(stacked.map((photo) => photo.id)) : undefined,
+    onToggle: onlyStacked ? () => toggleStack(stackable[0]) : undefined,
+    onPutOnTop:
+      onlyStacked && !onlyStacked.top
+        ? () =>
+            stacks.stack(
+              stacks.byPhoto.get(stackable[0].id)!.asset_ids,
+              stackable[0].id,
+              onlyStacked.open
+            )
+        : undefined,
+    open: onlyStacked?.open ?? false,
+  }
   const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
   const pasteEdits = () => {
     if (canPasteEdits && copiedEdits)
@@ -2554,6 +2609,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
+    onStack: stackActions.onStack,
+    onUnstack: stackActions.onUnstack,
+    onToggleStack: stackActions.onToggle,
   })
 
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
@@ -2756,6 +2814,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           }}
           onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
           selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+          onToggleStack={toggleStack}
           dateLabel={
             !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
               ? photoMonth
@@ -2827,6 +2886,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
+            stack={stackActions}
             onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined

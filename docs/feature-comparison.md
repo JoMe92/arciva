@@ -20,7 +20,7 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | 8 | Pick a colour and change only it (point colour, advanced colour editor), even skin tones | L C | Planned, needs the renderer |
 | 9 | Slideshow, print layouts, gallery to share | L (C partly) | Slideshow and print layouts done, gallery planned |
 | 10 | Merge photos: HDR and panorama | L C | Planned |
-| 11 | Manual stacks, map, more export formats (AVIF) | L (C partly) | AVIF done, the others planned |
+| 11 | Manual stacks, map, more export formats (AVIF) | L (C partly) | AVIF and stacks done, map planned |
 
 ## Not planned
 

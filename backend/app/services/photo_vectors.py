@@ -118,7 +118,7 @@ def _missing(column, user_id: UUID):
             analysis.description.is_not(None),
             models.Asset.status == models.AssetStatus.READY,
             vector.asset_id.is_(None),
-            analysis.user_id == user_id,
+            models.Asset.user_id == user_id,
         )
     )
     return query
@@ -131,7 +131,7 @@ async def count_prepared(db: AsyncSession, user_id: UUID) -> tuple[int, int]:
         select(func.count(analysis.asset_id))
         .join(models.Asset, models.Asset.id == analysis.asset_id)
         .where(
-            analysis.user_id == user_id,
+            models.Asset.user_id == user_id,
             analysis.description.is_not(None),
             models.Asset.status == models.AssetStatus.READY,
         )

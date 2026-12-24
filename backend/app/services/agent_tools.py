@@ -66,12 +66,12 @@ _SLIDERS = {
     "sharpen": ("sharpen", "amount", 0, 1),
     "vignette": ("vignette", "amount", -1, 1),
 }
-#: These depend on the single photo.
 #: Sliders that a layer has as well.
 _PART_SLIDERS = {name: x for name, x in _SLIDERS.items() if name != "vignette"}
 _AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
 #: They move the content, and places are those before that.
 _PLACED = ("crop", "geometry", "distortion")
+#: These depend on the single photo.
 _FRAMING = ("crop", "geometry", "distortion", "retouch")
 #: What the edits of the look build on. The profile develops a RAW photo.
 _BASIS = (*_FRAMING, "profile", "layers")
@@ -817,13 +817,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if relative:
                     value += own.get(field, 1 if name == "contrast" else 0)
                 own[field] = round(min(high, max(low, value)), 3)
-            for group, settings in (advanced or {}).items():
-                if settings is None:
-                    adjustments.pop(group, None)
-                elif group in ("crop", "profile", "pointColors"):
-                    adjustments[group] = settings
-                else:
-                    adjustments[group] = {**adjustments.get(group, {}), **settings}
+            put_advanced(adjustments, advanced or {})
             return adjustments
 
         sign = "+" if relative else ""
@@ -886,13 +880,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         clarity: float | None = None,
         dehaze: float | None = None,
         sharpen: float | None = None,
+        advanced: dict[str, Any] | None = None,
         opacity: Annotated[float | None, Field(ge=0, le=1)] = None,
         show_mask: _Part = None,
         remove: bool = False,
     ) -> Any:
         """Develop only a part of one photo, such as the sky or a dog, on a layer the user
         can change afterwards. Values as in adjust_photos. The answer has the picture and,
-        for a new area, the mask in red: check its edges, and correct it if it misses.
+        for a new area, the mask in red.
 
         layer: a short name for the user, such as "Sky". An existing name changes that
         layer: values not given stay, area replaces its mask. remove deletes it.
@@ -900,8 +895,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         intersect; each can have invert. Places are [x, y] from the top left, 0 to 1, of
         the uncropped photo, as look with grid shows them.
         {type: sky} finds the sky. {type: object, box: [left, top, right, bottom], points:
-        [[x, y]], not_points} finds what is there with its exact edge; a box around it is
-        best, points on it help, not_points take away what does not belong. {type: outline,
+        [[x, y]], not_points} finds what is there with its exact edge, best with a box
+        around it; not_points take away what does not belong. {type: outline,
         points} is an area you draw around, {type: brush, strokes: [{points: [x, y, x, y],
         radius, hardness, opacity, erase}]} what you paint, with radius as a share of the
         long edge; snap: true fits the brush to edges. {type: linear, from, to} is full
@@ -916,6 +911,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             low, high = _PART_SLIDERS[name][2:]
             if not low <= value <= high:
                 raise ToolError(f"{name} must be from {low} to {high}.")
+        check_advanced(advanced or {}, schemas.LayerAdjustments)
         photo_id = await one(photo)
         places = await in_projects([photo_id], project)
         if show_mask:
@@ -941,7 +937,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 layers.remove(known)
                 return adjustments
             if not known:
-                if not area or not values:
+                if not area or not (values or advanced):
                     raise ToolError("A new layer needs an area and a value.")
                 if len(layers) >= schemas.MAX_LAYERS:
                     raise ToolError("This photo has as many layers as possible.")
@@ -951,9 +947,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 made[:] = known["mask"] = await mask_of(photo_id, area)
             if opacity is not None:
                 known["opacity"] = opacity
+            groups = known.setdefault("adjustments", {})
+            put_advanced(groups, advanced or {})
             for name, value in values.items():
                 group, field, *_ = _PART_SLIDERS[name]
-                groups = known.setdefault("adjustments", {})
                 groups[group] = {**(groups.get(group) or {}), field: value}
             if known not in layers:
                 layers.append(known)
@@ -981,7 +978,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     ) -> Any:
         """All edited photos of a project, or the given ones, finished and side by side,
         with measured brightness, contrast and white balance, and how far each is from the
-        middle of them. Use it to check a series after developing, and to even it out.
+        middle of them.
         """
         if photos:
             places = await in_projects(photos, project)
@@ -1847,7 +1844,19 @@ def example_jpeg(path: str) -> bytes:
     return target.getvalue()
 
 
-def check_advanced(advanced: _Adjustments) -> None:
+def put_advanced(adjustments: _Adjustments, advanced: _Adjustments) -> None:
+    for group, settings in advanced.items():
+        if settings is None:
+            adjustments.pop(group, None)
+        elif group in ("crop", "profile", "pointColors"):
+            adjustments[group] = settings
+        else:
+            adjustments[group] = {**(adjustments.get(group) or {}), **settings}
+
+
+def check_advanced(
+    advanced: _Adjustments, model: type[BaseModel] = schemas.QuickFixAdjustments
+) -> None:
     """Says what is wrong. The API would ignore a value it does not know."""
 
     def check(given: dict[str, Any], model: type[BaseModel], where: str) -> None:
@@ -1862,13 +1871,13 @@ def check_advanced(advanced: _Adjustments) -> None:
                     if isinstance(value, dict):
                         check(value, part, f"{where}.{name}")
 
-    check(advanced, schemas.QuickFixAdjustments, "advanced")
+    check(advanced, model, "advanced")
     profile = advanced.get("profile")
     if profile is not None and profile not in camera_profiles.PROFILES:
         names = ", ".join(camera_profiles.PROFILES)
         raise ToolError(f"There is no profile {profile!r}, but: {names}")
     try:
-        schemas.QuickFixAdjustments.model_validate(advanced)
+        model.model_validate(advanced)
     except ValidationError as exc:
         first = exc.errors()[0]
         place = ".".join(map(str, first["loc"]))

@@ -461,6 +461,14 @@ async def test_develops_only_a_part_of_a_photo(chat, add_photo):  # noqa: F811
     assert layer["adjustments"]["exposure"]["exposure"] == -0.8
     assert layer["adjustments"]["dehaze"]["amount"] == 0.2
     assert layer["opacity"] == 0.5
+    levels = {"levels": {"master": {"gamma": 1.2}}, "texture": {"amount": -0.3}}
+    await call("adjust_part", photo="open", layer="Sky", advanced=levels)
+    [layer] = await layers()
+    assert layer["adjustments"]["texture"]["amount"] == -0.3
+    assert layer["adjustments"]["exposure"]["exposure"] == -0.8
+    with pytest.raises(Exception, match="has no 'crop'"):
+        turned = {"crop": {"rotation": 2}}
+        await call("adjust_part", photo="open", layer="Sky", advanced=turned)
     assert len(layer["mask"]) == 2
 
     await call("adjust_part", photo="open", layer="Sky", remove=True)

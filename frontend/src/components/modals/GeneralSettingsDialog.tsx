@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import AiSettings from '../../features/ai/AiSettings'
+import RecognitionSettings from '../../features/things/RecognitionSettings'
 import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
 import { requireBase } from '../../shared/api/base'
@@ -220,6 +221,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AiSettings />
         </div>
+        <RecognitionSettings />
         <NetworkSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Switch from another app</h3>

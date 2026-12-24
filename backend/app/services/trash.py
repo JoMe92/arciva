@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_scan
 from .annotations import sidecar_path
 from .pairing import sync_project_pairs
 
@@ -160,6 +161,7 @@ async def _delete_for_good(
     # Otherwise the files would stay on the drive with nobody knowing them.
     if any(asset.storage_uri for asset in assets):
         await asyncio.to_thread(storage.location.check_now)
+    await photo_scan.hand_over(db, [asset.id for asset in assets])
     # Where the files are now. A photo may just have moved to another month.
     keys = {
         asset_id: key

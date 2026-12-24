@@ -1,4 +1,4 @@
-# ADR-0009 — Originals in Readable Folders
+# ADR-0010 — Originals in Readable Folders
 
 **Status**: Accepted.
 

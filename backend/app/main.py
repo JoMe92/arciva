@@ -37,6 +37,7 @@ from .routers import (
     network,
     processing,
     storage_space,
+    things,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
@@ -253,6 +254,7 @@ def create_app() -> FastAPI:
     app.include_router(network.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)
+    app.include_router(things.router)
 
     @app.get("/health")
     async def health():

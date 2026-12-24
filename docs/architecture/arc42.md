@@ -102,6 +102,10 @@ The export runs in the API process, see [Export service](../backend/export-servi
 
 Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
 
+### People and things
+
+Optional, for each account, and without any service. A loop in the worker (`backend/app/services/photo_scan.py`) looks at the preview of each new photo while nothing is imported. A detector finds people, animals and things; each is cut out and turned into a vector, faces with a model of their own. `subjects.py` compares the vectors, groups faces, and keeps what the user confirmed or refused. Both files of a RAW and JPEG pair share one result. See the specification [photo-recognition](../../openspec/specs/photo-recognition/spec.md) and [ADR-0009](adrs/ADR-0009-recognition.md).
+
 ### Deleting
 
 Taking a photo out of a project removes a link. Moving it to the trash sets a time stamp. The worker deletes photos for good after 30 days, daily at 4:00 and at its start.

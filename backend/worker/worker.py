@@ -44,6 +44,7 @@ from backend.app.services import (
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
+from backend.app.services import photo_scan
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
     build_index,
@@ -648,6 +649,7 @@ async def _ingest_asset(asset_id: str):
             annotations.write_later((asset, state) for state in rated[:1])
             try:
                 await queue_imported(db, asset)
+                await photo_scan.queue_imported(db, asset)
             except Exception:
                 # The photo itself is imported.
                 logger.exception("ingest_asset: asset=%s not queued", asset_id)
@@ -809,6 +811,7 @@ async def startup(ctx):
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
+    ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -843,7 +846,7 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "places", "development")
+_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
 
 
 async def shutdown(ctx):

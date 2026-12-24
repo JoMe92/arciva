@@ -43,6 +43,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 - **Compare** two to four photos at the same zoom. [Compare](choosing.md#compare)
 - **Show a slideshow** of a project or of selected photos. [Slideshow](choosing.md#slideshow)
 - **Stack similar photos**, so that only the best one shows. [Stacks](choosing.md#stacks)
+- **Merge photos** to an HDR photo or a panorama. [Merge photos](choosing.md#merge-photos)
 - **Stack RAW and JPEG** files of the same shot. [RAW and JPEG pairs](choosing.md#raw-and-jpeg-pairs)
 
 ![Two photos side by side](images/compare.webp "Compare")

@@ -28,7 +28,7 @@ flowchart LR
 | --- | --- | --- |
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
-| **Image pipeline** | Decoding, scaling, edits, encoding, comparison of similar photos. Rust, called from Python in both processes. | `native/` |
+| **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |

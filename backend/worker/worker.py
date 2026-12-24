@@ -26,7 +26,7 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
-from backend.app.services import edit_images, jobs, modern_photos
+from backend.app.services import edit_images, jobs, modern_photos, photo_merges
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -208,6 +208,17 @@ async def ingest_asset(ctx, asset_id: str):
                 original_path = None
         if original_path and not original_path.exists():
             original_path = None
+
+        if not temp_exists and not original_path:
+            try:
+                temp_exists = await photo_merges.make_file(db, asset, temp_path)
+            except photo_merges.MergeError as exc:
+                logger.warning("ingest_asset: asset=%s not merged: %s", asset_id, exc)
+                asset.status = models.AssetStatus.ERROR
+                asset.last_error = str(exc)
+                asset.completed_at = datetime.now(timezone.utc)
+                await db.commit()
+                return {"error": str(exc)}
 
         if temp_exists:
             source_path = temp_path
@@ -701,6 +712,8 @@ class WorkerSettings:
         delete_expired_photos,
     ]
     max_jobs = SETTINGS.worker_concurrency
+    # A panorama of many large photos takes minutes on a small computer.
+    job_timeout = 1800
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
     # processing takes.
     poll_delay = 0.1

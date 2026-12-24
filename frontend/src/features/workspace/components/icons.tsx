@@ -327,6 +327,36 @@ export function ExportIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+const SMALL_STROKE = {
+  viewBox: '0 0 20 20',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: '1.4',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
+
+/** A light and a dark picture that lie on each other. */
+export function MergeIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...SMALL_STROKE} {...props}>
+      <rect x="3" y="3.5" width="10" height="9" rx="1.4" />
+      <rect x="7" y="7.5" width="10" height="9" rx="1.4" />
+      <path d="M9.5 12h5M12 9.5v5" />
+    </svg>
+  )
+}
+
+/** A wide picture, bent at its long edges. */
+export function PanoramaIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...SMALL_STROKE} {...props}>
+      <path d="M2.5 5c5 1.6 10 1.6 15 0v10c-5-1.6-10-1.6-15 0z" />
+      <path d="m5 13.7 3.2-4 2.4 2.6 1.6-1.6 2.8 3" />
+    </svg>
+  )
+}
+
 export function StackIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg

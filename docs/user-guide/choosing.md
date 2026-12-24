@@ -39,6 +39,12 @@ Select two to four photos and choose **Compare**, or press `Shift`+`C`. All phot
 
 ![Two photos side by side on a black background](images/compare.webp "Rate and zoom while comparing.")
 
+## Slideshow
+
+**Slideshow** in the menu, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
+
+Move the mouse or tap the photo to see the controls: pause, the photo before and after, and the time for each photo. On a phone you can also swipe. At the end it starts again.
+
 ## RAW and JPEG pairs
 
 If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. [RAW photos](raw.md) explains how RAW files are developed.

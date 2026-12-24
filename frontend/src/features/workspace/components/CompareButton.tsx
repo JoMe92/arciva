@@ -85,7 +85,7 @@ const isTyping = (target: EventTarget | null) =>
     target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
 
 /** Y shows before and after side by side, H the histogram and J what is too dark or bright.
- *  C and V copy and paste edits, Shift+C compares the selected photos, holding B shows the original, Delete removes the photo,
+ *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow, holding B shows the original, Delete removes the photo,
  *  R turns it to the right and with Shift to the left. */
 export function useEditShortcuts(actions: {
   onCopy?: () => void
@@ -96,6 +96,7 @@ export function useEditShortcuts(actions: {
   onTurn?: (quarters: 1 | 3) => void
   onSelectAll?: () => void
   onCompareSelected?: () => void
+  onSlideshow?: () => void
   onSplit?: () => void
   onHistogram?: () => void
   onClipping?: () => void
@@ -120,6 +121,7 @@ export function useEditShortcuts(actions: {
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()
+      if (key === 's') latest.current.onSlideshow?.()
       if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
       else if (key === 'v') latest.current.onPaste?.()
       if (key === 'y') latest.current.onSplit?.()

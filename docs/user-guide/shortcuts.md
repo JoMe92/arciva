@@ -22,6 +22,7 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `Shift`+`V` | Choose which edits to paste |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Shift`+`C` | Compare two to four selected photos |
+| `S` | Slideshow of the selected photos, or of all |
 | `Ctrl`+`A` | Select all photos |
 | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
 | `Ctrl`+`S` | Save the edits now |
@@ -38,6 +39,14 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | Key | Effect |
 | --- | --- |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
+| `Esc` | Close |
+
+## Slideshow
+
+| Key | Effect |
+| --- | --- |
+| `Space` | Pause / play |
+| `←` `→` | Photo before / after |
 | `Esc` | Close |
 
 ## Open photo in the library

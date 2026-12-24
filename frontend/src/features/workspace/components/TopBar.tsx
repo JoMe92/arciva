@@ -9,6 +9,7 @@ import {
   ExportIcon,
   FilterIcon,
   FrameIcon,
+  PlayIcon,
   SettingsIcon,
   ShortcutIcon,
   StackIcon,
@@ -64,6 +65,7 @@ export function TopBar({
   onChangeDate,
   onChangeTexts,
   onCompare,
+  onSlideshow,
   photoPosition,
 }: {
   projectName: string
@@ -106,6 +108,8 @@ export function TopBar({
   onChangeTexts?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
+  /** Undefined while there are no photos to show. */
+  onSlideshow?: () => void
   /** Which photo is open, on compact screens. */
   photoPosition?: string
 }) {
@@ -240,6 +244,13 @@ export function TopBar({
           },
         ]
       : []),
+    {
+      key: 'slideshow',
+      label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
+      icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onSlideshow?.(),
+      disabled: !onSlideshow,
+    },
     {
       key: 'copy-edits',
       label: 'Copy edits',
@@ -823,6 +834,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: 'Shift + V', description: 'Choose which edits to paste' },
   { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
+  { keys: 'S', description: 'Slideshow' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },

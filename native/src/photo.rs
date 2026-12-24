@@ -1,3 +1,4 @@
+use crate::film;
 use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
@@ -6,12 +7,35 @@ use quickfix_renderer::masks::{self, named_image, Images};
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 const DERIVATIVE_QUALITY: u8 = 85;
 /// Details are what these parts are for.
 const REGION_QUALITY: u8 = 90;
 /// Enough for 200 megapixels at 8 bit and 50 megapixels at 16 bit.
 const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
+/// More pixels need so much memory that a small computer reads one such photo at a time.
+const LARGE_PIXELS: u64 = 60_000_000;
+/// A small file can claim any size. The application sets its own limit at the start.
+static MAX_PIXELS: AtomicU64 = AtomicU64::new(210_000_000);
+static LARGE_PHOTO: Mutex<()> = Mutex::new(());
+
+pub fn limit_pixels(pixels: u64) {
+    MAX_PIXELS.store(pixels, Ordering::Relaxed);
+}
+
+/// Waits until no other large photo is read. Hold the result while the photo is in memory.
+///
+/// Not on a thread of `rayon`: while it waits for its own work, it may take on the next
+/// photo, which would then wait for itself.
+pub fn wait_for_memory(bytes: &[u8]) -> Option<MutexGuard<'static, ()>> {
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format();
+    let (width, height) = reader.ok()?.into_dimensions().ok()?;
+    let is_large = width as u64 * height as u64 > LARGE_PIXELS;
+    // There is nothing behind the lock that a panic could have left unfinished.
+    is_large.then(|| LARGE_PHOTO.lock().unwrap_or_else(|e| e.into_inner()))
+}
 
 pub struct Derivative {
     pub jpeg: Vec<u8>,
@@ -62,6 +86,14 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    let (width, height) = decoder.dimensions();
+    let most = MAX_PIXELS.load(Ordering::Relaxed);
+    if width as u64 * height as u64 > most {
+        return Err(format!(
+            "the photo has more than {} megapixels",
+            most / 1_000_000
+        ));
+    }
     let icc = decoder.icc_profile().ok().flatten();
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
@@ -244,7 +276,11 @@ pub fn render(
     long_edge: Option<u32>,
     images: Option<&Path>,
 ) -> Result<Rendered, String> {
-    let (image, icc) = photo.into_rgb();
+    let (mut image, mut icc) = photo.into_rgb();
+    if let Some(film) = film::of_edits(adjustments)? {
+        image = film.develop(image);
+        icc = icc.filter(|_| film.keeps_profile());
+    }
     let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
@@ -409,12 +445,33 @@ impl Finished {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::{ExtendedColorType, ImageEncoder};
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let image = RgbImage::from_fn(width, height, |x, y| {
             image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
         });
         encode(&image, Some(b"profile")).unwrap()
+    }
+
+    #[test]
+    fn small_files_cannot_claim_many_pixels() {
+        // The first part of a PNG file: 20000 x 20000 pixels, without any data.
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[0; 3], 1, 1, ExtendedColorType::Rgb8)
+            .unwrap();
+        let side = 20_000u32.to_be_bytes();
+        png[16..20].copy_from_slice(&side);
+        png[20..24].copy_from_slice(&side);
+        let mut checksum = flate2::Crc::new();
+        checksum.update(&png[12..29]);
+        png[29..33].copy_from_slice(&checksum.sum().to_be_bytes());
+
+        let error = process(&png, &[100], 0, None).err().unwrap();
+        assert_eq!(error, "the photo has more than 210 megapixels");
+        assert!(wait_for_memory(&png).is_some());
+        assert!(wait_for_memory(&jpeg(10, 10)).is_none());
     }
 
     #[test]

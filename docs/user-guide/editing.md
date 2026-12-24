@@ -16,6 +16,8 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
+Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
+
 ## Automatic corrections
 
 **Auto** corrects **Exposure**, **White balance**, or a tilted horizon with **Straighten**, or does all three. It works on one or many photos. The result is a set of normal settings that you can change afterwards. `Shift`+`Q` in the grid corrects all photos. [Suggestions and AI](suggestions.md#automatic-corrections) shows examples.

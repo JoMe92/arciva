@@ -157,7 +157,7 @@ async def restore_from_trash(
     return restored
 
 
-async def _delete_for_good(
+async def delete_for_good(
     db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
 ) -> None:
     # Otherwise the files would stay on the drive with nobody knowing them.
@@ -223,7 +223,7 @@ async def empty_trash(
         batch = queries.pop() if queries else query.limit(BATCH)
         assets = (await db.scalars(batch, execution_options=INCLUDE_DELETED)).all()
         if assets:
-            await _delete_for_good(db, assets, storage)
+            await delete_for_good(db, assets, storage)
             deleted += len(assets)
         elif queries is None:
             break
@@ -259,7 +259,7 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
         (arrived if complete else broken).append(asset)
     arrived_ids = [str(asset.id) for asset in arrived]
     for start in range(0, len(broken), BATCH):
-        await _delete_for_good(db, broken[start : start + BATCH], storage)
+        await delete_for_good(db, broken[start : start + BATCH], storage)
     if unfinished:
         logger.info(
             "tidy_unfinished_uploads: deleted=%s arrived=%s",

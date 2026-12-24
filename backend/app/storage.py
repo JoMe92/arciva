@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from uuid import UUID, uuid4
 import errno
@@ -66,7 +66,6 @@ class PosixStorage:
     originals: Path
     derivatives: Path
     exports: Path
-    _extra_derivative_roots: list[Path] = field(default_factory=list)
     originals_chosen: bool = False
 
     @classmethod
@@ -77,22 +76,13 @@ class PosixStorage:
         originals = Path(s.fs_originals_dir)
         derivatives = Path(s.fs_derivatives_dir)
         exports = Path(s.fs_exports_dir)
-        extra_roots: list[Path] = []
-        locations = getattr(s, "photo_store_locations", None)
-        if isinstance(locations, list) and len(locations) > 1:
-            for entry in locations[1:]:
-                path_value = entry.get("path") if isinstance(entry, dict) else None
-                if not isinstance(path_value, str):
-                    continue
-                extra_roots.append(Path(path_value) / "derivatives")
         return cls(
             root,
             uploads,
             originals,
             derivatives,
             exports,
-            _extra_derivative_roots=extra_roots,
-            originals_chosen=bool(getattr(s, "originals_dir", "")),
+            originals_chosen=bool(s.originals_dir),
         )
 
     @property
@@ -201,26 +191,16 @@ class PosixStorage:
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 
-    @property
-    def derivative_roots(self) -> list[Path]:
-        return [self.derivatives, *self._extra_derivative_roots]
-
     def find_derivative(self, sha256_hex: str, variant: str, fmt: str) -> Path | None:
-        for root in self.derivative_roots:
-            candidate = root / sha256_hex / f"{variant}.{fmt}"
-            if candidate.exists():
-                return candidate
-        return None
+        candidate = self.derivatives / sha256_hex / f"{variant}.{fmt}"
+        return candidate if candidate.exists() else None
 
     def derivative_names(self, sha256_hex: str) -> set[str]:
         """File names of all derivatives, much faster than asking for each one."""
-        names: set[str] = set()
-        for root in self.derivative_roots:
-            try:
-                names.update(os.listdir(f"{root}/{sha256_hex}"))
-            except OSError:
-                continue
-        return names
+        try:
+            return set(os.listdir(f"{self.derivatives}/{sha256_hex}"))
+        except OSError:
+            return set()
 
     def edit_images(self, asset_id: UUID) -> Path:
         """The folder with the images that the edits of a photo refer to."""
@@ -265,5 +245,4 @@ class PosixStorage:
     def remove_derivatives(self, sha256_hex: str | None) -> None:
         if not sha256_hex:
             return
-        for root in self.derivative_roots:
-            shutil.rmtree(root / sha256_hex, ignore_errors=True)
+        shutil.rmtree(self.derivatives / sha256_hex, ignore_errors=True)

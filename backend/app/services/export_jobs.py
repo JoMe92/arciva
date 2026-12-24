@@ -18,8 +18,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
+from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, text_bytes, write_metadata
@@ -171,14 +171,14 @@ def render_image(
     )
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format in {
-            schemas.ExportOutputFormat.PNG,
-            schemas.ExportOutputFormat.TIFF,
-        }
-        source = RawPyAdapter().develop(
-            source_path, deep, camera_profiles.chosen(edits)
-        )
+        # More than 8 bits are only of use if nothing is changed afterwards, or for
+        # negatives, which only use a small part of the range.
+        deep = (
+            untouched
+            and settings.output_format
+            in {schemas.ExportOutputFormat.PNG, schemas.ExportOutputFormat.TIFF}
+        ) or camera_profiles.is_film(edits)
+        source = RawDecoder().develop(source_path, deep, camera_profiles.chosen(edits))
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (
@@ -482,7 +482,7 @@ async def process_export_job(job_id: UUID) -> None:
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
-                    METADATA_BYTES + text_bytes(asset.texts),
+                    METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 
@@ -505,6 +505,7 @@ async def process_export_job(job_id: UUID) -> None:
                         asset.texts,
                         asset.place,
                         not is_video or _names_place(asset.metadata_json),
+                        None if is_video else asset.film,
                     )
                 )
 

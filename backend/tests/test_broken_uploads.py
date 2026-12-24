@@ -303,3 +303,82 @@ async def test_large_file_that_still_arrives_is_kept(begin, TestSessionLocal):
     assert not storage.part_path_for(left.asset_id).exists()
     # Other tests look for files that were left behind.
     storage.part_path_for(growing.asset_id).unlink()
+
+
+@pytest.fixture
+def space_left(monkeypatch, TestSessionLocal):
+    """Limits the account to what it uses now and some bytes."""
+    from sqlalchemy import func, select
+
+    from backend.app.services import storage_space
+
+    async def _limit(more):
+        async with TestSessionLocal() as db:
+            used = await db.scalar(
+                select(func.sum(models.Asset.size_bytes)).where(
+                    models.Asset.user_id == USER
+                ),
+                execution_options={"include_deleted": True},
+            )
+        limit = ((used or 0) + more) / 1024**3
+        monkeypatch.setattr(
+            storage_space,
+            "get_settings",
+            lambda: SimpleNamespace(max_storage_gb_per_account=limit),
+        )
+
+    return _limit
+
+
+@pytest.mark.asyncio
+async def test_account_without_space(client, send, queue, space_left):
+    data = uuid.uuid4().bytes * 10
+    await send(data)
+    await space_left(100)
+
+    body = {"filename": "p.jpg", "size_bytes": 200, "mime": "image/jpeg"}
+    assert (await client.post("/v1/uploads/init", json=body)).status_code == 507
+
+
+@pytest.mark.asyncio
+async def test_upload_must_not_take_more_space_than_the_account_has(begin, space_left):
+    await space_left(300)
+    upload = await begin(b"a" * 200)
+
+    # A wrong size was announced.
+    assert (await upload.put(b"a" * 400)).status_code == 507
+    assert await upload.state() == {"received": 0, "complete": False}
+
+
+@pytest.mark.asyncio
+async def test_parts_of_a_file_count_together(begin, space_left):
+    data = uuid.uuid4().bytes * 20
+    upload = await begin(data)
+    assert (await upload.put(data[:160], 0)).is_success
+    await space_left(-20)
+
+    assert (await upload.put(data[160:], 160)).status_code == 507
+
+
+@pytest.mark.asyncio
+async def test_photo_deleted_while_it_arrives(begin, TestSessionLocal):
+    from backend.app.services import uploads
+
+    upload = await begin(b"abc")
+    asset_id = uuid.UUID(upload.asset_id)
+    storage = PosixStorage.from_env()
+
+    async def chunks():
+        yield b"abc"
+        async with TestSessionLocal() as other:
+            await other.delete(await other.get(models.Asset, asset_id))
+            await other.commit()
+
+    async with TestSessionLocal() as db:
+        found = await uploads.find(db, asset_id, USER)
+        with pytest.raises(UploadError) as error:
+            await uploads.receive(
+                db, storage, found, chunks(), offset=None, max_bytes=10
+            )
+    assert error.value.status == 404
+    assert not list(storage.uploads.glob(f"{asset_id}*"))

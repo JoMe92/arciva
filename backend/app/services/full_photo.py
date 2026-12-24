@@ -9,7 +9,8 @@ from typing import NamedTuple
 
 import arciva_imaging
 
-from ..adapters.raw_py import RawPyAdapter, RawPyAdapterError
+from ..adapters.raw_py import RawPyAdapterError
+from ..decoding.raw import RawDecoder
 
 #: Moving around in a photo takes a few seconds, reading it again half of one.
 KEEP_SECONDS = 60
@@ -28,6 +29,8 @@ class PhotoKey(NamedTuple):
     profile: str | None = None
     #: Where the images are that the adjustments refer to.
     images: Path | None = None
+    #: Whether to develop a RAW file with more than 8 bits, which negatives need.
+    deep: bool = False
 
 
 class FullPhotos:
@@ -80,7 +83,7 @@ class FullPhotos:
     def _finish(key: PhotoKey) -> arciva_imaging.FinishedPhoto:
         source: str | bytes = str(key.source)
         if key.profile:
-            source = RawPyAdapter().develop(key.source, profile=key.profile)
+            source = RawDecoder().develop(key.source, key.deep, key.profile)
         return arciva_imaging.FinishedPhoto(
             source, key.adjustments, key.turn, key.images
         )

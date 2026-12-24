@@ -7,6 +7,9 @@
 import init, { QuickFixRenderer, init_panic_hook, RendererOptions, ProcessOptions, find_heal_source, refine_mask } from '@JoMe92/quickfix-renderer/quickfix_renderer.js';
 import wasmUrl from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url';
 
+import { developFilm } from '../film/develop';
+import type { FilmState } from '../film/types';
+
 const ctx = self as any;
 let renderer: QuickFixRenderer | null = null;
 let wasmInitPromise: Promise<void> | null = null;
@@ -28,6 +31,20 @@ function readPixels(image: ImageBitmap, width: number, height: number): Uint8Arr
     if (!context) throw new Error("Could not get OffscreenCanvas context");
     context.drawImage(image, 0, 0, width, height);
     return new Uint8Array(context.getImageData(0, 0, width, height).data.buffer);
+}
+
+// The last positives of the photo and of its draft, as most edits do not change them.
+let positives = new Map<Uint8Array, { film: string; data: Uint8Array }>();
+
+/** The renderer knows nothing about film, so scans are developed before. */
+function developed(scan: Uint8Array, film: FilmState | undefined): Uint8Array {
+    if (!film) return scan;
+    const key = JSON.stringify(film);
+    const known = positives.get(scan);
+    if (known?.film === key) return known.data;
+    const data = developFilm(scan, film);
+    if (scan === sourceImage || scan === draftImage?.data) positives.set(scan, { film: key, data });
+    return data;
 }
 
 /**
@@ -90,6 +107,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 const h = payload.height;
 
                 draftImage = null;
+                positives = new Map();
                 if (newImage instanceof ImageBitmap) {
                     sourceImage = readPixels(newImage, w, h);
                     const scale = DRAFT_EDGE / Math.max(w, h);
@@ -176,7 +194,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 procOpts.returnImageBitmap = false; // We handle conversion here for now
                 // procOpts.sourceId = ... (if we were using renderer caching)
 
-                const result = renderer.process_frame(data, width, height, adjustments, procOpts);
+                const result = renderer.process_frame(developed(data, adjustments?.film), width, height, adjustments, procOpts);
                 const finalResult = (result instanceof Promise) ? await result : result;
 
                 // procOpts.free(); // ProcessOptions is consumed by process_frame in v0.3.0
@@ -235,7 +253,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 if (!renderer || !sourceImage) throw new Error("No source image set");
                 const source = (sourceId === DRAFT_SOURCE && draftImage) ||
                     { data: sourceImage, width: sourceWidth, height: sourceHeight };
-                const mask = renderer.layer_mask(source.data, source.width, source.height, adjustments, index);
+                const mask = renderer.layer_mask(developed(source.data, adjustments?.film), source.width, source.height, adjustments, index);
                 const value = { data: mask.data, width: mask.width, height: mask.height };
                 mask.free();
                 answer(requestId, value, [value.data.buffer]);

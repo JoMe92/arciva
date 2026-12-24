@@ -8,6 +8,7 @@ mod auto;
 mod background;
 mod blend;
 mod export;
+mod film;
 mod finish;
 mod jpeg;
 mod lens;
@@ -62,7 +63,11 @@ fn process_photo(
     whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| background::run(|| photo::process(&source.read()?, &sizes, quarters, whole)))
+        .detach(|| {
+            let bytes = source.read()?;
+            let _turn = photo::wait_for_memory(&bytes);
+            background::run(|| photo::process(&bytes, &sizes, quarters, whole))
+        })
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -261,6 +266,12 @@ impl LinearPhoto {
         (self.0.width, self.0.height)
     }
 
+    /// What `from_pixels` takes, as bytes in the order of this computer.
+    fn pixels(&self, py: Python<'_>) -> Py<PyBytes> {
+        let bytes: Vec<u8> = self.0.pixels.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        PyBytes::new(py, &bytes).unbind()
+    }
+
     /// The same photo, small enough to try many profiles on it.
     fn small(&self, py: Python<'_>, long_edge: usize) -> PyResult<Self> {
         if long_edge == 0 {
@@ -320,12 +331,39 @@ impl LinearPhoto {
 }
 
 /// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
-/// fine or cannot be judged is missing.
+/// fine or cannot be judged is missing. If the edits `adjustments` (JSON) develop a scan
+/// of film, the suggestions are for the developed photo.
 #[pyfunction]
-fn suggest_adjustments(py: Python<'_>, source: Source) -> PyResult<String> {
+#[pyo3(signature = (source, adjustments=None))]
+fn suggest_adjustments(
+    py: Python<'_>,
+    source: Source,
+    adjustments: Option<String>,
+) -> PyResult<String> {
     py.detach(|| {
-        let suggestion = auto::suggest(&source.read()?)?;
+        let film = film::of_edits(adjustments.as_deref())?;
+        let suggestion = auto::suggest(&source.read()?, film.as_ref())?;
         serde_json::to_string(&suggestion).map_err(|e| e.to_string())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+/// Values (JSON) that develop a scan of film: `kind`, `black`, `white`, `brightness`,
+/// `temperature`, `tint` and `crop`, the picture without what is around it, or null.
+/// `kind` is `color`, `bw` or `slide`, or None to find out.
+#[pyfunction]
+#[pyo3(signature = (source, kind=None))]
+fn analyze_film(py: Python<'_>, source: Source, kind: Option<&str>) -> PyResult<String> {
+    let kind = match kind {
+        None => None,
+        Some("color") => Some(film::Kind::Color),
+        Some("bw") => Some(film::Kind::Bw),
+        Some("slide") => Some(film::Kind::Slide),
+        Some(_) => return Err(PyValueError::new_err("unknown kind")),
+    };
+    py.detach(|| {
+        let analysis = film::analyze(&source.read()?, kind)?;
+        serde_json::to_string(&analysis).map_err(|e| e.to_string())
     })
     .map_err(PyValueError::new_err)
 }
@@ -396,6 +434,12 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
             (&*p.id, &*p.name, &*p.maker, &*p.description, measured)
         })
         .collect()
+}
+
+/// Refuses photos with more pixels from now on, before they need memory.
+#[pyfunction]
+fn limit_pixels(pixels: u64) {
+    photo::limit_pixels(pixels);
 }
 
 /// Merges photos and writes the result to `target` as a JPEG. Returns its size.
@@ -497,10 +541,12 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
+    module.add_function(wrap_pyfunction!(limit_pixels, module)?)?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
     module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
+    module.add_function(wrap_pyfunction!(analyze_film, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;

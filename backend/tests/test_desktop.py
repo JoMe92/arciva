@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from backend.app.imaging import _command_from_raw
-from backend.desktop import linux
+from backend.desktop import linux, networks
 from backend.desktop.environment import Preferences
 
 from test_image_pipeline import _jpeg
@@ -46,6 +46,7 @@ class Program:
             cwd=ROOT,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env={**os.environ, "SETUP_CODE": "code-of-the-tests"},
             text=True,
             **options,
         )
@@ -95,7 +96,11 @@ def _import(client: httpx.Client, data: bytes) -> dict:
     raise AssertionError("the photo was not processed")
 
 
-ACCOUNT = {"email": "me@example.com", "password": "a long password"}
+ACCOUNT = {
+    "email": "me@example.com",
+    "password": "a long password",
+    "setup_code": "code-of-the-tests",
+}
 
 
 def test_serve_imports_and_remembers(start):
@@ -110,7 +115,7 @@ def test_serve_imports_and_remembers(start):
         assert "EXIFTOOL" not in warnings, warnings
         assert client.get(photo["preview_url"]).content[:2] == b"\xff\xd8"
         state = client.get("/v1/network-access").json()
-        assert state == {"available": False, "enabled": False, "urls": []}
+        assert state["available"] is state["enabled"] is False
         change = client.put("/v1/network-access", json={"enabled": True})
         assert change.status_code == 409
         cookies = client.cookies
@@ -126,19 +131,25 @@ def test_serve_imports_and_remembers(start):
 def test_network_access(start):
     port = _free_port()
     program = start("--browser", "--port", str(port))
-    from backend.app.deps import _detect_local_ipv4_addresses
-
-    addresses = _detect_local_ipv4_addresses() or ["127.0.0.1"]
-    outside = f"http://{addresses[0]}:{port}"
+    address = networks.home_address()
+    if address is None:
+        pytest.skip("no network")
+    outside = f"http://{address}:{port}"
+    at_home = {"enabled": True, "scope": "home"}
     with httpx.Client(base_url=program.url, timeout=30) as client:
-        assert client.put("/v1/network-access", json={"enabled": True}).is_client_error
-        client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        assert client.put("/v1/network-access", json=at_home).is_client_error
+        # The window is on this computer, so it needs no code.
+        assert client.get("/auth/signup").json() == {"open": True, "needs_code": False}
+        proxy = {"X-Forwarded-For": "203.0.113.7"}
+        assert client.get("/auth/signup", headers=proxy).json()["needs_code"]
+        client.post(
+            "/auth/signup", json={**ACCOUNT, "setup_code": ""}
+        ).raise_for_status()
         with pytest.raises(httpx.TransportError):
             httpx.get(f"{outside}/health")
-        state = client.put("/v1/network-access", json={"enabled": True}).json()
-        assert state["enabled"] is True
-        if addresses != ["127.0.0.1"]:
-            assert outside in state["urls"]
+        state = client.put("/v1/network-access", json=at_home).json()
+        assert state["scope"] == "home"
+        assert outside in state["urls"]
         with httpx.Client(base_url=outside, timeout=30) as phone:
             assert phone.get("/v1/projects").status_code == 401
             phone.post("/auth/login", json=ACCOUNT).raise_for_status()
@@ -156,8 +167,54 @@ def test_network_access(start):
             raise AssertionError("still reachable")
         assert client.get("/v1/projects").json() == []
         # Can be opened again at once.
-        client.put("/v1/network-access", json={"enabled": True}).raise_for_status()
+        client.put("/v1/network-access", json=at_home).raise_for_status()
         assert httpx.get(f"{outside}/health").json()["ok"]
+
+
+@pytest.mark.asyncio
+async def test_closed_in_other_networks(tmp_path, monkeypatch):
+    from backend.desktop import server
+
+    async def app(_scope, _receive, _send):
+        pass
+
+    place = {"network": "home", "address": "127.0.0.1", "tailscale": None}
+    monkeypatch.setattr(networks, "home_network", lambda: place["network"])
+    monkeypatch.setattr(networks, "home_address", lambda: place["address"])
+    monkeypatch.setattr(networks, "tailscale_address", lambda: place["tailscale"])
+    preferences = Preferences(tmp_path / "preferences.json")
+    access = server.NetworkAccess(app, preferences, _free_port())
+    here = [f"http://127.0.0.1:{access.port}"]
+
+    await access.set_scope("tailscale")
+    assert (access.enabled, access.urls()) == (True, [])
+    await access.set_scope("home")
+    assert access.urls() == here
+    # The router does not answer for a moment.
+    place["network"] = None
+    await access.adapt()
+    assert access.urls() == here
+    # A hotel, in which the computer happens to get the same address.
+    place["network"] = "hotel"
+    await access.adapt()
+    assert (access.scope, access.urls()) == ("home", [])
+    # Not known there, so not trusted.
+    place["network"] = None
+    await access.adapt()
+    assert access.urls() == []
+    place["network"] = "home"
+    await access.adapt()
+    assert access.urls() == here
+    await access.finish()
+
+    # Of an earlier version, which was open everywhere.
+    old = Preferences(tmp_path / "old.json")
+    old.set("network_access", True)
+    access = server.NetworkAccess(app, old, _free_port())
+    await access.start()
+    assert access.scope == "home"
+    assert Preferences(tmp_path / "old.json").get("home_networks") == ["home"]
+    await access.finish()
 
 
 def test_preferences(tmp_path):

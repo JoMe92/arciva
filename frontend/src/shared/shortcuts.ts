@@ -82,6 +82,7 @@ const PROJECT: ShortcutSection[] = [
     title: 'Edit',
     keys: [
       ['Q', 'Edit the photo'],
+      ['N', 'Open or leave the film studio'],
       ['C / V', 'Copy edits and paste them to the selection'],
       ['Shift + V', 'Choose which edits to paste'],
       ['R / Shift + R', 'Turn the selection to the right or left'],

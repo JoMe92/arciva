@@ -71,3 +71,10 @@ The system SHALL develop RAW files of cameras that its RAW library does not know
 #### Scenario: Small RAW file
 - **WHEN** a file contains more pixels than the camera shows
 - **THEN** the developed photo only has those that the camera shows
+
+### Requirement: Read apart
+RAW files SHALL be read in processes of their own, see [photo-import](../photo-import/spec.md). The developed photo SHALL be the same as if it had been read in the application.
+
+#### Scenario: Damaged RAW file
+- **WHEN** a RAW file ends the process that reads it
+- **THEN** the photo is marked as an error, and the next one is developed

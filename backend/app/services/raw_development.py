@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
+from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
 from ..storage import PosixStorage
 from .dedup import adopt_duplicate_asset
@@ -40,9 +41,7 @@ POLL_SECONDS = 2
 DEVELOPED_QUALITY = 92
 
 # One thread, which gives way to imports and requests.
-_thread = ThreadPoolExecutor(
-    1, "develop", initializer=arciva_imaging.work_in_background
-)
+_thread = ThreadPoolExecutor(1, "develop", initializer=pool.work_in_background)
 
 
 class _Developed(NamedTuple):

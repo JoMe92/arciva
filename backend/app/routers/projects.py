@@ -189,10 +189,10 @@ def _project_out(
 @router.post("", response_model=schemas.ProjectOut, status_code=201)
 async def create_project(
     body: schemas.ProjectCreate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    logger.info("create_project: title=%r client=%r", body.title, body.client)
+    logger.info("create_project: user=%s", current_user.id)
     if body.id and (known := await db.get(models.Project, body.id)):
         if known.user_id != current_user.id:
             raise HTTPException(409, "Choose another id for the project.")
@@ -222,7 +222,7 @@ async def create_project(
 
 @router.get("", response_model=list[schemas.ProjectOut])
 async def list_projects(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("list_projects: fetching projects")
@@ -261,7 +261,7 @@ async def list_projects(
 @router.get("/{project_id}", response_model=schemas.ProjectOut)
 async def get_project(
     project_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("get_project: id=%s", project_id)
@@ -301,7 +301,7 @@ async def get_project(
 async def update_project(
     project_id: UUID,
     body: schemas.ProjectUpdate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("update_project: id=%s", project_id)
@@ -369,7 +369,7 @@ async def update_project(
 async def delete_project(
     project_id: UUID,
     body: schemas.ProjectDelete,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info(

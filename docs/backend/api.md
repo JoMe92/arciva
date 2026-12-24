@@ -1,12 +1,12 @@
 # HTTP API
 
-The web app uses this API, and you can use it in scripts. A running server describes every request and response at `/docs`, and as OpenAPI at `/openapi.json`. This page gives the overview.
+The web app uses this API, and you can use it in scripts. A server with `APP_ENV=dev` describes every request and response at `/docs`, and as OpenAPI at `/openapi.json`. This page gives the overview.
 
 > Arciva is in alpha: paths and fields can change with any release.
 
 ## Log in
 
-The API uses a session cookie, `arciva_session`, which is valid for 14 days without use, and for 90 days at most.
+The API uses a session cookie, `arciva_session` or, over HTTPS, `__Host-arciva_session`, which is valid for 14 days without use, and for 90 days at most.
 
 ```bash
 curl -c cookies.txt -H 'Content-Type: application/json' \
@@ -14,16 +14,30 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 curl -b cookies.txt http://localhost:8000/v1/projects
 ```
 
-Without a valid session, the answer is 401. After 10 wrong passwords per address and minute, it is 429. Everybody only sees their own data.
+Without a valid session, the answer is 401. After 10 wrong passwords for an account in a minute, or 30 from one address, it is 429. If the account has a second factor, the answer is 428, and the same request needs its `code` as well. Everybody only sees their own data.
+
+Changes with an `Origin` that is neither the server itself nor in `ALLOWED_ORIGINS` get 403. Scripts that send no `Origin` are not affected.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /auth/signup` | Is the first account still to be created? |
+| `GET /auth/signup` | Is the first account still to be created, and does it need the setup code? |
 | `POST /auth/signup` | Create the first account |
-| `POST /auth/accounts` | Add an account (logged in) |
 | `POST /auth/login`, `POST /auth/logout` | Start and end a session |
 | `POST /auth/password` | Change the password |
-| `GET /auth/me` | The current account |
+| `GET /auth/me` | The current account, and how many new devices it has |
+| `GET /auth/devices`, `DELETE /auth/devices/{id}` | Where the account is logged in, and log out one of them |
+| `POST /auth/devices:seen`, `/auth/devices:log-out-others` | New devices were looked at, log out all others |
+| `POST /auth/second-factor`, `PUT /auth/second-factor` | A secret for the authenticator app, then turn it on with the first code |
+| `POST /auth/second-factor:remove` | Turn it off |
+| `GET /auth/events` | What happened to the account. The owner sees all accounts with `everybody=true`. |
+
+Only for the owner, and changes need `own_password`:
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `POST /auth/accounts` | List, add |
+| `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
+| `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
 
 ## Projects
 
@@ -42,6 +56,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `POST /v1/projects/{id}/assets/interactions:apply` | Set stars, label, pick, reject |
 | `PATCH /v1/projects/{id}/assets/{asset_id}/quick-fix` | Save the edits |
 | `POST /v1/projects/{id}/assets/suggested-adjustments` | Automatic corrections |
+| `POST /v1/projects/{id}/assets/film-analysis` | Values that develop scans of film, and where the picture is. Nothing is saved |
 | `PUT /v1/projects/{id}/assets/{asset_id}/preview` | Choose the cover |
 
 ## Upload
@@ -57,7 +72,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 
 Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
 
-`PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, and 422 if it does not have the announced checksum.
+`PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, 422 if it does not have the announced checksum, and 507 if the disk or the account is full.
 
 ## Moving from another app
 
@@ -116,13 +131,15 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
 | `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
-| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts` | Turn photos, change the capture date, the place, or title, caption, keywords and copyright |
+| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
+| `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
 | `GET`, `PUT /v1/projects/{id}/stacks`, `POST /v1/projects/{id}/stacks:dissolve` | Stacks of a project. Each answers with all stacks |
 | `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
+| `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
 | `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
@@ -197,10 +214,10 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 ## Server
 
-`GET`, `PUT /v1/network-access` opens the desktop application to other devices.
+`GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
-`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` has the folder of the originals, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.
+`GET /health` answers without login. `/v1/settings/*` holds settings of the account.

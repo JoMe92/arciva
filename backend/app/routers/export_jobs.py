@@ -70,7 +70,7 @@ def _serialize_job(job: models.ExportJob) -> schemas.ExportJobOut:
 async def start_export_job(
     body: schemas.ExportJobCreate,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     if body.settings.creation:
@@ -137,7 +137,7 @@ async def start_export_job(
 @router.get("", response_model=List[schemas.ExportJobOut])
 async def list_export_jobs(
     project_id: Optional[UUID] = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     stmt = (
@@ -162,7 +162,7 @@ async def get_export_job(
         description="Answer only when more files than these are finished, the job has "
         "ended, or some seconds have passed.",
     ),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     query = (
@@ -193,7 +193,7 @@ async def get_export_job(
 @router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)
 async def cancel_export_job(
     job_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Stops an export after the photos that are being rendered."""
@@ -225,7 +225,7 @@ async def cancel_export_job(
 @router.get("/{job_id}/download")
 async def download_export_job(
     job_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     job = (

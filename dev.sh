@@ -192,7 +192,7 @@ services:
       POSTGRES_DB: arciva
       POSTGRES_USER: arciva
       POSTGRES_PASSWORD: arciva
-    ports: ["${HOST_DB_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${HOST_DB_PORT:-5432}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -204,19 +204,19 @@ services:
     image: redis:7-alpine
     container_name: dev-redis-1
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports: ["${HOST_REDIS_PORT:-6379}:6379"]
+    ports: ["127.0.0.1:${HOST_REDIS_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
       timeout: 2s
       retries: 20
   jaeger:
-    image: jaegertracing/all-in-one:latest
+    image: jaegertracing/all-in-one:1.76.0
     container_name: dev-jaeger-1
     ports:
-      - "16686:16686"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     environment:
       - COLLECTOR_OTLP_ENABLED=true
 volumes:

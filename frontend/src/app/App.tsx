@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
+import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
 import Agent from '../features/agent/Agent'
@@ -71,6 +72,7 @@ const ProtectedApp: React.FC = () => {
       <ImportStatus />
       <LibraryUpdates />
       <PwaInstallPrompt />
+      <NewDeviceNotice />
     </>
   )
 }

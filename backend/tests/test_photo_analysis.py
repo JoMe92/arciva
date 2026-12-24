@@ -994,7 +994,9 @@ def test_exported_originals_do_not_say_what_the_ai_finds_weak(tmp_path):
 async def test_pair_is_judged_again_once(
     client, analysis, switched_on, looks, pair_file, db_session, chosen
 ):
-    pair = [await pair_file(f"J.{end}", (320, 200)) for end in ("ARW", "JPG")]
+    # The photos of all tests are in one library.
+    names = [f"J{chosen}.{end}" for end in ("ARW", "JPG")]
+    pair = [await pair_file(name, (320, 200)) for name in names]
     while await analysis.analyze_waiting({}):
         pass
     looks.at.description = "Another bridge."

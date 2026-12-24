@@ -11,9 +11,12 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
+import time
+from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
-from typing import Any, BinaryIO, Iterator
+from typing import Any, BinaryIO, Iterator, TypeVar
 
 _NAME = "Arciva.Photos"
 _EXISTS_ALREADY = 0x800700B7
@@ -27,6 +30,9 @@ _USE_HANDLES = 0x100
 _SAME_ACCESS = 0x2
 _FOREVER = 0xFFFFFFFF
 _STILL_RUNS = 0x102
+
+_ATTEMPTS = 5
+_PAUSE_SECONDS = 0.1
 
 _HANDLE = wintypes.HANDLE
 _POINTER = ctypes.c_void_p
@@ -132,8 +138,37 @@ def _check(result: int, what: str) -> None:
         raise OSError(f"{what}: error {code}")
 
 
+_Result = TypeVar("_Result")
+
+
+def _patiently(work: Callable[[], _Result]) -> _Result:
+    """The API and the worker share the container, and may prepare it at once."""
+    for _ in range(_ATTEMPTS - 1):
+        try:
+            return work()
+        except OSError:
+            time.sleep(_PAUSE_SECONDS)
+    return work()
+
+
+_preparing = threading.Lock()
+_known: dict[str, Any] = {}
+
+
 def _container() -> Any:
-    """The number under which Windows knows the container. Made at the first start."""
+    """The number under which Windows knows the container.
+
+    Only asked for once: Windows fails if two threads do that at the same time, and
+    then does not start processes in the container either.
+    """
+    with _preparing:
+        if _NAME not in _known:
+            _known[_NAME] = _patiently(_make_container)
+        return _known[_NAME]
+
+
+def _make_container() -> Any:
+    """Made at the first start, and found again at later ones."""
     text = wintypes.LPCWSTR
     library = _library(
         "userenv",
@@ -264,7 +299,9 @@ class Process:
         self.stdout: BinaryIO = os.fdopen(our_input, "rb")
         theirs = (their_input, their_output, nothing)
         try:
-            started = self._start(container, command, environment, theirs)
+            started = _patiently(
+                lambda: self._start(container, command, environment, theirs)
+            )
         except BaseException:
             self.stdin.close()
             self.stdout.close()

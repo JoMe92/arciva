@@ -133,7 +133,16 @@ export type ProjectOverviewData = {
   createdAt: string | null
 }
 
-export type CropAspectRatioId = 'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1'
+export type CropAspectRatioId =
+  | 'free'
+  | 'original'
+  | '1:1'
+  | '5:4'
+  | '4:3'
+  | '3:2'
+  | '16:9'
+  | '2:1'
+  | 'own'
 
 export type CropRect = {
   x: number

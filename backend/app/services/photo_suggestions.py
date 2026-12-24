@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from .. import models, schemas
 from .metadata_states import ensure_states_for_links
@@ -119,6 +120,45 @@ async def pick_condition(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]
             analysis.user_id == user_id, analysis.score >= limit
         )
     )
+
+
+def stars_condition(
+    user_id: UUID, minimum: int, project_id: UUID | None = None
+) -> ColumnElement[bool]:
+    """Photos with at least so many stars, of the user or, without a decision, the AI.
+
+    For queries that join the links to projects and their metadata.
+    """
+    state, link = models.MetadataState, models.ProjectAsset
+    analysis = models.PhotoAnalysis
+    # Every photo with a score has at least one star.
+    limits = [limit for limit, n in _STARS_FROM if n >= minimum]
+    lowest = 0 if minimum <= 1 else min(limits, default=101)
+    suggested = [
+        func.coalesce(state.rating, 0) == 0,
+        func.coalesce(state.picked, False).is_(False),
+        func.coalesce(state.rejected, False).is_(False),
+        models.Asset.id.in_(
+            select(analysis.asset_id).where(
+                analysis.user_id == user_id,
+                analysis.score >= lowest,
+            )
+        ),
+    ]
+    if project_id is None:
+        # The library shows the state in the project a photo was added to last.
+        later = aliased(link)
+        suggested.append(
+            ~select(later.id)
+            .where(
+                later.asset_id == models.Asset.id,
+                later.user_id == user_id,
+                later.added_at > link.added_at,
+            )
+            .correlate(models.Asset, link)
+            .exists()
+        )
+    return or_(func.coalesce(state.rating, 0) >= minimum, and_(*suggested))
 
 
 def is_rated(state: models.MetadataState) -> bool:

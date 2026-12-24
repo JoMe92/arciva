@@ -53,6 +53,13 @@ The AI SHALL say what a photo seems to aim for, and judge it by that: grain, blu
 - **WHEN** a photo is judged again and the program gives no answer
 - **THEN** the first suggestion stays
 
+### Requirement: Filter by stars
+The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user.
+
+#### Scenario: Suggested and own stars
+- **WHEN** a user filters by four stars and up
+- **THEN** unrated photos with four or five suggested stars are shown as well, and a photo the user gave two stars is not, whatever the AI suggests
+
 ### Requirement: Suggested picks
 A pick SHALL only be suggested for photos fit for a portfolio: with a high score, and among the best of all analyzed photos of the account. An import without a pick is fine. The library SHALL be able to show only these photos.
 

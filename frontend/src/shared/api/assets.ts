@@ -335,24 +335,6 @@ export type QuickFixAdjustmentsPayload = {
   retouch?: any[] | null
 }
 
-export async function previewQuickFix(
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload,
-  options: { signal?: AbortSignal } = {}
-): Promise<Blob> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/quick-fix/preview`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
-    signal: options.signal,
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return await res.blob()
-}
-
 export async function saveQuickFixAdjustments(
   projectId: string,
   assetId: string,

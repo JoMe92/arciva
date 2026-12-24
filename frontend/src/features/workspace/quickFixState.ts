@@ -1,4 +1,5 @@
 import type { CropRect } from './types'
+import { mirrorCrop, type MirrorAxis } from './cropUtils'
 import { combineLayers } from './layers/layerState'
 import type { Layer, LayerLook, RetouchStep } from './layers/types'
 
@@ -706,6 +707,23 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
   return { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
+}
+
+/**
+ * Mirrors a photo as it is shown, with its crop, angle and perspective. Masks and repairs
+ * belong to places in the photo and go along by themselves.
+ */
+export function mirrorEdits(state: QuickFixState, axis: MirrorAxis): QuickFixState {
+  const next = cloneQuickFixState(state)
+  next.crop = mirrorCrop(state.crop, axis)
+  if (axis === 'horizontal') {
+    next.geometry.flipHorizontal = !state.geometry.flipHorizontal
+    next.geometry.horizontal = 0 - state.geometry.horizontal
+  } else {
+    next.geometry.flipVertical = !state.geometry.flipVertical
+    next.geometry.vertical = 0 - state.geometry.vertical
+  }
+  return next
 }
 
 /**

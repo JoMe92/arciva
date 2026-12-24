@@ -42,6 +42,13 @@ The assistant SHALL explain how Arciva works from a guide that belongs to the ap
 - **WHEN** a control the guide names is renamed on the page
 - **THEN** a test fails
 
+### Requirement: Questions about the storage
+The assistant SHALL answer how much space is used and free and how many more photos can be imported, with the same numbers as the settings. It SHALL call the number of photos an estimate.
+
+#### Scenario: How many more
+- **WHEN** a user asks how many photos can still be imported
+- **THEN** the answer has the free space and about how many photos like the latest ones fit
+
 ### Requirement: Low use of the plan
 Requests SHALL take little from the plan of the user: photos have short numbers instead of ids, up to 30 photos are looked at in one picture, a change of one photo returns the result, and one call works on all photos. The log SHALL have the usage of each answer.
 

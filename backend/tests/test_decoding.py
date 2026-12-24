@@ -247,3 +247,37 @@ def test_picture_for_the_assistant():
 def test_answers_that_break_the_rules(data):
     with pytest.raises(protocol.BrokenMessage):
         protocol.receive(BytesIO(data))
+
+
+def test_container_for_windows_is_prepared_once(monkeypatch):
+    import time
+
+    from backend.app.decoding import windows
+
+    busy = threading.Lock()
+    calls = []
+
+    class Library:
+        def CreateAppContainerProfile(self, *_):
+            # Like Windows: another program was faster, or two threads ask at once.
+            calls.append("create")
+            if not busy.acquire(blocking=False):
+                return 0x8000FFFF
+            time.sleep(0.05)
+            busy.release()
+            return 0x8000FFFF if len(calls) == 1 else 0
+
+    monkeypatch.setattr(windows, "_library", lambda *_: Library())
+    monkeypatch.setattr(windows, "_known", {})
+    monkeypatch.setattr(windows, "_PAUSE_SECONDS", 0)
+    results = []
+    threads = [
+        threading.Thread(target=lambda: results.append(windows._container()))
+        for _ in range(4)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(results) == 4 and len(set(map(id, results))) == 1
+    assert calls == ["create", "create"]

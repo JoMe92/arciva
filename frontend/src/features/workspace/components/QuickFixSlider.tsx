@@ -117,6 +117,12 @@ export function SliderControl({
             backgroundImage: `linear-gradient(90deg, ${rest} ${from}, ${filled} ${from}, ${filled} ${to}, ${rest} ${to})`,
           }}
           {...events}
+          onPointerUp={(event) => {
+            events.onPointerUp?.(event)
+            // Afterwards, the arrow keys belong to the photos again and do not change this
+            // value unnoticed. Whoever comes with the Tab key keeps them.
+            event.currentTarget.blur()
+          }}
         />
       </div>
     </div>

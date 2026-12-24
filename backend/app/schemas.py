@@ -2179,6 +2179,29 @@ class QuickFixAdjustments(BaseModel):
         return {step.image for step in steps if isinstance(step, (ImageMask, Patch))}
 
 
+class QuickFixItem(BaseModel):
+    asset_id: UUID
+    adjustments: QuickFixAdjustments
+    # How long ago the edits were made, for a device that could not send them at once.
+    # They do not replace what was changed since then.
+    age_seconds: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+
+
+class QuickFixBatch(BaseModel):
+    items: List[QuickFixItem] = Field(min_length=1, max_length=100)
+
+
+class QuickFixRefused(BaseModel):
+    asset_id: UUID
+    reason: str
+
+
+class QuickFixBatchOut(BaseModel):
+    #: The saved photos as they are now.
+    items: List[AssetListItem]
+    refused: List[QuickFixRefused]
+
+
 class EditImageOut(BaseModel):
     name: str
 

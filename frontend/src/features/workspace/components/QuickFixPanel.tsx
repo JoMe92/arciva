@@ -81,8 +81,6 @@ type QuickFixPanelProps = {
   /** Whose versions to offer. Without it, there are none. */
   versions?: VersionsOf
   previewBusy: boolean
-  saving: boolean
-  errorMessage: string | null
   onLiveStateChange?: (state: QuickFixState | null) => void
   onAdjustingChange?: (isAdjusting: boolean) => void
   applyToSelection?: boolean
@@ -127,8 +125,6 @@ function QuickFixPanelComponent({
   onApplyLook,
   versions,
   previewBusy,
-  saving,
-  errorMessage,
   onLiveStateChange,
   onAdjustingChange,
   applyToSelection = false,
@@ -415,26 +411,17 @@ function QuickFixPanelComponent({
                   Changes will be applied to {selectionCount} selected images.
                 </p>
               </div>
-            ) : null}
+            ) : (
+              // In a place of its own, so that the sliders do not move.
+              <span role="status" className="text-xs text-[var(--text-muted,#6B645B)]">
+                {previewBusy ? 'Updating the photo…' : ''}
+              </span>
+            )}
 
             {compact ? null : historyButtons}
           </div>
         </div>
       ) : null}
-
-      {disableMessage
-        ? null
-        : (errorMessage || (!compact && (previewBusy || saving))) && (
-            <div className="mx-4 mb-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] px-3 py-2 text-xs text-[var(--text-muted,#6B645B)]">
-              {errorMessage
-                ? errorMessage
-                : previewBusy
-                  ? 'Updating live preview…'
-                  : saving
-                    ? 'Saving adjustments…'
-                    : null}
-            </div>
-          )}
 
       {onLayer ? (
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
@@ -859,7 +846,7 @@ function QuickFixPanelComponent({
       <QuickFixGroup title={onLayer ? 'Detail' : 'Detail & Denoise'}>
         <div className="space-y-4">
           <SliderControl
-            label="Sharpen Amount"
+            label="Sharpness"
             value={displayedState.detail.sharpenAmount}
             min={0}
             max={1}
@@ -1191,7 +1178,7 @@ function QuickFixPanelComponent({
           <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
           <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">Distortion</h4>
           <SliderControl
-            label="K1 (Main)"
+            label="Lens distortion"
             value={displayedState.geometry.distortionK1}
             min={-1}
             max={1}
@@ -1205,7 +1192,7 @@ function QuickFixPanelComponent({
             {...sliderEvents}
           />
           <SliderControl
-            label="K2 (Fine)"
+            label="Fine correction"
             value={displayedState.geometry.distortionK2}
             min={-1}
             max={1}

@@ -1482,6 +1482,11 @@ export default function ImageHubBrowser({
                 message(
                   <>
                     <p>No photos match the search and filters.</p>
+                    {meaning.available && !meaning.active ? (
+                      <button type="button" onClick={meaning.ask} className="btn btn--primary">
+                        Search by meaning
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={clearAll}

@@ -35,7 +35,7 @@ As long as a search or a filter is active, a bar above the photos says so. It na
 
 The filter by stars also counts the stars [the AI suggests](suggestions.md#descriptions-and-suggested-ratings) for photos you have not rated yet.
 
-**Hide rejects** is switched on at first, so rejected photos disappear from the grid. Switch it off to see them again. If photos seem to be missing, check here first.
+**Hide rejects** is switched on at first, so rejected photos disappear from the grid. Switch it off to see them again. The grid says how many are hidden, and **Show** brings them back.
 
 ## Compare
 

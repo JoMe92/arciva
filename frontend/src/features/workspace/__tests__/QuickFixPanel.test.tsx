@@ -20,8 +20,6 @@ function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
       onQuickFixGroupReset={vi.fn()}
       onQuickFixGlobalReset={vi.fn()}
       previewBusy
-      saving={false}
-      errorMessage={null}
       onUndo={vi.fn()}
       onRedo={vi.fn()}
     />

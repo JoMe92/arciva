@@ -119,8 +119,39 @@ export function MobileNav({
 }
 
 /** Grid header on compact screens: photo count and select mode. */
+/** Why there are fewer photos than the project has, with a way to them. */
+export function HiddenRejects({
+  count,
+  onShow,
+  short = false,
+}: {
+  count: number
+  onShow: () => void
+  /** For a row that is shared with buttons. */
+  short?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      aria-label={`${count} rejected hidden. Show`}
+      className="min-h-11 whitespace-nowrap lg:min-h-0"
+    >
+      {short ? (
+        <span className="underline">{count} hidden</span>
+      ) : (
+        <>
+          {count} rejected hidden · <span className="font-semibold underline">Show</span>
+        </>
+      )}
+    </button>
+  )
+}
+
 export function MobileGridToolbar({
   count,
+  hiddenRejects = 0,
+  onShowRejects,
   selecting,
   selectedCount,
   onToggleSelecting,
@@ -129,6 +160,8 @@ export function MobileGridToolbar({
   onImport,
 }: {
   count: number
+  hiddenRejects?: number
+  onShowRejects?: () => void
   selecting: boolean
   selectedCount: number
   onToggleSelecting: () => void
@@ -144,8 +177,17 @@ export function MobileGridToolbar({
     : `${count} photo${count === 1 ? '' : 's'}`
   return (
     <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
-      <span className="font-medium text-[var(--text-muted,#6B645B)]" aria-live="polite">
+      <span
+        className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
+        aria-live="polite"
+      >
         {label}
+        {hiddenRejects && !selecting && onShowRejects ? (
+          <>
+            {' · '}
+            <HiddenRejects count={hiddenRejects} onShow={onShowRejects} short />
+          </>
+        ) : null}
       </span>
       <div className="flex items-center">
         {onCompare ? (

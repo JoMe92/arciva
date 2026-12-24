@@ -3,6 +3,7 @@ import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import {
   CalendarIcon,
+  LabelIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExportIcon,
@@ -60,6 +61,7 @@ export function TopBar({
   onTurn,
   onUpright,
   onChangeDate,
+  onChangeTexts,
   onCompare,
   photoPosition,
 }: {
@@ -98,6 +100,7 @@ export function TopBar({
   onTurn?: (quarters: 1 | 3) => void
   onUpright?: () => void
   onChangeDate?: () => void
+  onChangeTexts?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Which photo is open, on compact screens. */
@@ -272,6 +275,13 @@ export function TopBar({
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
+    },
+    {
+      key: 'texts',
+      label: 'Title and keywords',
+      icon: <LabelIcon className="h-5 w-5" />,
+      onSelect: () => onChangeTexts?.(),
+      disabled: !onChangeTexts,
     },
     {
       key: 'remove',

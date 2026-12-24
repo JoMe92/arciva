@@ -213,6 +213,9 @@ class Asset(Base):
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # From another program. Those in the file itself are in metadata_json.
     keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # What the user wrote: title, caption, keywords and copyright. These replace those
+    # in the file, also if they are empty. What is missing here is as in the file.
+    texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise, that the user or the import gave the photo
     # after its orientation in the file was applied.
     # Width and height are those of the turned photo.

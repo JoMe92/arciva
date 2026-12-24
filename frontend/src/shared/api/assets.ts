@@ -68,7 +68,9 @@ export type AssetDetail = {
   metadata?: Record<string, unknown> | null
   /** What can be seen, from the file or from Claude. */
   description?: string | null
+  title?: string | null
   keywords?: string[]
+  copyright?: string | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean

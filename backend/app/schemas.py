@@ -3,6 +3,7 @@ import re
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     EmailStr,
     Field,
@@ -533,8 +534,10 @@ class AssetDetail(BaseModel):
     preview_url: Optional[str]
     derivatives: List[AssetDerivativeOut] = Field(default_factory=list)
     metadata: Optional[Dict[str, Any]] = None
+    title: Optional[str] = None
     description: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
+    copyright: Optional[str] = None
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False
@@ -663,6 +666,72 @@ class PhotoDatesChange(BaseModel):
         ]
         if sum(ways) != 1 or (self.dates is None) == (self.asset_ids is None):
             raise ValueError("Give either photos and one change, or dates.")
+        return self
+
+
+MAX_KEYWORD = 200
+MAX_KEYWORDS = 1000
+
+
+def _one_line(value: Any) -> Any:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+def _keyword_list(value: Any) -> Any:
+    """Without empty and repeated ones, whatever their case is."""
+    if not isinstance(value, list):
+        return value
+    words: dict[str, str] = {}
+    for word in map(_one_line, value):
+        if not isinstance(word, str):
+            return value
+        if word:
+            words.setdefault(word.casefold(), word)
+    return list(words.values())
+
+
+# Title, caption and copyright have the lengths that IPTC, the oldest of the standards
+# in the files, allows.
+OneLine = Annotated[str, BeforeValidator(_one_line)]
+Keyword = Annotated[str, Field(max_length=MAX_KEYWORD)]
+Keywords = Annotated[
+    List[Keyword], BeforeValidator(_keyword_list), Field(max_length=MAX_KEYWORDS)
+]
+
+
+class PhotoTexts(BaseModel):
+    """What is missing stays as it is. Empty texts replace those in the file, too."""
+
+    title: Optional[OneLine] = Field(None, max_length=64)
+    caption: Optional[OneLine] = Field(None, max_length=2000)
+    keywords: Optional[Keywords] = None
+    copyright: Optional[OneLine] = Field(None, max_length=128)
+
+
+class PhotoTextsOf(BaseModel):
+    asset_id: UUID
+    texts: PhotoTexts
+
+
+class PhotoTextsChanged(PhotoTextsOf):
+    previous: PhotoTexts
+
+
+class PhotoTextsChange(PhotoTexts):
+    """Either the same change for all photos, or what each photo had, to undo one."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    add_keywords: Optional[Keywords] = None
+    remove_keywords: Optional[Keywords] = None
+    photos: Optional[List[PhotoTextsOf]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoTextsChange":
+        changes = self.model_dump(exclude={"asset_ids", "photos"}, exclude_none=True)
+        if (self.photos is None) == (self.asset_ids is None) or bool(changes) == bool(
+            self.photos
+        ):
+            raise ValueError("Give either photos and changes, or the texts of photos.")
         return self
 
 

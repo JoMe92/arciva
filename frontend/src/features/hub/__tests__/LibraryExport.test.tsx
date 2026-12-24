@@ -81,7 +81,7 @@ it('shows camera and exposure, and leads to the date', async () => {
   const onChangeDate = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PhotoDetailsDialog photo={asset([])} onChangeDate={onChangeDate} onClose={() => {}} />
+      <PhotoDetailsDialog photo={asset([])} onChangeTexts={() => {}} onChangeDate={onChangeDate} onClose={() => {}} />
     </QueryClientProvider>
   )
   expect(await screen.findAllByText('X-T5')).not.toHaveLength(0)

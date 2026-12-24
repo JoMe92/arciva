@@ -150,7 +150,10 @@ async def apply_opinion(
         asset = await db.get_one(models.Asset, asset_id, populate_existing=True)
 
     new_description = None
-    if not photo_description(asset.metadata_json):
+    # An empty caption can be the wish of the user, too.
+    if "caption" not in (asset.texts or {}) and not photo_description(
+        asset.metadata_json
+    ):
         new_description = opinion.description
         asset.metadata_json = {
             **(asset.metadata_json or {}),

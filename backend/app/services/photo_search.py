@@ -144,6 +144,7 @@ async def load_documents(
         select(
             asset.id,
             asset.metadata_json,
+            asset.texts,
             analysis.description,
             analysis.search_words,
             PHOTO_DATE,
@@ -173,8 +174,8 @@ async def load_documents(
     if asset_ids is not None:
         query = query.where(asset.id.in_(asset_ids))
     documents = []
-    for id_, metadata, seen, words, taken, rating in await db.execute(query):
-        written = photo_description(metadata)
+    for id_, metadata, texts, seen, words, taken, rating in await db.execute(query):
+        written = photo_description(metadata, texts)
         # What a person wrote knows more than what can be seen.
         parts = [written] if written and written != seen else []
         found_by = ", ".join(words or [])

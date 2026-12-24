@@ -96,9 +96,11 @@ import { startImport, useArrivedPhotos } from '../hub/importPhotos'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
@@ -2271,6 +2273,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice(null)
     setDating(list)
   }
+  const changeTexts = usePhotoTexts({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [writing, setWriting] = useState<string[] | null>(null)
+  const askForTexts = (list: Photo[]) => {
+    setNotice(null)
+    setWriting(list.map((photo) => photo.id))
+  }
   const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
@@ -2750,6 +2762,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
             }
+            onChangeTexts={
+              actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined
+            }
             layout={isMobileLayout ? 'mobile' : 'desktop'}
             backLabel={
               !isMobileLayout || compactAtRoot
@@ -3022,6 +3037,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               )
             }
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {writing ? (
+          <PhotoTextsDialog
+            photoIds={writing}
+            onChange={(change) => changeTexts(writing, change)}
+            onClose={() => setWriting(null)}
           />
         ) : null}
         {comparedPhotos.length > 1 ? (

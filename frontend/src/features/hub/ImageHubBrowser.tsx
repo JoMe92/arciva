@@ -58,6 +58,7 @@ import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
 import {
   CalendarIcon,
+  LabelIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
@@ -65,7 +66,9 @@ import {
 } from '../workspace/components/icons'
 import { useEditShortcuts } from '../workspace/components/CompareButton'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
@@ -479,6 +482,12 @@ export default function ImageHubBrowser({
     setDating(list)
   }
   const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
+  const [writing, setWriting] = useState<string[] | null>(null)
+  const askForTexts = (list: HubTile[]) => {
+    setNotice(null)
+    setWriting(list.map((tile) => tile.primary.asset_id))
+  }
+  const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const askForExport = (list: HubTile[]) => {
@@ -561,6 +570,13 @@ export default function ImageHubBrowser({
       onSelect: () => askForDate(pickedTiles),
     },
     {
+      key: 'texts',
+      label: 'Title and keywords',
+      shortLabel: 'Keywords',
+      icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => askForTexts(pickedTiles),
+    },
+    {
       key: 'trash',
       label: 'Move to trash',
       shortLabel: 'Trash',
@@ -611,7 +627,12 @@ export default function ImageHubBrowser({
   const pickedLabel =
     compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
   const summary = (
-    <div className="flex flex-shrink-0 items-center gap-1">
+    <div
+      className={`flex items-center gap-1 ${
+        // All actions must be reachable, however long their names are.
+        pickedTiles.length && !compact ? 'min-w-0 flex-wrap' : 'flex-shrink-0'
+      }`}
+    >
       <span
         className={`text-xs text-[var(--text-muted,#6B645B)] ${summaryOnTop ? 'max-sm:sr-only' : ''}`}
         aria-live="polite"
@@ -637,13 +658,13 @@ export default function ImageHubBrowser({
               type="button"
               onClick={onSelect}
               aria-label={label}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] xl:px-3 ${
                 danger ? 'text-[var(--danger,#C73A37)]' : ''
               }`}
             >
               {icon}
-              <span className="xl:hidden">{shortLabel ?? label}</span>
-              <span className="hidden xl:inline">{label}</span>
+              <span className="2xl:hidden">{shortLabel ?? label}</span>
+              <span className="hidden 2xl:inline">{label}</span>
             </button>
           ))
         : null}
@@ -1093,6 +1114,10 @@ export default function ImageHubBrowser({
               setDetailsShown(false)
               askForDate([tiles[openIndex]])
             }}
+            onChangeTexts={() => {
+              setDetailsShown(false)
+              askForTexts([tiles[openIndex]])
+            }}
             onClose={() => setDetailsShown(false)}
           />
         ) : null}
@@ -1120,6 +1145,16 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {writing ? (
+          <PhotoTextsDialog
+            photoIds={writing}
+            onChange={async (change) => {
+              await changeTexts(writing, change)
+              setPicked(null)
+            }}
+            onClose={() => setWriting(null)}
           />
         ) : null}
         {adding ? (

@@ -361,3 +361,20 @@ export function SettingsIcon(props: React.SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+export function LabelIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M3.5 4.5v5l7 7 6-6-7-7h-5a1 1 0 0 0-1 1Z" />
+      <circle cx="7" cy="7.5" r="1" />
+    </svg>
+  )
+}

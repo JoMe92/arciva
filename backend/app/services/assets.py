@@ -17,8 +17,10 @@ from .photo_index import (
     PHOTO_DATE,
     index_photo,
     keep_description,
+    photo_copyright,
     photo_description,
     photo_keywords,
+    photo_title,
 )
 from .photo_suggestions import load_suggestions
 from .derivatives import derivative_urls, listed_images
@@ -352,8 +354,10 @@ async def asset_detail(
         preview_url=urls.preview_url,
         derivatives=derivatives,
         metadata=public_metadata(asset.metadata_json),
-        description=photo_description(asset.metadata_json),
-        keywords=photo_keywords(asset.metadata_json, asset.keywords),
+        title=photo_title(asset.metadata_json, asset.texts),
+        description=photo_description(asset.metadata_json, asset.texts),
+        keywords=photo_keywords(asset.metadata_json, asset.keywords, asset.texts),
+        copyright=photo_copyright(asset.metadata_json, asset.texts),
         ai_rating=suggestion.rating if suggestion else None,
         ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,

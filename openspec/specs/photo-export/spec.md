@@ -176,6 +176,13 @@ Exported photos SHALL carry the corrected capture date.
 - **WHEN** a photo whose date was set to 12 July 1998 is exported
 - **THEN** other programs show 12 July 1998 as its capture date
 
+### Requirement: Texts in exports
+Exported photos SHALL carry the title, caption, keywords and copyright that the user wrote, in the tags of XMP, IPTC and EXIF that other programs read. A text the user removed MUST NOT be exported.
+
+#### Scenario: Removed caption
+- **WHEN** a photo whose caption was emptied is exported
+- **THEN** the exported file has no caption, although the original has one
+
 ### Requirement: Export from the library
 Photos of the library SHALL be exported like those of a project, whether or not they belong to one. They SHALL have the edits of the project they were added to last, unless the user leaves the edits out.
 

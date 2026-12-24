@@ -1,7 +1,7 @@
 import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActiveGroupContext, QuickFixGroup } from './QuickFixGroup'
+import { ActiveGroupContext, ChangedGroupsContext, QuickFixGroup } from './QuickFixGroup'
 import {
   QuickFixGroupKey,
   QuickFixState,
@@ -29,27 +29,30 @@ import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 
-/** Tools in the bar on phones. The titles are those of the groups. */
+/**
+ * Tools in the bar on phones, in the order of the panel: first what most photos need. The
+ * titles are those of the groups.
+ */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
-  { group: 'profile', title: 'Profile', label: 'Profile' },
-  { group: null, title: 'Looks', label: 'Looks' },
-  { group: null, title: 'Versions', label: 'Versions' },
-  { group: 'crop', title: 'Crop & Align', label: 'Crop' },
-  { group: 'layers', title: 'Layers', label: 'Layers' },
-  { group: 'retouch', title: 'Retouch', label: 'Retouch' },
   { group: 'exposure', title: 'Exposure', label: 'Exposure' },
   { group: 'color', title: 'Color', label: 'Color' },
+  { group: 'crop', title: 'Crop & Align', label: 'Crop' },
+  { group: null, title: 'Looks', label: 'Looks' },
+  { group: 'profile', title: 'Profile', label: 'Profile' },
   { group: 'levels', title: 'Levels', label: 'Levels' },
   { group: 'curves', title: 'Curves', label: 'Curves' },
   { group: 'hsl', title: 'HSL', label: 'HSL' },
   { group: 'pointColors', title: 'Point Color', label: 'Point color' },
   { group: 'blackWhite', title: 'Black & White', label: 'B&W' },
   { group: 'colorGrading', title: 'Color Grading', label: 'Grading' },
-  { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
   { group: 'splitToning', title: 'Split Toning', label: 'Split tone' },
+  { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
+  { group: 'layers', title: 'Layers', label: 'Layers' },
+  { group: 'retouch', title: 'Retouch', label: 'Retouch' },
   { group: 'grain', title: 'Grain', label: 'Grain' },
   { group: 'vignette', title: 'Vignette', label: 'Vignette' },
   { group: 'geometry', title: 'Geometry', label: 'Geometry' },
+  { group: null, title: 'Versions', label: 'Versions' },
 ]
 const isLayerTool = (group: QuickFixGroupKey | null) =>
   group === 'layers' || (LAYER_GROUPS as readonly (string | null)[]).includes(group)
@@ -438,137 +441,6 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
-      {hasProfiles && !onLayer ? (
-        <QuickFixGroup
-          title="Profile"
-          subtitle={profileTitle(quickFix.profile.id)}
-          defaultOpen={false}
-        >
-          <ProfileTool
-            key={photo.id}
-            photo={photo}
-            value={quickFix.profile.id}
-            disabled={controlsDisabled}
-            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      {onApplyLook && !onLayer ? (
-        <QuickFixGroup title="Looks">
-          <LooksTool state={quickFixState} disabled={controlsDisabled} onApply={onApplyLook} />
-        </QuickFixGroup>
-      ) : null}
-
-      {versions && !onLayer ? (
-        <QuickFixGroup title="Versions" defaultOpen={false}>
-          <VersionsTool
-            key={versions.photoId}
-            {...versions}
-            state={quickFixState}
-            disabled={controlsDisabled}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      {onLayer ? null : (
-      <QuickFixGroup title="Crop & Align">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            ref={firstControlRef}
-            disabled={controlsDisabled || cropping}
-            onClick={onStartCrop}
-            className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-          >
-            {cropped ? 'Change crop' : 'Crop photo'}
-          </button>
-          {cropped ? (
-            <button
-              type="button"
-              disabled={controlsDisabled || cropping}
-              onClick={() => onQuickFixGroupReset('crop')}
-              className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-            >
-              Reset
-            </button>
-          ) : onAuto ? (
-            <button
-              type="button"
-              disabled={controlsDisabled || cropping}
-              onClick={() => onAuto('auto_crop')}
-              className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-            >
-              Straighten
-            </button>
-          ) : null}
-        </div>
-        {onTurn ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {([3, 1] as const).map((quarters) => (
-              <button
-                key={quarters}
-                type="button"
-                title={quarters === 1 ? 'R' : 'Shift + R'}
-                disabled={controlsDisabled || cropping}
-                onClick={() => onTurn(quarters)}
-                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-              >
-                <TurnIcon left={quarters === 3} className="h-4 w-4" />
-                {quarters === 1 ? 'Turn right' : 'Turn left'}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {onMirror ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(['horizontal', 'vertical'] as const).map((axis) => (
-              <button
-                key={axis}
-                type="button"
-                title={
-                  axis === 'horizontal'
-                    ? 'Left and right change places'
-                    : 'Top and bottom change places'
-                }
-                disabled={controlsDisabled || cropping}
-                onClick={() => onMirror(axis)}
-                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
-              >
-                <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
-                {axis === 'horizontal' ? 'Mirror' : 'Flip'}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </QuickFixGroup>
-      )}
-
-      {local ? (
-        <QuickFixGroup title="Layers">
-          <LayersTool
-            state={wholeState}
-            local={local}
-            disabled={controlsDisabled || cropping}
-            onSlide={updateWholeState}
-            sliderEvents={sliderEvents}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      {local && !onLayer ? (
-        <QuickFixGroup title="Retouch">
-          <RetouchTool
-            state={wholeState}
-            local={local}
-            disabled={controlsDisabled || cropping}
-            onSlide={updateWholeState}
-            sliderEvents={sliderEvents}
-            onReset={() => onPhotoGroupReset('retouch')}
-          />
-        </QuickFixGroup>
-      ) : null}
-
       <QuickFixGroup
         title="Exposure"
         onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_exposure') : undefined}
@@ -690,29 +562,6 @@ function QuickFixPanelComponent({
         </div>
       </QuickFixGroup>
 
-      <LevelsTool
-        state={displayedState.levels}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, levels: updater(prev.levels) }))
-        }
-        disabled={controlsDisabled}
-        onReset={() => onQuickFixGroupReset('levels')}
-        sliderEvents={sliderEvents}
-      />
-
-      <QuickFixCurves
-        state={displayedState.curves}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({
-            ...prev,
-            curves: updater(prev.curves),
-          }))
-        }
-        disabled={controlsDisabled}
-        onReset={() => onQuickFixGroupReset('curves')}
-        sliderEvents={sliderEvents}
-      />
-
       <QuickFixGroup
         title="Color"
         onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_white_balance') : undefined}
@@ -786,6 +635,130 @@ function QuickFixPanelComponent({
           </div>
         </div>
       </QuickFixGroup>
+
+      {onLayer ? null : (
+      <QuickFixGroup title="Crop & Align">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            ref={firstControlRef}
+            disabled={controlsDisabled || cropping}
+            onClick={onStartCrop}
+            className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+          >
+            {cropped ? 'Change crop' : 'Crop photo'}
+          </button>
+          {cropped ? (
+            <button
+              type="button"
+              disabled={controlsDisabled || cropping}
+              onClick={() => onQuickFixGroupReset('crop')}
+              className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+            >
+              Reset
+            </button>
+          ) : onAuto ? (
+            <button
+              type="button"
+              disabled={controlsDisabled || cropping}
+              onClick={() => onAuto('auto_crop')}
+              className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+            >
+              Straighten
+            </button>
+          ) : null}
+        </div>
+        {onTurn ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {([3, 1] as const).map((quarters) => (
+              <button
+                key={quarters}
+                type="button"
+                title={quarters === 1 ? 'R' : 'Shift + R'}
+                disabled={controlsDisabled || cropping}
+                onClick={() => onTurn(quarters)}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              >
+                <TurnIcon left={quarters === 3} className="h-4 w-4" />
+                {quarters === 1 ? 'Turn right' : 'Turn left'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {onMirror ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(['horizontal', 'vertical'] as const).map((axis) => (
+              <button
+                key={axis}
+                type="button"
+                title={
+                  axis === 'horizontal'
+                    ? 'Left and right change places'
+                    : 'Top and bottom change places'
+                }
+                disabled={controlsDisabled || cropping}
+                onClick={() => onMirror(axis)}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              >
+                <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
+                {axis === 'horizontal' ? 'Mirror' : 'Flip'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </QuickFixGroup>
+      )}
+
+      {onApplyLook && !onLayer ? (
+        <QuickFixGroup title="Looks">
+          <LooksTool
+            state={quickFixState && wholeState}
+            disabled={controlsDisabled}
+            photo={photo}
+            onApply={onApplyLook}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      {hasProfiles && !onLayer ? (
+        <QuickFixGroup
+          title="Profile"
+          subtitle={profileTitle(quickFix.profile.id)}
+        >
+          <ProfileTool
+            key={photo.id}
+            photo={photo}
+            value={quickFix.profile.id}
+            disabled={controlsDisabled}
+            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      <LevelsTool
+        state={displayedState.levels}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, levels: updater(prev.levels) }))
+        }
+        disabled={controlsDisabled}
+        onReset={() => onQuickFixGroupReset('levels')}
+        sliderEvents={sliderEvents}
+      />
+
+      <QuickFixCurves
+        state={displayedState.curves}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({
+            ...prev,
+            curves: updater(prev.curves),
+          }))
+        }
+        disabled={controlsDisabled}
+        onReset={() => onQuickFixGroupReset('curves')}
+        sliderEvents={sliderEvents}
+      />
 
       <QuickFixHSL
         state={displayedState.hsl}
@@ -1009,6 +982,42 @@ function QuickFixPanelComponent({
           </div>
         </div>
       </QuickFixGroup>
+
+      {local ? (
+        <QuickFixGroup title="Layers">
+          <LayersTool
+            state={wholeState}
+            local={local}
+            disabled={controlsDisabled || cropping}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      {local && !onLayer ? (
+        <QuickFixGroup title="Retouch">
+          <RetouchTool
+            state={wholeState}
+            local={local}
+            disabled={controlsDisabled || cropping}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+            onReset={() => onPhotoGroupReset('retouch')}
+          />
+        </QuickFixGroup>
+      ) : null}
+
+      {versions && !onLayer ? (
+        <QuickFixGroup title="Versions">
+          <VersionsTool
+            key={versions.photoId}
+            {...versions}
+            state={quickFixState}
+            disabled={controlsDisabled}
+          />
+        </QuickFixGroup>
+      ) : null}
 
       {onLayer ? null : (
       <>
@@ -1241,7 +1250,14 @@ function QuickFixPanelComponent({
     </div>
   )
 
-  if (!compact) return panel
+  const changedTitles = TOOLS.filter(
+    ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
+  ).map(({ title }) => (onLayer && title === 'Detail & Denoise' ? 'Detail' : title))
+
+  if (!compact)
+    return (
+      <ChangedGroupsContext.Provider value={changedTitles}>{panel}</ChangedGroupsContext.Provider>
+    )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

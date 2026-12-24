@@ -80,6 +80,8 @@ body {
   --stone-trail-mark-dot-small: #4a463f;
   --stone-trail-mark-text: #1f1e1b;
   --placeholder-bg-beige: #f3ebdd;
+  /* Without a colour, which would change how the photo is seen. */
+  --photo-ground: #808080;
   --placeholder-bg-start: #fbf7ef;
   --placeholder-bg-stop: #eadfcb;
   --placeholder-motif-bar: #4a463f;
@@ -102,6 +104,7 @@ body {
   --surface-hover: #2f2a26;
   --surface-muted: #2d2823;
   --surface-placeholder: #211e1b;
+  --photo-ground: #262626;
   --surface-frosted: rgba(24, 22, 19, 0.88);
   --surface-frosted-strong: rgba(20, 18, 16, 0.94);
   --border: #3e3934;
@@ -155,6 +158,17 @@ body {
   --placeholder-motif-dot-medium: #d7c5a6;
   --placeholder-motif-dot-small: #f4e7d3;
   --ai: #8fb8ab;
+}
+
+/* The user chose it in the settings. */
+:root[data-photo-ground='light'] {
+  --photo-ground: #d4d4d4;
+}
+:root[data-photo-ground='medium'] {
+  --photo-ground: #808080;
+}
+:root[data-photo-ground='dark'] {
+  --photo-ground: #262626;
 }
 
 /* Until the theme is known, the empty page has the color of the device. */

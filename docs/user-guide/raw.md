@@ -40,7 +40,7 @@ Cameras offer looks such as Classic Chrome or Vivid. A JPEG has the look built i
 
 The profile comes first, and all other edits build on it. Choose it before you change exposure or colours. You can change it later without losing the other edits.
 
-It is saved, undone, reset, copied and exported like other edits. It is also part of [your own looks](editing.md#your-own-looks). A look without a profile leaves the profile of the photo as it is. The [assistant](suggestions.md#assistant) can set it too: "Use Classic Chrome for these photos."
+It is saved, undone, reset, copied and exported like other edits. It is also part of [your own looks](editing.md#looks). A look without a profile leaves the profile of the photo as it is. The [assistant](suggestions.md#assistant) can set it too: "Use Classic Chrome for these photos."
 
 The tool only appears for RAW photos. JPEG and other finished pictures have no profile.
 

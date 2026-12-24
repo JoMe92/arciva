@@ -4,12 +4,14 @@ import './index.css'
 import App from './app/App'
 import { sharedToken, startPage } from './app/pages'
 import { announceNewVersion } from './shared/newVersion'
+import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider, primeTheme } from './shared/theme'
 import { addSharing, isNative, needsServer } from './shared/native'
 
 const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
 
 primeTheme()
+applyPhotoGround()
 addSharing()
 if (!needsServer()) startPage(window.location.pathname)
 

@@ -12,7 +12,8 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
-- **Reset one value:** click or tap the number next to its slider.
+- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
@@ -27,14 +28,13 @@ Scans of negatives and slides have their own tools, which come before these: see
 
 | Tool | What you can change |
 | --- | --- |
-| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
-| **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. |
-| **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
-| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Color** | Temperature, tint, vibrance, saturation. |
+| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
+| **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
+| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
 | **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
-| **Color** | Temperature, tint, vibrance, saturation. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
@@ -44,6 +44,9 @@ Scans of negatives and slides have their own tools, which come before these: see
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
+| **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
+
+The tools you need most are open, the others are closed. Arciva remembers on this device which ones you open or close. A dot beside a name shows that you have changed something there.
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
@@ -100,7 +103,9 @@ For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo
 
 **Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds.
 
-## Your own looks
+## Looks
+
+Open **Looks**: each one is shown on your own photo. After you have chosen one, **Strength** makes it weaker, down to a hint.
 
 When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
 

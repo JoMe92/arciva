@@ -45,6 +45,13 @@ The settings SHALL let the user choose between the theme of the device, light an
 - **WHEN** "Dark" is chosen and the device uses the light theme
 - **THEN** the application stays dark, also after it is opened again
 
+### Requirement: Neutral ground around a photo
+An open photo in the workspace SHALL lie on a gray without color. The settings SHALL let the user choose a light, medium or dark gray, or one that follows the theme, and the choice SHALL be kept on that device.
+
+#### Scenario: Dark gray in the light theme
+- **WHEN** "Dark gray" is chosen and the theme is light
+- **THEN** an open photo lies on dark gray, also after the application is opened again
+
 ### Requirement: Settings from every start page
 The settings SHALL be reachable from the header of the project overview, library, archive and trash.
 

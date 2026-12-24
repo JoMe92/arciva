@@ -1,0 +1,28 @@
+## 1. Server
+- [x] 1.1 Ask with checksums what is new, present, in the trash or deleted
+- [x] 1.2 Remember merged and deleted files
+- [ ] 1.3 Uploads continue after a break and after a restart
+- [ ] 1.4 The import in the browser skips files that are already there
+
+## 2. Drafts, collages and posts in the web app
+- [ ] 2.1 Rust packages for rendering and layout without Python
+- [ ] 2.2 Format, table and API for drafts
+- [ ] 2.3 Collage with white space and exact positions
+- [ ] 2.4 Posts with the formats of the networks
+
+## 3. Android: photos of the phone
+- [ ] 3.1 Test on a device: a grid with 50,000 photos, and a film with a transition
+- [ ] 3.2 App with pairing
+- [ ] 3.3 Backup in the background
+
+## 4. Android: offline
+- [ ] 4.1 Memory cards and drives
+- [ ] 4.2 Log of changes on the server, synchronisation
+- [ ] 4.3 Edit and export without a connection
+- [ ] 4.4 Free up space
+
+## 5. Later
+- [ ] 5.1 Slideshows
+- [ ] 5.2 Photo books, selection by clients
+- [ ] 5.3 iPhone
+- [ ] 5.4 Stores

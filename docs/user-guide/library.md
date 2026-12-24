@@ -102,5 +102,6 @@ Photos in the trash do not appear in projects, in the library or in exports.
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.
 - Photos are deleted automatically after 30 days, unless your server uses another time.
+- Arciva keeps a checksum of each deleted file to recognise it later. The checksum says nothing about the picture, and you can still import the photo again.
 
 **Remove from project** is different: the photo leaves this project only and stays in the library.

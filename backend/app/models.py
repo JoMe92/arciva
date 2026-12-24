@@ -287,6 +287,26 @@ class AssetFolder(Base):
     exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
+class KnownFile(Base):
+    """A file that an account sent, but that is not the original of a photo.
+
+    It was merged into another photo, or its photo was deleted for good. Devices ask
+    for it, so that they do not send the file again.
+    """
+
+    __tablename__ = "known_files"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Made like `Asset.sha256`.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The photo that has this file now. NULL if it was deleted.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
 class ProjectAssetPair(Base):
     __tablename__ = "project_asset_pairs"
 

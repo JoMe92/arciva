@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..storage import PosixStorage
 from .annotations import sidecar_path
+from .known_files import remember_files
 from .pairing import sync_project_pairs
 
 logger = logging.getLogger("arciva.trash")
@@ -156,6 +157,13 @@ async def restore_from_trash(
 async def _delete_for_good(
     db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
 ) -> None:
+    sent: dict[UUID, list[str]] = {}
+    for asset in assets:
+        # A file that never arrived in full may be sent again.
+        if asset.sha256 and asset.status != models.AssetStatus.UPLOADING:
+            sent.setdefault(asset.user_id, []).append(asset.sha256)
+    for user_id, keys in sent.items():
+        await remember_files(db, user_id, keys, None)
     await db.execute(
         delete(models.Asset)
         .where(models.Asset.id.in_([asset.id for asset in assets]))

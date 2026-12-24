@@ -438,6 +438,26 @@ class UploadInitOut(BaseModel):
     max_bytes: int
 
 
+class FilesCheckIn(BaseModel):
+    # SHA-256 of the whole files, as lowercase hex.
+    checksums: list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]] = Field(
+        max_length=1000
+    )
+
+
+class CheckedFileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    sha256: str
+    state: Literal["new", "present", "trashed", "deleted"]
+    # The photo with this file, unless it is new or deleted.
+    asset_id: Optional[UUID] = None
+
+
+class FilesCheckOut(BaseModel):
+    files: list[CheckedFileOut]
+
+
 class UploadCompleteIn(BaseModel):
     asset_id: UUID
 

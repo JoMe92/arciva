@@ -60,6 +60,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
+from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
@@ -562,6 +563,9 @@ async def _ingest_asset(asset_id: str):
             else:
                 final_path = storage.original_path_for(sha, ext)
 
+            if asset.sha256 and asset.sha256 != sha:
+                # The original was changed. Devices still have the file as they sent it.
+                await remember_files(db, asset.user_id, [asset.sha256], asset.id)
             asset.sha256 = sha
             asset.storage_uri = storage.storage_key_for(final_path)
             asset.width = width

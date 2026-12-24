@@ -48,6 +48,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 
 | Request | Purpose |
 | --- | --- |
+| `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
 | `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |

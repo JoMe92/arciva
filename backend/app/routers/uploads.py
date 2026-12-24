@@ -20,6 +20,7 @@ from ..schema_utils import ensure_preview_columns
 from ..services import jobs
 from ..services.metadata_states import ensure_state_for_link
 from ..services.folders import remember_folder
+from ..services.known_files import check_files
 from ..services.dedup import adopt_duplicate_asset, find_content_key
 from ..utils.assets import detect_asset_format
 from ..utils.projects import ensure_project_access
@@ -74,6 +75,18 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
         logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
         raise HTTPException(503, "failed to enqueue ingest job")
     logger.info("upload_complete: enqueue success asset=%s", asset.id)
+
+
+@router.post("/uploads/check", response_model=schemas.FilesCheckOut)
+async def check_uploads(
+    body: schemas.FilesCheckIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """What the account already has, so that a device sends only the rest."""
+    storage = PosixStorage.from_env()
+    files = await check_files(db, storage, current_user.id, body.checksums)
+    return {"files": files}
 
 
 @router.post(

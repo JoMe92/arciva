@@ -87,6 +87,8 @@ def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
         return ".png"
     if fmt == schemas.ExportOutputFormat.TIFF:
         return ".tiff"
+    if fmt == schemas.ExportOutputFormat.AVIF:
+        return ".avif"
     return ".jpg"
 
 
@@ -153,7 +155,10 @@ def _render_image(
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format != schemas.ExportOutputFormat.JPEG
+        deep = untouched and settings.output_format in {
+            schemas.ExportOutputFormat.PNG,
+            schemas.ExportOutputFormat.TIFF,
+        }
         source = RawPyAdapter().develop(
             source_path, deep, camera_profiles.chosen(edits)
         )
@@ -167,12 +172,16 @@ def _render_image(
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
         return True
+    avif = settings.output_format == schemas.ExportOutputFormat.AVIF
+    # The native module does not write AVIF.
+    rendered = dest_path.with_name(f"{dest_path.name}.tiff") if avif else dest_path
     arciva_imaging.export_photo(
         source,
-        str(dest_path),
-        settings.output_format.value,
+        str(rendered),
+        "TIFF" if avif else settings.output_format.value,
         settings.jpeg_quality or 90,
-        adjustments,
+        # Without any adjustments, the TIFF could have 16 bits, which Pillow cannot read.
+        adjustments or ("{}" if avif else None),
         (
             settings.long_edge
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
@@ -188,6 +197,11 @@ def _render_image(
             else None
         ),
     )
+    if avif:
+        try:
+            modern_photos.write_avif(rendered, dest_path, settings.jpeg_quality or 90)
+        finally:
+            rendered.unlink(missing_ok=True)
     return False
 
 

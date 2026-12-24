@@ -383,7 +383,7 @@ def _camera_exif() -> Image.Exif:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("output_format", ["JPEG", "PNG", "TIFF"])
+@pytest.mark.parametrize("output_format", ["JPEG", "PNG", "TIFF", "AVIF"])
 async def test_export_keeps_capture_data(client, add_photo, output_format):
     asset = await add_photo(_jpeg(exif=_camera_exif()))
     for include_location in (False, True):

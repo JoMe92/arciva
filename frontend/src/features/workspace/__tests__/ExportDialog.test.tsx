@@ -135,6 +135,15 @@ describe('ExportDialog', () => {
     expect(screen.queryByRole('radio', { name: /Web/ })).toBeNull()
   })
 
+  it('offers a quality for AVIF, but no largest size', () => {
+    open([photo('a')])
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'AVIF' } })
+    expect(screen.getByLabelText('Quality')).toBeTruthy()
+    expect(screen.queryByLabelText('Largest file in KB')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'TIFF' } })
+    expect(screen.queryByLabelText('Quality')).toBeNull()
+  })
+
   it('keeps running when more photos arrive', async () => {
     vi.mocked(exportAsImages).mockReturnValue(new Promise(() => {}))
     const view = open([photo('a')], true)

@@ -185,6 +185,12 @@ def _handed_over(request: dict[str, Any]) -> BinaryIO | None:
 
 
 def _silence(*numbers: int) -> None:
+    if sys.platform == "win32":
+        # The container cannot open it, but starts with it as its output for errors.
+        for number in numbers:
+            if number != 2:
+                os.dup2(2, number)
+        return
     nothing = os.open(os.devnull, os.O_RDWR)
     for number in numbers:
         os.dup2(nothing, number)

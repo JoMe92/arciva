@@ -70,7 +70,9 @@ There is only one dialog at a time. It does not open by itself, and never when t
 - Everything from the AI has the colour `--ai`, the spark, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
 - The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
-- Without AI, nothing of it is visible, and nothing is missing.
+- A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
+- The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
+- Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
 
 ## Keyboard and screen readers
 

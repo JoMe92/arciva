@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AskBar from '../features/agent/AskBar'
+import { useNarrowPage } from '../features/agent/agentSize'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
@@ -740,6 +741,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   )
 
   const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !hasAnyFilters
   const header = (
     <AppHeader title={title}>
@@ -787,13 +789,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           title="New project (Ctrl+N)"
           data-testid="new-project-button"
           className={
-            isMobileLayout
+            isMobileLayout || narrow
               ? 'icon-button'
               : 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
           }
         >
-          <PlusIcon className={isMobileLayout ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-          {isMobileLayout ? null : 'New project'}
+          <PlusIcon
+            className={isMobileLayout || narrow ? 'h-5 w-5' : 'h-4 w-4'}
+            aria-hidden="true"
+          />
+          {isMobileLayout || narrow ? null : 'New project'}
         </button>
       )}
     </AppHeader>

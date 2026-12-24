@@ -12,7 +12,7 @@ router = APIRouter(prefix="/v1/device-changes", tags=["device changes"])
 @router.post("", response_model=list[schemas.MergedPhoto])
 async def merge_changes(
     body: schemas.DeviceChanges,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.MergedPhoto]:
     """Takes over what a device changed without a connection.

@@ -18,7 +18,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 - **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
 - **Export.** JPEG, TIFF or PNG, contact sheets, social media images, and a download of all originals.
 - **Phone.** Install it as an app, swipe through photos, and share photos from Android straight into Arciva.
-- **Accounts.** Each account has its own library.
+- **Accounts.** Each account has its own library, and can have a second factor and see the devices that are logged in.
 
 ## Ways to run Arciva
 

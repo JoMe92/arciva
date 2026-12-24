@@ -1,4 +1,4 @@
-# ADR-0011: The App for Phones Shows the Web Interface under the Address of the Server
+# ADR-0012: The App for Phones Shows the Web Interface under the Address of the Server
 
 **Status:** Accepted
 

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from backend.app import models, schema_utils
 from backend.app.db import configure_sqlite
 from backend.app.services import trash
+from backend.app.services.pairing import set_stacks_pairs
 from backend.app.storage import PosixStorage
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
@@ -141,6 +142,9 @@ async def test_trash_hides_photo_everywhere_and_restores(client, make):
 
 @pytest.mark.asyncio
 async def test_pair_follows_its_photos(client, make, TestSessionLocal):
+    async with TestSessionLocal() as db:
+        await set_stacks_pairs(db, USER, True)
+        await db.commit()
     jpeg, (project,), _ = await make("Pair", name="IMG_1.jpg")
     raw, _, _ = await make(name="IMG_1.cr2")
     await client.post(

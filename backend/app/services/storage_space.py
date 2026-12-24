@@ -5,12 +5,15 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
+from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..deps import get_settings
 from ..storage import PosixStorage
 
 #: Stays free, so that the server goes on working.
@@ -19,16 +22,68 @@ RESERVED_BYTES = 1024**3
 _LATEST = 200
 
 
+#: How much arrives until the free space is looked up again.
+_LOOK_AFTER = 32 * 1024 * 1024
+
+
+class Room:
+    """What an account may still store. Raises an error when it is used up.
+
+    The disk is asked again and again, because other uploads run at the same time.
+    """
+
+    def __init__(self, folder: Path, account_bytes: int | None) -> None:
+        self._folder = folder
+        self._account_bytes = account_bytes
+        self._taken = 0
+        self._looked_at = 0
+        self.check(0)
+
+    def check(self, size: int) -> None:
+        """Whether this many bytes fit in addition to those that were taken."""
+        if self._account_bytes is not None:
+            if self._taken + size > self._account_bytes:
+                raise HTTPException(
+                    507, "The space for this account is used up. Empty the trash first."
+                )
+        if shutil.disk_usage(self._folder).free < RESERVED_BYTES + size:
+            raise HTTPException(507, "The server has too little free space.")
+
+    def take(self, size: int) -> None:
+        self._taken += size
+        over = self._account_bytes is not None and self._taken > self._account_bytes
+        if over or self._taken - self._looked_at >= _LOOK_AFTER:
+            self._looked_at = self._taken
+            self.check(0)
+
+
+async def room_for(
+    db: AsyncSession, user_id: UUID, *, without: UUID | None = None
+) -> Room:
+    """``without`` is a photo whose size does not count, as it is about to arrive."""
+    limit = get_settings().max_storage_gb_per_account
+    left = None
+    if limit > 0:
+        query = select(func.coalesce(func.sum(models.Asset.size_bytes), 0)).where(
+            models.Asset.user_id == user_id
+        )
+        if without:
+            query = query.where(models.Asset.id != without)
+        # Photos in the trash need space, too.
+        used = await db.scalar(query, execution_options={"include_deleted": True})
+        left = int(limit * 1024**3) - int(used or 0)
+    return Room(PosixStorage.from_env().uploads, left)
+
+
 def _derivative_bytes(storage: PosixStorage, checksums: list[str]) -> int:
     size = 0
-    for root in storage.derivative_roots:
-        for checksum in checksums:
-            try:
-                with os.scandir(root / checksum) as files:
-                    size += sum(file.stat().st_size for file in files)
-            except OSError:
-                # None yet, or replaced at this moment.
-                continue
+    for checksum in checksums:
+        try:
+            with os.scandir(storage.derivatives / checksum) as files:
+                size += sum(file.stat().st_size for file in files)
+        except OSError:
+            # None yet, or replaced at this moment.
+            continue
     return size
 
 

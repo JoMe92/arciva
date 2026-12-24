@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
+from ..middleware import STREAMED
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
@@ -37,9 +38,9 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
 
     try:
         await jobs.enqueue("ingest_asset", str(asset.id))
-    except Exception as exc:
+    except Exception:
         asset.status = models.AssetStatus.ERROR
-        asset.last_error = f"enqueue_failed: {exc!r}"
+        asset.last_error = "enqueue_failed"
         await db.commit()
         logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
         raise HTTPException(503, "failed to enqueue ingest job")
@@ -49,7 +50,7 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
 @router.post("/uploads/check", response_model=schemas.FilesCheckOut)
 async def check_uploads(
     body: schemas.FilesCheckIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """What the account already has, so that a device sends only the rest."""
@@ -66,7 +67,7 @@ async def check_uploads(
 async def upload_init(
     project_id: UUID,
     body: schemas.UploadInitIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
@@ -83,7 +84,7 @@ async def upload_init(
 )
 async def upload_init_direct(
     body: schemas.UploadInitIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     _check_size(body.size_bytes)
@@ -93,7 +94,7 @@ async def upload_init_direct(
 async def open_upload(
     asset_id: UUID,
     x_upload_token: str = Header(...),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> uploads.OpenUpload:
     found = await uploads.find(db, asset_id, current_user.id)
@@ -108,12 +109,12 @@ async def upload_state(found: uploads.OpenUpload = Depends(open_upload)):
     return uploads.state(PosixStorage.from_env(), found)
 
 
-@router.put("/uploads/{asset_id}")
+@router.put("/uploads/{asset_id}", max_body_size=STREAMED)
 async def upload_file(
     request: Request,
     upload_offset: int | None = Header(default=None, ge=0),
     found: uploads.OpenUpload = Depends(open_upload),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Receive the file, or the part of it from `Upload-Offset` on."""
     try:
@@ -132,7 +133,7 @@ async def upload_file(
 @router.post("/uploads/complete")
 async def upload_complete(
     body: schemas.UploadCompleteIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     storage = PosixStorage.from_env()

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +27,7 @@ from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
 from .known_files import FileState, check_files
 from .metadata_states import ensure_state_for_link
+from .storage_space import room_for
 
 logger = logging.getLogger("arciva.uploads")
 
@@ -70,6 +72,8 @@ async def begin(
         # Somebody who imports a photo from the trash wants it back.
         if known.state in (FileState.PRESENT, FileState.TRASHED):
             existing = known.asset_id
+    if existing is None:
+        (await room_for(db, user_id)).check(info.size_bytes)
 
     asset = models.Asset(
         user_id=user_id,
@@ -166,6 +170,10 @@ async def receive(
     start = offset or 0
     if offset is not None:
         max_bytes = min(max_bytes, asset.size_bytes)
+    user_id = asset.user_id
+    room = await room_for(db, user_id, without=asset.id)
+    # A slow connection takes minutes, in which others need the database.
+    await db.close()
 
     me = _writers[asset.id] = object()
     try:
@@ -173,6 +181,7 @@ async def receive(
             raise UploadError(409, "The upload goes on from another place.")
         hasher = hashlib.sha256() if start == 0 else None
         total = start
+        room.take(start)
         # Without a buffer: its rest would be written after another request took over.
         with part.open("ab" if start else "wb", buffering=0) as file:
             try:
@@ -182,6 +191,7 @@ async def receive(
                     total += len(chunk)
                     if total > max_bytes:
                         raise UploadError(413, "file too large")
+                    room.take(len(chunk))
                     if hasher:
                         hasher.update(chunk)
                     file.write(chunk)
@@ -191,6 +201,10 @@ async def receive(
     except UploadError as exc:
         if exc.status == 413:
             part.unlink(missing_ok=True)
+        raise
+    except HTTPException:
+        # Without space, what arrived must not take the rest of it.
+        part.unlink(missing_ok=True)
         raise
     finally:
         if _writers.get(asset.id) is me:
@@ -202,9 +216,14 @@ async def receive(
     if upload.sha256 and upload.sha256 != sha:
         part.unlink(missing_ok=True)
         raise UploadError(422, "The file changed on the way. Please send it again.")
+    # The user may have deleted it in the meantime.
+    current = await find(db, asset.id, user_id)
+    if current is None:
+        part.unlink(missing_ok=True)
+        raise UploadError(404, "asset not found")
     whole = storage.temp_path_for(sid)
     part.replace(whole)
-    duplicate = await _store_key(db, storage, found, sha, whole)
+    duplicate = await _store_key(db, storage, current, sha, whole, total)
     logger.info("upload received: asset=%s bytes=%s", sid, total)
     return _received(total, complete=True, sha256=sha, duplicate=duplicate)
 
@@ -219,10 +238,13 @@ async def _store_key(
     found: OpenUpload,
     sha256: str,
     received: Path,
+    size: int,
 ) -> bool:
     """Returns whether the account already has this file."""
     upload, asset = found
     for attempt in range(2):
+        # What the browser announced may be wrong.
+        asset.size_bytes = size
         key, duplicate = await find_content_key(db, asset, sha256)
         if duplicate:
             _hand_over(storage, received, duplicate)

@@ -284,3 +284,25 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 #### Scenario: File of another account
 - **WHEN** only another account has a file
 - **THEN** it is new
+
+### Requirement: Files cannot harm the server
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows SHALL be refused before it needs memory for them.
+
+#### Scenario: Prepared file
+- **WHEN** a file makes the library that reads it crash or hang
+- **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Small file with a huge picture
+- **WHEN** a file of a few kilobytes says that it has 400 megapixels
+- **THEN** it is marked as an error, and the server keeps its memory
+
+### Requirement: Limited space
+An upload SHALL be refused when the disk is almost full, or when the account has used up the space that the operator allows. It SHALL NOT be possible to send large requests without a login.
+
+#### Scenario: Space used up
+- **WHEN** an account has reached its limit and imports another photo
+- **THEN** the photo is refused with a message that says so, and other accounts can go on
+
+#### Scenario: Not logged in
+- **WHEN** somebody without a login sends a large request
+- **THEN** it is refused before it is read

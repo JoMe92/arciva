@@ -33,10 +33,13 @@
 
 `WorkerSettings` at the end of the file lists them, together with the schedule and the number of parallel jobs (`WORKER_CONCURRENCY`).
 
+The jobs are stored as JSON (`services/jobs.py`). The usual format of ARQ, pickle, would let everybody who reaches Redis run code in the worker.
+
 ## Write a job
 
 - **It must be able to run twice.** The worker can be stopped in the middle, and ARQ then starts the job again.
 - **Catch errors and save them.** ARQ does not repeat a job that failed with an ordinary error. `ingest_asset` sets the state `ERROR`, so that the user sees it.
+- **Only pass plain values:** text, numbers, lists. JSON cannot hold more.
 - **Do not block.** Calculations belong in a thread, for example with `asyncio.to_thread`.
 - **Register it** in `WorkerSettings.functions`, and restart the worker. It does not reload by itself.
 

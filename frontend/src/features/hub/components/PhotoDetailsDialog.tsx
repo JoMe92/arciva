@@ -15,6 +15,7 @@ type PhotoDetailsDialogProps = {
   onChangeDate: () => void
   onChangePlace: () => void
   onChangeTexts: () => void
+  onChangeFilmData: () => void
   onClose: () => void
 }
 
@@ -24,6 +25,7 @@ export default function PhotoDetailsDialog({
   onChangeDate,
   onChangePlace,
   onChangeTexts,
+  onChangeFilmData,
   onClose,
 }: PhotoDetailsDialogProps) {
   const { data, error } = useQuery({
@@ -52,9 +54,14 @@ export default function PhotoDetailsDialog({
         />
         {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
         {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
-        <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
-          Title and keywords
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
+            Title and keywords
+          </button>
+          <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
+            Film data
+          </button>
+        </div>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             The data of the file could not be loaded.

@@ -42,6 +42,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `1` to `5` | Stars. The same key again removes them |
 | `P` / `X` | Pick / reject |
 | `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label. The same key again removes it |
+| `N` | Open or leave the [film studio](film.md) |
 | `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |

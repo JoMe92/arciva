@@ -48,3 +48,46 @@ Tiles SHALL load the smallest available image that looks sharp on the screen.
 #### Scenario: Covers on a phone
 - **WHEN** the start page is opened on a phone with two tiles per row and three pixels per point
 - **THEN** the covers are loaded with 512 px
+
+### Requirement: Closed by default
+The server SHALL be reachable from its own computer only, until its operator opens it. With `APP_ENV=prod`, it SHALL NOT start with a secret key that is missing, short or printed in the documentation, nor with such a password of the database. The database, the queue and the tracing SHALL NOT be reachable from outside, and the containers SHALL run without the rights of an administrator.
+
+#### Scenario: After the installation
+- **WHEN** the supplied Compose file runs without changes
+- **THEN** only the computer itself reaches Arciva, and nobody reaches the database, the queue or the traces
+
+#### Scenario: Key of the template
+- **WHEN** the secret key is still the one of a template
+- **THEN** the server stops with a message that says what to do
+
+### Requirement: Network of the desktop application
+The owner SHALL be able to choose who opens the desktop application: only this computer, the own devices with Tailscale, or the home network as well. In other networks, it SHALL stay closed. `arciva serve` SHALL listen on this computer only, unless another address is given.
+
+#### Scenario: In a hotel
+- **WHEN** a laptop that is open to the home network joins another one
+- **THEN** nobody in that network reaches Arciva
+
+#### Scenario: Back at home
+- **WHEN** the laptop is in the home network again
+- **THEN** the phone reaches Arciva without a further step
+
+### Requirement: Protection in the browser
+All answers SHALL carry headers that allow only code of Arciva itself and forbid other websites to show its pages in a frame. Changes that a page of another website asks for SHALL be refused. If the operator names the hosts of the server, others SHALL be refused.
+
+#### Scenario: Other website
+- **WHEN** a page of another website or of another program on the same computer sends a change
+- **THEN** it is refused, although the browser is logged in
+
+### Requirement: Private logs
+Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link.
+
+#### Scenario: Log for a question
+- **WHEN** a user sends the log to somebody who helps
+- **THEN** it names photos and projects by their ID only
+
+### Requirement: Hint at new versions
+The owner SHALL be able to let the server ask once a day whether there is a newer version. Without that choice, it SHALL NOT ask.
+
+#### Scenario: New version
+- **WHEN** the owner has turned it on and there is a newer version
+- **THEN** the settings name it and link to its description

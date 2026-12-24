@@ -18,6 +18,9 @@ from .exiftool import ExifTool, ExifToolError
 
 logger = logging.getLogger("arciva.imaging")
 
+#: Pillow knows many more, each with a library that could have an error.
+_SIMPLE_FORMATS = ["JPEG", "MPO", "PNG", "TIFF", "WEBP", "GIF", "BMP"]
+
 
 def upright_size(image: Image.Image) -> tuple[int, int]:
     """Size after applying the EXIF orientation."""
@@ -180,7 +183,8 @@ def read_exif(
     warnings: list[str] = []
 
     try:
-        with Image.open(path) as im:
+        # Only the header. Formats that need other libraries are read by `decoding`.
+        with Image.open(path, formats=_SIMPLE_FORMATS) as im:
             width, height = upright_size(im)
             exif = im.getexif()
             details = exif.get_ifd(ExifTags.IFD.Exif)

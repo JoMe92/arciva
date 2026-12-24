@@ -4,22 +4,93 @@ import { errorFrom, request } from './request'
 export type AuthUser = {
   id: string
   email: string
+  /** Set up the server, and manages its accounts. */
+  is_owner: boolean
+  /** Whether a code of an app is asked for at each login. */
+  second_factor: boolean
+  /** Logins from unknown devices since the user last looked at the list. */
+  new_devices?: number
 }
 
 export type Credentials = { email: string; password: string }
 
+export type Device = {
+  id: string
+  name: string
+  ip_address: string | null
+  created_at: string
+  last_seen_at: string
+  current: boolean
+  new: boolean
+}
+
+export type SecurityEvent = {
+  kind: string
+  email: string | null
+  detail: string | null
+  device: string | null
+  ip_address: string | null
+  created_at: string
+}
+
+export type Account = {
+  id: string
+  email: string
+  is_owner: boolean
+  locked: boolean
+  second_factor: boolean
+  created_at: string
+  last_seen_at: string | null
+  used_bytes: number
+}
+
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
-export const signup = (payload: Credentials) => post<AuthUser>('/auth/signup', payload)
-export const login = (payload: Credentials) => post<AuthUser>('/auth/login', payload)
+export const signup = (payload: Credentials & { setup_code?: string }) =>
+  post<AuthUser>('/auth/signup', payload)
+/** Fails with status 428 if the code of the second factor is missing. */
+export const login = (payload: Credentials & { code?: string }) =>
+  post<AuthUser>('/auth/login', payload)
 export const logout = () => post<void>('/auth/logout')
-/** Creates an account for somebody else. */
-export const addAccount = (payload: Credentials) => post<AuthUser>('/auth/accounts', payload)
 export const changePassword = (payload: { current_password: string; new_password: string }) =>
   post<void>('/auth/password', payload)
 /** Whether the server still waits for its first account. */
-export const signupOpen = () => request<{ open: boolean }>('/auth/signup').then(({ open }) => open)
+export const signupState = () => request<{ open: boolean; needs_code: boolean }>('/auth/signup')
+
+export const DEVICES_KEY = ['auth', 'devices']
+export const fetchDevices = () => request<Device[]>('/auth/devices')
+export const devicesSeen = () => post<void>('/auth/devices:seen')
+export const logOutDevice = (id: string) =>
+  request<void>(`/auth/devices/${id}`, { method: 'DELETE' })
+export const logOutOthers = () => post<void>('/auth/devices:log-out-others')
+
+export const prepareSecondFactor = (own_password: string) =>
+  post<{ secret: string; qr_code: string }>('/auth/second-factor', { own_password })
+export const turnOnSecondFactor = (code: string) =>
+  request<{ codes: string[] }>('/auth/second-factor', {
+    method: 'PUT',
+    body: JSON.stringify({ code }),
+  })
+export const turnOffSecondFactor = (payload: { own_password: string; code: string }) =>
+  post<void>('/auth/second-factor:remove', payload)
+
+export const fetchEvents = (everybody = false) =>
+  request<SecurityEvent[]>(`/auth/events${everybody ? '?everybody=true' : ''}`)
+
+/** For the owner. Each change asks for the own password once more. */
+export const ACCOUNTS_KEY = ['auth', 'accounts']
+export const fetchAccounts = () => request<Account[]>('/auth/accounts')
+export const addAccount = (payload: Credentials & { own_password: string }) =>
+  post<AuthUser>('/auth/accounts', payload)
+export const lockAccount = (id: string, payload: { own_password: string; locked: boolean }) =>
+  post<void>(`/auth/accounts/${id}/lock`, payload)
+export const resetPassword = (
+  id: string,
+  payload: { own_password: string; new_password: string; remove_second_factor: boolean }
+) => post<void>(`/auth/accounts/${id}/password`, payload)
+export const deleteAccount = (id: string, payload: { own_password: string }) =>
+  post<void>(`/auth/accounts/${id}/delete`, payload)
 
 export async function me(): Promise<AuthUser> {
   const res = await read('/auth/me')

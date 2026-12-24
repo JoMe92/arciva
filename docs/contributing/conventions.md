@@ -63,7 +63,7 @@ pixi run act -W .github/workflows/backend-ci.yml
 1. Set the new version in `backend/app/main.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
 3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
-4. `desktop.yml` attaches the desktop packages. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
+4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 
 ## Decisions
 

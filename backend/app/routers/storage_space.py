@@ -19,7 +19,7 @@ router = APIRouter(prefix="/v1/storage-space", tags=["storage"])
 
 @router.get("", response_model=schemas.StorageSpace)
 async def get_storage_space(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.StorageSpace:
     try:

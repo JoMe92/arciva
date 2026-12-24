@@ -17,11 +17,12 @@ from sqlalchemy import delete, select
 from backend.app import models
 from backend.app.db import SessionLocal
 from backend.app.security import hash_password
+from backend.app.services import passwords
 
-MIN_LENGTH = 8
 
-
-async def set_password(email: str, password: str) -> bool:
+async def set_password(
+    email: str, password: str, remove_second_factor: bool = False
+) -> bool:
     """Returns whether there is such an account."""
     async with SessionLocal() as db:
         user = (
@@ -32,6 +33,8 @@ async def set_password(email: str, password: str) -> bool:
         if not user:
             return False
         user.password_hash = await hash_password(password)
+        if remove_second_factor:
+            user.totp_secret = user.totp_enabled_at = user.recovery_codes = None
         await db.execute(
             delete(models.UserSession).where(models.UserSession.user_id == user.id)
         )
@@ -42,15 +45,21 @@ async def set_password(email: str, password: str) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("email")
-    email = parser.parse_args().email
+    parser.add_argument(
+        "--remove-second-factor",
+        action="store_true",
+        help="for somebody who lost the phone and the recovery codes",
+    )
+    options = parser.parse_args()
+    email = options.email
     password = getpass.getpass("New password: ")
-    if len(password) < MIN_LENGTH:
-        print(f"Use at least {MIN_LENGTH} characters.", file=sys.stderr)
+    if problem := passwords.problem(password, email):
+        print(problem, file=sys.stderr)
         return 1
     if password != getpass.getpass("Again: "):
         print("The passwords differ.", file=sys.stderr)
         return 1
-    if not asyncio.run(set_password(email, password)):
+    if not asyncio.run(set_password(email, password, options.remove_second_factor)):
         print("There is no account with this email address.", file=sys.stderr)
         return 1
     print("The password is changed. All devices are logged out.")

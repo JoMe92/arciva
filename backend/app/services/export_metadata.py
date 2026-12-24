@@ -57,6 +57,16 @@ _TEXT_TAGS = {
     "keywords": ("-XMP-dc:Subject", "-IPTC:Keywords"),
     "copyright": ("-IFD0:Copyright", "-XMP-dc:Rights", "-IPTC:CopyrightNotice"),
 }
+_FILM_NUMBERS = {"iso": "ISO", "aperture": "FNumber", "shutter": "ExposureTime"}
+_FILM_WORDS = {
+    "stock": "Film",
+    "format": "Format",
+    "roll": "Roll",
+    "frame": "Frame",
+    "process": "Development",
+    "lab": "Lab",
+    "scanner": "Scanner",
+}
 _LOCATION_TAGS = ("-GPS:All", "-XMP-exif:GPS*")
 _LOCATION_REMOVAL = (
     "-GPS:All=",
@@ -89,6 +99,8 @@ class ExportedFile:
     place: Mapping[str, Any] | None = None
     #: Not every video can be changed, which is no problem for those without a place.
     may_have_place: bool = True
+    #: See `Asset.film`.
+    film: Mapping[str, Any] | None = None
 
 
 def _text_tags(file: ExportedFile) -> list[str]:
@@ -109,11 +121,35 @@ def _kept_tags(file: ExportedFile) -> list[str]:
     return [tag for tag in _KEPT_TAGS if tag not in replaced]
 
 
-def text_bytes(texts: Mapping[str, Any] | None) -> int:
+def text_bytes(*texts: Mapping[str, Any] | None) -> int:
     """At most this much space the texts need in a file, in all three standards."""
-    if not texts:
-        return 0
-    return 3 * len(json.dumps(texts, ensure_ascii=False).encode()) + 1024
+    return sum(
+        3 * len(json.dumps(text, ensure_ascii=False).encode()) + 1024
+        for text in texts
+        if text
+    )
+
+
+def _film_tags(file: ExportedFile) -> list[str]:
+    """The camera instead of the scanner, and the film in words, as EXIF has no fields
+    for it."""
+    film = file.film
+    if not film:
+        return []
+    arguments = ["-ExifIFD:FileSource#=1"]
+    if camera := film.get("camera"):
+        arguments += ["-IFD0:Make=", f"-IFD0:Model={camera}"]
+    if lens := film.get("lens"):
+        arguments += ["-ExifIFD:LensMake=", f"-ExifIFD:LensModel={lens}"]
+    for name, tag in _FILM_NUMBERS.items():
+        if value := film.get(name):
+            arguments.append(f"-ExifIFD:{tag}={value}")
+    words = [
+        f"{label}: {film[name]}" for name, label in _FILM_WORDS.items() if name in film
+    ]
+    if words:
+        arguments.append(f"-ExifIFD:UserComment={'; '.join(words)}")
+    return arguments
 
 
 def _place_tags(file: ExportedFile) -> list[str]:
@@ -158,6 +194,7 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
                     *(_LOCATION_TAGS if include_location and not file.place else ()),
                     *(_place_tags(file) if include_location else ()),
                     *_date_tags(file),
+                    *_film_tags(file),
                     *_text_tags(file),
                     str(file.path),
                 ]
@@ -177,6 +214,7 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
                 *(_LOCATION_REMOVAL if include_location and file.place else ()),
                 *(_place_tags(file) if include_location else ()),
                 *_date_tags(file),
+                *_film_tags(file),
                 *_text_tags(file),
                 # What the AI finds weak in a photo is only for its owner.
                 *(["-XMP-arciva:All="] if _has_own_tags(file.path) else ()),

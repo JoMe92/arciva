@@ -15,11 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
+from ..middleware import STREAMED
 from ..deps import get_settings
 from ..security import get_current_user
 from ..services import project_backup
 from ..services.originals_archive import Archive
 from ..services.pairing import stacks_pairs
+from ..services.storage_space import room_for
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
 
@@ -31,7 +33,7 @@ router = APIRouter(prefix="/v1/projects", tags=["projects"])
 @router.get("/{project_id}/backup.zip")
 async def download_backup(
     project_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
     range_header: str | None = Header(None, alias="Range"),
     if_range: str | None = Header(None),
@@ -64,26 +66,37 @@ async def download_backup(
     return send_archive(archive, etag, filename, range_header, if_range)
 
 
-@router.post("/backups", response_model=schemas.ProjectOut, status_code=201)
+@router.post(
+    "/backups",
+    response_model=schemas.ProjectOut,
+    status_code=201,
+    max_body_size=STREAMED,
+)
 async def restore_backup(
     request: Request,
     content_length: int | None = Header(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ProjectOut:
     """Make a new project of a backup, which is the body of the request."""
     user_id = current_user.id
+    room = await room_for(db, user_id)
     # Unpacking a large file takes a while, in which others need the database.
     await db.close()
     storage = PosixStorage.from_env()
     file = storage.uploads / f"{uuid4()}{project_backup.SUFFIX}"
     # The photos are in the backup and next to it until everything is unpacked.
-    if content_length and shutil.disk_usage(storage.uploads).free < content_length * 2:
-        raise HTTPException(507, "There is not enough space on the server.")
+    if content_length:
+        room.check(content_length)
+        if shutil.disk_usage(storage.uploads).free < content_length * 2:
+            raise HTTPException(507, "There is not enough space on the server.")
     try:
         with file.open("wb") as target:
             async for chunk in request.stream():
+                room.take(len(chunk))
                 await asyncio.to_thread(target.write, chunk)
+        # Once more as much, see above.
+        room.check(0 if content_length else file.stat().st_size)
         limit = get_settings().max_upload_mb * 1024 * 1024
         manifest, arrived = await asyncio.to_thread(
             project_backup.unpack, file, storage, limit

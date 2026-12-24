@@ -1,81 +1,74 @@
-version: "3.9"
+# See docs/installation.md. Your own changes belong in docker-compose.local.yml.
+
+x-arciva: &arciva
+  image: ${ARCIVA_IMAGE:-ghcr.io/jome92/arciva:latest}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+    secrets:
+      - github_token
+  env_file:
+    - .env.arciva
+  environment: &environment
+    APP_ENV: ${APP_ENV:-prod}
+    SECRET_KEY: ${SECRET_KEY:?Set it in deploy/.env.arciva, and use --env-file}
+    DATABASE_URL: ${DATABASE_URL-}
+    APP_DB_PATH: ${APP_DB_PATH:-/data/db/app.db}
+    APP_MEDIA_ROOT: ${APP_MEDIA_ROOT:-/data/media}
+    ORIGINALS_DIR: ${ORIGINALS_DIR:-}
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1000}
+    MAX_CATALOG_MB: ${MAX_CATALOG_MB:-20000}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+    LOGS_DIR: ${LOGS_DIR:-/data/logs}
+    PORT: 8000
+    # Empty: no traces. See the service `jaeger`.
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-}
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  volumes:
+    - ${ARCIVA_MEDIA:-arciva_media}:/data/media
+    - ${ARCIVA_LOGS:-arciva_logs}:/data/logs
+    - ${ARCIVA_DB:-arciva_db}:/data/db
+  networks: [ internal, default ]
+  # Whoever breaks into the program can change the photos, but not the program, and
+  # gets no further rights. The start needs these to hand the files to PUID.
+  read_only: true
+  tmpfs:
+    - /tmp:size=1g,mode=1777
+  cap_drop: [ ALL ]
+  cap_add: [ CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETPCAP, SETUID ]
+  security_opt: [ "no-new-privileges:true" ]
+  pids_limit: 2048
+  mem_limit: ${ARCIVA_MEMORY:-6g}
+  restart: unless-stopped
 
 services:
   app:
-    image: ${ARCIVA_IMAGE:-ghcr.io/arciva/arciva:latest}
-    build:
-      context: ..
-      dockerfile: Dockerfile
-    env_file:
-      - .env.arciva
-    environment:
-      APP_ENV: ${APP_ENV:-prod}
-      SECRET_KEY: ${SECRET_KEY}
-      DATABASE_URL: ${DATABASE_URL}
-      APP_DB_PATH: ${APP_DB_PATH:-/data/db/app.db}
-      APP_MEDIA_ROOT: ${APP_MEDIA_ROOT:-/data/media}
-      ORIGINALS_DIR: ${ORIGINALS_DIR:-}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      ALLOWED_ORIGINS__0: ${ALLOWED_ORIGINS__0:-http://localhost:8000}
-      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1000}
-      MAX_CATALOG_MB: ${MAX_CATALOG_MB:-20000}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
-      LOGS_DIR: ${LOGS_DIR:-/data/logs}
-      PORT: ${APP_PORT:-8000}
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
+    <<: *arciva
     ports:
-      - "${APP_PORT:-8000}:8000"
-    volumes:
-      - /media/jome/data/arciva/media:/data/media
-      - /media/jome/data/arciva/logs:/data/logs
-      - /media/jome/data/arciva/db:/data/db
-    restart: unless-stopped
+      # Only for this computer. HTTPS brings it to others, see docs/configuration.md.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
 
   worker:
-    image: ${ARCIVA_IMAGE:-ghcr.io/arciva/arciva:latest}
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    <<: *arciva
     command: [ "worker" ]
-    env_file:
-      - .env.arciva
-    environment:
-      APP_ENV: ${APP_ENV:-prod}
-      SECRET_KEY: ${SECRET_KEY}
-      DATABASE_URL: ${DATABASE_URL}
-      APP_DB_PATH: ${APP_DB_PATH:-/data/db/app.db}
-      APP_MEDIA_ROOT: ${APP_MEDIA_ROOT:-/data/media}
-      ORIGINALS_DIR: ${ORIGINALS_DIR:-}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
-      LOGS_DIR: ${LOGS_DIR:-/data/logs}
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    volumes:
-      - /media/jome/data/arciva/media:/data/media
-      - /media/jome/data/arciva/logs:/data/logs
-      - /media/jome/data/arciva/db:/data/db
-    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine
-    env_file:
-      - .env.arciva
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-arciva}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arciva}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in deploy/.env.arciva}
       POSTGRES_DB: ${POSTGRES_DB:-arciva}
     volumes:
       - arciva_postgres:/var/lib/postgresql/data
+    networks: [ internal ]
+    cap_drop: [ ALL ]
+    cap_add: [ CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID ]
+    security_opt: [ "no-new-privileges:true" ]
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-arciva}" ]
       interval: 10s
@@ -85,18 +78,39 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: [ "redis-server", "--save", "60", "1", "--loglevel", "warning" ]
+    command: redis-server --save 60 1 --loglevel warning ${REDIS_PASSWORD:+--requirepass ${REDIS_PASSWORD-}}
+    networks: [ internal ]
+    user: redis
+    read_only: true
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 512m
     restart: unless-stopped
 
+  # Shows how long each step takes, only with `--profile tracing`. It has no login.
   jaeger:
-    image: jaegertracing/all-in-one:latest
+    image: jaegertracing/all-in-one:1.76.0
+    profiles: [ tracing ]
     ports:
-      - "16686:16686"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:16686:16686"
+    networks: [ internal, default ]
     environment:
       - COLLECTOR_OTLP_ENABLED=true
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
     restart: unless-stopped
 
+networks:
+  # The database and the queue cannot be reached from outside, and reach nothing there.
+  internal:
+    internal: true
+
 volumes:
+  arciva_media:
+  arciva_logs:
+  arciva_db:
   arciva_postgres:
+
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN

@@ -2,7 +2,7 @@
 
 In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. Backup of the phone and work without a connection come later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
-[ADR-0011](../architecture/adrs/ADR-0011-mobile-app.md) explains how it is built.
+[ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
 | Folder or file | Content |
 | --- | --- |

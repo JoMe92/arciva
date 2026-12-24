@@ -31,7 +31,7 @@ async def text_font() -> FileResponse:
 
 async def _own(
     creation_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> models.Creation:
     creation = await creations.find(db, creation_id, user.id)
@@ -42,7 +42,7 @@ async def _own(
 
 @router.get("", response_model=list[schemas.CreationSummary])
 async def list_creations(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.CreationSummary]:
     return await creations.overview(db, PosixStorage.from_env(), user.id)
@@ -51,7 +51,7 @@ async def list_creations(
 @router.post("", response_model=schemas.CreationOut, status_code=201)
 async def create(
     body: schemas.CreationIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.CreationOut:
     if body.project_id:
@@ -70,7 +70,8 @@ async def create(
 
 @router.get("/{creation_id}", response_model=schemas.CreationOut)
 async def show(
-    creation: models.Creation = Depends(_own), db: AsyncSession = Depends(get_db)
+    creation: models.Creation = Depends(_own),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.CreationOut:
     return await creations.details(db, PosixStorage.from_env(), creation)
 
@@ -79,7 +80,7 @@ async def show(
 async def change(
     body: schemas.CreationChange,
     creation: models.Creation = Depends(_own),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.CreationOut:
     if not await creations.save(db, creation, body):
         raise HTTPException(409, "The draft was changed on another device.")
@@ -88,7 +89,8 @@ async def change(
 
 @router.delete("/{creation_id}", status_code=204)
 async def move_to_trash(
-    creation: models.Creation = Depends(_own), db: AsyncSession = Depends(get_db)
+    creation: models.Creation = Depends(_own),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     creation.trashed_at = datetime.now(timezone.utc)
     await db.commit()
@@ -97,7 +99,7 @@ async def move_to_trash(
 @router.post("/{creation_id}/restore", status_code=204)
 async def restore(
     creation_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     creation = await creations.find(db, creation_id, user.id, trashed=True)
@@ -114,7 +116,7 @@ async def export(
     body: schemas.CreationExportIn,
     background_tasks: BackgroundTasks,
     creation: models.Creation = Depends(_own),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.CreationJob:
     """Makes the finished files. The job is one of `/v1/export-jobs`."""
     try:

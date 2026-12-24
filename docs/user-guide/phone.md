@@ -1,6 +1,6 @@
 # Arciva on the phone
 
-Arciva runs in the browser of your phone and can be installed like an app. Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [HTTPS](../configuration.md#https).
+Arciva runs in the browser of your phone and can be installed like an app. Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
 ## Install
 

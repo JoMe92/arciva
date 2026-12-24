@@ -73,6 +73,7 @@ def test_settings(temp_fs_root):
         redis_url = "redis://127.0.0.1:6379/0"
         fs_root = str(temp_fs_root)
         fs_uploads_dir = str(temp_fs_root / "uploads")
+        originals_dir = ""
         fs_originals_dir = str(temp_fs_root / "originals")
         fs_derivatives_dir = str(temp_fs_root / "derivatives")
         fs_exports_dir = str(temp_fs_root / "exports")

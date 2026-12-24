@@ -4,7 +4,7 @@ import type { AgentPhoto } from '../../shared/api/agent'
 import { fetchPhotoPart, getAsset } from '../../shared/api/assets'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
-import { setAgentOpen } from './agentStore'
+import { uncoverPage } from './agentSize'
 
 const SHOWN = 6
 const WHOLE = { x: 0, y: 0, width: 1, height: 1, photo_width: 480 }
@@ -38,8 +38,7 @@ function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
   const navigate = useNavigate()
   const { compact } = useCompactLayout()
   const show = () => {
-    // On a phone the chat would cover the photo.
-    if (compact) setAgentOpen(false)
+    uncoverPage(compact)
     const workspace = { panel: 'photos', photoOpen: !more }
     if (photo.project_id) {
       void navigate(`/projects/${photo.project_id}`, {

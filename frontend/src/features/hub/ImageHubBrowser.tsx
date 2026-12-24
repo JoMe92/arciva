@@ -95,6 +95,11 @@ import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
+import { ratingLabel } from '../../shared/ratingLabel'
+import ActiveFilters, {
+  ClearFiltersButton,
+  type ActiveFilter,
+} from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
 
 const PAGE_SIZE = 100
@@ -114,11 +119,7 @@ const SOURCES: { value: HubBrowserTab; label: string }[] = [
 
 const RATING_OPTIONS = [
   { label: 'All ratings', value: 0 },
-  { label: '1 star and up', value: 1 },
-  { label: '2 stars and up', value: 2 },
-  { label: '3 stars and up', value: 3 },
-  { label: '4 stars and up', value: 4 },
-  { label: '5 stars', value: 5 },
+  ...[1, 2, 3, 4, 5].map((value) => ({ label: ratingLabel(value), value })),
 ]
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
@@ -136,6 +137,9 @@ type LibraryView = {
   folder?: string
   place: GridPlace
 }
+
+const dayLabel = (day: string) =>
+  new Date(`${day}T00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return 'All dates'
@@ -812,19 +816,53 @@ export default function ImageHubBrowser({
     onExport: pickedTiles.length ? () => askForExport(pickedTiles) : undefined,
   })
 
-  const filterCount =
-    filters.types.size +
-    [
-      filters.rating > 0,
-      filters.label !== 'Any',
-      filters.dateFrom,
-      filters.dateTo,
-      filters.camera,
-      filters.lens,
-      filters.aiPicks,
-      filters.origin,
-      filters.area,
-    ].filter(Boolean).length
+  const currentFilters: ActiveFilter[] = []
+  const change = (next: Partial<HubFilterState>) => setFilters((prev) => ({ ...prev, ...next }))
+  for (const type of filters.types)
+    currentFilters.push({
+      label: type === 'VIDEO' ? 'Video' : type,
+      onRemove: () =>
+        change({ types: new Set([...filters.types].filter((other) => other !== type)) }),
+    })
+  if (filters.rating)
+    currentFilters.push({
+      label: ratingLabel(filters.rating),
+      onRemove: () => change({ rating: 0 }),
+    })
+  if (filters.label !== 'Any')
+    currentFilters.push({
+      label: filters.label === 'None' ? 'No label' : filters.label,
+      onRemove: () => change({ label: 'Any' }),
+    })
+  for (const key of ['camera', 'lens'] as const) {
+    const label = filters[key]
+    if (label) currentFilters.push({ label, onRemove: () => change({ [key]: undefined }) })
+  }
+  for (const key of ['dateFrom', 'dateTo'] as const) {
+    const day = filters[key]
+    if (day)
+      currentFilters.push({
+        label: `${key === 'dateFrom' ? 'From' : 'To'} ${dayLabel(day)}`,
+        onRemove: () => change({ [key]: undefined }),
+      })
+  }
+  if (filters.aiPicks)
+    currentFilters.push({ label: 'AI picks', onRemove: () => change({ aiPicks: false }) })
+  if (filters.origin)
+    currentFilters.push({
+      label: filters.origin === 'original' ? 'Originals only' : 'Exports only',
+      onRemove: () => change({ origin: undefined }),
+    })
+  if (filters.area)
+    currentFilters.push({ label: 'Area on the map', onRemove: () => change({ area: undefined }) })
+  const filterCount = currentFilters.length
+  const typed = search.trim()
+  // The button counts only what its panel holds.
+  if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
+  const clearAll = () => {
+    setSearch('')
+    setFilters(createDefaultFilters())
+  }
   const sourceLabel =
     tab === 'all'
       ? (activeAlbum?.name ?? (filters.area ? 'Area on the map' : 'All photos'))
@@ -848,7 +886,8 @@ export default function ImageHubBrowser({
 
   // Small screens have no height to spare for a row that says "All photos".
   const summaryOnTop = compact && mode === 'page'
-  const titleRow = !summaryOnTop || tab !== 'all' || !!filtersPayload
+  // While something is filtered, the row with the filters has the number of photos.
+  const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   const pickedLabel =
     compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
   const summary = (
@@ -983,10 +1022,10 @@ export default function ImageHubBrowser({
             aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
-            className={`inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold lg:h-10 ${
-              filtersOpen || filterCount
-                ? 'border-[var(--text,#1F1E1B)]'
-                : 'border-[var(--border,#E1D3B9)]'
+            className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold lg:h-10 ${
+              filterCount
+                ? 'border-primary bg-surface-muted'
+                : `bg-surface ${filtersOpen ? 'border-text' : 'border-border'}`
             }`}
           >
             <FilterIcon className="h-4 w-4" aria-hidden="true" />
@@ -996,9 +1035,25 @@ export default function ImageHubBrowser({
               <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
             )}
           </button>
+          {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
         {libraryEmpty ? null : <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />}
+
+        {/* The open panel shows its filters itself. */}
+        {filtersOpen || (short && compact) ? null : (
+          <ActiveFilters
+            filters={currentFilters}
+            summary={
+              loading
+                ? 'Loading…'
+                : compact && tab === 'all' && activeAlbum
+                  ? `${activeAlbum.name} · ${countLabel(total)}`
+                  : countLabel(total)
+            }
+            onClear={clearAll}
+          />
+        )}
 
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
@@ -1338,10 +1393,7 @@ export default function ImageHubBrowser({
                     <p>No photos match the search and filters.</p>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSearch('')
-                        setFilters(createDefaultFilters())
-                      }}
+                      onClick={clearAll}
                       className="h-11 px-3 font-semibold underline"
                     >
                       Show all photos

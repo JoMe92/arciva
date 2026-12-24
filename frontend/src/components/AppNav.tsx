@@ -11,6 +11,7 @@ import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
 import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
+import { useNarrowPage } from '../features/agent/agentSize'
 import { FolderIcon } from '../features/workspace/components/icons'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
@@ -93,19 +94,22 @@ export function AppHeader({
   children,
 }: {
   title: string
-  /** Actions shown in the menu of compact layouts, next to the settings and logging out. */
+  /** Actions in the menu of compact and narrow layouts, next to the settings and logging out. */
   menuItems?: OverflowMenuItem[]
   children?: React.ReactNode
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { logout } = useAuth()
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const pages = usePages()
 
   return (
     <header className="safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className="flex h-14 items-center gap-2 px-3 lg:h-16 lg:gap-6 lg:px-6">
-        <StoneTrailLogo className="shrink-0" showLabel={!compact} />
+      <div
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${narrow ? '' : 'lg:gap-6'}`}
+      >
+        <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
         {compact ? (
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
@@ -128,8 +132,8 @@ export function AppHeader({
         )}
         <div className="flex flex-shrink-0 items-center gap-2">
           {children}
-          <AgentButton compact={compact} />
-          {compact ? (
+          <AgentButton compact={compact || narrow} />
+          {compact || narrow ? (
             <OverflowMenu
               items={[
                 ...menuItems,

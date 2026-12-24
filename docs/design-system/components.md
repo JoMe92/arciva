@@ -18,6 +18,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | choose 1 of 2 to 4 | [Segments](#segments) |
 | choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
+| see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | set a value on a scale | [Slider](#slider) |
@@ -87,6 +88,15 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 ## Chip
 
 `.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button.
+
+## Active filters
+
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all".
+
+- It is one line on a phone, and the filters scroll sideways.
+- It is not needed while an open panel in the page shows the same filters.
+- The button that opens the filters has the border `--primary`, the ground `--surface-muted` and the number of filters.
+- A phone on its side has no height for it. There, `ClearFiltersButton` is next to that button.
 
 ## Checkbox and switch
 
@@ -208,6 +218,13 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Panel
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same. Use it for what is needed rarely.
+
+## Assistant
+
+`AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
+
+- `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
+- A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
 
 ## Controls on photos
 

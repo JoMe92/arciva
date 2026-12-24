@@ -9,6 +9,7 @@ import threading
 import uuid
 
 import pytest
+from sqlalchemy import select
 
 from backend.app import models, storage as storage_module
 from backend.app.deps import _validate_originals_dir
@@ -234,9 +235,16 @@ async def test_raw_photo_is_developed_once_the_drive_is_back(
     TestSessionLocal,
 ):
     monkeypatch.setattr(raw_development, "SessionLocal", TestSessionLocal)
-    asset = await add_photo(_raw(0.37), "waits.DNG", imported=False)
+    asset = await add_photo(_raw(0.44), "waits.DNG", imported=False)
     assert (await worker.ingest_asset({}, str(asset.id))).get("ok")
-    failed: set = set()
+    # Those of other tests are in another folder.
+    others = await db_session.scalars(
+        select(models.Asset.id)
+        .where(models.Asset.developed.is_(False), models.Asset.id != asset.id)
+        .execution_options(include_deleted=True)
+    )
+    skipped = set(others)
+    failed = set(skipped)
 
     drive.disconnect()
     assert not await raw_development.develop_next(failed)
@@ -251,12 +259,12 @@ async def test_raw_photo_is_developed_once_the_drive_is_back(
         patch.setattr(raw_development.RawReaderService, "develop", develop)
         assert not await raw_development.develop_next(failed)
     asset = await _stored(db_session, asset)
-    assert asset.developed is False and not failed
+    assert asset.developed is False and failed == skipped
 
     drive.connect()
     assert await raw_development.develop_next(failed)
     asset = await _stored(db_session, asset)
-    assert asset.developed is None and not failed
+    assert asset.developed is None and failed == skipped
 
 
 @pytest.mark.asyncio

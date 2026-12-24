@@ -54,7 +54,7 @@ class _Developed(NamedTuple):
 
 
 def _develop(
-    storage: PosixStorage, source: Path, picture: Path | None, turn: int
+    source: Path, picture: Path | None, turn: int, storage: PosixStorage
 ) -> _Developed:
     sizes = list(DERIVATIVE_SIZES.values())
     if developed := RawReaderService().develop(source):
@@ -185,10 +185,10 @@ async def develop_next(failed: set[UUID]) -> bool:
         photo = await asyncio.get_running_loop().run_in_executor(
             _thread,
             _develop,
-            storage,
             storage.path_from_key(asset.storage_uri or ""),
             find_whole(asset, storage),
             turn,
+            storage,
         )
         await _store(asset.id, turn, photo)
     except OriginalsUnavailable:

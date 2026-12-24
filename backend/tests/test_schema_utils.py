@@ -59,6 +59,7 @@ async def test_first_account_of_an_earlier_version_becomes_the_owner(tmp_path):
     try:
         await ensure_base_schema(engine)
         async with engine.begin() as conn:
+            await conn.execute(text("DROP INDEX ix_users_originals_folder"))
             for name in ADDED_COLUMNS["users"]:
                 await conn.execute(text(f"ALTER TABLE users DROP COLUMN {name}"))
             await conn.execute(

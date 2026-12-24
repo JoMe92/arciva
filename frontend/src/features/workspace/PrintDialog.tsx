@@ -15,7 +15,7 @@ import {
 } from './printLayout'
 import type { Photo } from './types'
 
-type PrintablePhoto = Pick<Photo, 'id' | 'name' | 'thumbSrc' | 'aspectRatio'>
+type PrintablePhoto = Pick<Photo, 'id' | 'name' | 'thumbSrc' | 'aspectRatio' | 'hasEdits'>
 type Progress = { completed: number; total: number }
 
 const countPhotos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
@@ -171,8 +171,11 @@ export function PrintDialog({
       primaryDisabled={!photos.length || !page.hasRoom}
     >
       <form id={formId} onSubmit={start} className="grid gap-4 sm:grid-cols-2">
-        <div className="flex items-center justify-center">
+        <div className="flex flex-col items-center justify-center gap-2">
           <PagePreview layout={layout} photos={photos} />
+          {photos.slice(0, layout.perPage).some((photo) => photo.hasEdits) ? (
+            <p className="field-hint text-center">Your edits are not shown here, but printed.</p>
+          ) : null}
         </div>
         <div className="space-y-3">
           {problem}

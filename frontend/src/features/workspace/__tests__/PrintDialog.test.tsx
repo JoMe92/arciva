@@ -14,6 +14,7 @@ const photo = (id: string, aspectRatio = 1.5) => ({
   name: `${id}.jpg`,
   thumbSrc: `/${id}.jpg`,
   aspectRatio,
+  hasEdits: false,
 })
 const onClose = vi.fn()
 const open = (count = 3) =>

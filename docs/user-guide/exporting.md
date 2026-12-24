@@ -39,6 +39,18 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ![The export window with open settings](images/export-settings.webp "All settings")
 
+## Print
+
+In a project, choose **Print** from the menu. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+
+- **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
+- **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
+- **Below each photo:** nothing, its file name or its title.
+- **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
+- **Fill the space:** no white around the photos, but their edges are cut off.
+
+In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
+
 ## Social media image
 
 In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour.

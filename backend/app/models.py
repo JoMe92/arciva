@@ -716,6 +716,30 @@ class Gallery(Base):
     #: How often the gallery was opened, and when last.
     views: Mapped[Optional[int]] = mapped_column(Integer, default=0)
     last_viewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Whether visitors choose photos, and how many the owner expects.
+    selection: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    selection_limit: Mapped[Optional[int]] = mapped_column(Integer)
+    #: When visitors have finished their selection, and what they wrote.
+    selection_sent_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
+    selection_message: Mapped[Optional[str]] = mapped_column(Text)
+    #: The project the photos were shared from.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
+
+
+class GalleryChoice(Base):
+    """What visitors chose or wrote about one photo of a gallery."""
+
+    __tablename__ = "gallery_choices"
+
+    gallery_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("galleries.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: The place in `Gallery.photos`, from 1.
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chosen: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
 
 class EditVersion(Base):

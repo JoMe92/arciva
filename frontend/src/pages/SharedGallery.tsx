@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import ZoomablePhoto from '../features/hub/components/ZoomablePhoto'
-import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
+import { PhotoChoice, SelectionBar, useChoosing } from '../features/galleries/Choosing'
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from '../features/workspace/components/icons'
 import {
   enterSharedGallery,
   fetchSharedGallery,
   sharedPhotoUrl,
   type SharedGallery as Shared,
+  type SharedPhoto,
 } from '../shared/api/galleries'
 import { trapTab } from '../shared/trapTab'
 
@@ -21,6 +27,7 @@ export default function SharedGallery({ token }: { token: string }) {
       ![403, 404].includes((error as { status?: number }).status ?? 0) && count < 2,
     refetchInterval: ({ state }) => (state.data && !state.data.complete ? 3000 : false),
   })
+  const { change, error } = useChoosing(token)
   const gallery = query.data
   const title = gallery?.title
   useEffect(() => {
@@ -60,54 +67,82 @@ export default function SharedGallery({ token }: { token: string }) {
 
   const { photos } = gallery
   return (
-    <div className="app-screen overflow-y-auto bg-surface-subtle text-text">
-      <header className="safe-top safe-x">
-        <div className="px-4 pb-4 pt-6 lg:px-8 lg:pt-10">
-          <h1 className="break-words text-2xl font-semibold">{gallery.title}</h1>
-          <p className="field-hint">
-            {photos.length} photo{photos.length === 1 ? '' : 's'}
-            {gallery.complete ? '' : ' · more are being added'}
-          </p>
-        </div>
-      </header>
-      <main className="safe-x safe-bottom">
-        {/* Rows of equal height: each photo grows with its shape. */}
-        <ul className="flex flex-wrap gap-1.5 px-1.5 pb-6 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
-          {photos.map(({ number, width, height }, index) => (
-            <li
-              key={number}
-              style={{
-                flexGrow: width / height,
-                flexBasis: `calc(var(--row) * ${width / height})`,
-                aspectRatio: `${width} / ${height}`,
-              }}
-              className="max-h-[80dvh] min-w-0"
-            >
-              <button
-                type="button"
-                onClick={() => setOpen(index)}
-                aria-label={`Open photo ${index + 1}`}
-                className="block h-full w-full overflow-hidden rounded-md bg-sand-100"
-              >
-                <img
-                  src={sharedPhotoUrl(token, number, 'thumb')}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </button>
-            </li>
-          ))}
-          {/* Keeps the last row from growing over the whole width. */}
-          <li aria-hidden="true" className="h-0 grow-[8]" />
-        </ul>
-      </main>
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <header className="safe-top safe-x">
+          <div className="px-4 pb-4 pt-6 lg:px-8 lg:pt-10">
+            <h1 className="break-words text-2xl font-semibold">{gallery.title}</h1>
+            <p className="field-hint">
+              {photos.length} photo{photos.length === 1 ? '' : 's'}
+              {gallery.complete ? '' : ' · more are being added'}
+            </p>
+          </div>
+        </header>
+        <main className="safe-x safe-bottom">
+          {/* Rows of equal height: each photo grows with its shape. */}
+          <ul className="flex flex-wrap gap-1.5 px-1.5 pb-6 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
+            {photos.map((photo, index) => {
+              const { number, width, height, chosen, note } = photo
+              return (
+                <li
+                  key={number}
+                  style={{
+                    flexGrow: width / height,
+                    flexBasis: `calc(var(--row) * ${width / height})`,
+                    aspectRatio: `${width} / ${height}`,
+                  }}
+                  className="relative max-h-[80dvh] min-w-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpen(index)}
+                    aria-label={`Open photo ${index + 1}`}
+                    className="block h-full w-full overflow-hidden rounded-md bg-sand-100"
+                  >
+                    <img
+                      src={sharedPhotoUrl(token, number, 'thumb')}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                  {gallery.selection ? (
+                    <button
+                      type="button"
+                      aria-pressed={chosen}
+                      aria-label={`Choose photo ${index + 1}`}
+                      disabled={gallery.selection_sent}
+                      onClick={() => void change(photo, { chosen: !chosen })}
+                      className="absolute right-0 top-0 flex h-control w-control items-center justify-center"
+                    >
+                      <span
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow ${chosen ? 'bg-primary text-primary-contrast' : 'bg-black/30'}`}
+                      >
+                        {chosen ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
+                      </span>
+                    </button>
+                  ) : null}
+                  {note ? (
+                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[90%] truncate rounded-full bg-photo-control px-2 py-0.5 text-xs text-white">
+                      {note}
+                    </span>
+                  ) : null}
+                </li>
+              )
+            })}
+            {/* Keeps the last row from growing over the whole width. */}
+            <li aria-hidden="true" className="h-0 grow-[8]" />
+          </ul>
+        </main>
+      </div>
+      {gallery.selection ? <SelectionBar token={token} gallery={gallery} error={error} /> : null}
       {open !== null && photos.length ? (
         <Viewer
           token={token}
           gallery={gallery}
           index={Math.min(open, photos.length - 1)}
           onOpen={setOpen}
+          onChoose={change}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -168,12 +203,14 @@ function Viewer({
   gallery,
   index,
   onOpen,
+  onChoose,
   onClose,
 }: {
   token: string
   gallery: Shared
   index: number
   onOpen: (index: number) => void
+  onChoose: (photo: SharedPhoto, patch: Partial<Pick<SharedPhoto, 'chosen' | 'note'>>) => void
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -263,6 +300,18 @@ function Viewer({
           </button>
         </div>
       </div>
+      {gallery.selection ? (
+        <div className={`safe-bottom safe-x absolute inset-x-0 bottom-0 z-10 ${bar}`}>
+          <div className="p-3">
+            <PhotoChoice
+              key={photo.number}
+              photo={photo}
+              locked={gallery.selection_sent}
+              onChange={(patch) => onChoose(photo, patch)}
+            />
+          </div>
+        </div>
+      ) : null}
       {index > 0 ? (
         <button
           type="button"

@@ -8,6 +8,10 @@ export type GalleryOptions = {
   expires_at: string | null
   /** What visitors have to enter. Without it, nothing changes; empty removes it. */
   password?: string
+  /** Visitors mark the photos they want, and write about them. */
+  selection: boolean
+  /** How many the owner expects. Visitors may choose more. */
+  selection_limit: number | null
 }
 
 export type Gallery = Omit<GalleryOptions, 'password'> & {
@@ -23,6 +27,25 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   /** How often it was opened, and when last. */
   views: number
   last_viewed_at: string | null
+  /** When visitors have finished their selection. */
+  selection_sent_at: string | null
+  chosen: number
+}
+
+/** What visitors chose or wrote about. */
+export type GallerySelection = {
+  project_id: string | null
+  sent_at: string | null
+  message: string
+  photos: { asset_id: string; number: number; chosen: boolean; note: string }[]
+}
+
+export type SharedPhoto = {
+  number: number
+  width: number
+  height: number
+  chosen: boolean
+  note: string
 }
 
 export type SharedGallery = {
@@ -30,7 +53,11 @@ export type SharedGallery = {
   downloads: boolean
   /** False while photos are still added. */
   complete: boolean
-  photos: { number: number; width: number; height: number }[]
+  photos: SharedPhoto[]
+  selection: boolean
+  selection_limit: number | null
+  /** Then nothing can be changed any more. */
+  selection_sent: boolean
 }
 
 const PATH = '/v1/galleries'
@@ -45,6 +72,12 @@ export const changeGallery = (id: string, options: GalleryOptions) =>
   request<Gallery>(`${PATH}/${id}`, { method: 'PUT', body: JSON.stringify(options) })
 
 export const deleteGallery = (id: string) => request<void>(`${PATH}/${id}`, { method: 'DELETE' })
+
+export const fetchSelection = (id: string) => request<GallerySelection>(`${PATH}/${id}/selection`)
+
+/** Visitors can change their selection again. */
+export const reopenSelection = (id: string) =>
+  request<void>(`${PATH}/${id}/selection/reopen`, { method: 'POST' })
 
 /** The address that is passed on. */
 export const galleryLink = ({ token }: Pick<Gallery, 'token'>) =>
@@ -64,6 +97,21 @@ export const enterSharedGallery = (token: string, password: string) =>
   request<void>(`${sharedPath(token)}/visit`, {
     method: 'POST',
     body: JSON.stringify({ password }),
+  })
+
+export const choosePhoto = (
+  token: string,
+  { number, chosen, note }: Pick<SharedPhoto, 'number' | 'chosen' | 'note'>
+) =>
+  request<void>(`${sharedPath(token)}/choices/${number}`, {
+    method: 'PUT',
+    body: JSON.stringify({ chosen, note }),
+  })
+
+export const sendSelection = (token: string, message: string) =>
+  request<void>(`${sharedPath(token)}/choices/send`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
   })
 
 export const sharedPhotoUrl = (

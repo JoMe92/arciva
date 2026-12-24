@@ -38,7 +38,17 @@ ADDED_COLUMNS = {
         "devices_seen_at",
     ),
     "user_sessions": ("device", "ip_address", "new_device"),
-    "galleries": ("password_hash", "views", "last_viewed_at", "sealed_token"),
+    "galleries": (
+        "password_hash",
+        "views",
+        "last_viewed_at",
+        "sealed_token",
+        "selection",
+        "selection_limit",
+        "selection_sent_at",
+        "selection_message",
+        "project_id",
+    ),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",

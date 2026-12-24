@@ -15,7 +15,8 @@ from typing import Any
 from uuid import UUID
 
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -174,6 +175,41 @@ async def visible_photos(
         for number, (id_, photo) in enumerate(zip(ids, gallery.photos), start=1)
         if id_ in there
     }
+
+
+async def choices(
+    db: AsyncSession, gallery_id: UUID
+) -> dict[int, models.GalleryChoice]:
+    rows = await db.scalars(
+        select(models.GalleryChoice)
+        .where(models.GalleryChoice.gallery_id == gallery_id)
+        .order_by(models.GalleryChoice.number)
+    )
+    return {choice.number: choice for choice in rows}
+
+
+async def choose(
+    db: AsyncSession, gallery_id: UUID, number: int, chosen: bool, note: str
+) -> None:
+    """Keep what a visitor says about one photo. Two may do so at the same time."""
+    choice = models.GalleryChoice
+    change = (
+        update(choice)
+        .where(choice.gallery_id == gallery_id, choice.number == number)
+        .values(chosen=chosen, note=note)
+        .execution_options(synchronize_session=False)
+    )
+    if not (await db.execute(change)).rowcount:
+        try:
+            async with db.begin_nested():
+                db.add(
+                    choice(
+                        gallery_id=gallery_id, number=number, chosen=chosen, note=note
+                    )
+                )
+        except IntegrityError:
+            await db.execute(change)
+    await db.commit()
 
 
 async def delete_unused(db: AsyncSession, storage: PosixStorage) -> None:

@@ -90,3 +90,22 @@ If a gallery has a password, visitors SHALL see nothing of it, not even the titl
 #### Scenario: Changed
 - **WHEN** the owner changes the password
 - **THEN** visitors who were in the gallery have to enter the new one
+
+### Requirement: Selection by visitors
+If the owner asks for it, visitors SHALL be able to choose photos of a gallery, to write a note for each photo, and to send the selection with a message. All visitors of a link SHALL share one selection. After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
+
+#### Scenario: Client chooses
+- **WHEN** a visitor chooses two photos, writes a note for a third one and sends the selection
+- **THEN** the owner sees the two photos and the note, and can mark the two as picks in their project or collect them in a new one
+
+#### Scenario: Number of photos
+- **WHEN** the owner expects 20 photos and a visitor chooses 23
+- **THEN** the gallery says that these are 3 more, and accepts them
+
+#### Scenario: Already sent
+- **WHEN** a visitor changes the selection after it was sent
+- **THEN** nothing changes, and the gallery says why
+
+#### Scenario: Not asked for
+- **WHEN** the owner did not ask for a selection, or the visitor has not entered the password
+- **THEN** no selection is kept

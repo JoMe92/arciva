@@ -96,4 +96,55 @@ describe('SharedGallery', () => {
     for (const path of ['/', '/g', '/g/', '/galleries', '/g/a/b', '/projects/g'])
       expect(sharedToken(path)).toBeNull()
   })
+
+  it('lets visitors choose, write and send', async () => {
+    const gallery = {
+      ...GALLERY,
+      selection: true,
+      selection_limit: 1,
+      selection_sent: false,
+      photos: GALLERY.photos.map((photo) => ({ ...photo, chosen: false, note: '' })),
+    }
+    const sent: [string, unknown][] = []
+    let refuse = false
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (!init?.method) return Response.json(gallery)
+      if (refuse) return Response.json({ detail: 'Try later.' }, { status: 503 })
+      sent.push([url.split('/secret/')[1], JSON.parse(String(init.body))])
+      if (url.endsWith('/send')) gallery.selection_sent = true
+      return new Response(null, { status: 204 })
+    })
+    show(fetchMock as unknown as ReturnType<typeof answer>)
+    const second = await screen.findByRole('button', { name: 'Choose photo 2' })
+    fireEvent.click(second)
+    expect(second).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('1 of 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open photo 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+    const note = screen.getByLabelText('Note about this photo')
+    fireEvent.change(note, { target: { value: 'Brighter ' } })
+    // Moves in the text, not to the next photo.
+    fireEvent.keyDown(note, { key: 'ArrowRight' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['choices/3', { chosen: true, note: '' }],
+        ['choices/1', { chosen: false, note: 'Brighter' }],
+      ])
+    )
+
+    refuse = true
+    fireEvent.click(screen.getByRole('button', { name: 'Choose' }))
+    expect(await screen.findByText('Try later.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose' })).toHaveAttribute('aria-pressed', 'false')
+    refuse = false
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose photo 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send selection' }))
+    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'Thanks' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('Your selection was sent. Thank you.')).toBeInTheDocument()
+    expect(sent.at(-1)).toEqual(['choices/send', { message: 'Thanks' }])
+  })
 })

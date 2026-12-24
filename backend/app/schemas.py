@@ -2459,6 +2459,10 @@ class GalleryIn(BaseModel):
     expires_at: Optional[AwareDatetime] = None
     #: What visitors have to enter. None leaves it as it is, an empty text removes it.
     password: Optional[str] = Field(default=None, max_length=200)
+    #: Visitors mark the photos they want, and write about them.
+    selection: bool = False
+    #: How many the owner expects. Visitors may choose more.
+    selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
 
     @field_validator("title", mode="before")
     @classmethod
@@ -2488,6 +2492,11 @@ class GalleryOut(BaseModel):
     # How often the gallery was opened, and when last.
     views: int
     last_viewed_at: Optional[UtcDatetime]
+    selection: bool
+    selection_limit: Optional[int]
+    selection_sent_at: Optional[UtcDatetime]
+    #: How many photos visitors have chosen.
+    chosen: int
 
 
 class GalleryPassword(BaseModel):
@@ -2498,6 +2507,8 @@ class SharedPhoto(BaseModel):
     number: int
     width: int
     height: int
+    chosen: bool = False
+    note: str = ""
 
 
 class SharedGalleryOut(BaseModel):
@@ -2507,6 +2518,41 @@ class SharedGalleryOut(BaseModel):
     downloads: bool
     complete: bool
     photos: List[SharedPhoto]
+    selection: bool = False
+    selection_limit: Optional[int] = None
+    #: Then nothing can be changed any more, until the owner opens it again.
+    selection_sent: bool = False
+
+
+class GalleryChoiceIn(BaseModel):
+    chosen: bool
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("note")
+    @classmethod
+    def _strip_note(cls, value: str) -> str:
+        return value.strip()
+
+
+class GallerySelectionIn(BaseModel):
+    message: str = Field(default="", max_length=2000)
+
+
+class GalleryChosenPhoto(BaseModel):
+    asset_id: UUID
+    number: int
+    chosen: bool
+    note: str
+
+
+class GallerySelectionOut(BaseModel):
+    """What visitors chose or wrote about, in the order of the gallery."""
+
+    #: None if the photos were not shared from a project, or it is gone.
+    project_id: Optional[UUID]
+    sent_at: Optional[UtcDatetime]
+    message: str
+    photos: List[GalleryChosenPhoto]
 
 
 class EditVersionIn(BaseModel):

@@ -156,6 +156,13 @@ Each step SHALL be shown in words of Arciva while it happens. The user SHALL be 
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, and those that were can be undone
 
+### Requirement: Continue after a failure
+If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue, and SHALL NOT continue by itself.
+
+#### Scenario: Limit of the plan
+- **WHEN** the 5-hour limit is reached during a task, and the user chooses "Continue" after it has ended
+- **THEN** the assistant goes on with the request, knowing what it has changed, and a text the user has begun to write stays
+
 ### Requirement: Undo of an answer
 All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
 

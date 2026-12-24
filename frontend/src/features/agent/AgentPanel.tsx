@@ -10,6 +10,7 @@ import {
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../shared/trapTab'
+import { withReset } from '../ai/limitReset'
 import { SparkIcon } from '../ai/SparkIcon'
 import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
@@ -26,6 +27,8 @@ import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
 
+/** The assistant knows the earlier requests and what it has changed for them. */
+const CONTINUE = 'Continue with my last request where you stopped'
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
 const pill =
   'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
@@ -146,11 +149,14 @@ export default function AgentPanel() {
     if (!request || arriving || working || ask.isPending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
-    const sent = pictures.flatMap(({ id }) => id ?? [])
+    // What somebody has begun to write is for another request.
+    const draftStays = wanted === CONTINUE
+    const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
     ask.mutate(
       { text: request, context: seen, pictures: sent },
       {
         onSuccess: () => {
+          if (draftStays) return
           setDraft('')
           clear()
         },
@@ -270,6 +276,7 @@ export default function AgentPanel() {
               turn={turn}
               newest={index === turns.length - 1}
               undoing={undo.isPending && undo.variables === turn.id}
+              onContinue={working || ask.isPending ? undefined : () => send(CONTINUE)}
               onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
             />
           ))}
@@ -473,11 +480,13 @@ function Turn({
   turn,
   newest,
   undoing,
+  onContinue,
   onUndo,
 }: {
   turn: AgentTurn
   newest: boolean
   undoing: boolean
+  onContinue?: () => void
   onUndo?: () => void
 }) {
   const working = turn.state === 'working'
@@ -522,8 +531,19 @@ function Turn({
       {turn.state === 'stopped' ? <p className={muted}>{turn.problem ?? 'Stopped.'}</p> : null}
       {turn.state === 'failed' ? (
         <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-          {turn.problem}
+          {withReset(turn.problem, turn.resets_at)}
         </p>
+      ) : null}
+      {/* Never by itself: hours later, nobody would watch what it changes. */}
+      {newest && turn.state === 'failed' && turn.undo !== 'done' ? (
+        <button
+          type="button"
+          disabled={!onContinue}
+          onClick={onContinue}
+          className="btn btn--secondary btn--compact"
+        >
+          Continue
+        </button>
       ) : null}
       {working ? null : <Undo turn={turn} undoing={undoing} onUndo={onUndo} />}
     </article>

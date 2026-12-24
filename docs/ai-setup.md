@@ -127,4 +127,4 @@ Use this command even if you already use Claude Code or Codex: Arciva keeps its 
 | It names Claude Code, but you installed Codex | `AI_PROGRAM` is not set for Arciva, see [step 2](#2-choose-codex-if-you-use-it). |
 | It keeps waiting for your sign-in | Run the command from the settings, not only `claude` or `codex`. Run it as the user that runs Arciva. |
 | "Please sign in to Claude Code again" | The sign-in has expired. Copy the command and repeat step 3. |
-| "The usage limit of your Claude Code plan is reached" | Wait until your plan allows more. Photos continue by themselves. |
+| "The 5-hour limit of your Claude Code plan is reached", or the weekly one | Wait until the time in the message. Photos then continue by themselves. In the chat, choose **Continue**. |

@@ -57,7 +57,7 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 **What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
 
-If the limit of your plan is reached, photos wait and are analyzed later. The import does not wait for it.
+If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant does not go on by itself: choose **Continue** in the chat.
 
 The pictures below show example values.
 

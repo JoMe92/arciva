@@ -559,6 +559,7 @@ async def _work(
         shown.state, shown.problem = "failed", "This took too long."
     except assistants.NotReady as exc:
         shown.state, shown.problem = "failed", str(exc)
+        shown.resets_at = getattr(exc, "resets_at", None)
     except Exception:
         logger.exception("the assistant failed in turn %s", turn.id)
         shown.state = "failed"

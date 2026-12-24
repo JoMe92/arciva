@@ -1,4 +1,5 @@
 import { useTellAgent } from '../agent/agentStore'
+import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
 import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
@@ -900,6 +901,7 @@ export default function ImageHubBrowser({
         </div>
 
         {libraryEmpty ? null : <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />}
+        {short && compact ? null : <AnalysisPaused className="px-2" />}
 
         {/* The open panel shows its filters itself. */}
         {filtersOpen || (short && compact) ? null : (

@@ -1,0 +1,27 @@
+import { setAgentSettings } from '../agent/agentStore'
+import { withReset } from './limitReset'
+import { useAi } from './useAi'
+
+/** In the library: says that photos wait for their analysis, and why. */
+export default function AnalysisPaused({ className = '' }: { className?: string }) {
+  const ai = useAi().data
+  if (!ai?.enabled || !ai.problem || !ai.waiting) return null
+  const one = ai.waiting === 1
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-3 text-[13px] text-[var(--warning-text,#92400E)] ${className}`}
+    >
+      <p role="status">
+        {ai.waiting.toLocaleString('en')} {one ? 'photo waits' : 'photos wait'} for the AI.{' '}
+        {withReset(ai.problem, ai.resets_at)}
+      </p>
+      <button
+        type="button"
+        onClick={() => setAgentSettings(true)}
+        className="min-h-11 font-semibold underline underline-offset-4 lg:min-h-8"
+      >
+        AI settings
+      </button>
+    </div>
+  )
+}

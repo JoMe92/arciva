@@ -206,6 +206,16 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a photo in a project could not be processed, or its file is missing
 - **THEN** the grid and the film strip mark it as an error, and show a placeholder if there is no picture of it
 
+#### Scenario: Damaged file
+- **WHEN** the upload of a damaged file ends
+- **THEN** the import names the file and says that it is damaged, instead of "All photos are ready"
+- **AND** it stays until the user closes it, also after a reload
+- **AND** the library, the grid and the large view say that the photo could not be read
+
+#### Scenario: File ends too early
+- **WHEN** a JPEG is imported of which only the first half arrived on the memory card
+- **THEN** the import names it as damaged, and the grid marks it as incomplete
+
 #### Scenario: Picture is gone
 - **WHEN** the small picture of a photo cannot be loaded
 - **THEN** the placeholder takes its place, and it is not asked for again until it changes

@@ -81,6 +81,18 @@ export type ExportedFile = {
 export type ExportPhotosOptions = {
   signal?: AbortSignal
   onProgress?: (snapshot: ExportProgressSnapshot) => void
+  /** Names of photos that could not be read. The others are exported. */
+  onSkipped?: (names: string[]) => void
+}
+
+/** Nothing was exported, because none of the photos could be read. */
+class UnreadableError extends Error {
+  constructor(
+    message: string,
+    readonly names: string[]
+  ) {
+    super(message)
+  }
 }
 
 type ExportJobRecord = {
@@ -93,6 +105,7 @@ type ExportJobRecord = {
   download_url?: string | null
   artifact_filename?: string | null
   error_message?: string | null
+  skipped?: string[]
 }
 
 const EXPORT_JOBS_ENDPOINT = '/v1/export-jobs'
@@ -154,6 +167,7 @@ export async function exportSelectedPhotos(
 
   job = await waitForJobCompletion(job, normalizedTotal, options)
   if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
+  if (job.skipped?.length) options.onSkipped?.(job.skipped)
   return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }
 
@@ -164,6 +178,8 @@ export async function exportAsImages(
 ): Promise<File[]> {
   const { photoIds } = payload
   const images: File[] = []
+  const skipped: string[] = []
+  let unreadable: UnreadableError | null = null
   const stop = new AbortController()
   const abort = () => stop.abort()
   if (options.signal?.aborted) abort()
@@ -174,11 +190,17 @@ export async function exportAsImages(
   const work = async () => {
     while (next < photoIds.length && !stop.signal.aborted) {
       const index = next++
-      const exported = await exportSelectedPhotos(
-        { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
-        { signal: stop.signal }
-      )
-      images[index] = await fetchExportedFile(exported, stop.signal)
+      try {
+        const exported = await exportSelectedPhotos(
+          { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
+          { signal: stop.signal }
+        )
+        images[index] = await fetchExportedFile(exported, stop.signal)
+      } catch (error) {
+        if (!(error instanceof UnreadableError)) throw error
+        unreadable = error
+        skipped.push(...error.names)
+      }
       completed += 1
       if (!stop.signal.aborted) options.onProgress?.({ completed, total: photoIds.length })
     }
@@ -192,7 +214,11 @@ export async function exportAsImages(
     abort()
     options.signal?.removeEventListener('abort', abort)
   }
-  return withOwnNames(images)
+  // Without the gaps of skipped photos.
+  const files = images.filter(Boolean)
+  if (!files.length && unreadable) throw unreadable
+  if (skipped.length) options.onSkipped?.(skipped)
+  return withOwnNames(files)
 }
 
 /** Photos of different cameras may have the same name, and one would replace the other. */
@@ -242,7 +268,9 @@ async function followJob(
     options.onProgress?.({ completed: job.exported_files ?? 0, total })
   }
   if (job.status !== 'completed') {
-    throw new Error(job.error_message ?? 'Export failed.')
+    const message = job.error_message ?? 'Export failed.'
+    if (job.skipped?.length) throw new UnreadableError(message, job.skipped)
+    throw new Error(message)
   }
   return job
 }

@@ -244,6 +244,21 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 - **WHEN** the place cannot be removed from a copied original
 - **THEN** the export fails
 
+### Requirement: One unreadable photo does not stop the others
+A photo whose file is damaged or missing SHALL be left out of an export, and the result SHALL name it. The export SHALL only fail if no photo is left or the cause is not a single photo. Messages SHALL NOT contain internal details.
+
+#### Scenario: One of three photos is damaged
+- **WHEN** a user exports three photos and one is damaged
+- **THEN** the other two are delivered, and the dialog says which photo was left out
+
+#### Scenario: Only a damaged photo
+- **WHEN** a user exports only a damaged photo
+- **THEN** the export fails and says that this photo could not be read
+
+#### Scenario: The disk is full
+- **WHEN** the disk of the server is full
+- **THEN** the export fails and says so, instead of leaving out photos
+
 ### Requirement: Exported files keep their names
 Unless the user chooses a pattern, an exported file SHALL have the name of its original with the ending of its new type. Only characters that a common system does not allow SHALL be replaced. Files with the same name SHALL get a number, without regard to upper and lower case.
 

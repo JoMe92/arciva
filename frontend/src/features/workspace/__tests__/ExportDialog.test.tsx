@@ -197,4 +197,16 @@ describe('ExportDialog', () => {
     fireEvent.click(purpose(/Old one/))
     expect(purpose(/Old one/).checked).toBe(true)
   })
+
+  it('names photos that were left out', async () => {
+    vi.mocked(exportSelectedPhotos).mockImplementation(async (_, options) => {
+      options?.onSkipped?.(['broken.jpg'])
+      return { url: 'https://server/photos.zip', filename: 'photos.zip' }
+    })
+    open([photo('a'), photo('broken'), photo('c')])
+    start()
+    expect(await screen.findByText('broken.jpg')).toBeInTheDocument()
+    expect(screen.getByText(/1 photo could not be read and was left/)).toBeInTheDocument()
+    expect(screen.getByText('2 photos in a ZIP archive')).toBeInTheDocument()
+  })
 })

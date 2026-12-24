@@ -59,6 +59,7 @@ def _serialize_job(job: models.ExportJob) -> schemas.ExportJobOut:
         download_url=_download_url(job),
         artifact_filename=job.artifact_filename,
         error_message=job.error_message,
+        skipped=job.skipped or [],
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,

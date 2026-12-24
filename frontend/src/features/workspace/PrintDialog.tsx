@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import { SkippedPhotos } from './SkippedPhotos'
 import { exportSelectedPhotos, fetchExportedFile, type PrintLayout } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { canShare } from '../../shared/share'
@@ -35,6 +36,7 @@ export function PrintDialog({
   const [layout, setLayout] = useState(lastPrintLayout)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [pdf, setPdf] = useState<{ file: File; url: string } | null>(null)
+  const [skipped, setSkipped] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   useEffect(() => () => abortRef.current?.abort(), [])
@@ -42,7 +44,7 @@ export function PrintDialog({
 
   const change = (patch: Partial<PrintLayout>) => setLayout((prev) => ({ ...prev, ...patch }))
   const page = pageOf(layout)
-  const pages = Math.ceil(photos.length / layout.perPage)
+  const pages = Math.ceil((photos.length - skipped.length) / layout.perPage)
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -50,6 +52,7 @@ export function PrintDialog({
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
+    setSkipped([])
     setProgress({ completed: 0, total: photos.length })
     rememberPrintLayout(layout)
     try {
@@ -63,7 +66,7 @@ export function PrintDialog({
           sharpening: 'standard',
           printPages: layout,
         },
-        { signal: controller.signal, onProgress: setProgress }
+        { signal: controller.signal, onProgress: setProgress, onSkipped: setSkipped }
       )
       const file = await fetchExportedFile(exported, controller.signal)
       setPdf({ file, url: URL.createObjectURL(file) })
@@ -104,6 +107,7 @@ export function PrintDialog({
           </button>
         }
       >
+        <SkippedPhotos names={skipped} />
         <p className="text-body">
           Open the PDF and print it from there. Choose <strong>Actual size</strong> or 100 %, so
           that the margins are right.

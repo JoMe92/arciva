@@ -18,6 +18,7 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
 from ..services import library, originals_archive, similar, upright
+from ..services.broken_photos import is_broken
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -368,6 +369,7 @@ def hub_asset(
             else "VIDEO" if asset_format in VIDEO_FORMATS else "JPEG"
         ),
         exported=exported,
+        broken=is_broken(asset),
         width=asset.width,
         height=asset.height,
         created_at=asset.created_at,

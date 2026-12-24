@@ -19,6 +19,7 @@ import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
+import BrokenPhoto from '../../../components/BrokenPhoto'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
@@ -34,7 +35,7 @@ import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
-import { typeLabel } from '../photoFacts'
+import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
@@ -104,7 +105,7 @@ export function GridView({
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
-              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${isBroken(p) ? ', could not be processed' : ''}`}
+              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${problemOf(p) ? `, ${problemOf(p)}` : ''}`}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
@@ -117,8 +118,8 @@ export function GridView({
                   fit="object-cover"
                 />
               )}
-              {isBroken(p) ? (
-                <BrokenBadge />
+              {problemOf(p) ? (
+                <BrokenBadge photo={p} />
               ) : p.type === 'VIDEO' || p.exported ? (
                 <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
                   {typeLabel(p)}
@@ -202,13 +203,16 @@ export function GridView({
   )
 }
 
-const isBroken = ({ status }: Photo) => status === 'ERROR' || status === 'MISSING_SOURCE'
-
 /** On small pictures without a caption, which has a word for it. */
-function BrokenBadge() {
+function BrokenBadge({ photo }: { photo: Photo }) {
   return (
     <span className="pointer-events-none absolute left-1 top-1 flex">
-      <Badge label="Error" tone="danger" icon="!" ariaLabel="Could not be processed" />
+      <Badge
+        label="Error"
+        tone="danger"
+        icon="!"
+        ariaLabel={isBroken(photo) ? 'Could not be processed' : 'File is incomplete'}
+      />
     </span>
   )
 }
@@ -221,6 +225,7 @@ function Thumb({
 }: { photo: Photo } & React.ImgHTMLAttributes<HTMLImageElement>) {
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
+  if (isBroken(photo)) return <BrokenPhoto />
   if (!src || failed === src)
     return (
       <RawPlaceholder
@@ -912,6 +917,8 @@ export function DetailView({
       )
     }
 
+    if (isBroken(cur)) return <BrokenPhoto large />
+
     return (
       <div className="pointer-events-none">
         <RawPlaceholder
@@ -1304,7 +1311,7 @@ export function DetailView({
                         aria-label={[
                           `View ${p.name}`,
                           p.stack && `stack of ${p.stack.count} photos`,
-                          isBroken(p) && 'could not be processed',
+                          problemOf(p),
                         ]
                           .filter(Boolean)
                           .join(', ')}
@@ -1317,7 +1324,7 @@ export function DetailView({
                             className="h-full w-full object-cover"
                           />
                         </div>
-                        {isBroken(p) ? <BrokenBadge /> : null}
+                        {problemOf(p) ? <BrokenBadge photo={p} /> : null}
                         {/* Too small for a button of its own: the menu and Shift + S open it. */}
                         {p.stack ? (
                           <span className="absolute right-1 top-1 flex">
@@ -1382,6 +1389,14 @@ export function ThumbContent({ p }: { p: Photo }) {
 /** Name and rating of a photo. The bar below the grid changes them. */
 export function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
+    const problem = problemOf(p)
+    if (p.status === 'READY' && problem)
+      return {
+        label: isBroken(p) ? 'Error' : 'Incomplete',
+        tone: 'danger',
+        icon: '!',
+        ariaLabel: `Photo ${problem}`,
+      }
     switch (p.status) {
       case 'READY':
         return null

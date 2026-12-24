@@ -8,7 +8,16 @@ const SHOWN_NAMES = 3
 const CHECK_MS = 3000
 const READY_VISIBLE_MS = 8000
 
-type Phase = 'sending' | 'preparing' | 'failed' | 'done' | 'ready'
+type Phase = 'sending' | 'preparing' | 'failed' | 'broken' | 'done' | 'ready'
+
+const SEEN_KEY = 'arciva:seen-broken-photos'
+const readSeen = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
 
 /** Shows on every page how far the import is, and what did not arrive. */
 export default function ImportStatus() {
@@ -51,6 +60,16 @@ export default function ImportStatus() {
   if (state && state.round !== round) setRound(state.round)
   const [hidden, setHidden] = useState('')
 
+  // Stays until it is closed, also after a reload: the only other copy of the photo may
+  // be on a memory card that is erased next.
+  const [seen, setSeen] = useState(readSeen)
+  const broken = (server?.broken ?? []).filter(({ asset_id }) => !seen.includes(asset_id))
+  const closeBroken = () => {
+    const next = (server?.broken ?? []).map(({ asset_id }) => asset_id)
+    localStorage.setItem(SEEN_KEY, JSON.stringify(next))
+    setSeen(next)
+  }
+
   const failed = state?.failed ?? []
   const phase: Phase | null = uploading
     ? 'sending'
@@ -58,11 +77,13 @@ export default function ImportStatus() {
       ? 'failed'
       : waiting
         ? 'preparing'
-        : state
-          ? 'done'
-          : ready
-            ? 'ready'
-            : null
+        : broken.length
+          ? 'broken'
+          : state
+            ? 'done'
+            : ready
+              ? 'ready'
+              : null
   // Comes back in the next phase or when more photos are added.
   const view = `${phase} ${round}`
   if (!phase || hidden === view) return null
@@ -75,6 +96,7 @@ export default function ImportStatus() {
     preparing: stopped
       ? `${countLabel(waiting)} waiting`
       : `Preparing photos, ${waiting.toLocaleString('en')} left`,
+    broken: `${countLabel(broken.length)} damaged`,
     done: `${countLabel(done)} imported`,
     ready: 'All photos are ready',
   }[phase]
@@ -89,6 +111,7 @@ export default function ImportStatus() {
     preparing: stopped
       ? 'The server is not processing photos at the moment. They are safe and continue once it runs again.'
       : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
+    broken: `Keep the original${broken.length === 1 ? '' : 's'} on the memory card or computer, and import ${broken.length === 1 ? 'it' : 'them'} again. All other photos are ready.`,
     done: knownNote,
     ready: null,
   }[phase]
@@ -98,7 +121,8 @@ export default function ImportStatus() {
       : phase === 'preparing' && !stopped
         ? Math.floor((100 * (most - waiting)) / Math.max(most, 1))
         : null
-  const names = failed.slice(0, SHOWN_NAMES).map(({ name }) => name)
+  const named = phase === 'broken' ? broken : failed
+  const names = named.slice(0, SHOWN_NAMES).map(({ name }) => name)
 
   return (
     <div
@@ -130,7 +154,8 @@ export default function ImportStatus() {
           type="button"
           aria-label={phase === 'sending' || phase === 'preparing' ? 'Hide import' : 'Close import'}
           onClick={() => {
-            if (phase === 'failed' || phase === 'done') forgetImport()
+            if (phase === 'broken') closeBroken()
+            else if (phase === 'failed' || phase === 'done') forgetImport()
             else setHidden(view)
           }}
           className="h-11 w-11 flex-shrink-0 text-lg"
@@ -138,12 +163,14 @@ export default function ImportStatus() {
           ×
         </button>
       </div>
+      {phase === 'failed' || phase === 'broken' ? (
+        <p className="break-words pb-1 pr-3 text-xs font-semibold">
+          {names.join(', ')}
+          {named.length > SHOWN_NAMES ? ` and ${named.length - SHOWN_NAMES} more` : ''}
+        </p>
+      ) : null}
       {phase === 'failed' ? (
         <div className="pb-1 pr-3">
-          <p className="break-words text-xs text-[var(--text-muted,#6B645B)]">
-            {names.join(', ')}
-            {failed.length > SHOWN_NAMES ? ` and ${failed.length - SHOWN_NAMES} more` : ''}
-          </p>
           <p className="mt-1 text-xs text-[var(--danger,#C73A37)]">{failed[0].reason}</p>
           <button
             type="button"

@@ -700,11 +700,18 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
+class BrokenPhoto(BaseModel):
+    asset_id: UUID
+    name: str
+
+
 class ProcessingState(BaseModel):
     # False while imported photos wait without anybody working on them.
     running: bool
     # Uploaded photos of the user that are not ready yet.
     waiting: int
+    # Photos of the last days whose files are damaged.
+    broken: list[BrokenPhoto] = Field(default_factory=list)
 
 
 class PairSettings(BaseModel):
@@ -1063,6 +1070,8 @@ class ExportJobOut(BaseModel):
     download_url: Optional[str] = None
     artifact_filename: Optional[str] = None
     error_message: Optional[str] = None
+    # Names of photos that could not be read and are missing in the export.
+    skipped: list[str] = Field(default_factory=list)
     created_at: UtcDatetime
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
@@ -1099,6 +1108,8 @@ class HubAsset(BaseModel):
     original_filename: Optional[str] = None
     type: Literal["JPEG", "RAW", "VIDEO"]
     exported: bool = False
+    # The file could not be read, so there is no picture of it.
+    broken: bool = False
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None

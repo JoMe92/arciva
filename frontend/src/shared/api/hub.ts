@@ -24,6 +24,8 @@ export type ImageHubAsset = {
   type: ImageHubAssetType
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** The file could not be read, so there is no picture of it. */
+  broken?: boolean
   width?: number | null
   height?: number | null
   camera_model?: string | null

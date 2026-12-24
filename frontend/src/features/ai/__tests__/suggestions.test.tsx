@@ -89,6 +89,28 @@ describe('suggestions', () => {
     expect(bodies).toHaveLength(1)
   })
 
+  it('says when a search at the limit is worth another try', async () => {
+    const client = new QueryClient()
+    client.setQueryData(AI_KEY, { enabled: true, done: 3 })
+    vi.stubGlobal('fetch', async (_: string, init?: RequestInit) =>
+      init?.body
+        ? Response.json(
+            { detail: 'The 5-hour limit is reached.' },
+            { status: 503, headers: { 'Retry-After': '60' } }
+          )
+        : Response.json({ enabled: true, done: 3 })
+    )
+    const Search = () => <MeaningSearchBar meaning={useMeaningSearch('Meer')} />
+    render(
+      <QueryClientProvider client={client}>
+        <Search />
+      </QueryClientProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Search by meaning' }))
+    expect(await screen.findByText(/^The 5-hour limit is reached\. It ends /)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
   it.each([
     ['TensorX', 1],
     [null, 0],

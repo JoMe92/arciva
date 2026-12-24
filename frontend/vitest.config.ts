@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     // Otherwise stylesheets are empty in tests.
     css: { include: /index\.css|design-system/ },
-    testTimeout: 20000,
+    // Longer than `asyncUtilTimeout`, so that a failure says what was not found.
+    testTimeout: 60000,
   },
 })

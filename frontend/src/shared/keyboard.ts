@@ -1,0 +1,13 @@
+/** On a Mac, Cmd takes the place of Ctrl, and the key above Enter deletes. */
+export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform)
+
+/** Letters belong to a field while the user writes in it. */
+export const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
+
+export const isDeleteKey = (key: string) => key === 'Delete' || (key === 'Backspace' && isMac())
+
+/** How a shortcut is written for this computer. */
+export const keyLabel = (keys: string) => (isMac() ? keys.replace(/\bCtrl\b/g, 'Cmd') : keys)

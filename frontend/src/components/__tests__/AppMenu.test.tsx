@@ -1,0 +1,99 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import AppMenu from '../AppMenu'
+import { usePageMenu } from '../pageMenu'
+
+vi.mock('../modals/GeneralSettingsDialog', () => ({
+  default: () => <div role="dialog" aria-label="Settings" />,
+}))
+
+const onNew = vi.fn()
+function Page() {
+  usePageMenu([{ key: 'new', label: 'New project', onSelect: onNew }])
+  return (
+    <main>
+      <p>At {useLocation().pathname}</p>
+      <a href="/trash">Trash</a>
+      <input aria-label="Name" />
+      <div role="dialog">Dialog</div>
+    </main>
+  )
+}
+
+const show = (path = '/') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Page />
+      <AppMenu />
+    </MemoryRouter>
+  )
+const entries = () =>
+  screen.getAllByRole('menuitem').map((entry) => entry.getAttribute('data-menu-label'))
+
+describe('AppMenu', () => {
+  it('offers what the page can do and the other pages', () => {
+    show()
+    expect(fireEvent.contextMenu(screen.getByRole('main'), { button: 2 })).toBe(false)
+    expect(entries()).toEqual([
+      'New project',
+      'Library',
+      'Archive',
+      'Keyboard shortcuts',
+      'Settings',
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Library' }))
+    expect(screen.getByText('At /library')).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('has a menu for links', () => {
+    show()
+    fireEvent.contextMenu(screen.getByRole('link'), { button: 2 })
+    expect(entries().slice(0, 2)).toEqual(['Open', 'Open in new tab'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
+    expect(screen.getByText('At /trash')).toBeInTheDocument()
+  })
+
+  it('leaves fields to the browser, and shows nothing for the page behind a dialog', () => {
+    show()
+    expect(fireEvent.contextMenu(screen.getByLabelText('Name'), { button: 2 })).toBe(true)
+    expect(fireEvent.contextMenu(screen.getByRole('dialog'), { button: 2 })).toBe(false)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
+describe('shortcuts of every page', () => {
+  const page = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Where />
+        <input aria-label="Name" />
+        <AppMenu />
+      </MemoryRouter>
+    )
+  const Where = () => <p>At {useLocation().pathname}</p>
+
+  it('goes to the pages, but not while the user writes', () => {
+    page('/')
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'L', shiftKey: true })
+    fireEvent.keyDown(document.body, { key: 'l' })
+    expect(screen.getByText('At /')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'L', shiftKey: true })
+    expect(screen.getByText('At /library')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'A', shiftKey: true })
+    expect(screen.getByText('At /archive')).toBeInTheDocument()
+  })
+
+  it('shows the shortcuts of the page', () => {
+    page('/library')
+    // Some keyboards need Shift for it.
+    fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Library' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Everywhere' })).toBeInTheDocument()
+    // Nothing happens behind the dialog.
+    fireEvent.keyDown(document.body, { key: 'P', shiftKey: true })
+    expect(screen.getByText('At /library')).toBeInTheDocument()
+  })
+})

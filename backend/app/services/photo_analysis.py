@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Text, cast, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -19,8 +19,10 @@ from . import assistants
 from .annotations import write_photo_metadata
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import GRID_VARIANT, find_file, find_preview
+from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
-from .photo_opinion import SCORES, PhotoOpinion, look_at
+from .photo_opinion import PhotoOpinion, look_at
+from .photo_suggestions import WEIGHTS, opinion_of
 from .turning import turn_photos
 from .upright import turn_unchecked
 
@@ -32,14 +34,16 @@ POLL_SECONDS = 2
 #: How long all photos of an account wait after the assistant was not available.
 PAUSE_SECONDS = {assistants.SignedOut: 30, assistants.LimitReached: 900}
 OTHER_PAUSE_SECONDS = 60
-
-_WEIGHTS = {"technique": 0.30, "composition": 0.35, "subject": 0.35}
+#: After the time a limit ends, as clocks differ a little.
+RESET_MARGIN_SECONDS = 10
 
 
 class AnalysisSettings(NamedTuple):
     enabled: bool = False
     #: Why the photos wait, for the settings page.
     problem: str | None = None
+    #: When the limit of the plan ends, in the ISO format.
+    resets_at: str | None = None
 
 
 def _key(user_id: UUID) -> str:
@@ -57,7 +61,7 @@ async def save_settings(
 
 
 def score(opinion: PhotoOpinion) -> int:
-    return round(sum(getattr(opinion, name) * w for name, w in _WEIGHTS.items()))
+    return round(sum(getattr(opinion, name) * w for name, w in WEIGHTS.items()))
 
 
 async def queue_photos(
@@ -90,6 +94,79 @@ async def queue_photos(
     return len(wanted)
 
 
+def _unexplained():
+    """Judged by an earlier version, which kept no reasons."""
+    analysis = models.PhotoAnalysis
+    return (
+        (analysis.status == models.AnalysisStatus.DONE)
+        & analysis.score.is_not(None)
+        & cast(analysis.details, Text).not_like('%"reasons"%')
+    )
+
+
+async def count_unexplained(db: AsyncSession, user_id: UUID) -> int:
+    analysis = models.PhotoAnalysis
+    query = (
+        select(func.count())
+        .select_from(analysis)
+        .join(models.Asset, models.Asset.id == analysis.asset_id)
+        .where(
+            analysis.user_id == user_id,
+            models.Asset.status == models.AssetStatus.READY,
+            _unexplained(),
+        )
+    )
+    return await db.scalar(query) or 0
+
+
+async def _with_partners(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+) -> list[UUID]:
+    """Both files of a RAW and JPEG pair have the same result."""
+    assets = await db.scalars(
+        select(models.Asset).where(
+            models.Asset.user_id == user_id, models.Asset.id.in_(asset_ids)
+        )
+    )
+    partners = [await find_partner(db, asset) for asset in assets.all()]
+    return [*asset_ids, *(partner.id for partner in partners if partner)]
+
+
+async def judge_again(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID] | None = None
+) -> int:
+    """Let the assistant look once more at these photos, or at all that were judged
+    without reasons. What is known about them stays until then."""
+    if asset_ids is not None:
+        asset_ids = await _with_partners(db, user_id, asset_ids)
+    analysis = models.PhotoAnalysis
+    ready = select(models.Asset.id).where(
+        models.Asset.user_id == user_id,
+        models.Asset.status == models.AssetStatus.READY,
+    )
+    done = await db.execute(
+        update(analysis)
+        .where(
+            analysis.user_id == user_id,
+            analysis.status == models.AnalysisStatus.DONE,
+            analysis.asset_id.in_(ready),
+            (
+                _unexplained()
+                if asset_ids is None
+                else analysis.asset_id.in_(list(asset_ids))
+            ),
+        )
+        .values(
+            status=models.AnalysisStatus.WAITING,
+            attempts=0,
+            error=None,
+            queued_at=datetime.now(timezone.utc),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return done.rowcount
+
+
 async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
     if (await load_settings(db, asset.user_id)).enabled:
         await queue_photos(db, asset.user_id, [asset.id])
@@ -97,6 +174,17 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
 
 
 async def forget_waiting(db: AsyncSession, user_id: UUID) -> None:
+    # Those that wait for a second look keep the result of the first.
+    await db.execute(
+        update(models.PhotoAnalysis)
+        .where(
+            models.PhotoAnalysis.user_id == user_id,
+            models.PhotoAnalysis.status == models.AnalysisStatus.WAITING,
+            models.PhotoAnalysis.finished_at.is_not(None),
+        )
+        .values(status=models.AnalysisStatus.DONE)
+        .execution_options(synchronize_session=False)
+    )
     await db.execute(
         delete(models.PhotoAnalysis).where(
             models.PhotoAnalysis.user_id == user_id,
@@ -160,19 +248,87 @@ async def apply_opinion(
             DESCRIPTION_TAG: new_description,
         }
         index_photo(asset)
+    if analysis.description not in (None, opinion.description):
+        # The search has to learn the new one.
+        await db.execute(
+            delete(models.PhotoVector).where(models.PhotoVector.asset_id == asset_id)
+        )
     analysis.status = models.AnalysisStatus.DONE
     analysis.description = opinion.description
     analysis.search_words = opinion.search_words
     # A suggestion. The ratings themselves belong to the user.
     analysis.score = score(opinion)
-    analysis.details = {name: getattr(opinion, name) for name in SCORES}
-    analysis.turned = turned
+    analysis.details = {
+        **{name: getattr(opinion, name) for name in WEIGHTS},
+        "weights": WEIGHTS,
+        "intent": opinion.intent,
+        "reasons": opinion.reasons,
+        "improve": opinion.improve,
+        "judge": opinion.judge or assistants.judge(),
+    }
+    analysis.turned = turned or analysis.turned or 0
     analysis.error = None
-    analysis.finished_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    analysis.finished_at = opinion.judged_at or now
     # The stars it suggests are shown, too.
-    asset.changed_at = analysis.finished_at
+    asset.changed_at = now
     await db.commit()
-    await write_photo_metadata(asset, None, new_description)
+    await write_photo_metadata(asset, None, new_description, opinion_of(analysis))
+
+
+def _is_wide(asset: models.Asset) -> bool:
+    return (asset.width or 0) > (asset.height or 0)
+
+
+def _quarters_like(
+    asset: models.Asset, partner: models.Asset, turned: int | None
+) -> int:
+    """How to turn a photo whose other file was turned by the assistant."""
+    # Whoever turned the other file since then did not agree.
+    if not turned or partner.turn != turned:
+        return 0
+    # Upright already, if only the other file had lost the note of the camera.
+    if turned % 2 and _is_wide(asset) == _is_wide(partner):
+        return 0
+    return turned
+
+
+async def _opinion_of_partner(
+    db: AsyncSession, asset: models.Asset
+) -> PhotoOpinion | None:
+    """What the assistant found in the other file of a RAW and JPEG pair."""
+    partner = await find_partner(db, asset)
+    known = partner and await db.get(models.PhotoAnalysis, partner.id)
+    if not partner or not known or known.status != models.AnalysisStatus.DONE:
+        return None
+    details = known.details or {}
+    if not known.description or not details.get("reasons"):
+        return None
+    own = await db.get(models.PhotoAnalysis, asset.id)
+    if own and own.finished_at and (own.details or {}).get("reasons"):
+        # Somebody wants another opinion, not the one from before.
+        if not known.finished_at or known.finished_at < own.queued_at:
+            return None
+    return PhotoOpinion(
+        description=known.description,
+        search_words=known.search_words or [],
+        quarters=_quarters_like(asset, partner, known.turned),
+        **{name: details[name] for name in WEIGHTS},
+        intent=details.get("intent") or "",
+        reasons=details["reasons"],
+        improve=details.get("improve") or [],
+        judge=details.get("judge"),
+        judged_at=known.finished_at,
+    )
+
+
+async def _first_of_pair(db: AsyncSession, asset: models.Asset) -> UUID:
+    """The JPEG if both files wait. The RAW file takes over its result afterwards."""
+    if is_raw(asset) and (partner := await find_partner(db, asset)):
+        known = await db.get(models.PhotoAnalysis, partner.id)
+        if known and known.status == models.AnalysisStatus.WAITING:
+            return partner.id
+    return asset.id
 
 
 async def analyze(asset_id: UUID) -> None:
@@ -189,9 +345,9 @@ async def analyze(asset_id: UUID) -> None:
             await db.refresh(asset)
         storage = PosixStorage.from_env()
         file = find_file(asset, GRID_VARIANT, storage) or find_preview(asset, storage)
+        opinion = await _opinion_of_partner(db, asset)
     error = "The photo has no preview."
-    opinion = None
-    if file:
+    if file and not opinion:
         try:
             jpeg = await asyncio.to_thread(file[1].read_bytes)
             opinion = await look_at(jpeg, user_id=user_id)
@@ -216,15 +372,33 @@ async def analyze(asset_id: UUID) -> None:
         analysis.attempts += 1
         analysis.error = error
         if analysis.attempts >= MAX_ATTEMPTS or not file:
-            analysis.status = models.AnalysisStatus.FAILED
+            # A second look that fails does not take away the first.
+            analysis.status = (
+                models.AnalysisStatus.DONE
+                if analysis.finished_at
+                else models.AnalysisStatus.FAILED
+            )
         await db.commit()
 
 
-async def _set_problem(user_id: UUID, problem: str | None) -> None:
+def _pause(problem: assistants.NotReady) -> float:
+    pause = PAUSE_SECONDS.get(type(problem), OTHER_PAUSE_SECONDS)
+    if isinstance(problem, assistants.LimitReached) and problem.resets_at:
+        left = (problem.resets_at - datetime.now(timezone.utc)).total_seconds()
+        # Not the whole time: a larger plan can end the limit earlier.
+        pause = min(pause, max(left, 0) + RESET_MARGIN_SECONDS)
+    return pause
+
+
+async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> None:
+    text = str(problem) if problem else None
+    reset = getattr(problem, "resets_at", None)
+    resets_at = reset.isoformat() if reset else None
     async with SessionLocal() as db:
         settings = await load_settings(db, user_id)
-        if settings.problem != problem:
-            await save_settings(db, user_id, settings._replace(problem=problem))
+        if (settings.problem, settings.resets_at) != (text, resets_at):
+            settings = settings._replace(problem=text, resets_at=resets_at)
+            await save_settings(db, user_id, settings)
             await db.commit()
 
 
@@ -235,15 +409,20 @@ async def _next_photos(paused: set[UUID]) -> list[tuple[UUID, UUID]]:
             settings = await load_settings(db, user_id)
             if not settings.enabled:
                 continue
-            ids = await db.scalars(
-                select(models.PhotoAnalysis.asset_id)
-                .join(models.Asset, models.Asset.id == models.PhotoAnalysis.asset_id)
+            assets = await db.scalars(
+                select(models.Asset)
+                .join(
+                    models.PhotoAnalysis,
+                    models.PhotoAnalysis.asset_id == models.Asset.id,
+                )
                 .where(_WAITING, models.PhotoAnalysis.user_id == user_id)
                 .order_by(models.PhotoAnalysis.attempts, models.PhotoAnalysis.queued_at)
-                .limit(AT_ONCE)
+                # Both files of a pair may be among them.
+                .limit(AT_ONCE * 2)
             )
-            if photos := [(user_id, id_) for id_ in ids]:
-                return photos
+            ids = dict.fromkeys([await _first_of_pair(db, a) for a in assets.all()])
+            if ids:
+                return [(user_id, id_) for id_ in list(ids)[:AT_ONCE]]
     return []
 
 
@@ -261,17 +440,17 @@ async def analyze_waiting(paused_until: dict[UUID, float]) -> bool:
         return_exceptions=True,
     )
     user_id = photos[0][0]
-    problem = None
+    problem: assistants.NotReady | None = None
     for result in results:
         if isinstance(result, assistants.NotReady):
-            pause = PAUSE_SECONDS.get(type(result), OTHER_PAUSE_SECONDS)
-            problem = str(result)
+            pause = _pause(result)
+            problem = result
         elif isinstance(result, BaseException):
             logger.error("analyze_waiting failed", exc_info=result)
             pause = OTHER_PAUSE_SECONDS
         else:
             continue
-        paused_until[user_id] = now + pause
+        paused_until[user_id] = asyncio.get_running_loop().time() + pause
     await _set_problem(user_id, problem)
     return True
 

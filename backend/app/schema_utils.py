@@ -44,6 +44,7 @@ ADDED_COLUMNS = {
         "changed_at",
     ),
     "project_assets": ("removed_at", "stack_id"),
+    "asset_metadata_states": ("rating_basis",),
 }
 
 

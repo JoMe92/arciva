@@ -2,7 +2,9 @@ import asyncio
 import json
 import os
 import sys
+import time
 import uuid
+from datetime import datetime
 
 import httpx
 import pytest
@@ -59,6 +61,8 @@ async def main():
     write("All done.")
 
 result = json.loads((here / "result.json").read_text())
+if before := result.pop("before", None):
+    say(**before)
 if not result.get("is_error"):
     asyncio.run(main())
 say(type="result", **result)
@@ -255,6 +259,18 @@ async def test_says_why_it_cannot_work(client, program):
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["state"] == "failed"
     assert last["problem"] == "The usage limit of your Claude Code plan is reached."
+    assert last["resets_at"] is None
+    reset = int(time.time()) + 3600
+    info = {"status": "rejected", "rateLimitType": "five_hour", "resetsAt": reset}
+    event = {"type": "rate_limit_event", "rate_limit_info": info}
+    program.plan(is_error=True, result="You've hit your limit", before=event)
+    path = await _ask(client, "Hello")
+    last = (await _follow(client, path))[-1]
+    assert last["problem"] == "The 5-hour limit of your Claude Code plan is reached."
+    assert datetime.fromisoformat(last["resets_at"]).timestamp() == reset
+    # Also after the page was loaded again.
+    turns = (await client.get("/v1/agent/turns")).json()["turns"]
+    assert turns[-1]["resets_at"] == last["resets_at"]
     await program.switch_ai(False)
     refused = await client.post("/v1/agent/turns", json={"text": "Hello"})
     assert refused.status_code == 409

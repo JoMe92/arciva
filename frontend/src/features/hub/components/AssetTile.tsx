@@ -20,6 +20,7 @@ type AssetTileProps = {
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
+  onContextMenu?: (event: React.MouseEvent) => void
 }
 
 const Photo: React.FC<{
@@ -99,6 +100,7 @@ export default function AssetTile({
   passing,
   width = compact ? 128 : 256,
   onClick,
+  onContextMenu,
 }: AssetTileProps) {
   const { primary } = tile
   const date = photoDateLabel(primary)
@@ -132,6 +134,7 @@ export default function AssetTile({
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
       aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${disabled ? ', already in this project' : ''}`}

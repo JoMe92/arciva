@@ -15,12 +15,20 @@ function errorDetail(text: string): string {
 /** Sent to `window` when the server does not know the session of this device (any more). */
 export const SESSION_ENDED = 'arciva:session-ended'
 
+export type RequestError = Error & {
+  status: number
+  /** When it is worth another try, if the server says so. */
+  retryAt?: string
+}
+
 /** The error of a failed response, as a sentence that can be shown. */
-export async function errorFrom(res: Response): Promise<Error & { status: number }> {
+export async function errorFrom(res: Response): Promise<RequestError> {
   if (res.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
   const text = await res.text().catch(() => '')
+  const seconds = Number(res.headers.get('Retry-After'))
   return Object.assign(new Error(errorDetail(text) || `Request failed with status ${res.status}`), {
     status: res.status,
+    ...(seconds > 0 ? { retryAt: new Date(Date.now() + seconds * 1000).toISOString() } : {}),
   })
 }
 

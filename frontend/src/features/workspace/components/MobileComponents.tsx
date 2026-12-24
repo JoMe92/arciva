@@ -190,7 +190,7 @@ export function MobileGridToolbar({
   )
 }
 
-type Culling = Pick<Photo, 'rating' | 'picked' | 'rejected' | 'tag'>
+export type Culling = Pick<Photo, 'rating' | 'picked' | 'rejected' | 'tag'>
 
 /** What the photos have in common. */
 export function commonCulling(photos: Photo[]): Culling {

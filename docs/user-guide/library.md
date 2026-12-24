@@ -11,6 +11,8 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, and a period of time.
 - **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
 
+As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
+
 ### Smart albums
 
 A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.

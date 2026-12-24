@@ -440,6 +440,11 @@ class MetadataState(Base):
         JSON().with_variant(JSONB, "postgresql"),
         nullable=True,
     )
+    # Who gave the stars and why, if it was not the user, see
+    # photo_suggestions.rating_basis.
+    rating_basis: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
     )
@@ -663,8 +668,9 @@ class PhotoAnalysis(Base):
     # What somebody may search for, beside the words of the description.
     search_words: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    # Technique, composition and subject, 0 to 100 each.
-    details: Mapped[Optional[dict[str, int]]] = mapped_column(JSON, nullable=True)
+    # What the score is based on, see photo_suggestions.opinion_of. Technique,
+    # composition and subject have 0 to 100 each. Earlier versions kept only these.
+    details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise.
     turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

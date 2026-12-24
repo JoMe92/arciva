@@ -46,7 +46,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
 - [Arciva on the phone](phone.md)
-- [Keyboard shortcuts](shortcuts.md)
+- [Keyboard shortcuts and right-click](shortcuts.md)
 - [Questions and problems](faq.md)
 
 ## Settings

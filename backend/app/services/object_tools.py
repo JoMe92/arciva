@@ -19,6 +19,8 @@ from PIL import Image
 from . import edit_models
 
 T = TypeVar("T")
+#: Left, top, right and bottom, as fractions of the photo.
+Box = tuple[float, float, float, float]
 
 MAX_FILL_BYTES = 8 * 1024 * 1024
 MAX_FILL_SIDE = 1024
@@ -56,9 +58,14 @@ def _session(name: str):
     )
 
 
-def _look_at(preview: Path) -> list[np.ndarray]:
+def _look_at(preview: Path, part: Box | None = None) -> list[np.ndarray]:
     with Image.open(preview) as file:
-        image = file.convert("RGB").resize((_SIDE, _SIDE), Image.Resampling.BILINEAR)
+        width, height = file.size
+        x0, y0, x1, y1 = part or (0, 0, 1, 1)
+        box = (x0 * width, y0 * height, x1 * width, y1 * height)
+        image = file.convert("RGB").resize(
+            (_SIDE, _SIDE), Image.Resampling.BILINEAR, box=box
+        )
     pixels = (np.asarray(image, np.float32) / 255 - _MEAN) / _STD
     batch = pixels.transpose(2, 0, 1)[None]
     return _session("vision_encoder.onnx").run(None, {"pixel_values": batch})
@@ -79,14 +86,23 @@ def _decode(
 
 
 def _find(
-    key: str, preview: Path, points: Sequence[tuple[float, float, bool]]
+    key: str,
+    preview: Path,
+    points: Sequence[tuple[float, float, bool]],
+    box: Box | None = None,
+    part: Box | None = None,
 ) -> tuple[list[float], list[bytes]]:
-    seen = _seen.pop(key, None) or _look_at(preview)
+    if part:
+        key = f"{key}/{part}"
+    seen = _seen.pop(key, None) or _look_at(preview, part)
     _seen[key] = seen
     while len(_seen) > _KEEP_PHOTOS:
         _seen.popitem(last=False)
-    places = np.array([[[[x, y] for x, y, _ in points]]], np.float32) * _SIDE
-    labels = np.array([[[int(keep) for *_, keep in points]]], np.int64)
+    # The model knows a box by two corners with labels of their own.
+    corners = [(box[0], box[1], 2), (box[2], box[3], 3)] if box else []
+    marks = [*corners, *points]
+    places = np.array([[[[x, y] for x, y, _ in marks]]], np.float32) * _SIDE
+    labels = np.array([[[int(label) for *_, label in marks]]], np.int64)
     scores, masks = _decode(seen, places, labels)
     values = (np.clip(masks / _LIMIT, -1, 1) + 1) * 127.5
     return (
@@ -96,15 +112,20 @@ def _find(
 
 
 async def find_object(
-    key: str, preview: Path, points: Sequence[tuple[float, float, bool]]
+    key: str,
+    preview: Path,
+    points: Sequence[tuple[float, float, bool]],
+    box: Box | None = None,
+    part: Box | None = None,
 ) -> tuple[list[float], list[bytes]]:
     """What is at the points, as three masks from a part to the whole, with scores.
 
     `key` names the content of `preview`. Points are fractions of the photo, and say if
-    they belong to the object. Each mask has 256 x 256 values for the whole photo, and
-    its edge is at 127.5.
+    they belong to the object, which a `box` can enclose. Each mask has 256 x 256 values
+    for the whole photo, and its edge is at 127.5. With a `part` of the photo, everything
+    counts for that part only, so that a small object gets an exact mask.
     """
-    return await _run(_find, key, preview, points)
+    return await _run(_find, key, preview, points, box, part)
 
 
 def _fill(png: bytes) -> bytes:

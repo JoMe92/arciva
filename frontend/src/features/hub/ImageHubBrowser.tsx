@@ -1,4 +1,5 @@
 import { useTellAgent } from '../agent/agentStore'
+import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
 import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
@@ -67,8 +68,17 @@ import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
+import ContextMenu from '../../components/ContextMenu'
+import type { MenuItem } from '../../components/MenuEntries'
+import { menuPlace, type MenuPlace } from '../../components/menuPlace'
+import { usePageMenu } from '../../components/pageMenu'
+import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import {
   CalendarIcon,
+  CheckIcon,
+  FolderIcon,
+  ImportIcon,
+  PreviewIcon,
   LabelIcon,
   ChevronRightIcon,
   ExportIcon,
@@ -86,6 +96,11 @@ import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
+import { ratingLabel } from '../../shared/ratingLabel'
+import ActiveFilters, {
+  ClearFiltersButton,
+  type ActiveFilter,
+} from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
 
 const PAGE_SIZE = 100
@@ -105,11 +120,7 @@ const SOURCES: { value: HubBrowserTab; label: string }[] = [
 
 const RATING_OPTIONS = [
   { label: 'All ratings', value: 0 },
-  { label: '1 star and up', value: 1 },
-  { label: '2 stars and up', value: 2 },
-  { label: '3 stars and up', value: 3 },
-  { label: '4 stars and up', value: 4 },
-  { label: '5 stars', value: 5 },
+  ...[1, 2, 3, 4, 5].map((value) => ({ label: ratingLabel(value), value })),
 ]
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
@@ -127,6 +138,9 @@ type LibraryView = {
   folder?: string
   place: GridPlace
 }
+
+const dayLabel = (day: string) =>
+  new Date(`${day}T00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return 'All dates'
@@ -174,11 +188,20 @@ function Segmented<T extends string>({
   )
 }
 
+/** The bar begins with what is used most. The menu has room to keep related actions together. */
+const inMenuOrder = (actions: BarAction[]) => {
+  const shared = actions.filter(({ key }) => key === 'share-gallery')
+  return actions.flatMap((action) =>
+    action.key === 'share-gallery' ? [] : action.key === 'export' ? [action, ...shared] : action
+  )
+}
+
 type ImageHubBrowserProps = {
   /** `page` opens photos in the viewer, `select` picks them for a project. */
   mode: 'page' | 'select'
   selectedIds?: Set<string>
-  onToggleSelection?: (tileId: string, tile: HubTile) => void
+  /** Adds the tiles to the selection, or takes them out of it. */
+  onSelect?: (tiles: HubTile[], selected: boolean) => void
   /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
   onTilesLoaded?: (tiles: HubTile[]) => void
   /** Photos of this project cannot be selected again. */
@@ -192,7 +215,7 @@ type ImageHubBrowserProps = {
 export default function ImageHubBrowser({
   mode,
   selectedIds,
-  onToggleSelection,
+  onSelect,
   onTilesLoaded,
   currentProjectId,
   onPickingChanged,
@@ -385,20 +408,44 @@ export default function ImageHubBrowser({
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   // Photos that are still loading would be missing without a notice.
+  const selectable = useMemo(
+    () =>
+      mode === 'select'
+        ? tiles.filter((tile) => photosNotInProject(tile, currentProjectId).length)
+        : tiles,
+    [currentProjectId, mode, tiles]
+  )
   const pickAll =
-    mode === 'page' && tiles.length && !hasNextPage
-      ? () => setPicked(new Set(tiles.map((tile) => tile.id)))
+    selectable.length && !hasNextPage
+      ? () => {
+          if (mode === 'select') onSelect?.(selectable, true)
+          else setPicked(new Set(tiles.map((tile) => tile.id)))
+        }
       : undefined
+  const allSelected =
+    mode === 'select' &&
+    selectable.length > 0 &&
+    selectable.every((tile) => selectedIds?.has(tile.id))
 
   const pick = (tile: HubTile, range: boolean) => {
     const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
     const to = tiles.indexOf(tile)
     lastPickedRef.current = tile.id
+    const between = from >= 0 ? tiles.slice(Math.min(from, to), Math.max(from, to) + 1) : []
+    if (mode === 'select') {
+      if (from >= 0) {
+        const added = new Set(between)
+        onSelect?.(
+          selectable.filter((other) => added.has(other)),
+          true
+        )
+      } else onSelect?.([tile], !selectedIds?.has(tile.id))
+      return
+    }
     setPicked((prev) => {
       const next = new Set(prev)
       if (from >= 0) {
-        for (const other of tiles.slice(Math.min(from, to), Math.max(from, to) + 1))
-          next.add(other.id)
+        for (const other of between) next.add(other.id)
       } else if (!next.delete(tile.id)) next.add(tile.id)
       return next
     })
@@ -555,15 +602,15 @@ export default function ImageHubBrowser({
       message: `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`,
     })
 
-  const pickedActions: BarAction[] = [
-    ...(pickedTiles.some((tile) => tile.primary.ai_rating && !tile.primary.rating)
+  const actionsFor = (list: HubTile[]): BarAction[] => [
+    ...(list.some((tile) => tile.primary.ai_rating && !tile.primary.rating)
       ? [
           {
             key: 'ai',
             label: 'Use AI ratings',
             shortLabel: 'AI rating',
             icon: <SparkIcon className="h-5 w-5" />,
-            onSelect: () => void acceptAiRatings(pickedTiles),
+            onSelect: () => void acceptAiRatings(list),
           },
         ]
       : []),
@@ -572,27 +619,27 @@ export default function ImageHubBrowser({
       label: 'Add to project',
       shortLabel: 'Add',
       icon: <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => setAdding(pickedTiles),
+      onSelect: () => setAdding(list),
     },
     {
       key: 'export',
       label: 'Export',
       icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => askForExport(pickedTiles),
+      onSelect: () => askForExport(list),
     },
     {
       key: 'left',
       label: 'Turn left',
       shortLabel: 'Left',
       icon: <TurnIcon left className="h-5 w-5" />,
-      onSelect: () => turnTiles(pickedTiles, 3),
+      onSelect: () => turnTiles(list, 3),
     },
     {
       key: 'right',
       label: 'Turn right',
       shortLabel: 'Right',
       icon: <TurnIcon className="h-5 w-5" />,
-      onSelect: () => turnTiles(pickedTiles, 1),
+      onSelect: () => turnTiles(list, 1),
     },
     {
       key: 'share-gallery',
@@ -600,7 +647,7 @@ export default function ImageHubBrowser({
       label: 'Share gallery',
       shortLabel: 'Share',
       icon: <LinkIcon className="h-5 w-5" />,
-      onSelect: () => setSharing(pickedTiles.map(({ primary }) => primary.asset_id)),
+      onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
     },
     {
       key: 'upright',
@@ -608,7 +655,7 @@ export default function ImageHubBrowser({
       label: 'Turn upright',
       shortLabel: 'Upright',
       icon: <UprightIcon className="h-5 w-5" />,
-      onSelect: () => turnUpright(pickedTiles.map((tile) => tile.assetIds)),
+      onSelect: () => turnUpright(list.map((tile) => tile.assetIds)),
     },
     {
       key: 'date',
@@ -616,7 +663,7 @@ export default function ImageHubBrowser({
       label: 'Change date',
       shortLabel: 'Date',
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => askForDate(pickedTiles),
+      onSelect: () => askForDate(list),
     },
     {
       key: 'place',
@@ -624,7 +671,7 @@ export default function ImageHubBrowser({
       label: 'Change place',
       shortLabel: 'Place',
       icon: <MapIcon className="h-5 w-5" />,
-      onSelect: () => askForPlace(pickedTiles),
+      onSelect: () => askForPlace(list),
     },
     {
       key: 'texts',
@@ -632,36 +679,191 @@ export default function ImageHubBrowser({
       label: 'Title and keywords',
       shortLabel: 'Keywords',
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => askForTexts(pickedTiles),
+      onSelect: () => askForTexts(list),
     },
     {
       key: 'trash',
       label: 'Move to trash',
       shortLabel: 'Trash',
       icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => void trashTiles(pickedTiles),
+      onSelect: () => void trashTiles(list),
       danger: true,
     },
   ]
+  const pickedActions = actionsFor(pickedTiles)
+  const startPicking = (tile?: HubTile) => {
+    lastPickedRef.current = tile?.id ?? null
+    setPicked(new Set(tile ? [tile.id] : []))
+  }
+
+  // A right-click on a photo. The menu is for all picked photos if the photo is one of them.
+  const [menu, setMenu] = useState<{ place: MenuPlace; tiles: HubTile[] } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const openTileMenu = (tile: HubTile, event: React.MouseEvent) => {
+    const place = menuPlace(event)
+    if (!place || mode === 'select') return
+    if (place.touch) {
+      // With a finger, the bar at the bottom has the actions.
+      if (!picked?.has(tile.id)) pick(tile, false)
+      return
+    }
+    setMenu({ place, tiles: picked?.has(tile.id) ? pickedTiles : [tile] })
+  }
+  const menuItems = (list: HubTile[]): MenuItem[] => {
+    const [tile] = list
+    const onlyVideos = list.every(({ primary }) => primary.type === 'VIDEO')
+    // A video cannot be turned.
+    const actions = actionsFor(list).filter(
+      ({ key }) => !onlyVideos || !['left', 'right', 'upright'].includes(key)
+    )
+    // The keys are for picked photos.
+    const keys: Record<string, string> = picked?.has(tile.id)
+      ? { add: 'L', export: 'E', left: 'Shift + R', right: 'R', trash: 'Delete' }
+      : {}
+    return [
+      ...(list.length === 1
+        ? [
+            {
+              key: 'open',
+              label: 'Open',
+              icon: <PreviewIcon className="h-5 w-5" />,
+              onSelect: () => showPhoto(tile),
+            },
+            ...(tile.primary.projects ?? []).slice(0, 3).map((project) => ({
+              key: project.project_id,
+              label: `Go to ${project.title}`,
+              icon: <FolderIcon className="h-5 w-5" />,
+              onSelect: () =>
+                navigate(`/projects/${project.project_id}`, {
+                  state: { photo: tile.primary.asset_id },
+                }),
+            })),
+          ]
+        : []),
+      ...(picked?.has(tile.id)
+        ? []
+        : [
+            {
+              key: 'select',
+              label: 'Select',
+              icon: <CheckIcon className="h-5 w-5" />,
+              onSelect: () => (picked ? pick(tile, false) : startPicking(tile)),
+            },
+          ]),
+      ...inMenuOrder(actions).map(({ key, label, icon, onSelect }) => ({
+        key,
+        label,
+        icon,
+        onSelect,
+        shortcut: keys[key],
+        separated: ['add', 'left', 'date', 'trash'].includes(key),
+      })),
+    ]
+  }
+  usePageMenu(
+    mode === 'page'
+      ? [
+          ...(onImport
+            ? [
+                {
+                  key: 'import',
+                  label: 'Import photos',
+                  icon: <ImportIcon className="h-5 w-5" />,
+                  onSelect: onImport,
+                },
+              ]
+            : []),
+          ...(tiles.length && !picked
+            ? [
+                {
+                  key: 'select',
+                  label: 'Select photos',
+                  icon: <CheckIcon className="h-5 w-5" />,
+                  onSelect: () => startPicking(),
+                },
+              ]
+            : []),
+          ...(pickAll
+            ? [{ key: 'all', label: 'Select all', shortcut: 'Ctrl + A', onSelect: pickAll }]
+            : []),
+          ...(picked
+            ? [
+                {
+                  key: 'done',
+                  label: 'End the selection',
+                  shortcut: 'Esc',
+                  onSelect: () => setPicked(null),
+                },
+              ]
+            : []),
+        ]
+      : null
+  )
+  const searchRef = useRef<HTMLInputElement>(null)
+  useShortcuts(
+    mode === 'page'
+      ? {
+          '/': () => searchRef.current?.focus(),
+          l: pickedTiles.length ? () => setAdding(pickedTiles) : undefined,
+          escape: picked ? () => setPicked(null) : undefined,
+        }
+      : {}
+  )
   useEditShortcuts({
     onSelectAll: pickAll,
+    inDialog: mode === 'select',
     onTurn: pickedTiles.length ? (quarters) => turnTiles(pickedTiles, quarters) : undefined,
     onRemove: pickedTiles.length ? () => void trashTiles(pickedTiles) : undefined,
+    onExport: pickedTiles.length ? () => askForExport(pickedTiles) : undefined,
   })
 
-  const filterCount =
-    filters.types.size +
-    [
-      filters.rating > 0,
-      filters.label !== 'Any',
-      filters.dateFrom,
-      filters.dateTo,
-      filters.camera,
-      filters.lens,
-      filters.aiPicks,
-      filters.origin,
-      filters.area,
-    ].filter(Boolean).length
+  const currentFilters: ActiveFilter[] = []
+  const change = (next: Partial<HubFilterState>) => setFilters((prev) => ({ ...prev, ...next }))
+  for (const type of filters.types)
+    currentFilters.push({
+      label: type === 'VIDEO' ? 'Video' : type,
+      onRemove: () =>
+        change({ types: new Set([...filters.types].filter((other) => other !== type)) }),
+    })
+  if (filters.rating)
+    currentFilters.push({
+      label: ratingLabel(filters.rating),
+      onRemove: () => change({ rating: 0 }),
+    })
+  if (filters.label !== 'Any')
+    currentFilters.push({
+      label: filters.label === 'None' ? 'No label' : filters.label,
+      onRemove: () => change({ label: 'Any' }),
+    })
+  for (const key of ['camera', 'lens'] as const) {
+    const label = filters[key]
+    if (label) currentFilters.push({ label, onRemove: () => change({ [key]: undefined }) })
+  }
+  for (const key of ['dateFrom', 'dateTo'] as const) {
+    const day = filters[key]
+    if (day)
+      currentFilters.push({
+        label: `${key === 'dateFrom' ? 'From' : 'To'} ${dayLabel(day)}`,
+        onRemove: () => change({ [key]: undefined }),
+      })
+  }
+  if (filters.aiPicks)
+    currentFilters.push({ label: 'AI picks', onRemove: () => change({ aiPicks: false }) })
+  if (filters.origin)
+    currentFilters.push({
+      label: filters.origin === 'original' ? 'Originals only' : 'Exports only',
+      onRemove: () => change({ origin: undefined }),
+    })
+  if (filters.area)
+    currentFilters.push({ label: 'Area on the map', onRemove: () => change({ area: undefined }) })
+  const filterCount = currentFilters.length
+  const typed = search.trim()
+  // The button counts only what its panel holds.
+  if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
+  const clearAll = () => {
+    setSearch('')
+    setFilters(createDefaultFilters())
+  }
   const sourceLabel =
     tab === 'all'
       ? (activeAlbum?.name ?? (filters.area ? 'Area on the map' : 'All photos'))
@@ -685,7 +887,8 @@ export default function ImageHubBrowser({
 
   // Small screens have no height to spare for a row that says "All photos".
   const summaryOnTop = compact && mode === 'page'
-  const titleRow = !summaryOnTop || tab !== 'all' || !!filtersPayload
+  // While something is filtered, the row with the filters has the number of photos.
+  const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   const pickedLabel =
     compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
   const summary = (
@@ -700,8 +903,10 @@ export default function ImageHubBrowser({
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
-        {selectedIds?.size ? `${selectedIds.size} selected · ` : ''}
-        {picked ? null : countLabel(total)}
+        {selectedIds?.size ? `${selectedIds.size} selected` : ''}
+        {/* On a phone, both numbers would leave no room for the name of the source. */}
+        {selectedIds?.size && !compact ? ' · ' : ''}
+        {picked || (selectedIds?.size && compact) ? null : countLabel(total)}
       </span>
       {picking ? (
         <button
@@ -711,6 +916,16 @@ export default function ImageHubBrowser({
           className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
         >
           Select all
+        </button>
+      ) : null}
+      {mode === 'select' && tiles.length ? (
+        <button
+          type="button"
+          onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}
+          disabled={!allSelected && !pickAll}
+          className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+        >
+          {allSelected ? 'Select none' : 'Select all'}
         </button>
       ) : null}
       {pickedTiles.length && !compact
@@ -735,8 +950,8 @@ export default function ImageHubBrowser({
           type="button"
           aria-pressed={picked !== null}
           onClick={() => {
-            lastPickedRef.current = null
-            setPicked(picked ? null : new Set())
+            if (picked) setPicked(null)
+            else startPicking()
           }}
           className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
         >
@@ -789,8 +1004,10 @@ export default function ImageHubBrowser({
             <div className="ml-auto sm:order-last sm:ml-0">{summary}</div>
           ) : null}
           <input
+            ref={searchRef}
             type="search"
             aria-label="Search photos"
+            title={mode === 'page' ? 'Search photos (/)' : undefined}
             // Too wide for the first row of a phone.
             className="h-11 min-w-[120px] flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm max-sm:basis-3/5 lg:h-10"
             placeholder="Search name, camera, May 2024…"
@@ -806,10 +1023,10 @@ export default function ImageHubBrowser({
             aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
-            className={`inline-flex h-11 items-center gap-2 rounded-full border bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold lg:h-10 ${
-              filtersOpen || filterCount
-                ? 'border-[var(--text,#1F1E1B)]'
-                : 'border-[var(--border,#E1D3B9)]'
+            className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold lg:h-10 ${
+              filterCount
+                ? 'border-primary bg-surface-muted'
+                : `bg-surface ${filtersOpen ? 'border-text' : 'border-border'}`
             }`}
           >
             <FilterIcon className="h-4 w-4" aria-hidden="true" />
@@ -819,9 +1036,26 @@ export default function ImageHubBrowser({
               <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
             )}
           </button>
+          {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
         {libraryEmpty ? null : <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />}
+        {short && compact ? null : <AnalysisPaused className="px-2" />}
+
+        {/* The open panel shows its filters itself. */}
+        {filtersOpen || (short && compact) ? null : (
+          <ActiveFilters
+            filters={currentFilters}
+            summary={
+              loading
+                ? 'Loading…'
+                : compact && tab === 'all' && activeAlbum
+                  ? `${activeAlbum.name} · ${countLabel(total)}`
+                  : countLabel(total)
+            }
+            onClear={clearAll}
+          />
+        )}
 
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
@@ -1144,10 +1378,10 @@ export default function ImageHubBrowser({
                         mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                       }
                       onClick={(event) => {
-                        if (mode === 'select') onToggleSelection?.(tile.id, tile)
-                        else if (picked) pick(tile, event.shiftKey)
+                        if (mode === 'select' || picked) pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
+                      onContextMenu={(event) => openTileMenu(tile, event)}
                     />
                   )}
                   onScrollMetrics={handleScrollMetrics}
@@ -1161,10 +1395,7 @@ export default function ImageHubBrowser({
                     <p>No photos match the search and filters.</p>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSearch('')
-                        setFilters(createDefaultFilters())
-                      }}
+                      onClick={clearAll}
                       className="h-11 px-3 font-semibold underline"
                     >
                       Show all photos
@@ -1218,6 +1449,19 @@ export default function ImageHubBrowser({
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
             onClose={() => navigate(-1)}
+          />
+        ) : null}
+        {menu ? (
+          <ContextMenu
+            place={menu.place}
+            label="Photo"
+            title={
+              menu.tiles.length > 1
+                ? countLabel(menu.tiles.length)
+                : menu.tiles[0].primary.original_filename
+            }
+            items={menuItems(menu.tiles)}
+            onClose={closeMenu}
           />
         ) : null}
         {notice ? (

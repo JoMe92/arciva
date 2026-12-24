@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { analyzeLibrary, switchAi, type AiState } from '../../shared/api/ai'
+import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
+import { withReset } from './limitReset'
 import { AI_KEY, useAi } from './useAi'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
@@ -24,8 +25,9 @@ export default function AiSettings() {
   }
   const onOff = useMutation({ mutationFn: switchAi, ...takeAnswer })
   const library = useMutation({ mutationFn: analyzeLibrary, ...takeAnswer })
-  const busy = onOff.isPending || library.isPending
-  const failure = onOff.error ?? library.error ?? (state ? null : error)
+  const again = useMutation({ mutationFn: () => judgeAgain(), ...takeAnswer })
+  const busy = onOff.isPending || library.isPending || again.isPending
+  const failure = onOff.error ?? library.error ?? again.error ?? (state ? null : error)
 
   return (
     <section className="space-y-3">
@@ -74,6 +76,17 @@ export default function AiSettings() {
               onClick={() => library.mutate()}
             >
               Analyze {photos(state.new + state.failed)} from before
+            </button>
+          ) : null}
+          {state.signed_in && state.unexplained > 0 ? (
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              title="An earlier version kept no reasons. Your own stars stay."
+              onClick={() => again.mutate()}
+            >
+              Judge {photos(state.unexplained)} again, with reasons
             </button>
           ) : null}
           <button
@@ -167,7 +180,10 @@ function Progress({ state }: { state: AiState }) {
         />
       ) : null}
       {state.problem ? (
-        <p className="text-[13px] text-[var(--warning-text,#92400E)]">{state.problem}</p>
+        <p className="text-[13px] text-[var(--warning-text,#92400E)]">
+          {withReset(state.problem, state.resets_at)}
+          {state.waiting ? ' Photos wait and continue by themselves.' : ''}
+        </p>
       ) : null}
       {state.failed ? <p className={muted}>{photos(state.failed)} could not be analyzed.</p> : null}
     </div>

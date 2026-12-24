@@ -62,6 +62,17 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Active filters stay visible
+As long as a search or filter narrows down the library, it SHALL say so above the photos, name each filter and the number of photos, and offer to remove one filter or all at once, without opening the filters. An open filter panel shows this itself. On screens lower than 500 px, the marked filter button and a button beside it that removes all filters SHALL take the place of this row.
+
+#### Scenario: Forgotten filter
+- **WHEN** a user filters by RAW and 3 stars, closes the filters and comes back from another page
+- **THEN** both filters are named above the photos, and one tap on "Clear all" shows all photos
+
+#### Scenario: Remove one filter
+- **WHEN** a user removes RAW from the filters above the photos
+- **THEN** the photos with 3 stars and up of all types are shown
+
 ### Requirement: Browse by folder
 The library SHALL offer the folders the photos were imported from as a tree. A folder SHALL show its photos and those of all folders below it. The search SHALL find photos by the names of their folders.
 
@@ -155,6 +166,14 @@ When a user adds photos from the library to a project, the library SHALL offer e
 #### Scenario: Half of a pair is missing
 - **WHEN** the project contains only the RAW or only the JPEG file of a pair
 - **THEN** the pair can be selected and only the missing file is added
+
+#### Scenario: All photos of a day
+- **WHEN** a user chooses a day and "Select all", or presses Ctrl + A, and all photos of the day are loaded
+- **THEN** all photos of the day that the project does not contain are selected, photos selected before stay selected, and "Select none" takes the photos of the day out again
+
+#### Scenario: Range
+- **WHEN** a user clicks a photo and then another one with Shift
+- **THEN** both and all photos between them are selected, except those the project contains
 
 ### Requirement: Projects of any size
 A project SHALL show all of its photos, regardless of their number.

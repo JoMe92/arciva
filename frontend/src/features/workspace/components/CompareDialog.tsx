@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
+import { AgentButton } from '../../agent/Agent'
+import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
 import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
 import type { Photo } from '../types'
@@ -35,6 +37,11 @@ export function CompareDialog({
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
   const [view, setView] = useState(WHOLE)
+  const asking = useAgentOpen()
+  useTellAgent(
+    { selected: photos.map(({ id }) => id), label: `${photos.length} compared photos` },
+    'over'
+  )
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -66,11 +73,11 @@ export function CompareDialog({
     <div
       ref={dialogRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!asking}
       aria-label="Compare photos"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button

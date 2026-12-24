@@ -186,7 +186,7 @@ async def test_photo_moves_with_its_date(store, place, change, account):
     new = datetime(2023, 3, 9, tzinfo=timezone.utc)
     await change(raw, taken_at=new)
     # In the trash too, so that it is right when it comes back.
-    await change(jpeg, taken_at=new, trashed_at=new)
+    await change(jpeg, taken_at=new, trashed_at=datetime.now(timezone.utc))
     assert await arrange(storage) >= 2
     assert (await place(raw)).endswith("/2023/03/DSCF8-1.RAF")
     assert (await place(jpeg)).endswith("/2023/03/DSCF8-1.JPG")

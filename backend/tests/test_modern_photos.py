@@ -41,7 +41,7 @@ async def test_import_and_export_of_a_phone_photo(
         assert (asset.format, asset.width, asset.height) == ("HEIC", 480, 640)
         assert asset.taken_at.isoformat().startswith("2024-05-06T07:08:09")
         assert not asset.metadata_warnings
-        assert asset.storage_uri.endswith(".heic")
+        assert asset.storage_uri.endswith("/IMG_1.HEIC")
 
     preview = await client.get(f"/v1/assets/{photo.id}/preview")
     image = Image.open(BytesIO(preview.content))

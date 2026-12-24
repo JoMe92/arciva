@@ -50,6 +50,8 @@ const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
   ...changes,
 })
 
+const AI = { company: 'Anthropic', enabled: true }
+
 class Events {
   static last: Events
   static CLOSED = 2
@@ -87,6 +89,8 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, ov
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '')
+    // Asked for again after a few seconds. Without the AI, the assistant would disappear.
+    if (path === '/v1/ai') return Response.json(AI)
     if (!init?.method) return Response.json({ turns })
     calls.push([
       `${init.method} ${path}`,
@@ -98,7 +102,7 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, ov
   })
   setAgentOpen(true)
   const client = new QueryClient()
-  client.setQueryData(AI_KEY, { company: 'Anthropic', enabled: true })
+  client.setQueryData(AI_KEY, AI)
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
@@ -365,6 +369,10 @@ describe('Assistant', () => {
     expect(screen.queryByLabelText('Your request')).toBeNull()
     const dialog = document.body.appendChild(document.createElement('div'))
     dialog.className = 'dialog-backdrop'
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    dialog.className = ''
+    dialog.setAttribute('role', 'menu')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()
     dialog.remove()

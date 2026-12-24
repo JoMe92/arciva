@@ -1,11 +1,34 @@
-# Keyboard shortcuts
+# Keyboard shortcuts and right-click
 
-On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** in the menu shows the most important ones.
+Press `?` on any page to see its most important shortcuts. On a Mac, use `Cmd` instead of `Ctrl`.
+
+## Right-click
+
+A right-click shows what you can do, with the shortcut beside it:
+
+| Right-click on | Shows |
+| --- | --- |
+| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, remove |
+| A photo in the library | Open, go to its project, add to a project, turn, date, place, keywords, export, trash |
+| A photo in the trash | Restore, delete for good |
+| A project | Open, open in a new tab, settings, archive, delete |
+| A link | Open, open in a new tab, copy the link |
+| Anything else | What the page offers, the other pages, the shortcuts and the settings |
+
+- If you right-click one of several selected photos, the menu is for **all of them**. The top line says how many.
+- Videos can be neither turned nor edited, so their menu leaves these entries out.
+- **Without a mouse:** `Shift`+`F10` or the menu key opens the menu, the arrow keys move in it, `Enter` chooses and `Esc` closes it.
+- **On an Android phone or tablet**, hold a finger on a photo in the grid to select it. The actions are then at the bottom.
+- In text fields and on selected text, the menu of the browser appears, to copy and to correct the spelling. `Shift` with a right-click shows it everywhere.
 
 ## Everywhere
 
 | Key | Effect |
 | --- | --- |
+| `?` | Show the shortcuts of this page |
+| `Shift`+`P` | Projects |
+| `Shift`+`L` | Library |
+| `Shift`+`A` | Archive |
 | `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
 
 ## In a project
@@ -15,10 +38,11 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `G` / `D` | Grid / detail view |
 | `←` `→`, `Home`, `End` | Move between photos |
 | `F` | Show only the photo |
-| `1` to `5` | Stars |
+| `I` | Info |
+| `1` to `5` | Stars. The same key again removes them |
 | `P` / `X` | Pick / reject |
-| `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label |
-| `Q` | Open the Edit tab (detail view) |
+| `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label. The same key again removes it |
+| `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
 | `Y` | Before and after side by side |
@@ -33,6 +57,7 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
 | `Shift`+`S` | Open or close the stack |
 | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
+| `E` | Export |
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
@@ -57,6 +82,18 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `←` `→` | Photo before / after |
 | `Esc` | Close |
 
+## Library
+
+| Key | Effect |
+| --- | --- |
+| `/` | Search |
+| `Ctrl`+`A` | Select all photos |
+| `L` | Add the selected photos to a project |
+| `E` | Export the selected photos |
+| `R` / `Shift`+`R` | Turn the selected photos right / left |
+| `Delete` | **Move the selected photos to the trash** |
+| `Esc` | End the selection |
+
 ## Open photo in the library
 
 | Key | Effect |
@@ -65,6 +102,7 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `F` | Show only the photo |
 | `I` | Info |
+| `L` | Add to a project |
 | `E` | Export |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Delete` | **Move to trash** |
@@ -90,4 +128,5 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 
 | Key | Effect |
 | --- | --- |
-| `Ctrl`+`N` | New project (some browsers keep this key for a new window) |
+| `N` | New project |
+| `/` | Search |

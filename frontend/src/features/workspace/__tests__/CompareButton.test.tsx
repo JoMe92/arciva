@@ -56,6 +56,15 @@ it('turns and selects all photos with keys', () => {
   expect(actions.onSelectAll).toHaveBeenCalledOnce()
 })
 
+it('exports, shows the info and opens the edits with keys', () => {
+  const actions = { onExport: vi.fn(), onInfo: vi.fn(), onEdit: vi.fn() }
+  renderHook(() => useEditShortcuts(actions))
+  for (const key of ['e', 'i', 'q']) fireEvent.keyDown(document.body, { key })
+  // Corrects all photos.
+  fireEvent.keyDown(document.body, { key: 'Q', shiftKey: true })
+  for (const action of Object.values(actions)) expect(action).toHaveBeenCalledOnce()
+})
+
 describe('transferring a look', () => {
   it('keeps the crop of the target', () => {
     const target = createDefaultQuickFixState()

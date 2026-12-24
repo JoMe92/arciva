@@ -134,7 +134,13 @@ function Buttons() {
         </button>
         <OverflowMenu
           items={[
-            { key: 'export', label: 'Export', icon: <ExportIcon />, onSelect: nothing },
+            {
+              key: 'export',
+              label: 'Export',
+              icon: <ExportIcon />,
+              shortcut: 'E',
+              onSelect: nothing,
+            },
             { key: 'stack', label: 'Stack RAW pairs', checked: true, onSelect: nothing },
             {
               key: 'settings',

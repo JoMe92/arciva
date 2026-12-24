@@ -104,7 +104,7 @@ export default function ImportStatus() {
     <div
       role="status"
       aria-label="Import"
-      className="fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl short:bottom-16 lg:inset-x-auto lg:bottom-6 lg:right-3 lg:w-80"
+      className="beside-agent fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl short:bottom-16 lg:inset-x-auto lg:bottom-6 lg:right-3 lg:w-80"
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 py-1">

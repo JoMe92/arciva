@@ -6,6 +6,9 @@ import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/age
 import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
 import Agent, { AgentButton } from '../Agent'
+// Loaded before the first test, which would else wait for it longer than it may.
+import '../AgentPanel'
+import { DEFAULT_WIDTH, setAgentFull, setAgentWidth } from '../agentSize'
 import {
   askInAgent,
   setAgentOpen,
@@ -116,6 +119,8 @@ describe('Assistant', () => {
     cleanup()
     act(() => setPointAt(null))
     act(() => setDraft(''))
+    act(() => setAgentFull(false))
+    act(() => setAgentWidth(DEFAULT_WIDTH))
     vi.unstubAllGlobals()
     changed.mockClear()
   })
@@ -294,6 +299,43 @@ describe('Assistant', () => {
     expect(screen.queryByText('There.')).toBeNull()
     window.innerWidth = width
     act(() => void window.dispatchEvent(new Event('resize')))
+  })
+
+  it('gets as wide as the user wants, up to half of the screen, and keeps that', async () => {
+    const half = window.innerWidth / 2
+    const width = () => document.body.style.getPropertyValue('--agent-width')
+    show()
+    const handle = await screen.findByRole('separator', { name: 'Resize assistant' })
+    expect(width()).toBe('380px')
+    fireEvent.pointerDown(handle, { button: 0, clientX: 600 })
+    fireEvent.pointerMove(handle, { clientX: 550 })
+    expect(width()).toBe('430px')
+    fireEvent.pointerMove(handle, { clientX: 0 })
+    fireEvent.pointerUp(handle)
+    fireEvent.pointerMove(handle, { clientX: 500 })
+    expect(width()).toBe(`${half}px`)
+    expect(localStorage.getItem('assistant:width')).toBe(String(half))
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(handle.getAttribute('aria-valuenow')).toBe(String(half - 24))
+    fireEvent.keyDown(handle, { key: 'Home' })
+    expect(width()).toBe('320px')
+    fireEvent.doubleClick(handle)
+    expect(width()).toBe('380px')
+  })
+
+  it('fills the screen, keeps the keyboard inside, and makes way for a page', async () => {
+    show([turn({ state: 'done', open: { ...PLACE, page: 'library' as const } })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Full screen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Assistant' })
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByTestId('path').textContent).toBe('/library')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
   })
 
   it('means the photo that fills the screen, in the project behind it', async () => {

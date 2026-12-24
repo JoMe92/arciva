@@ -107,6 +107,8 @@ For a part of a photo, the assistant selects the sky, a person, an animal or an 
 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 
+**Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
+
 You can close the chat during a long task. A dot on its button shows when it is done.
 
 In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.

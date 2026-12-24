@@ -20,6 +20,33 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 - **WHEN** a user opens the chat in the full screen view of a photo and asks what does not work in it
 - **THEN** the chat names this photo, the answer is about it, and it stays visible
 
+### Requirement: Room for the chat
+On screens from 1024 px width and 500 px height, users SHALL be able to set the width of the chat freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. The device SHALL keep the chosen width. On every screen, the chat SHALL also be able to fill the whole screen. When the chat then leads to a photo or a page, it SHALL make way for it.
+
+#### Scenario: Half of the screen
+- **WHEN** a user drags the edge of the chat to the middle of a screen of 1440 px width or further
+- **THEN** the chat is 720 px wide, and the page is fully usable in the other half
+
+#### Scenario: Come back
+- **WHEN** a user has made the chat wider and opens Arciva again
+- **THEN** the chat has the chosen width, but at most half of the window
+
+#### Scenario: Wide chat beside an open project
+- **WHEN** the chat leaves less than 360 px for the photo between the side panels
+- **THEN** side panels are set aside or made narrower, one of them can still be opened, and they are as before when there is room again
+
+#### Scenario: Header beside a wide chat
+- **WHEN** the chat takes half of a screen of 1280 px width
+- **THEN** the header of the page shows icons instead of names, or has the actions in its menu, and nothing overlaps or lies under the chat
+
+#### Scenario: Full screen
+- **WHEN** a user fills the screen with the chat and opens a photo of an answer
+- **THEN** the photo is visible, with the chat beside it on a desktop
+
+#### Scenario: Escape
+- **WHEN** a user presses Escape in the full screen on a desktop
+- **THEN** the chat is beside the page again, and is not closed
+
 ### Requirement: Whole tasks
 The assistant SHALL finish tasks for many photos on its own, such as sorting a library into projects by subject, and SHALL use the descriptions and scores photos have already instead of looking at each photo. Sorting more than 50 photos into several projects SHALL show the projects with their numbers of photos and wait for the user. While the chat is closed, its button SHALL show that the assistant works and that it has finished.
 

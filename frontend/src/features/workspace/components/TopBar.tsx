@@ -18,6 +18,7 @@ import {
   StackIcon,
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -233,6 +234,8 @@ export function TopBar({
 
   const filterLabel = filterCount ? `Filters, ${filterCount} active` : 'Filters'
   const compact = layout === 'mobile'
+  const narrow = useNarrowPage() && !compact
+  const room = useRoomBesideAgent()
   const canExport = selectedCount > 0
 
   const allItems: OverflowMenuItem[] = [
@@ -254,6 +257,15 @@ export function TopBar({
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
             disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(narrow && onCompare
+      ? [
+          {
+            key: 'compare',
+            label: `Compare ${selectedCount} photos`,
+            onSelect: onCompare,
           },
         ]
       : []),
@@ -567,22 +579,22 @@ export function TopBar({
   }
 
   const viewButtonClasses = (target: 'grid' | 'detail') =>
-    `inline-flex h-9 w-[72px] items-center justify-center text-[13px] font-medium transition-colors ${
+    `inline-flex h-9 ${narrow ? 'w-14' : 'w-[72px]'} items-center justify-center text-[13px] font-medium transition-colors ${
       view === target
         ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
     }`
-  const pillClasses =
-    'inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50'
+  const pillLabel = narrow ? 'sr-only' : undefined
+  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50`
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className="flex h-16 w-full items-center gap-3 px-4">
+      <div className={`flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"
         >
-          <StoneTrailLogo className="shrink-0" showLabel={false} />
+          {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
           <button
             type="button"
             onClick={onBack}
@@ -594,7 +606,7 @@ export function TopBar({
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
-        {view === 'grid' ? (
+        {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"
             className="hidden h-9 w-[180px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
@@ -646,10 +658,10 @@ export function TopBar({
           data-testid="topbar-filters"
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          Filters
+          <span className={pillLabel}>Filters</span>
           {filterCount ? <CountBadge count={filterCount} /> : null}
         </button>
-        {onCompare ? (
+        {onCompare && !narrow ? (
           <button
             type="button"
             onClick={onCompare}
@@ -673,7 +685,7 @@ export function TopBar({
               content: (
                 <>
                   <WandIcon className="h-4 w-4" aria-hidden="true" />
-                  Auto
+                  <span className={pillLabel}>Auto</span>
                 </>
               ),
               className: pillClasses,
@@ -694,10 +706,10 @@ export function TopBar({
           data-testid="topbar-export"
         >
           <ExportIcon className="h-4 w-4" aria-hidden="true" />
-          Export
+          <span className={pillLabel}>Export</span>
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
-        <AgentButton />
+        <AgentButton compact={narrow} />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}

@@ -14,6 +14,7 @@ import {
 } from '../../shared/api/agent'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useTheme } from '../../shared/theme'
+import { isAgentFull } from './agentSize'
 import {
   agentChangedSomething,
   isAgentOpen,
@@ -100,8 +101,9 @@ export function useFollowAgent(open: boolean) {
       setAgentNews(isAgentOpen() ? null : 'finished')
       const place = answer.state === 'done' && isAgentOpen() && answer.open
       // Not before the end, so nobody loses the page they are on while it works. On a phone
-      // the chat covers what is highlighted, so there the user decides when to go.
-      if (place && !(latest.current.compact && isGuide(place))) latest.current.openPlace(place)
+      // and in full screen the chat covers what is highlighted, so the user decides when to go.
+      const covered = latest.current.compact || isAgentFull()
+      if (place && !(covered && isGuide(place))) latest.current.openPlace(place)
     }
     const end = followTurn(
       working,

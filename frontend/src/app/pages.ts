@@ -10,6 +10,8 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  people: () => import('../pages/People'),
+  whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
   galleries: () => import('../pages/Galleries'),
@@ -46,6 +48,11 @@ export function startPage(pathname: string) {
   } else if (pathname === '/similar') {
     requestEarly('/v1/image-hub/similar')
     code = pages.similar
+  } else if (pathname === '/people') {
+    requestEarly('/v1/subjects')
+    code = pages.people
+  } else if (pathname.startsWith('/where-else/')) {
+    code = pages.whereElse
   } else if (pathname === '/map') {
     requestEarly('/v1/image-hub/places')
     code = pages.map

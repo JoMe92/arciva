@@ -74,6 +74,7 @@ These functions run on your own computer or server and need no subscription.
 
 ![A dark photo before the correction](images/auto-before.webp "Before") ![The same photo after the correction](images/auto-after.webp "After")
 
+- **Find a person, an animal or a thing again** in all your photos, without sending any of them away. [People and things](suggestions.md#people-and-things)
 - **Find similar photos** and keep the best of each group. [Best of similar photos](suggestions.md#best-of-similar-photos)
 
 ![Groups of similar photos with a suggestion for each](images/similar.webp "Similar photos")

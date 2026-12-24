@@ -100,7 +100,7 @@ export function InspectorPanel({
   facts,
   description,
   suggestion,
-  reasons,
+  about,
   metadataSummary,
   metadataRows,
   metadataWarnings,
@@ -127,8 +127,8 @@ export function InspectorPanel({
   /** What can be seen on the photo. */
   description?: string | null
   suggestion?: AiSuggestion | null
-  /** What the suggestion is based on. */
-  reasons?: React.ReactNode
+  /** What is in the photo, and what the suggestion is based on. */
+  about?: React.ReactNode
   metadataSummary: MetadataSummary | null
   metadataRows: InspectorField[]
   metadataWarnings: string[]
@@ -389,7 +389,7 @@ export function InspectorPanel({
                   {hasSelection ? (
                     <>
                       <KeyDataGrid rows={keyDataRows} />
-                      {reasons ? <div className="mt-3">{reasons}</div> : null}
+                      {about ? <div className="mt-3">{about}</div> : null}
                     </>
                   ) : (
                     <p className="text-sm text-[var(--text-muted,#6B645B)]">

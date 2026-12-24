@@ -33,7 +33,7 @@ const PAGES = [
     to: '/library',
     label: 'Library',
     Icon: LibraryIcon,
-    also: ['/trash', '/similar', '/galleries', '/creations'],
+    also: ['/trash', '/similar', '/galleries', '/creations', '/people', '/where-else'],
   },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]
@@ -42,7 +42,7 @@ function usePages() {
   const { pathname } = useLocation()
   return PAGES.map((page) => ({
     ...page,
-    active: pathname === page.to || page.also?.includes(pathname),
+    active: pathname === page.to || page.also?.includes(pathname.replace(/^(\/[^/]+)\/.*/, '$1')),
     current: pathname === page.to ? ('page' as const) : undefined,
   }))
 }

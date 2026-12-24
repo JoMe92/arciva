@@ -1,0 +1,268 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import People from '../../../pages/People'
+import WhereElse from '../../../pages/WhereElse'
+import { getAsset, type AssetDetail } from '../../../shared/api/assets'
+import * as api from '../../../shared/api/things'
+import type { RecognitionState, Subject, Thing } from '../../../shared/api/things'
+import { ThemeProvider } from '../../../shared/theme'
+import { createDefaultFilters } from '../../hub/utils'
+import InThisPhoto from '../InThisPhoto'
+import RecognitionSettings from '../RecognitionSettings'
+import { shownFilters } from '../shownFilters'
+
+vi.mock('../../../shared/api/things')
+vi.mock('../../../shared/api/assets', async (original) => ({
+  ...(await original<object>()),
+  getAsset: vi.fn(),
+}))
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const STATE: RecognitionState = {
+  things: true,
+  people: true,
+  problem: null,
+  new: 0,
+  waiting: 0,
+  done: 3,
+  failed: 0,
+}
+const BIKE: Thing = {
+  id: 'bike',
+  kind: 'thing',
+  label: 'Bicycle',
+  box: [0.1, 0.2, 0.3, 0.4],
+  has_face: false,
+  marked: false,
+  subject: null,
+  confirmed: false,
+}
+const ANNA: Thing = {
+  ...BIKE,
+  id: 'anna',
+  kind: 'person',
+  label: 'Person',
+  has_face: true,
+  subject: { id: 'group', name: 'Anna' },
+}
+const subject = (id: string, values: Partial<Subject>): Subject => ({
+  id,
+  name: null,
+  kind: 'person',
+  hidden: false,
+  asset_count: 3,
+  cover_thing_id: `${id}-cover`,
+  ...values,
+})
+
+function Library() {
+  const { state } = useLocation()
+  return <p>Library {JSON.stringify(state)}</p>
+}
+
+function show(element: React.ReactNode, path = '/') {
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/" element={element} />
+            <Route path="/where-else/:thingId" element={<WhereElse />} />
+            <Route path="/library" element={<Library />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(api.getRecognition).mockResolvedValue(STATE)
+  vi.mocked(api.fetchSubjects).mockResolvedValue([])
+  vi.mocked(api.thingPicture).mockImplementation((id) => `/picture/${id}`)
+})
+
+describe('In this photo', () => {
+  beforeEach(() =>
+    vi.mocked(api.fetchThings).mockResolvedValue({ status: 'done', things: [ANNA, BIKE] })
+  )
+
+  it('tells guesses apart, and takes a name', async () => {
+    vi.mocked(api.nameThing).mockResolvedValue(BIKE)
+    show(<InThisPhoto assetId="photo" />)
+    expect(await screen.findByRole('button', { name: 'Anna, a suggestion' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bicycle' }))
+    const dialog = screen.getByRole('dialog', { name: 'Bicycle' })
+    expect(within(dialog).getByRole('link', { name: 'Where else?' })).toHaveAttribute(
+      'href',
+      '/where-else/bike'
+    )
+    fireEvent.change(within(dialog).getByLabelText('Which one is this?'), {
+      target: { value: ' My bike ' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(api.nameThing).toHaveBeenCalledWith('bike', 'My bike'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('takes back a wrong guess', async () => {
+    show(<InThisPhoto assetId="photo" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna, a suggestion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'This is not Anna' }))
+    await waitFor(() => expect(api.refuseName).toHaveBeenCalledWith('anna'))
+  })
+
+  it('finds what the user points at', async () => {
+    const photo = { id: 'photo', preview_url: '/preview' } as AssetDetail
+    vi.mocked(getAsset).mockResolvedValue(photo)
+    vi.mocked(api.markThing).mockResolvedValue({ ...BIKE, id: 'new', label: null, marked: true })
+    show(<InThisPhoto assetId="photo" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark something' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Person' }))
+    // Pressed with the keyboard, which has no place.
+    fireEvent.click(await screen.findByRole('button', { name: /Choose a place/ }))
+    await waitFor(() =>
+      expect(api.markThing).toHaveBeenCalledWith('photo', { x: 0.5, y: 0.5, kind: 'person' })
+    )
+    expect(await screen.findByRole('dialog', { name: 'Thing' })).toBeInTheDocument()
+  })
+
+  it('shows nothing while it is off', async () => {
+    vi.mocked(api.getRecognition).mockResolvedValue({ ...STATE, things: false, people: false })
+    show(<InThisPhoto assetId="photo" />)
+    await waitFor(() => expect(api.getRecognition).toHaveBeenCalled())
+    expect(screen.queryByText('In this photo')).toBeNull()
+    expect(api.fetchThings).not.toHaveBeenCalled()
+  })
+})
+
+describe('Where else', () => {
+  const match = (id: string, values: { confirmed?: boolean; probable?: boolean }) => ({
+    thing_id: id,
+    asset: { asset_id: `photo-${id}`, original_filename: `${id}.jpg`, type: 'JPEG' as const },
+    confirmed: false,
+    probable: false,
+    ...values,
+  })
+
+  it('separates what is certain, and learns from the answers', async () => {
+    vi.mocked(api.fetchMatches).mockResolvedValue({
+      subject: null,
+      matches: [
+        match('one', { confirmed: true, probable: true }),
+        match('two', { probable: true }),
+        match('three', { probable: true }),
+        match('four', {}),
+      ],
+    })
+    show(null, '/where-else/bike')
+    const probable = await screen.findByRole('region', { name: 'Probably the same' })
+    expect(screen.getByRole('region', { name: 'Confirmed' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Similar' })).toBeInTheDocument()
+    fireEvent.click(within(probable).getByRole('button', { name: 'Select all' }))
+    fireEvent.click(screen.getByRole('button', { name: 'The same' }))
+    await waitFor(() =>
+      expect(api.answerMatches).toHaveBeenCalledWith('bike', { same: ['two', 'three'] })
+    )
+    expect(await screen.findByText('2 photos confirmed.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select four.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not the same' }))
+    await waitFor(() =>
+      expect(api.answerMatches).toHaveBeenCalledWith('bike', { different: ['four'] })
+    )
+  })
+
+  it('says when nothing is close enough, and compares with everything', async () => {
+    vi.mocked(api.fetchMatches).mockResolvedValue({ subject: null, matches: [] })
+    show(null, '/where-else/bike')
+    expect(await screen.findByText('Not found anywhere else')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Compare with everything' }))
+    await waitFor(() => expect(api.fetchMatches).toHaveBeenCalledWith('bike', true))
+  })
+})
+
+describe('People and things', () => {
+  it('names a group, and warns about a name that is taken', async () => {
+    vi.mocked(api.fetchSubjects).mockResolvedValue([
+      subject('anna', { name: 'Anna' }),
+      subject('group', {}),
+      subject('bike', { name: 'Rosi', kind: 'thing' }),
+      subject('ben', { name: 'Ben', hidden: true }),
+    ])
+    show(<People />)
+    const people = await screen.findByRole('region', { name: 'People' })
+    expect(within(people).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Show hidden' }))
+    expect(within(people).getAllByRole('button')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Who is this?, 3 photos' }))
+    const field = screen.getByRole('combobox', { name: 'Who is this?' })
+    fireEvent.change(field, { target: { value: 'Rosi' } })
+    expect(screen.queryByText(/Both become one/)).toBeNull()
+    fireEvent.change(field, { target: { value: 'anna' } })
+    expect(screen.getByText(/Both become one/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(api.changeSubject).toHaveBeenCalledWith('group', { name: 'anna' }))
+  })
+
+  it('opens the photos in the library, and asks before it forgets', async () => {
+    vi.mocked(api.fetchSubjects).mockResolvedValue([subject('anna', { name: 'Anna' })])
+    show(<People />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna, 3 photos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Forget…' }))
+    expect(api.forgetSubject).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Forget Anna' }))
+    await waitFor(() => expect(api.forgetSubject).toHaveBeenCalledWith('anna'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Anna, 3 photos' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Show in the library' }))
+    expect(screen.getByText('Library {"subjects":["anna"]}')).toBeInTheDocument()
+  })
+})
+
+describe('Settings', () => {
+  it('turns on people alone, and asks before it deletes', async () => {
+    vi.mocked(api.getRecognition).mockResolvedValue({ ...STATE, people: false, new: 12 })
+    vi.mocked(api.switchRecognition).mockResolvedValue(STATE)
+    show(<RecognitionSettings />)
+    const people = await screen.findByRole('switch', { name: 'Recognise people' })
+    await waitFor(() => expect(people).toBeEnabled())
+    expect(people).toHaveAccessibleDescription(/biometric data/)
+    expect(
+      screen.getByRole('button', { name: 'Look at 12 photos from before' })
+    ).toBeInTheDocument()
+    fireEvent.click(people)
+    await waitFor(() =>
+      expect(api.switchRecognition).toHaveBeenCalledWith({ things: true, people: true })
+    )
+    await waitFor(() => expect(people).toBeChecked())
+
+    fireEvent.click(people)
+    expect(api.switchRecognition).toHaveBeenCalledTimes(1)
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off and delete' }))
+    await waitFor(() =>
+      expect(api.switchRecognition).toHaveBeenLastCalledWith({ things: true, people: false })
+    )
+  })
+})
+
+it('offers what is left, and names what is chosen', () => {
+  const kinds = [
+    { key: 'bicycle', name: 'Bicycle', asset_count: 3 },
+    { key: 'dog', name: 'Dog', asset_count: 1 },
+  ]
+  const { selects, chosen } = shownFilters(
+    { ...createDefaultFilters(), things: ['dog'], subjects: ['anna', 'group'] },
+    kinds,
+    [subject('anna', { name: 'Anna' }), subject('group', {})]
+  )
+  expect(selects.map(({ options }) => options.map(({ value }) => value))).toEqual([['bicycle'], []])
+  expect(chosen.map(({ label }) => label)).toEqual(['Dog', 'Anna', 'Somebody or something'])
+  expect(chosen[1].without).toEqual({ subjects: ['group'] })
+  expect(shownFilters(createDefaultFilters()).selects).toEqual([])
+})

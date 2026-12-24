@@ -7,6 +7,9 @@ const RAW = (
 /** Photos that some systems do not count as images. */
 const MORE = ['heic', 'heif', 'hif', 'avif', ...RAW]
 
+/** The backend has the same list in constants.py. */
+const VIDEOS = '3gp avi m2ts m4v mkv mov mp4 mpeg mpg mts webm wmv'.split(' ')
+
 /** Phones and tablets, which have a gallery instead of folders. */
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
 
@@ -15,7 +18,9 @@ export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matc
  * instead of the gallery, and they know their own formats.
  */
 export const photoFiles = () =>
-  isTouchDevice() ? 'image/*' : ['image/*', ...MORE.map((extension) => `.${extension}`)].join(',')
+  isTouchDevice()
+    ? 'image/*,video/*'
+    : ['image/*', 'video/*', ...[...MORE, ...VIDEOS].map((extension) => `.${extension}`)].join(',')
 
 export const extensionOf = (name: string) =>
   name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : ''
@@ -23,5 +28,20 @@ export const extensionOf = (name: string) =>
 /** Folders also contain other files. */
 export const isPhotoFile = (file: File) =>
   file.type.startsWith('image/') || MORE.includes(extensionOf(file.name))
+
+export const isVideoFile = (name: string) => VIDEOS.includes(extensionOf(name))
+
+/** What can be imported: photos and videos. macOS puts files with `._` next to them. */
+export const isMediaFile = (file: File) =>
+  !file.name.startsWith('._') && (isPhotoFile(file) || isVideoFile(file.name))
+
+/** "1 photo", "3 videos" or "2 photos and 1 video". */
+export function mediaLabel(names: string[]): string {
+  const videos = names.filter(isVideoFile).length
+  const photos = names.length - videos
+  const count = (number: number, word: string) => `${number} ${word}${number === 1 ? '' : 's'}`
+  if (!videos) return count(photos, 'photo')
+  return photos ? `${count(photos, 'photo')} and ${count(videos, 'video')}` : count(videos, 'video')
+}
 
 export const isRawFile = (name: string) => RAW.includes(extensionOf(name))

@@ -8,6 +8,7 @@ import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import AppearanceSettings from '../AppearanceSettings'
 import NetworkSettings from '../NetworkSettings'
+import PairSettings from '../PairSettings'
 import StorageSettings from '../StorageSettings'
 import AccountSettings from '../../features/auth/AccountSettings'
 import { formatBytes } from '../../shared/formatBytes'
@@ -211,6 +212,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
     <ModalShell title="Settings" onClose={onClose}>
       <div className="space-y-6">
         <AppearanceSettings />
+        <PairSettings />
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AccountSettings />
         </div>

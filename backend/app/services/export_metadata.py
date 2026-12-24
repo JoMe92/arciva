@@ -69,6 +69,8 @@ _LOCATION_REMOVAL = (
     "-IPTC:City=",
     "-IPTC:Province-State=",
     "-IPTC:Country-PrimaryLocation*=",
+    "-QuickTime:GPSCoordinates=",
+    "-QuickTime:LocationInformation=",
 )
 
 
@@ -84,6 +86,8 @@ class ExportedFile:
     texts: Mapping[str, Any] | None = None
     #: See `Asset.place`.
     place: Mapping[str, Any] | None = None
+    #: Not every video can be changed, which is no problem for those without a place.
+    may_have_place: bool = True
 
 
 def _text_tags(file: ExportedFile) -> list[str]:
@@ -178,8 +182,9 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     ]
     if changed and (problem := _run(changed)):
         logger.warning("Exported originals without some changes: %s", problem)
-    if copied and not include_location:
-        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in copied])
+    placed = [file for file in copied if file.may_have_place]
+    if placed and not include_location:
+        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in placed])
         if problem:
             raise RuntimeError(f"Could not remove the location: {problem}")
 

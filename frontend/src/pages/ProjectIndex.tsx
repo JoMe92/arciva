@@ -25,7 +25,7 @@ import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useShortcuts } from '../shared/hooks/useShortcuts'
 import { startImport } from '../features/hub/importPhotos'
-import { isPhotoFile, photoFiles } from '../shared/photoFiles'
+import { isMediaFile, photoFiles } from '../shared/photoFiles'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
 import {
@@ -908,7 +908,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           aria-label="Photos to import"
           className="hidden"
           onChange={(event) => {
-            const files = Array.from(event.target.files ?? []).filter(isPhotoFile)
+            const files = Array.from(event.target.files ?? []).filter(isMediaFile)
             event.target.value = ''
             if (!files.length) return
             startImport(files, queryClient)

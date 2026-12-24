@@ -43,6 +43,7 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.origin) payload.origin = filters.origin
   if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
@@ -62,6 +63,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
+    origin: album.origin,
     area: album.area,
   }
 }
@@ -88,7 +90,11 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   const pairMap = new Map<string, HubTile>()
   const orderedTiles: HubTile[] = []
+  // A photo that was added while the pages were loaded moves one to the next page.
+  const seen = new Set<string>()
   assets.forEach((asset) => {
+    if (seen.has(asset.asset_id)) return
+    seen.add(asset.asset_id)
     if (asset.is_paired && asset.pair_id) {
       let tile = pairMap.get(asset.pair_id)
       if (!tile) {

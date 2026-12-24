@@ -67,7 +67,6 @@ export default function Share() {
       const failed = new Set(
         await importPhotos(
           photos.map((photo) => photo.file),
-          queryClient,
           { projectId, onProgress: (done) => setProgress({ done, total: photos.length }) }
         )
       )

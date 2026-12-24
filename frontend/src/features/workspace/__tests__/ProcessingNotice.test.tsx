@@ -16,13 +16,13 @@ const show = () =>
 beforeEach(() => vi.mocked(fetchProcessingState).mockReset())
 
 it('says that nobody processes the photos', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false })
+  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false, waiting: 1 })
   show()
   expect((await screen.findByRole('status')).textContent).toContain('not being processed')
 })
 
 it('stays silent while the worker runs', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true })
+  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 1 })
   show()
   await waitFor(() => expect(fetchProcessingState).toHaveBeenCalled())
   expect(screen.queryByRole('status')).toBeNull()

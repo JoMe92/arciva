@@ -34,6 +34,10 @@ The menu SHALL only have entries that can be used at the moment, and name the sh
 - **WHEN** no edits were copied
 - **THEN** the menu of a photo does not offer to paste them
 
+#### Scenario: Video
+- **WHEN** a user right-clicks a video
+- **THEN** the menu offers neither to turn nor to edit it
+
 ### Requirement: Use without a mouse
 The menu key and Shift + F10 SHALL open the menu of what has the focus. The arrow keys, Home, End and first letters SHALL move in it, Enter SHALL choose, and Escape SHALL close it and give the focus back. Its keys SHALL not start shortcuts of the page.
 

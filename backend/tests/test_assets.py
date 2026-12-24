@@ -1,11 +1,15 @@
+import asyncio
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy import select
 
 from backend.app import models
+from backend.app.services import pairing
 from backend.app.services.assets import load_asset_items
 from backend.app.storage import PosixStorage
 
@@ -140,6 +144,8 @@ async def test_interactions_mirror_pair(client, TestSessionLocal):
     async with TestSessionLocal() as session:
         jpeg_id = await _seed_asset(session, proj_id, "FILE0002.JPG", "image/jpeg")
         raw_id = await _seed_asset(session, proj_id, "FILE0002.RAF", "image/x-raf")
+    # Finds the pairs.
+    assert (await client.get(f"/v1/projects/{proj_id}/assets")).status_code == 200
 
     body = {
         "asset_ids": [str(jpeg_id)],
@@ -183,3 +189,72 @@ async def test_interactions_mirror_pair(client, TestSessionLocal):
             assert row.color_label == models.ColorLabel.RED
             assert row.picked is True
             assert row.rejected is False
+
+
+@pytest.mark.asyncio
+async def test_two_requests_find_the_same_pair(client, TestSessionLocal, monkeypatch):
+    project = (await client.post("/v1/projects", json={"title": "Both"})).json()["id"]
+    async with TestSessionLocal() as session:
+        for name, mime in (("B.JPG", "image/jpeg"), ("B.RAF", "image/x-raf")):
+            await _seed_asset(session, uuid.UUID(project), name, mime)
+
+    share = pairing._share_ratings
+
+    async def slowly(db, pairs):
+        await share(db, pairs)
+        await asyncio.sleep(0.2)
+
+    monkeypatch.setattr(pairing, "_share_ratings", slowly)
+    url = f"/v1/projects/{project}/assets"
+    for answer in await asyncio.gather(client.get(url), client.get(url)):
+        assert answer.status_code == 200, answer.text
+        assert [bool(photo["pair_id"]) for photo in answer.json()] == [True, True]
+
+
+@pytest.mark.asyncio
+async def test_rating_while_the_photo_is_merged(client, TestSessionLocal, monkeypatch):
+    project = (await client.post("/v1/projects", json={"title": "Merged"})).json()["id"]
+    async with TestSessionLocal() as session:
+        photo = await _seed_asset(session, uuid.UUID(project), "M.JPG", "image/jpeg")
+
+    async def commit(self):
+        raise StaleDataError("The import removed the row")
+
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+    answer = await client.post(
+        f"/v1/projects/{project}/assets/interactions:apply",
+        json={"asset_ids": [str(photo)], "rating": 2},
+    )
+    assert answer.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_raw_file_takes_over_the_rating_of_its_jpeg(client, TestSessionLocal):
+    """JPEGs arrive first, and may be rated before their RAW files are there."""
+    project = (await client.post("/v1/projects", json={"title": "Event"})).json()["id"]
+    url = f"/v1/projects/{project}/assets"
+
+    async def add(name: str, mime: str) -> str:
+        async with TestSessionLocal() as db:
+            return str(await _seed_asset(db, uuid.UUID(project), name, mime))
+
+    async def rate(asset_id: str, rating: int) -> list[dict]:
+        body = {"asset_ids": [asset_id], "rating": rating}
+        answer = await client.post(f"{url}/interactions:apply", json=body)
+        return answer.json()["items"]
+
+    jpeg = await add("LATE1.JPG", "image/jpeg")
+    other = await add("LATE2.JPG", "image/jpeg")
+    assert [item["rating"] for item in await rate(jpeg, 4)] == [4]
+    raw = await add("LATE1.RAF", "image/x-raf")
+    await rate(other, 2)
+    other_raw = await add("LATE2.RAF", "image/x-raf")
+    # Both files were rated before they were known to belong together.
+    await rate(other_raw, 3)
+
+    photos = {photo["id"]: photo for photo in (await client.get(url)).json()}
+    assert photos[raw]["pair_id"] == photos[jpeg]["pair_id"]
+    assert (photos[raw]["rating"], photos[jpeg]["rating"]) == (4, 4)
+    assert (photos[other]["rating"], photos[other_raw]["rating"]) == (2, 3)
+    # From now on, they are rated together.
+    assert [item["rating"] for item in await rate(jpeg, 1)] == [1, 1]

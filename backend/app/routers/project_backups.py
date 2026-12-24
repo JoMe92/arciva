@@ -19,6 +19,7 @@ from ..deps import get_settings
 from ..security import get_current_user
 from ..services import project_backup
 from ..services.originals_archive import Archive
+from ..services.pairing import stacks_pairs
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
 
@@ -110,7 +111,7 @@ async def restore_backup(
         created_at=project.created_at,
         updated_at=project.updated_at,
         asset_count=len(arrived),
-        stack_pairs_enabled=project.stack_pairs_enabled,
+        stack_pairs_enabled=await stacks_pairs(db, user_id),
         tags=project.tags or [],
         archived=project.archived_at is not None,
     )

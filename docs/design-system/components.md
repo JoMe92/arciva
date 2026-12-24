@@ -201,6 +201,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Lists and data
 
 - **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 
@@ -211,6 +212,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Controls on photos
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
+- `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.

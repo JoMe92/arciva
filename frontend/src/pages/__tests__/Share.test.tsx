@@ -13,7 +13,6 @@ vi.mock('../../features/hub/sharedPhotos', () => ({
   loadSharedPhotos: vi.fn(),
   forgetSharedPhotos: vi.fn(),
 }))
-vi.mock('../../features/hub/importStatus', () => ({ refreshWhenProcessed: vi.fn() }))
 vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
 vi.mock('../../shared/api/uploads', () => ({
   initUpload: vi.fn(async () => ({ assetId: 'a', uploadToken: 't' })),

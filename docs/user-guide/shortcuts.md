@@ -16,6 +16,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | Anything else | What the page offers, the other pages, the shortcuts and the settings |
 
 - If you right-click one of several selected photos, the menu is for **all of them**. The top line says how many.
+- Videos can be neither turned nor edited, so their menu leaves these entries out.
 - **Without a mouse:** `Shift`+`F10` or the menu key opens the menu, the arrow keys move in it, `Enter` chooses and `Esc` closes it.
 - **On an Android phone or tablet**, hold a finger on a photo in the grid to select it. The actions are then at the bottom.
 - In text fields and on selected text, the menu of the browser appears, to copy and to correct the spelling. `Shift` with a right-click shows it everywhere.

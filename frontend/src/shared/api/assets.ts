@@ -1,6 +1,7 @@
 import { requireBase, withBase } from './base'
 import { read } from './early'
-import { errorFrom } from './request'
+import { errorFrom, request } from './request'
+import type { PhotoChanges } from '../hooks/useChanges'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -36,6 +37,8 @@ export type AssetListItem = {
   rejected?: boolean
   metadata_source_project_id?: string | null
   metadata_state?: Pick<MetadataState, 'edits'> | null
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
 }
 
 export type AssetDerivative = {
@@ -82,6 +85,9 @@ export type AssetDetail = {
   pixel_format?: string | null
   pixel_hash?: string | null
   projects?: AssetProjectUsage[] | null
+  /** Where the file was when it was imported. */
+  folders?: string[]
+  exported?: boolean
 }
 
 export type MetadataState = {
@@ -147,6 +153,18 @@ export async function listProjectAssets(
   }
   return (await res.json()) as AssetListItem[]
 }
+
+/** Photos that are new or changed, for a list that is loaded already. */
+export type ProjectChanges = PhotoChanges & {
+  /** All photos in the project. */
+  total: number
+  items: AssetListItem[]
+}
+
+export const fetchProjectChanges = (projectId: string, sort: PhotoOrder, since?: string) =>
+  request<ProjectChanges>(
+    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`
+  )
 
 export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {

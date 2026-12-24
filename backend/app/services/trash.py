@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_scan
 from .annotations import sidecar_path
 from .known_files import remember_files
 from .pairing import sync_project_pairs
@@ -165,6 +166,7 @@ async def _delete_for_good(
             sent.setdefault(asset.user_id, []).append(asset.sha256)
     for user_id, keys in sent.items():
         await remember_files(db, user_id, keys, None)
+    await photo_scan.hand_over(db, [asset.id for asset in assets])
     await db.execute(
         delete(models.Asset)
         .where(models.Asset.id.in_([asset.id for asset in assets]))

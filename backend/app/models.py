@@ -728,6 +728,125 @@ class PhotoVector(Base):
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class PhotoScan(Base):
+    """What the models on this computer did with a photo, or that it still waits."""
+
+    __tablename__ = "photo_scans"
+    __table_args__ = (Index("ix_photo_scans_waiting", "status", "queued_at"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SAEnum(
+            AnalysisStatus,
+            name="scanstatus",
+            native_enum=False,
+            values_callable=lambda enum_cls: [entry.value for entry in enum_cls],
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AnalysisStatus.WAITING,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # What was looked for, as the user turns both on separately.
+    with_things: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    with_people: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The other file of a RAW and JPEG pair, which has the things of both.
+    same_as: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Subject(Base):
+    """One person, animal or thing that is in several photos."""
+
+    __tablename__ = "subjects"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Person, animal or thing.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Empty for a group of faces nobody has named yet.
+    name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class PhotoThing(Base):
+    """A person, an animal or a thing in a photo."""
+
+    __tablename__ = "photo_things"
+    __table_args__ = (
+        Index("ix_photo_things_kind", "user_id", "label", "asset_id"),
+        Index("ix_photo_things_subject", "subject_id", "asset_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # Person, animal, thing, or photo for the photo as a whole.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # As the detector names it. NULL if the user marked it.
+    label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # Left, top, width and height as fractions, for the orientation of the file. Turning
+    # the photo changes nothing here.
+    box: Mapped[list[float]] = mapped_column(JSON, nullable=False)
+    face_box: Mapped[Optional[list[float]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    # A small or unclear face may join a person, but never starts one.
+    face_clear: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Marked by the user, or found by a model.
+    marked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The user does not want to see it. Kept, or the next scan would find it again.
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    subject_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True
+    )
+    # The user said so. The models never change that.
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ThingVector(Base):
+    """What a thing or a face looks like, as numbers that can be compared."""
+
+    __tablename__ = "thing_vectors"
+
+    thing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("photo_things.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Those of different models cannot be compared.
+    model: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # 16-bit floats, of length 1 together.
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ThingRefusal(Base):
+    """The user said that this is not that person or thing."""
+
+    __tablename__ = "thing_refusals"
+
+    thing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("photo_things.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class ExportJobStatus(str, enum.Enum):
     QUEUED = "queued"
     RUNNING = "running"

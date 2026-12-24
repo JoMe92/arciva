@@ -96,7 +96,7 @@ export default function SmartAlbums({
         </button>
       ) : filters ? (
         <form
-          className="flex min-w-0 flex-wrap items-center gap-2"
+          className="flex w-full items-center gap-2 lg:w-auto"
           onSubmit={(event) => {
             event.preventDefault()
             if (trimmed) save.mutate({ name: trimmed, filters })
@@ -111,7 +111,7 @@ export default function SmartAlbums({
             autoComplete="off"
             enterKeyHint="done"
             onChange={(event) => setName(event.target.value)}
-            className="field max-w-56"
+            className="field min-w-0 flex-1 lg:w-56"
           />
           <button
             type="submit"

@@ -1079,7 +1079,7 @@ async def suggest_adjustments(
 async def analyse_film(
     project_id: UUID,
     body: schemas.FilmAnalysisRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Values that develop scans of film, and where the picture is. Nothing is saved.

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import enum
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -478,6 +479,14 @@ class MetadataState(Base):
     )
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    # When stars, label or flag were changed, and when the edits, on whatever device.
+    # NULL before these columns existed.
+    marked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    edited_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -979,6 +988,20 @@ class BulkImageExport(Base):
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+def _note_time(column: str) -> Callable[..., None]:
+    def note(state: MetadataState, value: Any, before: Any, _event: Any) -> None:
+        if value != before:
+            setattr(state, column, _now())
+
+    return note
+
+
+# When two devices changed the same photo, these times decide.
+for _name in ("rating", "color_label", "picked", "rejected"):
+    event.listen(getattr(MetadataState, _name), "set", _note_time("marked_at"))
+event.listen(MetadataState.edits, "set", _note_time("edited_at"))
 
 
 @event.listens_for(Session, "do_orm_execute")

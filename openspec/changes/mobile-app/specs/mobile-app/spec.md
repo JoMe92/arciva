@@ -31,3 +31,27 @@ No edit SHALL be lost if two devices change the same photo without a connection.
 #### Scenario: Both changed the exposure
 - **WHEN** both devices are connected again
 - **THEN** the later edit is shown, and the other one is among the versions of the photo
+
+#### Scenario: Only one changed the photo
+- **WHEN** the server still has what the device saw last
+- **THEN** the change of the device counts, however long ago it was made, and no version is added
+
+#### Scenario: Stars on one device and a label on the other
+- **WHEN** both are sent
+- **THEN** the photo has both, because stars, label and flag are compared one by one
+
+#### Scenario: Same stars changed on both
+- **WHEN** both devices are connected again
+- **THEN** the later stars count, also for the other photo of a RAW and JPEG pair
+
+#### Scenario: Clock of a device is wrong
+- **WHEN** the device sends its changes
+- **THEN** the server corrects their times by the difference between both clocks
+
+#### Scenario: Photo was turned meanwhile
+- **WHEN** a device sends edits for the photo as it was before
+- **THEN** the edits are turned with it
+
+#### Scenario: Answer got lost
+- **WHEN** a device sends the same changes again, or a project that it has made
+- **THEN** nothing changes, and there is no second project or version

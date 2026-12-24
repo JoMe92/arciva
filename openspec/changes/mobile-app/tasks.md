@@ -18,7 +18,9 @@
 ## 4. Android: offline
 - [ ] 4.0 Rust packages for rendering without Python
 - [ ] 4.1 Memory cards and drives
-- [ ] 4.2 Log of changes on the server, synchronisation
+- [ ] 4.2 Synchronisation
+  - [x] Server: changes of a device are merged, nothing gets lost
+  - [ ] App: keep changes, send them, get those of the server
 - [ ] 4.3 Edit and export without a connection
 - [ ] 4.4 Free up space
 

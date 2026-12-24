@@ -141,6 +141,7 @@ def serialize_asset_item(
         metadata_source_project_id=metadata_source_project_id,
         metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
         exported=exported,
+        turn=asset.turn or 0,
     )
 
 

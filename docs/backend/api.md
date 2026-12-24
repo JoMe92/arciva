@@ -29,7 +29,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/projects` | List, create |
+| `GET`, `POST /v1/projects` | List, create. A device can choose the `id`, and send the same project again if the answer got lost |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
 | `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
 | `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
@@ -101,6 +101,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
+| `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
@@ -126,6 +127,40 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
+
+### Changes made without a connection
+
+A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id}/assets/changes`. It sends its own with `POST /v1/device-changes`, at most 200 photos for each request:
+
+```json
+{
+  "device": "Pixel 8",
+  "sent_at": "2026-05-02T18:00:00Z",
+  "photos": [{
+    "project_id": "…",
+    "asset_id": "…",
+    "marks": {
+      "changed_at": "2026-05-02T14:00:00Z",
+      "base": { "rating": 0 },
+      "now": { "rating": 4 }
+    },
+    "edits": {
+      "changed_at": "2026-05-02T14:05:00Z",
+      "base": null,
+      "now": { "exposure": { "exposure": 0.5 } },
+      "turn": 0
+    }
+  }]
+}
+```
+
+- `base` is what the device got from the server before its change. If the server still has it, the change is saved.
+- Otherwise the later change counts. Edits that lose become a version of the photo, and the answer has its name as `version`.
+- `marks` are `rating`, `color_label` and `flag` (`none`, `picked`, `rejected`). Send only what the user changed.
+- `sent_at` is the time on the device now. It corrects a wrong clock.
+- `turn` is the `turn` of the photo in the list of the project when it was edited.
+- `result` is `saved`, `gone` (not in the project any more) or `images_missing`. In that case nothing was changed: upload the `images` with `POST /v1/assets/{id}/edit-images`, and send the photo again.
+- The same request can be sent again.
 
 ## Drafts
 

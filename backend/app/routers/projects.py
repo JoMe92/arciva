@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_
@@ -193,8 +193,13 @@ async def create_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("create_project: title=%r client=%r", body.title, body.client)
+    if body.id and (known := await db.get(models.Project, body.id)):
+        if known.user_id != current_user.id:
+            raise HTTPException(409, "Choose another id for the project.")
+        return _project_out(known, await stacks_pairs(db, current_user.id))
     # insert
     p = models.Project(
+        id=body.id or uuid4(),
         user_id=current_user.id,
         title=body.title,
         client=body.client,

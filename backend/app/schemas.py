@@ -379,6 +379,9 @@ ProjectTags = Annotated[
 
 
 class ProjectCreate(BaseModel):
+    # Chosen by a device that makes projects without a connection. Sent again, it
+    # answers with the project that is there already.
+    id: Optional[UUID] = None
     title: str = Field(..., min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
@@ -587,6 +590,8 @@ class AssetListItem(BaseModel):
     metadata_state: Optional[PhotoEdits] = None
     # Imported from a folder for finished photos, so it is no original.
     exported: bool = False
+    # Quarters of a full turn that the photo was turned. Edits are for the turned photo.
+    turn: int = 0
 
 
 class StackedPhotos(BaseModel):
@@ -2292,3 +2297,64 @@ class EditVersionOut(BaseModel):
 
 class SuggestedAdjustmentsRequest(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)
+
+
+PhotoFlag = Literal["none", "picked", "rejected"]
+
+
+class PhotoMarks(BaseModel):
+    rating: Optional[int] = Field(default=None, ge=0, le=5)
+    color_label: Optional[ColorLabel] = None
+    flag: Optional[PhotoFlag] = None
+
+
+class MarksChange(BaseModel):
+    # On the clock of the device.
+    changed_at: AwareDatetime
+    # What the device got from the server before.
+    base: PhotoMarks
+    # Only what the user changed.
+    now: PhotoMarks
+
+
+class EditsChange(BaseModel):
+    changed_at: AwareDatetime
+    # Null for a photo without edits.
+    base: Optional[QuickFixAdjustments]
+    now: Optional[QuickFixAdjustments]
+    # The `turn` of the photo for which these edits are.
+    turn: int = Field(default=0, ge=0, le=3)
+
+
+class PhotoChange(BaseModel):
+    project_id: UUID
+    asset_id: UUID
+    marks: Optional[MarksChange] = None
+    edits: Optional[EditsChange] = None
+
+
+class DeviceChanges(BaseModel):
+    # Shown in the names of versions, such as "Pixel 8".
+    device: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
+    ]
+    # The time on the device now, because its clock can be wrong.
+    sent_at: AwareDatetime
+    photos: list[PhotoChange] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _each_once(self) -> "DeviceChanges":
+        if len({(p.project_id, p.asset_id) for p in self.photos}) < len(self.photos):
+            raise ValueError("Send each photo of a project once.")
+        return self
+
+
+class MergedPhoto(BaseModel):
+    project_id: UUID
+    asset_id: UUID
+    # `gone`: not in this project any more. `images_missing`: nothing was changed. Send
+    # the `images` of the edits first, and then the photo again.
+    result: Literal["saved", "gone", "images_missing"]
+    images: list[str] = []
+    # Both sides had changed the edits. This version of the photo keeps the earlier.
+    version: Optional[str] = None

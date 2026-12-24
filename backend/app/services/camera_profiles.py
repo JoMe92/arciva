@@ -315,6 +315,11 @@ def known(profile: str | None) -> str | None:
     return profile if profile in PROFILES and profile != STANDARD else None
 
 
+def is_film(edits: Mapping[str, Any] | None) -> bool:
+    """Whether the photo is a scan of film that is developed."""
+    return bool(((edits or {}).get("quick_fix") or {}).get("film"))
+
+
 def chosen(edits: Mapping[str, Any] | None) -> str | None:
     """The profile in the edits of a photo."""
     value = ((edits or {}).get("quick_fix") or {}).get("profile")

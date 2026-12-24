@@ -6,7 +6,7 @@ Define what is shown about a photo, in the words of a photographer instead of th
 ## Requirements
 
 ### Requirement: Capture data first
-The details of a photo SHALL start with capture date, camera, lens and exposure as far as the file contains them.
+The details of a photo SHALL start with capture date, camera, lens and exposure as far as the file contains them. What the user entered about a photo on film SHALL come before the data of the scanner.
 
 #### Scenario: Photo of a camera
 - **WHEN** a user opens the details of a photo with EXIF data

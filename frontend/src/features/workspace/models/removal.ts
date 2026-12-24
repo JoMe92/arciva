@@ -108,6 +108,7 @@ async function readPart(
       photo_width: Math.max(1, Math.floor((MAX_SIDE / longest) * scale[0])),
       adjustments: quickFixStateToPayload({
         ...createDefaultQuickFixState(),
+        film: state.film,
         profile: state.profile,
         retouch: state.retouch,
       }),

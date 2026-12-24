@@ -292,6 +292,47 @@ export const changePhotoTexts = (assetIds: string[], change: PhotoTextsChange) =
 
 export const restorePhotoTexts = (photos: TextsOfPhoto[]) => postTexts({ photos })
 
+/** What a scan of film does not know about the photo. */
+export type FilmData = {
+  stock?: string | null
+  format?: string | null
+  iso?: number | null
+  camera?: string | null
+  lens?: string | null
+  aperture?: number | null
+  /** In seconds, such as 1/125. */
+  shutter?: string | null
+  roll?: string | null
+  frame?: number | null
+  process?: string | null
+  lab?: string | null
+  scanner?: string | null
+}
+/** What is missing stays as it is, empty values are removed. */
+export type FilmDataChange = {
+  film?: FilmData
+  /** Numbers the frames in the order of the photos. */
+  first_frame?: number
+}
+type FilmDataOfPhoto = { asset_id: string; film: FilmData }
+export type ChangedFilmData = FilmDataOfPhoto & { previous: FilmData }
+
+const postFilmData = (body: object) =>
+  request<ChangedFilmData[]>('/v1/image-hub/assets:film', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos for which something else is known now. */
+export const changeFilmData = (assetIds: string[], change: FilmDataChange) =>
+  postFilmData({ asset_ids: assetIds, ...change })
+
+export const restoreFilmData = (photos: FilmDataOfPhoto[]) => postFilmData({ photos })
+
+/** What was entered for other photos, the most frequent first. */
+export const listFilmData = () =>
+  request<Partial<Record<keyof FilmData, string[]>>>('/v1/image-hub/film-data')
+
 export type Place = { latitude: number; longitude: number }
 /** Without values, the photo has no place. Null stands for the place in the file. */
 type ChosenPlace = Place | { latitude: null; longitude: null } | null

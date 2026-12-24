@@ -1,4 +1,5 @@
 import type { AssetDetail } from '../../shared/api/assets'
+import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import type { InspectorField, Photo } from './types'
 
@@ -59,10 +60,16 @@ export function formatBytes(size: number): string {
   return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
 }
 
-function formatExposure(metadata: Metadata): string | null {
-  const aperture = toNumber(pick(metadata, ['fnumber', 'aperturevalue', 'aperture']))
-  const shutter = toNumber(pick(metadata, ['exposuretime', 'shutterspeedvalue', 'shutterspeed']))
-  const iso = toNumber(pick(metadata, ['iso', 'isospeedratings', 'photographicsensitivity']))
+function formatExposure(metadata: Metadata, film?: FilmData | null): string | null {
+  const aperture = toNumber(
+    film?.aperture ?? pick(metadata, ['fnumber', 'aperturevalue', 'aperture'])
+  )
+  const shutter = toNumber(
+    film?.shutter ?? pick(metadata, ['exposuretime', 'shutterspeedvalue', 'shutterspeed'])
+  )
+  const iso = toNumber(
+    film?.iso ?? pick(metadata, ['iso', 'isospeedratings', 'photographicsensitivity'])
+  )
   const focal = toNumber(pick(metadata, ['focallength']))
   const parts = [
     aperture && `f/${rounded(aperture, 1)}`,
@@ -102,6 +109,12 @@ export function buildPhotoFacts(
   }
 ): InspectorField[] {
   const metadata = detail?.metadata
+  // The file only knows the scanner, or the camera that took a picture of the film.
+  const film = detail?.film
+  const roll = [
+    film?.roll && `Roll ${film.roll}`,
+    film?.frame != null && `Frame ${film.frame}`,
+  ].filter(Boolean)
   const facts: [string, string | null][] = [
     ['Title', detail?.title || null],
     [
@@ -110,9 +123,18 @@ export function buildPhotoFacts(
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
     ['Place', detail ? formatPlace(detail) : null],
-    ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
-    ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
-    ['Exposure', formatExposure(metadata)],
+    ['Camera', film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
+    [
+      'Lens',
+      // A lens of the camera that scanned the film did not take the photo.
+      film?.lens || (film?.camera ? null : asText(pick(metadata, ['lensmodel', 'lens']))),
+    ],
+    ['Exposure', formatExposure(film?.camera ? null : metadata, film)],
+    ['Film', [film?.stock, film?.format].filter(Boolean).join(' · ') || null],
+    ['Roll', roll.join(' · ') || null],
+    ['Development', film?.process || null],
+    ['Lab', film?.lab || null],
+    ['Scanner', film?.scanner || null],
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
     ['File Name', detail?.original_filename ?? photo.name],
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],

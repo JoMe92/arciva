@@ -109,8 +109,10 @@ async def test_list_hub_assets_filtering(client, TestSessionLocal):
     filter_bad = json.dumps({"ratings": [5]})
     r = await client.get(f"/v1/image-hub/assets?filters={filter_bad}")
     data = r.json()
-    assert len(data["assets"]) == 1
-    assert data["assets"][0]["rating"] == 5
+    # Photos of other tests may have five suggested stars.
+    ratings = {a["asset_id"]: a["rating"] for a in data["assets"]}
+    assert ratings[str(asset1.id)] == 5
+    assert str(asset2.id) not in ratings
 
     # Both should match if logic was >= 1? No, asset2 has no rating (0)
     filter_none = json.dumps({"ratings": [1]})
@@ -578,6 +580,7 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
             .values(pair_id=pair.id)
         )
         await session.commit()
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
 
     for params in ({"mode": "all"}, {"project_id": project_id}):
         response = await client.get("/v1/image-hub/assets", params=params)
@@ -590,6 +593,133 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
             "shot.arw": (True, str(pair.id)),
             "other.jpg": (False, None),
         }
+
+
+async def _pairs(client) -> dict[str, str | None]:
+    response = await client.get("/v1/image-hub/assets", params={"mode": "all"})
+    return {
+        asset["original_filename"]: asset["pair_id"]
+        for asset in response.json()["assets"]
+    }
+
+
+@pytest.mark.asyncio
+async def test_pairs_without_a_project(client, library):
+    day, later = datetime(2025, 7, 1, 12), datetime(2025, 8, 1, 12)
+    await library("DSCF0001.JPG", day)
+    raw = await library("DSCF0001.RAF", day, fmt="RAW")
+    # The camera started to count again.
+    await library("DSCF0002.JPG", day)
+    await library("DSCF0002.RAF", later, fmt="RAW")
+    # Nobody knows which of the two belongs to the RAW file.
+    await library("DSCF0003.JPG", day)
+    await library("dscf0003.jpeg", day)
+    await library("DSCF0003.RAF", day, fmt="RAW")
+    await library("DSCF0004.JPG", None)
+    await library("DSCF0004.RAF", None, fmt="RAW")
+
+    assert set((await _pairs(client)).values()) == {None}
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    pairs = {name: pair for name, pair in (await _pairs(client)).items() if pair}
+    assert pairs == {"DSCF0001.JPG": str(raw), "DSCF0001.RAF": str(raw)}
+
+
+@pytest.mark.asyncio
+async def test_changes_apply_to_both_files_without_a_project(client, library):
+    day = datetime(2025, 7, 1, 12)
+    jpeg = await library("a.jpg", day)
+    raw = await library("a.raf", day, fmt="RAW")
+    await library("b.jpg", day)
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    response = await client.post(
+        "/v1/image-hub/assets:date",
+        json={"asset_ids": [str(jpeg)], "taken_at": "2024-01-02T03:04:05"},
+    )
+    assert {photo["asset_id"] for photo in response.json()} == {str(jpeg), str(raw)}
+    assert (await _pairs(client))["a.jpg"] == str(raw)
+
+
+@pytest.mark.asyncio
+async def test_pairs_across_pages(client, library):
+    day = datetime(2025, 7, 1, 12)
+    await library("a.jpg", day)
+    raw = await library("a.raf", day, fmt="RAW")
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    for cursor in ("0", "1"):
+        response = await client.get(
+            "/v1/image-hub/assets",
+            params={"mode": "all", "limit": 1, "cursor": cursor},
+        )
+        (asset,) = response.json()["assets"]
+        assert asset["pair_id"] == str(raw)
+
+
+@pytest.mark.asyncio
+async def test_stacking_belongs_to_the_account(app, client, library, TestSessionLocal):
+    from backend.app.security import get_current_user
+
+    day = datetime(2025, 7, 1, 12)
+    await library("a.jpg", day)
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    async with TestSessionLocal() as session:
+        other = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="mock"
+        )
+        session.add(other)
+        await session.flush()
+        session.add(
+            models.Asset(
+                user_id=other.id,
+                original_filename="a.raf",
+                format="RAW",
+                mime="image/x-raw",
+                size_bytes=1,
+                status=models.AssetStatus.READY,
+                taken_at=day,
+            )
+        )
+        session.add(
+            models.Asset(
+                user_id=other.id,
+                original_filename="b.raf",
+                format="RAW",
+                mime="image/x-raw",
+                size_bytes=1,
+                status=models.AssetStatus.QUEUED,
+            )
+        )
+        await session.commit()
+
+    assert await _pairs(client) == {"a.jpg": None}
+    assert (await client.get("/v1/processing")).json()["waiting"] == 0
+    mine = app.dependency_overrides[get_current_user]
+    app.dependency_overrides[get_current_user] = lambda: other
+    settings = await client.get("/v1/settings/pairs")
+    assert settings.json() == {"stack_pairs": False}
+    assert (await client.get("/v1/processing")).json()["waiting"] == 1
+    app.dependency_overrides[get_current_user] = mine
+
+
+@pytest.mark.asyncio
+async def test_stacking_of_a_project_from_before_counts_everywhere(
+    client, library, TestSessionLocal
+):
+    projects = [
+        (await client.post("/v1/projects", json={"title": title})).json()["id"]
+        for title in ("Old", "New")
+    ]
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": False}
+    async with TestSessionLocal() as session:
+        project = await session.get(models.Project, uuid.UUID(projects[0]))
+        project.stack_pairs_enabled = True
+        await session.commit()
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": True}
+
+    path = f"/v1/projects/{projects[1]}"
+    await client.patch(path, json={"stack_pairs_enabled": False})
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": False}
+    listed = (await client.get("/v1/projects")).json()
+    assert [project["stack_pairs_enabled"] for project in listed] == [False, False]
 
 
 @pytest.mark.skipif(not hasattr(time, "tzset"), reason="Needs another time zone")

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..adapters.raw_py import RawPyAdapter
+from ..constants import VIDEO_FORMATS
 from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
 from ..storage import PosixStorage
@@ -90,6 +91,8 @@ async def find_sources(
     ]
     if any(asset.status != models.AssetStatus.READY for asset in sources):
         raise MergeError("Some photos are not ready yet.")
+    if any(asset.format in VIDEO_FORMATS for asset in sources):
+        raise MergeError("Videos cannot be merged.")
     if len(sources) < 2:
         raise MergeError("Two different photos are needed.")
     most = MOST_PHOTOS[body.kind]

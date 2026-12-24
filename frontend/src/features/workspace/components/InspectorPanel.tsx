@@ -20,6 +20,7 @@ import { QuickFixPanel } from './QuickFixPanel'
 import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { QuickFixAction } from '../autoActions'
+import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 
@@ -37,6 +38,7 @@ type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
+  onMirror: (axis: MirrorAxis) => void
   onAuto: (action: QuickFixAction) => void
   cropping: boolean
   local?: LocalEdits
@@ -424,6 +426,10 @@ export function InspectorPanel({
                   )}
                 </PanelSection>
               </div>
+            ) : quickFixControls?.photo?.type === 'VIDEO' ? (
+              <p className="p-3 text-body text-text-muted">
+                Videos can be watched, rated and exported, but not edited.
+              </p>
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}
@@ -432,6 +438,7 @@ export function InspectorPanel({
                 photo={quickFixControls?.photo}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
+                onMirror={quickFixControls?.onMirror}
                 onAuto={quickFixControls?.onAuto}
                 cropping={quickFixControls?.cropping ?? false}
                 local={quickFixControls?.local}

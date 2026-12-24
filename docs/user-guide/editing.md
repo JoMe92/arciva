@@ -44,6 +44,8 @@ Edits belong to the project. In another project, the same photo can look differe
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
+For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
+
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tools HSL and Split Toning](images/tool-hsl.webp "HSL and split toning") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")

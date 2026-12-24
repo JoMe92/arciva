@@ -80,6 +80,22 @@ describe('SocialMediaExportModal', () => {
     expect(close).toHaveBeenCalledTimes(5)
   })
 
+  it('fills the format with the section the user has chosen for each photo', async () => {
+    open(2)
+    const save = await button('Download 2 images')
+    expect(screen.getByText('300 × 375 px')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Section/)).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Fill' }))
+    expect(screen.getByText('160 × 200 px')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^Section/), { target: { value: '100' } })
+    expect(drawImage.mock.lastCall?.slice(1, 5)).toEqual([140, 0, 160, 200])
+    drawImage.mockClear()
+    fireEvent.click(save)
+    await waitFor(() => expect(names()).toHaveLength(2))
+    const kept = drawImage.mock.calls.map((call) => call[1])
+    expect(kept).toEqual([140, 70])
+  })
+
   it('makes one collage', async () => {
     open(4)
     await button('Download 4 images')

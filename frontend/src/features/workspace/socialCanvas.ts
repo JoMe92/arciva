@@ -8,8 +8,9 @@ export interface AspectRatioTemplate {
 
 export const SOCIAL_TEMPLATES: AspectRatioTemplate[] = [
   { id: 'ig_portrait', label: 'Portrait', ratio: 4 / 5, description: '4:5' },
+  { id: 'tall', label: 'Tall', ratio: 3 / 4, description: '3:4' },
   { id: 'square', label: 'Square', ratio: 1 / 1, description: '1:1' },
-  { id: 'landscape', label: 'Landscape', ratio: 1.91 / 1, description: '1.91:1' },
+  { id: 'landscape', label: 'Wide', ratio: 1.91 / 1, description: '1.91:1' },
   { id: 'story', label: 'Story', ratio: 9 / 16, description: '9:16' },
 ]
 
@@ -43,6 +44,13 @@ export function calculateCanvasDimensions(
 ): Dimensions {
   const both = 2 * border * Math.min(ratio, 1)
   const height = Math.max(photo.width / (ratio - both), photo.height / (1 - both))
+  return { width: Math.round(height * ratio), height: Math.round(height) }
+}
+
+/** The largest image of this ratio that the photo fills without being enlarged. */
+export function filledCanvasDimensions(photo: Dimensions, ratio: number, border = 0): Dimensions {
+  const both = 2 * border * Math.min(ratio, 1)
+  const height = Math.min(photo.width / (ratio - both), photo.height / (1 - both))
   return { width: Math.round(height * ratio), height: Math.round(height) }
 }
 
@@ -100,12 +108,21 @@ export function collagePlaces(
   return best
 }
 
-/** Draws each photo in the middle of its place. */
+/** How much of a photo is cut off, as fractions of its size. One of them is always 0. */
+export function cutOff(photo: Dimensions, place: Dimensions): { x: number; y: number } {
+  const part = shown(photo, place.width / place.height)
+  return { x: 1 - part.width / photo.width, y: 1 - part.height / photo.height }
+}
+
+/**
+ * Draws each photo in the middle of its place. If it fills the place, `section` is the
+ * part that is kept: 0 for the left or upper edge, 1 for the right or lower one.
+ */
 export function drawPhotos(
   canvas: HTMLCanvasElement,
   size: Dimensions,
   background: string,
-  photos: { source: ImageBitmap; place: Place }[],
+  photos: { source: ImageBitmap; place: Place; section?: number }[],
   fill = false
 ): void {
   const context = canvas.getContext('2d')
@@ -115,13 +132,13 @@ export function drawPhotos(
   context.fillStyle = background
   context.fillRect(0, 0, size.width, size.height)
   context.imageSmoothingQuality = 'high'
-  for (const { source, place } of photos) {
+  for (const { source, place, section = 0.5 } of photos) {
     if (fill) {
       const part = shown(source, place.width / place.height)
       context.drawImage(
         source,
-        (source.width - part.width) / 2,
-        (source.height - part.height) / 2,
+        (source.width - part.width) * section,
+        (source.height - part.height) * section,
         part.width,
         part.height,
         place.x,

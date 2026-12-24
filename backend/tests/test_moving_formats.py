@@ -283,15 +283,58 @@ def test_colors_and_curves_of_lightroom():
         SplitToningShadowSaturation=20,
         ToneCurvePV2012Red=[0, 10, 255, 255],
         Blacks2012=-50,
+        Whites2012=40,
     )
     assert edits["hsl"] == {"blue": {"hue": -0.5, "saturation": 0, "luminance": 0}}
     assert edits["splitToning"]["shadowHue"] == 220
     assert edits["splitToning"]["shadowSat"] == 0.1
     assert edits["curves"]["red"]["points"][0]["y"] == pytest.approx(10 / 255, abs=1e-3)
-    assert edits["curves"]["master"]["points"][:2] == [
-        {"x": 0, "y": 0},
-        {"x": 0.03, "y": 0},
-    ]
+    assert (edits["exposure"]["whites"], edits["exposure"]["blacks"]) == (0.2, -0.15)
+    assert "master" not in edits["curves"] and "colorGrading" not in edits
+
+
+def test_black_and_white_of_lightroom():
+    mix = {"GrayMixerBlue": -40, "GrayMixerRed": 10}
+    edits = _adobe(ConvertToGrayscale="True", Saturation=30, HueAdjustmentRed=5, **mix)
+    assert set(edits) == {"blackWhite"}
+    colors = edits["blackWhite"]
+    assert (colors["enabled"], colors["blue"], colors["red"]) == (True, -0.2, 0.05)
+    # It is noted for photos in color, too.
+    assert _adobe(**mix) is None
+
+
+def test_color_grading_of_lightroom():
+    edits = _adobe(
+        SplitToningShadowHue=220,
+        SplitToningShadowSaturation=20,
+        SplitToningBalance=10,
+        ColorGradeMidtoneHue=40,
+        ColorGradeMidtoneSat=30,
+        ColorGradeGlobalLum=-10,
+        ColorGradeBlending=80,
+    )
+    assert set(edits) == {"colorGrading"}
+    grading = edits["colorGrading"]
+    assert grading["shadows"] == {"hue": 220, "saturation": 0.1, "luminance": 0}
+    assert grading["midtones"] == {"hue": 40, "saturation": 0.15, "luminance": 0}
+    assert grading["global"]["luminance"] == -0.05
+    assert (grading["blending"], grading["balance"]) == (0.8, -0.1)
+    assert "highlights" not in grading
+    assert _adobe(ColorGradeMidtoneHue=40, ColorGradeBlending=80) is None
+
+
+def test_details_of_lightroom():
+    edits = _adobe(
+        Texture=-30,
+        Sharpness=50,
+        SharpenEdgeMasking=60,
+        DefringePurpleAmount=4,
+        DefringeGreenAmount=20,
+    )
+    assert edits["texture"] == {"amount": -0.3}
+    assert edits["sharpen"]["masking"] == 0.6
+    assert edits["defringe"] == {"purple": 0.2, "green": 1}
+    assert "clarity" not in edits
 
 
 def test_curves_that_do_nothing_are_left_out():

@@ -21,10 +21,12 @@ _NEUTRAL = schemas.QuickFixAdjustments(
     clarity=schemas.ClaritySettings(),
     dehaze=schemas.DehazeSettings(),
     denoise=schemas.DenoiseSettings(),
+    texture=schemas.TextureSettings(),
+    defringe=schemas.DefringeSettings(),
 ).model_dump(exclude_none=True)
 #: What makes a group visible. The others only say how.
 _AMOUNTS = {
-    "exposure": ("exposure", "highlights", "shadows"),
+    "exposure": ("exposure", "highlights", "shadows", "whites", "blacks"),
     "color": ("temperature", "tint", "saturation", "vibrance"),
     "grain": ("amount",),
     "vignette": ("amount",),
@@ -32,6 +34,8 @@ _AMOUNTS = {
     "clarity": ("amount",),
     "dehaze": ("amount",),
     "denoise": ("luminance", "color"),
+    "texture": ("amount",),
+    "defringe": ("purple", "green"),
     "splitToning": ("shadowSat", "highlightSat"),
 }
 #: The ends of the sliders of Arciva, where they are not -1 and 1.
@@ -39,6 +43,9 @@ _LIMITS = {
     ("exposure", "exposure"): (-2, 2),
     ("exposure", "contrast"): (0.2, 2),
     ("sharpen", "radius"): (0.1, 3),
+    ("defringe", "purple"): (0, 1),
+    ("defringe", "green"): (0, 1),
+    ("sharpen", "masking"): (0, 1),
     ("splitToning", "shadowHue"): (0, 360),
     ("splitToning", "highlightHue"): (0, 360),
 }
@@ -167,6 +174,13 @@ def tidy(adjustments: dict[str, Any]) -> dict[str, Any] | None:
         if name in ("crop", "curves", "profile", "geometry"):
             result[name] = group
             continue
+        if name == "blackWhite":
+            result[name] = {key: _limited(name, key, group[key]) for key in group}
+            continue
+        if name == "colorGrading":
+            if grading := _tidy_grading(group):
+                result[name] = grading
+            continue
         if name == "hsl":
             colors = {
                 color: {key: _limited(name, key, value) for key, value in part.items()}
@@ -186,6 +200,26 @@ def tidy(adjustments: dict[str, Any]) -> dict[str, Any] | None:
     return schemas.QuickFixAdjustments.model_validate(result).model_dump(
         exclude_none=True
     )
+
+
+def _tidy_grading(group: dict[str, Any]) -> dict[str, Any] | None:
+    wheels: dict[str, Any] = {}
+    for name in ("shadows", "midtones", "highlights", "global"):
+        hue, saturation, luminance = (
+            group[name][key] for key in ("hue", "saturation", "luminance")
+        )
+        if max(saturation, abs(luminance)) >= _VISIBLE:
+            wheels[name] = {
+                "hue": min(max(hue, 0), 360),
+                "saturation": min(max(round(saturation, 4), 0), 1),
+                "luminance": min(max(round(luminance, 4), -1), 1),
+            }
+    if not wheels:
+        return None
+    return wheels | {
+        "blending": min(max(group["blending"], 0), 1),
+        "balance": min(max(group["balance"], -1), 1),
+    }
 
 
 def _limited(group: str, key: str, value: Any) -> Any:

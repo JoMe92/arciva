@@ -10,7 +10,8 @@ import pytest
 from sqlalchemy import select, update
 
 from backend.app import models
-from backend.app.services import original_places, trash
+from backend.app.originals import OriginalsUnavailable
+from backend.app.services import accounts, original_places, trash
 from backend.app.services.annotations import sidecar_path
 from backend.app.services.original_places import arrange, safe_name, store_new
 from backend.app.storage import PosixStorage
@@ -307,7 +308,7 @@ async def test_deleting_after_a_move(store, change, account, TestSessionLocal):
             ).one()
         assert key != known.storage_uri and storage.has_original(key)
         # It was read before the photo moved.
-        await trash._delete_for_good(db, [known], storage)
+        await trash.delete_for_good(db, [known], storage)
     assert not storage.has_original(key)
 
 
@@ -345,3 +346,28 @@ async def test_failed_copy_can_be_repeated(
     stored = await db_session.get(models.Asset, asset.id, populate_existing=True)
     assert PurePosixPath(stored.storage_uri).name == "full.jpg"
     assert places.storage.has_original(stored.storage_uri)
+
+
+@pytest.mark.asyncio
+async def test_deleted_account_leaves_no_folder(
+    store, place, places, account, TestSessionLocal
+):
+    gone, kept = await account("anna"), await account("ben")
+    photo, other = await store(gone, "a.jpg"), await store(kept, "a.jpg")
+    folder = places.folder / (await place(photo)).split("/")[0]
+
+    async def delete() -> None:
+        async with TestSessionLocal() as db:
+            await accounts.delete_marked(db, PosixStorage.from_env())
+
+    async with TestSessionLocal() as db:
+        await accounts.mark_deleted(db, await db.get(models.User, gone))
+        await db.commit()
+    places.disconnect()
+    with pytest.raises(OriginalsUnavailable):
+        await delete()
+    places.connect()
+    assert folder.is_dir()
+    await delete()
+    assert not folder.exists()
+    await place(other)

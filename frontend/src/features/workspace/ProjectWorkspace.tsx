@@ -169,7 +169,6 @@ import {
 } from '../../shared/api/trash'
 import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
-import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
@@ -842,14 +841,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [sharing, setSharing] = useState(false)
   const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
-  const experimentalUiEnabled = import.meta.env.DEV
-  const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
-    enabled: experimentalUiEnabled,
-  })
-  const experimentalStorageWarning =
-    experimentalUiEnabled &&
-    experimentalStorageSettings?.enabled &&
-    experimentalStorageSettings.warning_active
   const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
   const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
   const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
@@ -3325,12 +3316,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onDevelop={() => develop(undeveloped.map((photo) => photo.id))}
             onClose={toggleFilmStudio}
           />
-        ) : null}
-        {experimentalStorageWarning ? (
-          <div className="mx-4 mt-3 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[13px] text-[var(--danger,#C73A37)]">
-            Experimental storage configuration: one or more paths are not available. Some images may
-            be missing until all configured drives are available.
-          </div>
         ) : null}
         {notice ? (
           <NoticeBar

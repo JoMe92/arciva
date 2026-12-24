@@ -295,11 +295,20 @@ async def test_nothing_is_deleted_while_the_drive_is_gone(
 
 
 @pytest.mark.asyncio
-async def test_status(drive, client):
+async def test_status(drive, client, app, monkeypatch):
+    # Not before the app: that replaces how the account is found.
+    from backend.app.routers import processing
+
     data = (await client.get("/v1/processing/originals")).json()
     assert data["chosen"] and data["state"] == "connected"
     assert data["folder"] == str(drive.folder)
     assert (await client.get("/v1/storage-space")).status_code == 200
+    member = models.User(id=USER, is_owner=False)
+    monkeypatch.setitem(
+        app.dependency_overrides, processing.get_current_user, lambda: member
+    )
+    data = (await client.get("/v1/processing/originals")).json()
+    assert data["state"] == "connected" and data["folder"] is None
     drive.disconnect()
     data = (await client.get("/v1/processing/originals")).json()
     assert data["state"] == "not_connected"

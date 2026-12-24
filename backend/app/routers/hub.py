@@ -74,7 +74,7 @@ async def list_hub_projects(
     sort: str | None = Query("-updated_at"),
     cursor: str | None = Query(None),
     limit: int = Query(100, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubProjectListResponse:
     # Query Projects that have at least one asset linked by this user
@@ -395,7 +395,7 @@ def hub_asset(
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
     project_id: UUID | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
     """Cameras, lenses and things in the library or a project, the most frequent
@@ -448,7 +448,7 @@ async def list_hub_facets(
 @router.get("/folders", response_model=list[schemas.ImageHubFolder])
 async def list_hub_folders(
     filters: str | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.ImageHubFolder]:
     """The folders photos were imported from, each after the one it is in."""
@@ -491,7 +491,7 @@ async def _matching_photos(
 @router.post("/assets:turn", response_model=list[schemas.TurnedPhoto])
 async def turn_library_photos(
     body: schemas.PhotosTurn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.TurnedPhoto]:
     """Turn photos in all projects. The answer lacks those that cannot be turned."""
@@ -514,7 +514,7 @@ async def turn_library_photos(
 @router.post("/assets:find-turns", response_model=list[schemas.PhotoToTurn])
 async def find_library_turns(
     body: schemas.PhotosToCheck,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoToTurn]:
     """Say which photos are not upright. Nothing is changed."""
@@ -530,7 +530,7 @@ async def find_library_turns(
 @router.post("/assets:date", response_model=list[schemas.PhotoDate])
 async def change_photo_dates(
     body: schemas.PhotoDatesChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoDate]:
     """Correct capture dates. The answer has the photos that were changed."""
@@ -540,7 +540,7 @@ async def change_photo_dates(
 @router.post("/assets:texts", response_model=list[schemas.PhotoTextsChanged])
 async def change_photo_texts(
     body: schemas.PhotoTextsChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoTextsChanged]:
     """Change title, caption, keywords and copyright. The answer has the photos that
@@ -551,7 +551,7 @@ async def change_photo_texts(
 @router.post("/assets:film", response_model=list[schemas.FilmDataChanged])
 async def change_photo_film_data(
     body: schemas.FilmDataChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.FilmDataChanged]:
     """Change what is known about photos on film, such as the camera. The answer has
@@ -561,7 +561,7 @@ async def change_photo_film_data(
 
 @router.get("/film-data", response_model=dict[str, list[str]])
 async def list_film_data(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> dict[str, list[str]]:
     """What the user entered for other photos, the most frequent first."""
@@ -571,7 +571,7 @@ async def list_film_data(
 @router.post("/assets:place", response_model=list[schemas.PhotoPlaceChanged])
 async def change_photo_places(
     body: schemas.PhotoPlacesChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoPlaceChanged]:
     """Change where photos were taken. The answer has the photos that were changed."""
@@ -582,7 +582,7 @@ async def change_photo_places(
 async def list_hub_matches(
     project_id: UUID,
     filters: str | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[UUID]:
     """The photos of a project that match, for lists that are loaded already."""
@@ -597,7 +597,7 @@ async def list_hub_changes(
     since: datetime | None = Query(
         None, description="`until` of the last answer. Without it, no photo is named"
     ),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubChanges:
     """Photos that are new, changed or deleted, for lists that are loaded already."""
@@ -623,7 +623,7 @@ async def list_hub_assets(
     cursor: str | None = Query(None),
     limit: int = Query(100, ge=0, le=MAX_PAGE),
     best_first: bool = Query(False, description="By the score of the AI"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage | Response:
     data = _filter_values(filters)
@@ -717,7 +717,7 @@ async def list_hub_assets(
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
 async def list_photo_places(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoPlaces:
     """Where the photos of the library were taken, with the number of photos."""
@@ -737,7 +737,7 @@ async def list_photo_places(
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
     limit: int = Query(30, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:
     """Groups of photos in the library that show nearly the same, the newest first."""
@@ -775,7 +775,7 @@ async def list_similar_photos(
 async def get_asset_status(
     asset_id: UUID,
     current_project_id: UUID | None = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetStatus:
     # Check which projects contain this asset
@@ -802,7 +802,7 @@ async def get_asset_status(
 
 @router.get("/originals", response_model=schemas.OriginalsSize)
 async def get_originals_size(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.OriginalsSize:
     photos, size = await originals_archive.measure_originals(db, current_user.id)
@@ -811,7 +811,7 @@ async def get_originals_size(
 
 @router.get("/originals.zip")
 async def download_originals(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
     range_header: str | None = Header(None, alias="Range"),
     if_range: str | None = Header(None),

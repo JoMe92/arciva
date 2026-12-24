@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
-import { createGallery, fetchGalleries } from '../../shared/api/galleries'
+import { createGallery, fetchGalleries, type GalleryOptions } from '../../shared/api/galleries'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import { GalleryLink, LinkReach } from './GalleryLink'
 
@@ -24,10 +24,10 @@ export function ShareGalleryDialog({
 }) {
   const formId = useId()
   const queryClient = useQueryClient()
-  const [options, setOptions] = useState(() => ({
+  const [options, setOptions] = useState<GalleryOptions>(() => ({
     title,
     downloads: false,
-    expires_at: inDays(USUAL_DAYS) as string | null,
+    expires_at: inDays(USUAL_DAYS),
   }))
   const create = useMutation({
     mutationFn: () =>
@@ -109,9 +109,9 @@ export function ShareGalleryDialog({
         className="space-y-4"
       >
         <p className="text-body">
-          Everybody with the link can see these photos, without a login. They see copies with your
-          edits, 2048 pixels wide or high, without place and camera data. Your originals and all
-          other photos stay private.
+          Everybody with the link can see these photos, without an account. They see copies with
+          your edits, 2048 pixels wide or high, without place and camera data. Your originals and
+          all other photos stay private.
         </p>
         <GalleryFields options={options} onChange={setOptions} />
         {tooMany ? (

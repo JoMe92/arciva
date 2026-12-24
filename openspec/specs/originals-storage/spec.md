@@ -73,3 +73,10 @@ Arciva SHALL recognise the folder by a mark, and SHALL NOT write to a folder wit
 #### Scenario: Another drive
 - **WHEN** another drive is connected at the same place
 - **THEN** it counts as not connected
+
+### Requirement: Folders of the server stay private
+Only the owner of the server SHALL see the folder of the originals. Messages about failed imports SHALL NOT contain folders of the server.
+
+#### Scenario: Another account
+- **WHEN** an account that does not own the server asks for the place of the originals
+- **THEN** it learns whether the drive is connected, but not the folder

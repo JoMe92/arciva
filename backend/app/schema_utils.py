@@ -26,7 +26,19 @@ _SCHEMA_LOCK_ID = 727_482
 
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
-    "users": ("originals_folder",),
+    "users": (
+        "originals_folder",
+        "is_owner",
+        "locked_at",
+        "deleted_at",
+        "totp_secret",
+        "totp_enabled_at",
+        "totp_last_step",
+        "recovery_codes",
+        "devices_seen_at",
+    ),
+    "user_sessions": ("device", "ip_address", "new_device"),
+    "galleries": ("password_hash", "views", "last_viewed_at", "sealed_token"),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",
@@ -74,6 +86,34 @@ def _add_missing_columns(conn: Connection) -> None:
             if (table, name) == ("assets", "latitude"):
                 # The worker then reads the known metadata of all photos again.
                 conn.execute(text("UPDATE assets SET search_terms = NULL"))
+            if (table, name) == ("galleries", "sealed_token"):
+                _seal_gallery_links(conn)
+            if (table, name) == ("users", "is_owner"):
+                # Whoever set up the server created the first account.
+                conn.execute(
+                    text(
+                        "UPDATE users SET is_owner = (id = (SELECT id FROM users "
+                        "ORDER BY created_at, id LIMIT 1))"
+                    )
+                )
+
+
+def _seal_gallery_links(conn: Connection) -> None:
+    """Earlier versions stored the links so that everybody could read them."""
+    from .services import sealed
+
+    rows = conn.execute(text("SELECT id, token FROM galleries")).all()
+    for gallery_id, token in rows:
+        conn.execute(
+            text(
+                "UPDATE galleries SET token = :found, sealed_token = :box WHERE id = :id"
+            ),
+            {
+                "found": sealed.fingerprint(token),
+                "box": sealed.seal(token),
+                "id": gallery_id,
+            },
+        )
 
 
 def _allow_exports_without_project(conn: Connection) -> None:

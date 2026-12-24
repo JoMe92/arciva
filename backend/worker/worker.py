@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
+from backend.app.decoding import pool as decoding_pool
 from backend.app.imaging import (
     CAPTURE_DATE_TAGS,
     capture_date,
@@ -31,6 +32,7 @@ from backend.app.originals import LocationState, OriginalsUnavailable
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
+    accounts,
     annotations,
     broken_photos,
     edit_images,
@@ -40,6 +42,7 @@ from backend.app.services import (
     original_places,
     photo_merges,
     project_backup,
+    security_events,
     videos,
 )
 from backend.app.services.moving.arrival import bring_over
@@ -287,11 +290,10 @@ async def _ingest_asset(asset_id: str):
             return {"error": "asset not found"}
 
         logger.info(
-            "ingest_asset: start asset=%s status=%s size=%s filename=%s",
+            "ingest_asset: start asset=%s status=%s size=%s",
             asset_id,
             asset.status,
             asset.size_bytes,
-            asset.original_filename,
         )
 
         await ensure_asset_metadata_column(db)
@@ -668,7 +670,9 @@ async def _ingest_asset(asset_id: str):
                 return await _wait_for_originals(db, asset)
             logger.exception("ingest_asset: asset=%s failed", asset_id)
             asset.status = models.AssetStatus.ERROR
-            asset.last_error = f"{exc.__class__.__name__}: {exc}"
+            # The text of a system error has a folder of the server.
+            reason = exc.strerror if isinstance(exc, OSError) else exc
+            asset.last_error = f"{exc.__class__.__name__}: {reason}"
             asset.completed_at = datetime.now(timezone.utc)
             await db.commit()
             return {"error": str(exc)}
@@ -801,11 +805,24 @@ async def delete_expired_photos(ctx):
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
+        await security_events.delete_old(db)
+    await delete_accounts(ctx)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 
 
+async def delete_accounts(ctx):
+    """Delete the photos of accounts that the owner of the server has removed."""
+    async with SessionLocal() as db:
+        try:
+            await accounts.delete_marked(db, PosixStorage.from_env())
+        except OriginalsUnavailable:
+            # The daily job tries it again.
+            logger.warning("delete_accounts: the originals are not connected")
+
+
 async def startup(ctx):
+    arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
@@ -862,6 +879,7 @@ async def shutdown(ctx):
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await annotations.finish_writing()
+    await asyncio.to_thread(decoding_pool.end_all)
 
 
 class WorkerSettings:
@@ -875,7 +893,10 @@ class WorkerSettings:
         correct_capture_dates,
         index_photos,
         delete_expired_photos,
+        delete_accounts,
     ]
+    job_serializer = jobs.pack
+    job_deserializer = jobs.unpack
     max_jobs = SETTINGS.worker_concurrency
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800

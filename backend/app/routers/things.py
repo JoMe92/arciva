@@ -47,7 +47,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.RecognitionStat
 
 @router.get("/recognition", response_model=schemas.RecognitionState)
 async def get_state(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.RecognitionState:
     return await _state(db, user)
@@ -56,7 +56,7 @@ async def get_state(
 @router.put("/recognition", response_model=schemas.RecognitionState)
 async def switch(
     body: schemas.RecognitionSwitch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.RecognitionState:
     """Turns the recognition on or off. What is turned off is deleted."""
@@ -76,7 +76,7 @@ async def switch(
     "/recognition/photos", response_model=schemas.RecognitionState, status_code=202
 )
 async def scan_library(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.RecognitionState:
     """Has all photos looked at that were not yet."""
@@ -89,7 +89,7 @@ async def scan_library(
 
 @router.delete("/recognition/photos", response_model=schemas.RecognitionState)
 async def stop_scanning(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.RecognitionState:
     """Takes back the photos that still wait. What was found stays."""
@@ -186,7 +186,7 @@ async def _one_out(
 @router.get("/assets/{asset_id}/things", response_model=schemas.PhotoThings)
 async def list_things(
     asset_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoThings:
     """What was found in a photo, people first, then the largest."""
@@ -240,7 +240,7 @@ def _box_of(scores: list[float], masks: list[bytes]) -> recognition_models.Box |
 async def mark_thing(
     asset_id: UUID,
     body: schemas.MarkThing,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Marks something that was not found."""
@@ -292,7 +292,7 @@ def _cut_out(path: Path, box: recognition_models.Box) -> bytes:
 )
 async def get_picture(
     thing_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> Response:
     """The person or thing, cut out of the photo. Of people, their face."""
@@ -325,7 +325,7 @@ async def get_picture(
 @router.delete("/things/{thing_id}", status_code=204)
 async def hide_thing(
     thing_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     """There is no such thing, or nobody is interested in it."""
@@ -366,7 +366,7 @@ async def _matches_out(
 async def list_matches(
     thing_id: UUID,
     everything: bool = Query(False, description="Also things of other kinds"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingMatches:
     """Other photos of the same one: confirmed ones first, then the closest."""
@@ -379,7 +379,7 @@ async def list_matches(
 async def answer_matches(
     thing_id: UUID,
     body: schemas.ThingAnswers,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Says which others are the same as this one, and which are not."""
@@ -401,7 +401,7 @@ async def answer_matches(
 async def name_thing(
     thing_id: UUID,
     body: schemas.NameIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Says who or which one it is. The same name means the same one."""
@@ -415,7 +415,7 @@ async def name_thing(
 @router.post("/things/{thing_id}/wrong", response_model=schemas.ThingOut)
 async def refuse_name(
     thing_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Says that it is somebody or something else."""
@@ -428,7 +428,7 @@ async def refuse_name(
 
 @router.get("/subjects", response_model=list[schemas.SubjectOut])
 async def list_subjects(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.SubjectOut]:
     """People, animals and things that are in several photos, or have a name."""
@@ -449,7 +449,7 @@ async def list_subjects(
 async def change_subject(
     subject_id: UUID,
     body: schemas.SubjectChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.SubjectRef:
     """Names or hides one. With the name of another one, both become one."""
@@ -465,7 +465,7 @@ async def change_subject(
 @router.delete("/subjects/{subject_id}", status_code=204)
 async def delete_subject(
     subject_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     """Forgets the name and what belongs together. The photos stay."""

@@ -105,6 +105,23 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    #: Manages the accounts of this server. Nullable like all columns added later.
+    is_owner: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: Set while the owner does not let this account in.
+    locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Set until the worker has deleted all photos of this account.
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Of the authenticator app, encrypted. In use only after the first right code.
+    totp_secret: Mapped[Optional[str]] = mapped_column(Text)
+    totp_enabled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: The time of the last code, as each may be used only once.
+    totp_last_step: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Hashes of the codes that are left.
+    recovery_codes: Mapped[Optional[list[str]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql")
+    )
+    #: When the user last looked at the list of devices.
+    devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class UserSession(Base):
@@ -123,6 +140,29 @@ class UserSession(Base):
     )
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    device: Mapped[Optional[str]] = mapped_column(String(80))
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45))
+    #: Whether nobody had logged in to this account on the device before.
+    new_device: Mapped[Optional[bool]] = mapped_column(Boolean)
+
+
+class SecurityEvent(Base):
+    """Logins and changes of accounts, for the question "was that me?"."""
+
+    __tablename__ = "security_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    #: Whom it is about. Empty when the account is gone.
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[Optional[str]] = mapped_column(String(255))
+    device: Mapped[Optional[str]] = mapped_column(String(80))
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, index=True
     )
 
 
@@ -579,8 +619,10 @@ class Gallery(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
-    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    #: The fingerprint of the secret part of the link, see services/sealed.py.
     token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    #: The secret part itself, encrypted, because the owner copies the link again later.
+    sealed_token: Mapped[Optional[str]] = mapped_column(Text)
     downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -594,6 +636,11 @@ class Gallery(Base):
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: What visitors have to enter. Empty: the link is enough.
+    password_hash: Mapped[Optional[str]] = mapped_column(Text)
+    #: How often the gallery was opened, and when last.
+    views: Mapped[Optional[int]] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class EditVersion(Base):

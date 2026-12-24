@@ -20,7 +20,13 @@ Download the package from the [latest release](https://github.com/JoMe92/arciva/
 - [Phone and other devices](#phone-and-other-devices)
 - [Update and remove](#update-and-remove)
 
-The packages are not signed yet. That is why Windows and macOS warn at the first start. Only continue if you downloaded the package from the page above.
+The packages have no certificate of Microsoft or Apple yet. That is why Windows and macOS warn at the first start. Only continue if you downloaded the package from the page above. To be sure, compare its checksum with the file `SHA256SUMS` on the same page, or [check its signature](self-hosting.md#check-a-download):
+
+| System | Command |
+| :--- | :--- |
+| Windows (PowerShell) | `Get-FileHash arciva-windows-x64-setup.exe` |
+| macOS | `shasum -a 256 arciva-macos-arm64.zip` |
+| Linux | `sha256sum --check --ignore-missing SHA256SUMS` |
 
 ## Windows
 
@@ -57,9 +63,17 @@ Run `./arciva menu` again after moving the folder. If the computer cannot show t
 
 ## Phone and other devices
 
-Turn on **Settings → Phone and other devices** and open the address shown there on the
-phone. It is the same library, so changes on one side are there on the other. This works
-while Arciva is open.
+Choose in **Settings → Phone and other devices** who can open Arciva, and open the address shown
+there on the phone. It is the same library, so changes on one side are there on the other. This
+works while Arciva is open.
+
+- **Only this computer:** nobody else can open Arciva. This is the setting at first.
+- **My devices with Tailscale (recommended):** install [Tailscale](https://tailscale.com/download) on the
+  computer and on the phone, and sign in to the same account. The connection is encrypted, and
+  it also works when you travel.
+- **This home network:** needs no further program, but others in this network can read your password
+  and photos on the way. Only choose it where you trust everybody. In another network, such as
+  in a hotel, Arciva stays closed.
 
 ![The section Phone and other devices in the settings](user-guide/images/desktop-network.webp "The address differs for each network.")
 
@@ -70,9 +84,22 @@ On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an a
 ## Without a screen
 
 ```bash
-./arciva serve              # http://<address of the computer>:8000
+./arciva serve              # http://localhost:8000
 ./arciva serve --port 9000 --data-dir /srv/arciva
 ```
+
+Only this computer can open it at first. For the phone and other computers, let [Tailscale](https://tailscale.com/download)
+bring it to your own devices, encrypted:
+
+```bash
+sudo tailscale serve --bg 8000
+tailscale serve status      # shows the address
+```
+
+`./arciva serve --host 0.0.0.0` opens it to the whole network **without encryption**.
+
+The first account needs a setup code, which `arciva serve` prints at its start. With the service
+below, find it with `journalctl --user -u arciva | grep "Setup code"`.
 
 To start it together with a Raspberry Pi or another Linux computer, unpack the package in
 your home folder and save this as `~/.config/systemd/user/arciva.service`:
@@ -94,7 +121,7 @@ systemctl --user enable --now arciva
 loginctl enable-linger      # also runs while nobody is logged in
 ```
 
-On Windows, run this in PowerShell: `& "$env:LOCALAPPDATA\Programs\Arciva\arciva-server.exe" serve`. Whoever opens a new server first creates the first account.
+On Windows, run this in PowerShell: `& "$env:LOCALAPPDATA\Programs\Arciva\arciva-server.exe" serve`.
 
 ## WSL
 
@@ -113,7 +140,8 @@ Keep the data inside the file system of WSL: SQLite is slow and unreliable below
 | macOS | `~/Library/Application Support/Arciva` |
 
 `media/originals` has the photos, `db` the database. Copy the whole folder for a backup, while
-Arciva is closed.
+Arciva is closed. The folder is not encrypted: see how to [encrypt the disk](self-hosting.md#encrypt-the-disk) and
+your [backups](self-hosting.md#backup).
 
 ## Update and remove
 
@@ -123,6 +151,6 @@ Arciva is closed.
 | macOS | Replace the application | Move it to the trash |
 | Linux | Close Arciva, delete the old program folder and unpack the new package in its place | Delete the program folder and `~/.local/share/applications/arciva.desktop` |
 
-Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update.
+Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update. **Settings → Updates** can tell you about new versions.
 
 To build the packages yourself, see [Development setup](backend/dev-guide.md#build-the-desktop-application).

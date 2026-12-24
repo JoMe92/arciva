@@ -20,10 +20,10 @@ The program SHALL run as a server for browsers on a computer without a screen.
 
 #### Scenario: Server
 - **WHEN** `arciva serve` is started
-- **THEN** browsers in the network can open Arciva
+- **THEN** browsers on this computer can open Arciva, and with `--host` also others
 
 ### Requirement: Other devices
-A user SHALL be able to open the library of the window to other devices of the network, and to close it again.
+The owner SHALL be able to open the library of the window to the own devices with Tailscale or to the home network, and to close it again. See [app-delivery](../../../../specs/app-delivery/spec.md).
 
 #### Scenario: Phone
 - **WHEN** a user turns on network access

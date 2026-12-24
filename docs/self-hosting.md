@@ -155,7 +155,7 @@ Arciva keeps photos and the database as normal files. The login does not protect
 
 ## Security
 
-The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0009-isolated-decoding.md), because prepared photos are the usual way to attack them.
+The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0010-isolated-decoding.md), because prepared photos are the usual way to attack them.
 
 Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer) as soon as other devices connect, install updates of the system and of Arciva, and make [backups](#backup) that the server cannot delete.
 

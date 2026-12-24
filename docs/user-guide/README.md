@@ -56,6 +56,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.
 - **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
+- **People and things:** finds what is in your photos, and where else it is, see [People and things](suggestions.md#people-and-things).
 - **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
 - **Updates:** only for the owner. Tells you when there is a newer version.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).

@@ -2,6 +2,7 @@ import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import AiSettings from '../../features/ai/AiSettings'
+import RecognitionSettings from '../../features/things/RecognitionSettings'
 import ModalShell from './ModalShell'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
@@ -40,6 +41,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AiSettings />
         </div>
+        <RecognitionSettings />
         <NetworkSettings />
         <UpdateSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">

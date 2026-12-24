@@ -29,7 +29,7 @@ flowchart LR
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
 | **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
-| **Readers** | LibRaw, libheif and FFmpeg in processes without rights, see [ADR-0009](adrs/ADR-0009-isolated-decoding.md) | `backend/app/decoding/` |
+| **Readers** | LibRaw, libheif and FFmpeg in processes without rights, see [ADR-0010](adrs/ADR-0010-isolated-decoding.md) | `backend/app/decoding/` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |
@@ -101,6 +101,10 @@ The export runs in the API process, see [Export service](../backend/export-servi
 ### AI
 
 Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
+
+### People and things
+
+Optional, for each account, and without any service. A loop in the worker (`backend/app/services/photo_scan.py`) looks at the preview of each new photo while nothing is imported. A detector finds people, animals and things; each is cut out and turned into a vector, faces with a model of their own. `subjects.py` compares the vectors, groups faces, and keeps what the user confirmed or refused. Both files of a RAW and JPEG pair share one result. See the specification [photo-recognition](../../openspec/specs/photo-recognition/spec.md) and [ADR-0009](adrs/ADR-0009-recognition.md).
 
 ### Deleting
 

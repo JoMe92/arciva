@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_scan
 from .annotations import sidecar_path
 from .pairing import sync_project_pairs
 
@@ -156,6 +157,7 @@ async def restore_from_trash(
 async def delete_for_good(
     db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
 ) -> None:
+    await photo_scan.hand_over(db, [asset.id for asset in assets])
     await db.execute(
         delete(models.Asset)
         .where(models.Asset.id.in_([asset.id for asset in assets]))

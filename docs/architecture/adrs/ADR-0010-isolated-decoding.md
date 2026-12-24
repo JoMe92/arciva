@@ -1,4 +1,4 @@
-# ADR-0009 — Decode Photos in Isolated Processes
+# ADR-0010 — Decode Photos in Isolated Processes
 
 **Status**: Accepted (2026-12-24).
 

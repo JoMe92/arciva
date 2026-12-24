@@ -12,8 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ... import models
-from ...adapters.raw_py import RawPyAdapter, RawPyAdapterError
+from ...adapters.raw_py import RawPyAdapterError
 from ...constants import RAW_EXTENSIONS
+from ...decoding.raw import RawDecoder
 from ...storage import PosixStorage
 from ..links import link_asset_to_project
 from ..metadata_states import ensure_state_for_link
@@ -256,9 +257,9 @@ async def _facts(
     is_raw = suffix in RAW_EXTENSIONS
     light = balance = None
     if is_raw and any({"Temperature", "balance"} & set(entry) for entry in edits):
-        path = storage.path_from_key(asset.storage_uri)
         try:
-            known = await asyncio.to_thread(RawPyAdapter().white_balance, path)
+            path = storage.path_from_key(asset.storage_uri)
+            known = await asyncio.to_thread(RawDecoder().white_balance, path)
         except (RawPyAdapterError, OSError) as exc:
             logger.warning("bring_over: asset=%s no balance: %s", asset.id, exc)
             known = None

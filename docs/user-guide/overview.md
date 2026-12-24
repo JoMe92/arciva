@@ -54,6 +54,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
 - **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
+- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. [Film studio](film.md)
 - **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
@@ -74,6 +75,7 @@ These functions run on your own computer or server and need no subscription.
 
 ![A dark photo before the correction](images/auto-before.webp "Before") ![The same photo after the correction](images/auto-after.webp "After")
 
+- **Find a person, an animal or a thing again** in all your photos, without sending any of them away. [People and things](suggestions.md#people-and-things)
 - **Find similar photos** and keep the best of each group. [Best of similar photos](suggestions.md#best-of-similar-photos)
 
 ![Groups of similar photos with a suggestion for each](images/similar.webp "Similar photos")
@@ -104,6 +106,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 - **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
 - **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format, or a collage of several photos. [Social media image](exporting.md#social-media-image)
+- **Make collages and posts** with white space, exact positions and text, for print and social media. [Collages and posts](exporting.md#collages-and-posts)
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 
 ![The window Social media image](images/social.webp "Social media image")

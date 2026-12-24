@@ -1,0 +1,32 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { NoResults } from '../../workspace/components/Common'
+import MeaningSearchBar from '../MeaningSearchBar'
+import type { MeaningSearch } from '../useMeaningSearch'
+
+const search: MeaningSearch = {
+  unknown: 575,
+  available: true,
+  active: true,
+  pending: false,
+  photos: [],
+  error: null,
+  ask: vi.fn(),
+  leave: vi.fn(),
+}
+
+it('says how many photos it cannot find yet', () => {
+  const { rerender } = render(<MeaningSearchBar meaning={search} />)
+  expect(screen.getByText(/575 photos are not analyzed/)).toBeInTheDocument()
+  rerender(<MeaningSearchBar meaning={{ ...search, unknown: 0 }} />)
+  expect(screen.queryByText(/not analyzed/)).toBeNull()
+})
+
+it('is offered when no photo has the words', () => {
+  const ask = vi.fn()
+  const { rerender } = render(<NoResults onReset={vi.fn()} onSearchMeaning={ask} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Search by meaning' }))
+  expect(ask).toHaveBeenCalled()
+  rerender(<NoResults onReset={vi.fn()} />)
+  expect(screen.queryByRole('button', { name: 'Search by meaning' })).toBeNull()
+})

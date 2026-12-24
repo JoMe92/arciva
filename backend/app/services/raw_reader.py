@@ -16,13 +16,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
-from ..constants import RAW_EXTENSIONS
 from ..adapters.raw_py import (
-    RawPyAdapter,
     RawPyAdapterError,
     RawPyReadResult,
     RawPyThumbnail,
 )
+from ..constants import RAW_EXTENSIONS
+from ..decoding.raw import RawDecoder
 
 logger = logging.getLogger("arciva.raw")
 
@@ -73,7 +73,7 @@ class RawReadResult:
         if not self.preview_bytes:
             return False
         try:
-            picture = Image.open(BytesIO(self.preview_bytes))
+            picture = Image.open(BytesIO(self.preview_bytes), formats=["JPEG"])
             noted = picture.getexif().get(_ORIENTATION, 1)
         except (OSError, ValueError, SyntaxError):
             return False
@@ -84,24 +84,24 @@ class RawReadResult:
 
 class RawReaderService:
     """
-    High-level RAW reader that relies on :class:`RawPyAdapter`.
+    High-level RAW reader that relies on :class:`RawDecoder`.
 
     The service consolidates adapter results, converts thumbnails to JPEG when
     required, and produces a metadata dictionary that can be merged into asset
     metadata.
     """
 
-    def __init__(self, adapter: Optional[RawPyAdapter] = None) -> None:
+    def __init__(self, adapter: Optional[RawDecoder] = None) -> None:
         """
         Initialise the RAW reader.
 
         Parameters
         ----------
-        adapter : Optional[RawPyAdapter]
+        adapter : Optional[RawDecoder]
             Custom adapter instance.  When omitted the default adapter is used.
         """
 
-        self._adapter = adapter or RawPyAdapter()
+        self._adapter = adapter or RawDecoder()
 
     def supports(self, path: Path) -> bool:
         """

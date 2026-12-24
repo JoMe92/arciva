@@ -36,3 +36,18 @@ A dialog SHALL take the focus when it opens, keep it inside, close with Escape u
 #### Scenario: Close with Escape
 - **WHEN** a dialog is open and a user presses Escape
 - **THEN** it closes and the button that opened it has the focus
+
+### Requirement: Messages can be read in peace
+A message about what just happened SHALL stay long enough to use its action, SHALL wait while the pointer or the focus is on it, and SHALL have a button to close it. A failure SHALL stay until it is closed.
+
+#### Scenario: Slow reader
+- **WHEN** photos were removed and the user moves the pointer onto the message
+- **THEN** it stays with "Undo" until the pointer has left it
+
+#### Scenario: Failure
+- **WHEN** an action fails
+- **THEN** the message stays until the user closes it
+
+#### Scenario: Undone with the keyboard
+- **WHEN** the user undoes the step with Ctrl+Z
+- **THEN** its message disappears

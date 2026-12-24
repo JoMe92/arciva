@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
 from .photo_index import (
@@ -141,6 +142,7 @@ def serialize_asset_item(
         metadata_source_project_id=metadata_source_project_id,
         metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
         exported=exported,
+        turn=asset.turn or 0,
     )
 
 
@@ -373,6 +375,7 @@ async def asset_detail(
         description=photo_description(asset.metadata_json, asset.texts),
         keywords=photo_keywords(asset.metadata_json, asset.keywords, asset.texts),
         copyright=photo_copyright(asset.metadata_json, asset.texts),
+        film=asset.film,
         latitude=asset.latitude,
         longitude=asset.longitude,
         ai_rating=suggestion.rating if suggestion else None,
@@ -483,6 +486,8 @@ async def ensure_asset_metadata_populated(
             candidate = storage.path_from_key(asset.storage_uri)
         except ValueError:
             candidate = None
+        except OriginalsUnavailable:
+            return
         if candidate and candidate.exists():
             source_path = candidate
 

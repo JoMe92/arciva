@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Iterable, Sequence
 from uuid import UUID
 
@@ -12,7 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_scan
 from .annotations import sidecar_path
+from .known_files import remember_files
 from .pairing import sync_project_pairs
 
 logger = logging.getLogger("arciva.trash")
@@ -153,25 +157,41 @@ async def restore_from_trash(
     return restored
 
 
-async def _delete_for_good(
+async def delete_for_good(
     db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
 ) -> None:
-    await db.execute(
-        delete(models.Asset)
-        .where(models.Asset.id.in_([asset.id for asset in assets]))
-        .execution_options(synchronize_session=False)
-    )
+    # Otherwise the files would stay on the drive with nobody knowing them.
+    if any(asset.storage_uri for asset in assets):
+        await asyncio.to_thread(storage.location.check_now)
+    sent: dict[UUID, list[str]] = {}
+    for asset in assets:
+        # A file that never arrived in full may be sent again.
+        if asset.sha256 and asset.status != models.AssetStatus.UPLOADING:
+            sent.setdefault(asset.user_id, []).append(asset.sha256)
+    for user_id, keys in sent.items():
+        await remember_files(db, user_id, keys, None)
+    await photo_scan.hand_over(db, [asset.id for asset in assets])
+    # Where the files are now. A photo may just have moved to another month.
+    keys = {
+        asset_id: key
+        for asset_id, key in await db.execute(
+            delete(models.Asset)
+            .where(models.Asset.id.in_([asset.id for asset in assets]))
+            .returning(models.Asset.id, models.Asset.storage_uri)
+            .execution_options(synchronize_session=False)
+        )
+    }
     # Files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
     for asset in assets:
         storage.remove_temp(asset.id)
         try:
-            original = storage.path_from_key(asset.storage_uri)
+            original = storage.path_from_key(keys.get(asset.id))
         except ValueError:
             original = None
         if original:
             sidecar_path(original).unlink(missing_ok=True)
-        storage.remove_original(asset.storage_uri)
+        storage.remove_original(keys.get(asset.id))
         storage.remove_derivatives(asset.sha256)
         storage.remove_edit_images(asset.id)
 
@@ -184,7 +204,10 @@ async def empty_trash(
     asset_ids: Iterable[UUID] | None = None,
     before: datetime | None = None,
 ) -> int:
-    """Delete photos in the trash for good: all, the given ones, or the old ones."""
+    """Delete photos in the trash for good: all, the given ones, or the old ones.
+
+    Raises OriginalsUnavailable while the drive with the files is gone.
+    """
     query = select(models.Asset).where(models.Asset.trashed_at.is_not(None))
     if user_id:
         query = query.where(models.Asset.user_id == user_id)
@@ -200,12 +223,20 @@ async def empty_trash(
         batch = queries.pop() if queries else query.limit(BATCH)
         assets = (await db.scalars(batch, execution_options=INCLUDE_DELETED)).all()
         if assets:
-            await _delete_for_good(db, assets, storage)
+            await delete_for_good(db, assets, storage)
             deleted += len(assets)
         elif queries is None:
             break
     logger.info("empty_trash: photos=%s", deleted)
     return deleted
+
+
+def _is_arriving(part: Path, before: datetime) -> bool:
+    """Whether a large file still grows, or did so until lately."""
+    try:
+        return part.stat().st_mtime >= before.timestamp()
+    except FileNotFoundError:
+        return False
 
 
 async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> list[str]:
@@ -222,11 +253,13 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
     ).all()
     arrived, broken = [], []
     for asset in unfinished:
+        if _is_arriving(storage.part_path_for(str(asset.id)), before):
+            continue
         complete = asset.sha256 and storage.temp_path_for(str(asset.id)).is_file()
         (arrived if complete else broken).append(asset)
     arrived_ids = [str(asset.id) for asset in arrived]
     for start in range(0, len(broken), BATCH):
-        await _delete_for_good(db, broken[start : start + BATCH], storage)
+        await delete_for_good(db, broken[start : start + BATCH], storage)
     if unfinished:
         logger.info(
             "tidy_unfinished_uploads: deleted=%s arrived=%s",

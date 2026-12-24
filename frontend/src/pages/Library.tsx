@@ -7,8 +7,10 @@ import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
+import CollageIcon from '../shared/icons/CollageIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
 import MapIcon from '../shared/icons/MapIcon'
+import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useNarrowPage, useRoomBesideAgent } from '../features/agent/agentSize'
@@ -19,7 +21,9 @@ import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
 /** Pages that belong to the library. */
 const LINKS = [
   { to: '/map', label: 'Map', Icon: MapIcon },
+  { to: '/creations', label: 'Collages', Icon: CollageIcon },
   { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
+  { to: '/people', label: 'People and things', Icon: PeopleIcon },
   { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
   { to: '/trash', label: 'Trash', Icon: TrashIcon },
 ]

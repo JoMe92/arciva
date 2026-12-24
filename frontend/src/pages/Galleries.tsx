@@ -26,7 +26,18 @@ function describe(gallery: Gallery): string {
   const end = !gallery.expires_at
     ? 'no end'
     : `${ended(gallery) ? 'ended on' : 'until'} ${formatDay(gallery.expires_at)}`
-  return [photos, end, gallery.downloads ? 'with downloads' : null].filter(Boolean).join(' · ')
+  const views = !gallery.views
+    ? 'not opened yet'
+    : `opened ${gallery.views === 1 ? 'once' : `${gallery.views} times`}`
+  return [
+    photos,
+    end,
+    gallery.has_password ? 'with password' : null,
+    gallery.downloads ? 'with downloads' : null,
+    views,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** All galleries that the user has shared by link. */
@@ -217,7 +228,12 @@ function ChangeDialog({
         }}
         className="space-y-3"
       >
-        <GalleryFields options={options} keptEnd={gallery.expires_at} onChange={setOptions} />
+        <GalleryFields
+          options={options}
+          keptEnd={gallery.expires_at}
+          hasPassword={gallery.has_password}
+          onChange={setOptions}
+        />
         {change.error ? (
           <p role="alert" className="field-error">
             {change.error.message}

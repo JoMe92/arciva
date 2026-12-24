@@ -27,6 +27,9 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   finished: 2,
   status: 'ready',
   error_message: null,
+  has_password: false,
+  views: 0,
+  last_viewed_at: null,
   ...patch,
 })
 
@@ -53,6 +56,22 @@ describe('Galleries', () => {
       `${window.location.origin}/g/secret`,
     ])
     expect(screen.getByText(/The link does not work any more/)).toBeInTheDocument()
+  })
+
+  it('keeps the password until it is removed', async () => {
+    vi.mocked(api.changeGallery).mockResolvedValue(gallery())
+    show([gallery({ has_password: true, views: 3 })])
+    expect(await screen.findByText(/with password · opened 3 times/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change Norway' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.changeGallery).toHaveBeenCalled())
+    expect(vi.mocked(api.changeGallery).mock.calls[0][1].password).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Change Norway' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change or remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.changeGallery).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.changeGallery).mock.calls[1][1].password).toBe('')
   })
 
   it('keeps the end unless it is changed', async () => {

@@ -4,6 +4,7 @@
 backend/
 ├── app/
 │   ├── main.py          Creates the app: routes, CORS, tracing, web app delivery
+│   ├── middleware.py    Security headers, limits, and who may ask at all
 │   ├── deps.py          Settings and their checks
 │   ├── db.py            Database connection, get_db()
 │   ├── models.py        Tables
@@ -13,6 +14,7 @@ backend/
 │   ├── storage.py       Folders and names of the image files
 │   ├── imaging.py       Calls exiftool and the Rust module
 │   ├── adapters/        Connection to the RAW library
+│   ├── decoding/        Processes of their own for the libraries that read photos
 │   ├── routers/         Routes, one file for each topic
 │   ├── services/        Logic, one file for each topic
 │   └── utils/           Small helpers
@@ -20,7 +22,8 @@ backend/
 ├── tools/               Commands for the server, such as set_password
 ├── migrations/          Old SQL files, no longer run
 ├── tests/               pytest
-└── requirements.txt
+├── requirements.in      Direct dependencies
+└── requirements.txt     All of them with checksums, made from it
 native/                  Rust image pipeline, installed as arciva_imaging
 ```
 
@@ -33,7 +36,7 @@ A request arrives in a **router**. It checks the input with a **schema** and fin
 1. Describe the input and output in `schemas.py`.
 2. Put the logic into a file in `services/`.
 3. Add the route in the fitting file in `routers/`. A new file must also be registered in `main.py`.
-4. Limit every query to the current user.
+4. Limit every query to the current user. If it changes something for the whole server, use `require_owner`.
 5. Write a test, including one with a second account.
 
 ## Add a table or column

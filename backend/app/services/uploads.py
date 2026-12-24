@@ -1,0 +1,294 @@
+"""Files on their way to the server. They go on after a break of the connection."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import logging
+import secrets
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any, NamedTuple
+from uuid import UUID
+
+from fastapi import HTTPException
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import ClientDisconnect
+
+from .. import models, schemas
+from ..imaging import sha256_file
+from ..schema_utils import ensure_preview_columns
+from ..storage import PosixStorage
+from ..utils.assets import detect_asset_format
+from .dedup import adopt_duplicate_asset, find_content_key
+from .folders import remember_folder
+from .known_files import FileState, check_files
+from .metadata_states import ensure_state_for_link
+from .storage_space import room_for
+
+logger = logging.getLogger("arciva.uploads")
+
+INCLUDE_DELETED = {"include_deleted": True}
+
+
+class UploadError(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class OpenUpload(NamedTuple):
+    upload: models.Upload
+    asset: models.Asset
+
+
+# The request that writes a file. After a break, the old one may not have noticed yet
+# that its connection is gone, and must not write between the parts of the new one.
+_writers: dict[UUID, object] = {}
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def is_token(upload: models.Upload, token: str) -> bool:
+    return hmac.compare_digest(upload.token_hash, _hash_token(token))
+
+
+async def begin(
+    db: AsyncSession,
+    storage: PosixStorage,
+    user_id: UUID,
+    info: schemas.UploadInitIn,
+    *,
+    project_id: UUID | None = None,
+) -> schemas.UploadInitOut:
+    existing: UUID | None = None
+    if info.sha256:
+        [known] = await check_files(db, storage, user_id, [info.sha256])
+        # Somebody who imports a photo from the trash wants it back.
+        if known.state in (FileState.PRESENT, FileState.TRASHED):
+            existing = known.asset_id
+    if existing is None:
+        (await room_for(db, user_id)).check(info.size_bytes)
+
+    asset = models.Asset(
+        user_id=user_id,
+        original_filename=info.filename,
+        mime=info.mime,
+        size_bytes=info.size_bytes,
+        status=models.AssetStatus.UPLOADING,
+        format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
+    )
+    db.add(asset)
+    await db.flush()
+    if folder := remember_folder(asset, info.folder):
+        db.add(folder)
+    if project_id:
+        await ensure_preview_columns(db)
+        link = models.ProjectAsset(
+            project_id=project_id, asset_id=asset.id, user_id=user_id
+        )
+        db.add(link)
+        await db.flush()
+        await ensure_state_for_link(db, link)
+
+    token = secrets.token_urlsafe(24)
+    db.add(
+        models.Upload(
+            asset_id=asset.id,
+            token_hash=_hash_token(token),
+            sha256=info.sha256,
+            duplicate_id=existing,
+        )
+    )
+    await db.commit()
+    logger.info(
+        "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
+        asset.id,
+        project_id,
+        info.size_bytes,
+        info.mime,
+        existing,
+    )
+    return schemas.UploadInitOut(
+        asset_id=asset.id,
+        upload_token=token,
+        max_bytes=info.size_bytes,
+        known=existing is not None,
+    )
+
+
+async def find(db: AsyncSession, asset_id: UUID, user_id: UUID) -> OpenUpload | None:
+    row = (
+        await db.execute(
+            select(models.Upload, models.Asset)
+            .join(models.Asset, models.Asset.id == models.Upload.asset_id)
+            .where(models.Upload.asset_id == asset_id, models.Asset.user_id == user_id)
+        )
+    ).one_or_none()
+    return OpenUpload(*row) if row else None
+
+
+def _size(path: Path) -> int:
+    return path.stat().st_size if path.is_file() else 0
+
+
+def state(storage: PosixStorage, found: OpenUpload) -> dict[str, Any]:
+    sid = str(found.asset.id)
+    whole = storage.temp_path_for(sid)
+    if found.upload.duplicate_id or whole.is_file():
+        return {"received": found.asset.size_bytes, "complete": True}
+    return {"received": _size(storage.part_path_for(sid)), "complete": False}
+
+
+async def receive(
+    db: AsyncSession,
+    storage: PosixStorage,
+    found: OpenUpload,
+    chunks: AsyncIterator[bytes],
+    *,
+    offset: int | None,
+    max_bytes: int,
+) -> dict[str, Any]:
+    """Write what arrives behind what is there.
+
+    Without an offset, the request has the whole file. Otherwise it may have any part,
+    and the file is whole once it has the announced size.
+    """
+    upload, asset = found
+    if upload.duplicate_id:
+        return _received(asset.size_bytes, complete=True, duplicate=True)
+    # Only the answer got lost.
+    if offset == asset.size_bytes and state(storage, found)["complete"]:
+        return _received(asset.size_bytes, complete=True, duplicate=False)
+    sid = str(asset.id)
+    part = storage.part_path_for(sid)
+    start = offset or 0
+    if offset is not None:
+        max_bytes = min(max_bytes, asset.size_bytes)
+    user_id = asset.user_id
+    room = await room_for(db, user_id, without=asset.id)
+    # A slow connection takes minutes, in which others need the database.
+    await db.close()
+
+    me = _writers[asset.id] = object()
+    try:
+        if offset is not None and start and start != _size(part):
+            raise UploadError(409, "The upload goes on from another place.")
+        hasher = hashlib.sha256() if start == 0 else None
+        total = start
+        room.take(start)
+        # Without a buffer: its rest would be written after another request took over.
+        with part.open("ab" if start else "wb", buffering=0) as file:
+            try:
+                async for chunk in chunks:
+                    if _writers.get(asset.id) is not me:
+                        raise UploadError(409, "The upload goes on in another request.")
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise UploadError(413, "file too large")
+                    room.take(len(chunk))
+                    if hasher:
+                        hasher.update(chunk)
+                    file.write(chunk)
+            except ClientDisconnect as exc:
+                # What arrived stays, so that the next request goes on from there.
+                raise UploadError(400, "The connection broke.") from exc
+    except UploadError as exc:
+        if exc.status == 413:
+            part.unlink(missing_ok=True)
+        raise
+    except HTTPException:
+        # Without space, what arrived must not take the rest of it.
+        part.unlink(missing_ok=True)
+        raise
+    finally:
+        if _writers.get(asset.id) is me:
+            del _writers[asset.id]
+
+    if offset is not None and total < asset.size_bytes:
+        return _received(total, complete=False)
+    sha = hasher.hexdigest() if hasher else await asyncio.to_thread(sha256_file, part)
+    if upload.sha256 and upload.sha256 != sha:
+        part.unlink(missing_ok=True)
+        raise UploadError(422, "The file changed on the way. Please send it again.")
+    # The user may have deleted it in the meantime.
+    current = await find(db, asset.id, user_id)
+    if current is None:
+        part.unlink(missing_ok=True)
+        raise UploadError(404, "asset not found")
+    whole = storage.temp_path_for(sid)
+    part.replace(whole)
+    duplicate = await _store_key(db, storage, current, sha, whole, total)
+    logger.info("upload received: asset=%s bytes=%s", sid, total)
+    return _received(total, complete=True, sha256=sha, duplicate=duplicate)
+
+
+def _received(total: int, *, complete: bool, **more: Any) -> dict[str, Any]:
+    return {"ok": True, "bytes": total, "complete": complete, **more}
+
+
+async def _store_key(
+    db: AsyncSession,
+    storage: PosixStorage,
+    found: OpenUpload,
+    sha256: str,
+    received: Path,
+    size: int,
+) -> bool:
+    """Returns whether the account already has this file."""
+    upload, asset = found
+    for attempt in range(2):
+        # What the browser announced may be wrong.
+        asset.size_bytes = size
+        key, duplicate = await find_content_key(db, asset, sha256)
+        if duplicate:
+            _hand_over(storage, received, duplicate)
+            upload.duplicate_id = duplicate.id
+            await db.commit()
+            return True
+        asset.sha256 = key
+        try:
+            await db.commit()
+            return False
+        except IntegrityError:
+            # The same photo arrived twice at the same time.
+            await db.rollback()
+            await db.refresh(asset)
+            await db.refresh(upload)
+            if attempt:
+                raise
+    return False
+
+
+def _hand_over(storage: PosixStorage, received: Path, existing: models.Asset) -> None:
+    """Drop the second file of a photo, unless the first one never arrived in full."""
+    if storage.has_original(existing.storage_uri):
+        received.unlink(missing_ok=True)
+    else:
+        received.replace(storage.temp_path_for(str(existing.id)))
+
+
+async def finish(
+    db: AsyncSession, storage: PosixStorage, found: OpenUpload
+) -> models.Asset | None:
+    """End the upload. Returns the photo that has the file already, if there is one."""
+    upload, asset = found
+    existing = None
+    if upload.duplicate_id:
+        existing = await db.get(
+            models.Asset, upload.duplicate_id, execution_options=INCLUDE_DELETED
+        )
+    if existing:
+        await adopt_duplicate_asset(
+            db, duplicate_asset=asset, existing_asset=existing, storage=storage
+        )
+        logger.info("upload finished: asset=%s existing=%s", asset.id, existing.id)
+        return existing
+    # The photo is processed in the same transaction.
+    await db.execute(delete(models.Upload).where(models.Upload.asset_id == asset.id))
+    return None

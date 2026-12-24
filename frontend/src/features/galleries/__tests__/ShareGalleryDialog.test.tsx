@@ -21,6 +21,9 @@ const CREATED = {
   finished: 0,
   status: 'rendering' as const,
   error_message: null,
+  has_password: false,
+  views: 0,
+  last_viewed_at: null,
 }
 const open = (count = 2, title = 'Norway') =>
   render(
@@ -55,6 +58,16 @@ describe('ShareGalleryDialog', () => {
     })
     const days = (new Date(sent.expires_at!).getTime() - Date.now()) / 86_400_000
     expect(days).toBeCloseTo(30, 1)
+  })
+
+  it('protects the photos with a password', async () => {
+    open()
+    fireEvent.change(screen.getByLabelText(/Password for visitors/), {
+      target: { value: 'fjord-2026' },
+    })
+    fireEvent.click(create())
+    await waitFor(() => expect(api.createGallery).toHaveBeenCalled())
+    expect(vi.mocked(api.createGallery).mock.calls[0][0].password).toBe('fjord-2026')
   })
 
   it('gives the link while the photos are prepared', async () => {

@@ -48,8 +48,31 @@ describe('SharedGallery', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/v1\/shared\/secret$/), {
-      credentials: 'omit',
+      credentials: 'include',
     })
+  })
+
+  it('asks for the password first', async () => {
+    let entered = false
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/visit')) {
+        entered = String(init?.body).includes('fjord')
+        return entered
+          ? new Response(null, { status: 204 })
+          : Response.json({ detail: 'This password is wrong.' }, { status: 403 })
+      }
+      return entered ? Response.json(GALLERY) : Response.json({ detail: 'x' }, { status: 403 })
+    })
+    show(fetchMock as unknown as ReturnType<typeof answer>)
+    const field = await screen.findByLabelText(/^Password/)
+    const enter = (value: string) => {
+      fireEvent.change(field, { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show the photos' }))
+    }
+    enter('wrong')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This password is wrong.')
+    enter('fjord')
+    expect(await screen.findByRole('heading', { name: 'Norway' })).toBeInTheDocument()
   })
 
   it('offers downloads if the owner does', async () => {

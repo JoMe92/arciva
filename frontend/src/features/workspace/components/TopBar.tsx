@@ -20,8 +20,10 @@ import {
   PanoramaIcon,
   StackIcon,
 } from './icons'
+import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
+import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -68,6 +70,7 @@ export function TopBar({
   backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
+  onCompose,
   onCopyEdits,
   onPasteEdits,
   onPasteChosen,
@@ -78,6 +81,9 @@ export function TopBar({
   onChangeDate,
   onChangePlace,
   onChangeTexts,
+  onChangeFilmData,
+  filmStudio = false,
+  onToggleFilmStudio,
   onCompare,
   onSlideshow,
   onPrint,
@@ -112,6 +118,8 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
+  /** Starts a collage or post. */
+  onCompose?: () => void
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -127,6 +135,10 @@ export function TopBar({
   onChangeDate?: () => void
   onChangePlace?: () => void
   onChangeTexts?: () => void
+  onChangeFilmData?: () => void
+  /** Whether the tools for scans of film are open. */
+  filmStudio?: boolean
+  onToggleFilmStudio?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
@@ -247,6 +259,17 @@ export function TopBar({
   const canExport = selectedCount > 0
 
   const allItems: OverflowMenuItem[] = [
+    ...(compact && onToggleFilmStudio
+      ? [
+          {
+            key: 'film-studio',
+            label: 'Film studio',
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onToggleFilmStudio,
+            checked: filmStudio,
+          },
+        ]
+      : []),
     ...(compact && onUndo
       ? [
           {
@@ -261,7 +284,7 @@ export function TopBar({
       ? [
           {
             key: 'quick-fix',
-            label: 'Auto enhance',
+            label: 'Auto',
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
             disabled: !canExport,
@@ -285,6 +308,16 @@ export function TopBar({
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(onCompose
+      ? [
+          {
+            key: 'compose',
+            label: 'New collage or post…',
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: onCompose,
           },
         ]
       : []),
@@ -373,6 +406,13 @@ export function TopBar({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
+    },
+    {
+      key: 'film-data',
+      label: 'Film data',
+      icon: <FilmIcon className="h-5 w-5" />,
+      onSelect: () => onChangeFilmData?.(),
+      disabled: !onChangeFilmData,
     },
     {
       key: 'merge-hdr',
@@ -641,6 +681,8 @@ export function TopBar({
               max={Math.max(240, minGridSize + 80)}
               value={gridSize}
               onChange={(event) => onGridSizeChange(Number(event.target.value))}
+              // The arrow keys belong to the photos again.
+              onPointerUp={(event) => event.currentTarget.blur()}
               aria-label="Thumbnail size"
               className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
             />
@@ -670,6 +712,22 @@ export function TopBar({
             Detail
           </button>
         </div>
+        {onToggleFilmStudio ? (
+          <button
+            type="button"
+            onClick={onToggleFilmStudio}
+            aria-pressed={filmStudio}
+            aria-label="Film studio"
+            title="Film studio: develop scans of negatives and slides (N)"
+            className={`${pillClasses} max-xl:w-9 max-xl:px-0 ${
+              filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
+            }`}
+            data-testid="topbar-film-studio"
+          >
+            <FilmIcon className="h-4 w-4" />
+            <span className="max-xl:hidden">Film studio</span>
+          </button>
+        ) : null}
         <button
           type="button"
           ref={filtersButtonRef}

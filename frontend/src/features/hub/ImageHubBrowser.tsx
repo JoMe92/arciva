@@ -25,10 +25,16 @@ import {
   type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import CollageIcon from '../../shared/icons/CollageIcon'
 import LinkIcon from '../../shared/icons/LinkIcon'
+import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
+import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
+import { fetchSubjects } from '../../shared/api/things'
+import { SUBJECTS_KEY } from '../things/keys'
+import { shownFilters } from '../things/shownFilters'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
@@ -89,9 +95,11 @@ import { useEditShortcuts } from '../workspace/components/CompareButton'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
+import { useFilmData } from '../../shared/hooks/useFilmData'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
+import FilmDataDialog from '../../components/modals/FilmDataDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
@@ -212,6 +220,9 @@ type ImageHubBrowserProps = {
   onImport?: () => void
 }
 
+/** What another page wants to see here. */
+type AskedPhotos = { area?: MapArea; subjects?: string[] } | null
+
 export default function ImageHubBrowser({
   mode,
   selectedIds,
@@ -224,16 +235,18 @@ export default function ImageHubBrowser({
   const navigate = useNavigate()
   const location = useLocation()
   const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
-  // The map asks for the photos of an area, and not for what the library showed before.
-  const [area] = useState(
-    () => (mode === 'page' && (location.state as { area?: MapArea } | null)?.area) || undefined
-  )
-  const last = area ? undefined : kept
+  // The map asks for the photos of an area, and the page of a person for theirs, and not
+  // for what the library showed before.
+  const [asked] = useState(() => {
+    const { area, subjects } = (mode === 'page' && (location.state as AskedPhotos)) || {}
+    return area || subjects ? { area, subjects } : undefined
+  })
+  const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
   const [filters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? { ...createDefaultFilters(), area }
+    () => last?.filters ?? { ...createDefaultFilters(), ...asked }
   )
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
@@ -294,7 +307,12 @@ export default function ImageHubBrowser({
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets'],
     queryFn: () => fetchImageHubFacets(),
-    enabled: filtersOpen,
+    enabled: filtersOpen || Boolean(filters.things?.length),
+  })
+  const { data: subjects } = useQuery({
+    queryKey: SUBJECTS_KEY,
+    queryFn: fetchSubjects,
+    enabled: filtersOpen || Boolean(filters.subjects?.length),
   })
   // Words that are searched by their meaning cannot be looked up again.
   const albumFilters = meaning.active ? undefined : filtersPayload
@@ -571,9 +589,16 @@ export default function ImageHubBrowser({
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
   const changeTexts = usePhotoTexts({ refresh: () => refreshAll(), notify: notifyStep })
+  const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
+  const askForFilmData = (list: HubTile[]) => {
+    setNotice(null)
+    setFilmDataOf(list.map((tile) => tile.primary.asset_id))
+  }
+  const changeFilm = useFilmData({ refresh: () => refreshAll(), notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const [sharing, setSharing] = useState<string[] | null>(null)
+  const [composing, setComposing] = useState<ChosenPhoto[] | null>(null)
   const askForExport = (list: HubTile[]) => {
     setNotice(null)
     setExporting(list)
@@ -641,6 +666,26 @@ export default function ImageHubBrowser({
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),
     },
+    // A page cannot play a video.
+    ...(list.some(({ primary }) => primary.type !== 'VIDEO')
+      ? [
+          {
+            key: 'compose',
+            more: true,
+            label: 'New collage or post…',
+            shortLabel: 'Collage',
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: () =>
+              setComposing(
+                list.flatMap(({ primary: { type, asset_id, width, height } }) =>
+                  type === 'VIDEO'
+                    ? []
+                    : { id: asset_id, ratio: width && height ? width / height : undefined }
+                )
+              ),
+          },
+        ]
+      : []),
     {
       key: 'share-gallery',
       more: true,
@@ -680,6 +725,14 @@ export default function ImageHubBrowser({
       shortLabel: 'Keywords',
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
+    },
+    {
+      key: 'film-data',
+      more: true,
+      label: 'Film data',
+      shortLabel: 'Film',
+      icon: <FilmIcon className="h-5 w-5" />,
+      onSelect: () => askForFilmData(list),
     },
     {
       key: 'trash',
@@ -847,6 +900,9 @@ export default function ImageHubBrowser({
         onRemove: () => change({ [key]: undefined }),
       })
   }
+  const shown = shownFilters(filters, facets?.things, subjects)
+  for (const { label, without } of shown.chosen)
+    currentFilters.push({ label, onRemove: () => change(without) })
   if (filters.aiPicks)
     currentFilters.push({ label: 'AI picks', onRemove: () => change({ aiPicks: false }) })
   if (filters.origin)
@@ -1196,6 +1252,39 @@ export default function ImageHubBrowser({
                 </label>
               )
             })}
+            {shown.selects.map(({ key, label, all, options, chosen }) => (
+              <div key={key} className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center">
+                <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+                  <span className="font-medium">{label}</span>
+                  {/* Each choice adds one more that has to be in the photo. */}
+                  <select
+                    value=""
+                    onChange={(event) =>
+                      change({ [key]: [...(filters[key] ?? []), event.target.value] })
+                    }
+                    className={`${fieldClass} lg:max-w-44`}
+                  >
+                    <option value="">{chosen.length ? 'And also…' : all}</option>
+                    {options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {chosen.map(({ label: name, without }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-label={`Remove filter: ${name}`}
+                    onClick={() => change(without)}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    <span className="truncate">{name}</span> <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+            ))}
             <div className="contents lg:flex lg:gap-4">
               {(['dateFrom', 'dateTo'] as const).map((key) => (
                 <label
@@ -1393,6 +1482,11 @@ export default function ImageHubBrowser({
                 message(
                   <>
                     <p>No photos match the search and filters.</p>
+                    {meaning.available && !meaning.active ? (
+                      <button type="button" onClick={meaning.ask} className="btn btn--primary">
+                        Search by meaning
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={clearAll}
@@ -1487,6 +1581,10 @@ export default function ImageHubBrowser({
               setDetailsShown(false)
               askForTexts([tiles[openIndex]])
             }}
+            onChangeFilmData={() => {
+              setDetailsShown(false)
+              askForFilmData([tiles[openIndex]])
+            }}
             onClose={() => setDetailsShown(false)}
           />
         ) : null}
@@ -1500,6 +1598,14 @@ export default function ImageHubBrowser({
               edited: hasLatestEdits(primary),
             }))}
             onClose={() => setExporting(null)}
+          />
+        ) : null}
+        {composing ? (
+          <NewCreationDialog
+            photos={composing}
+            projectId={null}
+            title=""
+            onClose={() => setComposing(null)}
           />
         ) : null}
         {sharing ? (
@@ -1546,6 +1652,16 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setWriting(null)}
+          />
+        ) : null}
+        {filmDataOf ? (
+          <FilmDataDialog
+            photoIds={filmDataOf}
+            onChange={async (change) => {
+              await changeFilm(filmDataOf, change)
+              setPicked(null)
+            }}
+            onClose={() => setFilmDataOf(null)}
           />
         ) : null}
         {adding ? (

@@ -31,7 +31,7 @@ async def _sources(
 async def preview_merge(
     project_id: UUID,
     body: schemas.PhotoMergeIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> Response:
     """A small picture of the result, which takes seconds. Nothing is saved."""
@@ -52,7 +52,7 @@ async def preview_merge(
 async def merge_photos(
     project_id: UUID,
     body: schemas.PhotoMergeCreate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoMergeOut:
     """Adds a photo made from others to the project. The worker makes its file."""

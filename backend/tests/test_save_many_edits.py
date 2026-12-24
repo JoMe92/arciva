@@ -98,3 +98,23 @@ async def test_other_accounts(client, add_photo, TestSessionLocal):  # noqa: F81
         await db.commit()
     body = {"items": [{"asset_id": str(asset.id), "adjustments": BRIGHT}]}
     assert (await client.post(_url(project_id), json=body)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_page_from_before_an_update_keeps_the_film(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    asset = await add_photo(_photo())
+    project_id = await _project_of(TestSessionLocal, asset)
+    film = {"kind": "color", "black": [0.8, 0.5, 0.3], "white": [0.1, 0.1, 0.1]}
+
+    async def send(adjustments):
+        body = {"items": [{"asset_id": str(asset.id), "adjustments": adjustments}]}
+        response = await client.post(_url(project_id), json=body)
+        assert response.status_code == 200, response.text
+        [item] = response.json()["items"]
+        return item["metadata_state"]["edits"]["quick_fix"]
+
+    assert (await send({"film": film}))["film"]["kind"] == "color"
+    assert (await send(BRIGHT))["film"]["kind"] == "color"
+    assert "film" not in await send({**BRIGHT, "film": None})

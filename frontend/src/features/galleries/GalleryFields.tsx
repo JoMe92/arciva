@@ -14,9 +14,12 @@ export const formatDay = (iso: string) =>
 export function GalleryFields({
   options,
   keptEnd,
+  hasPassword = false,
   onChange,
 }: {
   options: GalleryOptions
+  /** Whether visitors have to enter one already. */
+  hasPassword?: boolean
   /** The end that the gallery has already. Undefined for a new one. */
   keptEnd?: string | null
   onChange: (options: GalleryOptions) => void
@@ -57,6 +60,37 @@ export function GalleryFields({
           <option value={keptEnd === null ? 'kept' : 'always'}>until I delete the gallery</option>
         </select>
       </label>
+      {hasPassword && options.password === undefined ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex-1 text-body">Visitors have to enter a password.</span>
+          <button
+            type="button"
+            onClick={() => onChange({ ...options, password: '' })}
+            className="btn btn--secondary"
+          >
+            Change or remove
+          </button>
+        </div>
+      ) : (
+        <label className="field-label">
+          Password for visitors (optional)
+          <input
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={6}
+            maxLength={200}
+            value={options.password ?? ''}
+            onChange={(event) => onChange({ ...options, password: event.target.value })}
+            className="field"
+          />
+          <span className="field-hint">
+            Then the link alone is not enough. Send the password in another way than the link, and
+            do not use one of your own.
+          </span>
+        </label>
+      )}
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input
           type="checkbox"

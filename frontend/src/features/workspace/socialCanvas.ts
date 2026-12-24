@@ -61,10 +61,16 @@ const shown = (place: Dimensions, ratio: number) => {
 /**
  * Places for photos with these ratios, in rows of the same height. It uses the number
  * of rows that leaves the photos largest. The upper rows have one photo more if needed.
+ * `space` between them is a fraction of the short side, like `border`.
  */
-export function collagePlaces(ratios: number[], size: Dimensions, border: number): Place[] {
+export function collagePlaces(
+  ratios: number[],
+  size: Dimensions,
+  border: number,
+  space = border / 2
+): Place[] {
   const inner = framedPlace(size, border)
-  const gap = inner.x / 2
+  const gap = Math.min(size.width, size.height) * space
   let best: Place[] = []
   let largest = -1
   for (let rows = 1; rows <= ratios.length; rows += 1) {

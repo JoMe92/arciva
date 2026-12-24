@@ -59,6 +59,10 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 
 The SQL files in `backend/migrations/` are history and are not run.
 
+## Change a dependency
+
+`requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. Dependabot does this for updates.
+
 ## Test
 
 ```bash
@@ -76,7 +80,7 @@ The tests with real RAW files are skipped if the files are missing. `python tool
 ## Try the import by hand
 
 1. `POST /v1/uploads/init` returns an asset ID and an upload token.
-2. `PUT /v1/uploads/{asset_id}` sends the file, with the token in `X-Upload-Token`.
+2. `PUT /v1/uploads/{asset_id}` sends the file, with the token in `X-Upload-Token`. After a break, `GET` on the same path says how much arrived, and `Upload-Offset` sends the rest.
 3. `POST /v1/uploads/complete` starts the processing.
 4. `GET /v1/image-hub/asset-status` shows the progress until `READY`.
 
@@ -86,7 +90,8 @@ You must be logged in for this. See the [HTTP API](api.md).
 
 ```bash
 pnpm --filter ./frontend build
-pip install -r backend/requirements.txt -r packaging/requirements.txt ./native
+pip install -r backend/requirements.txt -r packaging/requirements.txt
+pip install ./native
 python packaging/fetch_tools.py
 pyinstaller --noconfirm packaging/arciva.spec   # dist/arciva
 python -m backend.desktop                       # or run it from the source

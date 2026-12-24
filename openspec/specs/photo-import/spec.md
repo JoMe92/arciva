@@ -194,6 +194,14 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** the connection breaks for two of ten photos
 - **THEN** eight are imported, and one tap uploads the other two
 
+#### Scenario: Large file
+- **WHEN** the connection breaks or the server restarts after most of a file arrived, and the upload is tried again
+- **THEN** only the rest is sent
+
+#### Scenario: Damaged on the way
+- **WHEN** a file does not have the checksum that the device announced
+- **THEN** it is refused, and can be sent again
+
 #### Scenario: Upload never finished
 - **WHEN** the upload of a photo broke off more than a day ago
 - **THEN** it no longer takes a place in the project
@@ -257,3 +265,44 @@ The API and the worker SHALL NOT start with a native image module that was built
 #### Scenario: Module was not built again
 - **WHEN** the sources of the native module changed and the worker starts with the old module
 - **THEN** it stops with a message that says how to build the module, and no photo is marked as failed
+
+### Requirement: Send only what is missing
+A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts.
+
+#### Scenario: The same files again
+- **WHEN** a device asks for the files of an event that were imported from another device
+- **THEN** all of them are present, with the photo each one belongs to
+
+#### Scenario: Import in the browser
+- **WHEN** a user imports a photo again over HTTPS that the account already has
+- **THEN** its bytes are not sent, and it gets the project and the folder of the new import
+
+#### Scenario: Copy with other metadata
+- **WHEN** a file was merged into a photo with the same pixels
+- **THEN** it is present, too
+
+#### Scenario: File of another account
+- **WHEN** only another account has a file
+- **THEN** it is new
+
+### Requirement: Files cannot harm the server
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows SHALL be refused before it needs memory for them.
+
+#### Scenario: Prepared file
+- **WHEN** a file makes the library that reads it crash or hang
+- **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Small file with a huge picture
+- **WHEN** a file of a few kilobytes says that it has 400 megapixels
+- **THEN** it is marked as an error, and the server keeps its memory
+
+### Requirement: Limited space
+An upload SHALL be refused when the disk is almost full, or when the account has used up the space that the operator allows. It SHALL NOT be possible to send large requests without a login.
+
+#### Scenario: Space used up
+- **WHEN** an account has reached its limit and imports another photo
+- **THEN** the photo is refused with a message that says so, and other accounts can go on
+
+#### Scenario: Not logged in
+- **WHEN** somebody without a login sends a large request
+- **THEN** it is refused before it is read

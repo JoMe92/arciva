@@ -7,8 +7,8 @@ The library shows all photos of your account, whether or not they are in a proje
 ## Find photos
 
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
-- **Search:** name, folder, camera or date, also combined, for example `fujifilm may 2024`.
-- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, and a period of time.
+- **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`.
+- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
 - **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
@@ -102,5 +102,6 @@ Photos in the trash do not appear in projects, in the library or in exports.
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.
 - Photos are deleted automatically after 30 days, unless your server uses another time.
+- Arciva keeps a checksum of each deleted file to recognise it later. The checksum says nothing about the picture, and you can still import the photo again.
 
 **Remove from project** is different: the photo leaves this project only and stays in the library.

@@ -1,38 +1,93 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
+import NewDeviceNotice from '../NewDeviceNotice'
+import ServerAccounts from '../ServerAccounts'
 
-const login = vi.hoisted(() => vi.fn())
-vi.mock('../AuthContext', () => ({
-  useAuth: () => ({ user: { id: '1', email: 'me@example.com' }, login, signup: vi.fn() }),
+const auth = vi.hoisted(() => ({
+  user: {
+    id: '1',
+    email: 'me@example.com',
+    is_owner: true,
+    second_factor: false,
+    new_devices: 0,
+  },
+  login: vi.fn(),
+  signup: vi.fn(),
+  noteChange: vi.fn(),
 }))
+vi.mock('../AuthContext', () => ({ useAuth: () => auth }))
 
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const show = (page: ReactNode) =>
+  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>)
 
-describe('accounts', () => {
-  afterEach(() => {
-    cleanup()
-    vi.unstubAllGlobals()
+type Sent = { method: string; path: string; body: unknown }
+/** Answers requests by "METHOD /path", and tells what was sent. */
+function serve(answers: Record<string, unknown>) {
+  const sent: Sent[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const { pathname, search } = new URL(url, 'http://localhost')
+    const path = pathname + search
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    if (method !== 'GET') sent.push({ method, path, body })
+    let answer = answers[`${method} ${path}`]
+    if (typeof answer === 'function') answer = answer(body)
+    if (answer instanceof Response) return answer
+    return answer === undefined
+      ? method === 'GET'
+        ? Response.json([])
+        : new Response(null, { status: 204 })
+      : Response.json(answer)
   })
+  return sent
+}
+const failure = (status: number, detail: string) => () => Response.json({ detail }, { status })
 
+beforeEach(() => {
+  Object.assign(auth.user, { is_owner: true, second_factor: false, new_devices: 0 })
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('log in', () => {
   it('offers an account only on a new server', async () => {
-    vi.stubGlobal('fetch', async () => Response.json({ open: true }))
+    serve({ 'GET /auth/signup': { open: true, needs_code: false } })
     render(<AuthGate />)
     expect(await screen.findByText('Create the first account')).toBeTruthy()
+    expect(screen.queryByLabelText(/Setup code/)).toBeNull()
     cleanup()
-    vi.stubGlobal('fetch', async () => Response.json({ open: false }))
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     render(<AuthGate />)
     await Promise.resolve()
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /create/i })).toBeNull()
   })
 
+  it('asks for the setup code of the server', async () => {
+    serve({ 'GET /auth/signup': { open: true, needs_code: true } })
+    render(<AuthGate />)
+    fireEvent.change(await screen.findByLabelText(/Setup code/), { target: { value: ' ABCD ' } })
+    type(/Email/, 'me@example.com')
+    type(/^Password/, 'long enough to be safe')
+    press('Create account')
+    await waitFor(() =>
+      expect(auth.signup).toHaveBeenCalledWith('me@example.com', 'long enough to be safe', 'ABCD')
+    )
+  })
+
   it('logs in with what a password manager filled in silently', async () => {
-    vi.stubGlobal('fetch', async () => Response.json({ open: false }))
-    login.mockRejectedValueOnce(new Error('Wrong email or password.'))
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
+    auth.login.mockRejectedValueOnce(new Error('Wrong email or password.'))
     render(<AuthGate />)
     const fill = (label: string, value: string) => {
       ;(screen.getByLabelText(label) as HTMLInputElement).value = value
@@ -41,40 +96,179 @@ describe('accounts', () => {
     fill('Password', 'short')
     press('Log in')
     expect((await screen.findByRole('alert')).textContent).toBe('Wrong email or password.')
-    expect(login).toHaveBeenCalledWith('me@example.com', 'short')
+    expect(auth.login).toHaveBeenCalledWith('me@example.com', 'short', undefined)
     expect(document.activeElement).toBe(screen.getByLabelText('Password'))
     press('Show password')
     expect(screen.getByLabelText('Password').getAttribute('type')).toBe('text')
   })
 
+  it('asks for the second factor after the password', async () => {
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
+    auth.login.mockRejectedValueOnce(Object.assign(new Error('Enter the code'), { status: 428 }))
+    render(<AuthGate />)
+    type(/Email/, 'me@example.com')
+    type(/^Password/, 'right')
+    press('Log in')
+    const field = await screen.findByLabelText(/Code of your authenticator app/)
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.change(field, { target: { value: '123456' } })
+    press('Log in')
+    await waitFor(() =>
+      expect(auth.login).toHaveBeenLastCalledWith('me@example.com', 'right', '123456')
+    )
+  })
+})
+
+describe('own account', () => {
   it('changes the password after showing what was wrong', async () => {
-    const bodies: unknown[] = []
-    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
-      bodies.push(JSON.parse(String(init.body)))
-      return bodies.length === 1
-        ? Response.json({ detail: 'The current password is wrong.' }, { status: 400 })
-        : new Response(null, { status: 204 })
+    let tries = 0
+    const sent = serve({
+      'POST /auth/password': () =>
+        tries++ ? undefined : failure(400, 'The current password is wrong.')(),
     })
-    render(<AccountSettings />)
+    show(<AccountSettings />)
     expect(screen.getByText('me@example.com')).toBeTruthy()
     press('Change password')
     type(/Current password/, 'wrong')
-    type(/New password/, 'new-password')
+    type(/New password/, 'a-new-password')
     press('Change password')
     expect((await screen.findByRole('alert')).textContent).toBe('The current password is wrong.')
     type(/Current password/, 'right')
     press('Change password')
     expect((await screen.findByRole('status')).textContent).toMatch(/devices are logged out/)
-    expect(bodies[1]).toEqual({ current_password: 'right', new_password: 'new-password' })
+    expect(sent[1].body).toEqual({ current_password: 'right', new_password: 'a-new-password' })
+  })
+
+  it('turns on the second factor and shows the recovery codes once', async () => {
+    const sent = serve({
+      'POST /auth/second-factor': { secret: 'SECRETKEY', qr_code: 'data:image/svg+xml,x' },
+      'PUT /auth/second-factor': { codes: ['aaaa-bbbb', 'cccc-dddd'] },
+    })
+    show(<AccountSettings />)
+    press('Turn on second factor')
+    type(/Your own password/, 'mine')
+    press('Continue')
+    expect(await screen.findByAltText(/QR code/)).toBeTruthy()
+    expect(screen.getByText('SECRETKEY')).toBeTruthy()
+    type(/Code that the app shows/, '123456')
+    press('Turn on')
+    const codes = await screen.findByRole('list', { name: 'Recovery codes' })
+    expect(within(codes).getAllByRole('listitem')).toHaveLength(2)
+    expect(sent.map(({ body }) => body)).toEqual([{ own_password: 'mine' }, { code: '123456' }])
+    expect(auth.noteChange).toHaveBeenCalledWith({ second_factor: true })
+    press('I have kept them')
+    expect(screen.queryByText('aaaa-bbbb')).toBeNull()
+  })
+
+  it('turns off the second factor only with password and code', async () => {
+    auth.user.second_factor = true
+    const sent = serve({})
+    show(<AccountSettings />)
+    press('Turn off second factor')
+    type(/Your own password/, 'mine')
+    type(/Code of the app/, '654321')
+    press('Turn off')
+    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ second_factor: false }))
+    expect(sent[0]).toMatchObject({
+      path: '/auth/second-factor:remove',
+      body: { own_password: 'mine', code: '654321' },
+    })
+  })
+
+  it('logs out another device', async () => {
+    const device = {
+      ip_address: '192.0.2.1',
+      created_at: '2026-12-24T12:00:00Z',
+      last_seen_at: '2026-12-24T12:00:00Z',
+    }
+    const sent = serve({
+      'GET /auth/devices': [
+        { ...device, id: 'a', name: 'Firefox on Linux', current: true, new: false },
+        { ...device, id: 'b', name: 'Chrome on Android', current: false, new: true },
+      ],
+    })
+    show(<AccountSettings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out Chrome on Android' }))
+    await waitFor(() =>
+      expect(sent[0]).toMatchObject({ method: 'DELETE', path: '/auth/devices/b' })
+    )
+    expect(screen.queryByRole('button', { name: 'Log out Firefox on Linux' })).toBeNull()
+    expect(screen.getByText('New')).toBeTruthy()
+  })
+
+  it('tells about a new device until the user has seen it', async () => {
+    const sent = serve({})
+    const { container } = show(<NewDeviceNotice />)
+    expect(container).toBeEmptyDOMElement()
+    cleanup()
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
+    press('That was me')
+    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ new_devices: 0 }))
+    expect(sent[0].path).toBe('/auth/devices:seen')
+  })
+})
+
+describe('accounts of the server', () => {
+  const account = {
+    id: '2',
+    email: 'you@example.com',
+    is_owner: false,
+    locked: false,
+    second_factor: true,
+    created_at: '2026-12-24T12:00:00Z',
+    last_seen_at: null,
+    used_bytes: 5_000_000,
+  }
+  const mine = { ...account, id: '1', email: 'me@example.com', is_owner: true }
+
+  it('are only for the owner', () => {
+    auth.user.is_owner = false
+    serve({})
+    expect(show(<ServerAccounts />).container).toBeEmptyDOMElement()
   })
 
   it('adds an account', async () => {
-    vi.stubGlobal('fetch', async () => Response.json({ id: '2', email: 'you@example.com' }))
-    render(<AccountSettings />)
+    const sent = serve({ 'POST /auth/accounts': { id: '2', email: 'you@example.com' } })
+    show(<ServerAccounts />)
     press('Add account')
     type(/Email/, 'you@example.com')
-    type(/Password/, 'a-password')
+    type(/^Password/, 'a-long-password')
+    type(/Your own password/, 'mine')
     press('Add account')
     expect((await screen.findByRole('status')).textContent).toMatch(/you@example.com can log in/)
+    expect(sent[0].body).toEqual({
+      email: 'you@example.com',
+      password: 'a-long-password',
+      own_password: 'mine',
+    })
+  })
+
+  it.each([
+    ['Lock you@example.com', 'Lock account', 'lock', { locked: true }],
+    ['Delete you@example.com', 'Delete account', 'delete', {}],
+    [
+      'Set password of you@example.com',
+      'Set password',
+      'password',
+      { new_password: 'a-long-password', remove_second_factor: true },
+    ],
+  ])('%s asks for the own password', async (open, action, path, body) => {
+    const sent = serve({ 'GET /auth/accounts': [mine, account] })
+    show(<ServerAccounts />)
+    fireEvent.click(await screen.findByRole('button', { name: open }))
+    if (path === 'password') {
+      type(/New password/, 'a-long-password')
+      fireEvent.click(screen.getByLabelText(/Turn off the second factor/))
+    }
+    type(/Your own password/, 'mine')
+    press(action)
+    await screen.findByRole('status')
+    expect(sent).toEqual([
+      { method: 'POST', path: `/auth/accounts/2/${path}`, body: { own_password: 'mine', ...body } },
+    ])
+    // Nobody locks the owner out.
+    expect(screen.queryByRole('button', { name: 'Lock me@example.com' })).toBeNull()
   })
 })

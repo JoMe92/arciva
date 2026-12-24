@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import Creations from '../Creations'
+import NewCreationDialog from '../../features/creations/NewCreationDialog'
+import { ThemeProvider } from '../../shared/theme'
+import * as api from '../../shared/api/creations'
+
+vi.mock('../../shared/api/creations', async (original) => ({
+  ...(await original<typeof api>()),
+  fetchCreations: vi.fn(),
+  createCreation: vi.fn(),
+  trashCreation: vi.fn(),
+  restoreCreation: vi.fn(),
+}))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const summary: api.CreationSummary = {
+  id: 'one',
+  kind: 'collage',
+  title: 'Summer',
+  project_id: null,
+  revision: 1,
+  created_at: '2026-12-24T12:00:00Z',
+  updated_at: '2026-12-24T12:00:00Z',
+  size: { width: 100, height: 150, unit: 'mm' },
+  page_count: 2,
+  photo_count: 1,
+  first_page: { background: '#ffffff', items: [] },
+  thumbs: {},
+}
+
+const show = (page: React.ReactNode) =>
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={page} />
+            <Route path="/creations/:id" element={<p>The editor</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+
+describe('Creations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  it('deletes a draft and takes it back', async () => {
+    vi.mocked(api.fetchCreations).mockResolvedValue([summary])
+    vi.mocked(api.trashCreation).mockResolvedValue()
+    vi.mocked(api.restoreCreation).mockResolvedValue()
+    show(<Creations />)
+    expect(await screen.findByText('10 × 15 cm · 2 pages · 1 photo')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Summer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(vi.mocked(api.restoreCreation).mock.calls[0][0]).toBe('one'))
+  })
+
+  it('starts a draft with the chosen photos', async () => {
+    vi.mocked(api.createCreation).mockResolvedValue({ id: 'new' } as api.Creation)
+    const photos = ['a', 'b', 'c'].map((id) => ({ id, ratio: 1.5 }))
+    show(<NewCreationDialog photos={photos} projectId="p" title="Trip" onClose={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'a4' } })
+    fireEvent.change(screen.getByLabelText(/Photos on a page/), { target: { value: '2' } })
+    expect(screen.getByText('2 pages')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('The editor')).toBeInTheDocument()
+    const [sent] = vi.mocked(api.createCreation).mock.calls[0]
+    expect(sent).toMatchObject({ kind: 'collage', title: 'Trip', project_id: 'p' })
+    expect(sent.document.size).toEqual({ width: 210, height: 297, unit: 'mm' })
+    expect(sent.document.pages.map(({ items }) => items.length)).toEqual([2, 1])
+  })
+})

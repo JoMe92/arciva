@@ -15,10 +15,12 @@ import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
+from backend.app.decoding import pool as decoding_pool
 from backend.app.imaging import (
     CAPTURE_DATE_TAGS,
     capture_date,
@@ -26,21 +28,27 @@ from backend.app.imaging import (
     sha256_file,
 )
 from backend.app.logging_utils import setup_logging
+from backend.app.originals import LocationState, OriginalsUnavailable
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
+    accounts,
     annotations,
+    creations,
     edit_images,
     galleries,
     jobs,
     modern_photos,
+    original_places,
     photo_merges,
     project_backup,
+    security_events,
     videos,
 )
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
+from backend.app.services import photo_scan
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
     build_index,
@@ -60,6 +68,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
+from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
@@ -99,6 +108,7 @@ logger.info("worker process started")
 
 PREVIEW_BACKFILL_BATCH = 25
 INDEX_BATCH = 500
+WATCH_SECONDS = 15
 
 RAW_READER = RawReaderService()
 
@@ -185,6 +195,51 @@ def _merge_metadata(
     return merged
 
 
+#: Photos that wait until the drive with the originals is back.
+_waiting_for_originals: set[str] = set()
+
+
+async def _wait_for_originals(db: AsyncSession, asset: models.Asset) -> dict[str, str]:
+    """Leave a photo as it is. What was uploaded stays on this computer meanwhile."""
+    logger.info("ingest_asset: asset=%s waits for the originals", asset.id)
+    asset.status = models.AssetStatus.QUEUED
+    asset.processing_started_at = None
+    await db.commit()
+    _waiting_for_originals.add(str(asset.id))
+    return {"waiting": "originals"}
+
+
+async def _originals_answer(storage: PosixStorage) -> bool:
+    try:
+        await asyncio.to_thread(storage.location.check_now)
+    except OriginalsUnavailable:
+        return False
+    return True
+
+
+async def continue_waiting(queue: jobs.JobQueue) -> int:
+    """Queue the photos again whose drive is back."""
+    if not _waiting_for_originals:
+        return 0
+    if PosixStorage.from_env().location.state() != LocationState.CONNECTED:
+        return 0
+    photos = list(_waiting_for_originals)
+    _waiting_for_originals.clear()
+    for asset_id in photos:
+        await queue.enqueue_job("ingest_asset", asset_id)
+    logger.info("continue_waiting: photos=%s", len(photos))
+    return len(photos)
+
+
+async def watch_originals(queue: jobs.JobQueue) -> None:
+    while True:
+        await asyncio.sleep(WATCH_SECONDS)
+        try:
+            await continue_waiting(queue)
+        except Exception:
+            logger.exception("watch_originals: next attempt follows")
+
+
 class _Imports:
     """Whether photos are being imported right now."""
 
@@ -236,14 +291,16 @@ async def _ingest_asset(asset_id: str):
             return {"error": "asset not found"}
 
         logger.info(
-            "ingest_asset: start asset=%s status=%s size=%s filename=%s",
+            "ingest_asset: start asset=%s status=%s size=%s",
             asset_id,
             asset.status,
             asset.size_bytes,
-            asset.original_filename,
         )
 
         await ensure_asset_metadata_column(db)
+
+        if storage.location.state() != LocationState.CONNECTED:
+            return await _wait_for_originals(db, asset)
 
         temp_path = storage.temp_path_for(asset_id)
         temp_exists = temp_path.exists()
@@ -322,12 +379,6 @@ async def _ingest_asset(asset_id: str):
                         timestamp=now,
                     )
                     return {"duplicate_of": str(duplicate.id)}
-
-            ext = Path(asset.original_filename).suffix.lower()
-            if not ext and original_path:
-                ext = original_path.suffix.lower()
-            if not ext:
-                ext = ".bin"
 
             asset_format = detect_asset_format(asset.original_filename, asset.mime)
             asset.format = asset_format
@@ -554,16 +605,20 @@ async def _ingest_asset(asset_id: str):
                     size=(processed[0], processed[1]),
                 )
 
-            final_path: Path
-            if temp_exists:
-                final_path = storage.move_to_originals(temp_path, sha, ext)
-            elif source_path and source_path.exists():
-                final_path = source_path
-            else:
-                final_path = storage.original_path_for(sha, ext)
-
+            if asset.sha256 and asset.sha256 != sha:
+                # The original was changed. Devices still have the file as they sent it.
+                await remember_files(db, asset.user_id, [asset.sha256], asset.id)
             asset.sha256 = sha
-            asset.storage_uri = storage.storage_key_for(final_path)
+            if temp_exists:
+                await db.refresh(asset, ["date_chosen", "taken_at"])
+                await original_places.store_new(
+                    db,
+                    storage,
+                    asset,
+                    temp_path,
+                    asset.taken_at if asset.date_chosen else taken_at,
+                )
+
             asset.width = width
             asset.height = height
             # The user may have chosen a date, even while the photo was processed.
@@ -601,6 +656,7 @@ async def _ingest_asset(asset_id: str):
             annotations.write_later((asset, state) for state in rated[:1])
             try:
                 await queue_imported(db, asset)
+                await photo_scan.queue_imported(db, asset)
             except Exception:
                 # The photo itself is imported.
                 logger.exception("ingest_asset: asset=%s not queued", asset_id)
@@ -608,9 +664,15 @@ async def _ingest_asset(asset_id: str):
             return {"ok": True, "sha256": sha}
 
         except Exception as exc:  # pragma: no cover - protection
+            if isinstance(exc, OSError) and not await _originals_answer(storage):
+                await db.rollback()
+                await db.refresh(asset)
+                return await _wait_for_originals(db, asset)
             logger.exception("ingest_asset: asset=%s failed", asset_id)
             asset.status = models.AssetStatus.ERROR
-            asset.last_error = f"{exc.__class__.__name__}: {exc}"
+            # The text of a system error has a folder of the server.
+            reason = exc.strerror if isinstance(exc, OSError) else exc
+            asset.last_error = f"{exc.__class__.__name__}: {reason}"
             asset.completed_at = datetime.now(timezone.utc)
             await db.commit()
             return {"error": str(exc)}
@@ -708,6 +770,8 @@ async def index_photos(ctx):
                     models.Asset.metadata_json,
                     models.Asset.keywords,
                     models.Asset.texts,
+                    models.Asset.place,
+                    models.Asset.film,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),
@@ -732,17 +796,34 @@ async def delete_expired_photos(ctx):
     """Delete photos that were in the trash for too long or never arrived."""
     storage = PosixStorage.from_env()
     async with SessionLocal() as db:
-        await delete_expired(db, storage, get_settings().trash_retention_days)
+        try:
+            await delete_expired(db, storage, get_settings().trash_retention_days)
+        except OriginalsUnavailable:
+            logger.warning("delete_expired_photos: the originals are not connected")
         arrived = await tidy_unfinished_uploads(db, storage)
         await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
+        await creations.delete_expired(db, get_settings().trash_retention_days)
+        await security_events.delete_old(db)
+    await delete_accounts(ctx)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 
 
+async def delete_accounts(ctx):
+    """Delete the photos of accounts that the owner of the server has removed."""
+    async with SessionLocal() as db:
+        try:
+            await accounts.delete_marked(db, PosixStorage.from_env())
+        except OriginalsUnavailable:
+            # The daily job tries it again.
+            logger.warning("delete_accounts: the originals are not connected")
+
+
 async def startup(ctx):
+    arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
@@ -752,7 +833,10 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("delete_expired_photos")
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
+    ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
+    ctx["places"] = asyncio.create_task(original_places.arrange_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
+    ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -787,7 +871,7 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "development")
+_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
 
 
 async def shutdown(ctx):
@@ -796,6 +880,7 @@ async def shutdown(ctx):
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await annotations.finish_writing()
+    await asyncio.to_thread(decoding_pool.end_all)
 
 
 class WorkerSettings:
@@ -809,7 +894,10 @@ class WorkerSettings:
         correct_capture_dates,
         index_photos,
         delete_expired_photos,
+        delete_accounts,
     ]
+    job_serializer = jobs.pack
+    job_deserializer = jobs.unpack
     max_jobs = SETTINGS.worker_concurrency
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800

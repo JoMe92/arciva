@@ -565,7 +565,7 @@ function ProjectOverviewDetails({
       </div>
       <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide">Total images</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide">Photos</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
             {data.assetCount}
           </p>

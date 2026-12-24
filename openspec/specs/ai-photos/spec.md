@@ -97,6 +97,14 @@ Library and projects SHALL find photos for a question in any language, by what t
 - **WHEN** a user types "graffiti" and photos have that word
 - **THEN** they are shown at once, and the search by meaning is offered
 
+#### Scenario: Not all photos are analyzed
+- **WHEN** a user searches by meaning while 575 photos are not analyzed
+- **THEN** the results say that these photos cannot be found this way
+
+#### Scenario: No photo has the words
+- **WHEN** a search for words finds nothing
+- **THEN** the empty page offers the search by meaning
+
 ### Requirement: Text service for the search
 With a configured text service, only descriptions, dates, ratings and questions SHALL be sent there, never photos. Without it, or if it fails, the program of the user SHALL answer.
 

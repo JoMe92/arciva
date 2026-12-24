@@ -3,10 +3,20 @@ import ReactDOM from 'react-dom/client'
 import './index.css'
 import App from './app/App'
 import { sharedToken, startPage } from './app/pages'
+import { announceNewVersion } from './shared/newVersion'
 import { ThemeProvider, primeTheme } from './shared/theme'
 
 primeTheme()
 startPage(window.location.pathname)
+
+// The server only has the files of the new version. A page that this window opens for the
+// first time after an update is missing, so the whole app is loaded again, but only once.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('arciva:reloaded-at'))
+  if (Date.now() - last < 60_000) return
+  sessionStorage.setItem('arciva:reloaded-at', String(Date.now()))
+  window.location.reload()
+})
 
 // Visitors of a shared gallery do not install the application.
 if (!sharedToken(window.location.pathname)) {
@@ -20,6 +30,8 @@ if (!sharedToken(window.location.pathname)) {
       .then(({ registerSW }) => {
         registerSW({
           immediate: true,
+          // Without this, the page reloads by itself in the middle of somebody's work.
+          onNeedReload: () => announceNewVersion(() => window.location.reload()),
           onOfflineReady() {
             console.info('Arciva is ready to work offline.')
           },

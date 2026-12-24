@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import unicodedata
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -47,6 +48,8 @@ _REPLACED_TAGS = {
     "caption": (*_DESCRIPTION_TAGS, "EXIF:ImageDescription"),
     "keywords": _KEYWORD_TAGS,
 }
+#: Besides camera and lens. A number alone would match far too much.
+_FILM_WORDS = ("stock", "format", "roll", "process", "lab", "scanner")
 _MAX_NAME = 255
 _MAX_WORDS = 10
 _MONTHS = {
@@ -101,7 +104,7 @@ def _text(value: Any) -> str:
     return " ".join(str(value).split()) if isinstance(value, (str, int, float)) else ""
 
 
-def _normalize(text: str) -> str:
+def normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
 
 
@@ -165,9 +168,9 @@ def photo_keywords(
         value = (metadata or {}).get(tag)
         for word in value if isinstance(value, list) else [value]:
             if text := _text(word):
-                words.setdefault(_normalize(text), text)
+                words.setdefault(normalize(text), text)
     for word in more or []:
-        words.setdefault(_normalize(word), word)
+        words.setdefault(normalize(word), word)
     return list(words.values())
 
 
@@ -177,6 +180,7 @@ def build_index(
     keywords: Sequence[str] | None = None,
     texts: Mapping[str, Any] | None = None,
     place: Mapping[str, Any] | None = None,
+    film: Mapping[str, Any] | None = None,
 ) -> PhotoIndex:
     data = metadata or {}
     replaced = {tag for name in texts or () for tag in _REPLACED_TAGS.get(name, ())}
@@ -198,12 +202,18 @@ def build_index(
         found += keywords or []
     for value in (texts or {}).values():
         found += value if isinstance(value, list) else [_text(value)]
+    if film:
+        # The file only knows the scanner, which can still be found.
+        found += [model, lens]
+        model = _text(film.get("camera")) or model
+        lens = _text(film.get("lens")) or lens
+        found += [_text(film.get(name)) for name in _FILM_WORDS]
     words = dict.fromkeys(filter(None, found))
     return PhotoIndex(
         model[:_MAX_NAME] or None,
         lens[:_MAX_NAME] or None,
         # A word has no line break, so it never matches across two of them.
-        _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
+        normalize("\n".join(filter(None, (filename, model, lens, *words)))),
         *photo_place(data, place),
     )
 
@@ -215,6 +225,7 @@ def index_photo(asset: models.Asset) -> None:
         asset.keywords,
         asset.texts,
         asset.place,
+        asset.film,
     )
     for name, value in index._asdict().items():
         setattr(asset, name, value)
@@ -225,18 +236,20 @@ def search_condition(
     photo_date: ColumnElement[Any],
     projects: Sequence[tuple[UUID, str, list[str] | None]],
     folders: Sequence[str] = (),
+    shown: Mapping[str, ColumnElement[bool]] = MappingProxyType({}),
 ) -> list[ColumnElement[bool]]:
     """Every word must match something: a name, a word of the metadata or the date.
 
     The projects are those of the user, with title and tags, and the folders those the
-    photos came from. Words may match different projects of a photo.
+    photos came from. Words may match different projects of a photo. `shown` has the
+    photos that show what a word means.
     """
     names = [
-        (id_, _normalize("\n".join([title, *(tags or [])])))
+        (id_, normalize("\n".join([title, *(tags or [])])))
         for id_, title, tags in projects
     ]
     conditions = []
-    for word in _normalize(text).split()[:_MAX_WORDS]:
+    for word in normalize(text).split()[:_MAX_WORDS]:
         matches: list[ColumnElement[bool]] = [
             models.Asset.search_terms.contains(word, autoescape=True),
             # A photo that is not indexed yet can at least be found by its name.
@@ -254,7 +267,9 @@ def search_condition(
                     )
                 )
             )
-        if within := [path for path in folders if word in _normalize(path)]:
+        if word in shown:
+            matches.append(shown[word])
+        if within := [path for path in folders if word in normalize(path)]:
             matches.append(
                 models.Asset.id.in_(
                     select(models.AssetFolder.asset_id).where(

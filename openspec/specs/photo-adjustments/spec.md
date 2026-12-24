@@ -83,7 +83,7 @@ While a user holds the compare button on an edited photo or the key B, the photo
 
 #### Scenario: No edits
 - **WHEN** a photo has no edits other than crop and geometry
-- **THEN** the button is not shown
+- **THEN** the button is not shown, except for developed scans in the film studio (see `film-studio`)
 
 ### Requirement: Before and after side by side
 Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
@@ -116,7 +116,7 @@ Users SHALL be able to show a histogram of the photo as it is on the screen, wit
 - **THEN** it does not count as lost shadows
 
 ### Requirement: Transfer edits
-A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred.
+A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred. The development of a scan of film is only transferred if the user chooses it.
 
 #### Scenario: Paste to a selection
 - **WHEN** a user copies the edits of one photo, selects three others and chooses "Paste edits"
@@ -139,7 +139,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop and geometry are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"

@@ -9,7 +9,7 @@ export default function MeaningSearchBar({
   meaning: MeaningSearch
   className?: string
 }) {
-  const { active, available, pending, photos, error, ask, leave } = meaning
+  const { active, available, pending, photos, error, unknown, ask, leave } = meaning
   if (!available && !active) return null
   const button = 'min-h-11 font-semibold underline underline-offset-4 lg:min-h-8'
   return (
@@ -37,6 +37,12 @@ export default function MeaningSearchBar({
                   ? 'Best matches first'
                   : 'No photo fits.'}
           </span>
+          {!pending && !error && unknown ? (
+            <span className="text-text-muted">
+              {unknown.toLocaleString('en')} {unknown === 1 ? 'photo is' : 'photos are'} not
+              analyzed yet and cannot be found this way. Analyze them in Settings → AI.
+            </span>
+          ) : null}
           {error ? (
             <button type="button" onClick={ask} className={button}>
               Try again

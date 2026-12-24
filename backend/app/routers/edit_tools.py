@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
+from ..middleware import STREAMED
 from ..security import get_current_user
 from ..services import derivatives, edit_images, edit_models, object_tools, selections
 from ..storage import PosixStorage
@@ -67,7 +68,7 @@ async def _preview_of(
 async def select_part(
     asset_id: UUID,
     body: schemas.SelectionIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.SelectionOut:
     """Makes an exact mask of the sky, an object or what was drawn roughly, and keeps it
@@ -93,7 +94,7 @@ async def select_part(
 async def view_mask(
     asset_id: UUID,
     body: schemas.MaskViewIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> Response:
     """The photo with a mask in red and a grid of places, for checking the mask."""
@@ -111,7 +112,7 @@ async def view_mask(
 async def find_object(
     asset_id: UUID,
     body: schemas.FindObjectIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ):
     """The object at some points of a photo, for devices that cannot find it."""
@@ -128,6 +129,7 @@ async def find_object(
 
 @router.post(
     "/edit-tools/fill",
+    max_body_size=STREAMED,
     response_class=Response,
     openapi_extra={
         "requestBody": {

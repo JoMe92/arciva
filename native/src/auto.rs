@@ -3,6 +3,7 @@
 //! The values undo what the renderer does in `operations.rs`, in the same order:
 //! exposure, contrast, highlights and shadows, then the color balance.
 
+use crate::film::Film;
 use crate::photo;
 use image::{imageops, RgbImage};
 use serde::Serialize;
@@ -50,8 +51,12 @@ pub struct Rect {
     pub height: f64,
 }
 
-pub fn suggest(bytes: &[u8]) -> Result<Suggestion, String> {
-    let image = photo::flatten(photo::open(bytes, 0)?.image);
+pub fn suggest(bytes: &[u8], film: Option<&Film>) -> Result<Suggestion, String> {
+    let image = photo::open(bytes, 0)?.image;
+    let image = photo::flatten(match film {
+        Some(film) => film.develop(image),
+        None => image,
+    });
     let (width, height) = photo::fit(image.width(), image.height(), LONG_EDGE);
     let image = if (width, height) == image.dimensions() {
         image
@@ -288,7 +293,7 @@ mod tests {
     fn suggestion(image: RgbImage) -> Suggestion {
         let mut png = std::io::Cursor::new(Vec::new());
         image.write_to(&mut png, image::ImageFormat::Png).unwrap();
-        suggest(png.get_ref()).unwrap()
+        suggest(png.get_ref(), None).unwrap()
     }
 
     /// Values from `low` to `high` in all parts of the image.
@@ -364,7 +369,7 @@ mod tests {
         let tilted = bricks(3.0);
         let mut png = std::io::Cursor::new(Vec::new());
         tilted.write_to(&mut png, image::ImageFormat::Png).unwrap();
-        let suggestion = suggest(png.get_ref()).unwrap();
+        let suggestion = suggest(png.get_ref(), None).unwrap();
         let edits = format!(
             r#"{{"crop":{}}}"#,
             serde_json::to_string(&suggestion.crop.unwrap()).unwrap()

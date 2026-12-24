@@ -1,0 +1,126 @@
+import { useCallback, useRef, useState, type RefObject } from 'react'
+import { countLabel } from '../../hub/utils'
+import type { FilmAnalysis } from '../../../shared/api/assets'
+import {
+  areQuickFixStatesEqual,
+  createDefaultQuickFixState,
+  type QuickFixState,
+} from '../quickFixState'
+import { startFilm } from './profiles'
+import type { FilmKind } from './types'
+
+/** Few enough for a quick answer, so a whole roll shows progress. */
+const BATCH = 12
+
+type States = Record<string, QuickFixState>
+type Step = { description: string; undo: () => void; redo: () => void }
+
+/** What to take over from the analysis of a scan. */
+export type FilmPart = 'all' | 'frame'
+
+/** The edits of a scan with what was found on it. A crop of the user stays. */
+export function withAnalysis(
+  own: QuickFixState,
+  found: FilmAnalysis,
+  part: FilmPart
+): QuickFixState {
+  const uncropped = !own.crop.rect && !own.crop.rotation && !own.crop.aspectRatio
+  const next = part === 'all' ? { ...own, film: startFilm(found, own.film) } : { ...own }
+  if (found.crop && (uncropped || part === 'frame'))
+    next.crop = { ...found.crop, aspectRatio: null }
+  return next
+}
+
+/** Develops scans of film with values that suit each of them. */
+export function useFilmDeveloper({
+  analyze,
+  statesRef,
+  apply,
+  inOrder,
+  notify,
+  pushStep,
+}: {
+  /** Leaves out photos that cannot be analysed. */
+  analyze: (ids: string[], kind: FilmKind | null) => Promise<Record<string, FilmAnalysis>>
+  /** The newest edits, which may change while the photos are analysed. */
+  statesRef: RefObject<States>
+  apply: (states: States) => void
+  /** Runs a change after the ones that were asked for before it. */
+  inOrder: (task: () => void | Promise<void>) => void
+  notify: (notice: { message: string; step?: Step }) => void
+  pushStep: (step: Step) => void
+}) {
+  const busyRef = useRef(false)
+  /** How many photos are done, while it works. */
+  const [progress, setProgress] = useState<{ done: number; all: number } | null>(null)
+
+  const run = useCallback(
+    async (ids: string[], kind: FilmKind | null, part: FilmPart) => {
+      const found: Record<string, FilmAnalysis> = {}
+      let failed = false
+      try {
+        for (let start = 0; start < ids.length; start += BATCH) {
+          setProgress({ done: start, all: ids.length })
+          Object.assign(found, await analyze(ids.slice(start, start + BATCH), kind))
+        }
+      } catch (error) {
+        console.error('Failed to analyse scans', error)
+        failed = true
+      }
+
+      const before: States = {}
+      const after: States = {}
+      for (const [id, analysis] of Object.entries(found)) {
+        const own = statesRef.current[id] ?? createDefaultQuickFixState()
+        const next = withAnalysis(own, analysis, part)
+        if (areQuickFixStatesEqual(own, next)) continue
+        before[id] = own
+        after[id] = next
+      }
+      const count = Object.keys(after).length
+      const step = {
+        description: part === 'all' ? 'Develop film' : 'Find frame',
+        undo: () => inOrder(() => apply(before)),
+        redo: () => inOrder(() => apply(after)),
+      }
+      if (count) {
+        pushStep(step)
+        apply(after)
+      }
+
+      const missed = ids.length - Object.keys(found).length
+      const one = ids.length === 1
+      if (missed) {
+        const reason = failed
+          ? ' Please check your connection and try again.'
+          : ' The preview may not be ready yet.'
+        notify({
+          message: `${one ? 'The photo' : countLabel(missed)} could not be analysed.${reason}`,
+          step: count ? step : undefined,
+        })
+      } else if (part === 'frame' && !count) {
+        notify({ message: one ? 'No edge was found around the picture.' : 'No edges were found.' })
+      } else if (!one) {
+        const done = part === 'all' ? 'developed' : 'cropped to the picture'
+        notify({ message: `${countLabel(count)} ${done}.`, step })
+      }
+    },
+    [analyze, apply, inOrder, notify, pushStep, statesRef]
+  )
+
+  const develop = useCallback(
+    (ids: string[], kind: FilmKind | null = null, part: FilmPart = 'all') => {
+      if (!ids.length || busyRef.current) return
+      busyRef.current = true
+      setProgress({ done: 0, all: ids.length })
+      inOrder(() =>
+        run(ids, kind, part).finally(() => {
+          busyRef.current = false
+          setProgress(null)
+        })
+      )
+    },
+    [inOrder, run]
+  )
+  return { develop, progress }
+}

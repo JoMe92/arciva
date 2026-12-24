@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import enum
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -98,9 +99,30 @@ class User(Base):
         String(255), nullable=False, unique=True, index=True
     )
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # The name of the folder with the originals. Set with the first photo.
+    originals_folder: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True, unique=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    #: Manages the accounts of this server. Nullable like all columns added later.
+    is_owner: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: Set while the owner does not let this account in.
+    locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Set until the worker has deleted all photos of this account.
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Of the authenticator app, encrypted. In use only after the first right code.
+    totp_secret: Mapped[Optional[str]] = mapped_column(Text)
+    totp_enabled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: The time of the last code, as each may be used only once.
+    totp_last_step: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Hashes of the codes that are left.
+    recovery_codes: Mapped[Optional[list[str]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql")
+    )
+    #: When the user last looked at the list of devices.
+    devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class UserSession(Base):
@@ -119,6 +141,29 @@ class UserSession(Base):
     )
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    device: Mapped[Optional[str]] = mapped_column(String(80))
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45))
+    #: Whether nobody had logged in to this account on the device before.
+    new_device: Mapped[Optional[bool]] = mapped_column(Boolean)
+
+
+class SecurityEvent(Base):
+    """Logins and changes of accounts, for the question "was that me?"."""
+
+    __tablename__ = "security_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    #: Whom it is about. Empty when the account is gone.
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[Optional[str]] = mapped_column(String(255))
+    device: Mapped[Optional[str]] = mapped_column(String(80))
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, index=True
     )
 
 
@@ -183,6 +228,8 @@ class Asset(Base):
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
+        # Finds names that are taken. Network drives often ignore upper and lower case.
+        Index("ix_assets_original", text("lower(storage_uri)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
@@ -242,6 +289,9 @@ class Asset(Base):
     # What the user wrote: title, caption, keywords and copyright. These replace those
     # in the file, also if they are empty. What is missing here is as in the file.
     texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # What the user knows about a photo on film: the film, the camera, the frame and so
+    # on. See `schemas.FilmData`.
+    film: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Where the user says the photo was taken: latitude and longitude, or both without a
     # value for nowhere. NULL is the place in the file.
     place: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
@@ -285,6 +335,43 @@ class AssetFolder(Base):
     )
     # The name says that the folder has finished photos instead of originals.
     exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Upload(Base):
+    """A file that is on its way. It goes on after a break, also of the server."""
+
+    __tablename__ = "uploads"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # What the device says about the file, if it does.
+    sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # The photo of the account that already has this file.
+    duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class KnownFile(Base):
+    """A file that an account sent, but that is not the original of a photo.
+
+    It was merged into another photo, or its photo was deleted for good. Devices ask
+    for it, so that they do not send the file again.
+    """
+
+    __tablename__ = "known_files"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Made like `Asset.sha256`.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The photo that has this file now. NULL if it was deleted.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
 
 class ProjectAssetPair(Base):
@@ -442,6 +529,14 @@ class MetadataState(Base):
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
     )
+    # When stars, label or flag were changed, and when the edits, on whatever device.
+    # NULL before these columns existed.
+    marked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    edited_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -542,6 +637,35 @@ class Look(Base):
     )
 
 
+class Creation(Base):
+    """A draft that a user makes of photos, such as a collage."""
+
+    __tablename__ = "creations"
+    __table_args__ = (Index("ix_creations_user", "user_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    # The project whose edits the photos have.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    #: Same format as schemas.CreationDocument.
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    # Rises with every change, so that two devices do not overwrite each other.
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    trashed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class SmartAlbum(Base):
     """Filters of the library under a name. Its photos are looked up each time."""
 
@@ -570,8 +694,10 @@ class Gallery(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
-    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    #: The fingerprint of the secret part of the link, see services/sealed.py.
     token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    #: The secret part itself, encrypted, because the owner copies the link again later.
+    sealed_token: Mapped[Optional[str]] = mapped_column(Text)
     downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -585,6 +711,11 @@ class Gallery(Base):
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: What visitors have to enter. Empty: the link is enough.
+    password_hash: Mapped[Optional[str]] = mapped_column(Text)
+    #: How often the gallery was opened, and when last.
+    views: Mapped[Optional[int]] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class EditVersion(Base):
@@ -691,6 +822,125 @@ class PhotoVector(Base):
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class PhotoScan(Base):
+    """What the models on this computer did with a photo, or that it still waits."""
+
+    __tablename__ = "photo_scans"
+    __table_args__ = (Index("ix_photo_scans_waiting", "status", "queued_at"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SAEnum(
+            AnalysisStatus,
+            name="scanstatus",
+            native_enum=False,
+            values_callable=lambda enum_cls: [entry.value for entry in enum_cls],
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AnalysisStatus.WAITING,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # What was looked for, as the user turns both on separately.
+    with_things: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    with_people: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The other file of a RAW and JPEG pair, which has the things of both.
+    same_as: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Subject(Base):
+    """One person, animal or thing that is in several photos."""
+
+    __tablename__ = "subjects"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Person, animal or thing.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Empty for a group of faces nobody has named yet.
+    name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class PhotoThing(Base):
+    """A person, an animal or a thing in a photo."""
+
+    __tablename__ = "photo_things"
+    __table_args__ = (
+        Index("ix_photo_things_kind", "user_id", "label", "asset_id"),
+        Index("ix_photo_things_subject", "subject_id", "asset_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # Person, animal, thing, or photo for the photo as a whole.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # As the detector names it. NULL if the user marked it.
+    label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # Left, top, width and height as fractions, for the orientation of the file. Turning
+    # the photo changes nothing here.
+    box: Mapped[list[float]] = mapped_column(JSON, nullable=False)
+    face_box: Mapped[Optional[list[float]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    # A small or unclear face may join a person, but never starts one.
+    face_clear: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Marked by the user, or found by a model.
+    marked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The user does not want to see it. Kept, or the next scan would find it again.
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    subject_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True
+    )
+    # The user said so. The models never change that.
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ThingVector(Base):
+    """What a thing or a face looks like, as numbers that can be compared."""
+
+    __tablename__ = "thing_vectors"
+
+    thing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("photo_things.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Those of different models cannot be compared.
+    model: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # 16-bit floats, of length 1 together.
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class ThingRefusal(Base):
+    """The user said that this is not that person or thing."""
+
+    __tablename__ = "thing_refusals"
+
+    thing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("photo_things.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class ExportJobStatus(str, enum.Enum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -794,6 +1044,20 @@ class BulkImageExport(Base):
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+def _note_time(column: str) -> Callable[..., None]:
+    def note(state: MetadataState, value: Any, before: Any, _event: Any) -> None:
+        if value != before:
+            setattr(state, column, _now())
+
+    return note
+
+
+# When two devices changed the same photo, these times decide.
+for _name in ("rating", "color_label", "picked", "rejected"):
+    event.listen(getattr(MetadataState, _name), "set", _note_time("marked_at"))
+event.listen(MetadataState.edits, "set", _note_time("edited_at"))
 
 
 @event.listens_for(Session, "do_orm_execute")

@@ -1,10 +1,10 @@
 import logging
 import mimetypes
 import os
-import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -13,7 +13,17 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
-from .deps import get_settings
+import arciva_imaging
+from . import db
+from .deps import get_settings, without_password
+from .middleware import (
+    MAX_JSON_BYTES,
+    KnownHostMiddleware,
+    SameOriginMiddleware,
+    SecurityHeadersMiddleware,
+    SignedInMiddleware,
+    without_token,
+)
 from .routers import (
     project_backups,
     projects,
@@ -26,6 +36,8 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    creations,
+    device_changes,
     moves,
     trash,
     edit_tools,
@@ -37,10 +49,12 @@ from .routers import (
     network,
     processing,
     storage_space,
+    things,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
-from .services import annotations, jobs
+from .originals import OriginalsUnavailable
+from .services import annotations, jobs, setup_code
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -105,11 +119,6 @@ class SPAStaticFiles(StaticFiles):
         return response
 
 
-def without_token(path: str) -> str:
-    """The path for the log. Whoever knows the token of a gallery can open it."""
-    return re.sub(r"^/(g|v1/shared)/[^/]+", r"/\1/…", path)
-
-
 class RequestLogMiddleware:
     """Logs every request once and answers unexpected errors.
 
@@ -165,11 +174,24 @@ class TextGZipMiddleware(GZipMiddleware):
             await super().__call__(scope, receive, send)
 
 
+def hide_tokens(span: Any, scope: Scope) -> None:
+    """Traces must not contain the secret addresses of galleries either."""
+    path = scope.get("path", "")
+    hidden = without_token(path)
+    if span is None or not span.is_recording() or hidden == path:
+        return
+    for name, value in dict(getattr(span, "attributes", None) or {}).items():
+        if isinstance(value, str) and path in value:
+            span.set_attribute(name, value.replace(path, hidden))
+    span.update_name(f"{scope.get('method', '')} {hidden}".strip())
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     setup_logging(s.logs_dir)
     startup_logger.info("Starting Arciva backend (env=%s)", s.app_env)
-    startup_logger.info("Using database: %s", s.database_url or s.app_db_path)
+    db_label = without_password(s.database_url) if s.database_url else s.app_db_path
+    startup_logger.info("Using database: %s", db_label)
     startup_logger.info("Using media root: %s", s.fs_root)
     startup_logger.info(
         "CORS allow_origins: %s", ", ".join(s.allowed_origins) or "<none>"
@@ -191,10 +213,12 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        db_label = s.database_url or s.app_db_path
+        arciva_imaging.limit_pixels(s.max_megapixels * 1_000_000)
         startup_logger.info("Ensuring base schema on %s", db_label)
         await ensure_base_schema()
         startup_logger.info("Base schema ready on %s", db_label)
+        async with db.SessionLocal() as session:
+            await setup_code.announce(session)
         if s.redis_url:
             yield
             await annotations.finish_writing()
@@ -210,10 +234,23 @@ def create_app() -> FastAPI:
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
-    app = FastAPI(title="Arciva API", version="0.49.0", lifespan=lifespan)
+    # Only developers need the description of the API.
+    with_docs = s.app_env.lower() in ("dev", "test")
+    app = FastAPI(
+        title="Arciva API",
+        version="0.49.0",
+        lifespan=lifespan,
+        max_body_size=MAX_JSON_BYTES,
+        docs_url="/docs" if with_docs else None,
+        redoc_url="/redoc" if with_docs else None,
+        openapi_url="/openapi.json" if with_docs else None,
+    )
     if _OTEL_AVAILABLE and tracer_provider:
-        FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
+        FastAPIInstrumentor.instrument_app(
+            app, tracer_provider=tracer_provider, server_request_hook=hide_tokens
+        )
 
+    app.add_middleware(SignedInMiddleware)
     app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
         CORSMiddleware,
@@ -223,7 +260,15 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # The last one is the first that sees a request.
+    app.add_middleware(SameOriginMiddleware, settings=s)
+    app.add_middleware(KnownHostMiddleware, settings=s)
     app.add_middleware(RequestLogMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, settings=s)
+
+    @app.exception_handler(OriginalsUnavailable)
+    async def originals_unavailable(_request, exc: OriginalsUnavailable):
+        return JSONResponse({"detail": str(exc)}, status_code=503)
 
     app.include_router(auth.router)
     app.include_router(project_backups.router)
@@ -234,6 +279,8 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(creations.router)
+    app.include_router(device_changes.router)
     app.include_router(edit_versions.router)
     app.include_router(smart_albums.router)
     app.include_router(photo_merges.router)
@@ -248,6 +295,7 @@ def create_app() -> FastAPI:
     app.include_router(network.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)
+    app.include_router(things.router)
 
     @app.get("/health")
     async def health():

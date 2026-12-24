@@ -29,7 +29,7 @@ export function useAutoAdjust({
   save: (ids: string[]) => Promise<boolean>
   /** Runs a change after the ones that were asked for before it. */
   inOrder: (task: () => void | Promise<void>) => void
-  notify: (notice: { message: string; step?: Step }) => void
+  notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep: (step: Step) => void
 }) {
   const busyRef = useRef(false)

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .. import schemas
 
 # The font of Pillow has no umlauts and accents.
-_FONT = Path(__file__).parent.parent / "fonts" / "DejaVuSans.ttf"
+FONT_FILE = Path(__file__).parent.parent / "fonts" / "DejaVuSans.ttf"
 # Larger than most photos need it: getting smaller costs no sharpness.
 _SIZE = 160
 
@@ -19,7 +19,7 @@ _SIZE = 160
 @lru_cache(maxsize=1)
 def _font() -> ImageFont.FreeTypeFont:
     # Other ways to place the letters are not on every system.
-    return ImageFont.truetype(_FONT, _SIZE, layout_engine=ImageFont.Layout.BASIC)
+    return ImageFont.truetype(FONT_FILE, _SIZE, layout_engine=ImageFont.Layout.BASIC)
 
 
 def caption_font(size: int) -> ImageFont.FreeTypeFont:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from io import BytesIO
 from pathlib import Path
 from uuid import UUID
 
@@ -11,10 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_EXTENSIONS, VIDEO_FORMATS
+from ..decoding import pool
 
-#: Many videos begin with a black or blurred picture.
-_SKIPPED_SECONDS = 1
-_JPEG_QUALITY = 90
 #: What browsers are told. They play QuickTime files only as MP4, which are alike.
 _MEDIA_TYPES = {
     ".webm": "video/webm",
@@ -45,23 +42,7 @@ def media_type(name: str | Path) -> str:
 
 def picture(path: Path) -> bytes:
     """An upright picture of the video. Raises ValueError if it cannot be read."""
-    # Takes a while to load, and most processes never need it.
-    import av
-
     try:
-        with av.open(str(path)) as video:
-            stream = video.streams.video[0]
-            length = (video.duration or 0) / av.time_base
-            if length > 2 * _SKIPPED_SECONDS:
-                video.seek(_SKIPPED_SECONDS * av.time_base)
-            frame = next(video.decode(stream))
-            image = frame.to_image()
-            # Phones film on their side and note how to turn the video.
-            if frame.rotation:
-                image = image.rotate(frame.rotation, expand=True)
-    # Damaged files raise nearly anything.
-    except Exception as exc:
+        return pool.ask("films", path, {"operation": "picture"})[1]
+    except pool.DecodingError as exc:
         raise ValueError(f"cannot read the video: {exc}") from exc
-    buffer = BytesIO()
-    image.convert("RGB").save(buffer, "JPEG", quality=_JPEG_QUALITY)
-    return buffer.getvalue()

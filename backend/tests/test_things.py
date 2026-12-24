@@ -1,0 +1,676 @@
+"""People and things in photos. The models are replaced, as they are large."""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+
+import numpy as np
+import pytest
+import pytest_asyncio
+from PIL import Image
+from sqlalchemy import delete, func, select
+
+from backend.app import models
+from backend.app.services import (
+    object_tools,
+    photo_scan,
+    recognition_models,
+    subjects,
+    thing_kinds,
+    trash,
+)
+from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT, file_variant
+from backend.app.services.model_files import ModelUnavailable
+from backend.app.services.recognition_models import Face, Found
+from backend.app.storage import PosixStorage
+
+from test_image_pipeline import USER_ID, add_photo  # noqa: F401
+
+NOON = datetime(2026, 5, 1, 12, tzinfo=timezone.utc)
+BIKE_BOX = (0.1, 0.5, 0.4, 0.4)
+PERSON_BOX = (0.5, 0.1, 0.4, 0.8)
+FACE_BOX = (0.6, 0.15, 0.2, 0.2)
+
+
+def _jpeg(size=(800, 400)) -> bytes:
+    with BytesIO() as buffer:
+        Image.new("RGB", size, (90, 90, 90)).save(buffer, format="JPEG")
+        return buffer.getvalue()
+
+
+def _towards(first: int, second: int, closeness: float, size: int) -> np.ndarray:
+    """A vector with this closeness to the one of `first`."""
+    vector = np.zeros(size, np.float32)
+    vector[first] = closeness
+    vector[second] = (1 - closeness**2) ** 0.5
+    return vector
+
+
+class FakeModels:
+    """Finds in each photo what the test says is there."""
+
+    def __init__(self):
+        self.found: list[Found] = []
+        self.faces: list[Face] = []
+        self.look = _towards(0, 1, 1, 768)
+        self.whose = _towards(0, 1, 1, 128)
+        self.error: Exception | None = None
+
+    def find_things(self, image):
+        if self.error:
+            raise self.error
+        return self.found
+
+    def find_faces(self, image):
+        # Only in the whole photo, and not in a part of it.
+        return self.faces if image.width == 800 else []
+
+    def describe(self, image):
+        return self.look
+
+    def describe_face(self, image, face):
+        return self.whose
+
+
+BIKE = Found(BIKE_BOX, "Bicycle", 0.9)
+PERSON = Found(PERSON_BOX, "Person", 0.9)
+FACE = Face(FACE_BOX, np.zeros((5, 2), np.float32), 0.95)
+
+
+@pytest.fixture
+def seen(monkeypatch):
+    fake = FakeModels()
+    for name in ("find_things", "find_faces", "describe", "describe_face"):
+        monkeypatch.setattr(recognition_models, name, getattr(fake, name))
+    return fake
+
+
+@pytest_asyncio.fixture
+async def scan(client, add_photo, seen, monkeypatch, TestSessionLocal):  # noqa: F811
+    """Adds a photo and looks at it."""
+    monkeypatch.setattr(photo_scan, "SessionLocal", TestSessionLocal)
+    async with TestSessionLocal() as db:
+        await photo_scan.forget_all(db, USER_ID)
+        await db.commit()
+
+    async def _scan(look=None, whose=None, name="photo.jpg", **values):
+        asset = await add_photo(_jpeg(), name)
+        if look is not None:
+            seen.look = _towards(0, 1, look, 768)
+        if whose is not None:
+            seen.whose = whose
+        async with TestSessionLocal() as db:
+            row = await db.get(models.Asset, asset.id)
+            for key, value in values.items():
+                setattr(row, key, value)
+            variant = file_variant(LARGE_PREVIEW_VARIANT, row.turn, row.developed)
+            path = PosixStorage.from_env().derivative_path(row.sha256, variant, "jpg")
+            path.write_bytes(_jpeg())
+            await photo_scan.queue_imported(db, row)
+        while await photo_scan.scan_next():
+            pass
+        return asset
+
+    yield _scan
+    async with TestSessionLocal() as db:
+        await photo_scan.save_settings(db, USER_ID, photo_scan.ScanSettings())
+        await photo_scan.forget_all(db, USER_ID)
+        await db.commit()
+
+
+async def _switch(client, things=True, people=False):
+    body = {"things": things, "people": people}
+    response = await client.put("/v1/recognition", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def _things(client, asset):
+    response = await client.get(f"/v1/assets/{asset.id}/things")
+    assert response.status_code == 200, response.text
+    return response.json()["things"]
+
+
+async def _library(client, filters: str) -> set[str]:
+    response = await client.get(
+        "/v1/image-hub/assets", params={"mode": "all", "filters": filters}
+    )
+    assert response.status_code == 200, response.text
+    return {asset["asset_id"] for asset in response.json()["assets"]}
+
+
+async def _matches(client, thing, **params):
+    url = f"/v1/things/{thing['id']}/matches"
+    response = await client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    return {match["asset"]["asset_id"]: match for match in response.json()["matches"]}
+
+
+async def _count(TestSessionLocal, table, *where) -> int:
+    async with TestSessionLocal() as db:
+        return await db.scalar(select(func.count()).select_from(table).where(*where))
+
+
+@pytest_asyncio.fixture
+async def as_other(app, TestSessionLocal):
+    """Lets the requests of the client come from another account."""
+    from backend.app import security
+
+    other = models.User(
+        id=uuid.uuid4(), email=f"{uuid.uuid4()}@example.com", password_hash="x"
+    )
+    async with TestSessionLocal() as db:
+        db.add(other)
+        await db.commit()
+
+    def _become():
+        app.dependency_overrides[security.get_current_user] = lambda: other
+        return other
+
+    yield _become
+    app.dependency_overrides.pop(security.get_current_user, None)
+
+
+# --- looking at photos ---
+
+
+@pytest.mark.asyncio
+async def test_off_until_turned_on(client, scan, seen, TestSessionLocal):
+    seen.found = [BIKE, PERSON]
+    state = (await client.get("/v1/recognition")).json()
+    assert (state["things"], state["people"]) == (False, False)
+    photo = await scan()
+    assert await _things(client, photo) == []
+    assert not await _count(
+        TestSessionLocal, models.PhotoThing, models.PhotoThing.asset_id == photo.id
+    )
+    assert (await client.post("/v1/recognition/photos")).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_things_without_people(client, scan, seen, TestSessionLocal):
+    await _switch(client)
+    seen.found, seen.faces = [BIKE, PERSON], [FACE]
+    photo = await scan()
+    (bike,) = await _things(client, photo)
+    assert (bike["label"], bike["kind"]) == ("Bicycle", "thing")
+    assert bike["box"] == pytest.approx(BIKE_BOX)
+    assert bike["subject"] is None
+    # Without the consent, there is nothing that recognises a person.
+    people = select(models.PhotoThing.id).where(models.PhotoThing.kind == "person")
+    vector = models.ThingVector
+    assert not await _count(TestSessionLocal, vector, vector.thing_id.in_(people))
+    assert not await _count(
+        TestSessionLocal, vector, vector.model == recognition_models.FACE_MODEL
+    )
+    # That there is somebody can still be found.
+    assert await _library(client, '{"things": ["person"]}') == {str(photo.id)}
+
+
+@pytest.mark.asyncio
+async def test_older_photos(client, scan, seen, TestSessionLocal):
+    seen.found = [BIKE]
+    photo = await scan()
+    before = await _switch(client)
+    assert before["new"] >= 1 and before["done"] == before["waiting"] == 0
+    state = (await client.post("/v1/recognition/photos")).json()
+    assert (state["new"], state["waiting"]) == (0, before["new"])
+    async with TestSessionLocal() as db:
+        waiting = await db.get(models.PhotoScan, photo.id)
+        assert waiting.status == models.AnalysisStatus.WAITING
+    state = (await client.delete("/v1/recognition/photos")).json()
+    assert (state["new"], state["waiting"]) == (before["new"], 0)
+    # With people, all have to be looked at again.
+    photo = await scan()
+    assert (await client.get("/v1/recognition")).json()["done"] == 1
+    assert (await _switch(client, people=True))["done"] == 0
+
+
+@pytest.mark.asyncio
+async def test_turned_photo(client, scan, seen):
+    """The place stays right, whenever the photo is turned."""
+    await _switch(client)
+    seen.found = [BIKE]
+    photo = await scan(turn=1)
+    assert (await _things(client, photo))[0]["box"] == pytest.approx(BIKE_BOX)
+    x, y, width, height = BIKE_BOX
+    for quarters in range(1, 5):
+        assert photo_scan.turned(
+            photo_scan.turned(BIKE_BOX, quarters), -quarters
+        ) == pytest.approx(BIKE_BOX)
+    # Clockwise, what was at the bottom is on the left.
+    assert photo_scan.turned(BIKE_BOX, 1) == pytest.approx(
+        (1 - y - height, x, height, width)
+    )
+
+
+@pytest.mark.asyncio
+async def test_errors(client, scan, seen, monkeypatch, TestSessionLocal):
+    await _switch(client)
+    seen.error = ValueError("broken")
+    photo = await scan()
+    async with TestSessionLocal() as db:
+        row = await db.get(models.PhotoScan, photo.id)
+        assert (row.status, row.attempts) == (models.AnalysisStatus.FAILED, 3)
+    assert (await client.get("/v1/recognition")).json()["failed"] == 1
+
+    # Without the models, photos wait and the user learns why.
+    seen.error = ModelUnavailable("offline")
+    with pytest.raises(ModelUnavailable):
+        await scan()
+    state = (await client.get("/v1/recognition")).json()
+    assert state["waiting"] == 1 and "internet" in state["problem"]
+    seen.error = None
+    await photo_scan.scan_next()
+    state = (await client.get("/v1/recognition")).json()
+    assert (state["waiting"], state["problem"]) == (0, None)
+
+
+@pytest.mark.asyncio
+async def test_pair_has_things_once(client, scan, seen, TestSessionLocal):
+    await _switch(client)
+    seen.found = [BIKE]
+    raw = await scan(name="IMG_1.CR2", taken_at=NOON, format="RAW")
+    jpeg = await scan(name="IMG_1.JPG", taken_at=NOON)
+    thing = models.PhotoThing
+    assert not await _count(TestSessionLocal, thing, thing.asset_id == jpeg.id)
+    (bike,) = await _things(client, jpeg)
+    assert [bike] == await _things(client, raw)
+    both = {str(raw.id), str(jpeg.id)}
+    assert await _library(client, '{"things": ["bicycle"]}') == both
+
+    # One is deleted for good. The other one keeps what the user said.
+    await client.put(f"/v1/things/{bike['id']}/name", json={"name": "Rosi"})
+    async with TestSessionLocal() as db:
+        await trash.move_to_trash(db, [raw.id], USER_ID)
+        await trash.empty_trash(
+            db, PosixStorage.from_env(), user_id=USER_ID, asset_ids=[raw.id]
+        )
+    (kept,) = await _things(client, jpeg)
+    assert (kept["id"], kept["subject"]["name"]) == (bike["id"], "Rosi")
+
+
+@pytest.mark.asyncio
+async def test_looking_again_keeps_decisions(client, scan, seen, TestSessionLocal):
+    await _switch(client)
+    dog = Found((0.6, 0.6, 0.3, 0.3), "Dog", 0.8)
+    seen.found = [BIKE, dog]
+    photo = await scan()
+    things = {thing["label"]: thing for thing in await _things(client, photo)}
+    url = f"/v1/things/{things['Bicycle']['id']}/name"
+    assert (await client.put(url, json={"name": "Rosi"})).status_code == 200
+    response = await client.delete(f"/v1/things/{things['Dog']['id']}")
+    assert response.status_code == 204
+    async with TestSessionLocal() as db:
+        row = await db.get(models.PhotoScan, photo.id)
+        row.status = models.AnalysisStatus.WAITING
+        await db.commit()
+    # A little different, as another model would say.
+    seen.found = [BIKE._replace(box=(0.12, 0.5, 0.4, 0.4)), dog]
+    assert await photo_scan.scan_next()
+    (bike,) = await _things(client, photo)
+    assert bike["id"] == things["Bicycle"]["id"]
+    assert bike["subject"]["name"] == "Rosi" and bike["confirmed"]
+
+
+# --- the same thing ---
+
+
+@pytest.mark.asyncio
+async def test_where_else(client, scan, seen):
+    await _switch(client)
+    seen.found = [BIKE]
+    first = await scan(look=1)
+    same = await scan(look=subjects.SAME_THING + 0.02)
+    similar = await scan(look=subjects.SIMILAR_THING + 0.02)
+    await scan(look=subjects.SIMILAR_THING - 0.1)
+    seen.found = [Found(BIKE_BOX, "Dog", 0.9)]
+    dog = await scan(look=1)
+
+    (bike,) = await _things(client, first)
+    matches = await _matches(client, bike)
+    assert list(matches) == [str(same.id), str(similar.id)]
+    assert matches[str(same.id)]["probable"]
+    assert not matches[str(similar.id)]["probable"]
+    # The detector may have been wrong about the kind.
+    assert str(dog.id) in await _matches(client, bike, everything=True)
+
+    # Nothing is assigned without the user.
+    assert (await client.get("/v1/subjects")).json() == []
+    answer = {
+        "same": [matches[str(similar.id)]["thing_id"]],
+        "different": [matches[str(same.id)]["thing_id"]],
+    }
+    response = await client.post(f"/v1/things/{bike['id']}/same", json=answer)
+    assert response.status_code == 200, response.text
+    matches = await _matches(client, bike)
+    assert matches[str(similar.id)]["confirmed"]
+    assert str(same.id) not in matches
+
+    # The next shot looks more like the refused one, so it is not suggested.
+    seen.found = [BIKE]
+    refused = await scan(look=subjects.SAME_THING + 0.02)
+    assert str(refused.id) not in await _matches(client, bike)
+
+
+@pytest.mark.asyncio
+async def test_names_and_filters(client, scan, seen):
+    await _switch(client)
+    seen.found = [BIKE]
+    first, second = await scan(look=1), await scan(look=0.9)
+    seen.found = [BIKE, Found((0.6, 0.6, 0.3, 0.3), "Dog", 0.8)]
+    third = await scan(look=0.2)
+    ids = [str(photo.id) for photo in (first, second, third)]
+    (one,), (two,) = await _things(client, first), await _things(client, second)
+    dog = next(t for t in await _things(client, third) if t["label"] == "Dog")
+
+    async def name(thing, text):
+        response = await client.put(
+            f"/v1/things/{thing['id']}/name", json={"name": text}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["subject"]
+
+    red = await name(one, " Red one ")
+    assert red["name"] == "Red one"
+    # The same name means the same bicycle.
+    assert (await name(two, "red ONE"))["id"] == red["id"]
+    rex = await name(dog, "Rex")
+
+    assert await _library(client, '{"things": ["bicycle"]}') == set(ids)
+    assert await _library(client, '{"things": ["bicycle", "dog"]}') == {ids[2]}
+    only = '{"subjects": ["%s"]}'
+    assert await _library(client, only % red["id"]) == set(ids[:2])
+    both = '{"subjects": ["%s", "%s"]}' % (red["id"], rex["id"])
+    assert await _library(client, both) == set()
+    assert await _library(client, '{"search": "fahrrad"}') == set(ids)
+    assert await _library(client, '{"search": "Rex bicycle"}') == {ids[2]}
+    response = await client.get(
+        "/v1/image-hub/assets", params={"filters": '{"subjects": ["x"]}'}
+    )
+    assert response.status_code == 422
+    facets = (await client.get("/v1/image-hub/facets")).json()["things"]
+    assert facets[0] == {"key": "bicycle", "name": "Bicycle", "asset_count": 3}
+
+    album = {
+        "name": "Rex",
+        "filters": {"things": ["bicycle"], "subjects": [rex["id"]]},
+    }
+    response = await client.put("/v1/smart-albums", json=album)
+    assert response.json()["filters"] == album["filters"]
+    await client.delete(f"/v1/smart-albums/{response.json()['id']}")
+
+    # Another name says that the first one was wrong.
+    blue = await name(two, "Blue one")
+    assert await _library(client, only % red["id"]) == {ids[0]}
+    listed = (await client.get("/v1/subjects")).json()
+    assert {s["name"]: s["asset_count"] for s in listed} == {
+        "Red one": 1,
+        "Rex": 1,
+        "Blue one": 1,
+    }
+    # Both are the same after all.
+    response = await client.patch(
+        f"/v1/subjects/{blue['id']}", json={"name": "red one"}
+    )
+    assert response.json() == {"id": red["id"], "name": "Red one"}
+    assert await _library(client, only % red["id"]) == set(ids[:2])
+
+    # A name can be changed, hidden and deleted.
+    url = f"/v1/subjects/{red['id']}"
+    response = await client.patch(url, json={"name": "Rosi", "hidden": True})
+    assert response.json()["name"] == "Rosi"
+    assert await _library(client, '{"search": "rosi"}') == set()
+    assert (await client.delete(url)).status_code == 204
+    assert (await _things(client, first))[0]["subject"] is None
+
+
+@pytest.mark.asyncio
+async def test_mark_by_hand(client, scan, seen, monkeypatch):
+    photo = await scan()
+    url = f"/v1/assets/{photo.id}/things"
+    body = {"x": 0.25, "y": 0.5}
+    assert (await client.post(url, json=body)).status_code == 409
+    await _switch(client)
+
+    async def find_object(key, preview, points):
+        assert points == [(0.25, 0.5, True)]
+        mask = np.zeros((256, 256), np.uint8)
+        mask[64:192, 32:96] = 255
+        return [0.2, 0.9, 0.5], [bytes(65536), mask.tobytes(), bytes(65536)]
+
+    monkeypatch.setattr(object_tools, "find_object", find_object)
+    seen.look = _towards(0, 1, 1, 768)
+    response = await client.post(url, json=body)
+    assert response.status_code == 201, response.text
+    marked = response.json()
+    assert marked["marked"] and marked["label"] is None
+    assert marked["box"] == pytest.approx([0.125, 0.25, 0.25, 0.5])
+    # The same place again is the same thing.
+    assert (await client.post(url, json=body)).json()["id"] == marked["id"]
+
+    # It is found inside of other photos, whatever the detector sees there.
+    seen.found = [BIKE]
+    other = await scan(look=0.95)
+    assert list(await _matches(client, marked)) == [str(other.id)]
+
+    picture = await client.get(f"/v1/things/{marked['id']}/picture")
+    assert Image.open(BytesIO(picture.content)).format == "JPEG"
+    assert "private" in picture.headers["cache-control"]
+
+    assert (await client.post(url, json={"box": [0, 0, 0.5, 0.5]})).status_code == 201
+    for wrong in ({}, {"x": 0.5}, {**body, "box": [0, 0, 1, 1]}, {"box": [0, 0, 2, 1]}):
+        assert (await client.post(url, json=wrong)).status_code == 422
+    # For people, there is no consent.
+    person = {**body, "kind": "person"}
+    assert (await client.post(url, json=person)).status_code == 409
+
+
+# --- people ---
+
+
+@pytest.fixture
+def people(seen):
+    seen.found, seen.faces = [PERSON], [FACE]
+    return [_towards(0, 1, 1, 128), _towards(2, 3, 1, 128)]
+
+
+@pytest.mark.asyncio
+async def test_people_become_groups(client, scan, seen, people):
+    await _switch(client, people=True)
+    anna, ben = people
+    # So far apart in time that clothes do not count.
+    days = iter(NOON + timedelta(days=n) for n in range(100))
+    photos = [await scan(whose=anna, taken_at=next(days)) for _ in range(2)]
+    assert (await client.get("/v1/subjects")).json() == []
+    photos.append(await scan(whose=anna, taken_at=next(days)))
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert (group["name"], group["asset_count"]) == (None, 3)
+
+    # A new photo joins, and somebody else does not.
+    photos.append(await scan(whose=_towards(0, 1, 0.6, 128), taken_at=next(days)))
+    stranger = await scan(whose=ben, taken_at=next(days))
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert group["asset_count"] == 4
+    assert (await _things(client, stranger))[0]["subject"] is None
+
+    # A name for one of them is the name of all.
+    (person,) = await _things(client, photos[0])
+    assert person["has_face"] and not person["confirmed"]
+    url = f"/v1/things/{person['id']}"
+    named = (await client.put(f"{url}/name", json={"name": "Anna"})).json()
+    assert named["subject"] == {"id": group["id"], "name": "Anna"}
+    all_of_them = {str(photo.id) for photo in photos}
+    assert await _library(client, '{"search": "anna"}') == all_of_them
+    assert len(await _matches(client, person)) == 3
+
+    # One was wrong. It is not suggested again, also not after another look.
+    (last,) = await _things(client, photos[-1])
+    refused = (await client.post(f"/v1/things/{last['id']}/wrong")).json()
+    assert refused["subject"] is None
+    assert str(photos[-1].id) not in await _matches(client, person)
+    other = await scan(whose=anna, taken_at=next(days))
+    assert (await _things(client, other))[0]["subject"]["name"] == "Anna"
+    assert (await _things(client, photos[-1]))[0]["subject"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_name_gathers_faces(client, scan, seen, people):
+    await _switch(client, people=True)
+    first, second = await scan(whose=people[0]), await scan(whose=people[0])
+    (person,) = await _things(client, first)
+    await client.put(f"/v1/things/{person['id']}/name", json={"name": "Anna"})
+    (other,) = await _things(client, second)
+    assert other["subject"]["name"] == "Anna" and not other["confirmed"]
+
+
+@pytest.mark.asyncio
+async def test_unclear_faces_start_no_group(client, scan, seen, people):
+    await _switch(client, people=True)
+    seen.faces = [FACE._replace(score=0.7)]
+    for _ in range(4):
+        await scan(whose=people[0])
+    assert (await client.get("/v1/subjects")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_the_face_of_a_dog_is_no_person(client, scan, seen, people):
+    await _switch(client, people=True)
+    seen.found = [Found(PERSON_BOX, "Dog", 0.9)]
+    photo = await scan()
+    assert [t["kind"] for t in await _things(client, photo)] == ["animal"]
+    # Without a dog, it is a portrait from close by.
+    seen.found = []
+    photo = await scan()
+    assert [t["kind"] for t in await _things(client, photo)] == ["person"]
+
+
+@pytest.mark.asyncio
+async def test_clothes_count_for_one_event(client, scan, seen, people):
+    await _switch(client, things=False, people=True)
+    first = await scan(look=1, whose=people[0], taken_at=NOON)
+    seen.faces = []
+    behind = await scan(look=1, taken_at=NOON + timedelta(hours=2))
+    await scan(look=1, taken_at=NOON + timedelta(days=2))
+    (person,) = await _things(client, first)
+    matches = await _matches(client, person)
+    assert list(matches) == [str(behind.id)]
+    assert not matches[str(behind.id)]["probable"]
+
+
+@pytest.mark.asyncio
+async def test_a_person_is_no_thing(client, scan, seen, people):
+    await _switch(client, people=True)
+    seen.found = [BIKE, PERSON]
+    photo = await scan()
+    person, bike = await _things(client, photo)
+    assert (person["kind"], bike["kind"]) == ("person", "thing")
+    response = await client.post(
+        f"/v1/things/{person['id']}/same", json={"same": [bike["id"]]}
+    )
+    assert response.status_code == 422
+    # Both may have the same name.
+    names = [
+        (await client.put(f"/v1/things/{t['id']}/name", json={"name": "Max"})).json()
+        for t in (person, bike)
+    ]
+    assert names[0]["subject"]["id"] != names[1]["subject"]["id"]
+
+
+@pytest.mark.asyncio
+async def test_consent_ends(client, scan, seen, people, TestSessionLocal):
+    await _switch(client, people=True)
+    seen.found = [BIKE, PERSON]
+    photos = [await scan(whose=people[0]) for _ in range(3)]
+    person, bike = await _things(client, photos[0])
+    await client.put(f"/v1/things/{person['id']}/name", json={"name": "Anna"})
+    await client.put(f"/v1/things/{bike['id']}/name", json={"name": "Rosi"})
+    await _switch(client, people=False)
+    vector, thing = models.ThingVector, models.PhotoThing
+    ids = select(thing.id).where(thing.kind == "person", thing.user_id == USER_ID)
+    assert await _count(TestSessionLocal, thing, thing.id.in_(ids))
+    assert not await _count(TestSessionLocal, vector, vector.thing_id.in_(ids))
+    assert not await _count(TestSessionLocal, thing, thing.face_box.is_not(None))
+    assert [s["name"] for s in (await client.get("/v1/subjects")).json()] == ["Rosi"]
+    assert [t["kind"] for t in await _things(client, photos[0])] == ["thing"]
+
+    # Only things, or everything.
+    await _switch(client, things=False, people=True)
+    assert (await client.get("/v1/subjects")).json() == []
+    await _switch(client, things=False)
+    for table in (thing, models.Subject, models.PhotoScan):
+        assert not await _count(TestSessionLocal, table, table.user_id == USER_ID)
+    assert not await _count(TestSessionLocal, models.ThingRefusal)
+
+
+# --- accounts ---
+
+
+@pytest.mark.asyncio
+async def test_things_of_others(client, scan, seen, as_other, TestSessionLocal):
+    await _switch(client)
+    seen.found = [BIKE]
+    photo = await scan(look=1)
+    (bike,) = await _things(client, photo)
+    url = f"/v1/things/{bike['id']}"
+    subject = (await client.put(f"{url}/name", json={"name": "Rosi"})).json()["subject"]
+
+    other = as_other()
+    async with TestSessionLocal() as db:
+        own = models.PhotoThing(
+            asset_id=photo.id, user_id=other.id, kind="thing", box=[0, 0, 1, 1]
+        )
+        db.add(own)
+        await db.flush()
+        data = recognition_models.as_bytes(_towards(0, 1, 1, 768))
+        model = recognition_models.LOOK_MODEL
+        db.add(models.ThingVector(thing_id=own.id, model=model, vector=data))
+        await db.commit()
+        own_url = f"/v1/things/{own.id}"
+
+    group = f"/v1/subjects/{subject['id']}"
+    for method, path, body in (
+        ("GET", f"/v1/assets/{photo.id}/things", None),
+        ("POST", f"/v1/assets/{photo.id}/things", {"x": 0.5, "y": 0.5}),
+        ("GET", f"{url}/picture", None),
+        ("GET", f"{url}/matches", None),
+        ("POST", f"{url}/same", {}),
+        ("PUT", f"{url}/name", {"name": "Mine"}),
+        ("POST", f"{url}/wrong", None),
+        ("DELETE", url, None),
+        ("PATCH", group, {"name": "Mine"}),
+        ("DELETE", group, None),
+        ("POST", f"{own_url}/same", {"same": [bike["id"]]}),
+        ("POST", f"{own_url}/same", {"different": [bike["id"]]}),
+    ):
+        response = await client.request(method, path, json=body)
+        assert response.status_code == 404, (method, path, response.text)
+    assert (await client.get("/v1/subjects")).json() == []
+    assert (await client.get("/v1/image-hub/facets")).json()["things"] == []
+    assert (await client.get("/v1/recognition")).json()["done"] == 0
+    assert (await client.get(f"{own_url}/matches")).json()["matches"] == []
+    # The same name is another one here.
+    named = (await client.put(f"{own_url}/name", json={"name": "Rosi"})).json()
+    assert named["subject"]["id"] != subject["id"]
+    for filters in (
+        '{"subjects": ["%s"]}' % subject["id"],
+        '{"things": ["bicycle"]}',
+        '{"search": "rosi"}',
+    ):
+        assert await _library(client, filters) == set()
+
+    # Turning it off deletes nothing of others.
+    await _switch(client, things=False)
+    async with TestSessionLocal() as db:
+        assert await db.get(models.PhotoThing, uuid.UUID(bike["id"]))
+        assert not await db.get(models.PhotoThing, own.id)
+        await db.execute(delete(models.User).where(models.User.id == other.id))
+        await db.commit()
+
+
+def test_words():
+    assert thing_kinds.mentioned("my Bicycle")["bicycle"] == {"bicycle"}
+    assert "bicycle" in thing_kinds.mentioned("rotes Fahrrad")["fahrrad"]
+    assert thing_kinds.kind_of("Dog") == "animal"
+    assert thing_kinds.kind_of("Person") == "person"
+    assert all(thing_kinds.group_of(label) for label in thing_kinds.DETECTED[1:])

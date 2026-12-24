@@ -301,3 +301,5 @@ async def test_large_file_that_still_arrives_is_kept(begin, TestSessionLocal):
         await trash.tidy_unfinished_uploads(db, storage)
     assert (await growing.state())["received"] == 3
     assert not storage.part_path_for(left.asset_id).exists()
+    # Other tests look for files that were left behind.
+    storage.part_path_for(growing.asset_id).unlink()

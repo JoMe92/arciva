@@ -38,6 +38,8 @@ type ExportDialogProps = {
   everything?: boolean
   /** Null for photos of the library. */
   projectId: string | null
+  /** Leads to the image for social media, if one can be made of these photos. */
+  onSocialImage?: () => void
   onClose: () => void
 }
 
@@ -58,6 +60,7 @@ function ExportContent({
   photos,
   everything = false,
   projectId,
+  onSocialImage,
   onClose,
 }: Omit<ExportDialogProps, 'isOpen'>) {
   const formId = useId()
@@ -276,6 +279,21 @@ function ExportContent({
             </label>
           ))}
         </fieldset>
+        {onSocialImage ? (
+          <button
+            type="button"
+            onClick={onSocialImage}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-border px-3 py-2.5 text-left hover:border-text-muted"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-semibold">Social media image</span>
+              <span className="block text-[12px] text-text-muted">
+                With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16
+              </span>
+            </span>
+            <ChevronRightIcon className="h-4 w-4 flex-none" aria-hidden="true" />
+          </button>
+        ) : null}
 
         {photos.some((photo) => photo.edited) ? (
           <label className="flex min-h-11 items-center gap-2.5 text-[14px]">

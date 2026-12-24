@@ -162,7 +162,8 @@ TOPICS: dict[str, Topic] = {
     ),
     "social media": Topic(
         "Open a photo in a project, “More actions”, “Social media image”: puts it on a "
-        "background in the format of a post or story.",
+        "background in the format of a post or story, or with “Fill” cuts it to fill the "
+        "format. Drag the photo to choose the section.",
         "photo",
         (_MORE, "Social media image"),
     ),

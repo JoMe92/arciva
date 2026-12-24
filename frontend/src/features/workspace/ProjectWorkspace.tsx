@@ -122,6 +122,7 @@ import { useAnalyzedPhotos } from '../ai/useAi'
 import {
   acceptedMessage,
   openSuggestion,
+  shownStars,
   SuggestionsContext,
   type Suggestions,
 } from '../ai/suggestions'
@@ -1282,6 +1283,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
   })
   const { matches, ranks } = finder
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
@@ -1295,7 +1302,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
           : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
-      const ratingOk = p.rating >= minStars
+      const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
@@ -1317,6 +1324,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showJPEG,
     showRAW,
     minStars,
+    suggestions,
     onlyPicked,
     hideRejected,
     filterColor,
@@ -2282,12 +2290,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     void remove()
   }
-  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
-    queryKey: ['ai-suggestions', id],
-    queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
-    staleTime: 60_000,
-  })
   const withSuggestion = (list: Photo[]) =>
     list.filter((photo) => openSuggestion(photo, suggestions))
   const acceptAiRatings = (list: Photo[]) => {

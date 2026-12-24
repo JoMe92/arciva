@@ -58,4 +58,17 @@ describe('Trash', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete for good' }))
     await waitFor(() => expect(deleteForGood).toHaveBeenCalledWith('all'))
   })
+
+  it('restores and deletes with a right-click', async () => {
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^one.jpg/ }), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete for good…' }))
+    expect(deleteForGood).not.toHaveBeenCalled()
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete for good' })
+    )
+    await waitFor(() => expect(deleteForGood).toHaveBeenCalledWith(['one']))
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^two.jpg/ }), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Restore' }))
+    await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+  })
 })

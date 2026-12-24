@@ -391,6 +391,45 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
   })
 
+  it('has a menu for a photo, and one for all selected photos', async () => {
+    renderLibrary()
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Photo' })).toHaveTextContent('one.jpg')
+    expect(screen.getByRole('menuitem', { name: 'Go to Alps' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    // Not selected, so the menu is only for this one.
+    fireEvent.contextMenu(await tile('two'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu')).toHaveTextContent('2 photos')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }))
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['one', 'two']))
+  })
+
+  it('selects a photo that a finger holds', async () => {
+    renderLibrary()
+    const held = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    Object.defineProperty(held, 'pointerType', { value: 'touch' })
+    fireEvent(await tile('two'), held)
+    expect(held.defaultPrevented).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('has keys for the search and for ending the selection', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByText('2 selected')).toBeNull()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
+  })
+
   it('selects a range with shift', async () => {
     fetchAssets.mockResolvedValue({ assets: ['a', 'b', 'c', 'd'].map((id) => photo(id)), total: 4 })
     renderLibrary()

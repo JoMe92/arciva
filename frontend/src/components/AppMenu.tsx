@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { FolderIcon, ShortcutIcon } from '../features/workspace/components/icons'
+import { useShortcuts } from '../shared/hooks/useShortcuts'
+import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import LibraryIcon from '../shared/icons/LibraryIcon'
+import LinkIcon from '../shared/icons/LinkIcon'
+import SettingsIcon from '../shared/icons/SettingsIcon'
+import ContextMenu from './ContextMenu'
+import type { MenuItem } from './MenuEntries'
+import { menuPlace, type MenuPlace } from './menuPlace'
+import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
+import { pageMenuItems } from './pageMenu'
+import ShortcutsDialog from './ShortcutsDialog'
+
+const PAGES = [
+  { to: '/', label: 'Projects', Icon: FolderIcon, shortcut: 'Shift + P' },
+  { to: '/library', label: 'Library', Icon: LibraryIcon, shortcut: 'Shift + L' },
+  { to: '/archive', label: 'Archive', Icon: ArchiveIcon, shortcut: 'Shift + A' },
+]
+
+/** The menu for everything without one of its own, and the shortcuts for every page. */
+export default function AppMenu() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [menu, setMenu] = useState<{ place: MenuPlace; link?: string; items: MenuItem[] } | null>(
+    null
+  )
+  const [shortcutsShown, setShortcutsShown] = useState(false)
+  const [settingsShown, setSettingsShown] = useState(false)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const closeShortcuts = useCallback(() => setShortcutsShown(false), [])
+
+  useShortcuts({
+    '?': () => setShortcutsShown(true),
+    'shift+p': () => navigate('/'),
+    'shift+l': () => navigate('/library'),
+    'shift+a': () => navigate('/archive'),
+  })
+
+  useEffect(() => {
+    const handleContextMenu = (event: MouseEvent) => {
+      if (event.defaultPrevented) return
+      const target = event.target instanceof Element ? event.target : null
+      // Phones open links and save pictures this way, and have the navigation at hand.
+      if ((event as PointerEvent).pointerType === 'touch') return
+      const place = menuPlace(event)
+      if (!place) return
+      const link = target?.closest('a')?.href
+      // Behind a dialog, nothing can be done before it is closed.
+      if (!link && target?.closest('[role="dialog"], .dialog-backdrop')) return
+      setMenu({ place, link: link || undefined, items: link ? [] : pageMenuItems() })
+    }
+    document.addEventListener('contextmenu', handleContextMenu)
+    return () => document.removeEventListener('contextmenu', handleContextMenu)
+  }, [])
+
+  const link = menu?.link
+  const linkItems: MenuItem[] = link
+    ? [
+        {
+          key: 'open',
+          label: 'Open',
+          onSelect: () => {
+            const url = new URL(link)
+            if (url.origin === window.location.origin) navigate(url.pathname + url.search)
+            else window.open(link, '_blank', 'noopener')
+          },
+        },
+        {
+          key: 'tab',
+          label: 'Open in new tab',
+          onSelect: () => window.open(link, '_blank', 'noopener'),
+        },
+        // Only there with https or on the same computer.
+        ...(navigator.clipboard
+          ? [
+              {
+                key: 'copy',
+                label: 'Copy link',
+                icon: <LinkIcon className="h-5 w-5" />,
+                onSelect: () => void navigator.clipboard.writeText(link).catch(() => undefined),
+              },
+            ]
+          : []),
+      ]
+    : []
+  const generalItems: MenuItem[] = [
+    ...PAGES.filter(({ to }) => to !== pathname).map(({ to, label, Icon, shortcut }, index) => ({
+      key: to,
+      label,
+      icon: <Icon className="h-5 w-5" />,
+      shortcut,
+      separated: !index,
+      onSelect: () => navigate(to),
+    })),
+    {
+      key: 'shortcuts',
+      separated: true,
+      label: 'Keyboard shortcuts',
+      icon: <ShortcutIcon className="h-5 w-5" />,
+      shortcut: '?',
+      onSelect: () => setShortcutsShown(true),
+    },
+    {
+      key: 'settings',
+      label: 'Settings',
+      icon: <SettingsIcon className="h-5 w-5" />,
+      onSelect: () => setSettingsShown(true),
+    },
+  ]
+
+  return (
+    <>
+      {menu ? (
+        <ContextMenu
+          place={menu.place}
+          label={link ? 'Link' : 'Page'}
+          items={link ? linkItems : [...menu.items, ...generalItems]}
+          onClose={closeMenu}
+        />
+      ) : null}
+      {shortcutsShown ? <ShortcutsDialog onClose={closeShortcuts} /> : null}
+      {settingsShown ? (
+        <GeneralSettingsDialog open onClose={() => setSettingsShown(false)} />
+      ) : null}
+    </>
+  )
+}

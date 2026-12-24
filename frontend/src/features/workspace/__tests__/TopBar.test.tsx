@@ -112,7 +112,7 @@ describe('TopBar layout', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
-      (item) => item.textContent
+      (item) => item.dataset.menuLabel
     )
     expect(names).toEqual([
       'Auto enhance',

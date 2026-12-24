@@ -264,4 +264,29 @@ describe('ProjectIndex', () => {
     expect(updateProject).toHaveBeenCalledTimes(1)
     expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
   })
+
+  it('archives a project with a right-click, and asks before deleting it', async () => {
+    renderPage()
+    fireEvent.contextMenu(await screen.findByTestId('project-card-open-p1'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Project' })).toHaveTextContent('Alps')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete project…' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    )
+    fireEvent.contextMenu(screen.getByTestId('project-card-open-p1'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
+  })
+
+  it('has keys for a new project and for the search', async () => {
+    renderPage()
+    await screen.findByText('Alps')
+    fireEvent.keyDown(document.body, { key: '/' })
+    const search = screen.getByPlaceholderText('Search projects…')
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'n' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument()
+  })
 })

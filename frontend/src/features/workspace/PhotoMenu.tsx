@@ -1,0 +1,230 @@
+import ContextMenu from '../../components/ContextMenu'
+import type { MenuItem } from '../../components/MenuEntries'
+import type { MenuPlace } from '../../components/menuPlace'
+import { commonCulling, SlidersIcon } from './components/MobileComponents'
+import CullingRows from './components/CullingRows'
+import type { InteractionPatch, Photo } from './types'
+import TurnIcon from '../../components/TurnIcon'
+import MapIcon from '../../shared/icons/MapIcon'
+import TrashIcon from '../../shared/icons/TrashIcon'
+import {
+  CalendarIcon,
+  CopyIcon,
+  ExportIcon,
+  FolderMinusIcon,
+  InfoIcon,
+  LabelIcon,
+  LayoutListIcon,
+  PasteIcon,
+  PreviewIcon,
+  StackIcon,
+} from './components/icons'
+
+const ICON = 'h-5 w-5'
+
+/** What is undefined cannot be done with these photos now, and is left out. */
+type PhotoActions = {
+  onOpen?: () => void
+  onEdit?: () => void
+  onInfo?: () => void
+  onPhotoOnly?: () => void
+  photoOnly: boolean
+  onCopyEdits?: () => void
+  onPasteEdits?: () => void
+  onPasteChosen?: () => void
+  onTurn?: (quarters: 1 | 3) => void
+  onCompare?: () => void
+  stack: { onStack?: () => void; onUnstack?: () => void; onToggle?: () => void; open: boolean }
+  onChangeDate?: () => void
+  onChangePlace?: () => void
+  onChangeTexts?: () => void
+  onExport?: () => void
+  onRemove?: (target: 'project' | 'trash') => void
+}
+
+export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
+  const { stack, onTurn, onRemove } = actions
+  type Entry = Omit<MenuItem, 'onSelect'> & { onSelect?: () => void }
+  const groups: Entry[][] = [
+    [
+      {
+        key: 'open',
+        label: 'Open',
+        icon: <PreviewIcon className={ICON} />,
+        shortcut: 'D',
+        onSelect: actions.onOpen,
+      },
+      {
+        key: 'edit',
+        label: 'Edit',
+        icon: <SlidersIcon className={ICON} />,
+        shortcut: 'Q',
+        onSelect: actions.onEdit,
+      },
+      {
+        key: 'info',
+        label: 'Info',
+        icon: <InfoIcon className={ICON} />,
+        shortcut: 'I',
+        onSelect: actions.onInfo,
+      },
+      {
+        key: 'only',
+        label: 'Only the photo',
+        shortcut: 'F',
+        checked: actions.photoOnly,
+        onSelect: actions.onPhotoOnly,
+      },
+    ],
+    [
+      {
+        key: 'copy',
+        label: 'Copy edits',
+        icon: <CopyIcon className={ICON} />,
+        shortcut: 'C',
+        onSelect: actions.onCopyEdits,
+      },
+      {
+        key: 'paste',
+        label: 'Paste edits',
+        icon: <PasteIcon className={ICON} />,
+        shortcut: 'V',
+        onSelect: actions.onPasteEdits,
+      },
+      {
+        key: 'paste-chosen',
+        label: 'Paste some edits…',
+        icon: <PasteIcon className={ICON} />,
+        shortcut: 'Shift + V',
+        onSelect: actions.onPasteChosen,
+      },
+    ],
+    [
+      {
+        key: 'left',
+        label: 'Turn left',
+        icon: <TurnIcon left className={ICON} />,
+        shortcut: 'Shift + R',
+        onSelect: onTurn && (() => onTurn(3)),
+      },
+      {
+        key: 'right',
+        label: 'Turn right',
+        icon: <TurnIcon className={ICON} />,
+        shortcut: 'R',
+        onSelect: onTurn && (() => onTurn(1)),
+      },
+    ],
+    [
+      {
+        key: 'compare',
+        label: 'Compare',
+        icon: <LayoutListIcon className={ICON} />,
+        shortcut: 'Shift + C',
+        onSelect: actions.onCompare,
+      },
+      {
+        key: 'stack',
+        label: 'Stack',
+        icon: <StackIcon className={ICON} />,
+        shortcut: 'Ctrl + G',
+        onSelect: stack.onStack,
+      },
+      {
+        key: 'open-stack',
+        label: stack.open ? 'Close stack' : 'Open stack',
+        icon: <StackIcon className={ICON} />,
+        shortcut: 'Shift + S',
+        onSelect: stack.onToggle,
+      },
+      {
+        key: 'unstack',
+        label: 'Dissolve stack',
+        icon: <StackIcon className={ICON} />,
+        shortcut: 'Ctrl + Shift + G',
+        onSelect: stack.onUnstack,
+      },
+    ],
+    [
+      {
+        key: 'date',
+        label: 'Change capture date',
+        icon: <CalendarIcon className={ICON} />,
+        onSelect: actions.onChangeDate,
+      },
+      {
+        key: 'place',
+        label: 'Change place',
+        icon: <MapIcon className={ICON} />,
+        onSelect: actions.onChangePlace,
+      },
+      {
+        key: 'texts',
+        label: 'Title and keywords',
+        icon: <LabelIcon className={ICON} />,
+        onSelect: actions.onChangeTexts,
+      },
+      {
+        key: 'export',
+        label: 'Export',
+        icon: <ExportIcon className={ICON} />,
+        shortcut: 'E',
+        onSelect: actions.onExport,
+      },
+    ],
+    [
+      {
+        key: 'remove',
+        label: 'Remove from project',
+        icon: <FolderMinusIcon className={ICON} />,
+        shortcut: 'Delete',
+        onSelect: onRemove && (() => onRemove('project')),
+      },
+      {
+        key: 'trash',
+        label: 'Move to trash',
+        icon: <TrashIcon className={ICON} />,
+        onSelect: onRemove && (() => onRemove('trash')),
+      },
+    ],
+  ]
+  return groups.flatMap((group) =>
+    group
+      .flatMap(({ onSelect, ...entry }) => (onSelect ? [{ ...entry, onSelect }] : []))
+      .map((entry, index) => ({ ...entry, separated: index === 0 }))
+  )
+}
+
+/** The menu of the selected photos in a project. */
+export default function PhotoMenu({
+  place,
+  photos,
+  onRate,
+  actions,
+  onClose,
+}: {
+  place: MenuPlace
+  photos: Photo[]
+  onRate: (patch: InteractionPatch) => void
+  actions: PhotoActions
+  onClose: () => void
+}) {
+  return (
+    <ContextMenu
+      place={place}
+      label="Photo"
+      title={photos.length > 1 ? `${photos.length} photos` : photos[0].name}
+      top={
+        <CullingRows
+          value={commonCulling(photos)}
+          onChange={(patch) => {
+            onClose()
+            onRate(patch)
+          }}
+        />
+      }
+      items={buildPhotoMenu(actions)}
+      onClose={onClose}
+    />
+  )
+}

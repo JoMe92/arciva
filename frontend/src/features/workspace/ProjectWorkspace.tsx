@@ -97,6 +97,9 @@ import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
 import { startImport, useArrivedPhotos } from '../hub/importPhotos'
 import ErrorBoundary from '../../components/ErrorBoundary'
+import { menuPlace, type MenuPlace } from '../../components/menuPlace'
+import { usePageMenu } from '../../components/pageMenu'
+import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
@@ -144,7 +147,14 @@ import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
-import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
+import {
+  CheckIcon,
+  ExportIcon,
+  ImportIcon,
+  LayoutListIcon,
+  PlayIcon,
+  PreviewIcon,
+} from './components/icons'
 import ActionBar from '../../components/ActionBar'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
@@ -1356,40 +1366,38 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const togglePickSelection = useCallback(() => {
     runWithShortcutTargets((targets) => {
-      targets.forEach((id) => {
-        const photo = photoById.get(id)
-        if (!photo) return
-        applyInteraction(new Set([id]), { picked: !photo.picked })
-      })
+      // All get the same, also if some of them were picked before.
+      const all = Array.from(targets).every((id) => photoById.get(id)?.picked)
+      applyInteraction(targets, { picked: !all })
     })
   }, [runWithShortcutTargets, photoById, applyInteraction])
 
   const toggleRejectSelection = useCallback(() => {
     runWithShortcutTargets((targets) => {
-      targets.forEach((id) => {
-        const photo = photoById.get(id)
-        if (!photo) return
-        applyInteraction(new Set([id]), { rejected: !photo.rejected })
-      })
+      const all = Array.from(targets).every((id) => photoById.get(id)?.rejected)
+      applyInteraction(targets, { rejected: !all })
     })
   }, [runWithShortcutTargets, photoById, applyInteraction])
 
   const applyRatingShortcut = useCallback(
     (rating: 1 | 2 | 3 | 4 | 5) => {
       runWithShortcutTargets((targets) => {
-        applyInteraction(targets, { rating })
+        // The same key again takes the stars away, like a click on the last star.
+        const all = Array.from(targets).every((id) => photoById.get(id)?.rating === rating)
+        applyInteraction(targets, { rating: all ? 0 : rating })
       })
     },
-    [runWithShortcutTargets, applyInteraction]
+    [runWithShortcutTargets, photoById, applyInteraction]
   )
 
   const applyColorShortcut = useCallback(
     (tag: ColorTag) => {
       runWithShortcutTargets((targets) => {
-        applyInteraction(targets, { tag })
+        const all = Array.from(targets).every((id) => photoById.get(id)?.tag === tag)
+        applyInteraction(targets, { tag: all ? 'None' : tag })
       })
     },
-    [runWithShortcutTargets, applyInteraction]
+    [runWithShortcutTargets, photoById, applyInteraction]
   )
 
   useEffect(() => {
@@ -1538,6 +1546,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       if (isTextInputTarget(event.target)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
+      // Goes to the projects, on every page.
+      if (event.shiftKey && normalizedKey === 'p') return
       if (normalizedKey === 'q') {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
@@ -2617,6 +2627,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       return next
     })
   }
+  const showPanel = (tab: InspectorTab) => {
+    if (isMobileLayout) {
+      selectMobilePanel(tab === 'details' ? 'details' : 'edit')
+      return
+    }
+    setRightPanelCollapsed(false)
+    setActiveInspectorTab(tab)
+  }
+  const showInfo = () => {
+    setPhotoOnly(false)
+    showPanel('details')
+  }
+  const editPhoto = () => {
+    setPhotoOnly(false)
+    if (!isMobileLayout) setView('detail')
+    showPanel('quick-fix')
+  }
   useEditShortcuts({
     onCopy: copyEdits,
     onPaste: pasteEdits,
@@ -2632,7 +2659,75 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onStack: stackActions.onStack,
     onUnstack: stackActions.onUnstack,
     onToggleStack: stackActions.onToggle,
+    onExport: visible.length && !cropping ? () => setExportDialogOpen(true) : undefined,
+    onInfo: currentPhoto && !cropping ? showInfo : undefined,
+    onEdit: currentPhoto && view === 'grid' ? editPhoto : undefined,
   })
+
+  // A right-click on a photo. The menu is for the whole selection if the photo is part of it.
+  const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
+  const closeMenu = useCallback(() => setMenuAt(null), [])
+  const openPhotoMenu = (idx: number, event: React.MouseEvent) => {
+    const photo = visible[idx]
+    const place = menuPlace(event)
+    if (!photo || !place || cropping || localTool) return
+    const chosen = selectedPhotoIds.has(photo.id)
+    if (isMobileLayout && view === 'grid') {
+      // Without this mode, nothing would show which photo is chosen.
+      setSelecting(true)
+      setSelectionEmpty(false)
+      if (selecting && !selectionEmpty) {
+        if (!chosen) handlePhotoSelect(idx, { ctrlKey: true })
+      } else handlePhotoSelect(idx)
+      // With a finger, the bar at the bottom has the actions.
+      if (place.touch) return
+    } else if (!chosen) handlePhotoSelect(idx)
+    setMenuAt(place)
+  }
+  usePageMenu([
+    ...(hasAny
+      ? [
+          view === 'grid'
+            ? {
+                key: 'detail',
+                label: 'Detail view',
+                icon: <PreviewIcon className="h-5 w-5" />,
+                shortcut: 'D',
+                onSelect: () => setView('detail'),
+              }
+            : {
+                key: 'grid',
+                label: 'All photos',
+                icon: <LayoutListIcon className="h-5 w-5" />,
+                shortcut: 'G',
+                onSelect: () => setView('grid'),
+              },
+        ]
+      : []),
+    ...(view === 'grid' && !isMobileLayout && visible.length
+      ? [{ key: 'all', label: 'Select all', shortcut: 'Ctrl + A', onSelect: selectAll }]
+      : []),
+    ...(startSlideshow
+      ? [
+          {
+            key: 'slideshow',
+            label: 'Slideshow',
+            icon: <PlayIcon className="h-5 w-5" />,
+            shortcut: 'S',
+            onSelect: startSlideshow,
+          },
+        ]
+      : []),
+    ...(history.canUndo
+      ? [{ key: 'undo', label: 'Undo', shortcut: 'Ctrl + Z', onSelect: history.undo }]
+      : []),
+    {
+      key: 'import',
+      label: 'Import photos',
+      icon: <ImportIcon className="h-5 w-5" />,
+      onSelect: () => setImportOpen(true),
+    },
+  ])
 
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const localShown =
@@ -2649,6 +2744,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         className="h-full"
         selectedIds={selectedPhotoIds}
         onSelect={handlePhotoSelect}
+        onMenu={openPhotoMenu}
         paginatorRef={paginatorRef}
         zoom={detailZoom}
         minZoom={DETAIL_MIN_ZOOM}
@@ -2834,6 +2930,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             setView('detail')
           }}
           onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+          onMenu={openPhotoMenu}
           selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
           onToggleStack={toggleStack}
           dateLabel={
@@ -3159,6 +3256,32 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </div>
         )}
 
+        {menuAt && selectedPhotos.length ? (
+          <PhotoMenu
+            place={menuAt}
+            photos={selectedPhotos}
+            onRate={(patch) => applyInteraction(selectedPhotoIds, patch)}
+            actions={{
+              onOpen: view === 'grid' ? () => setView('detail') : undefined,
+              onEdit: editPhoto,
+              onInfo: showInfo,
+              onPhotoOnly: photoShown ? () => setPhotoOnly((only) => !only) : undefined,
+              photoOnly: photoOnlyWanted,
+              onCopyEdits: canCopyEdits ? copyEdits : undefined,
+              onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+              onPasteChosen: choosePaste,
+              onTurn: turnSelection,
+              onCompare: compareSelected,
+              stack: stackActions,
+              onChangeDate: () => askForDate(selectedPhotos),
+              onChangePlace: () => askForPlace(selectedPhotos),
+              onChangeTexts: () => askForTexts(selectedPhotos),
+              onExport: () => setExportDialogOpen(true),
+              onRemove: handleRemovePhotos,
+            }}
+            onClose={closeMenu}
+          />
+        ) : null}
         {importOpen && id ? (
           <ErrorBoundary
             fallback={

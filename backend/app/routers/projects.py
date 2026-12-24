@@ -14,6 +14,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
+from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
@@ -166,6 +167,7 @@ router = APIRouter(prefix="/v1/projects", tags=["projects"])
 
 def _project_out(
     project: models.Project,
+    stack_pairs: bool,
     asset_count: int = 0,
     previews: list[schemas.ProjectPreviewImage] | None = None,
 ) -> schemas.ProjectOut:
@@ -178,7 +180,7 @@ def _project_out(
         updated_at=project.updated_at,
         asset_count=asset_count,
         preview_images=previews or [],
-        stack_pairs_enabled=project.stack_pairs_enabled,
+        stack_pairs_enabled=stack_pairs,
         tags=project.tags or [],
         archived=project.archived_at is not None,
     )
@@ -198,7 +200,6 @@ async def create_project(
         client=body.client,
         note=body.note,
         tags=body.tags,
-        stack_pairs_enabled=body.stack_pairs_enabled,
     )
     db.add(p)
     await db.flush()
@@ -209,7 +210,7 @@ async def create_project(
     # commit (session uses expire_on_commit=False so `p` remains populated)
     await db.commit()
 
-    result = _project_out(p)
+    result = _project_out(p, await stacks_pairs(db, current_user.id))
     logger.info("create_project: success id=%s", p.id)
     return result
 
@@ -243,8 +244,9 @@ async def list_projects(
     project_ids = [proj.id for proj, _ in rows]
     preview_map = await load_preview_map(db, project_ids, user_id=current_user.id)
 
+    stack_pairs = await stacks_pairs(db, current_user.id)
     response = [
-        _project_out(proj, asset_count, preview_map.get(proj.id))
+        _project_out(proj, stack_pairs, asset_count, preview_map.get(proj.id))
         for proj, asset_count in rows
     ]
     logger.info("list_projects: returned %d projects", len(response))
@@ -284,7 +286,8 @@ async def get_project(
 
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = _project_out(proj, count, preview_map.get(proj.id))
+    stack_pairs = await stacks_pairs(db, current_user.id)
+    result = _project_out(proj, stack_pairs, count, preview_map.get(proj.id))
     logger.info("get_project: id=%s asset_count=%s", proj.id, count)
     return result
 
@@ -327,7 +330,8 @@ async def update_project(
         proj.archived_at = datetime.now(timezone.utc) if body.archived else None
         updated = True
     if body.stack_pairs_enabled is not None:
-        proj.stack_pairs_enabled = body.stack_pairs_enabled
+        # One setting for the library and all projects.
+        await set_stacks_pairs(db, current_user.id, body.stack_pairs_enabled)
         updated = True
 
     if updated:
@@ -350,7 +354,8 @@ async def update_project(
 
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = _project_out(proj, count, preview_map.get(proj.id))
+    stack_pairs = await stacks_pairs(db, current_user.id)
+    result = _project_out(proj, stack_pairs, count, preview_map.get(proj.id))
     logger.info("update_project: id=%s success", project_id)
     return result
 

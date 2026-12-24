@@ -3,13 +3,16 @@
 //! Decoding, resizing and edits run here without holding the Python GIL, and so does
 //! the lists of the photos in a project and in the library.
 
+mod align;
 mod auto;
 mod background;
+mod blend;
 mod export;
 mod finish;
 mod jpeg;
 mod lens;
 mod list;
+mod merge;
 mod photo;
 mod profile;
 mod raw;
@@ -19,6 +22,7 @@ use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// A photo given as a file path or as encoded bytes.
@@ -336,18 +340,20 @@ fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyR
 }
 
 /// The JSON of the library photos in `rows`, with their projects in `links`. If the
-/// project `within` is given, only its pairs count.
+/// project `within` is given, only its pairs count. `pairs` has those that no project
+/// knows, or is `None` if the user wants to see both files.
 #[pyfunction]
-#[pyo3(signature = (rows, links, images, within=None))]
+#[pyo3(signature = (rows, links, images, within=None, pairs=None))]
 fn library_list(
     py: Python<'_>,
     rows: Vec<list::LibraryRow>,
     links: Vec<list::LinkRow>,
     images: list::Images,
     within: Option<String>,
+    pairs: Option<HashMap<String, String>>,
 ) -> PyResult<Py<PyBytes>> {
     let json = py
-        .detach(|| list::library_json(&rows, &links, &images, within.as_deref()))
+        .detach(|| list::library_json(&rows, &links, &images, within.as_deref(), pairs.as_ref()))
         .map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &json).unbind())
 }
@@ -392,12 +398,73 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
         .collect()
 }
 
+/// Merges photos and writes the result to `target` as a JPEG. Returns its size.
+///
+/// Each photo is `(path, quarters, focal)`: how often to turn it, and the focal length as
+/// on 35 mm film or `None`. `kind` is `hdr` or `panorama`, `shape` is `flat`, `cylinder`,
+/// `sphere` or `None` for the one that suits the photos. If a photo has too little in
+/// common with the others, the ValueError has its position as the second argument.
+/// `most_pixels` limits the size of the result.
+#[pyfunction]
+#[pyo3(signature = (photos, target, kind, shape=None, quality=95, most_pixels=None))]
+fn merge_photos(
+    py: Python<'_>,
+    photos: Vec<(PathBuf, u8, Option<f64>)>,
+    target: PathBuf,
+    kind: &str,
+    shape: Option<&str>,
+    quality: u8,
+    most_pixels: Option<f64>,
+) -> PyResult<(u32, u32)> {
+    let shape = match shape {
+        None => None,
+        Some("flat") => Some(merge::Shape::Flat),
+        Some("cylinder") => Some(merge::Shape::Cylinder),
+        Some("sphere") => Some(merge::Shape::Sphere),
+        Some(_) => return Err(PyValueError::new_err("unknown shape")),
+    };
+    let kind = match kind {
+        "hdr" => merge::Kind::Hdr,
+        "panorama" => merge::Kind::Panorama(shape),
+        _ => return Err(PyValueError::new_err("unknown kind")),
+    };
+    if !(2..=100).contains(&photos.len()) {
+        return Err(PyValueError::new_err("2 to 100 photos are needed"));
+    }
+    let inputs: Vec<merge::Input> = photos
+        .into_iter()
+        .map(|(path, quarters, focal)| merge::Input {
+            path,
+            quarters,
+            focal: focal.filter(|focal| (4.0..=3000.0).contains(focal)),
+        })
+        .collect();
+    py.detach(|| {
+        let merge::Merged { image, icc } = merge::merge(&inputs, kind, most_pixels)?;
+        let file = jpeg::encode(
+            &image,
+            icc.as_deref(),
+            quality,
+            jpeg_encoder::SamplingFactor::F_1_1,
+        )?;
+        std::fs::write(&target, file).map_err(|e| e.to_string())?;
+        Ok(image.dimensions())
+    })
+    .map_err(|problem| match problem {
+        merge::Problem::Unrelated(photo) => {
+            PyValueError::new_err(("the photo has too little in common", photo))
+        }
+        merge::Problem::Other(message) => PyValueError::new_err(message),
+    })
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;

@@ -14,6 +14,17 @@ from .light import balance_change, light_of
 from .record import number
 
 COLORS = ("Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta")
+_GRADING = {
+    "ColorGradeShadowLum",
+    "ColorGradeMidtoneHue",
+    "ColorGradeMidtoneSat",
+    "ColorGradeMidtoneLum",
+    "ColorGradeHighlightLum",
+    "ColorGradeGlobalHue",
+    "ColorGradeGlobalSat",
+    "ColorGradeGlobalLum",
+    "ColorGradeBlending",
+}
 _NUMBERS = {
     "Exposure2012",
     "Contrast2012",
@@ -48,6 +59,9 @@ _NUMBERS = {
     "SplitToningBalance",
     "Sharpness",
     "SharpenRadius",
+    "SharpenEdgeMasking",
+    "DefringePurpleAmount",
+    "DefringeGreenAmount",
     "LuminanceSmoothing",
     "ColorNoiseReduction",
     "GrainAmount",
@@ -56,6 +70,8 @@ _NUMBERS = {
     "PostCropVignetteMidpoint",
     "PostCropVignetteFeather",
     "PostCropVignetteRoundness",
+    *_GRADING,
+    *(f"GrayMixer{color}" for color in COLORS),
     *(
         f"{kind}Adjustment{color}"
         for kind in ("Hue", "Saturation", "Luminance")
@@ -82,11 +98,18 @@ _DEFAULTS = {
     "CropBottom": 1,
     "SharpenRadius": 1,
     "GrainSize": 25,
+    "ColorGradeBlending": 50,
     "PostCropVignetteMidpoint": 50,
     "PostCropVignetteFeather": 50,
 }
 #: Alone, they change nothing.
 _DETAILS = {
+    # Lightroom notes a mix for photos in colour, too.
+    *(f"GrayMixer{color}" for color in COLORS),
+    "ColorGradeMidtoneHue",
+    "ColorGradeGlobalHue",
+    "ColorGradeBlending",
+    "SharpenEdgeMasking",
     "SharpenRadius",
     "GrainSize",
     "PostCropVignetteMidpoint",
@@ -221,6 +244,8 @@ def to_adjustments(
         "contrast": 1 + 0.4 * contrast,
         "highlights": 0.35 * highlights,
         "shadows": 0.3 * shadows,
+        "whites": 0.5 * get("Whites2012"),
+        "blacks": 0.3 * get("Blacks2012"),
     }
 
     temperature = 0.6 * get("IncrementalTemperature")
@@ -229,14 +254,18 @@ def to_adjustments(
     if kelvin and photo.light is not None:
         wanted = light_of(kelvin, number(settings.get("Tint")) or 0)
         temperature, tint = balance_change(photo.light, wanted)
+    gray = _flag(settings.get("ConvertToGrayscale"))
+    if gray:
+        result["blackWhite"] = {
+            color.lower(): 0.5 * get(f"GrayMixer{color}") for color in COLORS
+        }
     saturation = get("Saturation")
-    if _flag(settings.get("ConvertToGrayscale")):
-        saturation = -1
     result["color"] = {
         "temperature": temperature,
         "tint": tint,
-        "saturation": saturation if saturation < 0 else 0.6 * saturation,
-        "vibrance": get("Vibrance"),
+        # Without effect in black and white there, but not here.
+        "saturation": 0 if gray else saturation if saturation < 0 else 0.6 * saturation,
+        "vibrance": 0 if gray else get("Vibrance"),
     }
 
     result["hsl"] = {
@@ -245,7 +274,7 @@ def to_adjustments(
             "saturation": value if value < 0 else 0.4 * value,
             "luminance": 0.25 * get(f"LuminanceAdjustment{color}"),
         }
-        for color in COLORS
+        for color in (() if gray else COLORS)
         for value in [get(f"SaturationAdjustment{color}")]
     }
     result["splitToning"] = {
@@ -256,14 +285,34 @@ def to_adjustments(
         "balance": -get("SplitToningBalance"),
     }
 
+    if any(name in settings for name in _GRADING - {"ColorGradeBlending"}):
+        # Split toning became a part of it.
+        toning = result.pop("splitToning")
+
+        def wheel(name: str) -> dict[str, float]:
+            return {
+                "hue": number(settings.get(f"ColorGrade{name}Hue")) or 0,
+                "saturation": 0.5 * get(f"ColorGrade{name}Sat"),
+                "luminance": 0.5 * get(f"ColorGrade{name}Lum"),
+            }
+
+        result["colorGrading"] = {
+            "shadows": wheel("Shadow")
+            | {"hue": toning["shadowHue"], "saturation": toning["shadowSat"]},
+            "midtones": wheel("Midtone"),
+            "highlights": wheel("Highlight")
+            | {"hue": toning["highlightHue"], "saturation": toning["highlightSat"]},
+            "global": wheel("Global"),
+            "blending": (number(settings.get("ColorGradeBlending", 50)) or 0) / 100,
+            "balance": toning["balance"],
+        }
+
     curves = {
         channel: curve_through(settings.get(name) or [])
         for name, channel in _CURVES.items()
     }
     curves["master"] = curve_through(
         settings.get("ToneCurvePV2012") or [],
-        black=0.06 * get("Blacks2012"),
-        white=0.1 * get("Whites2012"),
         bumps=[
             0.12 * get(f"Parametric{part}")
             for part in ("Shadows", "Darks", "Lights", "Highlights")
@@ -281,12 +330,19 @@ def to_adjustments(
     result["sharpen"] = {
         "amount": 0.6 * beyond("Sharpness"),
         "radius": number(settings.get("SharpenRadius")) or 1.0,
+        "masking": max(get("SharpenEdgeMasking"), 0),
     }
     result["denoise"] = {
         "luminance": max(get("LuminanceSmoothing"), 0),
         "color": beyond("ColorNoiseReduction"),
     }
-    result["clarity"] = {"amount": get("Clarity2012", "Clarity") + 0.5 * get("Texture")}
+    result["clarity"] = {"amount": get("Clarity2012", "Clarity")}
+    result["texture"] = {"amount": get("Texture")}
+    result["defringe"] = {
+        # These sliders end at 20.
+        "purple": 5 * get("DefringePurpleAmount"),
+        "green": 5 * get("DefringeGreenAmount"),
+    }
     result["dehaze"] = {"amount": max(get("Dehaze"), 0)}
     size = number(settings.get("GrainSize")) or 25
     result["grain"] = {

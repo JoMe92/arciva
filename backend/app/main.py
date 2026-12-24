@@ -1,6 +1,7 @@
 import logging
 import mimetypes
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,23 +15,30 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
+    project_backups,
     projects,
     uploads,
     assets,
     settings,
     hub,
     edit_versions,
+    photo_merges,
+    photo_stacks,
+    smart_albums,
     looks,
     moves,
     trash,
     edit_tools,
     export_jobs,
+    galleries,
     auth,
     ai,
     agent,
     network,
     processing,
+    storage_space,
 )
+from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .services import annotations, jobs
 from .schema_utils import ensure_base_schema
@@ -86,12 +94,20 @@ class SPAStaticFiles(StaticFiles):
             if exc.status_code != 404 or not is_page:
                 raise
             response = await super().get_response("index.html", scope)
+        if path.startswith("g/"):
+            # The address of a shared gallery is a secret.
+            response.headers.update(PRIVATE_PAGE)
         if path.startswith("assets/") and response.status_code == 200:
             # Vite puts a content hash into these file names.
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             response.headers["Cache-Control"] = "no-cache"
         return response
+
+
+def without_token(path: str) -> str:
+    """The path for the log. Whoever knows the token of a gallery can open it."""
+    return re.sub(r"^/(g|v1/shared)/[^/]+", r"/\1/…", path)
 
 
 class RequestLogMiddleware:
@@ -117,7 +133,7 @@ class RequestLogMiddleware:
                 status = message["status"]
             await send(message)
 
-        request = f"{scope['method']} {scope['path']}"
+        request = f"{scope['method']} {without_token(scope['path'])}"
         try:
             await self.app(scope, receive, send_and_note)
         except Exception:
@@ -141,9 +157,9 @@ class TextGZipMiddleware(GZipMiddleware):
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if path.endswith(("/preview", "/download", "/thumbs/256", ".zip")) or (
-            "/derivatives/" in path
-        ):
+        if path.endswith(
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+        ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
@@ -210,6 +226,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
 
     app.include_router(auth.router)
+    app.include_router(project_backups.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)
@@ -218,13 +235,19 @@ def create_app() -> FastAPI:
     app.include_router(hub.router)
     app.include_router(looks.router)
     app.include_router(edit_versions.router)
+    app.include_router(smart_albums.router)
+    app.include_router(photo_merges.router)
+    app.include_router(photo_stacks.router)
     app.include_router(moves.router)
     app.include_router(trash.router)
+    app.include_router(galleries.router)
+    app.include_router(galleries.public_router)
     app.include_router(export_jobs.router)
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(processing.router)
+    app.include_router(storage_space.router)
 
     @app.get("/health")
     async def health():

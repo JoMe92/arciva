@@ -19,9 +19,13 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `H` | Histogram |
 | `J` | Mark lost highlights and shadows, while the histogram is shown |
 | `C` / `V` | Copy / paste edits |
+| `Shift`+`V` | Choose which edits to paste |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Shift`+`C` | Compare two to four selected photos |
+| `S` | Slideshow of the selected photos, or of all |
 | `Ctrl`+`A` | Select all photos |
+| `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
+| `Shift`+`S` | Open or close the stack |
 | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |
@@ -37,6 +41,14 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | Key | Effect |
 | --- | --- |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
+| `Esc` | Close |
+
+## Slideshow
+
+| Key | Effect |
+| --- | --- |
+| `Space` | Pause / play |
+| `←` `→` | Photo before / after |
 | `Esc` | Close |
 
 ## Open photo in the library

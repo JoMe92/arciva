@@ -29,6 +29,7 @@ from ..services import (
     jobs,
     library,
     suggestions,
+    videos,
 )
 from ..services.raw_reader import RawReaderService
 from ..adapters.raw_py import RawPyAdapterError
@@ -339,6 +340,30 @@ async def get_derivative(
     if not file:
         raise HTTPException(404, "derivative not found")
     return _image_response(request, asset.sha256, *file)
+
+
+@router.get("/assets/{asset_id}/video", response_class=FileResponse)
+async def get_video(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """The original of a video. Players ask for the parts they need."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    if not videos.supports(asset.original_filename):
+        raise HTTPException(404, "This is no video.")
+    path = PosixStorage.from_env().path_from_key(asset.storage_uri)
+    if not path or not path.exists():
+        raise HTTPException(404, "The original is not available.")
+    # Playing takes a while and needs no connection to the database.
+    await db.close()
+    return FileResponse(
+        path,
+        media_type=videos.media_type(asset.original_filename),
+        filename=asset.original_filename,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-cache"},
+    )
 
 
 def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:

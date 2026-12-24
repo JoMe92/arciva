@@ -58,11 +58,19 @@ Users SHALL be able to show a histogram of the photo as it is on the screen, wit
 - **THEN** it does not count as lost shadows
 
 ### Requirement: Transfer edits
-A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change.
+A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred.
 
 #### Scenario: Paste to a selection
 - **WHEN** a user copies the edits of one photo, selects three others and chooses "Paste edits"
 - **THEN** the three photos have the same exposure, color and effects, and keep their own crop
+
+#### Scenario: Only some edits
+- **WHEN** a user copies a photo with changed exposure and colour and pastes only the colour
+- **THEN** the selected photos have this colour and keep their exposure
+
+#### Scenario: Crop of another shape
+- **WHEN** a user pastes the crop of a landscape photo to an upright one
+- **THEN** the frame is fitted into the upright photo
 
 #### Scenario: Undo
 - **WHEN** the user then undoes the last step
@@ -194,3 +202,29 @@ The app SHALL say what was corrected or that there is nothing to correct, and SH
 #### Scenario: No connection
 - **WHEN** the photos cannot be analysed
 - **THEN** a message says so
+
+### Requirement: Tones and colors
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+
+#### Scenario: Color wheel
+- **WHEN** a user drags the mark on the color wheel
+- **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
+
+#### Scenario: Levels
+- **WHEN** a user moves the black point beyond the white point
+- **THEN** the black point stays below it
+
+#### Scenario: Switch off black and white
+- **WHEN** a user switches black and white off and on again
+- **THEN** the photo has its colors in between, and the mix is the same as before
+
+### Requirement: Point colors
+Users SHALL be able to take up to eight colors from a photo and change only colors similar to them: hue, saturation, brightness and how alike they are. The range of similar colors SHALL be adjustable.
+
+#### Scenario: Take a color
+- **WHEN** a user chooses "Take a color" and taps a place in the photo
+- **THEN** the color of this place, after the edits that come earlier, is added and chosen, and the photo does not change yet
+
+#### Scenario: On a layer
+- **WHEN** a layer is chosen while a color is taken
+- **THEN** the color belongs to the layer, and the rest of the photo stays as it is

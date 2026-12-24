@@ -74,6 +74,8 @@ def test_settings(temp_fs_root):
         export_retention_hours = 24
         trash_retention_days = 30
         ai_program = "claude"
+        map_tiles_url = ""
+        map_tiles_attribution = ""
         claude_path = "claude-of-the-tests"
         claude_model = "test-model"
         claude_chat_model = "test-chat-model"
@@ -154,9 +156,10 @@ def app(test_settings, TestSessionLocal, test_engine):
     schema_utils.async_engine = test_engine  # type: ignore[assignment]
 
     # Services that spin up their own sessions (e.g. background tasks)
-    from backend.app.services import export_jobs
+    from backend.app.services import export_jobs, galleries
 
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
+    galleries.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     # override get_current_user
     from backend.app import security

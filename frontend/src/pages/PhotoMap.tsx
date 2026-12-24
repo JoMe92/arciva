@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { AppHeader, BottomNav } from '../components/AppNav'
+import EmptyState from '../components/EmptyState'
+import AssetTile from '../features/hub/components/AssetTile'
+import PlacesMap, { type MapView } from '../features/hub/components/PlacesMap'
+import { useDebouncedValue } from '../features/hub/hooks'
+import { countLabel, groupAssetsByPair } from '../features/hub/utils'
+import { fetchImageHubAssets, fetchPhotoPlaces, type MapArea } from '../shared/api/hub'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useKeptView } from '../shared/hooks/useKeptView'
+import MapIcon from '../shared/icons/MapIcon'
+
+/** The library shows the rest. */
+const PHOTOS = 60
+
+/** Where the photos were taken. Beside the map are those of the visible part. */
+export default function PhotoMap() {
+  const { compact } = useCompactLayout()
+  const navigate = useNavigate()
+  const [last, readViewRef] = useKeptView<MapView | undefined>('map')
+  const [visible, setVisible] = useState<{ area: MapArea; view: MapView }>()
+  const onMove = useCallback((area: MapArea, view: MapView) => setVisible({ area, view }), [])
+  useEffect(() => {
+    readViewRef.current = () => visible?.view ?? last
+  })
+  const places = useQuery({ queryKey: ['imagehub-places'], queryFn: fetchPhotoPlaces })
+  const area = useDebouncedValue(visible?.area, 250)
+  const photos = useQuery({
+    queryKey: ['imagehub-area', area],
+    queryFn: () => fetchImageHubAssets({ mode: 'all', limit: PHOTOS, filters: { area } }),
+    enabled: Boolean(area),
+    placeholderData: keepPreviousData,
+  })
+  const tiles = useMemo(() => groupAssetsByPair(photos.data?.assets ?? []), [photos.data])
+  const total = photos.data?.total ?? 0
+  const error = places.error ?? photos.error
+
+  return (
+    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+      <AppHeader title="Map" />
+      <main className="safe-x flex min-h-0 flex-1 flex-col lg:flex-row">
+        {error && !places.data ? (
+          <div className="m-auto text-center text-sm">
+            <p role="alert">Could not load the map. {error.message}</p>
+            <button type="button" onClick={() => places.refetch()} className="btn btn--plain">
+              Try again
+            </button>
+          </div>
+        ) : !places.data ? (
+          <p role="status" className="m-auto text-sm text-[var(--text-muted,#6B645B)]">
+            Loading the map…
+          </p>
+        ) : !places.data.places.length ? (
+          <div className="m-auto">
+            <EmptyState
+              icon={<MapIcon />}
+              title="No photos with a place"
+              action={{ label: 'To the library', onSelect: () => navigate('/library') }}
+            >
+              Photos appear here if the phone or the camera saved where they were taken, or if you
+              choose “Change place” in the library.
+            </EmptyState>
+          </div>
+        ) : (
+          <>
+            <div className="min-h-0 flex-1">
+              <PlacesMap data={places.data} initialView={last} onMove={onMove} />
+            </div>
+            <section
+              aria-label="Photos in this area"
+              className="flex h-[38%] flex-shrink-0 flex-col border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:h-auto lg:w-80 lg:border-l lg:border-t-0"
+            >
+              <div className="flex flex-shrink-0 items-center gap-2 px-3 py-1.5 lg:px-4 lg:py-3">
+                <h2 className="min-w-0 flex-1 text-sm font-semibold" aria-live="polite">
+                  {photos.data ? `${countLabel(total)} here` : 'Photos here'}
+                </h2>
+                {total && area ? (
+                  <Link to="/library" state={{ area }} className="btn btn--secondary btn--compact">
+                    Show in library
+                  </Link>
+                ) : null}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 lg:px-4">
+                {photos.error ? (
+                  <p role="alert" className="text-sm">
+                    Could not load the photos. {photos.error.message}
+                  </p>
+                ) : photos.data && !tiles.length ? (
+                  <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                    No photos in this part of the map. Move it, or zoom out.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-4 gap-1 sm:grid-cols-6 lg:grid-cols-2 lg:gap-2">
+                    {tiles.map((tile) => (
+                      <div key={tile.id} className="aspect-square">
+                        <AssetTile
+                          tile={tile}
+                          viewMode="grid"
+                          compact
+                          // The library opens the photo, with everything that can be done.
+                          onClick={() => navigate('/library', { state: { area, photo: tile.id } })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+      {compact ? <BottomNav /> : null}
+    </div>
+  )
+}

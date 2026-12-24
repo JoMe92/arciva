@@ -15,7 +15,10 @@ import { useAi } from '../ai/useAi'
 import { useImport } from './importPhotos'
 
 type Pages = InfiniteData<ImageHubAssetsPage>
-type Source = Pick<FetchImageHubAssetsParams, 'mode' | 'projectId' | 'year' | 'month' | 'day'>
+type Source = Pick<
+  FetchImageHubAssetsParams,
+  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder'
+>
 
 /** More are loaded faster with the whole list. */
 const MAX_IDS = 400

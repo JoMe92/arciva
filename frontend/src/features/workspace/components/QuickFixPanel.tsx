@@ -1,3 +1,4 @@
+import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActiveGroupContext, QuickFixGroup } from './QuickFixGroup'
@@ -18,6 +19,7 @@ import { formatSigned, SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
+import { BlackWhiteTool, ColorGradingTool, LevelsTool, PointColorTool } from './ToneTools'
 import { LayersTool } from './LayersTool'
 import { LooksTool } from './LooksTool'
 import { VersionsTool, type VersionsOf } from './VersionsTool'
@@ -25,6 +27,7 @@ import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import { RetouchTool } from './RetouchTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
+import type { MirrorAxis } from '../cropUtils'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
@@ -36,8 +39,12 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
   { group: 'retouch', title: 'Retouch', label: 'Retouch' },
   { group: 'exposure', title: 'Exposure', label: 'Exposure' },
   { group: 'color', title: 'Color', label: 'Color' },
+  { group: 'levels', title: 'Levels', label: 'Levels' },
   { group: 'curves', title: 'Curves', label: 'Curves' },
   { group: 'hsl', title: 'HSL', label: 'HSL' },
+  { group: 'pointColors', title: 'Point Color', label: 'Point color' },
+  { group: 'blackWhite', title: 'Black & White', label: 'B&W' },
+  { group: 'colorGrading', title: 'Color Grading', label: 'Grading' },
   { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
   { group: 'splitToning', title: 'Split Toning', label: 'Split tone' },
   { group: 'grain', title: 'Grain', label: 'Grain' },
@@ -59,6 +66,7 @@ type QuickFixPanelProps = {
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  onMirror?: (axis: MirrorAxis) => void
   /** Sets the values of a tool to those that suit the photo. */
   onAuto?: (action: QuickFixAction) => void
   cropping: boolean
@@ -108,6 +116,7 @@ function QuickFixPanelComponent({
   photo = null,
   onStartCrop,
   onTurn,
+  onMirror,
   onAuto: onAutoPhoto,
   cropping,
   local,
@@ -249,7 +258,7 @@ function QuickFixPanelComponent({
   }
 
   const handleSliderPointerDown = useCallback(
-    (event: React.PointerEvent<HTMLInputElement>) => {
+    (event: React.PointerEvent<HTMLElement>) => {
       if (controlsDisabled) return
       activePointerRef.current = event.pointerId
       try {
@@ -262,7 +271,7 @@ function QuickFixPanelComponent({
   )
 
   const releasePointer = useCallback(
-    (event?: React.PointerEvent<HTMLInputElement>) => {
+    (event?: React.PointerEvent<HTMLElement>) => {
       const pointerId = event?.pointerId
       if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
       const target = event?.currentTarget
@@ -324,8 +333,8 @@ function QuickFixPanelComponent({
 
   const sliderEvents = {
     onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: React.PointerEvent<HTMLInputElement>) => releasePointer(event),
-    onPointerCancel: (event: React.PointerEvent<HTMLInputElement>) => releasePointer(event),
+    onPointerUp: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
+    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
     onBlur: handleSliderBlur,
   }
 
@@ -524,6 +533,27 @@ function QuickFixPanelComponent({
             ))}
           </div>
         ) : null}
+        {onMirror ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(['horizontal', 'vertical'] as const).map((axis) => (
+              <button
+                key={axis}
+                type="button"
+                title={
+                  axis === 'horizontal'
+                    ? 'Left and right change places'
+                    : 'Top and bottom change places'
+                }
+                disabled={controlsDisabled || cropping}
+                onClick={() => onMirror(axis)}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              >
+                <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
+                {axis === 'horizontal' ? 'Mirror' : 'Flip'}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </QuickFixGroup>
       )}
 
@@ -618,6 +648,48 @@ function QuickFixPanelComponent({
             }
             {...sliderEvents}
           />
+          <SliderControl
+            label="Whites"
+            value={displayedState.exposure.whites}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                exposure: { ...prev.exposure, whites: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Blacks"
+            value={displayedState.exposure.blacks}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                exposure: { ...prev.exposure, blacks: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Brightness"
+            value={displayedState.exposure.brightness}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                exposure: { ...prev.exposure, brightness: value },
+              }))
+            }
+            {...sliderEvents}
+          />
           <div className="flex justify-end">
             <button
               type="button"
@@ -630,6 +702,16 @@ function QuickFixPanelComponent({
           </div>
         </div>
       </QuickFixGroup>
+
+      <LevelsTool
+        state={displayedState.levels}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, levels: updater(prev.levels) }))
+        }
+        disabled={controlsDisabled}
+        onReset={() => onQuickFixGroupReset('levels')}
+        sliderEvents={sliderEvents}
+      />
 
       <QuickFixCurves
         state={displayedState.curves}
@@ -731,6 +813,36 @@ function QuickFixPanelComponent({
         sliderEvents={sliderEvents}
       />
 
+      <PointColorTool
+        state={displayedState.pointColors}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, pointColors: updater(prev.pointColors) }))
+        }
+        disabled={controlsDisabled}
+        sliderEvents={sliderEvents}
+        local={cropping ? undefined : local}
+      />
+
+      <BlackWhiteTool
+        state={displayedState.blackWhite}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, blackWhite: updater(prev.blackWhite) }))
+        }
+        disabled={controlsDisabled}
+        onReset={() => onQuickFixGroupReset('blackWhite')}
+        sliderEvents={sliderEvents}
+      />
+
+      <ColorGradingTool
+        state={displayedState.colorGrading}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, colorGrading: updater(prev.colorGrading) }))
+        }
+        disabled={controlsDisabled}
+        onReset={() => onQuickFixGroupReset('colorGrading')}
+        sliderEvents={sliderEvents}
+      />
+
       <QuickFixSplitToning
         state={displayedState.splitToning}
         onChange={(updater) =>
@@ -773,6 +885,34 @@ function QuickFixPanelComponent({
               updateLiveState((prev) => ({
                 ...prev,
                 detail: { ...prev.detail, sharpenRadius: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Sharpen only edges"
+            value={displayedState.detail.sharpenMasking}
+            min={0}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                detail: { ...prev.detail, sharpenMasking: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Texture"
+            value={displayedState.detail.texture}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                detail: { ...prev.detail, texture: value },
               }))
             }
             {...sliderEvents}
@@ -833,6 +973,36 @@ function QuickFixPanelComponent({
               updateLiveState((prev) => ({
                 ...prev,
                 detail: { ...prev.detail, denoiseColor: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
+          <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">Color fringes at edges</h4>
+          <SliderControl
+            label="Purple"
+            value={displayedState.detail.defringePurple}
+            min={0}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                detail: { ...prev.detail, defringePurple: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <SliderControl
+            label="Green"
+            value={displayedState.detail.defringeGreen}
+            min={0}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                detail: { ...prev.detail, defringeGreen: value },
               }))
             }
             {...sliderEvents}

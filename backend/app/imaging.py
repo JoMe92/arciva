@@ -130,12 +130,21 @@ def _get_exiftool_cmd() -> list[str]:
 _EXIFTOOL = ExifTool(_get_exiftool_cmd)
 atexit.register(_EXIFTOOL.close)
 
+
+def run_exiftool(arguments: list[str]) -> bytes:
+    """Raises OSError without exiftool, and ExifToolError."""
+    return _EXIFTOOL.run(arguments)
+
+
 # From the time the camera noted to dates that programs may have written.
 CAPTURE_DATE_TAGS = (
     "EXIF:DateTimeOriginal",
     "EXIF:CreateDate",
     "MakerNotes:DateTimeOriginal",
     "XMP:DateTimeOriginal",
+    # Phones note the time on the clock here, and the one in UTC in the next.
+    "QuickTime:CreationDate",
+    "XML:CreationDateValue",
     "QuickTime:CreateDate",
     "XMP:CreateDate",
     "IPTC:DateCreated",

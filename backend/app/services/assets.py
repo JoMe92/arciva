@@ -24,6 +24,7 @@ from .photo_index import (
 )
 from .photo_suggestions import load_suggestions
 from .derivatives import derivative_urls, listed_images
+from .folders import is_exported, load_folders
 
 logger = logging.getLogger("arciva.assets")
 
@@ -86,13 +87,17 @@ def serialize_asset_item(
     pair: models.ProjectAssetPair | None,
     storage: PosixStorage,
     metadata: models.MetadataState | None,
+    exported: bool = False,
 ) -> schemas.AssetListItem:
     urls = derivative_urls(asset, storage)
     pair_role: schemas.ImgType | None = None
     paired_asset_id: UUID | None = None
     paired_asset_type: schemas.ImgType | None = None
     basename = (
-        pair.basename if pair else basename_from_filename(asset.original_filename)
+        # The name of the pair begins with its folder.
+        pair.basename.rsplit("/", 1)[-1]
+        if pair
+        else basename_from_filename(asset.original_filename)
     )
     stack_primary_id = pair.raw_asset_id if pair else asset.id
     if pair:
@@ -135,6 +140,7 @@ def serialize_asset_item(
         rejected=rejected,
         metadata_source_project_id=metadata_source_project_id,
         metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
+        exported=exported,
     )
 
 
@@ -159,6 +165,7 @@ _LIST_COLUMNS = (
         models.MetadataState,
         "id rating color_label picked rejected edits source_project_id",
     ),
+    is_exported(),
 )
 
 
@@ -211,6 +218,7 @@ _RAW_COLUMNS = (
         models.MetadataState,
         "rating color_label picked rejected edits source_project_id",
     ),
+    is_exported().label("exported"),
     *raw_columns(models.Asset, "developed"),
 )
 
@@ -276,8 +284,9 @@ async def load_asset_items(
             pair if pair.id else None,
             storage,
             state if state.id else None,
+            bool(exported),
         )
-        for asset, link, pair, state in rows
+        for asset, link, pair, state, exported in rows
     ]
     if asset_ids:
         order_map = {asset_id: idx for idx, asset_id in enumerate(asset_ids)}
@@ -322,6 +331,7 @@ async def asset_detail(
     rejected = bool(metadata.rejected) if metadata else False
 
     suggestion = (await load_suggestions(db, asset.user_id, [asset.id])).get(asset.id)
+    folders = (await load_folders(db, [asset.id])).get(asset.id)
     metadata_state_out: schemas.MetadataStateOut | None = None
     if metadata and link:
         metadata_state_out = schemas.MetadataStateOut(
@@ -362,6 +372,8 @@ async def asset_detail(
         description=photo_description(asset.metadata_json, asset.texts),
         keywords=photo_keywords(asset.metadata_json, asset.keywords, asset.texts),
         copyright=photo_copyright(asset.metadata_json, asset.texts),
+        latitude=asset.latitude,
+        longitude=asset.longitude,
         ai_rating=suggestion.rating if suggestion else None,
         ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,
@@ -372,6 +384,8 @@ async def asset_detail(
         format=asset.format,
         pixel_format=asset.pixel_format,
         pixel_hash=asset.pixel_hash,
+        folders=folders.paths if folders else [],
+        exported=bool(folders and folders.exported),
     )
 
 

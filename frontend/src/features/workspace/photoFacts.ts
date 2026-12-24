@@ -1,6 +1,14 @@
 import type { AssetDetail } from '../../shared/api/assets'
 import { captureTime } from '../../shared/captureTime'
-import type { InspectorField } from './types'
+import type { InspectorField, Photo } from './types'
+
+/** What the badge of a photo says. */
+export const typeLabel = ({
+  type,
+  exported,
+  displayType,
+}: Pick<Photo, 'type' | 'exported' | 'displayType'>) =>
+  displayType ?? (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type)
 
 type Metadata = Record<string, unknown> | null | undefined
 
@@ -72,7 +80,15 @@ const asText = (value: unknown) =>
 /** Elsewhere, only RAW files and all others are told apart. */
 function fileType(name: string, type: string) {
   const extension = /\.(\w+)$/.exec(name)?.[1].toUpperCase()
+  if (type === 'VIDEO') return `Video (${extension ?? 'unknown'})`
   return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
+}
+
+function formatPlace({ latitude, longitude }: AssetDetail): string {
+  if (latitude == null || longitude == null) return 'Unknown'
+  const part = (value: number, [positive, negative]: string) =>
+    `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
+  return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
 }
 
 /** What a photographer wants to know, followed by the data of the file. */
@@ -93,12 +109,15 @@ export function buildPhotoFacts(
       // Not the date in the file, which may be corrected.
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
+    ['Place', detail ? formatPlace(detail) : null],
     ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
     ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
     ['Exposure', formatExposure(metadata)],
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
     ['File Name', detail?.original_filename ?? photo.name],
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
+    ['Folder', detail?.folders?.join(', ') || null],
+    ['Origin', detail?.exported ? 'Export, not the original' : null],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
     ['Copyright', detail?.copyright || null],

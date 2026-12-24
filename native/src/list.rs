@@ -58,8 +58,10 @@ pub struct Row {
     edits: Option<String>,
     #[pyo3(item(21))]
     source_project_id: Option<String>,
-    /// 0 while a RAW photo is shown with the picture of the camera.
     #[pyo3(item(22))]
+    exported: Option<u8>,
+    /// 0 while a RAW photo is shown with the picture of the camera.
+    #[pyo3(item(23))]
     developed: Option<u8>,
 }
 
@@ -128,6 +130,7 @@ struct Photo<'a> {
     metadata_source_project_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     metadata_state: Option<Edits<'a>>,
+    exported: bool,
 }
 
 /// SQLite keeps ids without dashes.
@@ -269,7 +272,11 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         is_preview: row.is_preview == Some(1),
         preview_order: row.preview_order,
         basename: match &row.pair_id {
-            Some(_) => row.pair_basename.as_deref(),
+            // The name of the pair begins with its folder.
+            Some(_) => row
+                .pair_basename
+                .as_deref()
+                .and_then(|name| name.rsplit('/').next()),
             None => row.original_filename.as_deref().and_then(stem),
         },
         pair_id: row.pair_id.as_deref().map(uuid),
@@ -286,6 +293,7 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         rejected: row.rejected == Some(1),
         metadata_source_project_id: row.source_project_id.as_deref().map(uuid),
         metadata_state: row.edits.as_deref().and_then(edits),
+        exported: row.exported == Some(1),
         id,
     }
 }
@@ -323,6 +331,8 @@ pub struct LibraryRow {
     ai_rating: Option<i64>,
     #[pyo3(item(11))]
     ai_pick: Option<u8>,
+    #[pyo3(item(12))]
+    exported: Option<u8>,
 }
 
 /// A photo in a project. The order is that of `_LINK_COLUMNS` in `services/library.py`.
@@ -395,6 +405,7 @@ struct LibraryPhoto<'a> {
     original_filename: Option<&'a str>,
     #[serde(rename = "type")]
     kind: &'static str,
+    exported: bool,
     width: Option<u32>,
     height: Option<u32>,
     created_at: String,
@@ -441,12 +452,30 @@ fn project_ref(link: &LinkRow) -> ProjectRef<'_> {
     }
 }
 
+/// As in `VIDEO_FORMATS` of `constants.py`.
+const VIDEO_FORMATS: [&str; 12] = [
+    "3GP", "AVI", "M2TS", "M4V", "MKV", "MOV", "MP4", "MPEG", "MPG", "MTS", "WEBM", "WMV",
+];
+
+fn kind(format: &str) -> &'static str {
+    let is = |other: &&str| format.eq_ignore_ascii_case(other);
+    if is(&"RAW") {
+        "RAW"
+    } else if VIDEO_FORMATS.iter().any(is) {
+        "VIDEO"
+    } else {
+        // Every other format is shown as JPEG.
+        "JPEG"
+    }
+}
+
 /// `links` are the projects of the photo.
 fn library_photo<'a>(
     row: &'a LibraryRow,
     links: &[&'a LinkRow],
     images: &Images,
     within: Option<&str>,
+    pairs: Option<&HashMap<String, String>>,
 ) -> LibraryPhoto<'a> {
     let id = uuid(&row.id);
     let [thumb_url, medium_url, grid_url, preview_url] = images.urls(
@@ -456,21 +485,19 @@ fn library_photo<'a>(
         row.developed,
     );
     // Both photos of a pair must agree if they are paired in two projects.
-    let pair_id = links
+    let in_project = links
         .iter()
         .filter(|link| within.is_none_or(|project| project == link.project_id))
         .filter_map(|link| link.pair_id.as_deref())
         .min();
+    let pair_id = pairs.and_then(|known| in_project.or(known.get(&row.id).map(String::as_str)));
     let projects: Vec<_> = links.iter().map(|link| project_ref(link)).collect();
     let state = projects.first().and_then(|p| p.metadata_state.as_ref());
-    let is_raw = |format: &str| format.eq_ignore_ascii_case("RAW");
     LibraryPhoto {
         asset_id: id,
         original_filename: row.original_filename.as_deref(),
-        kind: match row.format.as_deref().is_some_and(is_raw) {
-            true => "RAW",
-            false => "JPEG",
-        },
+        kind: kind(row.format.as_deref().unwrap_or_default()),
+        exported: row.exported == Some(1),
         width: row.width,
         height: row.height,
         created_at: utc(&row.created_at),
@@ -490,12 +517,14 @@ fn library_photo<'a>(
 }
 
 /// The photos of a page. `links` has their projects, the one that counts most first.
-/// Only pairs of the project `within` count, if it is given.
+/// Only pairs of the project `within` count, if it is given. `pairs` has those that no
+/// project knows, or is `None` if pairs are not stacked.
 pub fn library_json(
     rows: &[LibraryRow],
     links: &[LinkRow],
     images: &Images,
     within: Option<&str>,
+    pairs: Option<&HashMap<String, String>>,
 ) -> Result<Vec<u8>, String> {
     let mut by_photo: HashMap<&str, Vec<&LinkRow>> = HashMap::new();
     for link in links {
@@ -505,7 +534,7 @@ pub fn library_json(
         .par_iter()
         .map(|row| {
             let links = by_photo.get(row.id.as_str());
-            library_photo(row, links.map_or(&[], Vec::as_slice), images, within)
+            library_photo(row, links.map_or(&[], Vec::as_slice), images, within, pairs)
         })
         .collect();
     serde_json::to_vec(&photos).map_err(|e| e.to_string())
@@ -530,6 +559,14 @@ mod tests {
         assert_eq!(
             uuid("a17b48c334d142a0bb607098711dd7f7"),
             "a17b48c3-34d1-42a0-bb60-7098711dd7f7"
+        );
+    }
+
+    #[test]
+    fn formats_have_one_of_three_kinds() {
+        assert_eq!(
+            ["raw", "MP4", "HEIC", ""].map(kind),
+            ["RAW", "VIDEO", "JPEG", "JPEG"]
         );
     }
 

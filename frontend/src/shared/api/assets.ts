@@ -37,6 +37,8 @@ export type AssetListItem = {
   rejected?: boolean
   metadata_source_project_id?: string | null
   metadata_state?: Pick<MetadataState, 'edits'> | null
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
 }
 
 export type AssetDerivative = {
@@ -72,6 +74,8 @@ export type AssetDetail = {
   title?: string | null
   keywords?: string[]
   copyright?: string | null
+  latitude?: number | null
+  longitude?: number | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean
@@ -81,6 +85,9 @@ export type AssetDetail = {
   pixel_format?: string | null
   pixel_hash?: string | null
   projects?: AssetProjectUsage[] | null
+  /** Where the file was when it was imported. */
+  folders?: string[]
+  exported?: boolean
 }
 
 export type MetadataState = {
@@ -328,6 +335,12 @@ export type QuickFixAdjustmentsPayload = {
   curves?: any | null // Simplified for shared type, ideally strict
   hsl?: any | null
   splitToning?: any | null
+  levels?: any | null
+  pointColors?: any[] | null
+  blackWhite?: any | null
+  colorGrading?: any | null
+  texture?: any | null
+  defringe?: any | null
   vignette?: any | null
   sharpen?: any | null
   clarity?: any | null
@@ -336,24 +349,6 @@ export type QuickFixAdjustmentsPayload = {
   distortion?: any | null
   layers?: any[] | null
   retouch?: any[] | null
-}
-
-export async function previewQuickFix(
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload,
-  options: { signal?: AbortSignal } = {}
-): Promise<Blob> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/quick-fix/preview`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
-    signal: options.signal,
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return await res.blob()
 }
 
 export async function saveQuickFixAdjustments(

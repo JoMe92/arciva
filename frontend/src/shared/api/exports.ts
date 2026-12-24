@@ -1,7 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
 
-export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG'
+export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG' | 'AVIF'
 export type RawHandlingStrategy = 'raw' | 'developed'
 export type ExportSizeMode = 'original' | 'resize'
 export type ContactSheetFormat = 'JPEG' | 'TIFF' | 'PDF'
@@ -29,6 +29,22 @@ export type ExportFinish = {
   maxFileKb: number | null
 }
 
+export type PrintPaper = 'A3' | 'A4' | 'A5' | 'letter' | '10x15' | '13x18'
+
+/** Pages with photos. Lengths are in millimetres. */
+export type PrintLayout = {
+  paper: PrintPaper
+  landscape: boolean
+  perPage: 1 | 2 | 4 | 6 | 9 | 12 | 20
+  margin: number
+  gap: number
+  /** The place is filled and the photo cut off. */
+  fill: boolean
+  /** Photos are turned if they use their place better that way. */
+  turn: boolean
+  caption: 'none' | 'name' | 'title'
+}
+
 export type ExportPhotosPayload = ExportFinish & {
   /** Null for photos of the library. */
   projectId: string | null
@@ -45,6 +61,8 @@ export type ExportPhotosPayload = ExportFinish & {
   includeEdits: boolean
   /** The number of the first photo in the file names. */
   firstNumber?: number
+  /** One PDF with these pages, instead of the photos. */
+  printPages?: PrintLayout
 }
 
 export type ExportProgressSnapshot = {
@@ -81,6 +99,18 @@ const EXPORT_JOBS_ENDPOINT = '/v1/export-jobs'
 /** The server answers when something has changed. This limits how often that is shown. */
 const PAUSE_MS = 200
 
+const printBody = ({ perPage, ...layout }: PrintLayout) => ({ ...layout, per_page: perPage })
+
+export async function fetchExportedFile(
+  { url, filename }: ExportedFile,
+  signal?: AbortSignal
+): Promise<File> {
+  const res = await fetch(url, { credentials: 'include', signal })
+  if (!res.ok) throw await errorFrom(res)
+  const blob = await res.blob()
+  return new File([blob], filename, { type: blob.type })
+}
+
 export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
   options: ExportPhotosOptions = {}
@@ -105,8 +135,8 @@ export async function exportSelectedPhotos(
       first_number: payload.firstNumber,
       sharpening: payload.sharpening,
       watermark: payload.watermark.text.trim() ? payload.watermark : undefined,
-      max_file_kb:
-        payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
+      max_file_kb: payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
+      print_pages: payload.printPages && printBody(payload.printPages),
     },
   }
 
@@ -144,14 +174,11 @@ export async function exportAsImages(
   const work = async () => {
     while (next < photoIds.length && !stop.signal.aborted) {
       const index = next++
-      const { url, filename } = await exportSelectedPhotos(
+      const exported = await exportSelectedPhotos(
         { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
         { signal: stop.signal }
       )
-      const res = await fetch(url, { credentials: 'include', signal: stop.signal })
-      if (!res.ok) throw await errorFrom(res)
-      const blob = await res.blob()
-      images[index] = new File([blob], filename, { type: blob.type })
+      images[index] = await fetchExportedFile(exported, stop.signal)
       completed += 1
       if (!stop.signal.aborted) options.onProgress?.({ completed, total: photoIds.length })
     }

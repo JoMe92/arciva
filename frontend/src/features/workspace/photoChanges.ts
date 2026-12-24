@@ -22,7 +22,7 @@ export function stackPairs(photos: Photo[]): Photo[] {
       if (alone !== (photo.type === 'JPEG')) return []
       if (!alone) return [{ ...photo, displayType: 'JPEG + RAW', isStacked: true }]
     }
-    return [{ ...photo, displayType: photo.displayType ?? photo.type, isStacked: false }]
+    return [{ ...photo, isStacked: false }]
   })
 }
 

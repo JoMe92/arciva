@@ -63,6 +63,36 @@ class PhotoIndex(NamedTuple):
     #: Everything the search finds in the photo, normalized like the words searched
     #: for. SQLite itself ignores the case of ASCII letters only.
     search_terms: str
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+def _degrees(metadata: Mapping[str, Any], name: str, limit: int) -> float | None:
+    for group in ("Composite", "XMP", "EXIF"):
+        value = metadata.get(f"{group}:{name}")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        # Only the EXIF tag has the direction in a tag of its own.
+        if group == "EXIF" and metadata.get(f"EXIF:{name}Ref") in ("S", "W"):
+            value = -abs(value)
+        if abs(value) <= limit:
+            return float(value)
+    return None
+
+
+def photo_place(
+    metadata: Mapping[str, Any] | None,
+    chosen: Mapping[str, Any] | None = None,
+) -> tuple[float, float] | tuple[None, None]:
+    """Latitude and longitude, chosen by the user or in the file."""
+    if chosen:
+        return chosen["latitude"], chosen["longitude"]
+    latitude = _degrees(metadata or {}, "GPSLatitude", 90)
+    longitude = _degrees(metadata or {}, "GPSLongitude", 180)
+    # Cameras without a signal write zeros, a place in the sea.
+    if latitude is None or longitude is None or not (latitude or longitude):
+        return None, None
+    return latitude, longitude
 
 
 def _text(value: Any) -> str:
@@ -146,6 +176,7 @@ def build_index(
     metadata: Mapping[str, Any] | None,
     keywords: Sequence[str] | None = None,
     texts: Mapping[str, Any] | None = None,
+    place: Mapping[str, Any] | None = None,
 ) -> PhotoIndex:
     data = metadata or {}
     replaced = {tag for name in texts or () for tag in _REPLACED_TAGS.get(name, ())}
@@ -173,25 +204,32 @@ def build_index(
         lens[:_MAX_NAME] or None,
         # A word has no line break, so it never matches across two of them.
         _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
+        *photo_place(data, place),
     )
 
 
 def index_photo(asset: models.Asset) -> None:
     index = build_index(
-        asset.original_filename, asset.metadata_json, asset.keywords, asset.texts
+        asset.original_filename,
+        asset.metadata_json,
+        asset.keywords,
+        asset.texts,
+        asset.place,
     )
-    asset.camera, asset.lens, asset.search_terms = index
+    for name, value in index._asdict().items():
+        setattr(asset, name, value)
 
 
 def search_condition(
     text: str,
     photo_date: ColumnElement[Any],
     projects: Sequence[tuple[UUID, str, list[str] | None]],
+    folders: Sequence[str] = (),
 ) -> list[ColumnElement[bool]]:
     """Every word must match something: a name, a word of the metadata or the date.
 
-    The projects are those of the user, with title and tags. Words may match
-    different projects of a photo.
+    The projects are those of the user, with title and tags, and the folders those the
+    photos came from. Words may match different projects of a photo.
     """
     names = [
         (id_, _normalize("\n".join([title, *(tags or [])])))
@@ -213,6 +251,16 @@ def search_condition(
                     select(models.ProjectAsset.asset_id).where(
                         models.ProjectAsset.project_id.in_(found),
                         models.ProjectAsset.removed_at.is_(None),
+                    )
+                )
+            )
+        if within := [path for path in folders if word in _normalize(path)]:
+            matches.append(
+                models.Asset.id.in_(
+                    select(models.AssetFolder.asset_id).where(
+                        # The names alone could be those of another account.
+                        models.AssetFolder.user_id == models.Asset.user_id,
+                        models.AssetFolder.path.in_(within),
                     )
                 )
             )

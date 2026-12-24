@@ -16,6 +16,8 @@ from .. import models
 from ..storage import PosixStorage
 from .assets import raw_columns
 from .derivatives import listed_images
+from .folders import is_exported
+from .pairing import library_pairs, stacks_pairs
 from .photo_suggestions import pick_limit, stars_of
 
 #: More than this is loaded faster from the start.
@@ -25,7 +27,7 @@ _OVERLAP = timedelta(seconds=10)
 
 _BUSY = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
 
-# The fields of `LibraryRow` in native/src/list.rs, in the same order. Two more follow.
+# The fields of `LibraryRow` in native/src/list.rs, in the same order. Three more follow.
 _HUB_COLUMNS = raw_columns(
     models.Asset,
     "id sha256 original_filename format width height created_at taken_at turn"
@@ -60,6 +62,7 @@ async def library_json(
             *_HUB_COLUMNS,
             stars_of(analysis.score).label("ai_rating"),
             case((analysis.score >= limit, 1), else_=0).label("ai_pick"),
+            is_exported().label("exported"),
         )
         .outerjoin(analysis, analysis.asset_id == models.Asset.id)
         .where(models.Asset.id.in_(asset_ids), models.Asset.user_id == user_id)
@@ -80,6 +83,9 @@ async def library_json(
             models.ProjectAsset.project_id != first, models.ProjectAsset.added_at.desc()
         )
     )
+    stacked = await stacks_pairs(db, user_id)
+    # Files that no project pairs can still belong together.
+    pairs = await library_pairs(db, user_id, asset_ids) if stacked and not first else {}
     by_id = {row[0]: row for row in photos}
     # A photo may have been deleted in the meantime.
     rows = [row for id_ in asset_ids if (row := by_id.get(id_.hex))]
@@ -89,6 +95,7 @@ async def library_json(
         links.all(),
         listed_images(PosixStorage.from_env()),
         first.hex if first else None,
+        {photo.hex: pair.hex for photo, pair in pairs.items()} if stacked else None,
     )
 
 

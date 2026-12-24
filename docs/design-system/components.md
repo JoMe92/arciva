@@ -107,6 +107,12 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`.
 
+## Color wheel and swatch
+
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+
+`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
+
 ## Menu
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
@@ -131,7 +137,7 @@ One line: back or logo on the left, then the title, actions on the right. On a p
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
 
 ## Dialog
 
@@ -181,6 +187,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Lists and data
 
 - **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 
@@ -191,10 +198,17 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Controls on photos
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
+- `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
+- `Slideshow.tsx`: photos on the whole screen. Its controls disappear when nothing is touched.
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
+
+## Map
+
+`useMap.ts` draws a map, `PlacesMap.tsx` shows photos on it, and `PlacePicker.tsx` lets people choose a place, marked with `.photo-map-pin`. They use [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
 
 ## Logo
 

@@ -8,11 +8,12 @@ import {
   type InitUploadResponse,
 } from '../../shared/api/uploads'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
-import { isRawFile } from '../../shared/photoFiles'
+import { folderOf } from '../../shared/droppedFiles'
+import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { expectChanges } from '../../shared/hooks/useChanges'
 
 const PARALLEL_UPLOADS = 3
-const DONE_VISIBLE_MS = 4000
+const DONE_VISIBLE_MS = 8000
 
 /** Uploads that broke off. The next try goes on with the same photo instead of a second one. */
 const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }>()
@@ -31,6 +32,7 @@ async function uploadPhoto(
       filename: file.name,
       sizeBytes: file.size,
       mimeType: file.type || 'application/octet-stream',
+      folder: folderOf(file) || undefined,
     }
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })
@@ -99,6 +101,8 @@ type Item = {
 }
 
 export type ImportState = {
+  /** Rises whenever photos are added. */
+  round: number
   running: boolean
   total: number
   /** Photos that arrived. */
@@ -114,6 +118,7 @@ let items: Item[] = []
 let client: QueryClient | null = null
 let state: ImportState | null = null
 let workers = 0
+let round = 0
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let screenLock: Promise<WakeLockSentinel | undefined> | undefined
 const listeners = new Set<() => void>()
@@ -152,6 +157,7 @@ function publish() {
   const sent = items.reduce((sum, item) => sum + item.sent, 0)
   const next: ImportState | null = items.length
     ? {
+        round,
         running: count('waiting', 'sending') > 0,
         total: items.length,
         done: count('added', 'known'),
@@ -167,6 +173,7 @@ function publish() {
   if (
     next &&
     state &&
+    next.round === state.round &&
     next.running === state.running &&
     next.total === state.total &&
     next.done === state.done &&
@@ -183,11 +190,13 @@ function publish() {
   listeners.forEach((listener) => listener())
 }
 
+const isSlow = (name: string) => isRawFile(name) || isVideoFile(name)
+
 async function work() {
   for (;;) {
-    // RAW files take many times longer, and their JPEGs show the same photos.
+    // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
     const item =
-      items.find(({ state: at, file }) => at === 'waiting' && !isRawFile(file.name)) ??
+      items.find(({ state: at, file }) => at === 'waiting' && !isSlow(file.name)) ??
       items.find(({ state: at }) => at === 'waiting')
     if (!item || !client) return
     item.state = 'sending'
@@ -220,6 +229,7 @@ type NewItem = Pick<Item, 'file' | 'projectId' | 'about'>
 
 function add(added: NewItem[], queryClient: QueryClient) {
   if (!added.length) return
+  round += 1
   // What is finished is not counted again.
   const open = state?.running ? items : items.filter(({ state: at }) => at === 'failed')
   items = [...open, ...added.map((item): Item => ({ ...item, state: 'waiting', sent: 0 }))]

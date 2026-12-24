@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import Dict, List, NamedTuple, Tuple
+from datetime import datetime
+from typing import Dict, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
 from weakref import WeakValueDictionary
 
@@ -12,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
+from .app_settings import get_app_setting, set_app_setting
+from .folders import origin_condition, shot_folders
 from .metadata_states import has_rating
 
 logger = logging.getLogger("arciva.pairing")
@@ -47,6 +50,72 @@ _COLUMNS = (
     type_coerce(models.Asset.id, String).label("photo_id"),
     models.Asset.original_filename,
 )
+
+
+def _key(user_id: UUID) -> str:
+    return f"stack_pairs:{user_id}"
+
+
+async def stacks_pairs(db: AsyncSession, user_id: UUID) -> bool:
+    """Whether the user wants to see RAW and JPEG of a shot as one photo."""
+    chosen = await get_app_setting(db, _key(user_id))
+    if chosen is not None:
+        return bool(chosen["enabled"])
+    # Earlier versions had a setting in each project.
+    in_project = await db.scalar(
+        select(models.Project.id)
+        .where(
+            models.Project.user_id == user_id,
+            models.Project.stack_pairs_enabled.is_(True),
+        )
+        .limit(1)
+    )
+    return in_project is not None
+
+
+async def set_stacks_pairs(db: AsyncSession, user_id: UUID, enabled: bool) -> None:
+    await set_app_setting(db, _key(user_id), {"enabled": enabled})
+
+
+async def library_pairs(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+) -> dict[UUID, UUID]:
+    """The pair of each photo that has its other file in the library.
+
+    Cameras use the same names again, so the capture time must be the same as well.
+    """
+    asset = models.Asset
+    in_project = select(models.ProjectAsset.asset_id).where(
+        models.ProjectAsset.user_id == user_id,
+        models.ProjectAsset.pair_id.is_not(None),
+    )
+    rows = await db.execute(
+        select(asset.id, asset.original_filename, asset.taken_at).where(
+            asset.user_id == user_id,
+            asset.status == models.AssetStatus.READY,
+            asset.taken_at.in_(
+                select(asset.taken_at).where(
+                    asset.id.in_(asset_ids), asset.taken_at.is_not(None)
+                )
+            ),
+            # An exported JPEG has the name and the time of its original.
+            origin_condition("original"),
+            # Their pair is known, and must stay the same for both files.
+            asset.id.not_in(in_project),
+        )
+    )
+    shots: dict[tuple[str, datetime], dict[str, list[UUID]]] = {}
+    for asset_id, filename, taken_at in rows:
+        name, kind = _split(filename)
+        if name and kind:
+            shot = shots.setdefault((name.lower(), taken_at), {"jpeg": [], "raw": []})
+            shot[kind].append(asset_id)
+    pairs: dict[UUID, UUID] = {}
+    for shot in shots.values():
+        if len(shot["jpeg"]) == len(shot["raw"]) == 1:
+            raw = shot["raw"][0]
+            pairs[raw] = pairs[shot["jpeg"][0]] = raw
+    return pairs
 
 
 async def _set_pairs(db: AsyncSession, pairs: Dict[UUID, UUID | None]) -> None:
@@ -128,12 +197,20 @@ async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
         if has_raw or row.pair_id
     ]
 
+    # Cameras give the same names again, and exports keep those of their originals.
+    folders = await shot_folders(db, project_id) if rows else {}
+
     buckets: Dict[str, Dict[str, List[Tuple[_Link, _Photo]]]] = {}
     display_names: Dict[str, str] = {}
 
     for link, asset, base, kind in rows:
         if not kind or not base:
             continue
+        folder = folders.get(asset.id, "")
+        if folder is None:
+            continue
+        if folder:
+            base = f"{folder}/{base}"
         key = base.lower()
         bucket = buckets.setdefault(key, {"jpeg": [], "raw": []})
         bucket[kind].append((link, asset))

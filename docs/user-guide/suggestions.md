@@ -71,6 +71,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
+- The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
 - The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
 - A description that exists stays as it is. This also counts for shorter ones from earlier versions.
 

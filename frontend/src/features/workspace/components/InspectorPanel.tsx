@@ -10,6 +10,7 @@ import {
   InspectorIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
+import { withChanges } from './ChangeableFacts'
 import KeyDataGrid from './KeyDataGrid'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
@@ -19,6 +20,7 @@ import { QuickFixPanel } from './QuickFixPanel'
 import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { QuickFixAction } from '../autoActions'
+import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 
@@ -36,6 +38,7 @@ type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
+  onMirror: (axis: MirrorAxis) => void
   onAuto: (action: QuickFixAction) => void
   cropping: boolean
   local?: LocalEdits
@@ -93,6 +96,7 @@ export function InspectorPanel({
   otherProjects,
   onUseAdjustments,
   onChangeDate,
+  onChangePlace,
   facts,
   description,
   suggestion,
@@ -116,6 +120,8 @@ export function InspectorPanel({
   onUseAdjustments: (project: ProjectRef) => Promise<void> | void
   /** Opens the dialog for the capture date. */
   onChangeDate?: () => void
+  /** Opens the dialog for the place. */
+  onChangePlace?: () => void
   facts: InspectorField[]
   /** What can be seen on the photo. */
   description?: string | null
@@ -162,23 +168,7 @@ export function InspectorPanel({
 
   const keyDataRows = useMemo(
     () => [
-      ...facts.map((fact) =>
-        fact.label === 'Capture Date' && onChangeDate
-          ? {
-              ...fact,
-              value: (
-                <button
-                  type="button"
-                  onClick={onChangeDate}
-                  aria-label={`Change capture date: ${fact.value}`}
-                  className="-my-2 min-h-9 py-2 text-right underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:-my-3 pointer-coarse:min-h-11"
-                >
-                  {fact.value}
-                </button>
-              ),
-            }
-          : fact
-      ),
+      ...withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace }),
       // Only what somebody decided. The controls are below the photo.
       ...(metadataSummary?.rating
         ? [{ label: 'Rating', value: `${metadataSummary.rating} / 5` }]
@@ -208,7 +198,7 @@ export function InspectorPanel({
         ? [{ label: 'Choice', value: metadataSummary.pickRejectLabel }]
         : []),
     ],
-    [facts, metadataSummary, onChangeDate, suggestion]
+    [facts, metadataSummary, onChangeDate, onChangePlace, suggestion]
   )
 
   const ensureSectionOpen = useCallback((target: RightPanelTarget) => {
@@ -436,6 +426,10 @@ export function InspectorPanel({
                   )}
                 </PanelSection>
               </div>
+            ) : quickFixControls?.photo?.type === 'VIDEO' ? (
+              <p className="p-3 text-body text-text-muted">
+                Videos can be watched, rated and exported, but not edited.
+              </p>
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}
@@ -444,6 +438,7 @@ export function InspectorPanel({
                 photo={quickFixControls?.photo}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
+                onMirror={quickFixControls?.onMirror}
                 onAuto={quickFixControls?.onAuto}
                 cropping={quickFixControls?.cropping ?? false}
                 local={quickFixControls?.local}

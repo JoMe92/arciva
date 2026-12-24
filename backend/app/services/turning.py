@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import videos
 from .derivatives import (
     DERIVATIVE_SIZES,
     create_missing_derivatives,
@@ -125,7 +126,8 @@ async def turn_photos(
                 )
                 .execution_options(populate_existing=True)
             )
-            if asset is None:
+            # The original of a video is shown, which stays as it is.
+            if asset is None or videos.supports(asset.original_filename):
                 continue
             asset.turn = ((asset.turn or 0) + quarters) % 4
             if quarters % 2:

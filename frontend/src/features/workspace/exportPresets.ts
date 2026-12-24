@@ -27,7 +27,7 @@ export type ExportPreset = {
   settings: ExportSettingsSnapshot
 }
 
-const FULL_SIZE: ExportSettingsSnapshot = {
+export const FULL_SIZE: ExportSettingsSnapshot = {
   outputFormat: 'JPEG',
   rawHandling: 'developed',
   sizeMode: 'original',
@@ -63,6 +63,12 @@ export const EXPORT_PURPOSES: (ExportPreset & { hint: string })[] = [
   },
 ]
 
+/** JPEG and AVIF lose something, how much is up to the user. */
+export const hasQuality = (settings: ExportSettingsSnapshot) =>
+  settings.outputFormat === 'JPEG' ||
+  settings.outputFormat === 'AVIF' ||
+  (settings.contactSheetEnabled && settings.contactSheetFormat === 'JPEG')
+
 /** Settings that make a difference for the exported files, apart from the location. */
 const effective = (settings: ExportSettingsSnapshot) => {
   const sheet = settings.contactSheetEnabled ? settings.contactSheetFormat : null
@@ -70,7 +76,7 @@ const effective = (settings: ExportSettingsSnapshot) => {
     settings.outputFormat,
     settings.rawHandling,
     settings.sizeMode === 'resize' ? settings.longEdge : null,
-    settings.outputFormat === 'JPEG' || sheet === 'JPEG' ? settings.jpegQuality : null,
+    hasQuality(settings) ? settings.jpegQuality : null,
     sheet,
     settings.namePattern.trim(),
     settings.sharpening,
@@ -112,16 +118,18 @@ function readPresetsFromStorage(): ExportPreset[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter((item): item is ExportPreset => {
-        return (
-          typeof item?.id === 'string' &&
-          typeof item?.name === 'string' &&
-          typeof item?.settings === 'object'
-        )
-      })
-      // Those of earlier versions have fewer settings.
-      .map((item) => ({ ...item, settings: { ...FULL_SIZE, ...item.settings } }))
+    return (
+      parsed
+        .filter((item): item is ExportPreset => {
+          return (
+            typeof item?.id === 'string' &&
+            typeof item?.name === 'string' &&
+            typeof item?.settings === 'object'
+          )
+        })
+        // Those of earlier versions have fewer settings.
+        .map((item) => ({ ...item, settings: { ...FULL_SIZE, ...item.settings } }))
+    )
   } catch {
     return []
   }

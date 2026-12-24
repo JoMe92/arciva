@@ -286,6 +286,7 @@ async def test_earlier_database(tmp_path):
             await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {column}"))
         await conn.execute(text("DROP INDEX ix_project_assets_shown"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN removed_at"))
+        await conn.execute(text("ALTER TABLE project_assets DROP COLUMN stack_id"))
         await conn.execute(
             text(
                 "INSERT INTO project_assets (link_id, user_id, project_id, asset_id) "

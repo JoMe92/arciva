@@ -55,6 +55,13 @@ TOPICS: dict[str, Topic] = {
         "library",
         ("Search photos",),
     ),
+    "albums": Topic(
+        "In the library, search or set “Filters”, then “Save as album” and a name. The "
+        "album stands above the filters from then on and always shows the photos that "
+        "match now, also new ones.",
+        "library",
+        ("Filters", "Save as album"),
+    ),
     "select": Topic(
         "“Select” above the photos starts choosing several; “Select all” takes all "
         "shown. In a project on a computer, a click with Ctrl or Shift does it without "
@@ -168,6 +175,12 @@ TOPICS: dict[str, Topic] = {
         "settings",
         ("Download",),
     ),
+    "storage": Topic(
+        "Settings, “Storage”: how much of the disk is used and free, and about how many "
+        "more photos fit. To make space, delete photos in the trash with “Delete for "
+        "good”; removing them from a project frees nothing.",
+        "settings",
+    ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
@@ -177,8 +190,8 @@ TOPICS: dict[str, Topic] = {
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "
-        "thumbnail size on phones, “Change password”, “Add account”, AI, “Download all "
-        "originals”.",
+        "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
+        "“Download all originals”.",
         "projects",
         (_MORE, "Open application settings|Settings"),
     ),

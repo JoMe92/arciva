@@ -34,11 +34,11 @@ Without `project_id`, the photos come from the library, with the edits of the pr
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| `output_format` | JPEG, TIFF, PNG | JPEG |
+| `output_format` | JPEG, TIFF, PNG, AVIF | JPEG |
 | `raw_handling`, for pairs of RAW and JPEG | `raw` develops the RAW file, `developed` uses the JPEG of the camera | `developed` |
 | `size_mode` | original or resize | original |
 | `long_edge` | 32 to 50000, required for resize | – |
-| `jpeg_quality` | 10 to 100 | 90 |
+| `jpeg_quality`, also for AVIF | 10 to 100 | 90 |
 | `contact_sheet_enabled` | true, false | false |
 | `contact_sheet_format` | PDF, JPEG, TIFF | PDF |
 | `include_location` | true, false | false |
@@ -48,16 +48,33 @@ Without `project_id`, the photos come from the library, with the edits of the pr
 | `sharpening` | none, low, standard, high | none |
 | `watermark` | `text`, `place` (a corner like `bottom-right`, or `center`), `size` and `opacity` (up to 1), `tone` (light, dark) | – |
 | `max_file_kb`, for JPEG | 50 to 100000 | – |
+| `print_pages` | See [Pages for printing](#pages-for-printing) | – |
 
 `/docs` on a running server lists the exact spelling of the values.
+
+## Pages for printing
+
+With `print_pages`, the result is one PDF with 300 dpi instead of the photos. Format, size and contact sheet are ignored, and nothing about the place is in the file.
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| `paper` | A3, A4, A5, letter, 10x15, 13x18 (cm) | A4 |
+| `landscape` | true, false | false |
+| `per_page` | 1, 2, 4, 6, 9, 12, 20 | 1 |
+| `margin`, `gap` | Millimetres, up to 30 and 20 | 10, 5 |
+| `fill` | `true` fills the place and cuts the photo off | false |
+| `turn` | Turns photos that use their place better that way | true |
+| `caption` | none, name, title | none |
+
+`services/print_pages.py` builds the pages. All photos are converted to sRGB, because a page has one colour space.
 
 ## How a job runs
 
 1. The route checks that all photos belong to the user, stores the job and answers at once.
 2. The job runs as a background task **in the API process**, not in the worker. Two photos are rendered at the same time.
-3. Rust decodes the original, applies the edits with the same renderer as the browser preview, sharpens for the output, adds the watermark, and encodes the result with the colour profile of the original. If a JPEG is larger than allowed, it is encoded again with a lower quality, down to 20.
+3. Rust decodes the original, applies the edits with the same renderer as the browser preview, sharpens for the output, adds the watermark, and encodes the result with the colour profile of the original. If a JPEG is larger than allowed, it is encoded again with a lower quality, down to 20. Rust does not write AVIF: Pillow makes it from an uncompressed TIFF.
 4. exiftool writes date, camera data, copyright, title and keywords. The location is written only if requested.
-5. One photo stays an image file. Several files, or a contact sheet, become an uncompressed ZIP.
+5. One photo stays an image file. Several files, or a contact sheet, become an uncompressed ZIP. Pages for printing are a PDF, and step 4 is left out.
 
 The font of the watermark (DejaVu Sans) has Latin, Greek and Cyrillic letters. Requests with other characters are refused.
 

@@ -69,6 +69,8 @@ _LOCATION_REMOVAL = (
     "-IPTC:City=",
     "-IPTC:Province-State=",
     "-IPTC:Country-PrimaryLocation*=",
+    "-QuickTime:GPSCoordinates=",
+    "-QuickTime:LocationInformation=",
 )
 
 
@@ -82,6 +84,10 @@ class ExportedFile:
     taken_at: datetime | None = None
     #: See `Asset.texts`.
     texts: Mapping[str, Any] | None = None
+    #: See `Asset.place`.
+    place: Mapping[str, Any] | None = None
+    #: Not every video can be changed, which is no problem for those without a place.
+    may_have_place: bool = True
 
 
 def _text_tags(file: ExportedFile) -> list[str]:
@@ -109,6 +115,18 @@ def text_bytes(texts: Mapping[str, Any] | None) -> int:
     return 3 * len(json.dumps(texts, ensure_ascii=False).encode()) + 1024
 
 
+def _place_tags(file: ExportedFile) -> list[str]:
+    if not file.place or file.place["latitude"] is None:
+        return []
+    latitude, longitude = file.place["latitude"], file.place["longitude"]
+    return [
+        f"-GPS:GPSLatitude={abs(latitude)}",
+        f"-GPS:GPSLatitudeRef={'S' if latitude < 0 else 'N'}",
+        f"-GPS:GPSLongitude={abs(longitude)}",
+        f"-GPS:GPSLongitudeRef={'W' if longitude < 0 else 'E'}",
+    ]
+
+
 def _date_tags(file: ExportedFile) -> list[str]:
     if not file.taken_at:
         return []
@@ -130,14 +148,14 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     """
     rendered = [file for file in files if not file.copied]
     if rendered:
-        places = _LOCATION_TAGS if include_location else ()
         problem = _run(
             [
                 [
                     "-tagsFromFile",
                     str(file.source),
                     *_kept_tags(file),
-                    *places,
+                    *(_LOCATION_TAGS if include_location and not file.place else ()),
+                    *(_place_tags(file) if include_location else ()),
                     *_date_tags(file),
                     *_text_tags(file),
                     str(file.path),
@@ -152,12 +170,21 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     changed = [
         [*tags, str(file.path)]
         for file in copied
-        if (tags := [*_date_tags(file), *_text_tags(file)])
+        if (
+            tags := [
+                # What the file says about another place must go, also the town.
+                *(_LOCATION_REMOVAL if include_location and file.place else ()),
+                *(_place_tags(file) if include_location else ()),
+                *_date_tags(file),
+                *_text_tags(file),
+            ]
+        )
     ]
     if changed and (problem := _run(changed)):
         logger.warning("Exported originals without some changes: %s", problem)
-    if copied and not include_location:
-        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in copied])
+    placed = [file for file in copied if file.may_have_place]
+    if placed and not include_location:
+        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in placed])
         if problem:
             raise RuntimeError(f"Could not remove the location: {problem}")
 

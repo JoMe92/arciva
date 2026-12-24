@@ -193,6 +193,15 @@ def count(photos: int | list[Any], thing: str = "photo") -> str:
     return f"1 {thing}" if number == 1 else f"{number:,} {thing}s"
 
 
+def _size(size: int) -> str:
+    """As on the page, see formatBytes.ts."""
+    value, units = float(size), ["B", "KB", "MB", "GB", "TB"]
+    while value >= 1024 and len(units) > 1:
+        value /= 1024
+        units.pop(0)
+    return f"{value:.{0 if value >= 100 else 1 if value >= 10 else 2}f} {units[0]}"
+
+
 def adjustments_of(detail: dict[str, Any]) -> _Adjustments:
     edits = (detail.get("metadata_state") or {}).get("edits") or {}
     return edits.get("quick_fix") or {}
@@ -496,6 +505,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         for what is missing in photos; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
+        minimum_stars: counts the stars the AI suggests for photos the user has not
+        rated as well. The lines show only the stars of the user.
         """
         filters: dict[str, Any] = {
             "search": words,
@@ -701,15 +712,24 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         brighter", and for several photos.
 
         advanced has the other tools. A single curve or color not given stays, null
-        removes a group. curves {intensity, master|red|green|blue {points [{x, y}] from 0
-        to 1; first y above 0 lifts blacks}}, hsl {red|orange|yellow|green|aqua|blue|
-        purple|magenta {hue, saturation, luminance: -1 to 1; above 0.1 they also color
-        grays}}, splitToning {shadowHue, highlightHue: 0 to 360, shadowSat, highlightSat:
-        0 to 1, balance: -1 to 1}, grain {amount: 0 to 1, size: fine|medium|coarse},
-        denoise {luminance, color: 0 to 1}, vignette {amount: below 0 darkens, midpoint,
-        roundness, feather}, sharpen {amount, radius, threshold}, crop {rotation in
-        degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
-        {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1, k2}.
+        removes a group. curves {intensity, master|luminance|red|green|blue {points [{x,
+        y}] from 0 to 1; first y above 0 lifts blacks}}, hsl
+        {red|orange|yellow|green|aqua|blue|purple|magenta {hue, saturation, luminance:
+        -1 to 1; above 0.1 they also color grays}}, splitToning {shadowHue,
+        highlightHue: 0 to 360, shadowSat, highlightSat: 0 to 1, balance: -1 to 1},
+        colorGrading {shadows|midtones|highlights|global {hue, saturation: 0 to 1,
+        luminance: -1 to 1}, blending, balance}, blackWhite {red to magenta as in hsl,
+        each -1 to 1 for its shade of gray}, levels {master|red|green|blue {black,
+        white, gamma, outBlack, outWhite}}, exposure {whites, blacks, brightness: -1 to
+        1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
+        saturation, luminance of the color, hueRange, hueShift, saturationShift,
+        luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
+        {amount: 0 to 1, size: fine|medium|coarse}, denoise {luminance, color: 0 to 1},
+        vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
+        {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
+        in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
+        {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
+        k2}.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """
@@ -734,7 +754,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             for group, settings in (advanced or {}).items():
                 if settings is None:
                     adjustments.pop(group, None)
-                elif group in ("crop", "profile"):
+                elif group in ("crop", "profile", "pointColors"):
                     adjustments[group] = settings
                 else:
                     adjustments[group] = {**adjustments.get(group, {}), **settings}
@@ -1135,6 +1155,34 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = f"Changed the date of {count(done)}"
         return step.label
 
+    @tool
+    async def change_photo_places(
+        photos: _Photos,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        from_file: bool = False,
+    ) -> dict[str, Any]:
+        """Set where photos were taken, for the map: the same place for all in degrees
+        (south and west below 0), or back to the place in the file. Without values the
+        photos have no place."""
+        ids = await resolve(photos)
+        async with change(f"Changing the place of {count(ids)}") as step:
+            await agree_to_many(ids, "Change the place of")
+            body: dict[str, Any] = {"asset_ids": ids, "from_file": from_file}
+            if not from_file:
+                body["place"] = {"latitude": latitude, "longitude": longitude}
+            path = "/v1/image-hub/assets:place"
+            done = await api.json("POST", path, json=body)
+            if done:
+                before = [
+                    {"asset_id": photo["asset_id"], "place": photo["previous"]}
+                    for photo in done
+                ]
+                _call(turn, "POST", path, {"photos": before})
+                turn.show([photo["asset_id"] for photo in done])
+            step.label = f"Changed the place of {count(done)}"
+        return step.label
+
     # Projects
 
     @tool
@@ -1235,7 +1283,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         cover: _Photos | None = None,
     ) -> str:
         """Rename a project, change its client, note, tags or cover photo, archive it, or
-        show RAW and JPEG of the same shot as one."""
+        show RAW and JPEG of the same shot as one, here and everywhere else."""
         body = {
             "title": title,
             "client": client_name,
@@ -1314,7 +1362,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def export_photos(
         photos: _Photos,
         project: str | None = None,
-        file_format: Literal["JPEG", "PNG", "TIFF"] = "JPEG",
+        file_format: Literal["JPEG", "PNG", "TIFF", "AVIF"] = "JPEG",
         long_edge: Annotated[int | None, Field(ge=32, le=20_000)] = None,
         jpeg_quality: Annotated[int, Field(ge=10, le=100)] = 90,
         contact_sheet_pdf: bool = False,
@@ -1500,6 +1548,30 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return f"{guide.text}\nThe page {then} as soon as you have answered."
 
     @tool
+    async def storage_space() -> str:
+        """How full the disk of the server is, what the photos of the user take, and how
+        many more can be imported."""
+        async with turn.step("Checked the storage"):
+            disk = await api.json("GET", "/v1/storage-space")
+            mine = await api.json("GET", "/v1/image-hub/originals")
+        lines = [
+            f"Disk: {_size(disk['used_bytes'])} of {_size(disk['total_bytes'])} used, "
+            f"{_size(disk['free_bytes'])} free. All accounts and programs share it.",
+            f"Originals of the user: {count(mine['photos'])}, {_size(mine['bytes'])}.",
+        ]
+        if disk["photos_left"] is None:
+            lines.append(
+                "No photos yet to estimate from how many fit. Assume 10 MB for a JPEG and "
+                "40 MB for a RAW, and say so."
+            )
+        else:
+            lines.append(
+                f"Room for about {count(disk['photos_left'])} like the latest ones, which "
+                f"take {_size(disk['photo_bytes'])} each with previews. An estimate."
+            )
+        return "\n".join(lines)
+
+    @tool
     async def describe_photos() -> str:
         """Have photos looked at in the background that have no description yet, so that
         they can be found and sorted by what they show. Asks the user."""
@@ -1535,7 +1607,7 @@ def check_advanced(advanced: _Adjustments) -> None:
     """Says what is wrong. The API would ignore a value it does not know."""
 
     def check(given: dict[str, Any], model: type[BaseModel], where: str) -> None:
-        known = model.model_fields
+        known = {info.alias or key: info for key, info in model.model_fields.items()}
         for name, value in given.items():
             if name not in known:
                 names = ", ".join(known)

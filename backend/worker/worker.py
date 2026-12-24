@@ -28,7 +28,16 @@ from backend.app.imaging import (
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
-from backend.app.services import annotations, edit_images, jobs, modern_photos
+from backend.app.services import (
+    annotations,
+    edit_images,
+    galleries,
+    jobs,
+    modern_photos,
+    photo_merges,
+    project_backup,
+    videos,
+)
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -252,6 +261,17 @@ async def _ingest_asset(asset_id: str):
         if original_path and not original_path.exists():
             original_path = None
 
+        if not temp_exists and not original_path:
+            try:
+                temp_exists = await photo_merges.make_file(db, asset, temp_path)
+            except photo_merges.MergeError as exc:
+                logger.warning("ingest_asset: asset=%s not merged: %s", asset_id, exc)
+                asset.status = models.AssetStatus.ERROR
+                asset.last_error = str(exc)
+                asset.completed_at = datetime.now(timezone.utc)
+                await db.commit()
+                return {"error": str(exc)}
+
         if temp_exists:
             source_path = temp_path
         elif original_path and original_path.exists():
@@ -351,6 +371,10 @@ async def _ingest_asset(asset_id: str):
                         )
 
             is_modern = modern_photos.supports(asset.original_filename)
+            is_video = videos.supports(asset.original_filename)
+            if is_video:
+                # Players turn videos on their own.
+                asset.turn = 0
             # Developing takes seconds. A new photo appears with the picture of the camera
             # and is developed once all others are there, see `raw_development`.
             develop_later = bool(
@@ -384,6 +408,10 @@ async def _ingest_asset(asset_id: str):
                     if is_modern:
                         raw_preview_bytes = await asyncio.to_thread(
                             modern_photos.to_jpeg, source_path
+                        )
+                    if is_video:
+                        raw_preview_bytes = await asyncio.to_thread(
+                            videos.picture, source_path
                         )
                     return await _process_photo_async(
                         raw_preview_bytes or source_path, asset.turn or 0
@@ -446,6 +474,9 @@ async def _ingest_asset(asset_id: str):
                     pixel_hash = None
             else:
                 warnings.append("DERIVATIVES_FAILED")
+            if is_video:
+                # Different videos can begin with the same picture.
+                pixel_hash = None
 
             if pixel_hash:
                 collision = (
@@ -676,6 +707,7 @@ async def index_photos(ctx):
                     models.Asset.original_filename,
                     models.Asset.metadata_json,
                     models.Asset.keywords,
+                    models.Asset.texts,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),
@@ -685,8 +717,7 @@ async def index_photos(ctx):
             )
             rows = await db.execute(query, execution_options={"include_deleted": True})
             updates = [
-                {"id": id_, **build_index(name, metadata, keywords)._asdict()}
-                for id_, name, metadata, keywords in rows
+                {"id": id_, **build_index(*known)._asdict()} for id_, *known in rows
             ]
             if not updates:
                 break
@@ -703,7 +734,9 @@ async def delete_expired_photos(ctx):
     async with SessionLocal() as db:
         await delete_expired(db, storage, get_settings().trash_retention_days)
         arrived = await tidy_unfinished_uploads(db, storage)
+        await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
+        await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
@@ -778,6 +811,8 @@ class WorkerSettings:
         delete_expired_photos,
     ]
     max_jobs = SETTINGS.worker_concurrency
+    # A panorama of many large photos takes minutes on a small computer.
+    job_timeout = 1800
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
     # processing takes.
     poll_delay = 0.1

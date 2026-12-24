@@ -19,9 +19,9 @@ class CardTest {
 
     @Test
     fun theFolderHasTheNameOfTheProject() {
-        assertEquals("DCIM/Arciva/Müllers Hochzeit 5.6.", PhoneCopies.folder("Müllers Hochzeit 5.6./").plus("."))
-        assertEquals("DCIM/Arciva/a  b", PhoneCopies.folder("../a/\\b"))
-        assertEquals("DCIM/Arciva/Import", PhoneCopies.folder("..."))
+        assertEquals("DCIM/Arciva/Müllers Hochzeit 5.6.", CardImport.folder("Müllers Hochzeit 5.6./").plus("."))
+        assertEquals("DCIM/Arciva/a  b", CardImport.folder("../a/\\b"))
+        assertEquals("DCIM/Arciva/Import", CardImport.folder("..."))
     }
 
     @Test

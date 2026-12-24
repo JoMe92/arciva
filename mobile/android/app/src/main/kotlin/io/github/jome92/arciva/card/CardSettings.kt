@@ -2,6 +2,7 @@ package io.github.jome92.arciva.card
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.jome92.arciva.backup.PhoneMedia
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,7 +20,16 @@ data class CardImport(
     /** Where on the phone. */
     val folder: String,
     val photos: Int,
-)
+) {
+    companion object {
+        /** A folder of its own for each import, so that the backup knows its project. */
+        fun folder(title: String): String {
+            val name = title.map { if (it.isLetterOrDigit() || it in " -_.,()&") it else ' ' }
+                .joinToString("").trim(' ', '.').take(60).trim().ifEmpty { "Import" }
+            return "${PhoneMedia.IMPORTS}/$name"
+        }
+    }
+}
 
 /** The import of a card that runs, or the last one. */
 class CardSettings(context: Context) {

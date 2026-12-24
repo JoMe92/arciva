@@ -113,7 +113,7 @@ class CardPlugin : Plugin() {
 
     /** Two projects never share a folder, or photos that still wait would go to the wrong one. */
     private fun freeFolder(title: String, account: String, project: String?): String {
-        val folder = PhoneCopies.folder(title)
+        val folder = CardImport.folder(title)
         val taken = BackupSettings(context).imports
             .filterNot { it.account == account && it.project == project }.map { it.path }
         return generateSequence(1) { it + 1 }.map { if (it == 1) folder else "$folder $it" }.first { it !in taken }

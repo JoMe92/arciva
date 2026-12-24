@@ -10,7 +10,6 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.UnreadableFile
-import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.readFile
 import java.io.IOException
@@ -88,15 +87,6 @@ class PhoneCopies(private val resolver: ContentResolver, private val stopped: ()
             to?.write(buffer, 0, length)
             copied += length
             onCopied(copied)
-        }
-    }
-
-    companion object {
-        /** A folder of its own for each import, so that the backup knows its project. */
-        fun folder(title: String): String {
-            val name = title.map { if (it.isLetterOrDigit() || it in " -_.,()&") it else ' ' }
-                .joinToString("").trim(' ', '.').take(60).trim().ifEmpty { "Import" }
-            return "${PhoneMedia.IMPORTS}/$name"
         }
     }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -159,6 +160,9 @@ async def restore_from_trash(
 async def _delete_for_good(
     db: AsyncSession, assets: Sequence[models.Asset], storage: PosixStorage
 ) -> None:
+    # Otherwise the files would stay on the drive with nobody knowing them.
+    if any(asset.storage_uri for asset in assets):
+        await asyncio.to_thread(storage.location.check_now)
     sent: dict[UUID, list[str]] = {}
     for asset in assets:
         # A file that never arrived in full may be sent again.
@@ -167,22 +171,27 @@ async def _delete_for_good(
     for user_id, keys in sent.items():
         await remember_files(db, user_id, keys, None)
     await photo_scan.hand_over(db, [asset.id for asset in assets])
-    await db.execute(
-        delete(models.Asset)
-        .where(models.Asset.id.in_([asset.id for asset in assets]))
-        .execution_options(synchronize_session=False)
-    )
+    # Where the files are now. A photo may just have moved to another month.
+    keys = {
+        asset_id: key
+        for asset_id, key in await db.execute(
+            delete(models.Asset)
+            .where(models.Asset.id.in_([asset.id for asset in assets]))
+            .returning(models.Asset.id, models.Asset.storage_uri)
+            .execution_options(synchronize_session=False)
+        )
+    }
     # Files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
     for asset in assets:
         storage.remove_temp(asset.id)
         try:
-            original = storage.path_from_key(asset.storage_uri)
+            original = storage.path_from_key(keys.get(asset.id))
         except ValueError:
             original = None
         if original:
             sidecar_path(original).unlink(missing_ok=True)
-        storage.remove_original(asset.storage_uri)
+        storage.remove_original(keys.get(asset.id))
         storage.remove_derivatives(asset.sha256)
         storage.remove_edit_images(asset.id)
 
@@ -195,7 +204,10 @@ async def empty_trash(
     asset_ids: Iterable[UUID] | None = None,
     before: datetime | None = None,
 ) -> int:
-    """Delete photos in the trash for good: all, the given ones, or the old ones."""
+    """Delete photos in the trash for good: all, the given ones, or the old ones.
+
+    Raises OriginalsUnavailable while the drive with the files is gone.
+    """
     query = select(models.Asset).where(models.Asset.trashed_at.is_not(None))
     if user_id:
         query = query.where(models.Asset.user_id == user_id)

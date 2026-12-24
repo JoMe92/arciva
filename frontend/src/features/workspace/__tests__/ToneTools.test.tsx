@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   BlackWhiteTool,
@@ -20,10 +20,12 @@ type ToolProps<T> = {
 
 /** Shows a tool with a state of its own, and gives the newest one. */
 function show<T>(Tool: (props: ToolProps<T>) => React.ReactNode, initial: T, sliderEvents = {}) {
-  const latestRef = { current: initial }
+  const latest = { current: initial }
   function Host() {
     const [state, setState] = useState(initial)
-    latestRef.current = state
+    useEffect(() => {
+      latest.current = state
+    }, [state])
     return (
       <Tool
         state={state}
@@ -35,7 +37,7 @@ function show<T>(Tool: (props: ToolProps<T>) => React.ReactNode, initial: T, sli
     )
   }
   render(<Host />)
-  return latestRef
+  return latest
 }
 
 const slide = (name: string, value: number) =>

@@ -47,6 +47,25 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Smart albums
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+
+#### Scenario: New photo
+- **WHEN** a photo that matches an album is imported after the album was saved
+- **THEN** the album shows it
+
+#### Scenario: Same name
+- **WHEN** a user saves filters under a name that one of their albums has
+- **THEN** the filters of that album are replaced
+
+#### Scenario: Delete
+- **WHEN** a user deletes an album
+- **THEN** its photos stay in the library
+
+#### Scenario: Nothing to save
+- **WHEN** no search and no filter is set, or the photos were searched by their meaning
+- **THEN** saving is not offered
+
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
 

@@ -11,6 +11,14 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Filters:** file type, stars, colour label, camera, lens, and a period of time.
 - **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
 
+### Smart albums
+
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.
+
+An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters and save them under the same name. **Delete album** removes only the album, never photos.
+
+A search by [meaning](suggestions.md) cannot be saved, only a search for words.
+
 If you come back within a few minutes, the library is as you left it.
 
 ## Work with several photos

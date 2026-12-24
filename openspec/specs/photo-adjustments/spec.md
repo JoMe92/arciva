@@ -16,6 +16,29 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
 
+### Requirement: Edits in the grid
+The grid of a project SHALL show every photo with its edits. While a slider moves, all visible photos that will get the change SHALL follow, without waiting for the slider to be released or the edits to be saved.
+
+#### Scenario: One photo
+- **WHEN** a user selects a photo in the grid and drags the exposure
+- **THEN** its thumbnail becomes brighter while the slider moves
+
+#### Scenario: Ten photos
+- **WHEN** ten photos are selected, "Batch" is on and the user drags the exposure
+- **THEN** all ten thumbnails follow, and each keeps its other edits
+
+#### Scenario: Batch is off
+- **WHEN** ten photos are selected, "Batch" is off and the user drags the exposure
+- **THEN** only the thumbnail of the open photo changes
+
+#### Scenario: Open the project again
+- **WHEN** a user opens a project with edited photos
+- **THEN** the thumbnails show the edits, with the crop
+
+#### Scenario: Undo
+- **WHEN** the user undoes the change
+- **THEN** the thumbnails show the earlier edits again
+
 ### Requirement: Compare with the original
 While a user holds the compare button on an edited photo or the key B, the photo SHALL be shown without its edits but with its crop and geometry. Releasing SHALL show the edits again. Nothing is saved.
 

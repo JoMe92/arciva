@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react'
+import { renderPixels, type QuickFixAdjustments } from './client'
+
+type Job = {
+  assetId: string
+  url: string
+  key: string
+  adjustments: QuickFixAdjustments
+  signal: AbortSignal
+  done: (thumb: Thumb) => void
+}
+type Thumb = { url: string; key: string; image: ImageData }
+
+const MAX_KEPT = 120
+
+/** Newest render of each photo, so that tiles have it at once when they come back. */
+const finished = new Map<string, Thumb>()
+/** Pixels of the unedited files. Null while they are loading. */
+const sources = new Map<string, ImageData | null>()
+/**
+ * One job for each tile. A newer job keeps the place of the one it replaces, and a tile
+ * that was rendered goes to the end, so all photos follow a slider equally fast.
+ */
+const waiting = new Map<object, Job>()
+let running = false
+
+function keep<Value>(map: Map<string, Value>, key: string, value: Value) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > MAX_KEPT) map.delete(map.keys().next().value as string)
+}
+
+async function readPixels(url: string): Promise<ImageData> {
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
+  const bitmap = await createImageBitmap(await response.blob())
+  const { width, height } = bitmap
+  const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('Could not get a canvas')
+  context.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return context.getImageData(0, 0, width, height)
+}
+
+async function loadSource(url: string) {
+  keep(sources, url, null)
+  try {
+    keep(sources, url, await readPixels(url))
+  } catch (error) {
+    console.error('Loading a thumbnail failed:', error)
+    // The next change tries again.
+    sources.delete(url)
+    for (const [tile, job] of waiting) if (job.url === url) waiting.delete(tile)
+  }
+  void work()
+}
+
+/** Renders what is waiting. Files that take long to load do not hold up the others. */
+async function work() {
+  if (running) return
+  running = true
+  for (;;) {
+    const next = [...waiting].find(([, job]) => sources.get(job.url))
+    if (!next) break
+    const [tile, job] = next
+    waiting.delete(tile)
+    const pixels = sources.get(job.url) as ImageData
+    keep(sources, job.url, pixels)
+    try {
+      const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
+      const thumb = { url: job.url, key: job.key, image }
+      keep(finished, job.assetId, thumb)
+      if (!job.signal.aborted) job.done(thumb)
+    } catch (error) {
+      if (!job.signal.aborted) console.error('Rendering a thumbnail failed:', error)
+    }
+  }
+  running = false
+  // Files that were dropped to save memory.
+  for (const { url } of waiting.values()) if (!sources.has(url)) void loadSource(url)
+}
+
+/**
+ * The thumbnail at `url` with its edits, or null as long as there is none. While newer
+ * edits are rendered, the previous picture stays.
+ */
+export function useThumbRender(
+  assetId: string,
+  url: string | null,
+  adjustments: QuickFixAdjustments | null
+): ImageData | null {
+  const [thumb, setThumb] = useState(() => {
+    const known = finished.get(assetId)
+    return known?.url === url ? known : null
+  })
+  const tileRef = useRef({})
+  const signalRef = useRef<AbortSignal | null>(null)
+
+  useEffect(() => {
+    const tile = tileRef.current
+    const controller = new AbortController()
+    signalRef.current = controller.signal
+    return () => {
+      controller.abort()
+      waiting.delete(tile)
+    }
+  }, [])
+
+  const key = adjustments && url ? JSON.stringify(adjustments) : null
+  useEffect(() => {
+    const tile = tileRef.current
+    const signal = signalRef.current
+    const known = finished.get(assetId)
+    const ready = known?.url === url && known?.key === key ? known : null
+    if (!url || !key || !signal || ready) {
+      waiting.delete(tile)
+      // Without a file, the photo was turned or replaced, and the old picture is wrong.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the render was kept outside of React
+      if (ready || !url) setThumb(ready)
+      return
+    }
+    waiting.set(tile, {
+      assetId,
+      url,
+      key,
+      adjustments: JSON.parse(key) as QuickFixAdjustments,
+      signal,
+      done: setThumb,
+    })
+    if (sources.has(url)) void work()
+    else void loadSource(url)
+  }, [assetId, key, url])
+
+  return key && thumb ? thumb.image : null
+}

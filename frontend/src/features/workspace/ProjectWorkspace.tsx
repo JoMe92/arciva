@@ -667,8 +667,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [photos, setPhotos] = useState<Photo[]>([])
-  const anyEdited = photos.some((photo) => photo.hasEdits)
-  useEffect(() => (anyEdited ? warmUpRenderer() : undefined), [anyEdited])
+  const anyPhotos = photos.length > 0
+  // Also without edits, as the first slider shall not wait for it.
+  useEffect(() => (anyPhotos ? warmUpRenderer() : undefined), [anyPhotos])
   const prevPhotosRef = useRef<Photo[]>([])
   const currentPhotoIdRef = useRef<string | null>(null)
   const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
@@ -2069,6 +2070,42 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (states: Record<string, QuickFixState>) => inOrder(() => setQuickFixStates(states)),
     [inOrder, setQuickFixStates]
   )
+  /** Photos that get the changes of the open one as well. */
+  const editedTogether = useMemo(
+    () =>
+      applyToSelection &&
+      currentAssetId &&
+      selectedPhotoIds.size > 1 &&
+      selectedPhotoIds.has(currentAssetId)
+        ? new Set([...selectedPhotoIds].filter((id) => id !== currentAssetId))
+        : new Set<string>(),
+    [applyToSelection, currentAssetId, selectedPhotoIds]
+  )
+  /** The edits of photo `id` after the open one has changed from `before` to `after`. */
+  const withChangeOfOpen = useCallback(
+    (id: string, before: QuickFixState, after: QuickFixState) => {
+      const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+      const next = copyChangedGroups(before, after, own)
+      if (!cropEqual(before.crop, after.crop)) {
+        const ratioOf = (of: string | null) => photos.find((photo) => photo.id === of)?.aspectRatio
+        next.crop = cropForPhoto(after.crop, ratioOf(currentAssetId), ratioOf(id))
+      }
+      return next
+    },
+    [currentAssetId, photos, quickFixStateByPhoto]
+  )
+  /** What the grid shows. A slider that is moved changes all photos it will apply to. */
+  const gridAdjustmentsOf = useCallback(
+    (id: string) => {
+      const saved = quickFixStateByPhoto[id] ?? null
+      if (!currentAssetId || liveQuickFix?.assetId !== currentAssetId) return saved
+      if (id === currentAssetId) return liveQuickFix.state
+      if (!editedTogether.has(id)) return saved
+      const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      return withChangeOfOpen(id, before, liveQuickFix.state)
+    },
+    [currentAssetId, editedTogether, liveQuickFix, quickFixStateByPhoto, withChangeOfOpen]
+  )
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
@@ -2078,26 +2115,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
       const after = updater(before)
-      const others =
-        applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds).filter(
-              (id) => id !== currentAssetId && !turningRef.current.has(id)
-            )
-          : []
-      const cropChanged = !cropEqual(before.crop, after.crop)
-      const ratioOf = (id: string) => photos.find((photo) => photo.id === id)?.aspectRatio
 
       const undoStates: Record<string, QuickFixState> = { [currentAssetId]: before }
       const redoStates: Record<string, QuickFixState> = { [currentAssetId]: after }
-      for (const id of others) {
-        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-        const next =
-          scope === 'everything' ? cloneQuickFixState(after) : copyChangedGroups(before, after, own)
-        if (cropChanged) {
-          next.crop = cropForPhoto(after.crop, ratioOf(currentAssetId), ratioOf(id))
-        }
-        undoStates[id] = own
-        redoStates[id] = next
+      for (const id of editedTogether) {
+        if (turningRef.current.has(id)) continue
+        undoStates[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        // Only a reset changes everything.
+        redoStates[id] =
+          scope === 'everything' ? cloneQuickFixState(after) : withChangeOfOpen(id, before, after)
       }
       const changed = Object.keys(redoStates).some(
         (id) => !areQuickFixStatesEqual(undoStates[id], redoStates[id])
@@ -2112,15 +2138,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setQuickFixStates(redoStates)
     },
     [
-      applyToSelection,
       currentAssetId,
+      editedTogether,
       history,
-      photos,
       quickFixStateByPhoto,
       restoreQuickFixStates,
-      selectedPhotoIds,
       setQuickFixStates,
       turningRef,
+      withChangeOfOpen,
     ]
   )
   const handleQuickFixGroupReset = useCallback(
@@ -2906,6 +2931,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
           selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
           onToggleStack={toggleStack}
+          adjustmentsOf={gridAdjustmentsOf}
           dateLabel={
             !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
               ? photoMonth

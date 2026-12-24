@@ -153,6 +153,14 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** a user taps a look
 - **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
 
+#### Scenario: See before choosing
+- **WHEN** the user opens the looks for a photo
+- **THEN** each look is shown on this photo
+
+#### Scenario: Weaker look
+- **WHEN** a look is applied and its strength is set to 50 %
+- **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
+
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Batch" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
@@ -199,11 +207,29 @@ A slider with two directions SHALL rest in the middle for a photo without edits 
 - **WHEN** a user moves the contrast to its left or right end
 - **THEN** it shows −100 or +100
 
+### Requirement: Enter a value
+The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
+
+#### Scenario: Type a number
+- **WHEN** a user taps the value of the contrast, types 25 and presses Enter
+- **THEN** the contrast is +25
+
+#### Scenario: Cancel
+- **WHEN** a user types a number and presses Escape
+- **THEN** the value stays as it was
+
+### Requirement: Order of the tools
+The tools that most photos need, exposure, color and crop, SHALL come first. Rarely needed tools SHALL be closed at first, the device SHALL remember which ones are open, and a tool with changes SHALL be marked also while it is closed.
+
+#### Scenario: Closed tool with changes
+- **WHEN** a photo has a vignette and its tool is closed
+- **THEN** the name of the tool is marked as changed
+
 ### Requirement: Reset a single value
 A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
 
 #### Scenario: Reset with a finger
-- **WHEN** a user has changed exposure and contrast and taps the value of the contrast
+- **WHEN** a user has changed exposure and contrast and presses the reset next to the contrast
 - **THEN** the contrast is 0 again and the exposure stays
 
 ### Requirement: Saturation of the whole photo

@@ -4,9 +4,11 @@ import './index.css'
 import App from './app/App'
 import { sharedToken, startPage } from './app/pages'
 import { announceNewVersion } from './shared/newVersion'
+import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider, primeTheme } from './shared/theme'
 
 primeTheme()
+applyPhotoGround()
 startPage(window.location.pathname)
 
 // The server only has the files of the new version. A page that this window opens for the

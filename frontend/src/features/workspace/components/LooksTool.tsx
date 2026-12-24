@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { askInAgent } from '../../agent/agentStore'
 import { useAi } from '../../ai/useAi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteLook, fetchLooks, saveLook } from '../../../shared/api/looks'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
+import { atStrength, LEAST_STRENGTH, strengthOf } from '../lookStrength'
+import { LookPreview } from './LookPreview'
+import { SliderControl, type SliderEvents } from './QuickFixSlider'
 import {
-  areQuickFixStatesEqual,
   hasPortableLook,
   quickFixStateFromApi,
   quickFixStateToPayload,
@@ -16,17 +18,25 @@ import {
 
 const LOOKS_KEY = ['looks']
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
-const gridClasses = 'grid grid-cols-2 gap-2'
+const gridClasses = 'grid grid-cols-3 gap-2'
 
 /** Applies whole sets of edits, and saves those of the open photo under a name. */
 export function LooksTool({
   state,
   disabled,
+  photo,
   onApply,
+  onSlide,
+  sliderEvents,
 }: {
   state: QuickFixState | null
   disabled: boolean
+  /** Whose small picture shows the looks. */
+  photo?: { id: string; thumbSrc?: string | null } | null
   onApply: (look: QuickFixState) => void
+  /** Changes the edits while the slider moves. Without it, there is no strength. */
+  onSlide?: (updater: (prev: QuickFixState) => QuickFixState) => void
+  sliderEvents?: SliderEvents
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
@@ -48,21 +58,43 @@ export function LooksTool({
 
   const assistant = useAi().data?.enabled
 
-  const isActive = (look: QuickFixState) =>
-    state !== null && areQuickFixStatesEqual(state, withFraming(look, state))
-  const applyButton = (label: string, look: QuickFixState, className = '') => (
+  const looks = useMemo(
+    () =>
+      saved.map((look) => ({
+        ...look,
+        state: quickFixStateFromApi(look.adjustments) ?? createDefaultQuickFixState(),
+      })),
+    [saved]
+  )
+  const strengths = [...looks, ...BUILT_IN_LOOKS].map((look) => ({
+    look,
+    strength: state && strengthOf(look.state, state),
+  }))
+  const active = strengths.find(({ strength }) => strength !== null)
+  const applyButton = (look: { name: string; state: QuickFixState }) => (
     <button
       type="button"
       disabled={disabled}
-      aria-pressed={isActive(look)}
-      onClick={() => onApply(look)}
-      className={`h-11 min-w-0 truncate rounded-xl border px-3 text-left text-[13px] font-semibold disabled:opacity-60 ${
-        isActive(look)
-          ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
-          : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
-      } ${className}`}
+      aria-pressed={active?.look.state === look.state}
+      onClick={() => onApply(look.state)}
+      className={`flex w-full min-w-0 flex-col overflow-hidden rounded-lg border text-left text-footnote font-semibold disabled:opacity-60 ${
+        active?.look.state === look.state
+          ? 'border-primary bg-[var(--sand-100,#F3EBDD)] ring-1 ring-primary'
+          : 'border-border bg-surface'
+      }`}
     >
-      {label}
+      {photo?.thumbSrc ? (
+        <LookPreview
+          photoId={photo.id}
+          src={photo.thumbSrc}
+          name={look.name}
+          look={look.state}
+          film={state?.film ?? null}
+        />
+      ) : null}
+      <span className="flex min-h-8 w-full items-center px-2 pointer-coarse:min-h-control">
+        <span className="truncate">{look.name}</span>
+      </span>
     </button>
   )
 
@@ -82,9 +114,9 @@ export function LooksTool({
         <div role="group" aria-label="Your looks">
           <h4 className={headingClasses}>Your looks</h4>
           <div className={gridClasses}>
-            {saved.map((look) =>
+            {looks.map((look) =>
               deleting === look.id ? (
-                <div key={look.id} className="flex min-w-0 gap-1">
+                <div key={look.id} className="flex min-w-0 flex-col gap-1">
                   <button
                     type="button"
                     autoFocus
@@ -105,17 +137,13 @@ export function LooksTool({
                 </div>
               ) : (
                 <div key={look.id} className="relative flex min-w-0">
-                  {applyButton(
-                    look.name,
-                    quickFixStateFromApi(look.adjustments) ?? createDefaultQuickFixState(),
-                    'flex-1 pr-11'
-                  )}
+                  {applyButton(look)}
                   <button
                     type="button"
                     onClick={() => setDeleting(look.id)}
                     aria-label={`Delete ${look.name}`}
                     title="Delete"
-                    className="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-[var(--text-muted,#6B645B)]"
+                    className={`absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-bl-lg pointer-coarse:h-control pointer-coarse:w-control ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -141,16 +169,36 @@ export function LooksTool({
         <div className={gridClasses}>
           {BUILT_IN_LOOKS.map((look) => (
             <div key={look.name} className="flex min-w-0">
-              {applyButton(look.name, look.state, 'flex-1')}
+              {applyButton(look)}
             </div>
           ))}
         </div>
       </div>
 
+      {/* Below the looks, so that they stay in place while the user tries one after another. */}
+      {active && onSlide ? (
+        <SliderControl
+          label="Strength"
+          value={active.strength ?? 1}
+          min={LEAST_STRENGTH}
+          max={1}
+          initial={1}
+          steps={100 * (1 - LEAST_STRENGTH)}
+          format={(value) => `${Math.round(100 * value)} %`}
+          disabled={disabled}
+          onChange={(value) =>
+            onSlide((prev) =>
+              withFraming(atStrength(active.look.state, Math.round(100 * value) / 100), prev)
+            )
+          }
+          {...sliderEvents}
+        />
+      ) : null}
+
       {assistant ? (
         <div role="group" aria-label="Looks by the assistant">
           <h4 className={headingClasses}>By the assistant</h4>
-          <div className={gridClasses}>
+          <div className="grid grid-cols-2 gap-2">
             {[
               ['Match a picture', 'Give this photo the look of the picture I attach'],
               ['Photographer…', 'Develop this photo in the style of '],

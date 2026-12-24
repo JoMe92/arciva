@@ -26,6 +26,7 @@ export type ProfilePhoto = {
   id: string
   type: 'JPEG' | 'RAW' | 'VIDEO'
   previewSrc?: string | null
+  thumbSrc?: string | null
 }
 
 /** Chooses how the RAW file becomes a picture. All other edits come after it. */

@@ -85,3 +85,22 @@ async def test_broken_job_does_not_stop_the_others(client, local_jobs, monkeypat
     assert done == ["good"]
     with pytest.raises(ValueError):
         await jobs.enqueue(f"unknown-{uuid.uuid4()}")
+
+
+@pytest.mark.asyncio
+async def test_a_task_somebody_waits_for_overtakes_the_others():
+    order = []
+
+    async def job(_ctx, name):
+        order.append(name)
+
+    queue = local.LocalJobs(concurrency=1)
+    queue._functions["job"] = job
+    for name in ("import 1", "import 2"):
+        await queue.enqueue_job("job", name)
+    for name in ("merge 1", "merge 2"):
+        await queue.enqueue_job("job", name, first=True)
+    work = asyncio.create_task(queue._work())
+    await queue.join()
+    work.cancel()
+    assert order == ["merge 1", "merge 2", "import 1", "import 2"]

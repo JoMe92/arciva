@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -24,6 +25,9 @@ logger = logging.getLogger("arciva.jobs")
 WORKER_SIGN_KEY = default_queue_name + health_check_key_suffix
 # The sign outlives the interval by a second.
 WORKER_SIGN_SECONDS = 20
+# arq starts the job with the earliest time. A job of this time overtakes all others.
+FIRST = datetime(2000, 1, 1, tzinfo=timezone.utc)
+KEEP_JOB = timedelta(days=1)
 
 
 def pack(job: dict[str, Any]) -> bytes:
@@ -47,7 +51,9 @@ async def connect(settings: RedisSettings | None = None) -> ArqRedis:
 
 
 class JobQueue(Protocol):
-    async def enqueue_job(self, function: str, *args: str) -> object: ...
+    async def enqueue_job(
+        self, function: str, *args: str, first: bool = False
+    ) -> object: ...
 
 
 # Set while this process does the work itself, see backend/worker/local.py.
@@ -59,13 +65,21 @@ def use_local_queue(queue: JobQueue | None) -> None:
     _local = queue
 
 
-async def enqueue(function: str, *args: str) -> None:
+async def enqueue(function: str, *args: str, first: bool = False) -> None:
+    """`first` is for single tasks somebody waits for. They overtake hundreds of
+    imported photos, but no job that is already running."""
     if _local is not None:
-        await _local.enqueue_job(function, *args)
+        await _local.enqueue_job(function, *args, first=first)
         return
     redis = await connect()
     try:
-        await redis.enqueue_job(function, *args)
+        if first:
+            # Without its own limit, arq would count it from the earlier time.
+            await redis.enqueue_job(
+                function, *args, _defer_until=FIRST, _expires=KEEP_JOB
+            )
+        else:
+            await redis.enqueue_job(function, *args)
     finally:
         await redis.close()
 

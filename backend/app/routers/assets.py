@@ -244,7 +244,7 @@ async def reprocess_asset(
     await db.commit()
 
     try:
-        await jobs.enqueue("ingest_asset", str(asset.id))
+        await jobs.enqueue("ingest_asset", str(asset.id), first=True)
     except Exception:  # pragma: no cover
         asset.status = models.AssetStatus.ERROR
         asset.last_error = "enqueue_failed"

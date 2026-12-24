@@ -5,6 +5,7 @@ import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import UserMenu from '../features/auth/UserMenu'
 import { useAuth } from '../features/auth/AuthContext'
+import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
@@ -131,6 +132,7 @@ export function AppHeader({
           </nav>
         )}
         <div className="flex flex-shrink-0 items-center gap-2">
+          <ProgressSlot />
           {children}
           <AgentButton compact={compact || narrow} />
           {compact || narrow ? (

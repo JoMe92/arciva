@@ -777,6 +777,8 @@ class ProcessingState(BaseModel):
     originals: LocationState
     # Uploaded photos of the user that are not ready yet.
     waiting: int
+    # Photos of the user that are arriving, from any window or device.
+    uploading: int = 0
     # Photos of the last days whose files are damaged.
     broken: list[BrokenPhoto] = Field(default_factory=list)
 

@@ -228,6 +228,28 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** the small picture of a photo cannot be loaded
 - **THEN** the placeholder takes its place, and it is not asked for again until it changes
 
+### Requirement: Progress covers nothing
+While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request or for some seconds at the beginning. The remaining time SHALL be shown once the pace is known.
+
+#### Scenario: Work while photos are prepared
+- **WHEN** a user opens a page while 363 photos are prepared
+- **THEN** its header says that 363 are left, and no message lies above the page
+
+#### Scenario: How long
+- **WHEN** 10 of 500 photos were prepared in 20 seconds
+- **THEN** the details say that about 17 minutes are left
+
+#### Scenario: Another window uploads
+- **WHEN** a second window or device is open while the first one still uploads
+- **THEN** the second one says so, and not that everything is uploaded
+
+### Requirement: Single tasks go first
+A photo that a user has made from others, or processes again, SHALL be processed before imported photos that wait.
+
+#### Scenario: HDR during an import
+- **WHEN** 300 imported photos wait and the user makes an HDR photo
+- **THEN** it is the next photo that is processed
+
 ### Requirement: Imported photos are processed at once
 The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker is idle.
 

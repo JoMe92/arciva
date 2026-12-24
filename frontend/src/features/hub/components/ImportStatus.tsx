@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import { forgetImport, retryImport, useImport } from '../importPhotos'
+import { useProgressSlot } from '../progressSlot'
+import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 
 const SHOWN_NAMES = 3
 const CHECK_MS = 3000
 const READY_VISIBLE_MS = 8000
+/** Long enough to read that the page has to stay open. */
+const INTRO_MS = 7000
 
 type Phase = 'sending' | 'preparing' | 'failed' | 'broken' | 'done' | 'ready'
 
@@ -19,15 +24,60 @@ const readSeen = (): string[] => {
   }
 }
 
+/** How far the import is, in the header, where it covers nothing. */
+function ProgressButton({
+  percent,
+  text,
+  label,
+  open,
+  onClick,
+}: {
+  percent: number
+  text: string
+  label: string
+  open: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-control flex-shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-2.5 text-[13px] font-medium tabular-nums text-text lg:h-9 lg:px-3"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-90" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" strokeWidth="3" className="stroke-border" />
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          strokeWidth="3"
+          pathLength={100}
+          strokeDasharray={`${percent} 100`}
+          className="stroke-primary transition-[stroke-dasharray]"
+        />
+      </svg>
+      <span aria-hidden="true">{text}</span>
+    </button>
+  )
+}
+
 /** Shows on every page how far the import is, and what did not arrive. */
 export default function ImportStatus() {
   const queryClient = useQueryClient()
   const state = useImport()
   const uploading = state?.running ?? false
-  const { data: server, refetch } = useQuery({
+  const {
+    data: server,
+    dataUpdatedAt,
+    refetch,
+  } = useQuery({
     queryKey: ['processing-state'],
     queryFn: fetchProcessingState,
-    refetchInterval: (query) => (state || query.state.data?.waiting ? CHECK_MS : false),
+    refetchInterval: (query) =>
+      state || query.state.data?.waiting || query.state.data?.uploading ? CHECK_MS : false,
   })
   const waiting = server?.waiting ?? 0
 
@@ -58,7 +108,15 @@ export default function ImportStatus() {
 
   const [round, setRound] = useState(0)
   if (state && state.round !== round) setRound(state.round)
-  const [hidden, setHidden] = useState('')
+  const slot = useProgressSlot()
+  /** What the user chose for a phase, or nothing yet. */
+  const [chosen, setChosen] = useState<{ view: string; open: boolean } | null>(null)
+  const [introduced, setIntroduced] = useState(0)
+  useEffect(() => {
+    if (!uploading) return
+    const timer = setTimeout(() => setIntroduced(round), INTRO_MS)
+    return () => clearTimeout(timer)
+  }, [round, uploading])
 
   // Stays until it is closed, also after a reload: the only other copy of the photo may
   // be on a memory card that is erased next.
@@ -84,13 +142,25 @@ export default function ImportStatus() {
             : ready
               ? 'ready'
               : null
-  // Comes back in the next phase or when more photos are added.
-  const view = `${phase} ${round}`
-  if (!phase || hidden === view) return null
-
   const { total = 0, done = 0, known = 0 } = state ?? {}
+  const timeLeft = useTimeLeft(
+    phase === 'sending' || phase === 'preparing' ? `${phase} ${round}` : null,
+    phase === 'sending' ? 100 - (state?.percent ?? 0) : waiting,
+    dataUpdatedAt
+  )
+  if (!phase) return null
+
   const isAway = server !== undefined && server.originals !== 'connected'
   const stopped = phase === 'preparing' && (server?.running === false || isAway)
+  const inHeader = slot !== null && (phase === 'sending' || phase === 'preparing')
+  // Comes back in the next phase or when more photos are added.
+  const view = `${phase} ${round}`
+  const open =
+    chosen?.view === view
+      ? chosen.open
+      : !inHeader || stopped || (phase === 'sending' && introduced !== round)
+  if (!open && !inHeader) return null
+  const elsewhere = !uploading && (server?.uploading ?? 0) > 0
   const title = {
     sending: `Importing ${Math.min(done + failed.length + 1, total)} of ${total}`,
     failed: `${countLabel(failed.length)} not imported`,
@@ -113,7 +183,9 @@ export default function ImportStatus() {
       ? isAway
         ? 'The storage with the originals is not connected. Your photos are safe and continue once it is back.'
         : 'The server is not processing photos at the moment. They are safe and continue once it runs again.'
-      : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
+      : elsewhere
+        ? 'Another window or device is still uploading. Keep it open there.'
+        : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
     broken: `Keep the original${broken.length === 1 ? '' : 's'} on the memory card or computer, and import ${broken.length === 1 ? 'it' : 'them'} again. All other photos are ready.`,
     done: knownNote,
     ready: null,
@@ -127,11 +199,15 @@ export default function ImportStatus() {
   const named = phase === 'broken' ? broken : failed
   const names = named.slice(0, SHOWN_NAMES).map(({ name }) => name)
 
-  return (
+  const card = open ? (
     <div
       role="status"
       aria-label="Import"
-      className="beside-agent fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl short:bottom-16 lg:inset-x-auto lg:bottom-6 lg:right-3 lg:w-80"
+      className={`beside-agent fixed inset-x-3 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl lg:inset-x-auto lg:right-3 lg:w-80 ${
+        slot
+          ? 'top-[calc(env(safe-area-inset-top)+4rem)] lg:top-[4.5rem]'
+          : 'bottom-24 short:bottom-16 lg:bottom-6'
+      }`}
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 py-1">
@@ -151,6 +227,9 @@ export default function ImportStatus() {
               />
             </div>
           ) : null}
+          {percent !== null && timeLeft ? (
+            <p className="text-xs font-medium">{timeLeft[0].toUpperCase() + timeLeft.slice(1)}</p>
+          ) : null}
           {note ? <p className="text-xs text-[var(--text-muted,#6B645B)]">{note}</p> : null}
         </div>
         <button
@@ -159,7 +238,7 @@ export default function ImportStatus() {
           onClick={() => {
             if (phase === 'broken') closeBroken()
             else if (phase === 'failed' || phase === 'done') forgetImport()
-            else setHidden(view)
+            else setChosen({ view, open: false })
           }}
           className="h-11 w-11 flex-shrink-0 text-lg"
         >
@@ -185,5 +264,27 @@ export default function ImportStatus() {
         </div>
       ) : null}
     </div>
+  ) : null
+
+  return (
+    <>
+      {inHeader
+        ? createPortal(
+            <ProgressButton
+              percent={percent ?? 0}
+              text={
+                phase === 'sending'
+                  ? `${percent} %`
+                  : waiting.toLocaleString('en') + (stopped ? ' waiting' : ' left')
+              }
+              label={[title, percent !== null && timeLeft].filter(Boolean).join(', ')}
+              open={open}
+              onClick={() => setChosen({ view, open: !open })}
+            />,
+            slot
+          )
+        : null}
+      {card}
+    </>
   )
 }

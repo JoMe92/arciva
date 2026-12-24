@@ -7,6 +7,8 @@ export type ProcessingState = {
   running: boolean
   /** Uploaded photos that are not ready yet. */
   waiting: number
+  /** Photos that are arriving, from any window or device. */
+  uploading?: number
   /** Photos of the last days that arrived with a damaged file, latest first. */
   broken?: { asset_id: string; name: string }[]
   /** Anything but "connected" lets imports wait, although the worker runs. */

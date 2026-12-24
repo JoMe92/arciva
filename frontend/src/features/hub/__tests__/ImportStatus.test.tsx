@@ -5,6 +5,7 @@ import { completeUpload, initUpload, putUpload, receivedBytes } from '../../../s
 import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import { forgetImport, startImport } from '../importPhotos'
+import { ProgressSlot } from '../progressSlot'
 
 vi.mock('../../../shared/api/uploads', () => ({
   initDirectUpload: vi.fn(),
@@ -227,4 +228,61 @@ it('names photos that could not be read until the user has closed it', async () 
   show()
   expect(await screen.findByText('IMG_8.jpg')).toBeInTheDocument()
   expect(screen.queryByText(/IMG_7/)).toBeNull()
+})
+
+it('shows the progress in the header, and more on request', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 363,
+    originals: 'connected',
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <header>
+        <ProgressSlot />
+      </header>
+      <ImportStatus />
+    </QueryClientProvider>
+  )
+  const button = await screen.findByRole('button', { name: 'Preparing photos, 363 left' })
+  expect(button).toHaveTextContent('363 left')
+  // Nothing covers the page by itself.
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(button)
+  expect(screen.getByRole('status')).toHaveTextContent('you can close this page')
+  fireEvent.click(screen.getByRole('button', { name: 'Hide import' }))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(button).toBeInTheDocument()
+})
+
+it('says at the beginning that the page has to stay open', async () => {
+  vi.mocked(putUpload).mockReturnValue(new Promise(() => {}))
+  render(
+    <QueryClientProvider client={client}>
+      <ProgressSlot />
+      <ImportStatus />
+    </QueryClientProvider>
+  )
+  vi.useFakeTimers()
+  try {
+    await start(['1.jpg'])
+    expect(screen.getByRole('status')).toHaveTextContent('Keep this page open')
+    act(() => void vi.advanceTimersByTime(7000))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Importing 1 of 1/ })).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('does not say that everything is uploaded while another window sends photos', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 5,
+    uploading: 3,
+    originals: 'connected',
+  })
+  show()
+  expect(await screen.findByText(/Another window or device is still uploading/)).toBeInTheDocument()
+  expect(screen.queryByText(/Everything is uploaded/)).toBeNull()
 })

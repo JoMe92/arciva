@@ -74,6 +74,8 @@ def test_settings(temp_fs_root):
         export_retention_hours = 24
         trash_retention_days = 30
         ai_program = "claude"
+        map_tiles_url = ""
+        map_tiles_attribution = ""
         claude_path = "claude-of-the-tests"
         claude_model = "test-model"
         claude_chat_model = "test-chat-model"

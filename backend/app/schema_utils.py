@@ -35,6 +35,8 @@ ADDED_COLUMNS = {
         "texts",
         "turn",
         "date_chosen",
+        "latitude",
+        "longitude",
     ),
     "project_assets": ("removed_at", "stack_id"),
 }
@@ -61,6 +63,9 @@ def _add_missing_columns(conn: Connection) -> None:
             column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
             logger.info("ensure_base_schema: added %s.%s", table, name)
+            if (table, name) == ("assets", "latitude"):
+                # The worker then reads the known metadata of all photos again.
+                conn.execute(text("UPDATE assets SET search_terms = NULL"))
 
 
 def _allow_exports_without_project(conn: Connection) -> None:

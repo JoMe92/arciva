@@ -261,6 +261,82 @@
     color: var(--ai);
   }
 
+  /* The map draws its markers and names itself, so it needs classes. */
+  .photo-map {
+    background-color: var(--river-100);
+    font: inherit;
+  }
+
+  .photo-map-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .photo-map-marker span {
+    display: flex;
+    min-width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--primary-contrast);
+    border-radius: 999px;
+    background-color: var(--primary);
+    padding: 0 6px;
+    color: var(--primary-contrast);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+
+  .photo-map-marker:focus-visible {
+    border-radius: 999px;
+    outline: 2px solid var(--focus);
+  }
+
+  .photo-map-town span {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transform: translate(-2px, -50%);
+    color: var(--text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .photo-map-town span::before {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: currentColor;
+    content: '';
+  }
+
+  .photo-map .leaflet-bar {
+    border: 1px solid var(--border);
+  }
+
+  .photo-map .leaflet-bar a {
+    width: var(--spacing-control);
+    height: var(--spacing-control);
+    border-color: var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    line-height: var(--spacing-control);
+  }
+
+  .photo-map .leaflet-bar a.leaflet-disabled {
+    color: var(--text-muted);
+    opacity: 0.6;
+  }
+
+  .photo-map .leaflet-control-attribution {
+    background-color: var(--surface-frosted);
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
   :is(.btn, .field, .chip, .switch):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;

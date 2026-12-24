@@ -20,9 +20,11 @@ import {
   turnLibraryPhotos,
   type ImageHubAssetsPage,
   type ImageHubProject,
+  type MapArea,
   type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
@@ -189,12 +191,17 @@ export default function ImageHubBrowser({
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [last, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
+  const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
+  // The map asks for the photos of an area, and not for what the library showed before.
+  const [area] = useState(
+    () => (mode === 'page' && (location.state as { area?: MapArea } | null)?.area) || undefined
+  )
+  const last = area ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
   const [filters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? createDefaultFilters()
+    () => last?.filters ?? { ...createDefaultFilters(), area }
   )
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
@@ -616,10 +623,11 @@ export default function ImageHubBrowser({
       filters.camera,
       filters.lens,
       filters.aiPicks,
+      filters.area,
     ].filter(Boolean).length
   const sourceLabel =
     tab === 'all'
-      ? (activeAlbum?.name ?? 'All photos')
+      ? (activeAlbum?.name ?? (filters.area ? 'Area on the map' : 'All photos'))
       : tab === 'date'
         ? dateLabel(dateSelection)
         : (activeProject?.name ?? 'Projects')
@@ -812,6 +820,17 @@ export default function ImageHubBrowser({
                 )
               })}
             </div>
+            {filters.area ? (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, area: undefined }))}
+                aria-label="Remove the area on the map"
+                className="col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] px-3 py-1"
+              >
+                <MapIcon className="h-4 w-4" />
+                Area on the map <span aria-hidden="true">×</span>
+              </button>
+            ) : null}
             {ai?.done || filters.aiPicks ? (
               <button
                 type="button"

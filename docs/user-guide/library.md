@@ -60,6 +60,16 @@ Open or select photos and choose **Title and keywords**. In the library, **Info*
 
 Separate keywords with commas. The search finds titles, captions and keywords, and one undo takes the change back for all photos. The original file stays as it is, exports carry the new texts. The caption is one paragraph, line breaks become spaces.
 
+## Map
+
+**Map** in the library shows where your photos were taken, if the phone or the camera saved it. The numbers say how many photos are at a place. Click or tap one to go closer. Beside the map, or below it on a phone, are the photos of the visible part. A tap opens a photo.
+
+**Show in library** opens the library with only these photos, for example to add them to a project or to export them. The filter **Area on the map** can be combined with the other filters and saved as a [smart album](#smart-albums).
+
+The map with coasts, borders and towns is part of Arciva: nobody else learns where you took your photos. It shows regions, not streets. Whoever runs the server can choose [another map](../configuration.md#map) with more detail.
+
+Exported photos contain the place only [if you want it](exporting.md).
+
 ## Similar photos
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")

@@ -1015,6 +1015,23 @@ class ImageHubFacets(BaseModel):
     lenses: List[ImageHubFacet]
 
 
+class PhotoPlace(BaseModel):
+    latitude: float
+    longitude: float
+    asset_count: int
+
+
+class MapTiles(BaseModel):
+    url: str
+    attribution: str
+
+
+class PhotoPlaces(BaseModel):
+    places: List[PhotoPlace]
+    #: The map in detail, if the server has one.
+    tiles: Optional[MapTiles] = None
+
+
 class ImageHubAssetsPage(BaseModel):
     assets: List[HubAsset]
     total: int
@@ -1474,6 +1491,17 @@ Names = Annotated[
 ]
 
 
+class MapArea(BaseModel):
+    """A part of the map. West is greater than east if it crosses the date line."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    south: float = Field(..., ge=-90, le=90)
+    west: float = Field(..., ge=-180, le=180)
+    north: float = Field(..., ge=-90, le=90)
+    east: float = Field(..., ge=-180, le=180)
+
+
 class AlbumFilters(BaseModel):
     """The filters of `GET /v1/image-hub/assets` that make sense for later photos."""
 
@@ -1497,6 +1525,7 @@ class AlbumFilters(BaseModel):
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
+    area: Optional[MapArea] = None
 
 
 class SmartAlbumIn(BaseModel):

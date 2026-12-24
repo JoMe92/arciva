@@ -4,6 +4,7 @@ import type {
   ImageHubAsset,
   ImageHubAssetFilters,
   ImageHubAssetsPage,
+  MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
@@ -42,6 +43,7 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
 }
@@ -60,14 +62,24 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
+    area: album.area,
   }
 }
+
+const AREA_SIDES = ['south', 'west', 'north', 'east'] as const
 
 export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
   const text = (filters: ImageHubAssetFilters = {}) =>
     JSON.stringify(
       Object.entries(filters)
-        .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value])
+        .map(([key, value]) => [
+          key,
+          Array.isArray(value)
+            ? [...value].sort()
+            : key === 'area'
+              ? AREA_SIDES.map((side) => (value as MapArea)[side])
+              : value,
+        ])
         .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))
     )
   return text(a) === text(b)

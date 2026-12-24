@@ -198,6 +198,10 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
 
+## Map
+
+`PlacesMap.tsx` uses [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
+
 ## Logo
 
 `StoneTrailLogo.tsx` and `StoneTrailIcon.tsx`: three pebbles in a ring. It is not a button, and keeps its colours.

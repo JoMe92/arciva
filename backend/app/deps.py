@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     ai_text_model: str = "z-ai/glm-5.3-flash"
     # The models that find and remove objects. In the media folder if not set.
     edit_models_dir: str = ""
+    # Pictures of a detailed map, with {z}, {x} and {y}. Whoever runs them learns which
+    # places are looked at, so there are none unless somebody chooses them.
+    map_tiles_url: str = ""
+    map_tiles_attribution: str = "© OpenStreetMap contributors"
     export_retention_hours: int = 24
     trash_retention_days: int = 30
     allow_lan_frontend_origins: bool = True

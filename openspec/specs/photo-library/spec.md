@@ -66,6 +66,25 @@ A user SHALL be able to save a search with filters under a name, open it and del
 - **WHEN** no search and no filter is set, or the photos were searched by their meaning
 - **THEN** saving is not offered
 
+### Requirement: Map
+The library SHALL show on a map where photos were taken, from the metadata of the files, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
+
+#### Scenario: Photos close to each other
+- **WHEN** several photos are so close that their markers would cover each other
+- **THEN** one marker shows their number, and choosing it goes closer
+
+#### Scenario: From the map to the library
+- **WHEN** a user chooses "Show in library"
+- **THEN** the library shows only the photos of the visible part, until the user removes this filter
+
+#### Scenario: No place in the file
+- **WHEN** a file has no place, or the camera wrote zeros because it had no signal
+- **THEN** the photo is not on the map
+
+#### Scenario: Photos of earlier versions
+- **WHEN** Arciva is updated from a version without the map
+- **THEN** the photos that are already there appear on it, without importing them again
+
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
 

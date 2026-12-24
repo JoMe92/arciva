@@ -63,6 +63,33 @@ class PhotoIndex(NamedTuple):
     #: Everything the search finds in the photo, normalized like the words searched
     #: for. SQLite itself ignores the case of ASCII letters only.
     search_terms: str
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+def _degrees(metadata: Mapping[str, Any], name: str, limit: int) -> float | None:
+    for group in ("Composite", "XMP", "EXIF"):
+        value = metadata.get(f"{group}:{name}")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        # Only the EXIF tag has the direction in a tag of its own.
+        if group == "EXIF" and metadata.get(f"EXIF:{name}Ref") in ("S", "W"):
+            value = -abs(value)
+        if abs(value) <= limit:
+            return float(value)
+    return None
+
+
+def photo_place(
+    metadata: Mapping[str, Any] | None,
+) -> tuple[float, float] | tuple[None, None]:
+    """Latitude and longitude in the file."""
+    latitude = _degrees(metadata or {}, "GPSLatitude", 90)
+    longitude = _degrees(metadata or {}, "GPSLongitude", 180)
+    # Cameras without a signal write zeros, a place in the sea.
+    if latitude is None or longitude is None or not (latitude or longitude):
+        return None, None
+    return latitude, longitude
 
 
 def _text(value: Any) -> str:
@@ -173,6 +200,7 @@ def build_index(
         lens[:_MAX_NAME] or None,
         # A word has no line break, so it never matches across two of them.
         _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
+        *photo_place(data),
     )
 
 
@@ -180,7 +208,8 @@ def index_photo(asset: models.Asset) -> None:
     index = build_index(
         asset.original_filename, asset.metadata_json, asset.keywords, asset.texts
     )
-    asset.camera, asset.lens, asset.search_terms = index
+    for name, value in index._asdict().items():
+        setattr(asset, name, value)
 
 
 def search_condition(

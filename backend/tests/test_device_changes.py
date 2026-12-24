@@ -161,6 +161,40 @@ async def test_marks_are_merged_one_by_one(photo):
 
 
 @pytest.mark.asyncio
+async def test_photos_of_a_pair_have_the_same_stars(
+    photo, add_photo, TestSessionLocal  # noqa: F811
+):
+    other = await add_photo(_jpeg(color=(10, 20, 30)), "photo.raf")
+    async with TestSessionLocal() as db:
+        pair = models.ProjectAssetPair(
+            project_id=photo.project_id,
+            basename="photo",
+            jpeg_asset_id=photo.id,
+            raw_asset_id=other.id,
+        )
+        db.add(pair)
+        await db.flush()
+        for link in await db.scalars(
+            select(models.ProjectAsset).where(
+                models.ProjectAsset.asset_id.in_([photo.id, other.id])
+            )
+        ):
+            link.pair_id = pair.id
+        await db.commit()
+    marks = {"base": NO_MARKS, "now": {"rating": 4}, "changed_at": _time()}
+    edits = {"base": None, "now": BRIGHT, "changed_at": _time()}
+    await photo.send(marks=marks, edits=edits)
+    async with TestSessionLocal() as db:
+        states = await db.execute(
+            select(models.ProjectAsset.asset_id, models.MetadataState)
+            .join(models.MetadataState)
+            .where(models.ProjectAsset.asset_id.in_([photo.id, other.id]))
+        )
+        found = {id: (state.rating, bool(state.edits)) for id, state in states}
+    assert found == {photo.id: (4, True), other.id: (4, False)}
+
+
+@pytest.mark.asyncio
 async def test_clock_of_the_device_is_wrong(photo):
     await photo.edit_on_server(DARK)
     # Its clock is a day ahead: it changed the photo five minutes ago.

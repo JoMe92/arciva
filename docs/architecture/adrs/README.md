@@ -15,3 +15,4 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0009](ADR-0009-recognition.md) | People and Things Are Recognised on the Server | Accepted |
 | [ADR-0010](ADR-0010-readable-originals.md) | Originals in Readable Folders | Accepted |
 | [ADR-0011](ADR-0011-isolated-decoding.md) | Decode Photos in Isolated Processes | Accepted |
+| [ADR-0012](ADR-0012-mobile-app.md) | The App for Phones Shows the Web Interface under the Address of the Server | Accepted |

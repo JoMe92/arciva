@@ -1,0 +1,199 @@
+package io.github.jome92.arciva
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.provider.MediaStore
+import android.webkit.CookieManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AppTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val server = MockWebServer()
+
+    /** Answers like Arciva for somebody who is not logged in, and repeats what it got. */
+    private val arciva = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val json = MockResponse().setHeader("Content-Type", "application/json")
+            return when (request.path) {
+                "/health" -> json.setBody("""{"ok": true}""")
+                "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
+                    .setBody("{}")
+                "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
+                "/auth/me" -> json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                else -> json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
+            }
+        }
+    }
+
+    @Before
+    fun start() {
+        server.dispatcher = arciva
+        server.start()
+        Server.save(context, null)
+        CookieManager.getInstance().removeAllCookies(null)
+    }
+
+    @After
+    fun stop() {
+        Server.save(context, null)
+        server.shutdown()
+    }
+
+    private val origin get() = "http://127.0.0.1:${server.port}"
+
+    private fun open() {
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+    }
+
+    /** The result of a script in the interface, as JSON. Null while there is no page. */
+    private fun run(script: String): String? {
+        val result = CompletableFuture<String?>()
+        instrumentation.runOnMainSync {
+            val shown = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+            val view = shown?.bridge?.webView
+            if (view == null) result.complete(null) else view.evaluateJavascript(script, result::complete)
+        }
+        return result.get(20, TimeUnit.SECONDS)
+    }
+
+    private fun waitFor(what: String, script: String, expected: String = "true") {
+        val end = System.currentTimeMillis() + 60_000
+        var last: String? = null
+        while (System.currentTimeMillis() < end) {
+            last = run(script)
+            if (last == expected) return
+            Thread.sleep(250)
+        }
+        throw AssertionError("$what: expected $expected, but got $last. Page: ${run("document.body.innerText")}")
+    }
+
+    /** Waits for a promise, which evaluateJavascript cannot do. */
+    private fun await(promise: String): String {
+        run("window.answer = null; ($promise).then(x => window.answer = 'ok:' + x, e => window.answer = 'error:' + e.message)")
+        waitFor(promise, "typeof window.answer === 'string'")
+        return run("window.answer")!!.trim('"')
+    }
+
+    /**
+     * Waits until the device shows a page: a page can be there and nobody sees it. The build
+     * puts the picture next to the results.
+     */
+    private fun photograph(name: String) {
+        val end = System.currentTimeMillis() + 30_000
+        var picture: Bitmap
+        var colors: Int
+        do {
+            Thread.sleep(1_000)
+            picture = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+            // Without the bars of the system.
+            val pixels = IntArray(picture.width * picture.height / 2)
+            picture.getPixels(pixels, 0, picture.width, 0, picture.height / 4, picture.width, picture.height / 2)
+            colors = pixels.distinct().size
+        } while (colors < 20 && System.currentTimeMillis() < end)
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { folder ->
+            File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        assertTrue("$name shows only $colors colors", colors >= 20)
+    }
+
+    @Test
+    fun choosesAServerAndShowsItsLogin() {
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        waitFor("form for the address", "!!document.querySelector('input[name=address]')")
+        val refused = await("Capacitor.nativePromise('ArcivaServer', 'connect', {address: 'http://127.0.0.1:1'})")
+        assertTrue(refused, refused.startsWith("error:No server answers"))
+        assertNull(Server.saved(context))
+        photograph("connect")
+
+        // As a user does it.
+        run(
+            """(() => {
+                const input = document.querySelector('input[name=address]')
+                input.value = '127.0.0.1:${server.port}'
+                input.form.requestSubmit()
+            })()""",
+        )
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        assertEquals(origin, Server.saved(context))
+        photograph("login")
+    }
+
+    @Test
+    fun interfaceComesFromTheAppAndDataFromTheServer() {
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        val echo = await("fetch('/v1/echo', {method: 'POST', body: 'hello'}).then(r => r.text())")
+        assertEquals("ok:session=secret|hello", echo)
+        // A page inside the app is no file, and must not be asked from the server.
+        assertEquals("ok:text/html", await("fetch('/library').then(r => r.headers.get('content-type').split(';')[0])"))
+
+        val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!! }.toList()
+        assertTrue(paths.toString(), "/auth/me" in paths)
+        assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
+    }
+
+    @Test
+    fun savesPicturesInTheGallery() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        val name = "arciva-${System.currentTimeMillis()}.png"
+        val saved = await(
+            """(async () => {
+                const canvas = document.createElement('canvas')
+                canvas.width = canvas.height = 700
+                const blob = await new Promise(done => canvas.toBlob(done, 'image/png'))
+                const files = [new File([blob], '$name', {type: 'image/png'})]
+                if (!navigator.canShare({files})) throw new Error('cannot share')
+                const call = (method, options) => Capacitor.nativePromise('ArcivaFiles', method, options)
+                const {id} = await call('create', {name: '$name', type: 'image/png'})
+                const bytes = new Uint8Array(await blob.arrayBuffer())
+                for (let i = 0; i < bytes.length; i += 300)
+                    await call('append', {id, data: btoa(String.fromCharCode(...bytes.slice(i, i + 300)))})
+                await call('save', {ids: [id]})
+                return bytes.length
+            })()""",
+        )
+        assertTrue(saved, saved.startsWith("ok:"))
+        val images = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val columns = arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.RELATIVE_PATH)
+        context.contentResolver.query(images, columns, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name), null)!!
+            .use {
+                assertTrue("not in the gallery", it.moveToFirst())
+                assertEquals(saved, "ok:${it.getLong(0)}")
+                assertEquals("Pictures/Arciva/", it.getString(1))
+            }
+        context.contentResolver.delete(images, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+    }
+}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { exportSelectedPhotos, fetchExportedFile, type PrintLayout } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { isNative } from '../../shared/native'
 import { canShare } from '../../shared/share'
 import { FULL_SIZE } from './exportPresets'
 import {
@@ -109,9 +110,12 @@ export function PrintDialog({
           that the margins are right.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href={pdf.url} target="_blank" rel="noreferrer" className="btn btn--primary">
-            Open PDF
-          </a>
+          {/* The app for phones shows no PDF. Other apps get it with "Share". */}
+          {isNative() ? null : (
+            <a href={pdf.url} target="_blank" rel="noreferrer" className="btn btn--primary">
+              Open PDF
+            </a>
+          )}
           {canShare([pdf.file]) ? (
             <button type="button" onClick={() => void share()} className="btn btn--secondary">
               Share or print

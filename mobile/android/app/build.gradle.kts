@@ -1,0 +1,81 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id("com.android.application")
+}
+
+val frontend = rootDir.resolve("../../frontend")
+val appVersion = (JsonSlurper().parse(frontend.resolve("package.json")) as Map<*, *>)["version"] as String
+
+/** The built interface becomes part of the app, so that it opens without a connection. */
+abstract class CopyInterface : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val built: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(built) {
+                // The app itself is what the service worker is for in a browser.
+                exclude("sw.js", "workbox-*.js", "share-target.js", "**/*.map")
+            }
+            into(assets.dir("public"))
+        }
+    }
+}
+
+val copyInterface = tasks.register<CopyInterface>("copyInterface") {
+    built = frontend.resolve("dist")
+}
+
+android {
+    namespace = "io.github.jome92.arciva"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "io.github.jome92.arciva"
+        minSdk = 26
+        targetSdk = 37
+        versionName = appVersion
+        versionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+            major * 1_000_000 + minor * 1_000 + patch
+        }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    androidResources {
+        // Without this, files whose names start with an underscore would be left out.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    lint {
+        warningsAsErrors = false
+        abortOnError = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyInterface, CopyInterface::assets)
+    }
+}
+
+dependencies {
+    implementation("com.capacitorjs:core:9.2.1")
+    implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.core:core:1.19.1")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+}

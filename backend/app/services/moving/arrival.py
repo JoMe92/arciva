@@ -257,8 +257,8 @@ async def _facts(
     is_raw = suffix in RAW_EXTENSIONS
     light = balance = None
     if is_raw and any({"Temperature", "balance"} & set(entry) for entry in edits):
-        path = storage.path_from_key(asset.storage_uri)
         try:
+            path = storage.path_from_key(asset.storage_uri)
             known = await asyncio.to_thread(RawDecoder().white_balance, path)
         except (RawPyAdapterError, OSError) as exc:
             logger.warning("bring_over: asset=%s no balance: %s", asset.id, exc)

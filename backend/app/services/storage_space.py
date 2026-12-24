@@ -108,6 +108,8 @@ async def measure_space(db: AsyncSession, user_id: UUID) -> schemas.StorageSpace
             .limit(_LATEST)
         )
     ).all()
+    # Without its drive, the folder would show the disk of the server.
+    storage.location.check()
     disk = await asyncio.to_thread(shutil.disk_usage, storage.originals)
     photo_bytes = photos_left = None
     if latest:
@@ -116,7 +118,18 @@ async def measure_space(db: AsyncSession, user_id: UUID) -> schemas.StorageSpace
         originals = sum(size for _, size in latest)
         photo_bytes = max((originals + derivatives) // len(latest), 1)
         room = max(disk.free - RESERVED_BYTES, 0)
-        photos_left = _rounded_down(room // photo_bytes)
+        if storage.originals_chosen:
+            # The previews are on another disk, which can be full first.
+            local = await asyncio.to_thread(shutil.disk_usage, storage.derivatives)
+            left = min(
+                room * len(latest) // max(originals, 1),
+                max(local.free - RESERVED_BYTES, 0)
+                * len(latest)
+                // max(derivatives, 1),
+            )
+        else:
+            left = room // photo_bytes
+        photos_left = _rounded_down(left)
     return schemas.StorageSpace(
         total_bytes=disk.total,
         # Some systems keep a part for themselves, which nobody else can use either.

@@ -216,9 +216,8 @@ async def test_uses_photos_that_are_already_there(
         imported.turn = 2
         storage = PosixStorage.from_env()
         for _, asset, _ in (await _photos(db, once["id"])).values():
-            path = storage.move_to_originals(
-                storage.temp_path_for(str(asset.id)), asset.sha256, ".jpg"
-            )
+            path = storage.original_path_for(asset.sha256, ".jpg")
+            storage.move_to_originals(storage.temp_path_for(str(asset.id)), path)
             asset.storage_uri = storage.storage_key_for(path)
             asset.status = models.AssetStatus.READY
         await db.commit()

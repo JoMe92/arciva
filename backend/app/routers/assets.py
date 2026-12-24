@@ -243,9 +243,9 @@ async def reprocess_asset(
 
     try:
         await jobs.enqueue("ingest_asset", str(asset.id))
-    except Exception as exc:  # pragma: no cover
+    except Exception:  # pragma: no cover
         asset.status = models.AssetStatus.ERROR
-        asset.last_error = f"enqueue_failed: {exc!r}"
+        asset.last_error = "enqueue_failed"
         await db.commit()
         raise HTTPException(503, "failed to enqueue ingest job")
 

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # Database configuration (PostgreSQL via DATABASE_URL or SQLite fallback)
     app_db_path: str = "/data/db/app.db"
     app_media_root: str = "/data/media"
+    # Another place for the originals, such as a network drive. In the media if not set.
+    originals_dir: str = ""
     database_url: str = ""
     # Empty: this process does the work of the worker as well.
     redis_url: str = "redis://127.0.0.1:6379/0"
@@ -204,6 +206,17 @@ def _validate_media_root(raw: str) -> Path:
     return path
 
 
+def _validate_originals_dir(raw: str, media_root: Path) -> Path:
+    """Only the path. The drive may be gone, and asking it could block the start."""
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        _fail_config(f"ORIGINALS_DIR must be an absolute path (got {raw!r}).")
+    path = Path(os.path.normpath(path))
+    if path.is_relative_to(media_root) or media_root.is_relative_to(path):
+        _fail_config("ORIGINALS_DIR and APP_MEDIA_ROOT must not be inside each other.")
+    return path
+
+
 def _detect_local_ipv4_addresses() -> List[str]:
     """Return non-loopback IPv4 addresses of this host, the one it uses itself first."""
     ips: list[str] = []
@@ -268,7 +281,12 @@ def get_settings() -> Settings:
         s.ai_config_root = str(Path(s.app_db_path).parent / "ai")
 
     uploads = _subdir(media_root, "uploads")
-    originals = _subdir(media_root, "originals")
+    s.originals_dir = s.originals_dir.strip()
+    if s.originals_dir:
+        originals = _validate_originals_dir(s.originals_dir, media_root)
+        _config_logger.info("Originals are in %s", originals)
+    else:
+        originals = _subdir(media_root, "originals")
     derivatives = _subdir(media_root, "derivatives")
     exports = _subdir(media_root, "exports")
     s.fs_root = str(media_root)

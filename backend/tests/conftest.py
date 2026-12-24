@@ -35,6 +35,15 @@ def event_loop():
     loop.close()
 
 
+@pytest.fixture(autouse=True)
+def own_lock_for_names(monkeypatch):
+    # Each test has its own event loop. A lock stays with the first one in which
+    # two photos wait for it, and fails in all others.
+    from backend.app.services import original_places
+
+    monkeypatch.setattr(original_places, "_choosing", asyncio.Lock())
+
+
 @pytest.fixture(scope="session")
 def temp_fs_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("filestore")
@@ -181,6 +190,7 @@ def app(test_settings, TestSessionLocal, test_engine):
             id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
             email="test@example.com",
             password_hash="mock",
+            is_owner=True,
         )
 
     security.get_current_user = _get_current_user_override

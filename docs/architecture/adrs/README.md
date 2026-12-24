@@ -5,7 +5,7 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | ID | Title | Today |
 | --- | --- | --- |
 | [ADR-0001](ADR-0001-metadata-storage.md) | Metadata in PostgreSQL, Binaries in Object Storage | Changed: files in a folder, no object storage |
-| [ADR-0002](ADR-0002-content-addressing.md) | Content-Addressed Global Asset Store | Changed: deleting through the trash |
+| [ADR-0002](ADR-0002-content-addressing.md) | Content-Addressed Global Asset Store | Changed: deleting through the trash, other file names |
 | [ADR-0003](ADR-0003-immutable-originals.md) | Immutable Originals; Versioned Derivatives | Accepted, except for ratings |
 | [ADR-0004](ADR-0004-async-post-upload.md) | Asynchronous Post-Upload Processing | Accepted |
 | [ADR-0005](ADR-0005-mono-repo.md) | Mono-Repo Structure | Accepted |
@@ -13,4 +13,5 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0007](ADR-0007-storage-adapter.md) | Pluggable Storage Adapter | Partly: only the file system |
 | [ADR-0008](ADR-0008-stable-identifiers.md) | Stable Identifiers (UUIDv4) | Accepted |
 | [ADR-0009](ADR-0009-recognition.md) | People and Things Are Recognised on the Server | Accepted |
-| [ADR-0010](ADR-0010-isolated-decoding.md) | Decode Photos in Isolated Processes | Accepted |
+| [ADR-0010](ADR-0010-readable-originals.md) | Originals in Readable Folders | Accepted |
+| [ADR-0011](ADR-0011-isolated-decoding.md) | Decode Photos in Isolated Processes | Accepted |

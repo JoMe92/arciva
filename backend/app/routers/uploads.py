@@ -69,9 +69,9 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
 
     try:
         await jobs.enqueue("ingest_asset", str(asset.id))
-    except Exception as exc:
+    except Exception:
         asset.status = models.AssetStatus.ERROR
-        asset.last_error = f"enqueue_failed: {exc!r}"
+        asset.last_error = "enqueue_failed"
         await db.commit()
         logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
         raise HTTPException(503, "failed to enqueue ingest job")

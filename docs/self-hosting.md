@@ -75,6 +75,8 @@ done
 
 For regular backups, [restic](https://restic.net/) is better: it encrypts everything and only saves what is new. Keep one copy in another place, and one that the server itself cannot delete. Somebody who breaks in, or a program that encrypts your files for a ransom, would otherwise destroy the backups too. Write the passphrase down on paper: without it, a backup is worthless.
 
+If the originals are on a [drive of their own](network-storage.md), `arciva-media.tar.gz` does not contain them. Back up that drive separately.
+
 With SQLite, stop Arciva first (`arciva down`) and save the database folder in place of the first command:
 
 ```bash
@@ -155,7 +157,7 @@ Arciva keeps photos and the database as normal files. The login does not protect
 
 ## Security
 
-The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0010-isolated-decoding.md), because prepared photos are the usual way to attack them.
+The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0011-isolated-decoding.md), because prepared photos are the usual way to attack them.
 
 Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer) as soon as other devices connect, install updates of the system and of Arciva, and make [backups](#backup) that the server cannot delete.
 
@@ -182,6 +184,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, see [Configuration](configuration.md#docker). |
 | Uploaded photos never become ready | `arciva ps`, then `arciva logs worker`. Restart with `arciva restart worker`. Check the free disk space with `df -h`. |
 | Uploads failed after a restart | Expected: a restart ends running uploads. Import the files again, finished ones are recognised. |
+| "The storage with the originals is not connected" | Check the drive, for example with `ls /mnt/photos`, then `arciva restart app worker`. See [Originals on a NAS](network-storage.md#when-the-drive-is-gone). |
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |

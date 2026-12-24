@@ -60,6 +60,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
 - **Updates:** only for the owner. Tells you when there is a newer version.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
+- **Storage of the originals:** only if the server keeps them on a [drive of their own](../network-storage.md). Shows whether it is connected.
 - **Storage:** how much of the disk is used and free, and about how many more photos fit, see [Is there enough space?](importing.md#is-there-enough-space).
 - **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
 

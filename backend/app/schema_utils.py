@@ -7,6 +7,7 @@ from typing import Iterable
 from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.schema import CreateIndex
 
 from .db import engine as async_engine, Base
 
@@ -26,6 +27,7 @@ _SCHEMA_LOCK_ID = 727_482
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
     "users": (
+        "originals_folder",
         "is_owner",
         "locked_at",
         "deleted_at",
@@ -142,7 +144,8 @@ def _add_missing_indexes(conn: Connection) -> None:
     """`create_all` skips the indexes of tables that already exist."""
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
-            index.create(conn, checkfirst=True)
+            # `checkfirst` does not see indexes of expressions in SQLite.
+            conn.execute(CreateIndex(index, if_not_exists=True))
 
 
 def _repair_references(conn: Connection) -> None:

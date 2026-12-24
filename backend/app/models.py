@@ -98,6 +98,10 @@ class User(Base):
         String(255), nullable=False, unique=True, index=True
     )
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # The name of the folder with the originals. Set with the first photo.
+    originals_folder: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True, unique=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -223,6 +227,8 @@ class Asset(Base):
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
+        # Finds names that are taken. Network drives often ignore upper and lower case.
+        Index("ix_assets_original", text("lower(storage_uri)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..deps import get_settings
 from ..storage import PosixStorage
-from . import agent_pictures, galleries, jobs
+from . import agent_pictures, galleries, jobs, original_places
 from .moving.catalogs import catalog_path
 from .trash import BATCH, INCLUDE_DELETED, delete_for_good
 
@@ -93,7 +94,10 @@ async def mark_deleted(db: AsyncSession, user: models.User) -> None:
 
 
 async def delete_marked(db: AsyncSession, storage: PosixStorage) -> int:
-    """Delete everything of accounts that are gone. Can be interrupted and repeated."""
+    """Delete everything of accounts that are gone. Can be interrupted and repeated.
+
+    Raises OriginalsUnavailable while the drive with the photos is gone.
+    """
     marked = (
         await db.scalars(
             select(models.User.id).where(models.User.deleted_at.is_not(None))
@@ -118,6 +122,13 @@ async def _delete_data(db: AsyncSession, storage: PosixStorage, user_id: UUID) -
         if not assets:
             break
         await delete_for_good(db, assets, storage)
+    # Its name comes from the address of the account.
+    if folder_name := await db.scalar(
+        select(models.User.originals_folder).where(models.User.id == user_id)
+    ):
+        await asyncio.to_thread(
+            original_places.remove_empty_folders, storage, folder_name
+        )
     settings = get_settings()
     for job in (models.ExportJob, models.BulkImageExport):
         for job_id in await db.scalars(select(job.id).where(job.user_id == user_id)):

@@ -37,7 +37,8 @@ Only the owner SHALL be able to add, lock, unlock and delete accounts and to set
 
 #### Scenario: Deleted
 - **WHEN** the owner deletes an account
-- **THEN** it cannot log in any more, and its photos and shared galleries are deleted
+- **THEN** it cannot log in any more, and its photos, the folder with its name and its shared galleries are deleted
+- **AND** the photos are deleted later if the drive with the originals is not connected
 
 ### Requirement: Good passwords
 A new password SHALL have at least 12 characters, and SHALL NOT be a common one or little more than the email address. Existing passwords SHALL stay valid.

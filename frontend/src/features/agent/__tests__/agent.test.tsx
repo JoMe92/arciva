@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/agent'
 import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
 import Agent, { AgentButton } from '../Agent'
+// Loaded before the first test, which would else wait for it longer than it may.
+import '../AgentPanel'
+import { DEFAULT_WIDTH, setAgentFull, setAgentWidth } from '../agentSize'
 import {
   askInAgent,
   setAgentOpen,
@@ -47,6 +50,8 @@ const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
   ...changes,
 })
 
+const AI = { company: 'Anthropic', enabled: true }
+
 class Events {
   static last: Events
   static CLOSED = 2
@@ -74,11 +79,18 @@ function Page() {
   return <p data-testid="path">{useLocation().pathname}</p>
 }
 
-function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}) {
+function Over() {
+  useTellAgent({ photo_id: 'b2', label: 'slide.jpg' }, 'over')
+  return null
+}
+
+function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, over = false) {
   const calls: [string, unknown][] = []
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '')
+    // Asked for again after a few seconds. Without the AI, the assistant would disappear.
+    if (path === '/v1/ai') return Response.json(AI)
     if (!init?.method) return Response.json({ turns })
     calls.push([
       `${init.method} ${path}`,
@@ -90,12 +102,13 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}) {
   })
   setAgentOpen(true)
   const client = new QueryClient()
-  client.setQueryData(AI_KEY, { company: 'Anthropic', enabled: true })
+  client.setQueryData(AI_KEY, AI)
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
         <MemoryRouter>
           <Page />
+          {over ? <Over /> : null}
           <AgentButton />
           <Agent />
         </MemoryRouter>
@@ -110,6 +123,8 @@ describe('Assistant', () => {
     cleanup()
     act(() => setPointAt(null))
     act(() => setDraft(''))
+    act(() => setAgentFull(false))
+    act(() => setAgentWidth(DEFAULT_WIDTH))
     vi.unstubAllGlobals()
     changed.mockClear()
   })
@@ -288,5 +303,80 @@ describe('Assistant', () => {
     expect(screen.queryByText('There.')).toBeNull()
     window.innerWidth = width
     act(() => void window.dispatchEvent(new Event('resize')))
+  })
+
+  it('gets as wide as the user wants, up to half of the screen, and keeps that', async () => {
+    const half = window.innerWidth / 2
+    const width = () => document.body.style.getPropertyValue('--agent-width')
+    show()
+    const handle = await screen.findByRole('separator', { name: 'Resize assistant' })
+    expect(width()).toBe('380px')
+    fireEvent.pointerDown(handle, { button: 0, clientX: 600 })
+    fireEvent.pointerMove(handle, { clientX: 550 })
+    expect(width()).toBe('430px')
+    fireEvent.pointerMove(handle, { clientX: 0 })
+    fireEvent.pointerUp(handle)
+    fireEvent.pointerMove(handle, { clientX: 500 })
+    expect(width()).toBe(`${half}px`)
+    expect(localStorage.getItem('assistant:width')).toBe(String(half))
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(handle.getAttribute('aria-valuenow')).toBe(String(half - 24))
+    fireEvent.keyDown(handle, { key: 'Home' })
+    expect(width()).toBe('320px')
+    fireEvent.doubleClick(handle)
+    expect(width()).toBe('380px')
+  })
+
+  it('fills the screen, keeps the keyboard inside, and makes way for a page', async () => {
+    show([turn({ state: 'done', open: { ...PLACE, page: 'library' as const } })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Full screen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Assistant' })
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByTestId('path').textContent).toBe('/library')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
+  })
+
+  it('means the photo that fills the screen, in the project behind it', async () => {
+    const calls = show([], {}, true)
+    expect(await screen.findByText('About: slide.jpg')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: /What works in this photo/ }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(calls[0][1]).toMatchObject({ context: { project_id: 'p1', photo_id: 'b2' } })
+  })
+
+  it('offers questions about the photo also later in a conversation', async () => {
+    const calls = show([turn({ state: 'done', text: 'Done.' })])
+    const group = await screen.findByRole('group', { name: 'Questions about this photo' })
+    fireEvent.click(within(group).getByRole('button', { name: 'Why does it have this rating?' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0][1]).toMatchObject({ text: 'Why does it have this rating?' })
+  })
+
+  it('opens and closes with A, but not while somebody types', async () => {
+    show()
+    const field = await screen.findByLabelText('Your request')
+    fireEvent.keyDown(field, { key: 'a' })
+    expect(screen.getByLabelText('Your request')).toBeTruthy()
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    const dialog = document.body.appendChild(document.createElement('div'))
+    dialog.className = 'dialog-backdrop'
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    dialog.className = ''
+    dialog.setAttribute('role', 'menu')
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    dialog.remove()
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(await screen.findByLabelText('Your request')).toBeTruthy()
   })
 })

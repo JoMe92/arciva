@@ -15,8 +15,10 @@ import {
   withoutLook,
 } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
+import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
+import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -33,6 +35,8 @@ import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { typeLabel } from '../photoFacts'
+import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -50,6 +54,7 @@ export function GridView({
   gap = 12,
   onOpen,
   onSelect,
+  onMenu,
   onToggleStack,
   selectedIds,
   compact = false,
@@ -57,12 +62,15 @@ export function GridView({
   dateLabel,
   place,
   listKey,
+  adjustmentsOf,
 }: {
   items: Photo[]
   size: number
   gap?: number
   onOpen: (idx: number) => void
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  /** A right-click on a photo, or a long press. */
+  onMenu?: (idx: number, event: React.MouseEvent) => void
   onToggleStack?: (photo: Photo) => void
   selectedIds?: Set<string>
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
@@ -72,6 +80,8 @@ export function GridView({
   dateLabel?: (photo: Photo) => string
   place?: React.RefObject<GridPlace>
   listKey?: string
+  /** The edits to show, with those of a slider that is being moved. */
+  adjustmentsOf?: (photoId: string) => QuickFixState | null
 }) {
   const thumbSize = useThumbSize()
   if (compact) {
@@ -94,19 +104,27 @@ export function GridView({
               key={p.id}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
+              onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${isBroken(p) ? ', could not be processed' : ''}`}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
               {passing ? null : (
-                <Thumb
+                <GridImage
                   photo={p}
-                  {...gridImage(p, `${Math.round(tileWidth)}px`)}
+                  state={adjustmentsOf?.(p.id)}
+                  sizes={`${Math.round(tileWidth)}px`}
                   alt=""
-                  className="h-full w-full object-cover"
+                  fit="object-cover"
                 />
               )}
-              {isBroken(p) ? <BrokenBadge /> : null}
+              {isBroken(p) ? (
+                <BrokenBadge />
+              ) : p.type === 'VIDEO' || p.exported ? (
+                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
+                  {typeLabel(p)}
+                </span>
+              ) : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
                 <span
@@ -144,6 +162,7 @@ export function GridView({
       {(p, idx, passing) => (
         <div
           key={p.id}
+          onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
               ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
@@ -165,11 +184,12 @@ export function GridView({
               aria-label={`Open ${p.name || 'photo'}`}
             >
               {passing ? null : (
-                <Thumb
+                <GridImage
                   photo={p}
-                  {...gridImage(p, `${Math.round(size * 1.25)}px`)}
+                  state={adjustmentsOf?.(p.id)}
+                  sizes={`${Math.round(size * 1.25)}px`}
                   alt={p.name}
-                  className="h-full w-full object-contain"
+                  fit="object-contain"
                 />
               )}
             </button>
@@ -194,22 +214,21 @@ function BrokenBadge() {
   )
 }
 
-/** Without another size, the picture is one of the filmstrip. */
-const STRIP_WIDTH = 88
-
 /** The small picture of a photo, or the placeholder if there is none or it is gone. */
 function Thumb({
   photo,
   src: file,
-  srcSet: files,
-  onLoad,
+  srcSet,
+  ownFilm = false,
   ...image
-}: { photo: Photo } & React.ImgHTMLAttributes<HTMLImageElement>) {
+}: {
+  photo: Photo
+  /** The caller develops the scan. */
+  ownFilm?: boolean
+} & React.ImgHTMLAttributes<HTMLImageElement>) {
   // A scan of film is shown as the photo it was developed to.
-  const width = parseInt(image.sizes ?? '', 10) || STRIP_WIDTH
-  const developed = useFilmThumb(photo.id, file, files, width)
+  const developed = useFilmThumb(ownFilm ? undefined : photo.id, photo.thumbSrc ?? undefined)
   const src = developed ?? file
-  const srcSet = developed ? undefined : files
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
   // The scan would only flash until the photo is there.
@@ -227,8 +246,6 @@ function Thumb({
       {...image}
       src={src}
       srcSet={srcSet}
-      // Other places develop the scan themselves.
-      onLoad={developed ? undefined : onLoad}
       loading="lazy"
       decoding="async"
       onError={() => {
@@ -277,8 +294,13 @@ function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
 }
 
 /** What the grid has loaded per photo. Other views show it without a request. */
-const loadedGridImages = new Map<string, string>()
-const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
+const loadedGridImages = new Map<string, { src: string; thumbSrc: Photo['thumbSrc'] }>()
+/** A photo that was turned since then has other files. */
+const loadedGridImage = (photo: Photo) => {
+  const loaded = loadedGridImages.get(photo.id)
+  return loaded && loaded.thumbSrc === photo.thumbSrc ? loaded.src : null
+}
+const cachedThumb = (photo: Photo) => loadedGridImage(photo) ?? photo.thumbSrc ?? undefined
 
 /** Only the small picture shows the adjustments of a photo without rendering them. */
 const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
@@ -291,17 +313,64 @@ const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
   }
 }
 
-/** Lets the browser choose the sharper file only where the tile needs it. */
-function gridImage(photo: Photo, sizes: string) {
-  return {
-    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
-      loadedGridImages.set(photo.id, event.currentTarget.currentSrc)
-    },
-    src: photo.thumbSrc ?? undefined,
-    srcSet: photo.gridSrcSet ?? undefined,
-    sizes,
-  }
+/** A photo in the grid with its edits. The file without them stays until they are drawn. */
+function GridImage({
+  photo,
+  state,
+  sizes,
+  alt,
+  fit,
+}: {
+  photo: Photo
+  state?: QuickFixState | null
+  sizes: string
+  alt: string
+  fit: 'object-cover' | 'object-contain'
+}) {
+  const [, setLoadedSrc] = useState<string | null>(null)
+  const isVideo = photo.type === 'VIDEO'
+  const adjustments = useMemo(
+    () => (state && !isVideo ? renderedPayload(state) : null),
+    [isVideo, state]
+  )
+  const isFilm = Boolean(state?.film) && !isVideo
+  const profile = photo.type === 'RAW' ? state?.profile.id : null
+  const loaded = loadedGridImage(photo)
+  const image = useThumbRender(
+    photo.id,
+    profile ? profilePreviewUrl(photo.previewSrc, profile, 'thumb') : loaded,
+    adjustments ?? (profile ? NO_ADJUSTMENTS : null)
+  )
+  return (
+    <>
+      {/* The browser chooses the sharper file only where the tile needs it. */}
+      <Thumb
+        photo={photo}
+        ownFilm={isFilm}
+        onLoad={(event) => {
+          const src = event.currentTarget.currentSrc
+          loadedGridImages.set(photo.id, { src, thumbSrc: photo.thumbSrc })
+          setLoadedSrc(src)
+        }}
+        src={photo.thumbSrc ?? undefined}
+        srcSet={photo.gridSrcSet ?? undefined}
+        sizes={isFilm ? sizeForCrop(sizes, state) : sizes}
+        alt={alt}
+        // A negative would only flash until the photo is there.
+        className={`h-full w-full ${fit} ${image || isFilm ? 'invisible' : ''}`}
+      />
+      {image ? (
+        <RenderedImage image={image} alt={alt} className={`absolute inset-0 ${fit}`} />
+      ) : null}
+    </>
+  )
 }
+
+const NO_ADJUSTMENTS = {}
+
+/** A scan needs a larger file, because only the picture inside of its edges is shown. */
+const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
+  `${Math.round(parseInt(sizes, 10) / (state?.crop.rect?.width ?? 1))}px`
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
@@ -329,7 +398,15 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
 }
 
 /** Paints renderer output directly, without encoding it to an image file first. */
-function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
+function RenderedImage({
+  image,
+  alt,
+  className = 'object-contain',
+}: {
+  image: ImageData
+  alt: string
+  className?: string
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -341,9 +418,10 @@ function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
   return (
     <canvas
       ref={canvasRef}
-      role="img"
-      aria-label={alt}
-      className="pointer-events-none h-full w-full select-none object-contain"
+      role={alt ? 'img' : undefined}
+      aria-label={alt || undefined}
+      aria-hidden={alt ? undefined : true}
+      className={`pointer-events-none h-full w-full select-none ${className}`}
     />
   )
 }
@@ -357,6 +435,7 @@ export function DetailView({
   className = '',
   selectedIds,
   onSelect,
+  onMenu,
   paginatorRef,
   zoom = 1,
   minZoom = 1,
@@ -386,6 +465,7 @@ export function DetailView({
   className?: string
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  onMenu?: (idx: number, event: React.MouseEvent) => void
   paginatorRef?: React.Ref<HTMLDivElement>
   zoom?: number
   minZoom?: number
@@ -650,7 +730,7 @@ export function DetailView({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (cropModeActive || working || zoomValue <= 1) return
+      if (event.button !== 0 || cropModeActive || working || zoomValue <= 1) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       dragStateRef.current = {
@@ -769,7 +849,7 @@ export function DetailView({
 
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
-    if (!cur) return null
+    if (!cur || cur.type === 'VIDEO') return null
     return {
       id: cur.id,
       preview_url: developedSrc,
@@ -797,6 +877,9 @@ export function DetailView({
   )
 
   const filmEdits = useContext(FilmEditsContext)
+  // They are made before the user swipes.
+  useFilmThumb(items[index - 1]?.id, items[index - 1]?.thumbSrc ?? undefined)
+  useFilmThumb(items[index + 1]?.id, items[index + 1]?.thumbSrc ?? undefined)
   const { rendered: newest, error: renderError } = useQuickFixRenderer(
     workerAsset,
     cur ? quickFixPayload : null,
@@ -969,7 +1052,18 @@ export function DetailView({
   return (
     <div className={rootClass} style={{ gridTemplateRows }}>
       <div className="relative min-h-0 min-w-0 overflow-hidden">
-        {cur ? (
+        {cur?.type === 'VIDEO' ? (
+          <div className="absolute inset-0" onContextMenu={(event) => onMenu?.(index, event)}>
+            <VideoPlayer
+              key={cur.id}
+              assetId={cur.id}
+              name={cur.name}
+              poster={cur.previewSrc}
+              onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
+              onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
+            />
+          </div>
+        ) : cur ? (
           <>
             <div
               className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
@@ -981,6 +1075,7 @@ export function DetailView({
               >
                 <div
                   className="absolute inset-0"
+                  onContextMenu={(event) => onMenu?.(index, event)}
                   style={{
                     cursor: interactionCursor,
                     touchAction:
@@ -1228,6 +1323,7 @@ export function DetailView({
                     >
                       <button
                         data-thumb-index={i}
+                        onContextMenu={(event) => onMenu?.(i, event)}
                         onClick={(event) => {
                           if (onSelect) {
                             onSelect(i, {
@@ -1311,7 +1407,7 @@ export function ThumbContent({ p }: { p: Photo }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
       <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
-        {p.displayType ?? p.type}
+        {typeLabel(p)}
       </span>
       {p.hasEdits ? (
         <span

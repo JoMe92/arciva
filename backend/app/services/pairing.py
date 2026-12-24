@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
-from typing import Dict, List, NamedTuple, Tuple
+from datetime import datetime, timedelta
+from typing import Dict, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from sqlalchemy import String, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
+from .app_settings import get_app_setting, set_app_setting
+from .folders import origin_condition, shot_folders
+from .metadata_states import has_rating
 
 logger = logging.getLogger("arciva.pairing")
 
@@ -24,6 +30,46 @@ def _split(filename: str | None) -> tuple[str | None, str | None]:
     elif extension in RAW_EXTENSIONS:
         kind = "raw"
     return stem.strip() or None, kind
+
+
+#: Both files of one shot note the same time, some RAW files with fractions of a second.
+_SAME_SHOT = timedelta(seconds=1)
+
+
+def is_raw(asset: models.Asset) -> bool:
+    return _split(asset.original_filename)[1] == "raw"
+
+
+async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | None:
+    """The RAW file of a JPEG or the other way round, in a project or not.
+
+    Cameras use names again, so the capture time has to be the same, too. As in a
+    project, there is no pair if several files fit.
+    """
+    name, kind = _split(asset.original_filename)
+    if not name or not kind or not asset.taken_at:
+        return None
+    photos = await db.scalars(
+        select(models.Asset).where(
+            models.Asset.user_id == asset.user_id,
+            models.Asset.status == models.AssetStatus.READY,
+            models.Asset.taken_at.between(
+                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
+            ),
+            # An exported JPEG can look quite different from its original.
+            origin_condition("original"),
+        )
+    )
+    shot: dict[str, list[models.Asset]] = {"jpeg": [], "raw": []}
+    for photo in photos:
+        other_name, other_kind = _split(photo.original_filename)
+        if other_kind and other_name and other_name.lower() == name.lower():
+            shot[other_kind].append(photo)
+    if len(shot["jpeg"]) != 1 or len(shot["raw"]) != 1:
+        return None
+    pair = {photo.id: photo for photo in (*shot["jpeg"], *shot["raw"])}
+    # An export is no part of the pair of its original.
+    return None if pair.pop(asset.id, None) is None else pair.popitem()[1]
 
 
 class _Link(NamedTuple):
@@ -46,6 +92,72 @@ _COLUMNS = (
 )
 
 
+def _key(user_id: UUID) -> str:
+    return f"stack_pairs:{user_id}"
+
+
+async def stacks_pairs(db: AsyncSession, user_id: UUID) -> bool:
+    """Whether the user wants to see RAW and JPEG of a shot as one photo."""
+    chosen = await get_app_setting(db, _key(user_id))
+    if chosen is not None:
+        return bool(chosen["enabled"])
+    # Earlier versions had a setting in each project.
+    in_project = await db.scalar(
+        select(models.Project.id)
+        .where(
+            models.Project.user_id == user_id,
+            models.Project.stack_pairs_enabled.is_(True),
+        )
+        .limit(1)
+    )
+    return in_project is not None
+
+
+async def set_stacks_pairs(db: AsyncSession, user_id: UUID, enabled: bool) -> None:
+    await set_app_setting(db, _key(user_id), {"enabled": enabled})
+
+
+async def library_pairs(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+) -> dict[UUID, UUID]:
+    """The pair of each photo that has its other file in the library.
+
+    Cameras use the same names again, so the capture time must be the same as well.
+    """
+    asset = models.Asset
+    in_project = select(models.ProjectAsset.asset_id).where(
+        models.ProjectAsset.user_id == user_id,
+        models.ProjectAsset.pair_id.is_not(None),
+    )
+    rows = await db.execute(
+        select(asset.id, asset.original_filename, asset.taken_at).where(
+            asset.user_id == user_id,
+            asset.status == models.AssetStatus.READY,
+            asset.taken_at.in_(
+                select(asset.taken_at).where(
+                    asset.id.in_(asset_ids), asset.taken_at.is_not(None)
+                )
+            ),
+            # An exported JPEG has the name and the time of its original.
+            origin_condition("original"),
+            # Their pair is known, and must stay the same for both files.
+            asset.id.not_in(in_project),
+        )
+    )
+    shots: dict[tuple[str, datetime], dict[str, list[UUID]]] = {}
+    for asset_id, filename, taken_at in rows:
+        name, kind = _split(filename)
+        if name and kind:
+            shot = shots.setdefault((name.lower(), taken_at), {"jpeg": [], "raw": []})
+            shot[kind].append(asset_id)
+    pairs: dict[UUID, UUID] = {}
+    for shot in shots.values():
+        if len(shot["jpeg"]) == len(shot["raw"]) == 1:
+            raw = shot["raw"][0]
+            pairs[raw] = pairs[shot["jpeg"][0]] = raw
+    return pairs
+
+
 async def _set_pairs(db: AsyncSession, pairs: Dict[UUID, UUID | None]) -> None:
     if pairs:
         await db.execute(
@@ -54,7 +166,55 @@ async def _set_pairs(db: AsyncSession, pairs: Dict[UUID, UUID | None]) -> None:
         )
 
 
+async def _share_ratings(db: AsyncSession, pairs: List[Tuple[_Link, _Link]]) -> None:
+    """Both photos of a pair have the same rating.
+
+    The RAW file often arrives after its JPEG, which may be rated by then.
+    """
+    if not pairs:
+        return
+    known: Dict[UUID, models.MetadataState] = {}
+    ids = [link.id for pair in pairs for link in pair]
+    # SQLite limits the number of values in one statement.
+    for start in range(0, len(ids), 500):
+        states = await db.scalars(
+            select(models.MetadataState).where(
+                models.MetadataState.link_id.in_(ids[start : start + 500])
+            )
+        )
+        known.update((state.link_id, state) for state in states)
+    for pair in pairs:
+        rated = [
+            state
+            for link in pair
+            if (state := known.get(link.id)) and has_rating(state)
+        ]
+        if len(rated) != 1:
+            continue
+        for link in pair:
+            if link.id == rated[0].link_id:
+                continue
+            state = known.get(link.id)
+            if state is None:
+                state = models.MetadataState(link_id=link.id)
+                db.add(state)
+            for name in ("rating", "color_label", "picked", "rejected"):
+                setattr(state, name, getattr(rated[0], name))
+
+
+#: Two requests that find the same new pair would both add it.
+_syncing: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
+
+
 async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
+    lock = _syncing.setdefault(project_id, asyncio.Lock())
+    async with lock:
+        if await _update_pairs(db, project_id):
+            await db.commit()
+
+
+async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
+    """Whether there was something to change."""
     raw_rows = (
         await db.execute(
             select(*_COLUMNS)
@@ -77,12 +237,20 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         if has_raw or row.pair_id
     ]
 
+    # Cameras give the same names again, and exports keep those of their originals.
+    folders = await shot_folders(db, project_id) if rows else {}
+
     buckets: Dict[str, Dict[str, List[Tuple[_Link, _Photo]]]] = {}
     display_names: Dict[str, str] = {}
 
     for link, asset, base, kind in rows:
         if not kind or not base:
             continue
+        folder = folders.get(asset.id, "")
+        if folder is None:
+            continue
+        if folder:
+            base = f"{folder}/{base}"
         key = base.lower()
         bucket = buckets.setdefault(key, {"jpeg": [], "raw": []})
         bucket[kind].append((link, asset))
@@ -123,12 +291,11 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             .all()
         )
         if not existing_pairs:
-            return
+            return False
         await _set_pairs(db, {link.id: None for link, *_ in rows if link.pair_id})
         for pair in existing_pairs:
             await db.delete(pair)
-        await db.commit()
-        return
+        return True
 
     existing_pairs = (
         (
@@ -151,6 +318,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
     seen_pair_ids: set[UUID] = set()
     changed = False
     links: Dict[UUID, UUID | None] = {}
+    new_pairs: List[Tuple[_Link, _Link]] = []
 
     for key, (
         (jpeg_link, jpeg_asset),
@@ -179,6 +347,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             existing_by_key[key] = pair
             existing_by_asset[jpeg_asset.id] = pair
             existing_by_asset[raw_asset.id] = pair
+            new_pairs.append((jpeg_link, raw_link))
             changed = True
         else:
             if pair.jpeg_asset_id != jpeg_asset.id:
@@ -214,6 +383,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         if asset.id not in asset_pair_map and link.pair_id is not None:
             links[link.id] = None
 
+    await _share_ratings(db, new_pairs)
     if links:
         await _set_pairs(db, links)
         changed = True
@@ -223,5 +393,4 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             await db.delete(pair)
             changed = True
 
-    if changed:
-        await db.commit()
+    return changed

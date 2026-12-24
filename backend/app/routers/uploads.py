@@ -19,6 +19,7 @@ from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 from ..services import jobs
 from ..services.metadata_states import ensure_state_for_link
+from ..services.folders import remember_folder
 from ..services.dedup import adopt_duplicate_asset, find_content_key
 from ..utils.assets import detect_asset_format
 from ..utils.projects import ensure_project_access
@@ -46,6 +47,13 @@ def _hand_over(storage: PosixStorage, received: Path, existing: models.Asset) ->
         received.unlink(missing_ok=True)
     else:
         received.replace(storage.temp_path_for(str(existing.id)))
+
+
+def _check_size(size_bytes: int) -> None:
+    """Refuse a file before it is sent. Videos can take minutes."""
+    limit = get_settings().max_upload_mb
+    if size_bytes > limit * 1024 * 1024:
+        raise HTTPException(413, f"The file is larger than {limit} MB.")
 
 
 async def _process(db: AsyncSession, asset: models.Asset) -> None:
@@ -81,6 +89,7 @@ async def upload_init(
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
 
+    _check_size(body.size_bytes)
     asset_format = detect_asset_format(body.filename, body.mime)
     asset = models.Asset(
         user_id=current_user.id,
@@ -92,6 +101,8 @@ async def upload_init(
     )
     db.add(asset)
     await db.flush()  # get asset.id
+    if folder := remember_folder(asset, body.folder):
+        db.add(folder)
 
     # Link to project now
     await ensure_preview_columns(db)
@@ -135,6 +146,7 @@ async def upload_init_direct(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    _check_size(body.size_bytes)
     asset_format = detect_asset_format(body.filename, body.mime)
     asset = models.Asset(
         user_id=current_user.id,
@@ -146,6 +158,8 @@ async def upload_init_direct(
     )
     db.add(asset)
     await db.flush()  # get asset.id
+    if folder := remember_folder(asset, body.folder):
+        db.add(folder)
 
     # Direct upload has no project link initially
     await db.commit()

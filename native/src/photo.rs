@@ -3,7 +3,7 @@ use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
 use jpeg_encoder::SamplingFactor;
-use quickfix_renderer::masks::{named_image, Images};
+use quickfix_renderer::masks::{self, named_image, Images};
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
 use std::path::Path;
@@ -310,6 +310,37 @@ pub fn render(
     })
 }
 
+/// How much the first layer of the adjustments covers each pixel of the photo, from 0 to
+/// 255: `(width, height, mask)`.
+pub fn layer_mask(
+    photo: Decoded,
+    adjustments: &str,
+    images: Option<&Path>,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let adjustments: QuickFixAdjustments =
+        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    let mut pipeline = operations::PreviewPipeline::default();
+    for (name, image) in named_images(&adjustments, images)? {
+        pipeline.set_image(&name, image.as_ref().clone());
+    }
+    let rgba = photo.into_rgb().0.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    let (mask, width, height) =
+        pipeline.layer_mask(rgba.as_raw(), width, height, &adjustments, 0)?;
+    Ok((width, height, mask))
+}
+
+/// Moves the edge of a mask with the size of the photo to the edges in the photo, by up
+/// to `radius` pixels.
+pub fn refine_mask(photo: Decoded, mask: &[u8], radius: usize) -> Result<Vec<u8>, String> {
+    let rgba = photo.into_rgb().0.into_rgba8();
+    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
+    if mask.len() != width * height {
+        return Err("the mask has another size than the photo".into());
+    }
+    Ok(masks::refine(rgba.as_raw(), mask, width, height, radius))
+}
+
 /// A finished photo of which parts are needed.
 pub struct Finished {
     image: RgbImage,
@@ -407,6 +438,35 @@ mod tests {
                 Some(&b"profile"[..])
             );
         }
+    }
+
+    #[test]
+    fn mask_of_a_layer_covers_what_it_says() {
+        let photo = || decode(&jpeg(100, 50)).unwrap();
+        let layer = r#"{"layers": [{"id": "a", "mask": [
+            {"type": "linear", "from": [0.4, 0.5], "to": [0.6, 0.5]}]}]}"#;
+        let (width, height, mask) = layer_mask(photo(), layer, None).unwrap();
+        assert_eq!((width, height, mask.len()), (100, 50, 5000));
+        assert_eq!((mask[10], mask[90]), (255, 0));
+        assert!(layer_mask(photo(), "{}", None).is_err());
+    }
+
+    #[test]
+    fn refined_mask_follows_the_edge_in_the_photo() {
+        let image = RgbImage::from_fn(100, 60, |x, _| {
+            image::Rgb([if x < 50 { 20 } else { 230 }; 3])
+        });
+        let photo = || decode(&encode(&image, None).unwrap()).unwrap();
+        // Six pixels beside the edge.
+        let rough: Vec<u8> = (0..6000)
+            .map(|i| if i % 100 < 56 { 255 } else { 0 })
+            .collect();
+        let exact = refine_mask(photo(), &rough, 12).unwrap();
+        let row = &exact[3000..3100];
+        // It falls at the edge of the photo, and ends softly where it was drawn.
+        assert!(row[49] > 200 && row[49] - row[50] > 80, "{row:?}");
+        assert!(row[62] < 60 && row[70] == 0, "{row:?}");
+        assert!(refine_mask(photo(), &rough[1..], 12).is_err());
     }
 
     #[test]

@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from backend.app import models, security
 from backend.app.services import jobs, project_backup
+from backend.app.services.photo_suggestions import rating_basis
 from backend.app.services.turning import turn_edits
 from backend.app.storage import PosixStorage
 
@@ -90,11 +91,21 @@ async def project(client, add_photo, TestSessionLocal):  # noqa: F811
             )
             if asset is first:
                 state.rating, state.picked = 4, True
+                state.rating_basis = rating_basis("assistant", 4, "Strong shapes")
                 state.color_label = models.ColorLabel.GREEN
         photo = await db.get(models.Asset, first.id)
         photo.texts = {"title": "Fjord", "caption": ""}
         photo.place = {"latitude": 61.5, "longitude": 7.25}
         photo.turn = 1
+        for path, exported in (("2026/RAW", False), ("2026/Export", True)):
+            db.add(
+                models.AssetFolder(
+                    asset_id=first.id,
+                    user_id=photo.user_id,
+                    path=path,
+                    exported=exported,
+                )
+            )
         await db.commit()
     return base, first, second, mask
 
@@ -165,7 +176,17 @@ async def test_moves_to_another_account(
         assert asset.texts == {"title": "Fjord", "caption": ""}
         assert asset.place == {"latitude": 61.5, "longitude": 7.25}
         assert asset.turn == 1
+        folders = await db.scalars(
+            select(models.AssetFolder)
+            .where(models.AssetFolder.asset_id == asset.id)
+            .order_by(models.AssetFolder.path)
+        )
+        assert [(f.user_id, f.path, f.exported) for f in folders] == [
+            (user_id, "2026/Export", True),
+            (user_id, "2026/RAW", False),
+        ]
         assert (state.rating, state.picked) == (4, True)
+        assert state.rating_basis["reason"] == "Strong shapes"
         assert state.color_label == models.ColorLabel.GREEN
         assert state.edits["quick_fix"]["crop"]["rect"] == RECT
         assert state.edits["quick_fix"]["layers"][0]["mask"][0]["image"] == mask
@@ -282,6 +303,22 @@ async def test_refuses_other_files_and_leaves_nothing(
         assert await _counts(db) == before
     assert set(storage.root.rglob("*")) == files
     assert queued == []
+
+
+@pytest.mark.asyncio
+async def test_reads_backups_of_earlier_versions(client, project, second_account):
+    """They had a setting for pairs, which now belongs to the account."""
+
+    def earlier(manifest):
+        manifest["project"]["stack_pairs_enabled"] = True
+        for photo in manifest["photos"]:
+            del photo["folders"]
+
+    data = _changed((await _download(client, project[0])).content, earlier)
+    with second_account():
+        restored = await _restore(client, data)
+        assert restored.status_code == 201, restored.text
+        assert restored.json()["stack_pairs_enabled"] is False
 
 
 @pytest.mark.asyncio

@@ -1,20 +1,26 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
 import logging
-import subprocess
+import re
 import textwrap
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Sequence
 from uuid import UUID
 
-from .. import models
-from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
-from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
+from .. import models, schemas
+from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
+from ..exiftool import OWN_TAGS, ExifTool, ExifToolError
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.annotations")
+
+# Starting exiftool takes much longer than writing a rating.
+_WRITER = ExifTool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
+atexit.register(_WRITER.close)
+_FAILED = re.compile(r"^Error|due to errors", re.MULTILINE)
 
 
 def _resolve_asset_path(asset: models.Asset, storage: PosixStorage) -> Path | None:
@@ -56,7 +62,8 @@ def _should_use_sidecar(path: Path) -> bool:
     ext = path.suffix.lower()
     if ext in EMBEDDED_RAW_EXTENSIONS:
         return False
-    return ext in RAW_EXTENSIONS
+    # Writing into a video would copy all of it.
+    return ext in RAW_EXTENSIONS or ext in VIDEO_EXTENSIONS
 
 
 def sidecar_path(path: Path) -> Path:
@@ -103,50 +110,89 @@ def _state_arguments(state: models.MetadataState) -> list[str]:
         f"-XMP:Rating={max(0, min(int(state.rating or 0), 5))}",
         f"-XMP:Label={_color_value(state) or ''}",
         f"-XMP:PickLabel={_pick_label_value(state) or ''}",
+        f"-XMP-arciva:RatingBasis={_basis_value(state)}",
+    ]
+
+
+_GIVEN_BY = {
+    "ai": "Suggested by the AI and accepted",
+    "assistant": "Given by the assistant",
+}
+
+
+def _basis_value(state: models.MetadataState) -> str:
+    """Where the stars come from. Empty for those of the user, which removes it."""
+    basis = state.rating_basis
+    if not basis or not state.rating:
+        return ""
+    said = _GIVEN_BY[basis["by"]]
+    return _one_line(f"{said}: {basis['reason']}" if basis.get("reason") else said)
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _opinion_arguments(opinion: schemas.AiOpinion) -> list[str]:
+    values: dict[str, object] = {
+        "AiScore": opinion.score,
+        "AiSuggestedStars": opinion.rating,
+        "AiIntent": opinion.intent,
+        "AiImprove": "; ".join(opinion.improve),
+        "AiJudge": opinion.judge,
+        "AiJudgedAt": opinion.judged_at and opinion.judged_at.isoformat(),
+    }
+    for part in opinion.parts:
+        tag = f"Ai{part.name.capitalize()}"
+        values |= {tag: part.score, f"{tag}Reason": part.reason}
+    # An empty value removes what an earlier opinion said.
+    return [
+        f"-XMP-arciva:{tag}={_one_line(str('' if value is None else value))}"
+        for tag, value in values.items()
     ]
 
 
 def _write_with_exiftool(
     path: Path, arguments: list[str], *, sidecar: Path | None
 ) -> bool:
-    options = [*FILE_NAME_OPTIONS, "-overwrite_original"]
+    options = ["-overwrite_original"]
     target = path
     if sidecar is not None and sidecar.exists():
         # Only the given values change. Others, like a description, stay.
         target = sidecar
     elif sidecar is not None:
         options += ["-o", str(sidecar)]
-    lines = [*options, *arguments, str(target)]
+    # Absolute, so that a name never looks like an option.
+    lines = [*options, *arguments, str(target.absolute())]
     # Every line is an argument, so a line break in one would start another.
     if any("\n" in line or "\r" in line for line in lines):
         logger.warning("annotations: line break in the arguments path=%s", path)
         return False
     try:
-        # The arguments go in as UTF-8, whatever the encoding of the system is.
-        subprocess.run(
-            [*_get_exiftool_cmd(), "-@", "-"],
-            input="\n".join(lines).encode(),
-            check=True,
-            capture_output=True,
-            creationflags=NO_CONSOLE,
-        )
-        return True
+        answer = _WRITER.run(lines).decode(errors="replace")
     except FileNotFoundError:
         logger.warning("annotations: exiftool missing path=%s", path)
         return False
-    except subprocess.CalledProcessError as exc:
+    except (OSError, ExifToolError) as exc:
         logger.warning("annotations: exiftool failed path=%s error=%s", path, exc)
         return False
+    if _FAILED.search(answer):
+        logger.warning("annotations: not written path=%s answer=%s", path, answer)
+        return False
+    return True
 
 
 def _write_annotations_sync(
     path: Path,
     state: models.MetadataState | None,
     description: str | None = None,
+    opinion: schemas.AiOpinion | None = None,
 ) -> None:
     arguments = _state_arguments(state) if state else []
     if description:
         arguments.append(f"-XMP-dc:Description={' '.join(description.split())}")
+    if opinion:
+        arguments += _opinion_arguments(opinion)
     if not arguments:
         return
     sidecar = sidecar_path(path)
@@ -165,30 +211,57 @@ async def write_photo_metadata(
     asset: models.Asset,
     state: models.MetadataState | None,
     description: str | None,
+    opinion: schemas.AiOpinion | None = None,
 ) -> None:
-    """Write the rating and, if given, a description into the file of a photo."""
+    """Write what is given into the file of a photo: the rating, a description, and why
+    the AI suggests a rating."""
     path = _resolve_asset_path(asset, PosixStorage.from_env())
     if path:
-        await asyncio.to_thread(_write_annotations_sync, path, state, description)
+        await asyncio.to_thread(
+            _write_annotations_sync, path, state, description, opinion
+        )
 
 
-async def write_annotations_for_assets(
-    items: Sequence[tuple[models.Asset, models.MetadataState]],
-) -> None:
-    if not items:
-        return
-    storage = PosixStorage.from_env()
-    processed: set[UUID] = set()
-    tasks: list[asyncio.Task[None]] = []
-    for asset, state in items:
-        if asset.id in processed:
-            continue
-        processed.add(asset.id)
-        path = _resolve_asset_path(asset, storage)
-        if not path:
-            logger.warning("annotations: missing source path for asset=%s", asset.id)
-            continue
-        tasks.append(asyncio.to_thread(_write_annotations_sync, path, state))
+class _Later:
+    """Writes one file after the other, so that nobody waits while rating photos."""
 
-    if tasks:
-        await asyncio.gather(*tasks, return_exceptions=True)
+    #: The database has the ratings, so a stop must not take forever.
+    STOP_SECONDS = 20
+
+    def __init__(self) -> None:
+        self._waiting: dict[UUID, tuple[models.Asset, models.MetadataState]] = {}
+        self._task: asyncio.Task[None] | None = None
+
+    def add(self, items: Iterable[tuple[models.Asset, models.MetadataState]]) -> None:
+        # Only the last of several ratings counts.
+        self._waiting.update((asset.id, (asset, state)) for asset, state in items)
+        if self._waiting and (self._task is None or self._task.done()):
+            self._task = asyncio.create_task(self._write())
+
+    async def _write(self) -> None:
+        while self._waiting:
+            asset, state = self._waiting.pop(next(iter(self._waiting)))
+            try:
+                await write_photo_metadata(asset, state, None)
+            except Exception:
+                logger.exception("annotations: asset=%s not written", asset.id)
+
+    async def finish(self) -> None:
+        if self._task is None or self._task.done():
+            return
+        await asyncio.wait([self._task], timeout=self.STOP_SECONDS)
+        if self._waiting:
+            logger.warning("annotations: files not written=%s", len(self._waiting))
+
+
+_later = _Later()
+
+
+def write_later(items: Iterable[tuple[models.Asset, models.MetadataState]]) -> None:
+    """Write ratings into the files of photos, after the request."""
+    _later.add(items)
+
+
+async def finish_writing() -> None:
+    """Before the process ends."""
+    await _later.finish()

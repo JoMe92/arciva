@@ -8,16 +8,27 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
+from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
+# Reading the metadata of all covers takes longer than everything else.
+_COVER_COLUMNS = load_only(
+    models.Asset.sha256,
+    models.Asset.turn,
+    models.Asset.developed,
+    models.Asset.width,
+    models.Asset.height,
+    raiseload=True,
+)
 
 
 async def load_preview_map(
@@ -25,7 +36,9 @@ async def load_preview_map(
     project_ids: list[UUID],
     *,
     user_id: UUID,
+    count: int = MAX_PREVIEW_IMAGES,
 ) -> dict[UUID, list[schemas.ProjectPreviewImage]]:
+    """Up to ``count`` covers for each project. Chosen ones are always complete."""
     if not project_ids:
         return {}
 
@@ -43,6 +56,7 @@ async def load_preview_map(
                 models.ProjectAsset.preview_order.asc().nulls_last(),
                 models.ProjectAsset.added_at.desc(),
             )
+            .options(_COVER_COLUMNS)
         )
     ).all()
 
@@ -66,7 +80,7 @@ async def load_preview_map(
         for pid, entries in preview_map.items()
     }
     slots_remaining: dict[UUID, int] = {
-        pid: MAX_PREVIEW_IMAGES - len(preview_map.get(pid, [])) for pid in project_ids
+        pid: count - len(preview_map.get(pid, [])) for pid in project_ids
     }
     fallback_targets = [pid for pid in project_ids if slots_remaining.get(pid, 0) > 0]
 
@@ -105,8 +119,9 @@ async def load_preview_map(
                 select(models.ProjectAsset, models.Asset)
                 .join(ranked, ranked.c.link_id == models.ProjectAsset.id)
                 .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
-                .where(ranked.c.rank <= MAX_PREVIEW_IMAGES)
+                .where(ranked.c.rank <= count)
                 .order_by(models.ProjectAsset.project_id, ranked.c.rank)
+                .options(_COVER_COLUMNS)
             )
         ).all()
         for link, asset in fallback_rows:
@@ -152,6 +167,7 @@ router = APIRouter(prefix="/v1/projects", tags=["projects"])
 
 def _project_out(
     project: models.Project,
+    stack_pairs: bool,
     asset_count: int = 0,
     previews: list[schemas.ProjectPreviewImage] | None = None,
 ) -> schemas.ProjectOut:
@@ -164,7 +180,7 @@ def _project_out(
         updated_at=project.updated_at,
         asset_count=asset_count,
         preview_images=previews or [],
-        stack_pairs_enabled=project.stack_pairs_enabled,
+        stack_pairs_enabled=stack_pairs,
         tags=project.tags or [],
         archived=project.archived_at is not None,
     )
@@ -184,7 +200,6 @@ async def create_project(
         client=body.client,
         note=body.note,
         tags=body.tags,
-        stack_pairs_enabled=body.stack_pairs_enabled,
     )
     db.add(p)
     await db.flush()
@@ -195,7 +210,7 @@ async def create_project(
     # commit (session uses expire_on_commit=False so `p` remains populated)
     await db.commit()
 
-    result = _project_out(p)
+    result = _project_out(p, await stacks_pairs(db, current_user.id))
     logger.info("create_project: success id=%s", p.id)
     return result
 
@@ -229,8 +244,9 @@ async def list_projects(
     project_ids = [proj.id for proj, _ in rows]
     preview_map = await load_preview_map(db, project_ids, user_id=current_user.id)
 
+    stack_pairs = await stacks_pairs(db, current_user.id)
     response = [
-        _project_out(proj, asset_count, preview_map.get(proj.id))
+        _project_out(proj, stack_pairs, asset_count, preview_map.get(proj.id))
         for proj, asset_count in rows
     ]
     logger.info("list_projects: returned %d projects", len(response))
@@ -270,7 +286,8 @@ async def get_project(
 
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = _project_out(proj, count, preview_map.get(proj.id))
+    stack_pairs = await stacks_pairs(db, current_user.id)
+    result = _project_out(proj, stack_pairs, count, preview_map.get(proj.id))
     logger.info("get_project: id=%s asset_count=%s", proj.id, count)
     return result
 
@@ -313,7 +330,8 @@ async def update_project(
         proj.archived_at = datetime.now(timezone.utc) if body.archived else None
         updated = True
     if body.stack_pairs_enabled is not None:
-        proj.stack_pairs_enabled = body.stack_pairs_enabled
+        # One setting for the library and all projects.
+        await set_stacks_pairs(db, current_user.id, body.stack_pairs_enabled)
         updated = True
 
     if updated:
@@ -336,7 +354,8 @@ async def update_project(
 
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
-    result = _project_out(proj, count, preview_map.get(proj.id))
+    stack_pairs = await stacks_pairs(db, current_user.id)
+    result = _project_out(proj, stack_pairs, count, preview_map.get(proj.id))
     logger.info("update_project: id=%s success", project_id)
     return result
 

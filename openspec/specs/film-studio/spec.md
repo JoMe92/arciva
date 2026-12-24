@@ -17,7 +17,7 @@ A project SHALL have a film studio that a user opens and leaves with one step, w
 - **THEN** the tab and the bar are gone, and the developed photos stay as they are
 
 ### Requirement: Develop a scan
-A user SHALL be able to turn scans of color negatives, black and white negatives and positives into photos, one, several or all that are not developed. The kind SHALL be found out, unless the user chooses it. Film base, black and white, brightness and color cast SHALL be found for each scan. All of it SHALL be part of the edits: it can be undone, the original stays, and other edits build on the developed photo. A scan without a preview MUST be named in a message instead of being skipped silently.
+A user SHALL be able to turn scans of color negatives, black and white negatives and positives into photos, one, several or all that are not developed. The kind SHALL be found out, unless the user chooses it. Film base, black and white, brightness and color cast SHALL be found for each scan. All of it SHALL be part of the edits: it can be undone, the original stays, and other edits build on the developed photo. A scan without a preview MUST be named in a message instead of being skipped silently. Videos SHALL be left out.
 
 #### Scenario: Color negative with an orange base
 - **WHEN** a user develops the scan of a color negative
@@ -45,6 +45,10 @@ The preview, the magnified photo and the export SHALL agree on the development. 
 #### Scenario: Small pictures of a project
 - **WHEN** a project with developed scans is opened
 - **THEN** grid and filmstrip show the photos, cropped to the picture, and never a negative in between
+
+#### Scenario: Other edits in the grid
+- **WHEN** a developed scan is also brightened or a slider of its development moves
+- **THEN** its picture in the grid follows, like that of any other photo
 
 ### Requirement: Find the picture in the scan
 Developing SHALL crop a scan to the picture, without holder, light around the film, perforation and film base, and straighten it by up to 6 degrees. A crop of the user MUST NOT be replaced, unless the user asks for it. A scan without a border SHALL stay whole.

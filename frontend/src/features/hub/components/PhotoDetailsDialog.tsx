@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
+import RatingReasons from '../../ai/RatingReasons'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
@@ -50,6 +51,7 @@ export default function PhotoDetailsDialog({
         <KeyDataGrid
           rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
         />
+        {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
             Title and keywords

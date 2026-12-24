@@ -31,12 +31,49 @@ While the functions are on, each imported photo SHALL get a detailed English des
 - **WHEN** a user switches the functions on
 - **THEN** older photos are only analyzed after the user asks for it
 
+### Requirement: One analysis for RAW and JPEG
+The RAW and the JPEG file of one shot SHALL only be sent to the AI once, in a project or not. Both SHALL get the same description, search words and suggested rating with its reasons. Two files belong together if they are in the same account and have the same name and capture time, and no other JPEG or RAW file fits. Photos that are only in folders for exports SHALL be analyzed on their own. If both wait, the JPEG SHALL be sent, and the RAW file only if that fails. Judging one of them again SHALL judge both again, with one request. A result without reasons SHALL NOT be taken over.
+
+#### Scenario: Both files are imported
+- **WHEN** a RAW and a JPEG file of the same shot are imported
+- **THEN** only the JPEG is sent, and both files get its result
+
+#### Scenario: The other file comes later
+- **WHEN** a file is imported whose other file was analyzed before
+- **THEN** it gets that result, and nothing is sent
+
+#### Scenario: Same name, other shot
+- **WHEN** a RAW and a JPEG file have the same name but were taken on different days
+- **THEN** each is analyzed
+
 ### Requirement: Suggested ratings
-The AI SHALL only suggest ratings from 1 to 5 stars. A suggestion SHALL look different from a rating of the user, SHALL NOT be written to files and SHALL disappear once the user has rated, picked or rejected the photo. The user SHALL be able to take over the suggestions of one or many selected photos in one step, and to undo it. Existing ratings SHALL stay.
+The AI SHALL only suggest ratings from 1 to 5 stars. A suggestion SHALL look different from a rating of the user, SHALL NOT be written to files as the rating and SHALL disappear once the user has rated, picked or rejected the photo. The user SHALL be able to take over the suggestions of one or many selected photos in one step, and to undo it. Existing ratings SHALL stay.
 
 #### Scenario: Several photos
 - **WHEN** a user selects three photos, one of them rated, and uses the AI ratings
 - **THEN** two photos get the suggested rating and the rated one keeps its own
+
+### Requirement: Reasons of a rating
+The AI SHALL say what a photo seems to aim for, and judge it by that: grain, blur, few colors or an unusual crop SHALL NOT count against a photo they suit, nor SHALL its number of pixels. Each suggestion SHALL be stored with the points and a reason for technique, composition and subject, how much each counts, what could make the photo better, and which program judged it and when. An answer without reasons SHALL NOT be accepted. Users SHALL see all of this at the photo, and the assistant SHALL answer from it and SHALL NOT guess reasons that are missing. It SHALL be stored whether stars were taken over from a suggestion or given by the assistant, and why; stars of the user have no such note. All of this SHALL be written to the metadata of the stored file, or the sidecar of a RAW file, in fields of its own, and SHALL NOT be in exported files.
+
+#### Scenario: Why one star
+- **WHEN** a user asks the assistant why a photo has a suggestion of one star
+- **THEN** the answer names the stored reasons for technique, composition and subject
+
+#### Scenario: Judged by an earlier version
+- **WHEN** a photo has a suggestion without reasons
+- **THEN** the user is told so, and can have it judged again, alone or together with all others
+
+#### Scenario: Second look fails
+- **WHEN** a photo is judged again and the program gives no answer
+- **THEN** the first suggestion stays
+
+### Requirement: Filter by stars
+The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user.
+
+#### Scenario: Suggested and own stars
+- **WHEN** a user filters by four stars and up
+- **THEN** unrated photos with four or five suggested stars are shown as well, and a photo the user gave two stars is not, whatever the AI suggests
 
 ### Requirement: Suggested picks
 A pick SHALL only be suggested for photos fit for a portfolio: with a high score, and among the best of all analyzed photos of the account. An import without a pick is fine. The library SHALL be able to show only these photos.

@@ -24,6 +24,7 @@ from .photo_index import (
 )
 from .photo_suggestions import load_suggestions
 from .derivatives import derivative_urls, listed_images
+from .folders import is_exported, load_folders
 
 logger = logging.getLogger("arciva.assets")
 
@@ -86,13 +87,17 @@ def serialize_asset_item(
     pair: models.ProjectAssetPair | None,
     storage: PosixStorage,
     metadata: models.MetadataState | None,
+    exported: bool = False,
 ) -> schemas.AssetListItem:
     urls = derivative_urls(asset, storage)
     pair_role: schemas.ImgType | None = None
     paired_asset_id: UUID | None = None
     paired_asset_type: schemas.ImgType | None = None
     basename = (
-        pair.basename if pair else basename_from_filename(asset.original_filename)
+        # The name of the pair begins with its folder.
+        pair.basename.rsplit("/", 1)[-1]
+        if pair
+        else basename_from_filename(asset.original_filename)
     )
     stack_primary_id = pair.raw_asset_id if pair else asset.id
     if pair:
@@ -135,6 +140,7 @@ def serialize_asset_item(
         rejected=rejected,
         metadata_source_project_id=metadata_source_project_id,
         metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
+        exported=exported,
     )
 
 
@@ -148,7 +154,7 @@ _LIST_COLUMNS = (
         "asset",
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
-        " width height turn",
+        " width height turn developed",
     ),
     _bundle(
         "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
@@ -159,6 +165,7 @@ _LIST_COLUMNS = (
         models.MetadataState,
         "id rating color_label picked rejected edits source_project_id",
     ),
+    is_exported(),
 )
 
 
@@ -187,7 +194,7 @@ async def photo_ids_in_order(
     return list((await db.scalars(query)).all())
 
 
-def _raw(model: type, columns: str) -> list:
+def raw_columns(model: type, columns: str) -> list:
     """Columns as SQLite stores them, without a Python object for every value."""
     raw = []
     for name in columns.split():
@@ -200,17 +207,19 @@ def _raw(model: type, columns: str) -> list:
 
 # The fields of `Row` in native/src/list.rs, in the same order.
 _RAW_COLUMNS = (
-    *_raw(
+    *raw_columns(
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
         " width height turn",
     ),
-    *_raw(models.ProjectAsset, "is_preview preview_order"),
-    *_raw(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
-    *_raw(
+    *raw_columns(models.ProjectAsset, "is_preview preview_order"),
+    *raw_columns(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    *raw_columns(
         models.MetadataState,
         "rating color_label picked rejected edits source_project_id",
     ),
+    is_exported().label("exported"),
+    *raw_columns(models.Asset, "developed"),
 )
 
 
@@ -219,11 +228,14 @@ async def photo_list_json(
     project_id: UUID,
     *,
     user_id: UUID,
-    limit: int | None,
+    limit: int | None = None,
     sort: PhotoOrder,
+    asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
     query = _photos_query(_RAW_COLUMNS, project_id, user_id, sort).limit(limit)
+    if asset_ids is not None:
+        query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
     images = listed_images(PosixStorage.from_env())
     return await asyncio.to_thread(arciva_imaging.photo_list, rows, images)
@@ -272,8 +284,9 @@ async def load_asset_items(
             pair if pair.id else None,
             storage,
             state if state.id else None,
+            bool(exported),
         )
-        for asset, link, pair, state in rows
+        for asset, link, pair, state, exported in rows
     ]
     if asset_ids:
         order_map = {asset_id: idx for idx, asset_id in enumerate(asset_ids)}
@@ -318,6 +331,7 @@ async def asset_detail(
     rejected = bool(metadata.rejected) if metadata else False
 
     suggestion = (await load_suggestions(db, asset.user_id, [asset.id])).get(asset.id)
+    folders = (await load_folders(db, [asset.id])).get(asset.id)
     metadata_state_out: schemas.MetadataStateOut | None = None
     if metadata and link:
         metadata_state_out = schemas.MetadataStateOut(
@@ -328,6 +342,7 @@ async def asset_detail(
             color_label=color_label,
             picked=picked,
             rejected=rejected,
+            rating_basis=metadata.rating_basis,
             edits=metadata.edits,
             source_project_id=metadata.source_project_id,
             created_at=metadata.created_at,
@@ -371,6 +386,8 @@ async def asset_detail(
         format=asset.format,
         pixel_format=asset.pixel_format,
         pixel_hash=asset.pixel_hash,
+        folders=folders.paths if folders else [],
+        exported=bool(folders and folders.exported),
     )
 
 

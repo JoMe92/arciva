@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from typing import NamedTuple
+from datetime import datetime, timezone
+from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from .. import models
+from .. import models, schemas
 from .metadata_states import ensure_states_for_links
 
+#: What the score is made of.
+WEIGHTS = {"technique": 0.30, "composition": 0.35, "subject": 0.35}
 _STARS_FROM = ((85, 5), (70, 4), (50, 3), (30, 2))
 #: A pick belongs into a portfolio, and among the best photos of the whole library.
 PICK_FROM = 85
@@ -24,10 +28,53 @@ MIN_PICKS = 3
 class Suggestion(NamedTuple):
     rating: int
     pick: bool
+    score: int
 
 
 def stars(score: int) -> int:
     return next((stars for limit, stars in _STARS_FROM if score >= limit), 1)
+
+
+def opinion_of(analysis: models.PhotoAnalysis) -> schemas.AiOpinion | None:
+    """Why a photo has its score, as far as it is known."""
+    if analysis.score is None:
+        return None
+    details = analysis.details or {}
+    reasons = details.get("reasons") or {}
+    weights = details.get("weights") or WEIGHTS
+    return schemas.AiOpinion(
+        score=analysis.score,
+        rating=stars(analysis.score),
+        intent=details.get("intent") or None,
+        parts=[
+            schemas.AiOpinionPart(
+                name=name,
+                score=details[name],
+                weight=weights[name],
+                reason=reasons.get(name),
+            )
+            for name in WEIGHTS
+            if name in details
+        ],
+        improve=details.get("improve") or [],
+        judge=details.get("judge"),
+        judged_at=analysis.finished_at,
+    )
+
+
+def rating_basis(by: str, rating: int, reason: str | None = None) -> dict[str, Any]:
+    """For ``MetadataState.rating_basis``."""
+    at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return {"by": by, "rating": rating, "reason": reason, "at": at}
+
+
+def stars_of(score: ColumnElement[int]) -> ColumnElement[int | None]:
+    """The same in the database, and nothing for a photo without a score."""
+    return case(
+        (score.is_(None), None),
+        *((score >= limit, stars) for limit, stars in _STARS_FROM),
+        else_=1,
+    )
 
 
 async def pick_limit(db: AsyncSession, user_id: UUID) -> int:
@@ -71,7 +118,7 @@ async def load_suggestions(
     if not scores:
         return {}
     limit = await pick_limit(db, user_id)
-    return {id_: Suggestion(stars(s), s >= limit) for id_, s in scores.items()}
+    return {id_: Suggestion(stars(s), s >= limit, s) for id_, s in scores.items()}
 
 
 async def pick_condition(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
@@ -82,6 +129,45 @@ async def pick_condition(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]
             analysis.user_id == user_id, analysis.score >= limit
         )
     )
+
+
+def stars_condition(
+    user_id: UUID, minimum: int, project_id: UUID | None = None
+) -> ColumnElement[bool]:
+    """Photos with at least so many stars, of the user or, without a decision, the AI.
+
+    For queries that join the links to projects and their metadata.
+    """
+    state, link = models.MetadataState, models.ProjectAsset
+    analysis = models.PhotoAnalysis
+    # Every photo with a score has at least one star.
+    limits = [limit for limit, n in _STARS_FROM if n >= minimum]
+    lowest = 0 if minimum <= 1 else min(limits, default=101)
+    suggested = [
+        func.coalesce(state.rating, 0) == 0,
+        func.coalesce(state.picked, False).is_(False),
+        func.coalesce(state.rejected, False).is_(False),
+        models.Asset.id.in_(
+            select(analysis.asset_id).where(
+                analysis.user_id == user_id,
+                analysis.score >= lowest,
+            )
+        ),
+    ]
+    if project_id is None:
+        # The library shows the state in the project a photo was added to last.
+        later = aliased(link)
+        suggested.append(
+            ~select(later.id)
+            .where(
+                later.asset_id == models.Asset.id,
+                later.user_id == user_id,
+                later.added_at > link.added_at,
+            )
+            .correlate(models.Asset, link)
+            .exists()
+        )
+    return or_(func.coalesce(state.rating, 0) >= minimum, and_(*suggested))
 
 
 def is_rated(state: models.MetadataState) -> bool:
@@ -141,6 +227,9 @@ async def accept(
             continue
         suggestion = pairs.get(link.pair_id) or suggestions[asset.id]
         state.rating, state.picked = suggestion.rating, suggestion.pick
+        state.rating_basis = rating_basis(
+            "ai", suggestion.rating, f"{suggestion.score} of 100 points"
+        )
         changed.append((asset, state))
     linked = {asset.id for asset, _ in links}
     return Accepted(changed, len(kept), len(suggestions.keys() - linked))
@@ -153,5 +242,5 @@ async def take_back(
     links = await _links(db, user_id, models.ProjectAsset.id.in_(link_ids))
     states = await ensure_states_for_links(db, [link for _, link in links])
     for state in states.values():
-        state.rating, state.picked = 0, False
+        state.rating, state.picked, state.rating_basis = 0, False, None
     return [(asset, states[link.id]) for asset, link in links]

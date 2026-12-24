@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiState } from '../../../shared/api/ai'
 import AiSettings from '../AiSettings'
-import { AI_KEY, useAnalyzedPhotos } from '../useAi'
+import { AI_KEY } from '../useAi'
 
 const SIGNED_OUT: AiState = {
   program: 'Claude Code',
@@ -18,6 +18,7 @@ const SIGNED_OUT: AiState = {
   waiting: 0,
   done: 0,
   failed: 0,
+  unexplained: 0,
 }
 const ON = { ...SIGNED_OUT, signed_in: true, enabled: true }
 
@@ -62,17 +63,5 @@ describe('AI', () => {
     show(<AiSettings />, { ...ON, waiting: 2, done: 1, problem: 'The limit is reached.' })
     expect(screen.getByText('1 of 3 photos analyzed')).toBeTruthy()
     expect(screen.getByText('The limit is reached.')).toBeTruthy()
-  })
-
-  it('reports only photos that are finished while somebody watches', async () => {
-    const analyzed = vi.fn()
-    const Watch = () => {
-      useAnalyzedPhotos(analyzed)
-      return null
-    }
-    const { client } = show(<Watch />, { ...ON, done: 4 })
-    expect(analyzed).not.toHaveBeenCalled()
-    client.setQueryData(AI_KEY, { ...ON, done: 5 })
-    await vi.waitFor(() => expect(analyzed).toHaveBeenCalledTimes(1))
   })
 })

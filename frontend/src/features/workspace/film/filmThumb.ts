@@ -28,7 +28,7 @@ function keep(key: string, url: string) {
 /** The developed and cropped picture as a JPEG. Finer edits are too small to be seen. */
 async function drawThumb(src: string, state: QuickFixState): Promise<string> {
   const film = state.film!
-  const scan = await loadPixels(src, 1024, needsPlainValues(film))
+  const scan = await loadPixels(src, 512, needsPlainValues(film))
   scan.data.set(developFilm(scan.data, film))
   const whole = document.createElement('canvas')
   whole.width = scan.width
@@ -51,38 +51,21 @@ async function drawThumb(src: string, state: QuickFixState): Promise<string> {
   return URL.createObjectURL(file)
 }
 
-/** The smallest file that is sharp at `width` pixels of the page. */
-function fileForWidth(src: string, srcSet: string | undefined, width: number): string {
-  const wanted = width * (window.devicePixelRatio || 1)
-  const files = (srcSet ?? '')
-    .split(', ')
-    .map((entry) => entry.trim().split(/\s+/))
-    .filter((entry) => entry.length === 2)
-    .map(([url, size]) => ({ url, size: parseInt(size, 10) }))
-    .sort((a, b) => a.size - b.size)
-  return (files.find(({ size }) => size >= wanted) ?? files.at(-1))?.url ?? src
-}
-
 /** The picture of a scan that was made before, for places that cannot wait. */
 export function finishedThumb(src: string | undefined, state: QuickFixState | undefined) {
   return src && state?.film ? finished.get(keyOf(src, state)) : undefined
 }
 
 /**
- * The picture of a scan of film as a photo. Undefined while it is made, and null for photos
- * that are not developed.
+ * The small picture of a scan of film as a photo. Undefined while it is made, and null for
+ * photos that are not developed. The grid draws its larger ones with all edits.
  */
 export function useFilmThumb(
-  photoId: string,
-  file: string | undefined,
-  files: string | undefined,
-  /** On the page. */
-  width: number
+  photoId: string | undefined,
+  src: string | undefined
 ): string | null | undefined {
-  const state = useContext(FilmEditsContext)?.(photoId)
-  // Only the picture of the scan is shown, and its contrast shows the flaws of small files.
-  const needed = (1.2 * width) / (state?.crop.rect?.width ?? 1)
-  const src = file && fileForWidth(file, files, needed)
+  const edits = useContext(FilmEditsContext)
+  const state = photoId ? edits?.(photoId) : undefined
   const key = src && state?.film ? keyOf(src, state) : null
   const [made, setMade] = useState<{ key: string; url: string | null } | null>(null)
   const known = key ? (finished.get(key) ?? (made?.key === key ? made.url : undefined)) : null

@@ -86,6 +86,10 @@ class AssetStatus(str, enum.Enum):
     ERROR = "ERROR"
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -161,6 +165,25 @@ class ColorLabel(str, enum.Enum):
 
 class Asset(Base):
     __tablename__ = "assets"
+    __table_args__ = (
+        # Everything that finds and sorts the photos of the library. The rows themselves
+        # are large, so a library of 30,000 photos is read from here only.
+        Index(
+            "ix_assets_library",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+            "id",
+        ),
+        # For lists of projects, which ask whether each of their photos is shown.
+        Index("ix_assets_shown", "id", "status", "trashed_at"),
+        Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
+        Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
+        Index("ix_assets_changed", "user_id", "changed_at"),
+        Index("ix_assets_developed", "developed", "completed_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -238,9 +261,33 @@ class Asset(Base):
     trashed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # False while a new RAW photo is shown with the picture of the camera.
+    developed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # Lets open pages ask for what is new. NULL for photos of earlier versions.
+    changed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=_now, onupdate=_now
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class AssetFolder(Base):
+    """A folder that a photo was in when it was imported. A copy can be in another."""
+
+    __tablename__ = "asset_folders"
+    __table_args__ = (Index("ix_asset_folders_user_path", "user_id", "path"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # From the folder the user chose, with "/" between the names.
+    path: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # The name says that the folder has finished photos instead of originals.
+    exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class ProjectAssetPair(Base):
@@ -324,6 +371,11 @@ class ProjectAsset(Base):
         UniqueConstraint(
             "project_id", "asset_id", name="uq_project_assets_project_asset"
         ),
+        Index("ix_project_assets_changed", "user_id", "updated_at"),
+        # Counting the photos of all projects reads nothing but this.
+        Index(
+            "ix_project_assets_shown", "project_id", "user_id", "removed_at", "added_at"
+        ),
     )
 
 
@@ -365,6 +417,7 @@ class Derivative(Base):
 
 class MetadataState(Base):
     __tablename__ = "asset_metadata_states"
+    __table_args__ = (Index("ix_metadata_states_changed", "updated_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     link_id: Mapped[uuid.UUID] = mapped_column(
@@ -383,6 +436,11 @@ class MetadataState(Base):
     edits: Mapped[Optional[dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"),
         nullable=True,
+    )
+    # Who gave the stars and why, if it was not the user, see
+    # photo_suggestions.rating_basis.
+    rating_basis: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
     )
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
@@ -607,8 +665,9 @@ class PhotoAnalysis(Base):
     # What somebody may search for, beside the words of the description.
     search_words: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    # Technique, composition and subject, 0 to 100 each.
-    details: Mapped[Optional[dict[str, int]]] = mapped_column(JSON, nullable=True)
+    # What the score is based on, see photo_suggestions.opinion_of. Technique,
+    # composition and subject have 0 to 100 each. Earlier versions kept only these.
+    details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise.
     turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

@@ -23,6 +23,10 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   setShowJPEG: vi.fn(),
   showRAW: true,
   setShowRAW: vi.fn(),
+  showVideos: true,
+  setShowVideos: vi.fn(),
+  showExports: true,
+  setShowExports: vi.fn(),
   onlyPicked: false,
   setOnlyPicked: vi.fn(),
   hideRejected: false,
@@ -112,7 +116,7 @@ describe('TopBar layout', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
-      (item) => item.textContent
+      (item) => item.dataset.menuLabel
     )
     expect(names).toEqual([
       'Auto enhance',
@@ -134,6 +138,27 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('resets the filters from the header where there is no row for them', () => {
+    const onResetFilters = vi.fn()
+    const bar = (resetInHeader: boolean) => (
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="grid"
+          layout="mobile"
+          filterCount={2}
+          onResetFilters={onResetFilters}
+          resetInHeader={resetInHeader}
+        />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar(false))
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull()
+    rerender(bar(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    expect(onResetFilters).toHaveBeenCalledOnce()
   })
 
   it('leaves out what needs a photo while none is selected', () => {

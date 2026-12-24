@@ -205,7 +205,9 @@ async def test_second_account(client, add_photo, stranger):  # noqa: F811
         assert (await client.post("/v1/galleries", json=body)).status_code == 400
         body["project_id"] = str(add_photo.project_id)
         assert (await client.post("/v1/galleries", json=body)).status_code == 404
-    assert (await client.get("/v1/galleries")).json()[0]["title"] == "Norway"
+    # Other tests make galleries in the same second, so the order is not certain.
+    titles = {g["id"]: g["title"] for g in (await client.get("/v1/galleries")).json()}
+    assert titles[gallery["id"]] == "Norway"
 
 
 @pytest.mark.asyncio

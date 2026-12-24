@@ -28,7 +28,7 @@ export default function PhotoMap() {
   const places = useQuery({ queryKey: ['imagehub-places'], queryFn: fetchPhotoPlaces })
   const area = useDebouncedValue(visible?.area, 250)
   const photos = useQuery({
-    queryKey: ['imagehub-assets', 'map', area],
+    queryKey: ['imagehub-area', area],
     queryFn: () => fetchImageHubAssets({ mode: 'all', limit: PHOTOS, filters: { area } }),
     enabled: Boolean(area),
     placeholderData: keepPreviousData,

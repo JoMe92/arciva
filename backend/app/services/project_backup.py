@@ -32,6 +32,7 @@ from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from . import edit_images, jobs
 from .dedup import find_content_key
+from .folders import remember_folder
 from .originals_archive import Member
 from .trash import INCLUDE_DELETED, UPLOAD_TIME
 from .turning import turn_edits
@@ -73,11 +74,14 @@ class SavedPhoto(BaseModel):
     film: schemas.FilmData | None = None
     place: schemas.ChosenPlace | None = None
     keywords: list[str] | None = None
+    #: Where it was when it was imported.
+    folders: list[str] = Field(default_factory=list, max_length=1000)
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
     stack: UUID | None = None
     rating: int = Field(default=0, ge=0, le=5)
+    rating_basis: schemas.RatingBasis | None = None
     color_label: models.ColorLabel = models.ColorLabel.NONE
     picked: bool = False
     rejected: bool = False
@@ -142,6 +146,16 @@ async def collect(
             {"name": version.name, "adjustments": _quick_fix(version.edits) or {}}
         )
 
+    folders: dict[UUID, list[str]] = defaultdict(list)
+    folder = models.AssetFolder
+    for asset_id, path in await db.execute(
+        select(folder.asset_id, folder.path)
+        .join(link, link.asset_id == folder.asset_id)
+        .where(link.project_id == project.id, folder.user_id == project.user_id)
+        .order_by(folder.path)
+    ):
+        folders[asset_id].append(path)
+
     photos, files = [], []
     for number, (row, photo, rated) in enumerate(rows, start=1):
         name = photo.original_filename or f"photo-{number}"
@@ -161,10 +175,12 @@ async def collect(
                 "film": photo.film,
                 "place": photo.place,
                 "keywords": photo.keywords,
+                "folders": folders[photo.id],
                 "is_preview": row.is_preview,
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
                 "rating": rated.rating if rated else 0,
+                "rating_basis": rated.rating_basis if rated else None,
                 "color_label": (
                     rated.color_label if rated else models.ColorLabel.NONE
                 ).value,
@@ -182,7 +198,6 @@ async def collect(
             "client": project.client,
             "note": project.note,
             "tags": project.tags or [],
-            "stack_pairs_enabled": project.stack_pairs_enabled,
             "archived": project.archived_at is not None,
         },
         "photos": photos,
@@ -427,6 +442,20 @@ async def _asset_for(
     return existing, True
 
 
+async def _remember_folders(
+    db: AsyncSession, asset: models.Asset, paths: list[str]
+) -> None:
+    folder = models.AssetFolder
+    known = set(
+        await db.scalars(select(folder.path).where(folder.asset_id == asset.id))
+    )
+    for path in paths:
+        entry = remember_folder(asset, path)
+        if entry and entry.path not in known:
+            known.add(entry.path)
+            db.add(entry)
+
+
 async def restore(
     db: AsyncSession,
     storage: PosixStorage,
@@ -445,7 +474,6 @@ async def restore(
             client=saved.client,
             note=saved.note,
             tags=saved.tags,
-            stack_pairs_enabled=saved.stack_pairs_enabled,
             archived_at=datetime.now(timezone.utc) if saved.archived else None,
         )
         db.add(project)
@@ -461,6 +489,7 @@ async def restore(
             if is_new:
                 waiting.append(str(asset.id))
             assets[photo.id] = asset
+            await _remember_folders(db, asset, photo.folders)
             link = links[asset.id] = models.ProjectAsset(
                 project_id=project.id,
                 asset_id=asset.id,
@@ -477,6 +506,13 @@ async def restore(
                 models.MetadataState(
                     link_id=link.id,
                     rating=photo.rating,
+                    rating_basis=(
+                        photo.rating_basis
+                        and {
+                            **photo.rating_basis.model_dump(mode="json"),
+                            "rating": photo.rating,
+                        }
+                    ),
                     color_label=photo.color_label,
                     picked=photo.picked,
                     rejected=photo.rejected,

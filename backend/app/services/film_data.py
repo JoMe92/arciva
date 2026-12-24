@@ -24,7 +24,7 @@ _MOST_SUGGESTIONS = 50
 
 
 async def _frames(
-    db: AsyncSession, asset_ids: Sequence[UUID], first: int
+    db: AsyncSession, asset_ids: Sequence[UUID], first: int, user_id: UUID
 ) -> dict[UUID, int]:
     """Counts the photos. Both files of a JPEG and RAW pair show the same frame."""
     frames: dict[UUID, int] = {}
@@ -33,7 +33,7 @@ async def _frames(
             continue
         number = first
         first += 1
-        for id_ in await with_pairs(db, {asset_id}):
+        for id_ in await with_pairs(db, {asset_id}, user_id):
             frames.setdefault(id_, number)
     return frames
 
@@ -44,10 +44,10 @@ async def change_film_data(
     """Returns the photos for which something else is known now."""
     restored = {photo.asset_id: photo.film.known() for photo in change.photos or ()}
     asset_ids: Sequence[UUID] = list(
-        restored or await with_pairs(db, set(change.asset_ids or ()))
+        restored or await with_pairs(db, set(change.asset_ids or ()), user_id)
     )
     frames = (
-        await _frames(db, change.asset_ids or (), change.first_frame)
+        await _frames(db, change.asset_ids or (), change.first_frame, user_id)
         if change.first_frame is not None
         else {}
     )

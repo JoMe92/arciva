@@ -72,10 +72,53 @@ class AiState(BaseModel):
     waiting: int
     done: int
     failed: int
+    # Of those that are done: judged by an earlier version, which kept no reasons.
+    unexplained: int
 
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiAnalyze(BaseModel):
+    # Look once more at photos that were judged already.
+    again: bool = False
+    # Otherwise all that were never analyzed or, again, those without reasons.
+    asset_ids: Optional[List[UUID]] = Field(default=None, max_length=20_000)
+
+
+class AiOpinionPart(BaseModel):
+    name: Literal["technique", "composition", "subject"]
+    # From 0 to 100.
+    score: int
+    # Its share of the whole score.
+    weight: float
+    reason: Optional[str]
+
+
+class AiOpinion(BaseModel):
+    """What the suggested rating of a photo is based on."""
+
+    # From 0 to 100, and the stars that follow from it.
+    score: int
+    rating: int
+    # What the photo seems to aim for, by which it was judged.
+    intent: Optional[str]
+    # Without reasons if an earlier version judged the photo.
+    parts: List[AiOpinionPart]
+    # What developing or cropping could make better.
+    improve: List[str]
+    judge: Optional[str]
+    judged_at: Optional[UtcDatetime]
+
+
+class RatingBasis(BaseModel):
+    """Who gave the stars, if it was not the user, and why."""
+
+    # A suggestion that was taken over, or the assistant in the chat.
+    by: Literal["ai", "assistant"]
+    reason: Optional[str] = None
+    at: UtcDatetime
 
 
 class AiQuestion(BaseModel):
@@ -337,7 +380,6 @@ class ProjectCreate(BaseModel):
     client: Optional[str] = None
     note: Optional[str] = None
     tags: ProjectTags = Field(default_factory=list)
-    stack_pairs_enabled: bool = False
 
 
 class ProjectPreviewImage(BaseModel):
@@ -359,6 +401,7 @@ class ProjectOut(BaseModel):
     updated_at: UtcDatetime
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
+    # The setting of the user, which is the same in all projects.
     stack_pairs_enabled: bool = False
     tags: List[str] = Field(default_factory=list)
     archived: bool = False
@@ -383,6 +426,8 @@ class UploadInitIn(BaseModel):
     filename: str
     size_bytes: int
     mime: str
+    # Where the file was, from the folder the user chose.
+    folder: Optional[str] = Field(default=None, max_length=4000)
 
 
 class UploadInitOut(BaseModel):
@@ -467,6 +512,7 @@ class MetadataStateOut(BaseModel):
     color_label: ColorLabel
     picked: bool
     rejected: bool
+    rating_basis: Optional[RatingBasis] = None
     edits: Optional[Dict[str, Any]] = None
     source_project_id: Optional[UUID] = None
     created_at: UtcDatetime
@@ -505,6 +551,8 @@ class AssetListItem(BaseModel):
     rejected: bool = False
     metadata_source_project_id: Optional[UUID] = None
     metadata_state: Optional[PhotoEdits] = None
+    # Imported from a folder for finished photos, so it is no original.
+    exported: bool = False
 
 
 class StackedPhotos(BaseModel):
@@ -605,6 +653,9 @@ class AssetDetail(BaseModel):
     format: Optional[str] = None
     pixel_format: Optional[str] = None
     pixel_hash: Optional[str] = None
+    # The folders the file was in when it was imported.
+    folders: List[str] = Field(default_factory=list)
+    exported: bool = False
 
 
 class AssetProjectUsage(BaseModel):
@@ -636,6 +687,8 @@ class ProjectAssetPreviewUpdate(BaseModel):
 class AssetInteractionUpdate(BaseModel):
     asset_ids: List[UUID] = Field(default_factory=list, min_length=1)
     rating: Optional[int] = Field(default=None, ge=0, le=5)
+    # Only from the assistant: why it gave these stars.
+    rating_reason: Optional[str] = Field(default=None, max_length=600)
     color_label: Optional[ColorLabel] = None
     picked: Optional[bool] = None
     rejected: Optional[bool] = None
@@ -650,6 +703,13 @@ class PhotosTurn(BaseModel):
 class ProcessingState(BaseModel):
     # False while imported photos wait without anybody working on them.
     running: bool
+    # Uploaded photos of the user that are not ready yet.
+    waiting: int
+
+
+class PairSettings(BaseModel):
+    # RAW and JPEG of the same shot are one photo, in the library and in projects.
+    stack_pairs: bool
 
 
 class NetworkAccess(BaseModel):
@@ -1115,7 +1175,8 @@ class HubAssetProjectRef(BaseModel):
 class HubAsset(BaseModel):
     asset_id: UUID
     original_filename: Optional[str] = None
-    type: Literal["JPEG", "RAW"]
+    type: Literal["JPEG", "RAW", "VIDEO"]
+    exported: bool = False
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None
@@ -1197,6 +1258,13 @@ class ImageHubFacets(BaseModel):
     lenses: List[ImageHubFacet]
 
 
+class ImageHubFolder(BaseModel):
+    path: str
+    # Including the folders below.
+    asset_count: int
+    exported: bool
+
+
 class PhotoPlace(BaseModel):
     latitude: float
     longitude: float
@@ -1219,6 +1287,24 @@ class ImageHubAssetsPage(BaseModel):
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
+
+
+class PhotoChanges(BaseModel):
+    until: UtcDatetime = Field(..., description="`since` of the next request")
+    complete: bool = Field(..., description="False if everything has to be loaded")
+    processing: int = Field(..., description="Photos of the user in the import")
+    developing: int = Field(
+        ..., description="RAW photos shown with the picture of the camera so far"
+    )
+
+
+class ImageHubChanges(PhotoChanges):
+    ids: List[UUID] = Field(..., description="Also those of deleted photos")
+
+
+class ProjectChanges(PhotoChanges):
+    total: int = Field(..., description="All photos in the project")
+    items: List[AssetListItem]
 
 
 class PhotoIds(BaseModel):
@@ -1758,6 +1844,74 @@ class FoundObjectOut(BaseModel):
     masks: list[str]
 
 
+#: A place in the upright photo before its crop, as fractions of width and height.
+Place = Tuple[Share, Share]
+
+
+def _is_box(value: Tuple[float, float, float, float]) -> Tuple[float, ...]:
+    if value[0] >= value[2] or value[1] >= value[3]:
+        raise ValueError("Give left, top, right and bottom")
+    return value
+
+
+#: Left, top, right and bottom.
+PhotoBox = Annotated[Tuple[Share, Share, Share, Share], AfterValidator(_is_box)]
+
+
+class ObjectSelection(BaseModel):
+    """What is at some places or in a box, with its exact edge."""
+
+    type: Literal["object"]
+    points: List[Place] = Field(default_factory=list, max_length=20)
+    not_points: List[Place] = Field(default_factory=list, max_length=20)
+    box: Optional[PhotoBox] = None
+
+    @model_validator(mode="after")
+    def _says_where(self) -> "ObjectSelection":
+        if not self.points and not self.box:
+            raise ValueError("An object needs points or a box")
+        return self
+
+
+class SkySelection(BaseModel):
+    type: Literal["sky"]
+
+
+class OutlineSelection(BaseModel):
+    """The inside of a line that somebody drew roughly."""
+
+    type: Literal["outline"]
+    points: List[Place] = Field(min_length=3, max_length=200)
+
+
+class BrushSelection(BaseModel):
+    """What was painted roughly, fitted to the edges in the photo."""
+
+    type: Literal["brush"]
+    strokes: Strokes
+
+
+SelectionIn = Annotated[
+    Union[ObjectSelection, SkySelection, OutlineSelection, BrushSelection],
+    Field(discriminator="type"),
+]
+
+
+class SelectionOut(BaseModel):
+    #: Name of the mask, for an `ImageMask`.
+    image: str
+    #: The share of the photo it covers.
+    covered: float
+
+
+class MaskViewIn(BaseModel):
+    mask: List[MaskPart] = Field(min_length=1, max_length=20)
+    #: What to show of the photo.
+    part: PhotoBox = (0.0, 0.0, 1.0, 1.0)
+    #: Long edge of the answer in pixels.
+    size: int = Field(default=768, ge=64, le=1536)
+
+
 class CameraProfileOut(BaseModel):
     id: str
     name: str
@@ -1857,7 +2011,9 @@ class AlbumFilters(BaseModel):
 
     search: Optional[str] = Field(None, min_length=1, max_length=200)
     types: Optional[
-        Annotated[List[Literal["JPEG", "RAW"]], Field(min_length=1, max_length=2)]
+        Annotated[
+            List[Literal["JPEG", "RAW", "VIDEO"]], Field(min_length=1, max_length=3)
+        ]
     ] = None
     ratings: Optional[
         Annotated[
@@ -1872,6 +2028,7 @@ class AlbumFilters(BaseModel):
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
+    origin: Optional[Literal["original", "export"]] = None
     area: Optional[MapArea] = None
 
 

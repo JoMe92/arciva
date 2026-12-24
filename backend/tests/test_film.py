@@ -152,6 +152,23 @@ async def test_only_own_scans_are_analysed(
     assert (await client.post(url, json={"asset_ids": []})).status_code == 422
 
 
+@pytest.mark.asyncio
+async def test_videos_are_not_analysed(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    scan = _negative()
+    video = await add_photo(scan)
+    storage = PosixStorage.from_env()
+    storage.derivative_path(video.sha256, "thumb_1024", "jpg").write_bytes(scan)
+    url = f"/v1/projects/{add_photo.project_id}/assets/film-analysis"
+    body = {"asset_ids": [str(video.id)]}
+    assert set((await client.post(url, json=body)).json()) == {str(video.id)}
+    async with TestSessionLocal() as db:
+        (await db.get_one(models.Asset, video.id)).format = "MP4"
+        await db.commit()
+    assert (await client.post(url, json=body)).json() == {}
+
+
 def test_looks_have_no_film():
     film = {"kind": "color", "black": BASE, "white": (0.3, 0.2, 0.1)}
     edits = {"film": film, "exposure": {"exposure": 0.5}}

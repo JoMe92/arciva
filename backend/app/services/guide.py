@@ -223,10 +223,13 @@ TOPICS: dict[str, Topic] = {
         "The assistant finds, sorts, rates, develops, turns, dates and exports photos "
         "and manages projects. Whole tasks can be handed over, such as sorting all "
         "photos by subject; they go on when the page is closed. “Undo” below an answer "
-        "takes everything back. It brings photos to the look of an attached picture or of a "
+        "takes everything back. It changes only a part of a photo, such as the sky "
+        "or an animal, with a layer, and compares the edited photos of a project "
+        "with measured values. It is also there while a photo fills the screen, and "
+        "A opens it. It brings photos to the look of an attached picture or of a "
         "known photographer, and answers questions about photography from a checked "
-        "collection. It asks before the trash and before large changes. It "
-        "cannot import files from a device, delete for good, or change accounts.",
+        "collection. It asks before the trash and before large changes. It cannot "
+        "import files from a device, delete for good, or change accounts.",
         "projects",
         ("Assistant",),
     ),

@@ -34,6 +34,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
 | `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
+| `GET /v1/projects/{id}/assets/changes?since=` | Only the photos that are new or changed |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |
 | `POST /v1/projects/{id}/assets:remove`, `assets:restore` | Take photos out, and undo it |
@@ -49,7 +50,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | Request | Purpose |
 | --- | --- |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
 | `POST /v1/uploads/complete` | Start the processing |
 
@@ -76,10 +77,13 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `GET /v1/assets/{id}/thumbs/256` | Small preview |
 | `GET /v1/assets/{id}/preview` | Large preview |
 | `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
+| `GET /v1/assets/{id}/video` | The original of a video, also in parts |
 | `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
+| `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
 | `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
@@ -92,10 +96,13 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 | Request | Purpose |
 | --- | --- |
-| `GET /v1/image-hub/assets` | Search and filter the library |
+| `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
+| `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
-| `GET /v1/processing` | Whether a worker is running that processes imported photos |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
+| `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
@@ -122,7 +129,8 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | Request | Effect |
 | --- | --- |
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
-| `POST /v1/ai/photos` | Analyze photos from before |
+| `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
+| `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
 | `POST /v1/ai/search` | Search by meaning |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |

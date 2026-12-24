@@ -12,6 +12,9 @@ import {
   PlayIcon,
   PrintIcon,
   SettingsIcon,
+  CopyIcon,
+  FolderMinusIcon,
+  PasteIcon,
   ShortcutIcon,
   MergeIcon,
   PanoramaIcon,
@@ -19,14 +22,17 @@ import {
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
+import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
+import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
@@ -34,7 +40,6 @@ import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
-const SHORTCUTS_LEGEND_ID = 'shortcuts-legend'
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
 export function TopBar({
@@ -51,6 +56,7 @@ export function TopBar({
   filters,
   filterCount,
   onResetFilters,
+  resetInHeader = false,
   stackPairsEnabled,
   onToggleStackPairs,
   stackTogglePending,
@@ -96,6 +102,8 @@ export function TopBar({
   filters: WorkspaceFilterControls
   filterCount: number
   onResetFilters: () => void
+  /** Phones on their side have no room to list the filters below the header. */
+  resetInHeader?: boolean
   stackPairsEnabled: boolean
   onToggleStackPairs: (next: boolean) => void
   stackTogglePending?: boolean
@@ -241,6 +249,8 @@ export function TopBar({
 
   const filterLabel = filterCount ? `Filters, ${filterCount} active` : 'Filters'
   const compact = layout === 'mobile'
+  const narrow = useNarrowPage() && !compact
+  const room = useRoomBesideAgent()
   const canExport = selectedCount > 0
 
   const allItems: OverflowMenuItem[] = [
@@ -276,6 +286,15 @@ export function TopBar({
           },
         ]
       : []),
+    ...(narrow && onCompare
+      ? [
+          {
+            key: 'compare',
+            label: `Compare ${selectedCount} photos`,
+            onSelect: onCompare,
+          },
+        ]
+      : []),
     ...(onOpenSocialExport
       ? [
           {
@@ -289,6 +308,7 @@ export function TopBar({
       : []),
     {
       key: 'slideshow',
+      shortcut: 'S',
       label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
@@ -310,6 +330,7 @@ export function TopBar({
     },
     {
       key: 'copy-edits',
+      shortcut: 'C',
       label: 'Copy edits',
       icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => onCopyEdits?.(),
@@ -317,6 +338,7 @@ export function TopBar({
     },
     {
       key: 'paste-edits',
+      shortcut: 'V',
       label:
         onPasteEdits && selectedCount > 1
           ? `Paste edits to ${selectedCount} photos`
@@ -327,6 +349,7 @@ export function TopBar({
     },
     {
       key: 'paste-chosen',
+      shortcut: 'Shift + V',
       label: 'Paste some edits…',
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteChosen?.(),
@@ -334,6 +357,7 @@ export function TopBar({
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
+      shortcut: quarters === 1 ? 'R' : 'Shift + R',
       separated: quarters === 3,
       label: quarters === 1 ? 'Turn right' : 'Turn left',
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
@@ -392,6 +416,7 @@ export function TopBar({
     },
     {
       key: 'make-stack',
+      shortcut: 'Ctrl + G',
       separated: true,
       label: `Stack ${selectedCount} photos`,
       icon: <StackIcon className="h-5 w-5" />,
@@ -400,6 +425,7 @@ export function TopBar({
     },
     {
       key: 'open-stack',
+      shortcut: 'Shift + S',
       separated: !stack?.onStack,
       label: stack?.open ? 'Close stack' : 'Open stack',
       icon: <StackIcon className="h-5 w-5" />,
@@ -415,6 +441,7 @@ export function TopBar({
     },
     {
       key: 'unstack',
+      shortcut: 'Ctrl + Shift + G',
       label: 'Dissolve stack',
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onUnstack?.(),
@@ -422,6 +449,7 @@ export function TopBar({
     },
     {
       key: 'remove',
+      shortcut: 'Delete',
       separated: true,
       label: 'Remove from project',
       icon: <FolderMinusIcon className="h-5 w-5" />,
@@ -456,6 +484,7 @@ export function TopBar({
       : [
           {
             key: 'shortcuts',
+            shortcut: '?',
             label: 'Keyboard shortcuts',
             icon: <ShortcutIcon className="h-5 w-5" />,
             onSelect: () => setShortcutsOpen(true),
@@ -577,12 +606,15 @@ export function TopBar({
               >
                 <FilterIcon className="h-5 w-5" aria-hidden="true" />
                 {filterCount ? (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
                     {filterCount}
                   </span>
                 ) : null}
               </button>
             )}
+            {resetInHeader && filterCount && !photoPosition ? (
+              <ClearFiltersButton onClear={onResetFilters} />
+            ) : null}
             <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
@@ -593,22 +625,22 @@ export function TopBar({
   }
 
   const viewButtonClasses = (target: 'grid' | 'detail') =>
-    `inline-flex h-9 w-[72px] items-center justify-center text-[13px] font-medium transition-colors ${
+    `inline-flex h-9 ${narrow ? 'w-14' : 'w-[72px]'} items-center justify-center text-[13px] font-medium transition-colors ${
       view === target
         ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
     }`
-  const pillClasses =
-    'inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50'
+  const pillLabel = narrow ? 'sr-only' : undefined
+  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50`
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className="flex h-16 w-full items-center gap-3 px-4">
+      <div className={`flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"
         >
-          <StoneTrailLogo className="shrink-0" showLabel={false} />
+          {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
           <button
             type="button"
             onClick={onBack}
@@ -620,7 +652,7 @@ export function TopBar({
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
-        {view === 'grid' ? (
+        {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"
             className="hidden h-9 w-[180px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
@@ -681,17 +713,21 @@ export function TopBar({
           type="button"
           ref={filtersButtonRef}
           onClick={toggleFilters}
-          className={pillClasses}
+          className={`${pillClasses} ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
           title={filterLabel}
           data-testid="topbar-filters"
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          Filters
-          {filterCount ? <CountBadge count={filterCount} /> : null}
+          <span className={pillLabel}>Filters</span>
+          {filterCount ? (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
+              {filterCount}
+            </span>
+          ) : null}
         </button>
-        {onCompare ? (
+        {onCompare && !narrow ? (
           <button
             type="button"
             onClick={onCompare}
@@ -715,7 +751,7 @@ export function TopBar({
               content: (
                 <>
                   <WandIcon className="h-4 w-4" aria-hidden="true" />
-                  Auto
+                  <span className={pillLabel}>Auto</span>
                 </>
               ),
               className: pillClasses,
@@ -736,10 +772,10 @@ export function TopBar({
           data-testid="topbar-export"
         >
           <ExportIcon className="h-4 w-4" aria-hidden="true" />
-          Export
+          <span className={pillLabel}>Export</span>
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
-        <AgentButton />
+        <AgentButton compact={narrow} />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}
@@ -759,48 +795,6 @@ function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
       {...props}
     >
       <path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-4" />
-    </svg>
-  )
-}
-
-function CopyIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...props}>
-      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
-      <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
-    </svg>
-  )
-}
-
-function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <rect x="5" y="5" width="14" height="15.5" rx="2" />
-      <path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9zM12 10v6.5m-2.5-2.5 2.5 2.5 2.5-2.5" />
-    </svg>
-  )
-}
-
-function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6" />
     </svg>
   )
 }
@@ -931,6 +925,24 @@ export function FiltersDialog({
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
+              checked={controls.showVideos}
+              onChange={(event) => controls.setShowVideos(event.target.checked)}
+              className="accent-[var(--text,#1F1E1B)]"
+            />
+            Videos
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
+            <input
+              type="checkbox"
+              checked={controls.showExports}
+              onChange={(event) => controls.setShowExports(event.target.checked)}
+              className="accent-[var(--text,#1F1E1B)]"
+            />
+            Exports
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
+            <input
+              type="checkbox"
               checked={controls.onlyPicked}
               onChange={(event) => controls.setOnlyPicked(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
@@ -948,67 +960,6 @@ export function FiltersDialog({
           </label>
         </div>
       </div>
-    </OverlayDialog>
-  )
-}
-
-const SHORTCUTS: Array<{ keys: string; description: string }> = [
-  { keys: 'G', description: 'Switch to the grid view' },
-  { keys: 'D', description: 'Open detail view' },
-  { keys: 'P', description: 'Toggle pick for the selection' },
-  { keys: 'X', description: 'Reject the selected assets' },
-  { keys: '1-5', description: 'Apply a star rating' },
-  {
-    keys: '6 / 7 / 8 / 9 / 0',
-    description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
-  },
-  { keys: 'N', description: 'Open or leave the film studio' },
-  { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
-  { keys: 'Shift + V', description: 'Choose which edits to paste' },
-  { keys: 'F', description: 'Show only the photo' },
-  { keys: 'Shift + C', description: 'Compare two to four selected photos' },
-  { keys: 'S', description: 'Slideshow' },
-  { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
-  { keys: 'Shift + S', description: 'Open or close the stack' },
-  { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
-  { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
-  { keys: 'Delete', description: 'Remove the selection from the project' },
-  { keys: 'Hold B', description: 'Show the photo without edits' },
-  { keys: 'Y', description: 'Show before and after side by side' },
-  { keys: 'H', description: 'Show the histogram' },
-  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
-  { keys: 'Left / Right arrows', description: 'Move between photos' },
-  { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
-]
-
-export function ShortcutsDialog({
-  onClose,
-  anchorRect,
-}: {
-  onClose: () => void
-  anchorRect?: DOMRect | null
-}) {
-  return (
-    <OverlayDialog
-      id={SHORTCUTS_LEGEND_ID}
-      title="Keyboard shortcuts"
-      onClose={onClose}
-      maxWidthClass="max-w-2xl"
-      anchorRect={anchorRect}
-    >
-      <ul className="grid gap-2 text-[11px] sm:grid-cols-2">
-        {SHORTCUTS.map((shortcut) => (
-          <li
-            key={shortcut.keys}
-            className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2"
-          >
-            <span className="font-mono text-[11px] text-[var(--text-muted,#6B645B)]">
-              {shortcut.keys}
-            </span>
-            <span className="text-right text-[var(--text,#1F1E1B)]">{shortcut.description}</span>
-          </li>
-        ))}
-      </ul>
     </OverlayDialog>
   )
 }

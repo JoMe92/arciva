@@ -660,9 +660,6 @@ class OriginalsPlace(BaseModel):
     chosen: bool
     state: LocationState
     folder: Optional[str]
-    # None while the drive is gone.
-    free_bytes: Optional[int]
-    total_bytes: Optional[int]
 
 
 class NetworkAccess(BaseModel):
@@ -1020,6 +1017,19 @@ class ExportJobOut(BaseModel):
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
     settings: ExportJobSettings
+
+
+class StorageSpace(BaseModel):
+    """The disk with the photos. All accounts share it."""
+
+    total_bytes: int
+    used_bytes: int
+    free_bytes: int
+    # What one of the latest photos of the user takes on average, with its previews.
+    # None without photos.
+    photo_bytes: Optional[int]
+    # About how many more photos of this size fit.
+    photos_left: Optional[int]
 
 
 class OriginalsSize(BaseModel):

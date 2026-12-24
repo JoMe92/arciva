@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
+  chooseOwnRatio,
   chooseRatio,
   CROP_RATIO_OPTIONS,
   MAX_CROP_ANGLE,
+  ratioNumbers,
   resetCropDraft,
   turnFrame,
   type CropDraft,
@@ -20,8 +22,43 @@ type CropControlsProps = {
 const BUTTON =
   'h-11 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold disabled:opacity-40'
 
+/** Width and height of an own ratio. The frame follows while they are typed. */
+function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChange'>) {
+  const [typed, setTyped] = useState(() => ratioNumbers(draft.ratio ?? 1).map(String))
+  const [width, height] = typed.map((text) => Number(text.replace(',', '.')))
+  const usable = chooseOwnRatio(draft, width, height) !== draft
+  const field = (index: 0 | 1, label: string) => (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={!usable}
+      value={typed[index]}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => {
+        const next = [...typed]
+        next[index] = event.target.value
+        setTyped(next)
+        const numbers = next.map((text) => Number(text.replace(',', '.')))
+        onChange(chooseOwnRatio(draft, numbers[0], numbers[1]))
+      }}
+      className="field w-20 text-center"
+    />
+  )
+  return (
+    <div role="group" aria-label="Own ratio" className="flex items-center gap-2 text-[13px]">
+      <span className="font-semibold">Ratio</span>
+      {field(0, 'Width of the ratio')}
+      <span aria-hidden="true">:</span>
+      {field(1, 'Height of the ratio')}
+    </div>
+  )
+}
+
 export function CropControls({ draft, onChange, onCancel, onDone, side }: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
+  const [turns, setTurns] = useState(0)
   const setAngle = (next: number) => onChange({ ...draft, angle: next })
   return (
     <section
@@ -59,7 +96,10 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           aria-label="Turn frame"
           title="Turn frame"
           disabled={!ratio || Math.abs(ratio - 1) < 0.01}
-          onClick={() => onChange(turnFrame(draft))}
+          onClick={() => {
+            setTurns((count) => count + 1)
+            onChange(turnFrame(draft))
+          }}
           className={`${BUTTON} w-11 flex-shrink-0 !px-0`}
         >
           <svg
@@ -76,6 +116,10 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           </svg>
         </button>
       </div>
+      {ratioId === 'own' ? (
+        // Turning the frame swaps the numbers, and another photo has its own.
+        <OwnRatio key={`${draft.assetId} ${turns}`} draft={draft} onChange={onChange} />
+      ) : null}
       <label className={`flex items-center gap-3 text-[13px] ${side ? '' : 'lg:w-[640px]'}`}>
         <span className="font-semibold">Angle</span>
         <input

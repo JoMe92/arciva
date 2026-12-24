@@ -10,8 +10,6 @@ const NAS: OriginalsPlace = {
   chosen: true,
   state: 'connected',
   folder: '/mnt/nas/photos',
-  free_bytes: 12 * 1024 ** 4,
-  total_bytes: 20 * 1024 ** 4,
 }
 
 const show = (place: OriginalsPlace) => {
@@ -25,14 +23,14 @@ const show = (place: OriginalsPlace) => {
 
 beforeEach(() => vi.mocked(fetchOriginalsPlace).mockReset())
 
-it('shows the folder and the free space', async () => {
+it('shows the folder', async () => {
   show(NAS)
   expect(await screen.findByText('/mnt/nas/photos')).toBeTruthy()
-  expect(screen.getByText(/are free/)).toBeTruthy()
+  expect(screen.getByText('Connected.')).toBeTruthy()
 })
 
 it('says what works while the drive is gone', async () => {
-  show({ ...NAS, state: 'not_connected', free_bytes: null, total_bytes: null })
+  show({ ...NAS, state: 'not_connected' })
   expect((await screen.findByRole('status')).textContent).toContain('imports wait')
 })
 

@@ -70,7 +70,7 @@ It stops if the folder is on the same disk as the previews, because the drive is
 
 ## When the drive is gone
 
-**Settings → Storage of the originals** shows the folder, whether it is connected and how much is free. Without the drive:
+**Settings → Storage of the originals** shows the folder and whether it is connected, **Settings → Storage** how much is free. Without the drive:
 
 - You can go on browsing, searching, rating and editing.
 - Uploads are accepted. The photos wait on the server and are processed when the drive is back.

@@ -34,6 +34,7 @@ from backend.app.services import (
     jobs,
     modern_photos,
     photo_merges,
+    project_backup,
 )
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
@@ -708,6 +709,7 @@ async def delete_expired_photos(ctx):
         except OriginalsUnavailable:
             logger.warning("delete_expired_photos: the originals are not connected")
         arrived = await tidy_unfinished_uploads(db, storage)
+        await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)

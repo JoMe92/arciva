@@ -251,10 +251,12 @@ async def test_status(drive, client):
     data = (await client.get("/v1/processing/originals")).json()
     assert data["chosen"] and data["state"] == "connected"
     assert data["folder"] == str(drive.folder)
-    assert 0 < data["free_bytes"] <= data["total_bytes"]
+    assert (await client.get("/v1/storage-space")).status_code == 200
     drive.disconnect()
     data = (await client.get("/v1/processing/originals")).json()
-    assert data["state"] == "not_connected" and data["free_bytes"] is None
+    assert data["state"] == "not_connected"
+    # Not the space of the disk that the empty folder is on.
+    assert (await client.get("/v1/storage-space")).status_code == 503
     assert (await client.get("/v1/processing")).json()["originals"] == "not_connected"
     # Previews are on this computer.
     assert (await client.get("/v1/projects")).status_code == 200

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchOriginalsPlace, type OriginalsState } from '../shared/api/processing'
-import { formatBytes } from '../shared/formatBytes'
 
 const PROBLEMS: Record<Exclude<OriginalsState, 'connected'>, string> = {
   not_prepared:
@@ -24,12 +23,7 @@ export default function OriginalsSettings() {
       <h3 className="text-[15px] font-semibold">Storage of the originals</h3>
       {data.folder ? <p className="break-all font-mono text-[13px]">{data.folder}</p> : null}
       {data.state === 'connected' ? (
-        <p className="text-[13px] text-text-muted">
-          Connected.
-          {data.free_bytes !== null && data.total_bytes !== null
-            ? ` ${formatBytes(data.free_bytes)} of ${formatBytes(data.total_bytes)} are free.`
-            : null}
-        </p>
+        <p className="text-[13px] text-text-muted">Connected.</p>
       ) : (
         <p role="status" className="message message--warning">
           {PROBLEMS[data.state]}

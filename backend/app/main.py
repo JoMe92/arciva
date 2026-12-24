@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
+    project_backups,
     projects,
     uploads,
     assets,
@@ -35,6 +36,7 @@ from .routers import (
     agent,
     network,
     processing,
+    storage_space,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
@@ -228,6 +230,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": str(exc)}, status_code=503)
 
     app.include_router(auth.router)
+    app.include_router(project_backups.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)
@@ -248,6 +251,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(processing.router)
+    app.include_router(storage_space.router)
 
     @app.get("/health")
     async def health():

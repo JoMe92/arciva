@@ -14,8 +14,6 @@ export type OriginalsPlace = {
   chosen: boolean
   state: OriginalsState
   folder: string | null
-  free_bytes: number | null
-  total_bytes: number | null
 }
 
 export const fetchProcessingState = () => request<ProcessingState>('/v1/processing')

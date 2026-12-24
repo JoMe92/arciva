@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import ZoomablePhoto from '../features/hub/components/ZoomablePhoto'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
 import {
+  enterSharedGallery,
   fetchSharedGallery,
   sharedPhotoUrl,
   type SharedGallery as Shared,
@@ -16,7 +17,8 @@ export default function SharedGallery({ token }: { token: string }) {
   const query = useQuery({
     queryKey: ['shared-gallery', token],
     queryFn: () => fetchSharedGallery(token),
-    retry: (count, error) => (error as { status?: number }).status !== 404 && count < 2,
+    retry: (count, error) =>
+      ![403, 404].includes((error as { status?: number }).status ?? 0) && count < 2,
     refetchInterval: ({ state }) => (state.data && !state.data.complete ? 3000 : false),
   })
   const gallery = query.data
@@ -26,7 +28,9 @@ export default function SharedGallery({ token }: { token: string }) {
   }, [title])
 
   if (!gallery) {
-    const gone = (query.error as { status?: number } | null)?.status === 404
+    const status = (query.error as { status?: number } | null)?.status
+    const gone = status === 404
+    if (status === 403) return <Entrance token={token} onEnter={() => query.refetch()} />
     return (
       <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
         {!query.error ? (
@@ -108,6 +112,54 @@ export default function SharedGallery({ token }: { token: string }) {
         />
       ) : null}
     </div>
+  )
+}
+
+/** Asks for the password of the gallery. */
+function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<unknown> }) {
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const enter = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const password = String(new FormData(event.currentTarget).get('password'))
+    setPending(true)
+    setError(null)
+    try {
+      await enterSharedGallery(token, password)
+      await onEnter()
+    } catch (reason) {
+      setError((reason as Error).message)
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <main className="app-screen flex flex-col items-center justify-center bg-surface-subtle p-6 text-text">
+      <form onSubmit={enter} className="w-full max-w-sm space-y-4">
+        <h1 className="text-lg font-semibold">This gallery has a password</h1>
+        <label className="field-label">
+          Password
+          <input
+            type="password"
+            name="password"
+            autoComplete="off"
+            required
+            autoFocus
+            aria-invalid={error ? true : undefined}
+            className="field"
+          />
+          <span className="field-hint">You got it from the person who sent you the link.</span>
+        </label>
+        {error ? (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" disabled={pending} className="btn btn--primary">
+          Show the photos
+        </button>
+      </form>
+    </main>
   )
 }
 

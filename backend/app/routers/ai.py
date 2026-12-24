@@ -59,7 +59,7 @@ async def _require_enabled(db: AsyncSession, user: models.User) -> None:
 
 @router.get("", response_model=schemas.AiState)
 async def get_state(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     return await _state(db, user)
@@ -68,7 +68,7 @@ async def get_state(
 @router.put("", response_model=schemas.AiState)
 async def switch(
     body: schemas.AiSwitch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     """Switches the AI functions on or off."""
@@ -86,7 +86,7 @@ async def switch(
 @router.post("/photos", response_model=schemas.AiState, status_code=202)
 async def analyze_library(
     body: schemas.AiAnalyze | None = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     """Has photos looked at that were not yet, or again."""
@@ -103,7 +103,7 @@ async def analyze_library(
 @router.get("/photos/{asset_id}", response_model=schemas.AiOpinion)
 async def get_opinion(
     asset_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiOpinion:
     """What the suggested rating of a photo is based on."""
@@ -121,7 +121,7 @@ async def get_opinion(
 @router.post("/search", response_model=schemas.AiAnswer)
 async def search(
     body: schemas.AiQuestion,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiAnswer:
     """Finds photos by what they show and what the question means."""
@@ -146,7 +146,7 @@ async def search(
 @router.post("/notes", response_model=dict[UUID, schemas.AiNote])
 async def list_notes(
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, schemas.AiNote]:
     """In a few words what analyzed photos show, and how good they are."""
@@ -167,7 +167,7 @@ async def list_notes(
 @router.get("/suggestions", response_model=dict[UUID, schemas.AiSuggestion])
 async def list_suggestions(
     project_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, dict]:
     """Suggested ratings and picks of the photos in a project."""
@@ -182,7 +182,7 @@ async def list_suggestions(
 @router.post("/ratings:accept", response_model=schemas.AiRatingsAccepted)
 async def accept_ratings(
     body: schemas.AiRatingsAccept,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiRatingsAccepted:
     """Takes over suggested ratings where the user has not rated."""
@@ -202,7 +202,7 @@ async def accept_ratings(
 @router.post("/ratings:take-back", status_code=204)
 async def take_back_ratings(
     body: schemas.AiRatingsTakeBack,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     changed = await photo_suggestions.take_back(db, user.id, body.links)

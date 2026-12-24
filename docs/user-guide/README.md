@@ -15,7 +15,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 
 ![A project with nine photos, the project panel on the left and the photo panel on the right](images/project-grid.webp "A project: date, details and import on the left, photos in the middle, information and tools on the right.")
 
-1. **Log in.** On a new server, the first visitor creates the first account. Otherwise, ask somebody who has an account to add one for you under **Settings → Add account**.
+1. **Log in.** On a new server, create the first account with the [setup code](../installation.md#6-create-the-first-account). Otherwise, ask the owner of the server to add an account for you. Change the password that you get in the settings.
 2. **Create a project** with **New project** on the start page. Only the name is required.
 3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload. If your photos are in Lightroom or another app, [bring them along](switching.md) with their ratings and edits.
 4. **Choose the best ones.** Open a photo and move on with the arrow keys. Press `1` to `5` for stars, `P` to pick, `X` to reject.
@@ -43,6 +43,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Viewing and choosing](choosing.md)
 - [Editing](editing.md)
 - [RAW photos](raw.md)
+- [Film studio](film.md)
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
 - [Arciva on the phone](phone.md)
@@ -53,11 +54,14 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 
 - **Appearance:** light, dark, or as your system is set. The dark theme is also in the menu of a project.
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
-- **Account:** change your password, or add an account for somebody else. New accounts start with an empty library and do not see your photos.
+- **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.
+- **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
 - **People and things:** finds what is in your photos, and where else it is, see [People and things](suggestions.md#people-and-things).
-- **Phone and other devices:** only in the desktop application. Lets other devices in your network open Arciva.
+- **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
+- **Updates:** only for the owner. Tells you when there is a newer version.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
+- **Storage of the originals:** only if the server keeps them on a [drive of their own](../network-storage.md). Shows whether it is connected.
 - **Storage:** how much of the disk is used and free, and about how many more photos fit, see [Is there enough space?](importing.md#is-there-enough-space).
 - **Download all originals:** one ZIP file with a folder for each day. See [Exporting](exporting.md#download-all-originals).
 

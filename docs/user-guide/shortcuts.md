@@ -42,6 +42,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `1` to `5` | Stars. The same key again removes them |
 | `P` / `X` | Pick / reject |
 | `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label. The same key again removes it |
+| `N` | Open or leave the [film studio](film.md) |
 | `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
@@ -123,6 +124,18 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `X` or `Delete` | Mark for the trash, or remove the mark |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
+
+## Collages and posts
+
+| Key | Effect |
+| --- | --- |
+| `Tab` | Go to the next photo or text |
+| `←` `→` `↑` `↓` | Move what is chosen by one millimetre or pixel, with `Shift` by ten |
+| `Delete` | Remove it from the page |
+| `Esc` | Choose nothing |
+| `Alt` + drag | Move without snapping to lines |
+| `Shift` + drag a corner | Keep the proportions |
+| `Ctrl`+`Z` | Undo, with `Shift` redo |
 
 ## Projects page
 

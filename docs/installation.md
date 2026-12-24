@@ -38,48 +38,40 @@ Run all further commands in this folder.
 
 ```bash
 cp deploy/.env.arciva.example deploy/.env.arciva
-openssl rand -hex 32
+chmod 600 deploy/.env.arciva
+openssl rand -hex 32     # for SECRET_KEY
+openssl rand -hex 24     # for POSTGRES_PASSWORD
 ```
 
-Open `deploy/.env.arciva` in an editor and change:
+Open `deploy/.env.arciva` in an editor and set:
 
-- `SECRET_KEY`: the output of the second command.
-- `POSTGRES_PASSWORD`: your own password. Put the same one into `DATABASE_URL`, between `arciva:` and `@postgres`. Use only letters and digits, because other characters have a meaning in the URL. The password is set when the database is first created, so choose it before the first start.
+- `SECRET_KEY`: the output of the third command. It protects all logins, so keep it private.
+- `POSTGRES_PASSWORD`: the output of the last command. Put the same one in place of `PASSWORD` in `DATABASE_URL`. The password is set when the database is first created, so choose it before the first start.
 - `TZ` (add this line): your time zone, for example `TZ=Europe/Berlin`.
 
-All other values can stay. [Configuration](configuration.md) explains them.
+Arciva does not start without the first two. All other values can stay. [Configuration](configuration.md) explains them.
 
 ## 3. Choose where the data goes
 
-The supplied Compose file stores data in `/media/jome/data/arciva`, a path of the author's machine. Replace it with your own by creating `deploy/docker-compose.local.yml`:
-
-```yaml
-services:
-  app:
-    volumes: &data
-      - arciva_media:/data/media
-      - arciva_logs:/data/logs
-      - arciva_db:/data/db
-  worker:
-    volumes: *data
-  jaeger:
-    ports: !override
-      - "127.0.0.1:16686:16686"
-volumes:
-  arciva_media:
-  arciva_logs:
-  arciva_db:
-```
-
-This keeps everything in Docker volumes. To see the photos as normal files in a folder of your choice, write the path in place of the volume name, for example `/srv/arciva/media:/data/media`. The `jaeger` part keeps the tracing page, which has no login, reachable from this computer only.
-
-The commands below need both files each time. Define a short name for them:
+Without a choice, everything is in Docker volumes. To see the photos as normal files in folders of your choice, set these in `deploy/.env.arciva`:
 
 ```bash
-alias arciva='docker compose -f deploy/docker-compose.arciva.yml -f deploy/docker-compose.local.yml --env-file deploy/.env.arciva'
+ARCIVA_MEDIA=/srv/arciva/media
+ARCIVA_LOGS=/srv/arciva/logs
+ARCIVA_DB=/srv/arciva/db
+PUID=1000     # who owns the files: the output of id -u
+PGID=1000     # and of id -g
 ```
 
-Add this line to `~/.bashrc` to keep it. The rest of the documentation writes `arciva` for this command. Always run it in the repository folder, and never leave out `--env-file`: without it, the app starts with an empty database address and an unsafe key.
+Define a short name for the long command:
+
+```bash
+alias arciva='docker compose -f deploy/docker-compose.arciva.yml --env-file deploy/.env.arciva'
+```
+
+Add this line to `~/.bashrc` to keep it. The rest of the documentation writes `arciva` for this command. Always run it in the repository folder.
+
+> **Your own changes** to the Compose file belong in `deploy/docker-compose.local.yml`, which Git ignores. Then add `-f deploy/docker-compose.local.yml` to the short command, after the first file.
 
 ## 4. Get the image
 
@@ -89,10 +81,13 @@ This always works, but takes a while on a small machine. One dependency comes fr
 
 ```bash
 read -rs GITHUB_TOKEN && export GITHUB_TOKEN   # paste the token, then press Enter
-docker build --build-arg GITHUB_TOKEN -t arciva:local .
+docker build --secret id=github_token,env=GITHUB_TOKEN -t arciva:local .
+unset GITHUB_TOKEN
 ```
 
-Set `ARCIVA_IMAGE=arciva:local` in `deploy/.env.arciva`.
+The token is only used during the build and does not become part of the image. Set `ARCIVA_IMAGE=arciva:local` in `deploy/.env.arciva`.
+
+> If you built an image of version 0.49 or older, your token is in its history (`docker history --no-trunc`). Do not pass on such an image, and [delete the token](https://github.com/settings/tokens).
 
 ### Option B: use the published image
 
@@ -103,6 +98,8 @@ docker login ghcr.io      # user name, and a token with read:packages as passwor
 arciva pull
 ```
 
+You can check that an image was really built from this repository, see [Check a download](self-hosting.md#check-a-download).
+
 ## 5. Start Arciva
 
 ```bash
@@ -110,24 +107,38 @@ arciva up -d --no-build
 arciva ps
 ```
 
-After a short time, `app`, `worker`, `postgres`, `redis` and `jaeger` are running. Check the app with `curl http://localhost:8000/health`.
+After a short time, `app`, `worker`, `postgres` and `redis` are running. Check the app with `curl http://localhost:8000/health`.
 
 ## 6. Create the first account
 
-Open <http://localhost:8000> **right away**. Whoever opens a new server first creates the first account. Enter an email address and a password with at least 8 characters.
+The first account owns the server and needs a setup code, so that no stranger can be faster. Arciva writes it to its log:
+
+```bash
+arciva logs app | grep "Setup code"
+```
+
+Open <http://localhost:8000> and enter the code, an email address and a password with at least 12 characters. If Arciva runs on a computer without a screen, first set up [the access from other devices](#use-it-from-a-phone-or-another-computer).
 
 ![The page Create the first account](user-guide/images/first-account.webp "The first visit to a new server")
 
-After that, sign-up is closed. Logged-in users add more accounts under **Settings → Add account**. Each account has its own projects and photos.
+After that, sign-up is closed. The owner adds more accounts under **Settings → Accounts of this server**. Each account has its own projects and photos. If others can reach the server, turn on the [second factor](self-hosting.md#second-factor).
 
 Continue with the [user guide](user-guide/README.md).
 
 ## Use it from a phone or another computer
 
-With the supplied settings, login only works on `localhost` or over HTTPS. If you open `http://192.168.x.x:8000`, the login seems to succeed, but you stay logged out: the browser refuses to keep the login over an unencrypted connection.
+After the installation, only this computer reaches Arciva. Other devices need an encrypted connection. Installing Arciva as an app and sharing photos into it need it too.
 
-- **Recommended:** set up HTTPS as described in [Configuration](configuration.md#https). Installing Arciva as an app and sharing photos into it also need HTTPS.
-- **Only in a network you trust:** set `APP_ENV=dev` in `deploy/.env.arciva` and run `arciva up -d --no-build`. Passwords and photos then travel unencrypted. Never do this on a server that can be reached from the internet.
+- **Recommended: Tailscale.** Only your own devices reach Arciva, also when you travel, and nothing is open to the internet. Install [Tailscale](https://tailscale.com/download) on the server and on the phone, and sign in to the same account. Then run on the server:
+
+  ```bash
+  sudo tailscale serve --bg 8000
+  tailscale serve status       # shows the address, https://<name>.<tailnet>.ts.net
+  ```
+
+  Open the address on the phone. Add `FORWARDED_ALLOW_IPS=*` to `deploy/.env.arciva`, so that Arciva sees the address of each device and not only the one of Tailscale.
+- **Your own domain:** set up HTTPS as described in [Configuration](configuration.md#https). Needed if people without Tailscale shall open your galleries.
+- **Only in a network you trust completely:** set `APP_ENV=dev` and `APP_BIND=0.0.0.0` in `deploy/.env.arciva` and run `arciva up -d --no-build`. Passwords and photos then travel unencrypted, and everybody in the network can read them. Never do this on a server that can be reached from the internet.
 
 ## If something does not work
 
@@ -135,9 +146,11 @@ With the supplied settings, login only works on `localhost` or over HTTPS. If yo
 | --- | --- |
 | `unauthorized` or `denied` when pulling the image | The published image is private. [Build it yourself](#option-a-build-it-yourself). |
 | The build stops at `pnpm install` with 401 or 403 | The token is missing, expired, or lacks `read:packages`. |
-| `unknown tag !override` | Compose is older than 2.24. Update Docker. |
-| `port is already allocated` | Another program uses port 8000, 16686, 4317 or 4318. Stop it. Or use [another port](configuration.md#another-port) for Arciva. |
-| Permission errors under `/media/jome` | `docker-compose.local.yml` is missing from the command. See [step 3](#3-choose-where-the-data-goes). |
+| `Set it in deploy/.env.arciva` | `SECRET_KEY` or `POSTGRES_PASSWORD` is empty, or `--env-file` is missing. See [step 2](#2-create-the-settings). |
+| `SECRET_KEY is missing or too simple` in the log | Use the output of `openssl rand -hex 32`. |
+| `port is already allocated` | Another program uses port 8000. Stop it. Or use [another port](configuration.md#another-port) for Arciva. |
+| `is not writable` in the log | The user `PUID` needs access to your folders. See [step 3](#3-choose-where-the-data-goes). |
+| This setup code is wrong | Only the latest code counts: `arciva logs app`. After 10 wrong ones, wait a minute. |
 | Login works, but the login page comes back | You use plain HTTP with an address other than `localhost`. See [above](#use-it-from-a-phone-or-another-computer). |
 | `password authentication failed` in the log | `POSTGRES_PASSWORD` and `DATABASE_URL` differ, or the password was changed after the first start. |
 | Photos stay in "processing" | Look at `arciva ps` and `arciva logs worker`. |

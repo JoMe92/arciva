@@ -18,13 +18,20 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
+from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, text_bytes, write_metadata
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos, print_pages, videos, watermark
+from . import (
+    camera_profiles,
+    creation_pages,
+    modern_photos,
+    print_pages,
+    videos,
+    watermark,
+)
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -164,14 +171,14 @@ def render_image(
     )
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format in {
-            schemas.ExportOutputFormat.PNG,
-            schemas.ExportOutputFormat.TIFF,
-        }
-        source = RawPyAdapter().develop(
-            source_path, deep, camera_profiles.chosen(edits)
-        )
+        # More than 8 bits are only of use if nothing is changed afterwards, or for
+        # negatives, which only use a small part of the range.
+        deep = (
+            untouched
+            and settings.output_format
+            in {schemas.ExportOutputFormat.PNG, schemas.ExportOutputFormat.TIFF}
+        ) or camera_profiles.is_film(edits)
+        source = RawDecoder().develop(source_path, deep, camera_profiles.chosen(edits))
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (
@@ -232,15 +239,15 @@ def edits_to_render(
     return edited_id, turned, turn
 
 
-def _for_print(
-    settings: schemas.ExportJobSettings, layout: schemas.ExportPrint
+def _for_pages(
+    settings: schemas.ExportJobSettings, long_edge: int
 ) -> schemas.ExportJobSettings:
     """The photos are only needed for the pages, in the size they have there."""
     return settings.model_copy(
         update={
             "output_format": schemas.ExportOutputFormat.JPEG,
             "size_mode": schemas.ExportSizeMode.RESIZE,
-            "long_edge": print_pages.long_edge(layout),
+            "long_edge": long_edge,
             "jpeg_quality": 95,
             "max_file_kb": None,
             "contact_sheet_enabled": False,
@@ -253,6 +260,12 @@ async def load_edits(
 ) -> dict[UUID, dict[str, Any]]:
     if not job.settings.get("include_edits", True):
         return {}
+    return await load_edits_of(db, job.user_id, asset_ids, job.project_id)
+
+
+async def load_edits_of(
+    db: AsyncSession, user_id: UUID, asset_ids: set[UUID], project_id: UUID | None
+) -> dict[UUID, dict[str, Any]]:
     query = (
         select(models.ProjectAsset.asset_id, models.MetadataState.edits)
         .join(
@@ -260,14 +273,14 @@ async def load_edits(
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
         .where(
-            models.ProjectAsset.user_id == job.user_id,
+            models.ProjectAsset.user_id == user_id,
             models.ProjectAsset.asset_id.in_(asset_ids),
         )
         # Of several projects, the one the photo was added to last counts.
         .order_by(models.ProjectAsset.added_at)
     )
-    if job.project_id:
-        query = query.where(models.ProjectAsset.project_id == job.project_id)
+    if project_id:
+        query = query.where(models.ProjectAsset.project_id == project_id)
     latest = {asset_id: edits for asset_id, edits in await db.execute(query)}
     return {asset_id: edits for asset_id, edits in latest.items() if edits}
 
@@ -381,8 +394,14 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError("Project not found for export job")
                 title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
+            edges: dict[UUID, int] = {}
             if settings.print_pages:
-                settings = _for_print(settings, settings.print_pages)
+                settings = _for_pages(
+                    settings, print_pages.long_edge(settings.print_pages)
+                )
+            elif settings.creation:
+                edges = creation_pages.long_edges(settings.creation.document)
+                settings = _for_pages(settings, max(edges.values()))
             asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
             edits = await load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
@@ -456,11 +475,14 @@ async def process_export_job(job_id: UUID) -> None:
                     render_image,
                     source_path,
                     dest_path,
-                    settings,
+                    # Photos in small places of a page need not be large.
+                    settings.model_copy(
+                        update={"long_edge": edges.get(photo_id, settings.long_edge)}
+                    ),
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
-                    METADATA_BYTES + text_bytes(asset.texts),
+                    METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 
@@ -483,6 +505,7 @@ async def process_export_job(job_id: UUID) -> None:
                         asset.texts,
                         asset.place,
                         not is_video or _names_place(asset.metadata_json),
+                        None if is_video else asset.film,
                     )
                 )
 
@@ -491,7 +514,7 @@ async def process_export_job(job_id: UUID) -> None:
                 await db.commit()
                 await _check_cancelled(db, job)
 
-            if not settings.print_pages:
+            if not settings.print_pages and not settings.creation:
                 await asyncio.to_thread(
                     write_metadata, exported, settings.include_location
                 )
@@ -522,6 +545,12 @@ async def process_export_job(job_id: UUID) -> None:
                     artifact_path,
                     settings.print_pages,
                 )
+            elif settings.creation:
+                rendered = {id_: file.path for id_, file in zip(photo_ids, exported)}
+                artifact_path = await _write_creation(
+                    db, job, settings.creation, rendered, job_dir
+                )
+                artifact_name = artifact_path.name
             elif len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
@@ -577,6 +606,34 @@ async def process_export_job(job_id: UUID) -> None:
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
             await _stop(pool)
+
+
+async def _write_creation(
+    db: AsyncSession,
+    job: models.ExportJob,
+    creation: schemas.CreationExport,
+    photos: dict[UUID, Path],
+    job_dir: Path,
+) -> Path:
+    """One file, or an archive with an image for each page."""
+    folder = job_dir / "pages"
+    folder.mkdir()
+    stem = file_stem(f"{creation.title}.x")
+    files = creation_pages.write_files(creation, photos, folder, stem)
+    written: Path | None = None
+    while path := await asyncio.to_thread(next, files, None):
+        written = path
+        await _check_cancelled(db, job)
+    if written is None:
+        raise RuntimeError("The draft has no pages")
+    if creation.format == "PDF" or len(creation.document.pages) == 1:
+        artifact = job_dir / written.name
+        written.replace(artifact)
+    else:
+        artifact = job_dir / f"{stem}.zip"
+        await asyncio.to_thread(_make_zip_archive, folder, artifact)
+    shutil.rmtree(folder, ignore_errors=True)
+    return artifact
 
 
 async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:

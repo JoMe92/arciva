@@ -16,7 +16,7 @@ Exports are an exception. They run in the API process as background tasks, with 
 
 Photos are files in a folder, and everything about them is in the database. The class `PosixStorage` in `backend/app/storage.py` is the only place that knows the folder structure.
 
-Originals are named after the SHA-256 checksum of their content. The same file therefore has the same name, which makes duplicates easy to find.
+The database has the SHA-256 checksum of each original, which makes duplicates easy to find. The file itself is stored by year and month with the name it had, so that people find their photos without Arciva too. See `backend/app/services/original_places.py`.
 
 ## Edits are settings
 

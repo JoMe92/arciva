@@ -1,0 +1,152 @@
+import { useCallback, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { AppHeader, BottomNav } from '../components/AppNav'
+import EmptyState from '../components/EmptyState'
+import NoticeBar from '../components/NoticeBar'
+import { sizeLabel } from '../features/creations/document'
+import NewCreationDialog from '../features/creations/NewCreationDialog'
+import PageView from '../features/creations/PageView'
+import {
+  fetchCreations,
+  restoreCreation,
+  trashCreation,
+  type CreationSummary,
+} from '../shared/api/creations'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import CollageIcon from '../shared/icons/CollageIcon'
+
+function describe({ size, page_count, photo_count }: CreationSummary): string {
+  return [
+    sizeLabel(size),
+    page_count > 1 ? `${page_count} pages` : null,
+    `${photo_count} photo${photo_count === 1 ? '' : 's'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+type Notice = { message: string; undo?: () => void }
+
+/** All collages and posts of the user. */
+export default function Creations() {
+  const { compact } = useCompactLayout()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
+  const query = useQuery({ queryKey: ['creations'], queryFn: fetchCreations })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['creations'] })
+  const restore = useMutation({
+    mutationFn: restoreCreation,
+    onError: (error) => setNotice({ message: `Could not restore the draft. ${error.message}` }),
+    onSettled: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: ({ id }: CreationSummary) => trashCreation(id),
+    onSuccess: (_, { id, title }) =>
+      setNotice({ message: `“${title}” deleted.`, undo: () => restore.mutate(id) }),
+    onError: (error) => setNotice({ message: `Could not delete the draft. ${error.message}` }),
+    onSettled: refresh,
+  })
+
+  return (
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+      <AppHeader title={compact ? 'Collages' : 'Collages and posts'}>
+        {query.data?.length ? (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="btn btn--primary btn--compact"
+          >
+            New
+          </button>
+        ) : null}
+      </AppHeader>
+      <main className="safe-x min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl space-y-3 p-4 lg:py-6">
+          {compact ? null : <h1 className="text-lg font-semibold">Collages and posts</h1>}
+          {query.error ? (
+            <div className="p-6 text-center text-sm">
+              <p role="alert">Could not load the drafts. {query.error.message}</p>
+              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+                Try again
+              </button>
+            </div>
+          ) : !query.data ? (
+            <p role="status" className="p-6 text-center text-sm">
+              Loading the drafts…
+            </p>
+          ) : !query.data.length ? (
+            <EmptyState
+              icon={<CollageIcon />}
+              title="No collages or posts"
+              action={{ label: 'New collage or post', onSelect: () => setCreating(true) }}
+              secondAction={{ label: 'To the library', onSelect: () => navigate('/library') }}
+            >
+              Select photos in the library or in a project, and choose “New collage or post”. Or
+              start with an empty page.
+            </EmptyState>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {query.data.map((creation) => (
+                <li
+                  key={creation.id}
+                  className="flex min-w-0 flex-col rounded-card border border-border bg-surface"
+                >
+                  <Link
+                    to={`/creations/${creation.id}`}
+                    className="flex flex-1 flex-col rounded-card hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span
+                      className="flex aspect-square items-center justify-center p-4"
+                      style={{ containerType: 'size' }}
+                    >
+                      <span
+                        className="block shadow-md"
+                        style={{
+                          width: `min(100cqw, 100cqh * ${creation.size.width / creation.size.height})`,
+                        }}
+                      >
+                        <PageView
+                          size={creation.size}
+                          page={creation.first_page}
+                          pictures={creation.thumbs}
+                        />
+                      </span>
+                    </span>
+                    <span className="block px-3">
+                      <span className="block truncate text-body font-semibold">
+                        {creation.title}
+                      </span>
+                      <span className="field-hint block">{describe(creation)}</span>
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => remove.mutate(creation)}
+                    aria-label={`Delete ${creation.title}`}
+                    className="btn btn--danger-plain btn--compact m-1 self-start"
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </main>
+      {compact ? <BottomNav /> : null}
+      {creating ? (
+        <NewCreationDialog
+          photos={[]}
+          projectId={null}
+          title=""
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
+      {notice ? <NoticeBar notice={notice} onUndo={notice.undo} onClose={closeNotice} /> : null}
+    </div>
+  )
+}

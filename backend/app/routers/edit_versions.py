@@ -21,7 +21,7 @@ MAX_VERSIONS = 50
 async def _link_id(
     project_id: UUID,
     asset_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> UUID:
     link_id = await db.scalar(
@@ -46,7 +46,8 @@ def _out(version: models.EditVersion) -> schemas.EditVersionOut:
 
 @router.get("", response_model=list[schemas.EditVersionOut])
 async def list_versions(
-    link_id: UUID = Depends(_link_id), db: AsyncSession = Depends(get_db)
+    link_id: UUID = Depends(_link_id),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[schemas.EditVersionOut]:
     versions = await db.scalars(
         select(models.EditVersion)
@@ -61,7 +62,7 @@ async def save_version(
     asset_id: UUID,
     body: schemas.EditVersionIn,
     link_id: UUID = Depends(_link_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.EditVersionOut:
     """Keep edits under a name, or replace the version of the same name."""
     if edit_images.missing(PosixStorage.from_env(), asset_id, body.adjustments):
@@ -95,7 +96,7 @@ async def save_version(
 async def delete_version(
     version_id: UUID,
     link_id: UUID = Depends(_link_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     version = await db.get(models.EditVersion, version_id)
     if version is None or version.link_id != link_id:

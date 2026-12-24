@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { needsPlainValues } from '../film/develop'
 import { renderPixels, type QuickFixAdjustments } from './client'
 
 type Job = {
@@ -30,10 +31,17 @@ function keep<Value>(map: Map<string, Value>, key: string, value: Value) {
   if (map.size > MAX_KEPT) map.delete(map.keys().next().value as string)
 }
 
-async function readPixels(url: string): Promise<ImageData> {
+/** What to load. The same file has other colors when it is read as film. */
+const sourceOf = ({ url, adjustments }: Pick<Job, 'url' | 'adjustments'>) =>
+  needsPlainValues(adjustments.film) ? `${url}#plain` : url
+
+async function readPixels(source: string): Promise<ImageData> {
+  const [url, plain] = source.split('#')
   const response = await fetch(url, { credentials: 'include' })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-  const bitmap = await createImageBitmap(await response.blob())
+  const bitmap = await createImageBitmap(await response.blob(), {
+    colorSpaceConversion: plain ? 'none' : 'default',
+  })
   const { width, height } = bitmap
   const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('Could not get a canvas')
@@ -42,15 +50,15 @@ async function readPixels(url: string): Promise<ImageData> {
   return context.getImageData(0, 0, width, height)
 }
 
-async function loadSource(url: string) {
-  keep(sources, url, null)
+async function loadSource(source: string) {
+  keep(sources, source, null)
   try {
-    keep(sources, url, await readPixels(url))
+    keep(sources, source, await readPixels(source))
   } catch (error) {
     console.error('Loading a thumbnail failed:', error)
     // The next change tries again.
-    sources.delete(url)
-    for (const [tile, job] of waiting) if (job.url === url) waiting.delete(tile)
+    sources.delete(source)
+    for (const [tile, job] of waiting) if (sourceOf(job) === source) waiting.delete(tile)
   }
   void work()
 }
@@ -60,12 +68,13 @@ async function work() {
   if (running) return
   running = true
   for (;;) {
-    const next = [...waiting].find(([, job]) => sources.get(job.url))
+    const next = [...waiting].find(([, job]) => sources.get(sourceOf(job)))
     if (!next) break
     const [tile, job] = next
     waiting.delete(tile)
-    const pixels = sources.get(job.url) as ImageData
-    keep(sources, job.url, pixels)
+    const source = sourceOf(job)
+    const pixels = sources.get(source) as ImageData
+    keep(sources, source, pixels)
     try {
       const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
       const thumb = { url: job.url, key: job.key, image }
@@ -77,7 +86,10 @@ async function work() {
   }
   running = false
   // Files that were dropped to save memory.
-  for (const { url } of waiting.values()) if (!sources.has(url)) void loadSource(url)
+  for (const job of waiting.values()) {
+    const source = sourceOf(job)
+    if (!sources.has(source)) void loadSource(source)
+  }
 }
 
 /**
@@ -119,16 +131,18 @@ export function useThumbRender(
       if (ready || !url) setThumb(ready)
       return
     }
-    waiting.set(tile, {
+    const job: Job = {
       assetId,
       url,
       key,
       adjustments: JSON.parse(key) as QuickFixAdjustments,
       signal,
       done: setThumb,
-    })
-    if (sources.has(url)) void work()
-    else void loadSource(url)
+    }
+    waiting.set(tile, job)
+    const source = sourceOf(job)
+    if (sources.has(source)) void work()
+    else void loadSource(source)
   }, [assetId, key, url])
 
   return key && thumb ? thumb.image : null

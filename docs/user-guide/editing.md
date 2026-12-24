@@ -54,9 +54,9 @@ For a ratio that is not in the list, choose **Own** and enter two numbers, for e
 
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 
-![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tools HSL and Split Toning](images/tool-hsl.webp "HSL and split toning") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
+![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
-![The tools Looks, Crop and Exposure](images/tool-looks.webp "Looks and crop") ![The tools Vignette and Geometry](images/tool-effects.webp "Vignette and geometry")
+![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
 
 ## Change a single colour
 

@@ -82,9 +82,10 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB), and those that [recognise people and things](user-guide/suggestions.md#people-and-things) (about 450 MB). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `edit_models.py` and `recognition_models.py` in `backend/app/services` list them. They need no backup. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
-| `CLAUDE_MODEL` | `claude-opus-5-6` | The model that looks at the photos. |
+| `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model that looks at the photos. `claude-opus-5-6` describes them about equally well, at twice the price per token. |
 | `CLAUDE_CHAT_MODEL` | `claude-sonnet-5-6` | The model of the assistant. `claude-haiku-5-5` uses much less of your plan, but follows instructions and judges photos less well. |
 | `CODEX_MODEL` | – | The model of Codex for both. Its own default if empty. |
+| `AI_PHOTOS_AT_ONCE` | `8` | How many photos the AI looks at at the same time. Eight need about 500 MB of memory together, and little processor time. More is faster, and reaches the limit of your plan sooner. |
 | `AI_CONFIG_ROOT` | `ai` next to the SQLite file | Where the program keeps the sign-in of each account. |
 | `AI_SERVICE_KEY` | – | Key of a text service such as [TensorX](https://docs.tensorx.ai/). It makes the search by meaning faster. It receives descriptions, dates, ratings and questions, never photos. |
 | `AI_SERVICE_URL` | `https://api.tensorx.ai/v1` | Address of that service. |

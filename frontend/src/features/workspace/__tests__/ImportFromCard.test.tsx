@@ -1,0 +1,104 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { CardStatus as Status } from '../../../shared/card'
+import CardStatus from '../../hub/components/CardStatus'
+import ImportDialog from '../components/ImportDialog'
+
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }))
+
+const app = window as Window & { Capacitor?: unknown }
+const card = { tree: 'content://card', name: 'DCIM', photos: 640, bytes: 32e9, canCopy: true }
+let freeBytes: number
+let chosen: object | undefined
+let status: Status
+let calls: [method: string, options: Record<string, unknown>][]
+
+beforeEach(() => {
+  calls = []
+  status = {}
+  freeBytes = 90e9
+  chosen = card
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (_: string, method: string, options: Record<string, unknown>) => {
+      calls.push([method, options])
+      if (method === 'choose') return chosen && { ...chosen, freeBytes }
+      if (method === 'start') status = { name: 'DCIM', copy: options.copy === true, photos: 640 }
+      if (method === 'close') status = {}
+      if (method === 'tryAgain') status = { ...status, finished: false, problem: null }
+      return status
+    },
+  }
+})
+afterEach(() => {
+  delete app.Capacitor
+})
+
+const setup = (props: { projectId?: string; projectName?: string } = {}) => {
+  const onClose = vi.fn()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CardStatus />
+      <ImportDialog {...props} onClose={onClose} onFiles={vi.fn()} />
+    </QueryClientProvider>
+  )
+  return onClose
+}
+const openCard = () => fireEvent.click(screen.getByRole('button', { name: /Memory card or drive/ }))
+const importAll = () => screen.findByRole('button', { name: 'Import 640 photos' })
+const started = () => calls.find(([method]) => method === 'start')?.[1]
+
+it('is not there in a browser', () => {
+  delete app.Capacitor
+  setup()
+  expect(screen.queryByRole('button', { name: /Memory card/ })).toBeNull()
+})
+
+it('copies a card to the phone for a new project', async () => {
+  const onClose = setup()
+  openCard()
+  fireEvent.change(await screen.findByLabelText(/New project/), { target: { value: ' Party ' } })
+  fireEvent.click(screen.getByRole('switch', { name: 'Copy to this phone first' }))
+  fireEvent.click(await importAll())
+  expect(await screen.findByText('Copying 1 of 640')).toBeInTheDocument()
+  expect(onClose).toHaveBeenCalled()
+  expect(started()).toMatchObject({
+    tree: 'content://card',
+    account: 'me',
+    title: 'Party',
+    copy: true,
+    project: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-/),
+  })
+})
+
+it('sends directly into the open project if the phone is full', async () => {
+  freeBytes = 1e9
+  setup({ projectId: '7', projectName: 'Party' })
+  openCard()
+  fireEvent.click(await importAll())
+  await waitFor(() =>
+    expect(started()).toMatchObject({ project: '7', folder: 'Party', copy: false })
+  )
+  expect(started()!.title).toBeUndefined()
+})
+
+it('stays as it is if no folder is chosen', async () => {
+  chosen = undefined
+  setup()
+  openCard()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Memory card or drive/ })).toBeEnabled()
+  )
+  expect(screen.getByText('Connect it, and choose its folder DCIM')).toBeInTheDocument()
+})
+
+it('goes on after the card was pulled out', async () => {
+  status = { name: 'DCIM', photos: 640, done: 12, finished: true, problem: 'card-gone' }
+  setup()
+  expect(await screen.findByText(/Put it in again and go on/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Importing 13 of 640')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => expect(screen.queryByLabelText('Import from the card')).toBeNull())
+})

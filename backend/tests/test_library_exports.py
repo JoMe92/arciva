@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 import zipfile
 from io import BytesIO
+from unittest.mock import MagicMock
 
 import pytest
 from PIL import Image
@@ -13,6 +14,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.app import models
 from backend.app.schema_utils import ensure_base_schema
+from backend.app.services import export_jobs, print_pages
+from backend.app.storage import PosixStorage
 from backend.tests.test_image_pipeline import (  # noqa: F401  fixture
     USER_ID,
     _jpeg,
@@ -180,3 +183,64 @@ async def test_exports_of_earlier_versions_are_kept(tmp_path):
             assert left == 0
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_photo_does_not_stop_the_others(
+    client, add_photo  # noqa: F811
+):
+    good = [await add_photo(_jpeg(), name) for name in ("a.jpg", "b.jpg")]
+    broken = await add_photo(b"damaged", "broken.jpg")
+    job, data = await _export(client, good[0].id, broken.id, good[1].id)
+    assert job["skipped"] == ["broken.jpg"]
+    assert job["exported_files"] == 2
+    with zipfile.ZipFile(BytesIO(data)) as archive:
+        assert sorted(archive.namelist()) == ["a.jpg", "b.jpg"]
+
+
+@pytest.mark.asyncio
+async def test_a_missing_original_is_named(client, add_photo):  # noqa: F811
+    good = await add_photo(_jpeg(), "a.jpg")
+    gone = await add_photo(_jpeg(), "gone.jpg")
+    PosixStorage.from_env().path_from_key(gone.storage_uri).unlink()
+    job, data = await _export(client, gone.id, good.id)
+    assert (job["skipped"], job["exported_files"]) == (["gone.jpg"], 1)
+    assert _size(data) == (600, 400)
+
+
+@pytest.mark.asyncio
+async def test_a_page_keeps_the_captions_of_its_photos(
+    client, add_photo, monkeypatch  # noqa: F811
+):
+    pages = []
+    write = print_pages.write_pdf
+    monkeypatch.setattr(
+        print_pages,
+        "write_pdf",
+        lambda photos, *rest: (
+            pages.extend(text for _, text in photos),
+            write(photos, *rest),
+        ),
+    )
+    broken = await add_photo(b"damaged", "broken.jpg")
+    good = await add_photo(_jpeg(), "good.jpg")
+    layout = {"paper": "A4", "per_page": 2, "caption": "name"}
+    job, _ = await _export(client, broken.id, good.id, print_pages=layout)
+    assert job["skipped"] == ["broken.jpg"]
+    assert len(pages) == 1 and "good" in pages[0]
+
+
+@pytest.mark.asyncio
+async def test_a_full_disk_is_not_the_fault_of_a_photo(
+    client, add_photo, monkeypatch  # noqa: F811
+):
+    broken = await add_photo(b"damaged", "broken.jpg")
+    good = await add_photo(_jpeg(), "good.jpg")
+    monkeypatch.setattr(export_jobs.shutil, "disk_usage", lambda _: MagicMock(free=0))
+    response = await client.post(
+        "/v1/export-jobs",
+        json={"photo_ids": [str(broken.id), str(good.id)], "settings": {}},
+    )
+    job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+    assert job["status"] == "failed"
+    assert job["error_message"] == "The disk of the server is full."

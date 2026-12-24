@@ -2,6 +2,8 @@ import asyncio
 import io
 import json
 import uuid
+from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -100,10 +102,22 @@ def claude(tmp_path, test_settings, monkeypatch):
 
 
 @pytest.fixture
-def analysis(app, TestSessionLocal, monkeypatch):
+def analysis(app, TestSessionLocal, test_settings, monkeypatch):
     from backend.app.services import photo_analysis
 
     monkeypatch.setattr(photo_analysis, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(photo_analysis, "get_settings", lambda: test_settings)
+
+    async def analyze_waiting(paused_until):
+        """One round. Returns whether there were any photos."""
+        running = {}
+        await photo_analysis.start_waiting(paused_until, running)
+        await asyncio.gather(*(look.task for look in running.values()))
+        return bool(running)
+
+    monkeypatch.setattr(
+        photo_analysis, "analyze_waiting", analyze_waiting, raising=False
+    )
     return photo_analysis
 
 
@@ -1134,3 +1148,151 @@ async def test_result_without_reasons_is_not_taken_over(
         pass
     assert looks.sizes == [(322, 200)]
     assert (await _results(db_session, raw))[0][1] == "A bridge."
+
+
+@pytest.fixture
+def slow_looks(analysis, monkeypatch):
+    """Answers come when the test wants them, by the width of the photo."""
+    answers = {}
+
+    async def look_at(jpeg, *, user_id):
+        with Image.open(io.BytesIO(jpeg)) as image:
+            answer = answers[image.width] = asyncio.Future()
+        return await answer
+
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    monkeypatch.setattr(analysis, "POLL_SECONDS", 0.02)
+    return answers
+
+
+async def _until(condition):
+    async with asyncio.timeout(10):
+        while not condition():
+            await asyncio.sleep(0.01)
+
+
+@asynccontextmanager
+async def _forever(analysis):
+    """The endless analysis, which ends before the photos are deleted."""
+    task = asyncio.create_task(analysis.analyze_forever())
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+BRIDGE = PhotoOpinion("A bridge.", [], 0, 50, 50, 50)
+
+
+@pytest.mark.asyncio
+async def test_slow_answer_does_not_hold_up_the_others(
+    analysis, switched_on, slow_looks, pair_file
+):
+    for number in range(4):
+        await pair_file(f"S{number}.jpg", (300 + number, 200))
+    async with _forever(analysis):
+        await _until(lambda: len(slow_looks) == 2)
+        # Not more at once than configured.
+        await asyncio.sleep(0.1)
+        slow, other = slow_looks
+        slow_looks[other].set_result(BRIDGE)
+        await _until(lambda: len(slow_looks) == 3)
+        slow_looks[[*slow_looks][2]].set_result(BRIDGE)
+        await _until(lambda: len(slow_looks) == 4)
+        assert not slow_looks[slow].done()
+    # Nothing goes on when the worker stops.
+    assert slow_looks[slow].cancelled()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first, second", [("ARW", "JPG"), ("JPG", "ARW")])
+async def test_other_file_of_a_pair_waits_for_the_answer(
+    analysis, switched_on, slow_looks, pair_file, db_session, first, second
+):
+    one = await pair_file(f"{first}1.{first}", (300, 200))
+    async with _forever(analysis):
+        await _until(lambda: slow_looks)
+        # Arrives while the assistant looks at the first, and there is a free place.
+        other = await pair_file(f"{first}1.{second}", (330, 220))
+        await asyncio.sleep(0.2)
+        assert [*slow_looks] == [300]
+        reasons = {name: f"{name}!" for name in SCORES}
+        slow_looks[300].set_result(replace(BRIDGE, reasons=reasons))
+        async with asyncio.timeout(10):
+            while {r[0] for r in await _results(db_session, one, other)} != {"done"}:
+                await asyncio.sleep(0.02)
+    assert [*slow_looks] == [300]
+
+
+@pytest.mark.asyncio
+async def test_one_photo_finds_out_whether_there_are_answers_again(
+    client, analysis, switched_on, slow_looks, pair_file
+):
+    for number in range(4):
+        await pair_file(f"L{number}.jpg", (300 + number, 200))
+    paused, running = {}, {}
+    await analysis.start_waiting(paused, running)
+    await _until(lambda: len(slow_looks) == 2)
+    limited, late = slow_looks.values()
+    limited.set_exception(assistants.LimitReached("The weekly limit is reached."))
+    await _until(lambda: paused)
+    late.set_result(BRIDGE)
+    await asyncio.gather(*(look.task for look in running.values()))
+    # The late answer does not end the pause.
+    state = (await client.get("/v1/ai")).json()
+    assert state["problem"] == "The weekly limit is reached."
+    await analysis.start_waiting(paused, running)
+    assert not running
+
+    slow_looks.clear()
+    paused.clear()
+    await analysis.start_waiting(paused, running)
+    await analysis.start_waiting(paused, running)
+    assert len(running) == 1
+    await _until(lambda: slow_looks)
+    [answer] = slow_looks.values()
+    answer.set_result(BRIDGE)
+    await asyncio.gather(*(look.task for look in running.values()))
+    await analysis.start_waiting(paused, running)
+    assert len(running) == 2
+    await _until(lambda: len(slow_looks) == 3)
+    for answer in slow_looks.values():
+        if not answer.done():
+            answer.set_result(BRIDGE)
+    await asyncio.gather(*(look.task for look in running.values()))
+    assert (await client.get("/v1/ai")).json()["problem"] is None
+
+
+@pytest.mark.asyncio
+async def test_large_import_leaves_places_for_other_accounts(
+    analysis, switched_on, slow_looks, pair_file, db_session
+):
+    other = models.User(
+        id=uuid.uuid4(), email=f"{uuid.uuid4()}@example.com", password_hash="-"
+    )
+    db_session.add(other)
+    await db_session.commit()
+    settings = analysis.AnalysisSettings(enabled=True)
+    await analysis.save_settings(db_session, other.id, settings)
+    await db_session.commit()
+    for number in range(4):
+        await pair_file(f"M{number}.jpg", (300 + number, 200))
+    paused, running = {}, {}
+    await analysis.start_waiting(paused, running)
+    await _until(lambda: len(slow_looks) == 2)
+    theirs = await pair_file("T.jpg", (400, 200), user_id=other.id)
+    row = await db_session.get(models.PhotoAnalysis, theirs)
+    row.user_id = other.id
+    await db_session.commit()
+    [*slow_looks.values()][0].set_result(BRIDGE)
+    await asyncio.wait(
+        [look.task for look in running.values()], return_when=asyncio.FIRST_COMPLETED
+    )
+    await analysis.start_waiting(paused, running)
+    assert theirs in running
+    await _until(lambda: 400 in slow_looks)
+    for answer in slow_looks.values():
+        if not answer.done():
+            answer.set_result(BRIDGE)
+    await asyncio.gather(*(look.task for look in running.values()))

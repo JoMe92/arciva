@@ -7,6 +7,28 @@ The app SHALL show the photos of the phone and those of the server in one timeli
 - **WHEN** a photo of the phone is also on the server
 - **THEN** it is shown once and marked as backed up
 
+### Requirement: Connection with a server
+The app SHALL ask for the address of a server before the login, and SHALL send a password over HTTP only if the user typed `http://` or if the server is in a home network.
+
+#### Scenario: Address without a scheme
+- **WHEN** a user enters `raspberrypi:8000`
+- **THEN** the app tries HTTPS first, then HTTP, and shows the login of the server
+
+#### Scenario: Server in the internet without HTTPS
+- **WHEN** a user enters `photos.example.com`, and nothing answers there to HTTPS
+- **THEN** the app does not try HTTP, and says that no server answers
+
+#### Scenario: Another server
+- **WHEN** a user chooses to change the server on the login page
+- **THEN** the app asks for the address again, and nothing on the old server changes
+
+### Requirement: Exported files
+The app SHALL share exported files with other apps, and SHALL save images and films in the gallery of the phone.
+
+#### Scenario: Collage for a post
+- **WHEN** a user exports a collage and chooses to share it
+- **THEN** the share sheet of the system opens with the image
+
 ### Requirement: Backup in the background
 The app SHALL send new photos and videos of the chosen albums to the server while it is closed, and SHALL continue after a break without sending a file twice.
 
@@ -17,6 +39,49 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 #### Scenario: Deleted on the server
 - **WHEN** a photo was deleted for good on the server and is still on the phone
 - **THEN** the backup does not bring it back
+
+#### Scenario: Turned on for the first time
+- **WHEN** a user turns the backup on and allows the access to the photos
+- **THEN** the photos of the camera are sent, and the user can add other albums
+
+#### Scenario: Only some photos are allowed
+- **WHEN** a user lets the app see only selected photos
+- **THEN** the backup stays off, and the app says what is missing
+
+#### Scenario: Place of a photo
+- **WHEN** a photo contains the place where it was taken
+- **THEN** the server gets the file unchanged, with the place
+
+#### Scenario: Mobile data
+- **WHEN** the phone has only mobile data, and the user has not allowed it
+- **THEN** the backup waits for another network
+
+#### Scenario: Another account or server
+- **WHEN** somebody else logs in on the phone, or the app is connected with another server
+- **THEN** no photos are sent until the backup is turned on again
+
+#### Scenario: One file cannot be sent
+- **WHEN** a file is too large for the server or cannot be read
+- **THEN** the other files are sent, and the settings name the file and the reason
+
+### Requirement: Memory cards and drives
+The app SHALL import photos and videos from a folder of a connected memory card or drive, into the library or a project. The user SHALL be able to have them copied to the phone first. Each copy SHALL be compared with the card. Nothing on the card SHALL be changed.
+
+#### Scenario: Card without a connection
+- **WHEN** a user copies a card to the phone for a new project while no server can be reached
+- **THEN** the card can be taken out after the copies, and the photos arrive in the project once the backup reaches the server
+
+#### Scenario: Card is pulled out
+- **WHEN** the card is pulled out during the import
+- **THEN** the import stops with a message, and goes on with the missing files once it is connected again
+
+#### Scenario: Too little space on the phone
+- **WHEN** the files do not fit on the phone
+- **THEN** the app only offers to send them directly from the card
+
+#### Scenario: Another project with the same name
+- **WHEN** photos of an import still wait on the phone, and another project with the same name gets photos of a card
+- **THEN** every photo arrives in its own project
 
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.

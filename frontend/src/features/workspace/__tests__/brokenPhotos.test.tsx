@@ -39,6 +39,13 @@ it('marks photos in the film strip that could not be processed, and loads nothin
   expect(good.querySelector('img')).toHaveAttribute('src', '/good.jpg')
 })
 
+it('says it in the large view, also when the import itself has ended', () => {
+  const damaged = photo('damaged', { metadataWarnings: ['DERIVATIVES_FAILED'], thumbSrc: null })
+  render(strip([damaged]))
+  expect(screen.getByText(/file is damaged or missing/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /damaged.jpg, could not be processed/ })).toBeVisible()
+})
+
 it('shows the placeholder for a picture that is gone, until there is another one', () => {
   const { rerender } = render(strip([photo('gone')]))
   const button = screen.getByRole('button', { name: 'View gone.jpg' })

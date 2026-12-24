@@ -13,11 +13,17 @@
 ## 3. Android: photos of the phone
 - [ ] 3.1 Test on a device: a grid with 50,000 photos, and a film with a transition
 - [ ] 3.2 App with pairing
+  - [x] App for Android with the existing interface, connection with a server, sharing and saving
+  - [ ] Checked on a device
 - [ ] 3.3 Backup in the background
+  - [x] Choice of albums, only what the server does not know, goes on after a break
+  - [ ] Checked on a device for a few days, with the app closed
 
 ## 4. Android: offline
 - [ ] 4.0 Rust packages for rendering without Python
 - [ ] 4.1 Memory cards and drives
+  - [x] Import directly, or copied to the phone and compared first
+  - [ ] Checked on a device with a card and a drive
 - [ ] 4.2 Synchronisation
   - [x] Server: changes of a device are merged, nothing gets lost
   - [ ] App: keep changes, send them, get those of the server

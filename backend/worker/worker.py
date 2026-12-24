@@ -34,6 +34,7 @@ from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_s
 from backend.app.services import (
     accounts,
     annotations,
+    broken_photos,
     creations,
     edit_images,
     galleries,
@@ -525,6 +526,10 @@ async def _ingest_asset(asset_id: str):
                     pixel_hash = None
             else:
                 warnings.append("DERIVATIVES_FAILED")
+            if processed and await asyncio.to_thread(
+                broken_photos.ends_too_early, source_path
+            ):
+                warnings.append(broken_photos.INCOMPLETE)
             if is_video:
                 # Different videos can begin with the same picture.
                 pixel_hash = None

@@ -10,7 +10,10 @@ import {
   mediaLabel,
   photoFiles,
 } from '../../../shared/photoFiles'
+import { chooseCard, type Card } from '../../../shared/card'
+import { isNative } from '../../../shared/native'
 import { formatBytes } from '../photoFacts'
+import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
 import { CheckIcon, ChevronRightIcon } from './icons'
 
@@ -19,6 +22,7 @@ type ChosenPhoto = { key: string; file: File; url: string; selected: boolean }
 export type ImportDialogProps = {
   /** Without one, the photos go into the library only. */
   projectId?: string
+  projectName?: string
   onClose: () => void
   /** Photos of this device to upload. */
   onFiles: (files: File[]) => void
@@ -151,8 +155,17 @@ function FolderRow({
 }
 
 /** Brings photos of this device or of the library into the project. */
-export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: ImportDialogProps) {
+export default function ImportDialog({
+  projectId,
+  projectName,
+  onClose,
+  onFiles,
+  onAdded,
+}: ImportDialogProps) {
   const [fromLibrary, setFromLibrary] = useState(false)
+  const [card, setCard] = useState<Card | null>(null)
+  const [cardError, setCardError] = useState<string | null>(null)
+  const [readingCard, setReadingCard] = useState(false)
   const [photos, setPhotos] = useState<ChosenPhoto[]>([])
   const [leftOut, setLeftOut] = useState(0)
   const [unreadable, setUnreadable] = useState<string[]>([])
@@ -222,6 +235,26 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
         onAdded={() => onAdded?.()}
       />
     )
+  }
+
+  if (card) {
+    return (
+      <ImportFromCard
+        card={card}
+        projectId={projectId}
+        projectName={projectName}
+        onBack={() => setCard(null)}
+        onClose={onClose}
+      />
+    )
+  }
+
+  const readCard = () => {
+    setCardError(null)
+    setReadingCard(true)
+    chooseCard()
+      .then(setCard, (error: Error) => setCardError(error.message))
+      .finally(() => setReadingCard(false))
   }
 
   const chooseFiles = () => filesRef.current?.click()
@@ -344,6 +377,14 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
                 </span>
               </button>
             )}
+            {isNative() ? (
+              <button type="button" onClick={readCard} disabled={readingCard} className={source}>
+                <span className="text-subhead">Memory card or drive</span>
+                <span className="text-footnote text-text-muted">
+                  {readingCard ? 'Looking for photos…' : 'Connect it, and choose its folder DCIM'}
+                </span>
+              </button>
+            ) : null}
             {projectId ? (
               <button type="button" onClick={() => setFromLibrary(true)} className={source}>
                 <span className="text-subhead">From the library</span>
@@ -359,6 +400,11 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
             )}
           </div>
         )}
+        {cardError ? (
+          <p role="alert" className="field-error mt-3">
+            {cardError}
+          </p>
+        ) : null}
         {leftOut ? (
           <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
             {leftOut === 1

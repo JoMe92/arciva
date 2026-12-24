@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
+from ..deps import get_settings
 from ..storage import PosixStorage
 from . import assistants
 from .annotations import write_photo_metadata
@@ -28,7 +30,6 @@ from .upright import turn_unchecked
 
 logger = logging.getLogger("arciva.analysis")
 
-AT_ONCE = 2
 MAX_ATTEMPTS = 3
 POLL_SECONDS = 2
 #: How long all photos of an account wait after the assistant was not available.
@@ -322,9 +323,17 @@ async def _opinion_of_partner(
     )
 
 
-async def _first_of_pair(db: AsyncSession, asset: models.Asset) -> UUID:
-    """The JPEG if both files wait. The RAW file takes over its result afterwards."""
-    if is_raw(asset) and (partner := await find_partner(db, asset)):
+async def _may_start(
+    db: AsyncSession, asset: models.Asset, running: Collection[UUID]
+) -> UUID | None:
+    """The JPEG if both files wait. The RAW file takes over its result afterwards.
+
+    ``None`` as long as the assistant looks at the photo or at its other file.
+    """
+    partner = await find_partner(db, asset)
+    if asset.id in running or (partner and partner.id in running):
+        return None
+    if partner and is_raw(asset):
         known = await db.get(models.PhotoAnalysis, partner.id)
         if known and known.status == models.AnalysisStatus.WAITING:
             return partner.id
@@ -402,67 +411,124 @@ async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> No
             await db.commit()
 
 
-async def _next_photos(paused: set[UUID]) -> list[tuple[UUID, UUID]]:
+class _Look(NamedTuple):
+    user_id: UUID
+    task: asyncio.Task[None]
+
+
+async def _next_photos(
+    paused: Collection[UUID], running: Mapping[UUID, _Look]
+) -> list[tuple[UUID, UUID]]:
+    """As many as there are free places, with their users."""
+    chosen: dict[UUID, UUID] = {}
+    at_once = get_settings().ai_photos_at_once
     async with SessionLocal() as db:
-        users = await db.scalars(select(models.PhotoAnalysis.user_id).where(_WAITING))
-        for user_id in set(users) - paused:
+        users = await db.scalars(
+            select(models.PhotoAnalysis.user_id).where(_WAITING).distinct()
+        )
+        busy = Counter(look.user_id for look in running.values())
+        # Those with the fewest first, so that a large import does not block the others.
+        for user_id in sorted(set(users) - set(paused), key=lambda id_: busy[id_]):
+            free = at_once - len(running) - len(chosen)
+            if free <= 0:
+                break
             settings = await load_settings(db, user_id)
             if not settings.enabled:
                 continue
+            if settings.problem:
+                # One is enough to find out whether there are answers again.
+                if busy[user_id]:
+                    continue
+                free = 1
             assets = await db.scalars(
                 select(models.Asset)
                 .join(
                     models.PhotoAnalysis,
                     models.PhotoAnalysis.asset_id == models.Asset.id,
                 )
-                .where(_WAITING, models.PhotoAnalysis.user_id == user_id)
+                .where(
+                    _WAITING,
+                    models.PhotoAnalysis.user_id == user_id,
+                    models.Asset.id.not_in(list(running)),
+                )
                 .order_by(models.PhotoAnalysis.attempts, models.PhotoAnalysis.queued_at)
-                # Both files of a pair may be among them.
-                .limit(AT_ONCE * 2)
+                # The other files of pairs may be among them.
+                .limit(free * 2 + len(running))
             )
-            ids = dict.fromkeys([await _first_of_pair(db, a) for a in assets.all()])
-            if ids:
-                return [(user_id, id_) for id_ in list(ids)[:AT_ONCE]]
-    return []
+            for asset in assets.all():
+                if id_ := await _may_start(db, asset, {*running, *chosen}):
+                    chosen[id_] = user_id
+                    free -= 1
+                if not free:
+                    break
+    return [(user_id, id_) for id_, user_id in chosen.items()]
 
 
 _WAITING = models.PhotoAnalysis.status == models.AnalysisStatus.WAITING
 
 
-async def analyze_waiting(paused_until: dict[UUID, float]) -> bool:
-    """Look at the next photos. Returns whether there were any."""
-    now = asyncio.get_running_loop().time()
-    photos = await _next_photos({u for u, until in paused_until.items() if until > now})
-    if not photos:
-        return False
-    results = await asyncio.gather(
-        *(analyze(asset_id) for _, asset_id in photos),
-        return_exceptions=True,
-    )
-    user_id = photos[0][0]
-    problem: assistants.NotReady | None = None
-    for result in results:
-        if isinstance(result, assistants.NotReady):
-            pause = _pause(result)
-            problem = result
-        elif isinstance(result, BaseException):
-            logger.error("analyze_waiting failed", exc_info=result)
-            pause = OTHER_PAUSE_SECONDS
+async def _analyze_for(
+    user_id: UUID, asset_id: UUID, paused_until: dict[UUID, float]
+) -> None:
+    """Look at one photo. All photos of the user wait if there are no answers."""
+    clock = asyncio.get_running_loop().time
+    try:
+        await analyze(asset_id)
+    except Exception as exc:
+        pause: float = OTHER_PAUSE_SECONDS
+        if isinstance(exc, assistants.NotReady):
+            pause = _pause(exc)
         else:
-            continue
-        paused_until[user_id] = asyncio.get_running_loop().time() + pause
-    await _set_problem(user_id, problem)
-    return True
+            logger.error("analyze: asset=%s failed", asset_id, exc_info=exc)
+        # Others that run at the same time may know better how long it takes.
+        until = max(paused_until.get(user_id, 0), clock() + pause)
+        paused_until[user_id] = until
+        if isinstance(exc, assistants.NotReady):
+            await _set_problem(user_id, exc)
+        return
+    # A late answer to an earlier question does not end the pause.
+    if paused_until.get(user_id, 0) <= clock():
+        await _set_problem(user_id, None)
+
+
+async def start_waiting(
+    paused_until: dict[UUID, float], running: dict[UUID, _Look]
+) -> None:
+    """Give the free places to the next photos."""
+    for asset_id in [id_ for id_, look in running.items() if look.task.done()]:
+        if error := running.pop(asset_id).task.exception():
+            logger.error("analyze: asset=%s failed", asset_id, exc_info=error)
+    if len(running) >= get_settings().ai_photos_at_once:
+        return
+    now = asyncio.get_running_loop().time()
+    paused = {user for user, until in paused_until.items() if until > now}
+    for user_id, asset_id in await _next_photos(paused, running):
+        task = asyncio.create_task(_analyze_for(user_id, asset_id, paused_until))
+        running[asset_id] = _Look(user_id, task)
 
 
 async def analyze_forever() -> None:
     """Runs beside the jobs of the worker, so that imports never wait for an answer."""
     paused_until: dict[UUID, float] = {}
-    while True:
-        try:
-            busy = await analyze_waiting(paused_until)
-        except Exception:
-            logger.exception("analyze_forever: next attempt follows")
-            busy = False
-        if not busy:
-            await asyncio.sleep(POLL_SECONDS)
+    running: dict[UUID, _Look] = {}
+    try:
+        while True:
+            try:
+                await start_waiting(paused_until, running)
+            except Exception:
+                logger.exception("analyze_forever: next attempt follows")
+                await asyncio.sleep(POLL_SECONDS)
+            if running:
+                # The next photo starts at once, not when the slowest one is done.
+                await asyncio.wait(
+                    [look.task for look in running.values()],
+                    timeout=POLL_SECONDS,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            else:
+                await asyncio.sleep(POLL_SECONDS)
+    finally:
+        tasks = [look.task for look in running.values()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

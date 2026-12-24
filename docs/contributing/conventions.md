@@ -31,6 +31,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | --- | --- |
 | Backend, in `backend/` | `black --check .`, `flake8 .`, `pytest -q` |
 | Rust, in `native/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` |
+| Android, in `mobile/android/`, not on ARM | `./gradlew lintDebug testDebugUnitTest` |
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
@@ -42,6 +43,7 @@ CI uses `black` 24.3.0.
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
+| `android.yml` | Builds the app for Android, and tests it in an emulator |
 | `docker-check.yml` | Builds the image |
 | `codeql.yml` | Security analysis |
 | `commit-lint.yml` | Title of the pull request |

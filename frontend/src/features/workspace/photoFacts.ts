@@ -177,9 +177,30 @@ export function buildMetadataRows(metadata: Metadata): InspectorField[] {
     .sort((a, b) => a.label.localeCompare(b.label))
 }
 
+/** Nothing can be shown of the photo, although the import has ended. */
+export const isBroken = ({
+  status,
+  metadataWarnings,
+}: Pick<Photo, 'status'> & Partial<Pick<Photo, 'metadataWarnings'>>) =>
+  status === 'ERROR' ||
+  status === 'MISSING_SOURCE' ||
+  Boolean(metadataWarnings?.includes('DERIVATIVES_FAILED'))
+
+/** What is wrong with the photo in a few words, or null. */
+export const problemOf = (photo: Parameters<typeof isBroken>[0]) =>
+  isBroken(photo)
+    ? 'could not be processed'
+    : photo.metadataWarnings?.includes('INCOMPLETE_FILE')
+      ? 'file is incomplete'
+      : null
+
 const WARNINGS: [RegExp, string][] = [
   [/^MISSING_ORIGINAL/, 'The original file is missing.'],
-  [/^DERIVATIVES_FAILED/, 'The preview of this photo could not be created.'],
+  [/^DERIVATIVES_FAILED/, 'This photo could not be read. The file may be damaged.'],
+  [
+    /^INCOMPLETE_FILE/,
+    'The file ends too early, so a part of the photo is missing. If you still have it on the memory card, import it again.',
+  ],
   [/^RAW_/, 'The RAW file could not be read completely, so the preview may be missing.'],
 ]
 

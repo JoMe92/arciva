@@ -335,6 +335,8 @@ pub struct LibraryRow {
     ai_pick: Option<u8>,
     #[pyo3(item(12))]
     exported: Option<u8>,
+    #[pyo3(item(13))]
+    broken: Option<u8>,
 }
 
 /// A photo in a project. The order is that of `_LINK_COLUMNS` in `services/library.py`.
@@ -408,6 +410,7 @@ struct LibraryPhoto<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
     exported: bool,
+    broken: bool,
     width: Option<u32>,
     height: Option<u32>,
     created_at: String,
@@ -500,6 +503,7 @@ fn library_photo<'a>(
         original_filename: row.original_filename.as_deref(),
         kind: kind(row.format.as_deref().unwrap_or_default()),
         exported: row.exported == Some(1),
+        broken: row.broken == Some(1),
         width: row.width,
         height: row.height,
         created_at: utc(&row.created_at),

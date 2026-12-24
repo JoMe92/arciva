@@ -1,4 +1,5 @@
 import React from 'react'
+import { styleSystemBars } from './native'
 
 export type ThemeMode = 'light' | 'dark'
 export type ThemePreference = ThemeMode | 'system'
@@ -38,6 +39,7 @@ const resolveMode = (preference: ThemePreference, systemDark: boolean): ThemeMod
 const applyMode = (mode: ThemeMode) => {
   document.documentElement.dataset.theme = mode
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[mode])
+  styleSystemBars(mode)
 }
 
 /** Sets the theme before anything is drawn. */

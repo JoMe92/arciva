@@ -986,6 +986,10 @@ class ExportJob(Base):
     artifact_filename: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     artifact_size: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Names of photos that could not be read and are missing in the export.
+    skipped: Mapped[Optional[list[str]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

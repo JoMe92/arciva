@@ -19,7 +19,7 @@ from backend.app.originals import (
     OriginalsLocation,
     OriginalsUnavailable,
 )
-from backend.app.services import raw_development, trash
+from backend.app.services import export_jobs, raw_development, trash
 from backend.app.storage import PosixStorage, copy_checked
 from backend.tools.move_originals import KEPT, MoveError, move_originals
 from backend.worker import worker
@@ -329,6 +329,29 @@ async def test_download_of_all_originals_says_why(
     drive.disconnect()
     response = await client.get("/v1/image-hub/originals.zip")
     assert response.status_code == 503
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("during_the_export", [False, True])
+async def test_an_export_does_not_call_photos_damaged_without_the_drive(
+    drive, add_photo, client, monkeypatch, during_the_export  # noqa: F811
+):
+    asset = await add_photo(_jpeg(), "a.jpg")
+    if during_the_export:
+
+        def render(*_):
+            drive.disconnect()
+            raise FileNotFoundError("a.jpg")
+
+        monkeypatch.setattr(export_jobs, "render_image", render)
+    else:
+        drive.disconnect()
+    response = await client.post(
+        "/v1/export-jobs", json={"photo_ids": [str(asset.id)], "settings": {}}
+    )
+    job = (await client.get(f"/v1/export-jobs/{response.json()['id']}")).json()
+    assert (job["status"], job["skipped"]) == ("failed", [])
+    assert job["error_message"] == str(OriginalsUnavailable())
 
 
 @pytest.fixture

@@ -166,12 +166,15 @@ async def apply_opinion(
     analysis.turned = turned
     analysis.error = None
     analysis.finished_at = datetime.now(timezone.utc)
+    # The stars it suggests are shown, too.
+    asset.changed_at = analysis.finished_at
     await db.commit()
     await write_photo_metadata(asset, None, new_description)
 
 
 async def analyze(asset_id: UUID) -> None:
     """Raises ``NotReady`` if the photo should wait."""
+    assistants.nobody_waits.set(True)
     async with SessionLocal() as db:
         asset = await db.get(models.Asset, asset_id)
         if asset is None:

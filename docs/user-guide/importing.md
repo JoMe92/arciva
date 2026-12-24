@@ -13,6 +13,15 @@ The import continues in the background while you look at other pages, and photos
 
 If a photo fails, the others continue. Arciva names the photo and the reason, and offers **Try again**.
 
+### Many photos at once
+
+You can start to look and rate while hundreds of photos are still on their way:
+
+- **JPEGs come first.** If your camera saves RAW and JPEG, you see every shot long before all RAW files are uploaded. A rating for the JPEG also counts for its RAW file.
+- **RAW photos** first show the picture of the camera. Arciva [develops them](raw.md#what-arciva-does-by-itself) afterwards.
+- **Photos without a picture yet** are at the end of the project, and move to their place once they are ready.
+- **Descriptions and suggestions** of the [AI](suggestions.md) follow in the background.
+
 ## From the library
 
 Choose **From the library** to add photos that are already in Arciva. They are not copied. With **Keep ratings and edits from other projects**, you continue from the work done there. Without it, the photos start fresh.

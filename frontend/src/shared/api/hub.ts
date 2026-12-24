@@ -1,6 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
+import type { PhotoChanges } from '../hooks/useChanges'
 
 export type ImageHubProject = {
   project_id: string
@@ -162,6 +163,12 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
     })
   )
 }
+
+/** Also names photos that are deleted by now. */
+export type LibraryChanges = PhotoChanges & { ids: string[] }
+
+export const fetchLibraryChanges = (since?: string) =>
+  get<LibraryChanges>('/v1/image-hub/changes', buildQueryString({ since }))
 
 /** Quarters of a full turn, clockwise. */
 export type Quarters = 1 | 2 | 3

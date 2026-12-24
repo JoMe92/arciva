@@ -9,19 +9,23 @@ import {
   fetchImageHubAssets,
   fetchImageHubFacets,
   fetchImageHubProjects,
+  fetchLibraryChanges,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
-import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
+import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
+import { LibraryUpdates } from '../../features/hub/libraryUpdates'
+import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
+  fetchLibraryChanges: vi.fn(),
   turnLibraryPhotos: vi.fn(),
 }))
 
@@ -32,7 +36,6 @@ vi.mock('../../shared/api/uploads', () => ({
 }))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../shared/api/assets', () => ({
-  getAsset: vi.fn(),
   linkAssetsToProject: vi.fn(async () => ({ items: [] })),
 }))
 vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
@@ -74,17 +77,22 @@ function renderLibrary() {
             />
           </Routes>
           <ImportStatus />
+          <LibraryUpdates />
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
   )
 }
 
+const NO_CHANGES = { until: 'now', complete: true, processing: 0, developing: 0, ids: [] }
+const SLOW = { timeout: 5000 }
+
 const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
 
 describe('Library', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(fetchLibraryChanges).mockReset().mockResolvedValue(NO_CHANGES)
     vi.mocked(fetchImageHubProjects).mockResolvedValue({
       projects: [
         { project_id: 'p1', name: 'Alps', asset_count: 5 },
@@ -309,50 +317,41 @@ describe('Library', () => {
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {
-    const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
-    vi.mocked(getAsset)
-      .mockResolvedValueOnce(status('PROCESSING'))
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }))
-      .mockResolvedValue(status('READY'))
     renderLibrary()
     await tile('one')
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalledTimes(1))
     expect(fetchAssets).toHaveBeenCalledTimes(1)
 
-    vi.useFakeTimers()
-    try {
-      const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
-      fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
-      await vi.advanceTimersByTimeAsync(4000)
-      expect(fetchAssets).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(60000)
-      expect(fetchAssets).toHaveBeenCalledTimes(2)
-      expect(getAsset).toHaveBeenCalledTimes(4)
-    } finally {
-      vi.useRealTimers()
-    }
+    const fresh = { ...photo('new'), taken_at: '2024-05-02T10:00:00' }
+    fetchAssets.mockResolvedValue({ assets: [fresh], total: 1, next_cursor: null, buckets: [] })
+    vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+
+    expect(await screen.findByRole('button', { name: /^new.jpg/ }, SLOW)).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    expect(screen.getByText('241 photos')).toBeInTheDocument()
+    // Only the new photo was loaded, not the whole library.
+    expect(fetchAssets).toHaveBeenCalledTimes(2)
+    expect(fetchAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: { ids: ['new'] } })
+    )
   })
 
   it('shows an import that was processed while another page was open', async () => {
-    vi.mocked(getAsset).mockReset()
-    // The server answers only once the other page is open, however slow the machine is.
-    let finish: (asset: AssetDetail) => void = () => {}
-    vi.mocked(getAsset).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     renderLibrary()
-    await tile('one')
-    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
-    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
-    await screen.findByText('1 photo imported')
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
     await screen.findByText(/Workspace/)
-    expect(fetchAssets).toHaveBeenCalledTimes(1)
+    const before = fetchAssets.mock.calls.length
 
-    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 5000 })
-    await act(async () => finish({ status: 'READY' } as AssetDetail))
-    expect(fetchAssets).toHaveBeenCalledTimes(1)
+    vi.mocked(fetchLibraryChanges).mockClear()
+    vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
+    act(() => expectChanges())
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled(), SLOW)
+    expect(fetchAssets).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
-    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(before + 1))
   })
 
   it('moves selected photos to the trash and brings them back', async () => {

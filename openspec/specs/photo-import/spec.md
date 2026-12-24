@@ -134,6 +134,29 @@ The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker
 - **WHEN** one photo is uploaded while nothing else is processed
 - **THEN** its processing begins within 0.2 seconds
 
+### Requirement: Look at an event while it is imported
+Photos of a large import SHALL be shown before slower work is done. The JPEG files SHALL be uploaded before the RAW files. A RAW photo SHALL be shown with the picture that the camera stored in it, if that is large enough, and SHALL be developed when no import waits. The analysis by an AI SHALL give way to imports and requests.
+
+#### Scenario: RAW and JPEG of an event
+- **WHEN** a user imports the RAW and JPEG files of an event into a project
+- **THEN** every shot is shown as soon as one of its files is processed, and can be rated and edited while the import goes on
+
+#### Scenario: Photos that are still waiting
+- **WHEN** some photos of a project have no picture yet
+- **THEN** they follow after the photos that can be looked at
+
+#### Scenario: Stacked pair
+- **WHEN** the RAW file of a stacked pair still waits
+- **THEN** its JPEG is shown, and stays open when the RAW file takes its place
+
+#### Scenario: Rated before the RAW file arrived
+- **WHEN** a user rates a JPEG and its RAW file is imported afterwards
+- **THEN** the RAW file has the same rating
+
+#### Scenario: Server stops meanwhile
+- **WHEN** the worker stops while RAW photos wait to be developed
+- **THEN** they are developed after its next start
+
 ### Requirement: Photos do not wait in vain
 A photo that waits for its processing SHALL be processed once a worker runs, however long that takes. While photos of a project wait and no worker runs, the project SHALL say so.
 

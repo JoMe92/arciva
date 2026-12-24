@@ -859,6 +859,24 @@ class ImageHubAssetsPage(BaseModel):
     buckets: Optional[List[ImageHubDateBucket]] = None
 
 
+class PhotoChanges(BaseModel):
+    until: UtcDatetime = Field(..., description="`since` of the next request")
+    complete: bool = Field(..., description="False if everything has to be loaded")
+    processing: int = Field(..., description="Photos of the user in the import")
+    developing: int = Field(
+        ..., description="RAW photos shown with the picture of the camera so far"
+    )
+
+
+class ImageHubChanges(PhotoChanges):
+    ids: List[UUID] = Field(..., description="Also those of deleted photos")
+
+
+class ProjectChanges(PhotoChanges):
+    total: int = Field(..., description="All photos in the project")
+    items: List[AssetListItem]
+
+
 class PhotoIds(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1)
 

@@ -83,9 +83,28 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a client requests the first page of the library
 - **THEN** the server answers within 200 ms
 
+#### Scenario: Library with 30,000 photos
+- **WHEN** a user opens a library with 30,000 photos on a Raspberry Pi 5
+- **THEN** the first page has the same limit of 200 ms, and the page only draws the tiles near the screen
+
 #### Scenario: Update of an existing installation
 - **WHEN** a version with a new index starts with an older database
 - **THEN** the index is created and no data changes
+
+### Requirement: Only changes are loaded
+An open list SHALL ask for the photos that changed instead of loading itself again, and SHALL keep its position. The answer SHALL only name photos of the account that asks.
+
+#### Scenario: Import with an open library
+- **WHEN** photos are imported while a library with 30,000 photos is open
+- **THEN** only the new photos are loaded, and they appear in their place
+
+#### Scenario: Very many changes
+- **WHEN** more photos changed than one answer can name
+- **THEN** the answer says so, and the list is loaded again
+
+#### Scenario: Hidden page
+- **WHEN** the page is not visible
+- **THEN** it does not ask, and catches up when it is shown again
 
 ### Requirement: Jump to a date
 When a list sorted by date is much longer than the screen, the library SHALL show the month of the photos while scrolling, and SHALL offer a handle that leads to any position in the list.

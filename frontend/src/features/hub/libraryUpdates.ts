@@ -1,0 +1,188 @@
+import { useCallback, useRef } from 'react'
+import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { captureTime } from '../../shared/captureTime'
+import {
+  fetchImageHubAssets,
+  fetchLibraryChanges,
+  type FetchImageHubAssetsParams,
+  type ImageHubAsset,
+  type ImageHubAssetFilters,
+  type ImageHubAssetsPage,
+  type LibraryChanges,
+} from '../../shared/api/hub'
+import { useChanges, type AboutChanges } from '../../shared/hooks/useChanges'
+import { useAi } from '../ai/useAi'
+import { useImport } from './importPhotos'
+
+type Pages = InfiniteData<ImageHubAssetsPage>
+type Source = Pick<FetchImageHubAssetsParams, 'mode' | 'projectId' | 'year' | 'month' | 'day'>
+
+/** More are loaded faster with the whole list. */
+const MAX_IDS = 400
+/** They are part of the address, whose length is limited. */
+const IDS_PER_REQUEST = 100
+/** Counts and covers take the server longer than photos. */
+const OVERVIEW_MS = 20_000
+
+const LISTS = ['imagehub-assets']
+const OVERVIEWS = /^(ai-suggestions$|imagehub-(?!assets)|project-matches|projects$)/
+
+/** Higher comes first. The server sorts by the same. */
+function sortValue(asset: ImageHubAsset, { mode, projectId }: Source): number {
+  const link = asset.projects?.find((project) => project.project_id === projectId)
+  const time =
+    mode === 'project' ? link?.linked_at : (captureTime(asset.taken_at) ?? asset.created_at)
+  return time ? Date.parse(time) : 0
+}
+
+/**
+ * Loaded pages with the present state of the photos `ids`. `found` has those of them that
+ * belong to the list.
+ */
+export function withChanged(
+  data: Pages,
+  ids: ReadonlySet<string>,
+  found: ImageHubAsset[],
+  source: Source,
+  /** The list has an order of its own, which new photos do not change. */
+  keepOrder = false
+): Pages {
+  const news = new Map(found.map((asset) => [asset.asset_id, asset]))
+  let removed = 0
+  const pages = data.pages.map((page) => ({
+    ...page,
+    assets: page.assets.flatMap((asset) => {
+      if (!ids.has(asset.asset_id)) return [asset]
+      const next = news.get(asset.asset_id)
+      const stays = next && (keepOrder || sortValue(next, source) === sortValue(asset, source))
+      if (stays) {
+        news.delete(asset.asset_id)
+        return [next]
+      }
+      removed += 1
+      return []
+    }),
+  }))
+
+  let added = 0
+  const last = pages[pages.length - 1]
+  const compare = (a: ImageHubAsset, b: ImageHubAsset) =>
+    sortValue(b, source) - sortValue(a, source) || (a.asset_id < b.asset_id ? -1 : 1)
+  if (!keepOrder && last) {
+    const perPage = new Map<(typeof pages)[number], ImageHubAsset[]>()
+    for (const asset of news.values()) {
+      const page = pages.find(
+        ({ assets }) => assets.length && compare(asset, assets[assets.length - 1]) < 0
+      )
+      // Otherwise it follows with a page that is not loaded yet.
+      if (!page && last.next_cursor) continue
+      added += 1
+      perPage.set(page ?? last, [...(perPage.get(page ?? last) ?? []), asset])
+    }
+    for (const [page, assets] of perPage) page.assets = [...page.assets, ...assets].sort(compare)
+  }
+
+  // The cursor is the number of photos that were listed.
+  const loaded = pages.reduce((count, page) => count + page.assets.length, 0)
+  if (last?.next_cursor) last.next_cursor = String(loaded)
+  const total = Math.max((pages[0]?.total ?? 0) + added - removed, loaded)
+  return { ...data, pages: pages.map((page) => ({ ...page, total })) }
+}
+
+async function load(ids: string[], source: Source, filters?: ImageHubAssetFilters) {
+  const parts = []
+  for (let start = 0; start < ids.length; start += IDS_PER_REQUEST)
+    parts.push(ids.slice(start, start + IDS_PER_REQUEST))
+  const pages = await Promise.all(
+    parts.map((part) =>
+      fetchImageHubAssets({ ...source, limit: part.length, filters: { ...filters, ids: part } })
+    )
+  )
+  return pages.flatMap((page) => page.assets)
+}
+
+/**
+ * Brings changed photos into the lists of the library that are open. The others are loaded
+ * when they are opened again. Resolves to false if a list was being loaded.
+ */
+export async function updateLists(queryClient: QueryClient, ids: string[]): Promise<boolean> {
+  if (!ids.length) return true
+  if (ids.length > MAX_IDS) {
+    void queryClient.invalidateQueries({ queryKey: LISTS })
+    return true
+  }
+  void queryClient.invalidateQueries({ queryKey: LISTS, type: 'inactive', refetchType: 'none' })
+  const lists = queryClient.getQueryCache().findAll({ queryKey: LISTS, type: 'active' })
+  const done = await Promise.all(
+    lists.map(async (list) => {
+      const before = list.state.data as Pages | undefined
+      if (list.state.fetchStatus !== 'idle') return false
+      if (!before) return true
+      const [, source, filters] = list.queryKey as [string, Source, ImageHubAssetFilters?]
+      const only = filters?.ids && new Set(filters.ids)
+      const wanted = only ? ids.filter((id) => only.has(id)) : ids
+      if (!wanted.length) return true
+      const found = await load(wanted, source, filters)
+      // A page that arrived or a photo that was removed meanwhile must not get lost.
+      if (list.state.fetchStatus !== 'idle' || list.state.data !== before) return false
+      queryClient.setQueryData(
+        list.queryKey,
+        withChanged(before, new Set(wanted), found, source, Boolean(only))
+      )
+      return true
+    })
+  )
+  return done.every(Boolean)
+}
+
+/** After the user changed these photos. Without ids, everything is loaded again. */
+export async function refreshLibrary(queryClient: QueryClient, ids?: string[]) {
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      /^(asset-detail|trash)$/.test(String(queryKey[0])) || OVERVIEWS.test(String(queryKey[0])),
+  })
+  const updated = ids && (await updateLists(queryClient, ids).catch(() => false))
+  if (!updated) void queryClient.invalidateQueries({ queryKey: LISTS })
+}
+
+/** Brings imported, developed and analyzed photos to all pages. */
+export function LibraryUpdates() {
+  const queryClient = useQueryClient()
+  const importing = useImport()?.running ?? false
+  const analyzing = Boolean(useAi().data?.waiting)
+  const overviews = useRef({ outdated: false, at: 0 })
+
+  const apply = useCallback(
+    async ({ complete, ids }: LibraryChanges, { finished }: AboutChanges) => {
+      if (!complete) {
+        await refreshLibrary(queryClient)
+        return true
+      }
+      if (ids.length && !(await updateLists(queryClient, ids))) return false
+      const changed = new Set(ids)
+      if (changed.size)
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === 'asset-detail' && changed.has(String(queryKey[1])),
+        })
+      const state = overviews.current
+      state.outdated ||= changed.size > 0
+      if (state.outdated && (finished || performance.now() - state.at > OVERVIEW_MS)) {
+        overviews.current = { outdated: false, at: performance.now() }
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => OVERVIEWS.test(String(queryKey[0])),
+        })
+      }
+      // Its years and months have numbers, which only the server knows.
+      if (finished)
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === LISTS[0] && (queryKey[1] as Source).mode === 'date',
+        })
+      return true
+    },
+    [queryClient]
+  )
+  useChanges(fetchLibraryChanges, apply, importing || analyzing)
+  return null
+}

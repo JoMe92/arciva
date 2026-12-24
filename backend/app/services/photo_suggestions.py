@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -28,6 +28,15 @@ class Suggestion(NamedTuple):
 
 def stars(score: int) -> int:
     return next((stars for limit, stars in _STARS_FROM if score >= limit), 1)
+
+
+def stars_of(score: ColumnElement[int]) -> ColumnElement[int | None]:
+    """The same in the database, and nothing for a photo without a score."""
+    return case(
+        (score.is_(None), None),
+        *((score >= limit, stars) for limit, stars in _STARS_FROM),
+        else_=1,
+    )
 
 
 async def pick_limit(db: AsyncSession, user_id: UUID) -> int:

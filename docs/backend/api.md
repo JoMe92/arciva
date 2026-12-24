@@ -32,6 +32,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `GET`, `POST /v1/projects` | List, create |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
+| `GET /v1/projects/{id}/assets/changes?since=` | Only the photos that are new or changed |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |
 | `POST /v1/projects/{id}/assets:remove`, `assets:restore` | Take photos out, and undo it |
@@ -89,7 +90,8 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 | Request | Purpose |
 | --- | --- |
-| `GET /v1/image-hub/assets` | Search and filter the library |
+| `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos |

@@ -31,7 +31,7 @@ from .routers import (
     processing,
 )
 from .logging_utils import setup_logging
-from .services import jobs
+from .services import annotations, jobs
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -180,6 +180,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         if s.redis_url:
             yield
+            await annotations.finish_writing()
             return
         from backend.worker.local import LocalJobs
 

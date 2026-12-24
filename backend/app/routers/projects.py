@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from .. import models, schemas
 from ..db import get_db
@@ -18,6 +19,15 @@ from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
+# Reading the metadata of all covers takes longer than everything else.
+_COVER_COLUMNS = load_only(
+    models.Asset.sha256,
+    models.Asset.turn,
+    models.Asset.developed,
+    models.Asset.width,
+    models.Asset.height,
+    raiseload=True,
+)
 
 
 async def load_preview_map(
@@ -25,7 +35,9 @@ async def load_preview_map(
     project_ids: list[UUID],
     *,
     user_id: UUID,
+    count: int = MAX_PREVIEW_IMAGES,
 ) -> dict[UUID, list[schemas.ProjectPreviewImage]]:
+    """Up to ``count`` covers for each project. Chosen ones are always complete."""
     if not project_ids:
         return {}
 
@@ -43,6 +55,7 @@ async def load_preview_map(
                 models.ProjectAsset.preview_order.asc().nulls_last(),
                 models.ProjectAsset.added_at.desc(),
             )
+            .options(_COVER_COLUMNS)
         )
     ).all()
 
@@ -66,7 +79,7 @@ async def load_preview_map(
         for pid, entries in preview_map.items()
     }
     slots_remaining: dict[UUID, int] = {
-        pid: MAX_PREVIEW_IMAGES - len(preview_map.get(pid, [])) for pid in project_ids
+        pid: count - len(preview_map.get(pid, [])) for pid in project_ids
     }
     fallback_targets = [pid for pid in project_ids if slots_remaining.get(pid, 0) > 0]
 
@@ -105,8 +118,9 @@ async def load_preview_map(
                 select(models.ProjectAsset, models.Asset)
                 .join(ranked, ranked.c.link_id == models.ProjectAsset.id)
                 .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
-                .where(ranked.c.rank <= MAX_PREVIEW_IMAGES)
+                .where(ranked.c.rank <= count)
                 .order_by(models.ProjectAsset.project_id, ranked.c.rank)
+                .options(_COVER_COLUMNS)
             )
         ).all()
         for link, asset in fallback_rows:

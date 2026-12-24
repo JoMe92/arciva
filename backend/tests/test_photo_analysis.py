@@ -41,6 +41,7 @@ if sys.argv[1:] == ["auth", "status"]:
     print(json.dumps({{"loggedIn": (here / "signed-in").exists()}}))
     sys.exit()
 (here / "call.json").write_text(json.dumps([sys.argv, dict(os.environ), sys.stdin.read()]))
+(here / "niceness").write_text(str(os.nice(0)))
 print(json.dumps({{"type": "system"}}))
 print((here / "result.json").read_text())
 """
@@ -189,6 +190,8 @@ async def test_photo_is_described_and_a_rating_suggested(
     assert "Answer in English" in arguments[-1]
     assert not {"SECRET_KEY", "ANTHROPIC_API_KEY"} & environment.keys()
     assert environment["CLAUDE_CONFIG_DIR"].endswith(str(USER))
+    # Imports and requests go first.
+    assert int((claude.folder / "niceness").read_text()) >= 10
     assert not await analysis.analyze_waiting({})
 
 

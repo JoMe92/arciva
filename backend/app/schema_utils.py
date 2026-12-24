@@ -34,6 +34,8 @@ ADDED_COLUMNS = {
         "keywords",
         "turn",
         "date_chosen",
+        "developed",
+        "changed_at",
     ),
     "project_assets": ("removed_at",),
 }

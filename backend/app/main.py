@@ -238,7 +238,7 @@ def create_app() -> FastAPI:
     with_docs = s.app_env.lower() in ("dev", "test")
     app = FastAPI(
         title="Arciva API",
-        version="0.49.0",
+        version="0.50.0",
         lifespan=lifespan,
         max_body_size=MAX_JSON_BYTES,
         docs_url="/docs" if with_docs else None,

@@ -1,6 +1,6 @@
 # Photos in the screenshots
 
-The screenshots show a test library, not photos of users. The photos come from [StockSnap](https://stocksnap.io/) and are free to use without conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). Camera data, dates and projects are made up. Some photos were changed to show duplicates, a tilted horizon and a dark photo, or turned into scans of film.
+The screenshots show a test library, not photos of users. The photos come from [StockSnap](https://stocksnap.io/) and are free to use without conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). Camera data, dates and projects are made up. Some photos were changed to show duplicates, a tilted horizon and a dark photo, or turned into scans of film. The places on the map are made up as well.
 
 | Photo | By |
 | --- | --- |

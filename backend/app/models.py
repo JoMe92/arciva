@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import enum
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -336,6 +337,43 @@ class AssetFolder(Base):
     exported: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
+class Upload(Base):
+    """A file that is on its way. It goes on after a break, also of the server."""
+
+    __tablename__ = "uploads"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # What the device says about the file, if it does.
+    sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # The photo of the account that already has this file.
+    duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class KnownFile(Base):
+    """A file that an account sent, but that is not the original of a photo.
+
+    It was merged into another photo, or its photo was deleted for good. Devices ask
+    for it, so that they do not send the file again.
+    """
+
+    __tablename__ = "known_files"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Made like `Asset.sha256`.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The photo that has this file now. NULL if it was deleted.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
 class ProjectAssetPair(Base):
     __tablename__ = "project_asset_pairs"
 
@@ -491,6 +529,14 @@ class MetadataState(Base):
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
     )
+    # When stars, label or flag were changed, and when the edits, on whatever device.
+    # NULL before these columns existed.
+    marked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    edited_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -588,6 +634,35 @@ class Look(Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class Creation(Base):
+    """A draft that a user makes of photos, such as a collage."""
+
+    __tablename__ = "creations"
+    __table_args__ = (Index("ix_creations_user", "user_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    # The project whose edits the photos have.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    #: Same format as schemas.CreationDocument.
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    # Rises with every change, so that two devices do not overwrite each other.
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    trashed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 
@@ -973,6 +1048,20 @@ class BulkImageExport(Base):
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+def _note_time(column: str) -> Callable[..., None]:
+    def note(state: MetadataState, value: Any, before: Any, _event: Any) -> None:
+        if value != before:
+            setattr(state, column, _now())
+
+    return note
+
+
+# When two devices changed the same photo, these times decide.
+for _name in ("rating", "color_label", "picked", "rejected"):
+    event.listen(getattr(MetadataState, _name), "set", _note_time("marked_at"))
+event.listen(MetadataState.edits, "set", _note_time("edited_at"))
 
 
 @event.listens_for(Session, "do_orm_execute")

@@ -197,7 +197,20 @@ export function GridView({
             <ThumbContent p={p} />
             <StackButton photo={p} onToggle={onToggleStack} className="right-0" />
           </div>
-          <ThumbCaption p={p} />
+          {/* The name belongs to the tile. The button above serves the keyboard. */}
+          <div
+            className="cursor-pointer"
+            onClick={(event) =>
+              onSelect?.(idx, {
+                shiftKey: event.shiftKey,
+                metaKey: event.metaKey,
+                ctrlKey: event.ctrlKey,
+              })
+            }
+            onDoubleClick={() => onOpen(idx)}
+          >
+            <ThumbCaption p={p} />
+          </div>
         </div>
       )}
     </PhotoGridLayout>

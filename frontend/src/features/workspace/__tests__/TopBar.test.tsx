@@ -119,7 +119,7 @@ describe('TopBar layout', () => {
       (item) => item.dataset.menuLabel
     )
     expect(names).toEqual([
-      'Auto enhance',
+      'Auto',
       'Social media image',
       'Copy edits',
       'Paste edits to 3 photos',

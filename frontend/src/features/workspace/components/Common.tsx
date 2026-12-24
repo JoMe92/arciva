@@ -189,7 +189,12 @@ export function ColorSwatch({
 }
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'muted' | 'accent'
-export type BadgeConfig = { label: string; tone: BadgeTone; icon?: React.ReactNode; ariaLabel: string }
+export type BadgeConfig = {
+  label: string
+  tone: BadgeTone
+  icon?: React.ReactNode
+  ariaLabel: string
+}
 
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
   success: 'bg-[var(--success,#34B37A)] text-white',
@@ -221,15 +226,28 @@ export function Badge({
   )
 }
 
-export function NoResults({ onReset }: { onReset: () => void }) {
+export function NoResults({
+  onReset,
+  onSearchMeaning,
+}: {
+  onReset: () => void
+  /** Only while words were searched, and photos can be found by what they show. */
+  onSearchMeaning?: () => void
+}) {
   return (
     <div className="grid place-items-center h-[60vh] text-center">
       <div className="inline-flex flex-col items-center gap-3 p-6 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
         <div className="text-base font-semibold">No matches</div>
         <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
-          Your filters hide all photos. Try lowering the minimum rating or clearing the color/type
-          filters.
+          {onSearchMeaning
+            ? 'No photo has these words. The search by meaning looks at what the photos show.'
+            : 'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'}
         </div>
+        {onSearchMeaning ? (
+          <button type="button" onClick={onSearchMeaning} className="btn btn--primary">
+            Search by meaning
+          </button>
+        ) : null}
         <button
           onClick={onReset}
           className="mt-1 px-3 py-2 rounded-md border border-[var(--border,#E1D3B9)] text-xs"

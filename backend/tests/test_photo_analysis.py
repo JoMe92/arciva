@@ -1058,16 +1058,19 @@ async def test_accepted_stars_say_where_they_come_from(
     path = f"/v1/projects/{link.project_id}/assets/interactions:apply"
     rate = {"asset_ids": [str(asset.id)], "rating": 3}
     reason = {"rating_reason": "Strong shapes."}
+    from backend.app.services.annotations import finish_writing
     from backend.app.storage import PosixStorage
 
     stored = await db_session.get(models.Asset, asset.id, populate_existing=True)
     file = PosixStorage.from_env().path_from_key(stored.storage_uri)
     assert (await client.post(path, json={**rate, **reason})).status_code == 200
     assert (await _state(db_session, link_id)).rating_basis["by"] == "assistant"
+    await finish_writing()
     said = read_exif(file)[2]["XMP:RatingBasis"]
     assert said == "Given by the assistant: Strong shapes."
     assert (await client.post(path, json=rate)).status_code == 200
     assert (await _state(db_session, link_id)).rating_basis is None
+    await finish_writing()
     assert not read_exif(file)[2].get("XMP:RatingBasis")
     await client.post("/v1/ai/ratings:take-back", json={"links": done["links"]})
 

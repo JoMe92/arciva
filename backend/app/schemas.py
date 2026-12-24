@@ -405,6 +405,9 @@ ProjectTags = Annotated[
 
 
 class ProjectCreate(BaseModel):
+    # Chosen by a device that makes projects without a connection. Sent again, it
+    # answers with the project that is there already.
+    id: Optional[UUID] = None
     title: str = Field(..., min_length=1)
     client: Optional[str] = None
     note: Optional[str] = None
@@ -451,18 +454,49 @@ class ProjectUpdate(BaseModel):
 
 
 # Uploads/Assets
+# Of the whole file, as lowercase hex.
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class UploadInitIn(BaseModel):
     filename: str = Field(min_length=1, max_length=1024)
     size_bytes: int = Field(ge=0)
     mime: str = Field(max_length=255)
     # Where the file was, from the folder the user chose.
     folder: Optional[str] = Field(default=None, max_length=4000)
+    # Finds a file that is already there, and errors on the way.
+    sha256: Optional[Sha256] = None
 
 
 class UploadInitOut(BaseModel):
     asset_id: UUID
     upload_token: str
     max_bytes: int
+    # The account has the file already. It need not be sent, only completed.
+    known: bool = False
+
+
+class UploadStateOut(BaseModel):
+    # The next request goes on from here.
+    received: int
+    complete: bool
+
+
+class FilesCheckIn(BaseModel):
+    checksums: list[Sha256] = Field(max_length=1000)
+
+
+class CheckedFileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    sha256: str
+    state: Literal["new", "present", "trashed", "deleted"]
+    # The photo with this file, unless it is new or deleted.
+    asset_id: Optional[UUID] = None
+
+
+class FilesCheckOut(BaseModel):
+    files: list[CheckedFileOut]
 
 
 class UploadCompleteIn(BaseModel):
@@ -582,6 +616,8 @@ class AssetListItem(BaseModel):
     metadata_state: Optional[PhotoEdits] = None
     # Imported from a folder for finished photos, so it is no original.
     exported: bool = False
+    # Quarters of a full turn that the photo was turned. Edits are for the turned photo.
+    turn: int = 0
 
 
 class StackedPhotos(BaseModel):
@@ -1131,6 +1167,112 @@ class ExportPrint(BaseModel):
     caption: Literal["none", "name", "title"] = "none"
 
 
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class _CreationPlace(BaseModel):
+    """A place on a page, in its unit. Parts of it can lie outside of the page."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    x: float = Field(ge=-20_000, le=20_000)
+    y: float = Field(ge=-20_000, le=20_000)
+    width: float = Field(ge=1, le=20_000)
+    height: float = Field(ge=1, le=20_000)
+
+
+class CreationPhoto(_CreationPlace):
+    type: Literal["photo"] = "photo"
+    asset_id: UUID
+    # The place is filled and the photo cut off, instead of shown as a whole.
+    fill: bool = True
+    # Which part is shown if the place is filled: 0 is left or top, 1 right or bottom.
+    focus_x: float = Field(default=0.5, ge=0, le=1)
+    focus_y: float = Field(default=0.5, ge=0, le=1)
+    zoom: float = Field(default=1, ge=1, le=8)
+
+
+class CreationText(_CreationPlace):
+    type: Literal["text"] = "text"
+    # Lines only break where the user breaks them, so they are the same everywhere.
+    text: str = Field(max_length=2000)
+    # Height of the letters, in the unit of the page.
+    size: float = Field(ge=1, le=2000)
+    color: HexColor = "#1f1e1b"
+    align: Literal["left", "center", "right"] = "left"
+
+
+class CreationPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    background: HexColor = "#ffffff"
+    # The last one is on top.
+    items: list[
+        Annotated[Union[CreationPhoto, CreationText], Field(discriminator="type")]
+    ] = Field(default_factory=list, max_length=60)
+
+
+class CreationSize(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    width: float
+    height: float
+    unit: Literal["mm", "px"]
+
+    @model_validator(mode="after")
+    def _possible(self) -> "CreationSize":
+        least, most = (20, 1200) if self.unit == "mm" else (100, 7100)
+        if not all(least <= edge <= most for edge in (self.width, self.height)):
+            raise ValueError(f"A page needs {least} to {most} {self.unit}")
+        return self
+
+
+class CreationDocument(BaseModel):
+    """What a draft looks like. All positions are final, so every device draws the same."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[1] = 1
+    size: CreationSize
+    pages: list[CreationPage] = Field(min_length=1, max_length=100)
+
+
+CreationFormat = Literal["JPEG", "PNG", "PDF"]
+CreationTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+
+
+class CreationIn(BaseModel):
+    kind: Literal["collage", "post"]
+    title: CreationTitle
+    project_id: Optional[UUID] = None
+    document: CreationDocument
+
+
+class CreationChange(BaseModel):
+    # That of the draft which was changed.
+    revision: int
+    title: CreationTitle
+    document: CreationDocument
+
+
+class CreationExportIn(BaseModel):
+    format: CreationFormat = "JPEG"
+    # Only this page, counted from 1. For devices that can do little with an archive.
+    page: Optional[int] = Field(default=None, ge=1)
+
+
+class CreationExport(BaseModel):
+    title: str
+    format: CreationFormat
+    document: CreationDocument
+
+
+class CreationJob(BaseModel):
+    job_id: UUID
+
+
 # What {…} in the name of an exported file can stand for.
 EXPORT_NAME_PARTS = ("name", "number", "date", "time", "project", "camera")
 
@@ -1156,6 +1298,8 @@ class ExportJobSettings(BaseModel):
     max_file_kb: Optional[int] = Field(default=None, ge=50, le=100_000)
     # One PDF with pages to print, instead of the photos. Their format and size follow.
     print_pages: Optional[ExportPrint] = None
+    # The pages of a draft instead of the photos. Only set by the server.
+    creation: Optional[CreationExport] = None
 
     @field_validator("name_pattern")
     @classmethod
@@ -1207,6 +1351,47 @@ class ExportJobOut(BaseModel):
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
     settings: ExportJobSettings
+
+
+class CreationAsset(BaseModel):
+    """A photo in a draft, with the edits that it has there."""
+
+    id: UUID
+    name: str
+    raw: bool
+    width: Optional[int]
+    height: Optional[int]
+    thumb_url: Optional[str]
+    medium_url: Optional[str]
+    grid_url: Optional[str]
+    preview_url: Optional[str]
+    edits: Optional[dict[str, Any]]
+
+
+class _CreationInfo(BaseModel):
+    id: UUID
+    kind: str
+    title: str
+    project_id: Optional[UUID]
+    revision: int
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class CreationSummary(_CreationInfo):
+    size: CreationSize
+    page_count: int
+    photo_count: int
+    first_page: CreationPage
+    # Small pictures for the first page.
+    thumbs: dict[UUID, Optional[str]]
+
+
+class CreationOut(_CreationInfo):
+    document: CreationDocument
+    photos: list[CreationAsset]
+    # Photos that are in the trash or deleted.
+    missing: list[UUID]
 
 
 class StorageSpace(BaseModel):
@@ -2005,6 +2190,29 @@ class QuickFixAdjustments(BaseModel):
         return {step.image for step in steps if isinstance(step, (ImageMask, Patch))}
 
 
+class QuickFixItem(BaseModel):
+    asset_id: UUID
+    adjustments: QuickFixAdjustments
+    # How long ago the edits were made, for a device that could not send them at once.
+    # They do not replace what was changed since then.
+    age_seconds: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+
+
+class QuickFixBatch(BaseModel):
+    items: List[QuickFixItem] = Field(min_length=1, max_length=100)
+
+
+class QuickFixRefused(BaseModel):
+    asset_id: UUID
+    reason: str
+
+
+class QuickFixBatchOut(BaseModel):
+    #: The saved photos as they are now.
+    items: List[AssetListItem]
+    refused: List[QuickFixRefused]
+
+
 class EditImageOut(BaseModel):
     name: str
 
@@ -2320,3 +2528,64 @@ class EditVersionOut(BaseModel):
 
 class SuggestedAdjustmentsRequest(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)
+
+
+PhotoFlag = Literal["none", "picked", "rejected"]
+
+
+class PhotoMarks(BaseModel):
+    rating: Optional[int] = Field(default=None, ge=0, le=5)
+    color_label: Optional[ColorLabel] = None
+    flag: Optional[PhotoFlag] = None
+
+
+class MarksChange(BaseModel):
+    # On the clock of the device.
+    changed_at: AwareDatetime
+    # What the device got from the server before.
+    base: PhotoMarks
+    # Only what the user changed.
+    now: PhotoMarks
+
+
+class EditsChange(BaseModel):
+    changed_at: AwareDatetime
+    # Null for a photo without edits.
+    base: Optional[QuickFixAdjustments]
+    now: Optional[QuickFixAdjustments]
+    # The `turn` of the photo for which these edits are.
+    turn: int = Field(default=0, ge=0, le=3)
+
+
+class PhotoChange(BaseModel):
+    project_id: UUID
+    asset_id: UUID
+    marks: Optional[MarksChange] = None
+    edits: Optional[EditsChange] = None
+
+
+class DeviceChanges(BaseModel):
+    # Shown in the names of versions, such as "Pixel 8".
+    device: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
+    ]
+    # The time on the device now, because its clock can be wrong.
+    sent_at: AwareDatetime
+    photos: list[PhotoChange] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _each_once(self) -> "DeviceChanges":
+        if len({(p.project_id, p.asset_id) for p in self.photos}) < len(self.photos):
+            raise ValueError("Send each photo of a project once.")
+        return self
+
+
+class MergedPhoto(BaseModel):
+    project_id: UUID
+    asset_id: UUID
+    # `gone`: not in this project any more. `images_missing`: nothing was changed. Send
+    # the `images` of the edits first, and then the photo again.
+    result: Literal["saved", "gone", "images_missing"]
+    images: list[str] = []
+    # Both sides had changed the edits. This version of the photo keeps the earlier.
+    version: Optional[str] = None

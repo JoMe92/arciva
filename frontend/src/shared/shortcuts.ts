@@ -93,9 +93,23 @@ const PROJECT: ShortcutSection[] = [
   },
 ]
 
+const CREATION: ShortcutSection = {
+  title: 'Collages and posts',
+  keys: [
+    ['Tab', 'Go to the next photo or text'],
+    ['Arrows', 'Move what is chosen, with Shift ten times as far'],
+    ['Delete', 'Remove it from the page'],
+    ['Esc', 'Choose nothing'],
+    ['Alt + drag', 'Move without snapping to lines'],
+    ['Shift + drag a corner', 'Keep the proportions'],
+    ['Ctrl + Z', 'Undo, with Shift redo'],
+  ],
+}
+
 /** What helps on a page comes first. */
 export function shortcutsOf(pathname: string): ShortcutSection[] {
   if (pathname.startsWith('/projects/')) return [...PROJECT, EVERYWHERE]
+  if (pathname.startsWith('/creations/')) return [CREATION, EVERYWHERE]
   if (pathname === '/library') return [LIBRARY, OPEN_PHOTO, EVERYWHERE]
   if (pathname === '/' || pathname === '/archive') return [PROJECTS, EVERYWHERE]
   return [EVERYWHERE]

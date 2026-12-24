@@ -10,14 +10,12 @@ import {
   listProjectAssets,
   assetThumbUrl,
   assetPreviewUrl,
-  updateAssetInteractions,
   getAsset,
   listAssetProjects,
   type AssetListItem,
   type ProjectChanges,
   type AssetDetail,
   type AssetProjectUsage,
-  saveQuickFixAdjustments,
   suggestAdjustments,
   analyzeFilm,
   turnPhotos,
@@ -43,6 +41,7 @@ import { GridView, DetailView } from './components/Views'
 import {
   commonCulling,
   CullingBar,
+  HiddenRejects,
   MobileGridToolbar,
   MobileNav,
   SlidersIcon,
@@ -97,6 +96,8 @@ const COLOR_SHORTCUT_MAP = {
 } satisfies Record<string, ColorTag>
 type ColorShortcutKey = keyof typeof COLOR_SHORTCUT_MAP
 
+const SAVE_PATIENCE_MS = 15_000
+
 const isColorShortcutKey = (key: string): key is ColorShortcutKey => key in COLOR_SHORTCUT_MAP
 
 const isTextInputTarget = (target: EventTarget | null): boolean => {
@@ -113,6 +114,7 @@ import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import { isTyping } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
@@ -158,7 +160,17 @@ import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
 import { warmUpRenderer } from './worker/client'
-import NoticeBar from '../../components/NoticeBar'
+import NoticeBar, { type Notice } from '../../components/NoticeBar'
+import {
+  hasWaitingMarks,
+  queueEdits,
+  queueMarks,
+  sendNow,
+  waitingEdits,
+  waitingMarks,
+  type OutboxEvent,
+} from '../../shared/saving/outbox'
+import { useOutboxEvents } from '../../shared/saving/useOutbox'
 import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
 import {
@@ -180,15 +192,16 @@ import {
   LayoutListIcon,
   PlayIcon,
   PreviewIcon,
+  FolderMinusIcon,
 } from './components/icons'
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
-import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
+import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
 const LEFT_MIN_WIDTH = 240
@@ -553,13 +566,30 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   }
 }
 
-function mergePhotosFromItems(current: Photo[], items: AssetListItem[]): Photo[] {
+function mergePhotosFromItems(
+  projectId: string,
+  current: Photo[],
+  items: AssetListItem[]
+): Photo[] {
   if (!items.length) return current
   const changed = new Map(items.map((item) => [item.id, item]))
   return current.map((photo) => {
     const item = changed.get(photo.id)
-    return item ? mapAssetToPhoto(item, photo) : photo
+    return item ? withWaitingMarks(projectId, mapAssetToPhoto(item, photo)) : photo
   })
+}
+
+const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem) =>
+  Object.fromEntries(
+    Object.entries({ rating, color_label, picked, rejected }).filter(([, value]) => value != null)
+  )
+
+/** The photo of an answer, with the marks it does not know yet. */
+function withWaitingMarks(projectId: string, photo: Photo): Photo {
+  const marks = waitingMarks(projectId, photo.id)
+  if (!marks) return photo
+  const { colorLabel, ...rest } = marks
+  return patchPhotoInteractions(photo, { ...rest, tag: colorLabel } as InteractionPatch)
 }
 
 function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
@@ -778,15 +808,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     latestQuickFixRef.current = quickFixStateByPhoto
   }, [quickFixStateByPhoto])
-  const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
-  const quickFixSaveTimeoutRef = useRef<number | null>(null)
-  const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
-  const quickFixSavingRef = useRef(false)
-  // Photos whose newest adjustments are not on the server yet, and when each was last saved.
-  const quickFixUnsavedRef = useRef(new Set<string>())
+  // When the adjustments and ratings of each photo were last confirmed by the server.
   const quickFixSavedAtRef = useRef(new Map<string, number>())
-  const [quickFixSaving, setQuickFixSaving] = useState(false)
-  const [quickFixError, setQuickFixError] = useState<string | null>(null)
   const quickFixAdjustingRef = useRef(false)
   const quickFixServerHashRef = useRef<{ assetId: string | null; hash: string | null }>({
     assetId: null,
@@ -809,9 +832,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const handleInspectorTabChange = useCallback((tab: InspectorTab) => {
     setActiveInspectorTab(tab)
   }, [])
-  const history = useHistory<void>()
-  const [notice, setNotice] = useState<{ message: string; step?: HistoryItem<void> } | null>(null)
+  const steps = useHistory<void>()
+  const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
+  const history = {
+    ...steps,
+    undo: useCallback(() => {
+      // Its "Undo" would offer what has just been done.
+      setNotice((shown) => (shown?.step ? null : shown))
+      steps.undo()
+    }, [steps.undo]),
+  }
 
   const [liveQuickFix, setLiveQuickFix] = useState<{
     assetId: string | null
@@ -840,6 +871,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [printing, setPrinting] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
+  const [composing, setComposing] = useState<ChosenPhoto[] | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
   const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
   const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
@@ -874,13 +906,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [stackPairsEnabled, stackToggleMutation]
   )
+  // What was typed belongs to the user: it stays in the fields until the server has it.
+  const [unsavedInfo, setUnsavedInfo] = useState<ProjectUpdatePayload | null>(null)
   const handleProjectInfoChange = useCallback(
     async (patch: ProjectUpdatePayload) => {
       if (!id) return
-      await projectInfoMutation.mutateAsync(patch)
+      const all = { ...unsavedInfo, ...patch }
+      try {
+        await projectInfoMutation.mutateAsync(all)
+        setUnsavedInfo(null)
+      } catch {
+        setUnsavedInfo(all)
+      }
     },
-    [id, projectInfoMutation]
+    [id, projectInfoMutation, unsavedInfo]
   )
+  useEffect(() => {
+    if (!unsavedInfo) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsavedInfo])
 
   const finder = usePhotoFinder(id, photos)
   const photoOrder = finder.order
@@ -898,19 +944,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [photosMissing, setPhotosMissing] = useState(false)
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
-  const showEdits = useCallback((items: AssetListItem[], requestedAt: number) => {
-    const states: Record<string, QuickFixState> = {}
-    // States are never changed in place, and most photos have none of their own.
-    const untouched = createDefaultQuickFixState()
-    items.forEach((item) => {
-      // The answer may be older than the adjustments made here.
-      if (quickFixUnsavedRef.current.has(item.id)) return
-      if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
-      const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
-      states[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
-    })
-    setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
-  }, [])
+  const showEdits = useCallback(
+    (items: AssetListItem[], requestedAt: number) => {
+      const states: Record<string, QuickFixState> = {}
+      // States are never changed in place, and most photos have none of their own.
+      const untouched = createDefaultQuickFixState()
+      items.forEach((item) => {
+        // The answer may be older than the adjustments made here.
+        const waiting = waitingEdits(id ?? '', item.id)
+        if (waiting) {
+          // After a reload, they are only known here.
+          states[item.id] = quickFixStateFromApi(waiting) ?? untouched
+          return
+        }
+        if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
+        const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
+        states[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
+      })
+      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+    },
+    [id]
+  )
 
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
@@ -927,7 +981,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
         const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
-        const mapped = items.map((item) => mapAssetToPhoto(item, prevMap.get(item.id)))
+        const mapped = items.map((item) =>
+          withWaitingMarks(id, mapAssetToPhoto(item, prevMap.get(item.id)))
+        )
         const newItems = mapped.filter((p) => !prevIds.has(p.id))
 
         prevPhotosRef.current = mapped
@@ -989,35 +1045,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
 
   const ratedAtRef = useRef(0)
-  const interactionMutation = useMutation({
-    mutationFn: async ({
-      assetIds,
-      changes,
-    }: {
-      assetIds: string[]
-      changes: InteractionPatch
-    }) => {
-      if (!id) {
-        throw new Error('Missing project identifier')
-      }
-      return updateAssetInteractions(id, {
-        assetIds,
-        rating: changes.rating,
-        colorLabel: changes.tag,
-        picked: changes.picked,
-        rejected: changes.rejected,
-      })
-    },
-    onSuccess: (response) => {
-      setPhotos((prev) => mergePhotosFromItems(prev, response.items))
-      prevPhotosRef.current = mergePhotosFromItems(prevPhotosRef.current, response.items)
-    },
-    onError: (error) => {
-      console.error('Failed to update interactions', error)
-      refreshAssets()
-    },
-  })
-
   const pairLookup = useMemo(() => {
     const map = new Map<string, string>()
     photos.forEach((photo) => {
@@ -1051,9 +1078,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         arr.map((photo) => (expanded.has(photo.id) ? patchPhotoInteractions(photo, patch) : photo))
       )
       ratedAtRef.current = performance.now()
-      interactionMutation.mutate({ assetIds: Array.from(expanded), changes: patch })
+      if (!id) return
+      const { tag, ...marks } = patch
+      queueMarks(id, Array.from(expanded), tag ? { ...marks, colorLabel: tag } : marks)
     },
-    [pairLookup, interactionMutation]
+    [id, pairLookup]
   )
 
   const leftWidthKey = 'workspace:left-width'
@@ -1371,7 +1400,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const stacks = usePhotoStacks(id, {
     photoCount: photos.length,
     onError: (error) =>
-      setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
+      setNotice({
+        message: `The stack could not be changed. ${error.message}`.trim(),
+        failed: true,
+      }),
   })
   const { matches, ranks } = finder
   const { data: suggestions = NO_SUGGESTIONS } = useQuery({
@@ -1634,8 +1666,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
 
-  const applyChanges = useCallback(() => {
-    // Placeholder for future non-destructive edit syncing.
+  // Not a filter for the user, but still the reason why the numbers differ.
+  const hiddenRejects =
+    !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0
+  const showRejects = () => setHideRejected(false)
+
+  const applyChanges = useCallback(async () => {
+    // Without a connection, the header says so and offers to try again.
+    if (await sendNow()) setNotice({ message: 'Everything is saved.' })
   }, [])
 
   const visibleCount = visible.length
@@ -1645,10 +1683,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const normalizedKey = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if ((event.metaKey || event.ctrlKey) && normalizedKey === 's') {
         event.preventDefault()
-        applyChanges()
+        void applyChanges()
         return
       }
       if ((event.metaKey || event.ctrlKey) && normalizedKey === 'z') {
+        // The field takes back what was written in it.
+        if (isTyping(event.target)) return
         event.preventDefault()
         if (event.shiftKey) {
           history.redo()
@@ -1878,59 +1918,53 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     setDetailZoom(1)
   }, [currentAssetId])
-  /** Saves waiting adjustments one photo after the other, each with its newest state. */
-  const flushQuickFixSaves = useCallback(async () => {
-    if (quickFixSaveTimeoutRef.current !== null) {
-      window.clearTimeout(quickFixSaveTimeoutRef.current)
-      quickFixSaveTimeoutRef.current = null
-    }
-    const pending = quickFixPendingRef.current
-    if (!projectId || quickFixSavingRef.current || !pending.size) return
-    quickFixSavingRef.current = true
-    setQuickFixSaving(true)
-    let failed = false
-    for (let next = pending.entries().next(); !next.done; next = pending.entries().next()) {
-      const [assetId, state] = next.value
-      pending.delete(assetId)
-      try {
-        const updated = await saveQuickFixAdjustments(
-          projectId,
-          assetId,
-          quickFixStateToPayload(state) ?? {}
-        )
-        quickFixPersistedRef.current[assetId] = cloneQuickFixState(state)
-        // A newer change is waiting, so this answer is already out of date.
-        if (pending.has(assetId)) continue
-        quickFixUnsavedRef.current.delete(assetId)
-        quickFixSavedAtRef.current.set(assetId, performance.now())
-        queryClient.setQueryData(['asset-detail', assetId, projectId], updated)
-        setPhotos((prev) => mergePhotosFromItems(prev, [updated as unknown as AssetListItem]))
-      } catch (error) {
-        failed = true
-        console.error('Failed to save Quick Fix adjustments', error)
-      }
-    }
-    quickFixSavingRef.current = false
-    setQuickFixSaving(false)
-    setQuickFixError(
-      failed ? 'Saving adjustments failed. Please check your connection and try again.' : null
-    )
-  }, [projectId, queryClient])
   const scheduleQuickFixSaves = useCallback(
     (states: Record<string, QuickFixState>) => {
-      for (const [assetId, state] of Object.entries(states)) {
-        quickFixPendingRef.current.set(assetId, state)
-        quickFixUnsavedRef.current.add(assetId)
-      }
-      if (quickFixSaveTimeoutRef.current !== null) {
-        window.clearTimeout(quickFixSaveTimeoutRef.current)
-      }
-      quickFixSaveTimeoutRef.current = window.setTimeout(() => void flushQuickFixSaves(), 800)
+      if (!projectId) return
+      queueEdits(
+        projectId,
+        Object.fromEntries(
+          Object.entries(states).map(([assetId, state]) => [
+            assetId,
+            quickFixStateToPayload(state) ?? {},
+          ])
+        )
+      )
     },
-    [flushQuickFixSaves]
+    [projectId]
+  )
+  useOutboxEvents(
+    useCallback(
+      (event: OutboxEvent) => {
+        if (!id || event.projectId !== id) return
+        if (event.type === 'refused') {
+          const which = event.assetIds.length === 1 ? 'A photo' : countLabel(event.assetIds.length)
+          setNotice({ message: `${which} could not be saved. ${event.reason}` })
+          void refreshAssets()
+          return
+        }
+        for (const item of event.items) {
+          quickFixSavedAtRef.current.set(item.id, performance.now())
+          const key = ['asset-detail', item.id, id]
+          const { edits = null, ...marks } = { ...item.metadata_state, ...marksOf(item) }
+          const old = queryClient.getQueryData<AssetDetail>(key)
+          if (old?.metadata_state) {
+            queryClient.setQueryData<AssetDetail>(key, {
+              ...old,
+              metadata_state: { ...old.metadata_state, ...marks, edits },
+            })
+          } else if (old) {
+            void queryClient.invalidateQueries({ queryKey: key })
+          }
+        }
+        setPhotos((prev) => mergePhotosFromItems(id, prev, event.items))
+        prevPhotosRef.current = mergePhotosFromItems(id, prevPhotosRef.current, event.items)
+      },
+      [id, queryClient, refreshAssets]
+    )
   )
   // Leaving the project saves what is still waiting.
-  useEffect(() => () => void flushQuickFixSaves(), [flushQuickFixSaves])
+  useEffect(() => () => void sendNow(), [])
   const {
     data: currentAssetDetail,
     isFetching: assetDetailFetching,
@@ -2015,7 +2049,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [currentAssetDimensions?.width, currentAssetDimensions?.height])
   useEffect(() => {
     // Saving the local adjustments updates the details, which leads back here.
-    if (!currentAssetId || quickFixUnsavedRef.current.has(currentAssetId)) return
+    if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
     // Until the details arrive, the adjustments from the list of photos count.
     if (currentAssetDetail?.id !== currentAssetId) return
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
@@ -2024,39 +2058,51 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (previous.assetId === currentAssetId && previous.hash === hash) return
     quickFixServerHashRef.current = { assetId: currentAssetId, hash }
     const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
-    quickFixPersistedRef.current[currentAssetId] = cloneQuickFixState(serverState)
     setQuickFixStateByPhoto((prev) =>
       // A new object would render the photo again.
       prev[currentAssetId] && areQuickFixStatesEqual(prev[currentAssetId], serverState)
         ? prev
         : { ...prev, [currentAssetId]: serverState }
     )
-    setQuickFixError(null)
-  }, [currentAssetDetail?.id, currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
+  }, [
+    id,
+    currentAssetDetail?.id,
+    currentAssetDetail?.metadata_state?.edits?.quick_fix,
+    currentAssetId,
+  ])
   const saveEdits = useCallback(
     async (ids: string[]) => {
-      await flushQuickFixSaves()
-      // An earlier save may still be on its way.
-      while (quickFixSavingRef.current) await new Promise((done) => setTimeout(done, 50))
-      return !ids.some((assetId) => quickFixUnsavedRef.current.has(assetId))
+      await sendNow()
+      return !ids.some((assetId) => projectId && waitingEdits(projectId, assetId))
     },
-    [flushQuickFixSaves]
+    [projectId]
   )
-  const showTurned = useCallback((items: AssetListItem[]) => {
-    setPhotos((prev) => mergePhotosFromItems(prev, items))
-    const states: Record<string, QuickFixState> = {}
-    for (const item of items) {
-      // Steps that were undone in the meantime are newer.
-      if (quickFixUnsavedRef.current.has(item.id)) continue
-      const state =
-        quickFixStateFromApi(item.metadata_state?.edits?.quick_fix ?? null) ??
-        createDefaultQuickFixState()
-      states[item.id] = state
-      quickFixPersistedRef.current[item.id] = cloneQuickFixState(state)
-      quickFixSavedAtRef.current.set(item.id, performance.now())
-    }
-    setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
-  }, [])
+  /** As `saveEdits`, but a slow connection does not hold up the message about the result. */
+  const saveInTime = useCallback(
+    (ids: string[]) =>
+      Promise.race([
+        saveEdits(ids),
+        new Promise<boolean>((done) => setTimeout(() => done(false), SAVE_PATIENCE_MS)),
+      ]),
+    [saveEdits]
+  )
+  const showTurned = useCallback(
+    (items: AssetListItem[]) => {
+      setPhotos((prev) => mergePhotosFromItems(id ?? '', prev, items))
+      const states: Record<string, QuickFixState> = {}
+      for (const item of items) {
+        // Steps that were undone in the meantime are newer.
+        if (waitingEdits(id ?? '', item.id)) continue
+        const state =
+          quickFixStateFromApi(item.metadata_state?.edits?.quick_fix ?? null) ??
+          createDefaultQuickFixState()
+        states[item.id] = state
+        quickFixSavedAtRef.current.set(item.id, performance.now())
+      }
+      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+    },
+    [id]
+  )
   const turnBatch = useCallback(
     async (ids: string[], quarters: 1 | 2 | 3) => {
       const items = await turnPhotos(id!, ids, quarters)
@@ -2110,7 +2156,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // Before, only the time of the first question counts.
       if (!photosCompleteRef.current) return complete && !items.length
       // The answer may be older than a rating given here, or than another order.
-      if (interactionMutation.isPending || ratedAtRef.current > askedAt) return false
+      if (hasWaitingMarks(id as string) || ratedAtRef.current > askedAt) return false
       if (turningRef.current.size || shownOrderRef.current !== photoOrderRef.current) return false
       const merged = mergeChanges(
         prevPhotosRef.current,
@@ -2306,6 +2352,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     suggest,
     statesRef: latestQuickFixRef,
     apply: setQuickFixStates,
+    save: saveInTime,
     inOrder,
     notify: setNotice,
     pushStep: history.push,
@@ -2366,7 +2413,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       step.redo()
       setNotice({ message: `Adjustments of “${source.name}” applied.`, step })
     } catch {
-      setNotice({ message: `The adjustments of “${source.name}” could not be loaded.` })
+      setNotice({
+        message: `The adjustments of “${source.name}” could not be loaded.`,
+        failed: true,
+      })
     }
   }
   const handleApplyLook = useCallback(
@@ -2436,7 +2486,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!ids.length) return
     const fail = async (error: unknown) => {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `The photos could not be changed. ${reason}`.trim() })
+      setNotice({ message: `The photos could not be changed. ${reason}`.trim(), failed: true })
       await refreshAssets()
     }
     const refreshOthers = () => {
@@ -2450,7 +2500,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setSelectionEmpty(true)
       try {
         // Edits that are not saved yet belong to the photos in case they come back.
-        await flushQuickFixSaves()
+        await sendNow()
         await (target === 'trash' ? moveToTrash(ids) : removeFromProject(id, ids))
         await refreshAssets()
         refreshOthers()
@@ -2470,7 +2520,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const step = { description: 'Remove photos', undo: restore, redo: remove }
     history.push(step)
     setNotice({
-      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash' : 'removed from the project'}.`,
+      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash.' : `removed from “${projectName}”. Still in the library.`}`,
       step,
     })
     void remove()
@@ -2491,6 +2541,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setNotice({
         message:
           `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`.trim(),
+        failed: true,
       })
     const accept = async () => {
       const accepted = await acceptRatings(ids, id)
@@ -2651,8 +2702,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onApplyLook: handleApplyLook,
       versions,
       previewBusy: false,
-      saving: quickFixSaving,
-      errorMessage: quickFixError,
       onAdjustingChange: handleQuickFixAdjustingChange,
       applyToSelection,
       onApplyToSelectionChange: setApplyToSelection,
@@ -2675,8 +2724,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       local,
       versions,
       turnOpenPhoto,
-      quickFixError,
-      quickFixSaving,
       applyToSelection,
       history.canUndo,
       history.canRedo,
@@ -2686,16 +2733,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
+    const info = { ...projectDetail, ...unsavedInfo }
     return {
       title: projectName,
-      description: projectDetail.note ?? '',
-      client: projectDetail.client ?? '',
-      tags: Array.isArray(projectDetail.tags) ? projectDetail.tags : [],
+      description: info.note ?? '',
+      client: info.client ?? '',
+      tags: Array.isArray(info.tags) ? info.tags : [],
       // The project was loaded before photos were imported or removed.
       assetCount: photosComplete ? photos.length : (projectDetail.asset_count ?? photos.length),
       createdAt: projectDetail.created_at ?? null,
     }
-  }, [projectDetail, projectName, photos.length, photosComplete])
+  }, [projectDetail, unsavedInfo, projectName, photos.length, photosComplete])
   const otherProjects = useMemo(
     () =>
       (assetProjects ?? [])
@@ -3167,7 +3215,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {
           key: 'remove',
           label: 'Remove',
-          icon: <TrashIcon className="h-5 w-5" />,
+          icon: <FolderMinusIcon className="h-5 w-5" />,
           onSelect: () => handleRemovePhotos('project'),
         },
       ]}
@@ -3195,7 +3243,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <NoResults onReset={resetFilters} />
+      <NoResults
+        onReset={resetFilters}
+        onSearchMeaning={
+          finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
+        }
+      />
     </div>
   ) : view === 'grid' ? (
     <div className="relative h-full">
@@ -3264,6 +3317,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
             onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
+            onCompose={
+              socialPhotos.length && !cropping
+                ? () =>
+                    setComposing(
+                      socialPhotos.map(({ id, aspectRatio }) => ({
+                        id,
+                        ratio: aspectRatio ?? undefined,
+                      }))
+                    )
+                : undefined
+            }
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
@@ -3410,6 +3474,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' ? (
                     <MobileGridToolbar
                       count={visible.length}
+                      hiddenRejects={hiddenRejects}
+                      onShowRejects={showRejects}
                       selecting={selecting}
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
@@ -3494,6 +3560,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   className="m-3"
                 />
               )}
+              {hiddenRejects && view === 'grid' ? (
+                <p className="flex items-center gap-1.5 px-3 pt-2 text-footnote text-text-muted">
+                  {countLabel(visible.length)} ·{' '}
+                  <HiddenRejects count={hiddenRejects} onShow={showRejects} />
+                </p>
+              ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
             </main>
@@ -3711,6 +3783,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             photos={actionCount > 0 ? selectedPhotos : visible}
             projectId={projectId ?? null}
             onClose={() => setPrinting(false)}
+          />
+        ) : null}
+        {composing ? (
+          <NewCreationDialog
+            photos={composing}
+            projectId={projectId ?? null}
+            title={projectName}
+            onClose={() => setComposing(null)}
           />
         ) : null}
         {socialExportOpen && socialPhotos.length ? (

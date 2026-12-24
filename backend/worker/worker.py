@@ -35,6 +35,7 @@ from backend.app.services import (
     accounts,
     annotations,
     broken_photos,
+    creations,
     edit_images,
     galleries,
     jobs,
@@ -68,6 +69,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
+from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
@@ -608,6 +610,9 @@ async def _ingest_asset(asset_id: str):
                     size=(processed[0], processed[1]),
                 )
 
+            if asset.sha256 and asset.sha256 != sha:
+                # The original was changed. Devices still have the file as they sent it.
+                await remember_files(db, asset.user_id, [asset.sha256], asset.id)
             asset.sha256 = sha
             if temp_exists:
                 await db.refresh(asset, ["date_chosen", "taken_at"])
@@ -805,6 +810,7 @@ async def delete_expired_photos(ctx):
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
+        await creations.delete_expired(db, get_settings().trash_retention_days)
         await security_events.delete_old(db)
     await delete_accounts(ctx)
     for asset_id in arrived:

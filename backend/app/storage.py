@@ -154,9 +154,14 @@ class PosixStorage:
     def temp_path_for(self, asset_id: str) -> Path:
         return self.uploads / f"{asset_id}.upload"
 
+    def part_path_for(self, asset_id: str) -> Path:
+        """What arrived so far. Only a whole file gets the name of `temp_path_for`."""
+        return self.temp_path_for(asset_id).with_suffix(".part")
+
     def remove_temp(self, asset_id: str | UUID) -> None:
         aid = str(asset_id)
         self.temp_path_for(aid).unlink(missing_ok=True)
+        self.part_path_for(aid).unlink(missing_ok=True)
 
     def original_path_for(self, sha256_hex: str, ext: str) -> Path:
         """The name in earlier versions. See `services/original_places.py`."""

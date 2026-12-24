@@ -43,7 +43,7 @@ Only for the owner, and changes need `own_password`:
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/projects` | List, create |
+| `GET`, `POST /v1/projects` | List, create. A device can choose the `id`, and send the same project again if the answer got lost |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
 | `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
 | `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
@@ -63,14 +63,16 @@ Only for the owner, and changes need `own_password`:
 
 | Request | Purpose |
 | --- | --- |
+| `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file. |
-| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, and its `sha256`. If the answer says `known`, the account has the file: skip the bytes and complete it. |
+| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
+| `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
 
-A full disk or account answers with 507, a file that is too large with 413.
+Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
 
-Tokens are kept in memory. A restart of the API ends open uploads, and the API must run as a single process.
+`PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, 422 if it does not have the announced checksum, and 507 if the disk or the account is full.
 
 ## Moving from another app
 
@@ -114,6 +116,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
+| `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
@@ -141,6 +144,52 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
+
+### Changes made without a connection
+
+A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id}/assets/changes`. It sends its own with `POST /v1/device-changes`, at most 200 photos for each request:
+
+```json
+{
+  "device": "Pixel 8",
+  "sent_at": "2026-05-02T18:00:00Z",
+  "photos": [{
+    "project_id": "…",
+    "asset_id": "…",
+    "marks": {
+      "changed_at": "2026-05-02T14:00:00Z",
+      "base": { "rating": 0 },
+      "now": { "rating": 4 }
+    },
+    "edits": {
+      "changed_at": "2026-05-02T14:05:00Z",
+      "base": null,
+      "now": { "exposure": { "exposure": 0.5 } },
+      "turn": 0
+    }
+  }]
+}
+```
+
+- `base` is what the device got from the server before its change. If the server still has it, the change is saved.
+- Otherwise the later change counts. Edits that lose become a version of the photo, and the answer has its name as `version`.
+- `marks` are `rating`, `color_label` and `flag` (`none`, `picked`, `rejected`). Send only what the user changed.
+- `sent_at` is the time on the device now. It corrects a wrong clock.
+- `turn` is the `turn` of the photo in the list of the project when it was edited.
+- `result` is `saved`, `gone` (not in the project any more) or `images_missing`. In that case nothing was changed: upload the `images` with `POST /v1/assets/{id}/edit-images`, and send the photo again.
+- The same request can be sent again.
+
+## Drafts
+
+Collages, posts and other pages made of photos. `/docs` on a development server shows the format of the document.
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
+| `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
+| `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
+| `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF) and, for one page only, its number as `page`. Answers with the `job_id` of an [export job](export-service.md) |
+| `GET /v1/creations/font.ttf` | The font of the texts, without a login |
 
 ## Export
 

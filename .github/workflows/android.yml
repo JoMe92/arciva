@@ -69,9 +69,17 @@ jobs:
           working-directory: mobile/android
           script: ./gradlew --no-daemon connectedDebugAndroidTest
 
+      - name: Show which tests ran
+        working-directory: mobile/android/app/build/outputs/androidTest-results/connected
+        run: |
+          grep -rhoE '<testcase [^>]*' --include='*.xml' . | tee tests.txt
+          test -s tests.txt
+
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
           name: reports
-          path: mobile/android/app/build/reports
+          path: |
+            mobile/android/app/build/reports
+            mobile/android/app/build/outputs/connected_android_test_additional_output
           retention-days: 7

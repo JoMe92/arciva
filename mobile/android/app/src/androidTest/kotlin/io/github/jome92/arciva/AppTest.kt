@@ -2,6 +2,7 @@ package io.github.jome92.arciva
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.provider.MediaStore
 import android.webkit.CookieManager
@@ -9,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
@@ -98,6 +100,15 @@ class AppTest {
         return run("window.answer")!!.trim('"')
     }
 
+    /** What the device shows now. The build puts it next to the results. */
+    private fun photograph(name: String) {
+        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        Thread.sleep(1_000)
+        File(folder, "$name.png").outputStream().use {
+            instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     @Test
     fun choosesAServerAndShowsItsLogin() {
         open()
@@ -106,6 +117,7 @@ class AppTest {
         val refused = await("Capacitor.nativePromise('ArcivaServer', 'connect', {address: 'http://127.0.0.1:1'})")
         assertTrue(refused, refused.startsWith("error:No server answers"))
         assertNull(Server.saved(context))
+        photograph("connect")
 
         // As a user does it.
         run(
@@ -118,6 +130,7 @@ class AppTest {
         waitFor("page of the server", "location.origin", "\"$origin\"")
         waitFor("login", "!!document.querySelector('input[type=password]')")
         assertEquals(origin, Server.saved(context))
+        photograph("login")
     }
 
     @Test

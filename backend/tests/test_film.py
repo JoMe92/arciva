@@ -194,7 +194,7 @@ async def test_change_search_and_undo(
     first = {**film, "stock": "Kodak Portra 400", "shutter": "1/125"}
     assert await _film_of(client, other) == {**first, "frame": 12}
     assert await _film_of(client, photo) == {**first, "frame": 13}
-    assert await _found(client, "bronica") == await _found(client, "portra") == 2
+    assert await _found(client, "bronica") == await _found(client, "kodak") == 2
     # Nothing is different now, so nothing is changed.
     assert await change(photo, film={"iso": 200}) == {}
 
@@ -202,7 +202,7 @@ async def test_change_search_and_undo(
     after = {**first, "frame": 13, "roll": "7a"}
     del after["stock"], after["aperture"]
     assert await _film_of(client, photo) == after
-    assert await _found(client, "portra") == 1
+    assert await _found(client, "kodak") == 1
 
     known = (await client.get("/v1/image-hub/film-data")).json()
     assert "Zenza Bronica" in known["camera"] and "7a" in known["roll"]

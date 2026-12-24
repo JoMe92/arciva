@@ -164,7 +164,9 @@ jobs:
 
   release:
     name: Attach to the release
-    if: github.event_name == 'release'
+    # GitHub sometimes has no free Mac. The other packages are attached anyway, and running
+    # the failed jobs again adds the missing one.
+    if: always() && github.event_name == 'release'
     needs: package
     runs-on: ubuntu-latest
     permissions:

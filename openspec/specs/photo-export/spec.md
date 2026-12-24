@@ -169,6 +169,21 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **WHEN** a user cancels an export of 100 photos after the third
 - **THEN** the server renders no further photos beyond those already begun
 
+### Requirement: Social media images of several photos
+With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable. Videos are left out.
+
+#### Scenario: Series
+- **WHEN** a user makes an image for each of 3 selected photos
+- **THEN** 3 files with the same aspect ratio are made, numbered in the order of the photos
+
+#### Scenario: Collage
+- **WHEN** a user makes a collage of 5 photos
+- **THEN** the photos are complete, in rows that leave them as large as possible, and do not overlap
+
+#### Scenario: Collage without gaps
+- **WHEN** a user chooses to fill the space
+- **THEN** each photo fills its place, and its edges may be cut off
+
 ### Requirement: Social media image on phones
 On phones, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
 

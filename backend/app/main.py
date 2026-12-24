@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
+    project_backups,
     projects,
     uploads,
     assets,
@@ -35,10 +36,11 @@ from .routers import (
     agent,
     network,
     processing,
+    storage_space,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
-from .services import jobs
+from .services import annotations, jobs
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -195,6 +197,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         if s.redis_url:
             yield
+            await annotations.finish_writing()
             return
         from backend.worker.local import LocalJobs
 
@@ -223,6 +226,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
 
     app.include_router(auth.router)
+    app.include_router(project_backups.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)
@@ -243,6 +247,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(processing.router)
+    app.include_router(storage_space.router)
 
     @app.get("/health")
     async def health():

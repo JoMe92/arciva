@@ -1,3 +1,4 @@
+import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActiveGroupContext, QuickFixGroup } from './QuickFixGroup'
@@ -26,6 +27,7 @@ import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import { RetouchTool } from './RetouchTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
+import type { MirrorAxis } from '../cropUtils'
 
 /** Tools in the bar on phones. The titles are those of the groups. */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
@@ -64,6 +66,7 @@ type QuickFixPanelProps = {
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  onMirror?: (axis: MirrorAxis) => void
   /** Sets the values of a tool to those that suit the photo. */
   onAuto?: (action: QuickFixAction) => void
   cropping: boolean
@@ -113,6 +116,7 @@ function QuickFixPanelComponent({
   photo = null,
   onStartCrop,
   onTurn,
+  onMirror,
   onAuto: onAutoPhoto,
   cropping,
   local,
@@ -525,6 +529,27 @@ function QuickFixPanelComponent({
               >
                 <TurnIcon left={quarters === 3} className="h-4 w-4" />
                 {quarters === 1 ? 'Turn right' : 'Turn left'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {onMirror ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(['horizontal', 'vertical'] as const).map((axis) => (
+              <button
+                key={axis}
+                type="button"
+                title={
+                  axis === 'horizontal'
+                    ? 'Left and right change places'
+                    : 'Top and bottom change places'
+                }
+                disabled={controlsDisabled || cropping}
+                onClick={() => onMirror(axis)}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              >
+                <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
+                {axis === 'horizontal' ? 'Mirror' : 'Flip'}
               </button>
             ))}
           </div>

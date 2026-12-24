@@ -17,6 +17,8 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
     )
   if (!controls.showJPEG) add('Without JPEG', () => controls.setShowJPEG(true))
   if (!controls.showRAW) add('Without RAW', () => controls.setShowRAW(true))
+  if (!controls.showVideos) add('Without videos', () => controls.setShowVideos(true))
+  if (!controls.showExports) add('Without exports', () => controls.setShowExports(true))
   if (controls.onlyPicked) add('Picks only', () => controls.setOnlyPicked(false))
   if (!controls.hideRejected) add('With rejects', () => controls.setHideRejected(true))
   if (finder.camera) add(finder.camera, () => finder.setCamera(''))

@@ -75,6 +75,10 @@ The first photos of a project SHALL be shown without waiting for the complete li
 - **WHEN** a user opens a project with 5,000 photos
 - **THEN** the first photos are shown before the complete list has arrived
 
+#### Scenario: Changes
+- **WHEN** photos of an open project are imported, developed or analyzed
+- **THEN** only these photos are loaded, and a rating given meanwhile is not taken back
+
 #### Scenario: Pairs and adjustments
 - **WHEN** a project contains pairs of RAW and JPEG, turned photos and adjustments
 - **THEN** the list names them like the answers for single photos do

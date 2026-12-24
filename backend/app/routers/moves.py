@@ -26,14 +26,13 @@ from ..services.moving.catalogs import (
 from ..services.moving.google import read_google
 from ..services.moving.record import PhotoRecord
 from ..services.moving.xmp import read_xmp
+from ..services.storage_space import RESERVED_BYTES
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.moving")
 
 router = APIRouter(prefix="/v1/moves", tags=["moves"])
 
-#: Stays free, so that the server goes on working.
-_FREE_BYTES = 1024**3
 _LISTED = 10
 
 
@@ -87,7 +86,7 @@ async def add_catalog(
     storage = PosixStorage.from_env()
     delete_lost_files(storage)
     limit = get_settings().max_catalog_mb * 1024 * 1024
-    free = shutil.disk_usage(storage.uploads).free - _FREE_BYTES
+    free = shutil.disk_usage(storage.uploads).free - RESERVED_BYTES
     move = models.Move(
         id=uuid4(),
         user_id=current_user.id,

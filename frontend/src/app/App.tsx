@@ -5,7 +5,7 @@ import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
 import Agent from '../features/agent/Agent'
-import { AnalysisUpdates } from '../features/ai/useAi'
+import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages, sharedToken } from './pages'
@@ -59,7 +59,7 @@ const ProtectedApp: React.FC = () => {
     <>
       <AppRoutes />
       <ImportStatus />
-      <AnalysisUpdates />
+      <LibraryUpdates />
       <PwaInstallPrompt />
     </>
   )

@@ -13,6 +13,10 @@ type Rated = { id: string; rating: number; picked: boolean; rejected: boolean }
 export const openSuggestion = (photo: Rated, suggestions: Suggestions): AiSuggestion | null =>
   photo.rating || photo.picked || photo.rejected ? null : (suggestions[photo.id] ?? null)
 
+/** The stars a photo shows: those of the user, otherwise the suggested ones. */
+export const shownStars = (photo: Rated, suggestions: Suggestions): number =>
+  photo.rating || (openSuggestion(photo, suggestions)?.rating ?? 0)
+
 export const suggestionLabel = ({ rating, pick }: AiSuggestion) =>
   `AI suggests ${rating} star${rating === 1 ? '' : 's'}${pick ? ' and a pick' : ''}`
 

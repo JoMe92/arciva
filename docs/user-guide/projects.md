@@ -36,6 +36,14 @@ Open the menu on a project tile, or the project settings inside the project. You
 
 ![The window for the details of a project](images/project-details.webp "Details of a project")
 
+## Back up a project, or move it
+
+Open the details of a project and choose **Download a backup**. You get one ZIP file with the original photos, stars, labels, edits, versions and stacks, for example to keep a finished job on another disk, or to move it from the desktop application to your server. Photos in the trash are not in it.
+
+To bring it back, choose **New project** and then **Restore a backup…**. Arciva always makes a new project of the file, so nothing you have is replaced. Photos that are already in your library are used again and keep their date, texts and orientation. Choose the file as it was downloaded: Arciva does not read it if another program has packed it again.
+
+This does not replace a [backup of the whole server](../self-hosting.md#backup), which also has accounts, settings and all projects.
+
 ## Archive
 
 **Archive** hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.

@@ -11,7 +11,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 ## What it does
 
 - **Projects and library.** Group photos into projects with client, description and tags. One photo can be in several projects without being stored twice. The library shows all photos of your account.
-- **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP and common RAW formats. Uploads run in the background, and exact duplicates are recognised.
+- **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP, common RAW formats and videos, also as a folder with everything in it. Uploads run in the background, and exact duplicates are recognised.
 - **Choosing.** Stars, colour labels, pick and reject, filters, side-by-side comparison of up to four photos, and a view for similar photos.
 - **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon.
 - **Editing.** Crop, exposure, curves, colour, HSL, split toning, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.

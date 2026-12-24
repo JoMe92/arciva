@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
 import { createDraft, finishDraft } from './projectDraft'
+import { backupUrl } from '../../shared/api/backups'
 import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
 
@@ -147,6 +148,17 @@ function ProjectSettingsContent({
                 </button>
               ))}
             </div>
+          </section>
+        ) : null}
+        {project.source === 'api' ? (
+          <section aria-label="Backup" className="border-t border-border pt-4">
+            <a href={backupUrl(project.id)} download className="btn btn--secondary">
+              Download a backup
+            </a>
+            <p className="field-hint">
+              One file with the photos, ratings, edits and versions of this project. Restore it
+              under New project, here or in another Arciva.
+            </p>
           </section>
         ) : null}
       </form>

@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from backend.app import models, security
 from backend.app.services import jobs, project_backup
+from backend.app.services.photo_suggestions import rating_basis
 from backend.app.services.turning import turn_edits
 from backend.app.storage import PosixStorage
 
@@ -90,6 +91,7 @@ async def project(client, add_photo, TestSessionLocal):  # noqa: F811
             )
             if asset is first:
                 state.rating, state.picked = 4, True
+                state.rating_basis = rating_basis("assistant", 4, "Strong shapes")
                 state.color_label = models.ColorLabel.GREEN
         photo = await db.get(models.Asset, first.id)
         photo.texts = {"title": "Fjord", "caption": ""}
@@ -166,6 +168,7 @@ async def test_moves_to_another_account(
         assert asset.place == {"latitude": 61.5, "longitude": 7.25}
         assert asset.turn == 1
         assert (state.rating, state.picked) == (4, True)
+        assert state.rating_basis["reason"] == "Strong shapes"
         assert state.color_label == models.ColorLabel.GREEN
         assert state.edits["quick_fix"]["crop"]["rect"] == RECT
         assert state.edits["quick_fix"]["layers"][0]["mask"][0]["image"] == mask

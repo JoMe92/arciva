@@ -458,7 +458,9 @@ mod tests {
             .collect();
         let exact = refine_mask(photo(), &rough, 12).unwrap();
         let row = &exact[3000..3100];
-        assert!(row[40] > 200 && row[53] < 90, "{row:?}");
+        // It falls at the edge of the photo, and ends softly where it was drawn.
+        assert!(row[49] > 200 && row[49] - row[50] > 80, "{row:?}");
+        assert!(row[62] < 60 && row[70] == 0, "{row:?}");
         assert!(refine_mask(photo(), &rough[1..], 12).is_err());
     }
 

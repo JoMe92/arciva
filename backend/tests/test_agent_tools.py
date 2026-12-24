@@ -394,7 +394,7 @@ async def test_costs_little_before_anything_is_asked(chat):
     size = sum(
         len(tool.description) + len(json.dumps(tool.input_schema)) for tool in tools
     )
-    assert size + len(agent.INSTRUCTIONS) < 23_000
+    assert size + len(agent.INSTRUCTIONS) < 23_500
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
 

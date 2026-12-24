@@ -77,6 +77,7 @@ class SavedPhoto(BaseModel):
     #: The photo on top of the stack.
     stack: UUID | None = None
     rating: int = Field(default=0, ge=0, le=5)
+    rating_basis: schemas.RatingBasis | None = None
     color_label: models.ColorLabel = models.ColorLabel.NONE
     picked: bool = False
     rejected: bool = False
@@ -163,6 +164,7 @@ async def collect(
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
                 "rating": rated.rating if rated else 0,
+                "rating_basis": rated.rating_basis if rated else None,
                 "color_label": (
                     rated.color_label if rated else models.ColorLabel.NONE
                 ).value,
@@ -474,6 +476,13 @@ async def restore(
                 models.MetadataState(
                     link_id=link.id,
                     rating=photo.rating,
+                    rating_basis=(
+                        photo.rating_basis
+                        and {
+                            **photo.rating_basis.model_dump(mode="json"),
+                            "rating": photo.rating,
+                        }
+                    ),
                     color_label=photo.color_label,
                     picked=photo.picked,
                     rejected=photo.rejected,

@@ -1,7 +1,7 @@
 import React from 'react'
 
 export type SliderEvents = Pick<
-  React.InputHTMLAttributes<HTMLInputElement>,
+  React.DOMAttributes<HTMLElement>,
   'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
 >
 

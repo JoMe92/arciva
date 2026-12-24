@@ -1,12 +1,19 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createLayerLook, type QuickFixState } from '../quickFixState'
+import {
+  createLayerLook,
+  focusLayer,
+  MAX_POINT_COLORS,
+  NEW_POINT_COLOR,
+  unfocusLayer,
+  type QuickFixState,
+} from '../quickFixState'
 import { encodePng } from '../../../shared/png'
 import { storeEditImage } from '../../../shared/api/editImages'
 import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
-import { findHealSource, type PhotoSource } from '../worker/client'
+import { findHealSource, renderColor, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
 import {
   createMaskPart,
@@ -17,6 +24,7 @@ import {
   moveLayer,
   newId,
 } from './layerState'
+import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 
@@ -26,6 +34,8 @@ export type PhotoTool =
   | { type: 'mask'; part: number }
   /** Chooses an object for a new layer, or for a new part of the chosen one. */
   | { type: 'object'; op: MaskPart['op'] | null }
+  /** Takes a color for a new point color, or for the one at `index`. */
+  | { type: 'point'; index: number | null }
   | { type: RetouchKind }
 
 /** How an object was found, as long as its mask is the same. */
@@ -252,8 +262,8 @@ export function useLocalEdits({
       selectTool: (next: PhotoTool | null) =>
         update({
           tool: next,
-          step: next?.type === 'mask' || next?.type === 'object' ? null : session.step,
-          showMask: next?.type === 'mask' || session.showMask,
+          step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
+          showMask: next?.type === 'mask' || (next?.type !== 'point' && session.showMask),
         }),
       selectStep: (step: number | null) => update({ step }),
       addLayer,
@@ -298,6 +308,28 @@ export function useLocalEdits({
         void work(async () => {
           const color = colorAt(await photoPixels(source.url, 1024), place)
           return withPart(index, { ...part, color } as MaskPart)
+        }, 'Choosing a color')
+      },
+      /** Takes the color at a place for a point color, as it is where they are applied. */
+      pickPointColor: (place: Position) => {
+        if (!source || !state || tool?.type !== 'point' || !place.every(inPhoto)) return
+        const { index } = tool
+        const layerId = layer?.id ?? null
+        update({ tool: null })
+        void work(async () => {
+          const original = colorAt(await photoPixels(source.url, 1024), place)
+          const steps = stepsBeforePointColors(latest.current.state ?? state, layerId)
+          const signal = new AbortController().signal
+          const color = hslOf(await renderColor(original, steps, signal))
+          return (prev) => {
+            const focused = focusLayer(prev, layerId)
+            const points = focused.pointColors
+            const pointColors =
+              index !== null && points[index]
+                ? points.map((point, at) => (at === index ? { ...point, ...color } : point))
+                : [...points, { ...NEW_POINT_COLOR, ...color }].slice(0, MAX_POINT_COLORS)
+            return unfocusLayer(prev, layerId, { ...focused, pointColors })
+          }
         }, 'Choosing a color')
       },
       /** Finds the object at a place, or adds the place to the chosen object. */

@@ -17,6 +17,11 @@ export type QuickFixExposureState = {
   contrast: number
   highlights: number
   shadows: number
+  /** The brightest and the darkest tones. */
+  whites: number
+  blacks: number
+  /** The middle. Black and white stay. */
+  brightness: number
 }
 
 export type QuickFixColorState = {
@@ -35,7 +40,21 @@ export type QuickFixCurvesState = {
   red: CurvePoint[]
   green: CurvePoint[]
   blue: CurvePoint[]
+  /** Changes the brightness and keeps the color. */
+  luminance: CurvePoint[]
 }
+
+/** The tones from `black` to `white` are spread from `outBlack` to `outWhite`. */
+export type LevelRange = {
+  black: number
+  white: number
+  /** More than 1 makes the middle brighter. */
+  gamma: number
+  outBlack: number
+  outWhite: number
+}
+export type LevelChannel = 'master' | 'red' | 'green' | 'blue'
+export type QuickFixLevelsState = Record<LevelChannel, LevelRange>
 
 // New: HSL
 export type HslRange = { hue: number; saturation: number; luminance: number }
@@ -48,6 +67,31 @@ export type QuickFixHslState = {
   blue: HslRange
   purple: HslRange
   magenta: HslRange
+}
+
+/** Shades of gray, in which every color can be darker (-1) or brighter (1). */
+export type QuickFixBlackWhiteState = { enabled: boolean } & Record<keyof QuickFixHslState, number>
+
+export type GradingWheel = { hue: number; saturation: number; luminance: number }
+export type GradingPart = 'shadows' | 'midtones' | 'highlights' | 'global'
+export type QuickFixColorGradingState = Record<GradingPart, GradingWheel> & {
+  /** How much the parts overlap, from 0 to 1. */
+  blending: number
+  balance: number
+}
+
+/** Changes the colors that are similar to one from the photo. */
+export type PointColor = {
+  hue: number
+  saturation: number
+  luminance: number
+  /** How different colors may be, from 0 to 1. */
+  range: number
+  hueShift: number
+  saturationShift: number
+  luminanceShift: number
+  /** How much similar colors become the chosen one. */
+  uniformity: number
 }
 
 // New: Split Toning
@@ -64,10 +108,15 @@ export type QuickFixDetailState = {
   sharpenAmount: number
   sharpenRadius: number
   sharpenThreshold: number
+  /** From 0 (everything) to 1 (only strong edges). */
+  sharpenMasking: number
+  texture: number
   clarity: number
   dehaze: number
   denoiseLuminance: number
   denoiseColor: number
+  defringePurple: number
+  defringeGreen: number
 }
 
 export type QuickFixGrainState = {
@@ -104,8 +153,12 @@ export type QuickFixState = {
   crop: QuickFixCropState
   exposure: QuickFixExposureState
   color: QuickFixColorState
+  levels: QuickFixLevelsState
   curves: QuickFixCurvesState
   hsl: QuickFixHslState
+  pointColors: PointColor[]
+  blackWhite: QuickFixBlackWhiteState
+  colorGrading: QuickFixColorGradingState
   splitToning: QuickFixSplitToningState
   detail: QuickFixDetailState
   grain: QuickFixGrainState
@@ -126,6 +179,8 @@ const DEFAULT_CURVE = [
   { x: 1, y: 1 },
 ]
 
+const DEFAULT_LEVELS: LevelRange = { black: 0, white: 1, gamma: 1, outBlack: 0, outWhite: 1 }
+const DEFAULT_WHEEL: GradingWheel = { hue: 0, saturation: 0, luminance: 0 }
 const DEFAULT_HSL_RANGE: HslRange = { hue: 0, saturation: 0, luminance: 0 }
 
 // Helper for sanitization
@@ -179,6 +234,9 @@ function sanitizeExposureSettings(payload: unknown): QuickFixExposureState {
     contrast: sanitizeNumber(data.contrast, defaults.contrast),
     highlights: sanitizeNumber(data.highlights, defaults.highlights),
     shadows: sanitizeNumber(data.shadows, defaults.shadows),
+    whites: sanitizeNumber(data.whites, defaults.whites),
+    blacks: sanitizeNumber(data.blacks, defaults.blacks),
+    brightness: sanitizeNumber(data.brightness, defaults.brightness),
   }
 }
 
@@ -204,6 +262,10 @@ function sanitizeDetailSettings(payload: unknown): QuickFixDetailState {
     dehaze: sanitizeNumber(data.dehaze, defaults.dehaze),
     denoiseLuminance: sanitizeNumber(data.denoiseLuminance, defaults.denoiseLuminance),
     denoiseColor: sanitizeNumber(data.denoiseColor, defaults.denoiseColor),
+    sharpenMasking: sanitizeNumber(data.sharpenMasking, defaults.sharpenMasking),
+    texture: sanitizeNumber(data.texture, defaults.texture),
+    defringePurple: sanitizeNumber(data.defringePurple, defaults.defringePurple),
+    defringeGreen: sanitizeNumber(data.defringeGreen, defaults.defringeGreen),
   }
 }
 
@@ -240,6 +302,7 @@ function sanitizeCurvesSettings(payload: unknown): QuickFixCurvesState {
     red: Array.isArray(data.red) ? data.red : [...defaults.red],
     green: Array.isArray(data.green) ? data.green : [...defaults.green],
     blue: Array.isArray(data.blue) ? data.blue : [...defaults.blue],
+    luminance: Array.isArray(data.luminance) ? data.luminance : [...defaults.luminance],
   }
 }
 
@@ -272,6 +335,67 @@ function sanitizeSplitToningSettings(payload: unknown): QuickFixSplitToningState
   }
 }
 
+/** The numbers of `defaults`, with those that `data` has. */
+function withNumbers<T extends object>(data: unknown, defaults: T): T {
+  const given = (data ?? {}) as Record<string, unknown>
+  return Object.fromEntries(
+    Object.entries(defaults).map(([key, value]) => [
+      key,
+      typeof value === 'number' ? sanitizeNumber(given[key], value) : value,
+    ])
+  ) as T
+}
+
+const eachPart = <K extends string, V>(parts: Record<K, V>, change: (value: V, key: K) => V) =>
+  Object.fromEntries(
+    Object.entries(parts).map(([key, value]) => [key, change(value as V, key as K)])
+  ) as Record<K, V>
+
+function sanitizeColorGrading(payload: any): QuickFixColorGradingState {
+  const { shadows, midtones, highlights, global, ...rest } = DEFAULT_STATE.colorGrading
+  return {
+    ...eachPart({ shadows, midtones, highlights, global }, (wheel, part) =>
+      withNumbers(payload[part], wheel)
+    ),
+    ...withNumbers(payload, rest),
+  }
+}
+
+export const MAX_POINT_COLORS = 8
+export const NEW_POINT_COLOR: PointColor = {
+  hue: 0,
+  saturation: 0,
+  luminance: 0,
+  range: 0.25,
+  hueShift: 0,
+  saturationShift: 0,
+  luminanceShift: 0,
+  uniformity: 0,
+}
+// One slider for the three ranges of the renderer.
+const HUE_RANGE = { least: 10, most: 90 }
+const TONE_RANGE = { least: 0.2, most: 1.4 }
+const rangeOf = ({ least, most }: { least: number; most: number }, share: number) =>
+  Number((least + share * (most - least)).toFixed(4))
+
+function pointColorToPayload({ range, ...point }: PointColor) {
+  const toneRange = rangeOf(TONE_RANGE, range)
+  return {
+    ...point,
+    hueRange: rangeOf(HUE_RANGE, range),
+    saturationRange: toneRange,
+    luminanceRange: toneRange,
+  }
+}
+
+function pointColorFromPayload(payload: any): PointColor {
+  const share = (sanitizeNumber(payload.hueRange, 30) - HUE_RANGE.least) / 80
+  return {
+    ...withNumbers(payload, NEW_POINT_COLOR),
+    range: Number(Math.max(0, Math.min(1, share)).toFixed(4)),
+  }
+}
+
 function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
   const data = (payload ?? {}) as any
   const defaults = DEFAULT_STATE.vignette
@@ -286,7 +410,7 @@ function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
 const DEFAULT_STATE: QuickFixState = {
   profile: { id: null },
   crop: { rotation: 0, aspectRatio: null, rect: null },
-  exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0 },
+  exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0, whites: 0, blacks: 0, brightness: 0 },
   color: { temperature: 0, tint: 0, saturation: 0, vibrance: 0 },
   curves: {
     intensity: 1,
@@ -294,6 +418,13 @@ const DEFAULT_STATE: QuickFixState = {
     red: [...DEFAULT_CURVE],
     green: [...DEFAULT_CURVE],
     blue: [...DEFAULT_CURVE],
+    luminance: [...DEFAULT_CURVE],
+  },
+  levels: {
+    master: { ...DEFAULT_LEVELS },
+    red: { ...DEFAULT_LEVELS },
+    green: { ...DEFAULT_LEVELS },
+    blue: { ...DEFAULT_LEVELS },
   },
   hsl: {
     red: { ...DEFAULT_HSL_RANGE },
@@ -304,6 +435,26 @@ const DEFAULT_STATE: QuickFixState = {
     blue: { ...DEFAULT_HSL_RANGE },
     purple: { ...DEFAULT_HSL_RANGE },
     magenta: { ...DEFAULT_HSL_RANGE },
+  },
+  pointColors: [],
+  blackWhite: {
+    enabled: false,
+    red: 0,
+    orange: 0,
+    yellow: 0,
+    green: 0,
+    aqua: 0,
+    blue: 0,
+    purple: 0,
+    magenta: 0,
+  },
+  colorGrading: {
+    shadows: { ...DEFAULT_WHEEL },
+    midtones: { ...DEFAULT_WHEEL },
+    highlights: { ...DEFAULT_WHEEL },
+    global: { ...DEFAULT_WHEEL },
+    blending: 0.5,
+    balance: 0,
   },
   splitToning: {
     shadowHue: 0,
@@ -316,10 +467,14 @@ const DEFAULT_STATE: QuickFixState = {
     sharpenAmount: 0,
     sharpenRadius: 1.0,
     sharpenThreshold: 0,
+    sharpenMasking: 0,
+    texture: 0,
     clarity: 0,
     dehaze: 0,
     denoiseLuminance: 0,
     denoiseColor: 0,
+    defringePurple: 0,
+    defringeGreen: 0,
   },
   grain: { amount: 0, size: 'medium' },
   vignette: { amount: 0, midpoint: 0.5, roundness: 0.5, feather: 0.5 },
@@ -339,15 +494,18 @@ const DEFAULT_STATE: QuickFixState = {
 export const LAYER_GROUPS = [
   'exposure',
   'color',
+  'levels',
   'curves',
   'hsl',
+  'pointColors',
+  'blackWhite',
+  'colorGrading',
   'splitToning',
   'detail',
 ] as const satisfies (keyof LayerLook)[]
 
 function lookOf(state: LayerLook): LayerLook {
-  const { exposure, color, curves, hsl, splitToning, detail } = state
-  return { exposure, color, curves, hsl, splitToning, detail }
+  return Object.fromEntries(LAYER_GROUPS.map((group) => [group, state[group]])) as LayerLook
 }
 
 export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixState())
@@ -415,7 +573,10 @@ export const exposureEqual = (a: QuickFixExposureState, b: QuickFixExposureState
   Math.abs(a.exposure - b.exposure) < 1e-3 &&
   Math.abs(a.contrast - b.contrast) < 1e-3 &&
   Math.abs(a.highlights - b.highlights) < 1e-3 &&
-  Math.abs(a.shadows - b.shadows) < 1e-3
+  Math.abs(a.shadows - b.shadows) < 1e-3 &&
+  Math.abs(a.whites - b.whites) < 1e-3 &&
+  Math.abs(a.blacks - b.blacks) < 1e-3 &&
+  Math.abs(a.brightness - b.brightness) < 1e-3
 
 export const colorEqual = (a: QuickFixColorState, b: QuickFixColorState) =>
   Math.abs(a.temperature - b.temperature) < 1e-3 &&
@@ -430,7 +591,11 @@ export const detailEqual = (a: QuickFixDetailState, b: QuickFixDetailState) =>
   Math.abs(a.clarity - b.clarity) < 1e-3 &&
   Math.abs(a.dehaze - b.dehaze) < 1e-3 &&
   Math.abs(a.denoiseLuminance - b.denoiseLuminance) < 1e-3 &&
-  Math.abs(a.denoiseColor - b.denoiseColor) < 1e-3
+  Math.abs(a.denoiseColor - b.denoiseColor) < 1e-3 &&
+  Math.abs(a.sharpenMasking - b.sharpenMasking) < 1e-3 &&
+  Math.abs(a.texture - b.texture) < 1e-3 &&
+  Math.abs(a.defringePurple - b.defringePurple) < 1e-3 &&
+  Math.abs(a.defringeGreen - b.defringeGreen) < 1e-3
 
 export const grainEqual = (a: QuickFixGrainState, b: QuickFixGrainState) =>
   Math.abs(a.amount - b.amount) < 1e-3 && a.size === b.size
@@ -468,6 +633,10 @@ export function areQuickFixStatesEqual(
     hslEqual(a.hsl, b.hsl) &&
     splitToningEqual(a.splitToning, b.splitToning) &&
     vignetteEqual(a.vignette, b.vignette) &&
+    deepEqual(a.levels, b.levels) &&
+    deepEqual(a.pointColors, b.pointColors) &&
+    deepEqual(a.blackWhite, b.blackWhite) &&
+    deepEqual(a.colorGrading, b.colorGrading) &&
     deepEqual(a.retouch, b.retouch) &&
     deepEqual(a.layers, b.layers)
   )
@@ -497,6 +666,12 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
       return splitToningEqual(state.splitToning, splitToningDefaults)
     case 'vignette':
       return vignetteEqual(state.vignette, vignetteDefaults)
+    case 'pointColors':
+      return !state.pointColors.length
+    case 'levels':
+    case 'blackWhite':
+    case 'colorGrading':
+      return deepEqual(state[group], DEFAULT_STATE[group])
     case 'retouch':
       return !state.retouch.length
     case 'layers':
@@ -516,6 +691,10 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
     !isQuickFixGroupDefault(state, 'curves') ||
     !isQuickFixGroupDefault(state, 'hsl') ||
     !isQuickFixGroupDefault(state, 'splitToning') ||
+    !isQuickFixGroupDefault(state, 'levels') ||
+    !isQuickFixGroupDefault(state, 'pointColors') ||
+    !isQuickFixGroupDefault(state, 'blackWhite') ||
+    !isQuickFixGroupDefault(state, 'colorGrading') ||
     !isQuickFixGroupDefault(state, 'detail') ||
     !isQuickFixGroupDefault(state, 'grain') ||
     !isQuickFixGroupDefault(state, 'vignette') ||
@@ -570,8 +749,12 @@ const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'profile', title: 'Profile' },
   { group: 'exposure', title: 'Exposure' },
   { group: 'color', title: 'Color' },
+  { group: 'levels', title: 'Levels' },
   { group: 'curves', title: 'Curves' },
   { group: 'hsl', title: 'HSL' },
+  { group: 'pointColors', title: 'Point Color' },
+  { group: 'blackWhite', title: 'Black & White' },
+  { group: 'colorGrading', title: 'Color Grading' },
   { group: 'detail', title: 'Detail & Denoise' },
   { group: 'splitToning', title: 'Split Toning' },
   { group: 'grain', title: 'Grain' },
@@ -655,7 +838,17 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
       green: { points: state.curves.green },
       blue: { points: state.curves.blue },
     }
+    // The renderer calculates this one for every pixel, even if it changes nothing.
+    if (!deepEqual(state.curves.luminance, curvesDefaults.luminance))
+      payload.curves.luminance = { points: state.curves.luminance }
   }
+
+  if (!isQuickFixGroupDefault(state, 'levels')) payload.levels = { ...state.levels }
+  if (state.pointColors.length) payload.pointColors = state.pointColors.map(pointColorToPayload)
+  // The mix is kept while black and white is switched off.
+  if (!isQuickFixGroupDefault(state, 'blackWhite')) payload.blackWhite = { ...state.blackWhite }
+  if (!isQuickFixGroupDefault(state, 'colorGrading'))
+    payload.colorGrading = { ...state.colorGrading }
 
   // HSL
   if (!isQuickFixGroupDefault(state, 'hsl')) {
@@ -674,13 +867,17 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
 
   // Detail (Split into Sharpen, Clarity, Dehaze, Denoise)
   const d = state.detail
-  if (d.sharpenAmount !== 0 || d.sharpenRadius !== 1.0 || d.sharpenThreshold !== 0) {
+  if (d.sharpenAmount !== 0 || d.sharpenRadius !== 1.0 || d.sharpenThreshold !== 0 || d.sharpenMasking !== 0) {
     payload.sharpen = {
       amount: d.sharpenAmount,
       radius: d.sharpenRadius,
-      threshold: d.sharpenThreshold
+      threshold: d.sharpenThreshold,
+      masking: d.sharpenMasking,
     }
   }
+  if (d.texture !== 0) payload.texture = { amount: d.texture }
+  if (d.defringePurple !== 0 || d.defringeGreen !== 0)
+    payload.defringe = { purple: d.defringePurple, green: d.defringeGreen }
   if (d.clarity !== 0) {
     payload.clarity = { amount: d.clarity }
   }
@@ -784,6 +981,23 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
     const r = extractPoints(c.red); if (r) next.curves.red = r
     const g = extractPoints(c.green); if (g) next.curves.green = g
     const b = extractPoints(c.blue); if (b) next.curves.blue = b
+    const l = extractPoints(c.luminance); if (l) next.curves.luminance = l
+  }
+
+  if (p.levels)
+    next.levels = eachPart(next.levels, (range, channel) => withNumbers(p.levels[channel], range))
+  if (Array.isArray(p.pointColors))
+    next.pointColors = p.pointColors.slice(0, MAX_POINT_COLORS).map(pointColorFromPayload)
+  if (p.blackWhite)
+    next.blackWhite = {
+      ...withNumbers(p.blackWhite, next.blackWhite),
+      enabled: sanitizeBoolean(p.blackWhite.enabled, true),
+    }
+  if (p.colorGrading) next.colorGrading = sanitizeColorGrading(p.colorGrading)
+  if (p.texture) next.detail.texture = sanitizeNumber(p.texture.amount, 0)
+  if (p.defringe) {
+    next.detail.defringePurple = sanitizeNumber(p.defringe.purple, 0)
+    next.detail.defringeGreen = sanitizeNumber(p.defringe.green, 0)
   }
 
   // HSL
@@ -802,6 +1016,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
     if (typeof p.sharpen.amount === 'number') next.detail.sharpenAmount = p.sharpen.amount
     if (typeof p.sharpen.radius === 'number') next.detail.sharpenRadius = p.sharpen.radius
     if (typeof p.sharpen.threshold === 'number') next.detail.sharpenThreshold = p.sharpen.threshold
+    if (typeof p.sharpen.masking === 'number') next.detail.sharpenMasking = p.sharpen.masking
   }
   // Clarity
   if (p.clarity && typeof p.clarity.amount === 'number') {

@@ -1,5 +1,10 @@
 import type { SuggestedAdjustments } from '../../shared/api/assets'
-import { areQuickFixStatesEqual, isQuickFixGroupDefault, type QuickFixState } from './quickFixState'
+import {
+  areQuickFixStatesEqual,
+  createDefaultQuickFixState,
+  isQuickFixGroupDefault,
+  type QuickFixState,
+} from './quickFixState'
 
 export type QuickFixAction = 'auto_exposure' | 'auto_white_balance' | 'auto_crop' | 'all'
 
@@ -18,7 +23,7 @@ export function withSuggestion(
 ): QuickFixState {
   const wants = (key: QuickFixAction) => action === key || action === 'all'
   const next = { ...state }
-  if (exposure && wants('auto_exposure')) next.exposure = exposure
+  if (exposure && wants('auto_exposure')) next.exposure = { ...createDefaultQuickFixState().exposure, ...exposure }
   if (color && wants('auto_white_balance')) next.color = { ...state.color, ...color }
   // A crop that somebody chose is not replaced.
   if (crop && wants('auto_crop') && isQuickFixGroupDefault(state, 'crop')) {

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   removeFromPhoto: vi.fn(),
   exactMask: vi.fn(),
   storeEditImage: vi.fn(),
+  renderColor: vi.fn(),
 }))
 vi.mock('../../models/objectModels', () => ({ findObject: mocks.findObject }))
 vi.mock('../../models/removal', () => ({ removeFromPhoto: mocks.removeFromPhoto }))
@@ -19,7 +20,10 @@ vi.mock('../../models/objectMask', async (original) => ({
 }))
 vi.mock('../../../../shared/api/editImages', () => ({ storeEditImage: mocks.storeEditImage }))
 vi.mock('../../../../shared/png', () => ({ encodePng: async () => new Blob() }))
-vi.mock('../../worker/client', () => ({ findHealSource: vi.fn() }))
+vi.mock('../../worker/client', () => ({
+  findHealSource: vi.fn(),
+  renderColor: mocks.renderColor,
+}))
 vi.mock('../photoPixels', () => ({
   colorAt: vi.fn(),
   photoPixels: async () => ({ width: 2, height: 1 }),
@@ -43,6 +47,36 @@ beforeEach(() => {
   mocks.exactMask.mockReset().mockImplementation(async (answer) => answer)
   mocks.storeEditImage.mockReset().mockImplementation(async () => `image-${++count}`)
   mocks.removeFromPhoto.mockReset()
+})
+
+describe('point colors', () => {
+  const pick = async (hook: ReturnType<typeof open>, index: number | null = null) => {
+    act(() => hook.current.local.selectTool({ type: 'point', index }))
+    act(() => hook.current.local.pickPointColor([0.5, 0.5]))
+    await waitFor(() => expect(hook.current.local.working).toBe(false))
+  }
+
+  it('are taken from the photo as it is after the earlier edits', async () => {
+    mocks.renderColor.mockReset().mockResolvedValue([1, 0.5, 0.5])
+    const hook = open()
+    await pick(hook)
+    expect(hook.current.local.tool).toBeNull()
+    expect(hook.current.state.pointColors).toMatchObject([
+      { hue: 0, saturation: 1, luminance: 0.75, hueShift: 0 },
+    ])
+    mocks.renderColor.mockResolvedValue([0, 0, 1])
+    await pick(hook)
+    expect(hook.current.state.pointColors.map(({ hue }) => hue)).toEqual([0, 240])
+  })
+
+  it('belong to the chosen layer', async () => {
+    mocks.renderColor.mockReset().mockResolvedValue([0, 1, 0])
+    const hook = open()
+    act(() => hook.current.local.addLayer(null))
+    await pick(hook)
+    expect(hook.current.state.pointColors).toEqual([])
+    expect(hook.current.state.layers[0].look.pointColors).toMatchObject([{ hue: 120 }])
+  })
 })
 
 describe('objects', () => {

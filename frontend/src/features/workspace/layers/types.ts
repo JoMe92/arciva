@@ -1,9 +1,13 @@
 import type {
+  PointColor,
+  QuickFixBlackWhiteState,
+  QuickFixColorGradingState,
   QuickFixColorState,
   QuickFixCurvesState,
   QuickFixDetailState,
   QuickFixExposureState,
   QuickFixHslState,
+  QuickFixLevelsState,
   QuickFixSplitToningState,
 } from '../quickFixState'
 
@@ -55,8 +59,12 @@ export type MaskType = MaskPart['type']
 export type LayerLook = {
   exposure: QuickFixExposureState
   color: QuickFixColorState
+  levels: QuickFixLevelsState
   curves: QuickFixCurvesState
   hsl: QuickFixHslState
+  pointColors: PointColor[]
+  blackWhite: QuickFixBlackWhiteState
+  colorGrading: QuickFixColorGradingState
   splitToning: QuickFixSplitToningState
   detail: QuickFixDetailState
 }

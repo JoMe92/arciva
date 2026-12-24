@@ -1,6 +1,6 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. Backup of the phone and work without a connection come later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -9,6 +9,22 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `frontend/` | The interface, the same as in the browser |
 | `frontend/src/shared/native.ts` | What the interface uses of the app |
 | `mobile/android/` | The app, in Kotlin with [Capacitor](https://capacitorjs.com) |
+
+## Backup of the phone
+
+Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/`:
+
+| File | Task |
+| --- | --- |
+| `Sender.kt` | Computes checksums, asks the server what is new, sends only that, and goes on after a break. Knows nothing of Android, so that other sources can use it. |
+| `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |
+| `BackupLog.kt` | What the server has of each file, for each server and account |
+| `BackupWorker.kt` | One run |
+| `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
+
+- The login is that of the interface. If it ends, the backup waits for the next login.
+- If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
+- Photos that were deleted on the server are not sent again, and nothing is ever deleted on the phone.
 
 ## Get it from GitHub
 

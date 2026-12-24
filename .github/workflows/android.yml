@@ -6,13 +6,6 @@ on:
       - 'frontend/**'
       - 'mobile/**'
       - '.github/workflows/android.yml'
-  # GitHub starts nothing for a pull request while it does not know whether it can be merged.
-  push:
-    branches: [ 'feat/android-*' ]
-    paths:
-      - 'frontend/**'
-      - 'mobile/**'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +13,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: android-${{ github.head_ref || github.ref_name }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

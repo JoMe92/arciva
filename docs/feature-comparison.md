@@ -21,6 +21,7 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | 9 | Slideshow, print layouts, gallery to share | L (C partly) | Slideshow and print layouts done, gallery planned |
 | 10 | Merge photos: HDR and panorama | L C | Done, as JPEG |
 | 11 | Manual stacks, map, more export formats (AVIF) | L (C partly) | Done |
+| 12 | Set the place of photos by hand, or from a GPS track | L | Done |
 
 ## Not planned
 

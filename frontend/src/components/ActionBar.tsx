@@ -1,4 +1,5 @@
 import React from 'react'
+import { MoreIcon, OverflowMenu } from './OverflowMenu'
 
 export type BarAction = {
   key: string
@@ -8,7 +9,12 @@ export type BarAction = {
   icon: React.ReactNode
   onSelect: () => void
   danger?: boolean
+  /** In the menu “More”, because the bar has room for few buttons. */
+  more?: boolean
 }
+
+const BUTTON =
+  'flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[11px] font-semibold leading-tight active:bg-[var(--sand-100,#F3EBDD)] disabled:opacity-40'
 
 /** What can be done with the selected photos, in place of the navigation. */
 export default function ActionBar({
@@ -23,6 +29,23 @@ export default function ActionBar({
   rail: boolean
   className?: string
 }) {
+  const more = actions.filter((action) => action.more)
+  const buttons = actions.filter((action) => !action.more)
+  const button = ({ key, label, shortLabel, icon, onSelect, danger }: BarAction) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onSelect}
+      aria-label={label}
+      disabled={disabled}
+      className={`${BUTTON} ${
+        danger ? 'text-[var(--danger,#C73A37)]' : 'text-[var(--text,#1F1E1B)]'
+      }`}
+    >
+      {icon}
+      <span>{shortLabel ?? label}</span>
+    </button>
+  )
   return (
     <div
       role="group"
@@ -32,21 +55,23 @@ export default function ActionBar({
       } ${className}`}
     >
       <div className={rail ? 'flex w-16 flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
-        {actions.map(({ key, label, shortLabel, icon, onSelect, danger }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={onSelect}
-            aria-label={label}
+        {buttons.filter(({ danger }) => !danger).map(button)}
+        {more.length ? (
+          <OverflowMenu
+            items={more}
             disabled={disabled}
-            className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[11px] font-semibold leading-tight active:bg-[var(--sand-100,#F3EBDD)] disabled:opacity-40 ${
-              danger ? 'text-[var(--danger,#C73A37)]' : 'text-[var(--text,#1F1E1B)]'
-            }`}
-          >
-            {icon}
-            <span>{shortLabel ?? label}</span>
-          </button>
-        ))}
+            trigger={{
+              className: `${BUTTON} text-[var(--text,#1F1E1B)]`,
+              content: (
+                <>
+                  <MoreIcon className="h-5 w-5" aria-hidden="true" />
+                  <span>More</span>
+                </>
+              ),
+            }}
+          />
+        ) : null}
+        {buttons.filter(({ danger }) => danger).map(button)}
       </div>
     </div>
   )

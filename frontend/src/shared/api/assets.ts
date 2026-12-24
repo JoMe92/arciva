@@ -71,6 +71,8 @@ export type AssetDetail = {
   title?: string | null
   keywords?: string[]
   copyright?: string | null
+  latitude?: number | null
+  longitude?: number | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean

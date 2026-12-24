@@ -178,6 +178,7 @@ async def create(
         taken_at=first.taken_at,
         date_chosen=first.date_chosen,
         texts=first.texts,
+        place=first.place,
         # The photos are upright, so the result is, too.
         turn=0,
     )

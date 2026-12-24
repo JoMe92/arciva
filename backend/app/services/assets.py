@@ -358,6 +358,8 @@ async def asset_detail(
         description=photo_description(asset.metadata_json, asset.texts),
         keywords=photo_keywords(asset.metadata_json, asset.keywords, asset.texts),
         copyright=photo_copyright(asset.metadata_json, asset.texts),
+        latitude=asset.latitude,
+        longitude=asset.longitude,
         ai_rating=suggestion.rating if suggestion else None,
         ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,

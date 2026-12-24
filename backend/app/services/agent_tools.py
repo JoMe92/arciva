@@ -1144,6 +1144,34 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = f"Changed the date of {count(done)}"
         return step.label
 
+    @tool
+    async def change_photo_places(
+        photos: _Photos,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        from_file: bool = False,
+    ) -> dict[str, Any]:
+        """Set where photos were taken, for the map: the same place for all in degrees
+        (south and west below 0), or back to the place in the file. Without values the
+        photos have no place."""
+        ids = await resolve(photos)
+        async with change(f"Changing the place of {count(ids)}") as step:
+            await agree_to_many(ids, "Change the place of")
+            body: dict[str, Any] = {"asset_ids": ids, "from_file": from_file}
+            if not from_file:
+                body["place"] = {"latitude": latitude, "longitude": longitude}
+            path = "/v1/image-hub/assets:place"
+            done = await api.json("POST", path, json=body)
+            if done:
+                before = [
+                    {"asset_id": photo["asset_id"], "place": photo["previous"]}
+                    for photo in done
+                ]
+                _call(turn, "POST", path, {"photos": before})
+                turn.show([photo["asset_id"] for photo in done])
+            step.label = f"Changed the place of {count(done)}"
+        return step.label
+
     # Projects
 
     @tool

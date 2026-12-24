@@ -19,12 +19,15 @@ export default function ImageHubImportPane({
     onSelectionChange(Array.from(selected.values()).flat())
   }, [selected, onSelectionChange])
 
-  const toggleSelection = useCallback(
-    (tileId: string, tile: HubTile) =>
+  const select = useCallback(
+    (tiles: HubTile[], chosen: boolean) =>
       setSelected((prev) => {
         const next = new Map(prev)
-        // Of a pair, only the photo that is still missing is added.
-        if (!next.delete(tileId)) next.set(tileId, photosNotInProject(tile, currentProjectId))
+        for (const tile of tiles) {
+          // Of a pair, only the photo that is still missing is added.
+          if (chosen) next.set(tile.id, photosNotInProject(tile, currentProjectId))
+          else next.delete(tile.id)
+        }
         return next
       }),
     [currentProjectId]
@@ -56,7 +59,7 @@ export default function ImageHubImportPane({
     <ImageHubBrowser
       mode="select"
       selectedIds={selectedIds}
-      onToggleSelection={toggleSelection}
+      onSelect={select}
       onTilesLoaded={completePairs}
       currentProjectId={currentProjectId}
     />

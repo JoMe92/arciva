@@ -64,6 +64,13 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `Delete` | **Move to trash** |
 | `Esc` | Close |
 
+## Choosing photos in the library, or for a project
+
+| Key | Effect |
+| --- | --- |
+| `Ctrl`+`A` | Select all photos that are shown |
+| `Shift`+click | Select all photos from the last one you clicked |
+
 ## Similar photos
 
 | Key | Effect |

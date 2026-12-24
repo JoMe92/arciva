@@ -15,7 +15,11 @@ If a photo fails, the others continue. Arciva names the photo and the reason, an
 
 ## From the library
 
-Choose **From the library** to add photos that are already in Arciva. They are not copied. With **Keep ratings and edits from other projects**, you continue from the work done there. Without it, the photos start fresh.
+Choose **From the library** to add photos that are already in Arciva. They are not copied.
+
+Choose a source, for example a day under **Dates**, and tap the photos. **Select all** takes all photos that are shown and not in the project yet. On a computer, `Ctrl`+`A` does the same, and a click with `Shift` selects all photos from the last one you clicked. You can go on to another day or project: what you selected stays selected.
+
+With **Keep ratings and edits from other projects**, you continue from the work done there. Without it, the photos start fresh.
 
 ![Choosing photos from the library](images/import-library.webp "Photos that the project has already are marked.")
 

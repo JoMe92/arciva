@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
+    project_backups,
     projects,
     uploads,
     assets,
@@ -223,6 +224,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogMiddleware)
 
     app.include_router(auth.router)
+    app.include_router(project_backups.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)

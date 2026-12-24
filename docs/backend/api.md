@@ -31,6 +31,8 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | --- | --- |
 | `GET`, `POST /v1/projects` | List, create |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
+| `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
+| `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |

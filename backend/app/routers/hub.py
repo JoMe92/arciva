@@ -18,7 +18,6 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import originals_archive, similar, upright
 from ..services.derivatives import derivative_urls
-from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
@@ -31,6 +30,7 @@ from ..services.photo_suggestions import (
 )
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
+from ..utils.archive_response import send_archive
 from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
@@ -691,29 +691,4 @@ async def download_originals(
         raise HTTPException(404, "There are no photos yet.")
     archive, etag = prepared
     filename = f"photos-{datetime.now():%Y-%m-%d}.zip"
-    headers = {
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "no-store",
-        "Content-Disposition": f'attachment; filename="{filename}"',
-        "ETag": etag,
-    }
-    part = None
-    # Another archive has to be sent from its start.
-    if range_header and if_range in (None, etag):
-        try:
-            part = parse_range(range_header, archive.size)
-        except ValueError:
-            raise HTTPException(
-                416,
-                "There is no such part of the archive.",
-                headers={"Content-Range": f"bytes */{archive.size}"},
-            ) from None
-    start, stop = part or (0, archive.size)
-    if part:
-        headers["Content-Range"] = f"bytes {start}-{stop - 1}/{archive.size}"
-    return StreamingResponse(
-        archive.write(start, stop),
-        status_code=206 if part else 200,
-        media_type="application/zip",
-        headers={**headers, "Content-Length": str(stop - start)},
-    )
+    return send_archive(archive, etag, filename, range_header, if_range)

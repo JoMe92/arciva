@@ -10,6 +10,7 @@ import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
+import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
@@ -144,7 +145,7 @@ const FilterBar: React.FC<{
   }, [onClearFilters])
 
   const monthLabel = month ? (MONTHS[Number(month) - 1] ?? null) : null
-  const hasFilterSelections = Boolean(client || year || month || tags.length)
+  const hasFilterSelections = Boolean(q || client || year || month || tags.length)
   const activePills: Array<{ label: string; onClear: () => void }> = []
   if (client) activePills.push({ label: `Client: ${client}`, onClear: () => setClient('') })
   if (year) activePills.push({ label: `Year: ${year}`, onClear: () => setYear('') })
@@ -650,15 +651,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     closeEditor()
   }
 
-  const filterCount = useMemo(() => {
-    let count = 0
-    if (q.trim()) count += 1
-    if (client) count += 1
-    if (year) count += 1
-    if (month) count += 1
-    if (tags.length) count += tags.length
-    return count
-  }, [client, month, q, tags, year])
+  const activeFilters: ActiveFilter[] = tags.map((tag) => ({
+    label: tag,
+    onRemove: () => setTags(tags.filter((other) => other !== tag)),
+  }))
+  if (month)
+    activeFilters.unshift({ label: MONTHS[Number(month) - 1], onRemove: () => setMonth('') })
+  if (year) activeFilters.unshift({ label: year, onRemove: () => setYear('') })
+  if (client) activeFilters.unshift({ label: client, onRemove: () => setClient('') })
+  if (q.trim()) activeFilters.unshift({ label: `“${q.trim()}”`, onRemove: () => setQ('') })
+  const filterCount = activeFilters.length
   const hasAnyFilters = Boolean(q || client || year || month || tags.length)
   const toggleFilters = useCallback(() => {
     setFiltersOpen((open) => !open)
@@ -766,9 +768,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           aria-expanded={filtersOpen}
           aria-controls={FILTER_PANEL_ID}
           className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
-            filtersOpen || filterCount
-              ? 'border-[var(--text,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
+            filterCount
+              ? 'border-primary bg-surface-muted font-semibold'
+              : filtersOpen
+                ? 'border-text'
+                : 'border-border hover:border-text-muted'
           }`}
         >
           {filterLabel}
@@ -820,7 +824,14 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               if (filtered.length > 0) onOpen(filtered[0].id)
             }}
           />
-        ) : null}
+        ) : (
+          <ActiveFilters
+            filters={activeFilters}
+            summary={`${filtered.length} of ${visible.length} ${visible.length === 1 ? 'project' : 'projects'}`}
+            onClear={clearFilters}
+            className="mb-4"
+          />
+        )}
         {isMobileLayout ? null : (
           <header className="mb-4">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

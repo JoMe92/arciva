@@ -47,6 +47,17 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Active filters stay visible
+As long as a search or filter narrows down the library, it SHALL say so above the photos, name each filter and the number of photos, and offer to remove one filter or all at once, without opening the filters. An open filter panel shows this itself. On screens lower than 500 px, the marked filter button and a button beside it that removes all filters SHALL take the place of this row.
+
+#### Scenario: Forgotten filter
+- **WHEN** a user filters by RAW and 3 stars, closes the filters and comes back from another page
+- **THEN** both filters are named above the photos, and one tap on "Clear all" shows all photos
+
+#### Scenario: Remove one filter
+- **WHEN** a user removes RAW from the filters above the photos
+- **THEN** the photos with 3 stars and up of all types are shown
+
 ### Requirement: Smart albums
 A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
 

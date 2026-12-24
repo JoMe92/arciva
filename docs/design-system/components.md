@@ -18,6 +18,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | choose 1 of 2 to 4 | [Segments](#segments) |
 | choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
+| see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | set a value on a scale | [Slider](#slider) |
@@ -87,6 +88,15 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 ## Chip
 
 `.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button.
+
+## Active filters
+
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all".
+
+- It is one line on a phone, and the filters scroll sideways.
+- It is not needed while an open panel in the page shows the same filters.
+- The button that opens the filters has the border `--primary`, the ground `--surface-muted` and the number of filters.
+- A phone on its side has no height for it. There, `ClearFiltersButton` is next to that button.
 
 ## Checkbox and switch
 

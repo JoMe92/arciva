@@ -26,6 +26,7 @@ import { OverflowMenu, type OverflowMenuItem } from '../../../components/Overflo
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
+import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
@@ -50,6 +51,7 @@ export function TopBar({
   filters,
   filterCount,
   onResetFilters,
+  resetInHeader = false,
   stackPairsEnabled,
   onToggleStackPairs,
   stackTogglePending,
@@ -92,6 +94,8 @@ export function TopBar({
   filters: WorkspaceFilterControls
   filterCount: number
   onResetFilters: () => void
+  /** Phones on their side have no room to list the filters below the header. */
+  resetInHeader?: boolean
   stackPairsEnabled: boolean
   onToggleStackPairs: (next: boolean) => void
   stackTogglePending?: boolean
@@ -551,12 +555,15 @@ export function TopBar({
               >
                 <FilterIcon className="h-5 w-5" aria-hidden="true" />
                 {filterCount ? (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
                     {filterCount}
                   </span>
                 ) : null}
               </button>
             )}
+            {resetInHeader && filterCount && !photoPosition ? (
+              <ClearFiltersButton onClear={onResetFilters} />
+            ) : null}
             <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
@@ -639,7 +646,7 @@ export function TopBar({
           type="button"
           ref={filtersButtonRef}
           onClick={toggleFilters}
-          className={pillClasses}
+          className={`${pillClasses} ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
           title={filterLabel}
@@ -647,7 +654,11 @@ export function TopBar({
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
           Filters
-          {filterCount ? <CountBadge count={filterCount} /> : null}
+          {filterCount ? (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
+              {filterCount}
+            </span>
+          ) : null}
         </button>
         {onCompare ? (
           <button

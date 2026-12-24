@@ -28,6 +28,8 @@ You can also import photos into the library first and sort them into projects af
 
 Use the search on the start page, or filter by year, month, client and tags. The filters appear once you have projects.
 
+As long as a search or a filter is active, a bar above the projects says so. It names every filter and how many projects are left. Tap a filter to remove only that one, or **Clear all** to see everything again.
+
 ## Change a project
 
 Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.

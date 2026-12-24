@@ -56,6 +56,7 @@ export function TopBar({
   onOpenSocialExport,
   onCopyEdits,
   onPasteEdits,
+  onPasteChosen,
   onUndo,
   onRemove,
   onTurn,
@@ -92,6 +93,8 @@ export function TopBar({
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
+  /** Asks which of the copied edits to paste. */
+  onPasteChosen?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Undefined while no photo is open or selected. */
@@ -253,6 +256,13 @@ export function TopBar({
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
+    },
+    {
+      key: 'paste-chosen',
+      label: 'Paste some edits…',
+      icon: <PasteIcon className="h-5 w-5" />,
+      onSelect: () => onPasteChosen?.(),
+      disabled: !onPasteChosen,
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
@@ -810,6 +820,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Shift + V', description: 'Choose which edits to paste' },
   { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },

@@ -63,6 +63,8 @@ import {
   hasQuickFixAdjustments,
   hasLook,
   hasPortableLook,
+  copyGroups,
+  groupsToCopy,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
@@ -99,6 +101,7 @@ import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
+import { PasteEditsDialog } from './components/PasteEditsDialog'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useAutoAdjust } from './useAutoAdjust'
@@ -726,7 +729,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Before and after side by side. Stays on for the next photos. */
   const [split, setSplit] = useState(false)
   const { aids, toggle: toggleAid } = usePhotoAids()
-  const [copiedEdits, setCopiedEdits] = useState<QuickFixState | null>(null)
+  const [copiedEdits, setCopiedEdits] = useState<{
+    state: QuickFixState
+    ratio?: number | null
+  } | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
     setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
@@ -2038,15 +2044,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => applyQuickFixChange(createDefaultQuickFixState, 'Reset Quick Fix', 'everything'),
     [applyQuickFixChange]
   )
-  /** Gives photos the edits of another one. Crop and geometry stay their own. */
-  const transferLook = useCallback(
-    (look: QuickFixState, ids: Iterable<string>, description: string) => {
+  /** Changes the edits of photos as one step of the history. */
+  const transferEdits = useCallback(
+    (
+      ids: Iterable<string>,
+      description: string,
+      change: (own: QuickFixState, id: string) => QuickFixState
+    ) => {
       const undoStates: Record<string, QuickFixState> = {}
       const redoStates: Record<string, QuickFixState> = {}
       for (const id of ids) {
         if (turningRef.current.has(id)) continue
         const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-        const next = withFraming(look, own)
+        const next = change(own, id)
         if (areQuickFixStatesEqual(own, next)) continue
         undoStates[id] = own
         redoStates[id] = next
@@ -2060,6 +2070,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setQuickFixStates(redoStates)
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
+  )
+  /** Gives photos the edits of another one. Crop and geometry stay their own. */
+  const transferLook = useCallback(
+    (look: QuickFixState, ids: Iterable<string>, description: string) =>
+      transferEdits(ids, description, (own) => withFraming(look, own)),
+    [transferEdits]
   )
   const suggest = useCallback(
     (ids: string[]) => suggestAdjustments(projectId as string, ids),
@@ -2458,9 +2474,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? Array.from(selectedPhotoIds)[0]
       : currentAssetId
   const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
-  const canCopyEdits = actionCount > 0 && hasPortableLook(copySource)
+  const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
   const copyEdits = () => {
-    if (canCopyEdits) setCopiedEdits(cloneQuickFixState(copySource))
+    if (!canCopyEdits || !copySource) return
+    const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
+    setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
   }
   // Part of the history, so that the back gesture leaves the comparison.
   const comparedIds = (location.state as { compare?: string[] } | null)?.compare
@@ -2474,13 +2492,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
       ? () => showComparison(selectedPhotos.map((photo) => photo.id))
       : undefined
-  const canPasteEdits = actionCount > 0 && copiedEdits !== null
+  // A crop alone would take away all other edits of the photos.
+  const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
   const pasteEdits = () => {
-    if (canPasteEdits) transferLook(copiedEdits, selectedPhotoIds, 'Paste edits')
+    if (canPasteEdits && copiedEdits)
+      transferLook(copiedEdits.state, selectedPhotoIds, 'Paste edits')
+  }
+  const [pasting, setPasting] = useState<string[] | null>(null)
+  const choosePaste =
+    actionCount > 0 && copiedEdits && !cropping
+      ? () => {
+          setNotice(null)
+          setPasting(Array.from(selectedPhotoIds))
+        }
+      : undefined
+  const pasteChosen = (groups: ReadonlySet<QuickFixGroupKey>) => {
+    if (!copiedEdits || !pasting) return
+    const { state, ratio } = copiedEdits
+    transferEdits(pasting, 'Paste edits', (own, id) => {
+      const next = copyGroups(state, own, groups)
+      if (groups.has('crop')) {
+        const ownRatio = photos.find((photo) => photo.id === id)?.aspectRatio
+        next.crop = cropForPhoto(state.crop, ratio, ownRatio)
+      }
+      return next
+    })
   }
   useEditShortcuts({
     onCopy: copyEdits,
     onPaste: pasteEdits,
+    onPasteChosen: choosePaste,
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
@@ -2754,6 +2795,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
             onPasteEdits={canPasteEdits ? pasteEdits : undefined}
+            onPasteChosen={choosePaste}
             onUndo={history.canUndo ? history.undo : undefined}
             onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
             onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
@@ -3025,6 +3067,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               }}
             />
           </ErrorBoundary>
+        ) : null}
+        {pasting && copiedEdits ? (
+          <PasteEditsDialog
+            count={pasting.length}
+            groups={groupsToCopy(copiedEdits.state)}
+            onPaste={pasteChosen}
+            onClose={() => setPasting(null)}
+          />
         ) : null}
         {dating ? (
           <PhotoDateDialog

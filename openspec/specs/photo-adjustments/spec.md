@@ -58,11 +58,19 @@ Users SHALL be able to show a histogram of the photo as it is on the screen, wit
 - **THEN** it does not count as lost shadows
 
 ### Requirement: Transfer edits
-A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change.
+A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred.
 
 #### Scenario: Paste to a selection
 - **WHEN** a user copies the edits of one photo, selects three others and chooses "Paste edits"
 - **THEN** the three photos have the same exposure, color and effects, and keep their own crop
+
+#### Scenario: Only some edits
+- **WHEN** a user copies a photo with changed exposure and colour and pastes only the colour
+- **THEN** the selected photos have this colour and keep their exposure
+
+#### Scenario: Crop of another shape
+- **WHEN** a user pastes the crop of a landscape photo to an upright one
+- **THEN** the frame is fitted into the upright photo
 
 #### Scenario: Undo
 - **WHEN** the user then undoes the last step

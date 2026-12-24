@@ -4,20 +4,29 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.webkit.CookieManager
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.PhoneMedia
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,7 +41,12 @@ class AppTest {
     private val context: Context = instrumentation.targetContext
     private val server = MockWebServer()
 
-    /** Answers like Arciva for somebody who is not logged in, and repeats what it got. */
+    @Volatile
+    private var signedIn = false
+    private val announced = CopyOnWriteArrayList<JSONObject>()
+    private val arrived = CopyOnWriteArrayList<ByteArray>()
+
+    /** Answers like Arciva, and repeats what it got. */
     private val arciva = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
@@ -41,7 +55,23 @@ class AppTest {
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
-                "/auth/me" -> json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                "/v1/uploads/check" -> {
+                    val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
+                    val files = (0 until sums.length()).map {
+                        JSONObject().put("sha256", sums.getString(it)).put("state", "new")
+                    }
+                    json.setBody(JSONObject().put("files", JSONArray(files)).toString())
+                }
+                "/v1/uploads/init" -> {
+                    announced += JSONObject(request.body.readUtf8())
+                    json.setResponseCode(201).setBody("""{"asset_id": "7", "upload_token": "t"}""")
+                }
+                "/v1/uploads/7" -> {
+                    arrived += request.body.readByteArray()
+                    json.setBody("""{"complete": true}""")
+                }
+                "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
+                "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
                 else -> json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
@@ -160,6 +190,57 @@ class AppTest {
         val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!! }.toList()
         assertTrue(paths.toString(), "/auth/me" in paths)
         assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .reader().use { it.readText() }
+
+    @Test
+    fun backsUpAPhotoAsTheCameraMadeIt() {
+        // A photo with its place, from another app: Android would remove the place.
+        val photo = File(context.externalCacheDir, "backup-test.jpg")
+        photo.outputStream().use {
+            Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        ExifInterface(photo).apply {
+            setLatLong(53.54, 9.98)
+            saveAttributes()
+        }
+        val target = "/sdcard/DCIM/Camera/backup-test-${System.currentTimeMillis()}.jpg"
+        shell("mkdir -p /sdcard/DCIM/Camera")
+        shell("cp ${photo.path} $target")
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        try {
+            signedIn = true
+            Server.save(context, origin)
+            BackupSettings(context).mobileData = true
+            open()
+            waitFor("page of the server", "location.origin", "\"$origin\"")
+            val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true}).then(x => x.enabled)")
+            assertEquals("ok:true", status)
+
+            val end = System.currentTimeMillis() + 90_000
+            val settings = BackupSettings(context)
+            while (settings.completedAt == 0L && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertTrue("not finished: ${settings.problem}", settings.completedAt > 0)
+            val number = announced.indexOfFirst { it.getString("filename") == target.substringAfterLast('/') }
+            assertTrue("not announced: $announced", number >= 0)
+            assertEquals("DCIM/Camera", announced[number].getString("folder"))
+            assertArrayEquals(photo.readBytes(), arrived[number])
+
+            // Nothing is sent twice.
+            val sent = arrived.size
+            val again = await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.photos - x.done)")
+            assertEquals("ok:0", again)
+            assertEquals(sent, arrived.size)
+        } finally {
+            BackupSettings(context).account = null
+            BackupSchedule.update(context)
+            shell("rm $target")
+        }
     }
 
     @Test

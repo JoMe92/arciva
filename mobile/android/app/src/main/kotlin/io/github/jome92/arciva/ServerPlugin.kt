@@ -5,6 +5,8 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.backup.BackupSettings
 import java.io.IOException
 import javax.net.ssl.SSLException
 
@@ -40,6 +42,9 @@ class ServerPlugin : Plugin() {
     /** Back to choosing a server. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
+        // The photos are for this server. Another one gets them only if the user wants it.
+        BackupSettings(context).account = null
+        BackupSchedule.update(context)
         Server.save(context, null)
         call.resolve()
         openAgain()

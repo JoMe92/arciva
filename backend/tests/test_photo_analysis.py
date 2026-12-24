@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import uuid
@@ -513,10 +514,12 @@ async def test_search_by_meaning(
     assert [a["asset_id"] for a in page.json()["assets"]] == best
 
     async def fail(*_, **__):
-        raise assistants.LimitReached("The limit is reached.")
+        reset = datetime.now(timezone.utc) + timedelta(hours=1)
+        raise assistants.LimitReached("The limit is reached.", reset)
 
     monkeypatch.setattr(assistants, "ask", fail)
     response = await client.post("/v1/ai/search", json=question)
+    assert 3500 < int(response.headers["Retry-After"]) <= 3600
     assert (response.status_code, response.json()["detail"]) == (
         503,
         "The limit is reached.",
@@ -651,6 +654,110 @@ def test_answers_of_codex():
             assistants.read_codex(
                 lines({"type": "turn.failed", "error": {"message": text}})
             )
+
+
+def _claude_error(text, error_status, /, **limit):
+    info = {"type": "rate_limit_event", "rate_limit_info": limit}
+    result = {"type": "result", "is_error": True, "result": text}
+    result["api_error_status"] = error_status
+    return "\n".join(map(json.dumps, (info, result))).encode()
+
+
+@pytest.mark.parametrize(
+    "type_, kind",
+    [
+        ("five_hour", "5-hour"),
+        ("seven_day", "weekly"),
+        ("seven_day_opus", "weekly"),
+        ("overage", "usage"),
+    ],
+)
+def test_limit_of_claude_has_a_name_and_an_end(type_, kind):
+    reset = int(datetime.now().timestamp()) + 600
+    output = _claude_error("", 429, status="rejected", rateLimitType=type_)
+    with pytest.raises(assistants.LimitReached, match=f"The {kind} limit") as caught:
+        assistants.read_claude(output)
+    assert caught.value.resets_at is None
+    for resets_at, known in ((reset, True), (reset - 1200, False), ("soon", False)):
+        output = _claude_error(
+            "", 429, status="rejected", rateLimitType=type_, resetsAt=resets_at
+        )
+        with pytest.raises(assistants.LimitReached) as caught:
+            assistants.read_claude(output)
+        found = caught.value.resets_at
+        assert (found and found.timestamp()) == (reset if known else None)
+
+
+@pytest.mark.parametrize(
+    "text, status, error",
+    [
+        ("You've hit your session limit · resets 3pm", None, assistants.LimitReached),
+        ("You've reached your Fable limit.", None, assistants.LimitReached),
+        ("You're out of extra usage", None, assistants.LimitReached),
+        ("Limiting requests (not your usage limit)", 429, assistants.NotReady),
+        ("exceeded retry limit, last status: 503", None, assistants.NotReady),
+        ("exceeded retry limit, last status: 429", None, assistants.LimitReached),
+        ("The request exceeds the context limit", 400, ValueError),
+        ("The image is over the size limit", 400, ValueError),
+    ],
+)
+def test_only_limits_of_the_plan_count_as_such(text, status, error):
+    # A limit that let the request pass is no reason.
+    output = _claude_error(text, status, status="allowed", resetsAt=9999999999)
+    with pytest.raises(error) as caught:
+        assistants.read_claude(output)
+    assert type(caught.value) is error
+    assert getattr(caught.value, "resets_at", None) is None
+
+
+def test_limit_of_codex_has_an_end():
+    def reset_of(text):
+        error = {"message": f"You've hit your usage limit. {text}"}
+        with pytest.raises(assistants.LimitReached) as caught:
+            assistants.read_codex(
+                json.dumps({"type": "turn.failed", "error": error}).encode()
+            )
+        return caught.value.resets_at
+
+    later = (datetime.now() + timedelta(days=3)).replace(second=0, microsecond=0)
+    day = f"{later:%b} {later.day}th, {later.year} {later:%I:%M %p}"
+    assert reset_of(f"Visit the page or try again at {day}.") == later.astimezone()
+    assert reset_of("Try again later.") is None
+    assert reset_of("Try again at Feb 31st, 2099 1:00 PM.") is None
+    today = datetime.now().replace(hour=23, minute=59, second=0, microsecond=0)
+    expected = today.astimezone() if today > datetime.now() else None
+    assert reset_of("Try again at 11:59 PM.") == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minutes, pause", [(5, 310), (300, 900), (None, 900)])
+async def test_photos_continue_when_the_limit_ends(
+    client, analysis, switched_on, import_photo, monkeypatch, minutes, pause
+):
+    reset = minutes and datetime.now(timezone.utc) + timedelta(minutes=minutes)
+
+    async def look_at(*_, **__):
+        raise assistants.LimitReached("The weekly limit is reached.", reset)
+
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    await import_photo(_photo((655, 400 + (minutes or 0))))
+    paused = {}
+    assert await analysis.analyze_waiting(paused)
+    [until] = paused.values()
+    left = until - asyncio.get_running_loop().time()
+    assert pause - 30 < left <= pause
+    state = (await client.get("/v1/ai")).json()
+    assert state["problem"] == "The weekly limit is reached."
+    shown = state["resets_at"] and datetime.fromisoformat(state["resets_at"])
+    assert shown == reset
+
+    async def answers(*_, **__):
+        return PhotoOpinion("A bridge.", [], 0, 50, 50, 50)
+
+    monkeypatch.setattr(analysis, "look_at", answers)
+    assert await analysis.analyze_waiting({})
+    state = (await client.get("/v1/ai")).json()
+    assert (state["problem"], state["resets_at"]) == (None, None)
 
 
 def _taken(size, time="2026:05:01 10:00:00"):

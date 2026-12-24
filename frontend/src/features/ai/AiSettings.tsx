@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
+import { withReset } from './limitReset'
 import { AI_KEY, useAi } from './useAi'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
@@ -179,7 +180,10 @@ function Progress({ state }: { state: AiState }) {
         />
       ) : null}
       {state.problem ? (
-        <p className="text-[13px] text-[var(--warning-text,#92400E)]">{state.problem}</p>
+        <p className="text-[13px] text-[var(--warning-text,#92400E)]">
+          {withReset(state.problem, state.resets_at)}
+          {state.waiting ? ' Photos wait and continue by themselves.' : ''}
+        </p>
       ) : null}
       {state.failed ? <p className={muted}>{photos(state.failed)} could not be analyzed.</p> : null}
     </div>

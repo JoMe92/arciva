@@ -112,8 +112,16 @@ The analysis SHALL NOT replace a description that exists, and SHALL NOT turn a p
 - **THEN** the photo is not turned
 
 ### Requirement: The program is not available
-Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings SHALL say why. A photo that fails three times for another reason SHALL be given up until the user asks again.
+Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings and the library SHALL say why. For a limit, they SHALL name which one it is and when it ends, if the program says so, and the settings SHALL say that the photos continue by themselves. Photos SHALL continue shortly after that time, and SHALL be tried in between, as a limit can end earlier. Only limits of the plan SHALL be shown as such. A photo that fails three times for another reason SHALL be given up until the user asks again.
 
 #### Scenario: Limit of the plan
 - **WHEN** the limit is reached during an import
 - **THEN** the photos are imported, and analyzed once there are answers again
+
+#### Scenario: End of the limit
+- **WHEN** the weekly limit of Claude Code is reached and photos wait
+- **THEN** settings and library name the weekly limit with the day and time it ends, in the time zone of the user
+
+#### Scenario: Search at the limit
+- **WHEN** a user searches by meaning while the limit is reached
+- **THEN** the search says so, with the time it ends if known, and can be tried again

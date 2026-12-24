@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiState } from '../../../shared/api/ai'
 import AiSettings from '../AiSettings'
+import AnalysisPaused from '../AnalysisPaused'
+import { resetSentence } from '../limitReset'
 import { AI_KEY } from '../useAi'
 
 const SIGNED_OUT: AiState = {
@@ -14,6 +16,7 @@ const SIGNED_OUT: AiState = {
   sign_in_command: 'claude auth login',
   enabled: false,
   problem: null,
+  resets_at: null,
   new: 3,
   waiting: 0,
   done: 0,
@@ -62,6 +65,35 @@ describe('AI', () => {
   it('tells why photos wait', () => {
     show(<AiSettings />, { ...ON, waiting: 2, done: 1, problem: 'The limit is reached.' })
     expect(screen.getByText('1 of 3 photos analyzed')).toBeTruthy()
-    expect(screen.getByText('The limit is reached.')).toBeTruthy()
+    expect(
+      screen.getByText('The limit is reached. Photos wait and continue by themselves.')
+    ).toBeTruthy()
+  })
+
+  it('tells in the library why photos wait', () => {
+    const problem = 'The weekly limit is reached.'
+    show(<AnalysisPaused />, { ...ON, waiting: 2, problem, resets_at: '2099-01-02T12:00:00Z' })
+    expect(screen.getByRole('status').textContent).toMatch(
+      /^2 photos wait for the AI\. The weekly limit is reached\. It ends on Friday, January 2, at /
+    )
+    expect(screen.getByRole('button', { name: 'AI settings' })).toBeTruthy()
+  })
+
+  it.each([
+    { waiting: 2, problem: null },
+    { waiting: 0, problem: 'The limit is reached.' },
+    { waiting: 2, problem: 'The limit is reached.', enabled: false },
+  ])('says nothing in the library with %o', (changes) => {
+    show(<AnalysisPaused />, { ...ON, ...changes })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('names the end of a limit only while it is ahead', () => {
+    const now = new Date(2026, 11, 24, 10)
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString()
+    expect(resetSentence(at(24, 15), now)).toMatch(/^It ends at .*\.$/)
+    expect(resetSentence(at(28, 15), now)).toMatch(/^It ends on Monday, December 28, at .*\.$/)
+    expect(resetSentence(at(24, 9), now)).toBe('')
+    expect(resetSentence(null, now)).toBe('')
   })
 })

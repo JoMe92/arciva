@@ -21,6 +21,7 @@ from ..services.derivatives import derivative_urls
 from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_texts import change_texts
+from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.photo_places import area_condition, count_places, map_tiles
 from ..services.photo_suggestions import (
@@ -462,6 +463,16 @@ async def change_photo_texts(
     """Change title, caption, keywords and copyright. The answer has the photos that
     were changed."""
     return await change_texts(db, body, user_id=current_user.id)
+
+
+@router.post("/assets:place", response_model=list[schemas.PhotoPlaceChanged])
+async def change_photo_places(
+    body: schemas.PhotoPlacesChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoPlaceChanged]:
+    """Change where photos were taken. The answer has the photos that were changed."""
+    return await change_places(db, body, user_id=current_user.id)
 
 
 @router.get("/matches", response_model=list[UUID])

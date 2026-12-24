@@ -131,7 +131,7 @@ One line: back or logo on the left, then the title, actions on the right. On a p
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
 
 ## Dialog
 
@@ -200,7 +200,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Map
 
-`PlacesMap.tsx` uses [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
+`useMap.ts` draws a map, `PlacesMap.tsx` shows photos on it, and `PlacePicker.tsx` lets people choose a place, marked with `.photo-map-pin`. They use [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
 
 ## Logo
 

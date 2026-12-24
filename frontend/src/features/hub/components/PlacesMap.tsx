@@ -1,106 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import './PlacesMap.css'
-import worldMapUrl from '../../../assets/world-map.json?url'
 import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
-import { clampArea, groupPlaces, visibleTowns, type Town } from '../photoMap'
+import { groupPlaces } from '../photoMap'
 import { countLabel, formatCount } from '../utils'
+import { areaOf, PLACE_ZOOM, useMap } from './useMap'
 
 export type MapView = { latitude: number; longitude: number; zoom: number }
-
-type WorldMap = {
-  land: L.LatLngTuple[][][]
-  lakes: L.LatLngTuple[][][]
-  borders: L.LatLngTuple[][]
-  towns: Town[]
-}
-
-const WORLD: L.LatLngBoundsLiteral = [
-  [-85, -180],
-  [85, 180],
-]
-/** The coasts that come with Arciva are too coarse to look closer. */
-const MAX_ZOOM = 11
-const MAX_TILE_ZOOM = 19
-/** Shows the surroundings of a single place. */
-const PLACE_ZOOM = 9
-
-const escapeHtml = (text: string) => {
-  const element = document.createElement('span')
-  element.textContent = text
-  return element.innerHTML
-}
-
-/** Leaflet draws on a canvas, which knows no CSS variables. */
-function mapColors() {
-  const style = getComputedStyle(document.documentElement)
-  const color = (name: string) => style.getPropertyValue(name).trim()
-  return {
-    land: { fillColor: color('--surface-muted'), color: color('--border-strong') },
-    lakes: { fillColor: color('--river-100'), color: color('--border-strong') },
-    borders: { color: color('--border-strong') },
-  }
-}
-
-/** Coasts, borders and towns that are part of Arciva, so that nobody else is asked. */
-function addWorldMap(map: L.Map, world: WorldMap): () => void {
-  const renderer = L.canvas({ padding: 0.5 })
-  const filled = { renderer, weight: 0.8, fillOpacity: 1, interactive: false }
-  const land = L.polygon(world.land, filled).addTo(map)
-  const lakes = L.polygon(world.lakes, filled).addTo(map)
-  const borders = L.polyline(world.borders, {
-    renderer,
-    weight: 1,
-    dashArray: '4 3',
-    interactive: false,
-  }).addTo(map)
-  const paint = () => {
-    const colors = mapColors()
-    land.setStyle(colors.land)
-    lakes.setStyle(colors.lakes)
-    borders.setStyle(colors.borders)
-  }
-  paint()
-  const theme = new MutationObserver(paint)
-  theme.observe(document.documentElement, { attributeFilter: ['data-theme'] })
-
-  const names = L.layerGroup().addTo(map)
-  const showTowns = () => {
-    names.clearLayers()
-    const zoom = map.getZoom()
-    const towns = visibleTowns(world.towns, zoom, areaOf(map), (latitude, longitude) =>
-      map.project([latitude, longitude], zoom)
-    )
-    for (const [name, latitude, longitude] of towns)
-      L.marker([latitude, longitude], {
-        interactive: false,
-        keyboard: false,
-        // Under the photos.
-        zIndexOffset: -1000,
-        icon: L.divIcon({
-          className: 'photo-map-town',
-          iconSize: [0, 0],
-          html: `<span>${escapeHtml(name)}</span>`,
-        }),
-      }).addTo(names)
-  }
-  showTowns()
-  map.on('moveend', showTowns)
-  return () => {
-    theme.disconnect()
-    map.off('moveend', showTowns)
-  }
-}
-
-const areaOf = (map: L.Map): MapArea => {
-  const bounds = map.getBounds()
-  return clampArea({
-    south: bounds.getSouth(),
-    west: bounds.getWest(),
-    north: bounds.getNorth(),
-    east: bounds.getEast(),
-  })
-}
 
 const boundsOf = ({ south, west, north, east }: MapArea): L.LatLngBoundsLiteral => [
   [south, west],
@@ -118,94 +23,32 @@ export default function PlacesMap({
   onMove: (area: MapArea, view: MapView) => void
 }) {
   const elementRef = useRef<HTMLDivElement>(null)
-  const [map, setMap] = useState<L.Map | null>(null)
-  const [failed, setFailed] = useState(false)
-  const onMoveRef = useRef(onMove)
-  useEffect(() => {
-    onMoveRef.current = onMove
-  })
   const { places, tiles } = data
-  const firstRef = useRef({ places, view: initialView })
-  const tileUrl = tiles?.url
-  const attribution = tiles?.attribution ?? ''
-
-  useEffect(() => {
-    const element = elementRef.current
-    if (!element) return
-    const created = L.map(element, {
-      maxBounds: WORLD,
-      maxBoundsViscosity: 1,
-      maxZoom: tileUrl ? MAX_TILE_ZOOM : MAX_ZOOM,
-      zoomControl: false,
-    })
-    L.control.zoom({ position: 'bottomright' }).addTo(created)
-    created.attributionControl.setPrefix(false)
-    // The world is about as wide as the map, also on a large screen.
-    const limitZoom = () =>
-      created.setMinZoom(Math.max(0, Math.round(Math.log2(element.clientWidth / 256))))
-    limitZoom()
-    const { places, view } = firstRef.current
-    if (view) created.setView([view.latitude, view.longitude], view.zoom)
+  const { map, failed } = useMap(elementRef, tiles, (created) => {
+    if (initialView)
+      created.setView([initialView.latitude, initialView.longitude], initialView.zoom)
     else if (places.length)
       created.fitBounds(
         places.map((place) => [place.latitude, place.longitude] as L.LatLngTuple),
         { padding: [40, 40], maxZoom: PLACE_ZOOM }
       )
     else created.setView([20, 0], created.getMinZoom())
-
-    const moved = () => {
-      const { lat, lng } = created.getCenter()
-      onMoveRef.current(areaOf(created), {
-        latitude: lat,
-        longitude: lng,
-        zoom: created.getZoom(),
-      })
-    }
-    created.on('moveend', moved)
-    moved()
-    const size = new ResizeObserver(() => {
-      created.invalidateSize()
-      limitZoom()
-    })
-    size.observe(element)
-    setMap(created)
-    return () => {
-      size.disconnect()
-      created.remove()
-      setMap(null)
-    }
-  }, [tileUrl])
+  })
+  const onMoveRef = useRef(onMove)
+  useEffect(() => {
+    onMoveRef.current = onMove
+  })
 
   useEffect(() => {
     if (!map) return
-    if (tileUrl) {
-      const layer = L.tileLayer(tileUrl, {
-        attribution: escapeHtml(attribution),
-        maxZoom: MAX_TILE_ZOOM,
-        noWrap: true,
-      }).addTo(map)
-      return () => void layer.remove()
+    const moved = () => {
+      const { lat, lng } = map.getCenter()
+      onMoveRef.current(areaOf(map), { latitude: lat, longitude: lng, zoom: map.getZoom() })
     }
-    const loading = new AbortController()
-    let remove: (() => void) | undefined
-    map.attributionControl.addAttribution('Natural Earth')
-    fetch(worldMapUrl, { signal: loading.signal })
-      .then((answer) => {
-        if (!answer.ok) throw new Error(String(answer.status))
-        return answer.json() as Promise<WorldMap>
-      })
-      .then((world) => {
-        if (loading.signal.aborted) return
-        remove = addWorldMap(map, world)
-      })
-      .catch(() => {
-        if (!loading.signal.aborted) setFailed(true)
-      })
-    return () => {
-      loading.abort()
-      remove?.()
-    }
-  }, [attribution, map, tileUrl])
+    map.on('moveend', moved)
+    moved()
+    return () => void map.off('moveend', moved)
+  }, [map])
 
   useEffect(() => {
     if (!map) return

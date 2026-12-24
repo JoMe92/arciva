@@ -82,8 +82,11 @@ def _degrees(metadata: Mapping[str, Any], name: str, limit: int) -> float | None
 
 def photo_place(
     metadata: Mapping[str, Any] | None,
+    chosen: Mapping[str, Any] | None = None,
 ) -> tuple[float, float] | tuple[None, None]:
-    """Latitude and longitude in the file."""
+    """Latitude and longitude, chosen by the user or in the file."""
+    if chosen:
+        return chosen["latitude"], chosen["longitude"]
     latitude = _degrees(metadata or {}, "GPSLatitude", 90)
     longitude = _degrees(metadata or {}, "GPSLongitude", 180)
     # Cameras without a signal write zeros, a place in the sea.
@@ -173,6 +176,7 @@ def build_index(
     metadata: Mapping[str, Any] | None,
     keywords: Sequence[str] | None = None,
     texts: Mapping[str, Any] | None = None,
+    place: Mapping[str, Any] | None = None,
 ) -> PhotoIndex:
     data = metadata or {}
     replaced = {tag for name in texts or () for tag in _REPLACED_TAGS.get(name, ())}
@@ -200,13 +204,17 @@ def build_index(
         lens[:_MAX_NAME] or None,
         # A word has no line break, so it never matches across two of them.
         _normalize("\n".join(filter(None, (filename, model, lens, *words)))),
-        *photo_place(data),
+        *photo_place(data, place),
     )
 
 
 def index_photo(asset: models.Asset) -> None:
     index = build_index(
-        asset.original_filename, asset.metadata_json, asset.keywords, asset.texts
+        asset.original_filename,
+        asset.metadata_json,
+        asset.keywords,
+        asset.texts,
+        asset.place,
     )
     for name, value in index._asdict().items():
         setattr(asset, name, value)

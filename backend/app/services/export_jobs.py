@@ -452,6 +452,7 @@ async def process_export_job(job_id: UUID) -> None:
                         copied,
                         corrected_date(asset),
                         asset.texts,
+                        asset.place,
                     )
                 )
 

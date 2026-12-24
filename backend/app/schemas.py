@@ -589,6 +589,8 @@ class AssetDetail(BaseModel):
     description: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
     copyright: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False
@@ -783,6 +785,65 @@ class PhotoTextsChange(PhotoTexts):
             self.photos
         ):
             raise ValueError("Give either photos and changes, or the texts of photos.")
+        return self
+
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class ChosenPlace(BaseModel):
+    """Where the user says a photo was taken. Without values: nowhere."""
+
+    latitude: Optional[Latitude] = None
+    longitude: Optional[Longitude] = None
+
+    @model_validator(mode="after")
+    def _both(self) -> "ChosenPlace":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("A place needs latitude and longitude.")
+        return self
+
+
+class PlaceOfPhoto(BaseModel):
+    asset_id: UUID
+    #: Null for the place in the file.
+    place: Optional[ChosenPlace] = None
+
+
+class PhotoPlaceChanged(PlaceOfPhoto):
+    previous: Optional[ChosenPlace] = None
+
+
+class GpsTrack(BaseModel):
+    #: Seconds since 1970 (UTC), latitude and longitude.
+    points: List[Tuple[float, Latitude, Longitude]] = Field(
+        min_length=1, max_length=200_000
+    )
+    #: How far the clock of the camera was ahead of UTC.
+    utc_offset_minutes: int = Field(0, ge=-24 * 60, le=24 * 60)
+    #: Also photos that have a place already.
+    replace: bool = False
+
+
+class PhotoPlacesChange(BaseModel):
+    """One of the four ways to change where photos were taken."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    #: The same place for all.
+    place: Optional[ChosenPlace] = None
+    track: Optional[GpsTrack] = None
+    from_file: bool = False
+    #: A place for each photo, to undo a change.
+    photos: Optional[List[PlaceOfPhoto]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoPlacesChange":
+        ways = [self.place, self.track, self.from_file or None, self.photos]
+        if sum(way is not None for way in ways) != 1 or (self.photos is None) == (
+            self.asset_ids is None
+        ):
+            raise ValueError("Give either photos and one change, or places.")
         return self
 
 

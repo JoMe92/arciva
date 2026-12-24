@@ -39,7 +39,7 @@ Turning a photo or changing its date or texts applies everywhere: in the library
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (in a project: **Change capture date** in the menu).
+Select photos and choose **Change date** (on a phone under **More**, in a project: **Change capture date** in the menu).
 
 | Choice | Use it for |
 | --- | --- |
@@ -50,6 +50,21 @@ Select photos and choose **Change date** (in a project: **Change capture date** 
 ![The window Capture date](images/dates.webp "Move corrects a wrong camera clock.")
 
 The date in the original file stays as it is. Exports carry the new date.
+
+## Choose the place
+
+Many cameras do not save where a photo was taken. Select photos and choose **Change place** (on a phone in the library under **More**), or click the place in the **Info** of a photo.
+
+| Choice | Use it for |
+| --- | --- |
+| **Map** | One place for all selected photos. Type a town or coordinates, or tap the map. |
+| **Track** | A GPX file from a watch, a phone or a GPS device that you carried with you. Each photo gets the place where you were when you took it. |
+| **From file** | Going back to the place in the file. |
+| **None** | Photos that should not be on the map. |
+
+For **Track**, choose the time zone that the clock of the camera had. If the clock was wrong, [correct the capture date](#correct-the-capture-date) first. A photo without a track point within 15 minutes stays as it is, and so do photos that have a place, unless you tick **Also photos that have a place already**.
+
+The original file stays as it is, and one undo takes the change back for all photos.
 
 ## Title, caption, keywords and copyright
 
@@ -62,7 +77,7 @@ Separate keywords with commas. The search finds titles, captions and keywords, a
 
 ## Map
 
-**Map** in the library shows where your photos were taken, if the phone or the camera saved it. The numbers say how many photos are at a place. Click or tap one to go closer. Beside the map, or below it on a phone, are the photos of the visible part. A tap opens a photo.
+**Map** in the library shows where your photos were taken, if the phone or the camera saved it, or if you [chose the place](#choose-the-place). The numbers say how many photos are at a place. Click or tap one to go closer. Beside the map, or below it on a phone, are the photos of the visible part. A tap opens a photo.
 
 **Show in library** opens the library with only these photos, for example to add them to a project or to export them. The filter **Area on the map** can be combined with the other filters and saved as a [smart album](#smart-albums).
 

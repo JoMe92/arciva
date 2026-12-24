@@ -53,8 +53,8 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The editing tools beside a photo](images/edit-exposure.webp "Every change is visible at once and can be undone.")
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
-- **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, curves, HSL and split toning.
-- **Detail and effects:** sharpening, noise reduction, clarity, dehaze, grain, vignette and geometry.
+- **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
+- **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
 

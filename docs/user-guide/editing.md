@@ -28,12 +28,16 @@ Edits belong to the project. In another project, the same photo can look differe
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
-| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. |
+| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
 | **Color** | Temperature, tint, vibrance, saturation. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
+| **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
+| **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
+| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
 | **Split Toning** | One colour for the shadows and one for the highlights, and the balance between them. |
-| **Detail & Denoise** | Sharpening, clarity, dehaze, and noise reduction for brightness and colour. |
+| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity, dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
@@ -46,9 +50,17 @@ A good order is profile (for RAW photos), crop, exposure, colour, and details la
 
 ![The tools Looks, Crop and Exposure](images/tool-looks.webp "Looks and crop") ![The tools Vignette and Geometry](images/tool-effects.webp "Vignette and geometry")
 
+## Change a single colour
+
+1. Open **Point Color** and choose **Take a color**.
+2. Tap the colour in the photo.
+3. Change its hue, saturation and brightness. **Range** says how different a colour may be to change as well.
+
+**Even out** makes similar colours more alike, for example red spots on skin. A photo can have up to eight colours. On a layer, the tool changes only the colours inside its mask.
+
 ## Layers: change only a part
 
-A layer has its own exposure, colours, curves, HSL, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
+A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
 1. Open **Layers** and choose **Add layer**.
 2. Choose where the layer applies:

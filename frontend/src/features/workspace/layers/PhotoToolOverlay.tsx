@@ -47,7 +47,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = layer?.mask[partIndex]
-  const retouching = tool !== null && tool.type !== 'mask' && tool.type !== 'object'
+  const retouching = tool !== null && !['mask', 'object', 'point'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -60,7 +60,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'brush' || (retouching && !removing) ? (
         <BrushArea {...props} part={part} />
       ) : null}
-      {part?.type === 'color' ? (
+      {part?.type === 'color' || tool?.type === 'point' ? (
         <div
           role="button"
           aria-label="Choose the color of a place in the photo"
@@ -68,7 +68,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
             const [x, y] = [event.clientX - box.left, event.clientY - box.top]
-            local.pickColor(partIndex, map.toPhoto(x / width, y / height))
+            const place = map.toPhoto(x / width, y / height)
+            if (tool?.type === 'point') local.pickPointColor(place)
+            else local.pickColor(partIndex, place)
           }}
         />
       ) : null}

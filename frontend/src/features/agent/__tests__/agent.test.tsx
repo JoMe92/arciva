@@ -129,6 +129,23 @@ describe('Assistant', () => {
     changed.mockClear()
   })
 
+  it('continues after a limit only when asked to, and keeps the draft', async () => {
+    const problem = 'The weekly limit is reached.'
+    const failed = { state: 'failed', problem, resets_at: '2099-01-02T12:00:00Z' } as const
+    const calls = show([turn({ ...failed, id: 't0' }), turn(failed)])
+    act(() => setDraft('Something else'))
+    expect(await screen.findAllByText(/^The weekly limit is reached\. It ends on /)).toHaveLength(2)
+    expect(calls).toEqual([])
+    // Only the last request can go on.
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0][1]).toMatchObject({
+      text: 'Continue with my last request where you stopped',
+      pictures: [],
+    })
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
+  })
+
   it('says who receives the photos and sends what the user sees', async () => {
     const calls = show()
     expect(await screen.findByText(/go to Anthropic/)).toBeTruthy()

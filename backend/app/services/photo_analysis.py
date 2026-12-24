@@ -34,12 +34,16 @@ POLL_SECONDS = 2
 #: How long all photos of an account wait after the assistant was not available.
 PAUSE_SECONDS = {assistants.SignedOut: 30, assistants.LimitReached: 900}
 OTHER_PAUSE_SECONDS = 60
+#: After the time a limit ends, as clocks differ a little.
+RESET_MARGIN_SECONDS = 10
 
 
 class AnalysisSettings(NamedTuple):
     enabled: bool = False
     #: Why the photos wait, for the settings page.
     problem: str | None = None
+    #: When the limit of the plan ends, in the ISO format.
+    resets_at: str | None = None
 
 
 def _key(user_id: UUID) -> str:
@@ -377,11 +381,24 @@ async def analyze(asset_id: UUID) -> None:
         await db.commit()
 
 
-async def _set_problem(user_id: UUID, problem: str | None) -> None:
+def _pause(problem: assistants.NotReady) -> float:
+    pause = PAUSE_SECONDS.get(type(problem), OTHER_PAUSE_SECONDS)
+    if isinstance(problem, assistants.LimitReached) and problem.resets_at:
+        left = (problem.resets_at - datetime.now(timezone.utc)).total_seconds()
+        # Not the whole time: a larger plan can end the limit earlier.
+        pause = min(pause, max(left, 0) + RESET_MARGIN_SECONDS)
+    return pause
+
+
+async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> None:
+    text = str(problem) if problem else None
+    reset = getattr(problem, "resets_at", None)
+    resets_at = reset.isoformat() if reset else None
     async with SessionLocal() as db:
         settings = await load_settings(db, user_id)
-        if settings.problem != problem:
-            await save_settings(db, user_id, settings._replace(problem=problem))
+        if (settings.problem, settings.resets_at) != (text, resets_at):
+            settings = settings._replace(problem=text, resets_at=resets_at)
+            await save_settings(db, user_id, settings)
             await db.commit()
 
 
@@ -423,17 +440,17 @@ async def analyze_waiting(paused_until: dict[UUID, float]) -> bool:
         return_exceptions=True,
     )
     user_id = photos[0][0]
-    problem = None
+    problem: assistants.NotReady | None = None
     for result in results:
         if isinstance(result, assistants.NotReady):
-            pause = PAUSE_SECONDS.get(type(result), OTHER_PAUSE_SECONDS)
-            problem = str(result)
+            pause = _pause(result)
+            problem = result
         elif isinstance(result, BaseException):
             logger.error("analyze_waiting failed", exc_info=result)
             pause = OTHER_PAUSE_SECONDS
         else:
             continue
-        paused_until[user_id] = now + pause
+        paused_until[user_id] = asyncio.get_running_loop().time() + pause
     await _set_problem(user_id, problem)
     return True
 

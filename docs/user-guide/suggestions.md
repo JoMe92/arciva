@@ -12,7 +12,7 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
+The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai).
 
 ## Automatic corrections
 
@@ -57,6 +57,8 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
 
+![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
+
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 
 **Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
@@ -95,6 +97,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
+- As long as the AI still looks at photos, a ring at the top says how many are left. Descriptions and stars appear one after another, and you can go on working.
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.

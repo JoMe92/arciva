@@ -45,7 +45,9 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ## Print
 
-In a project, choose **Print** from the menu. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+In a project, choose **Share** at the top and then **Print**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+
+![The window Print with a preview of the page](images/print.webp "Print")
 
 - **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
 - **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
@@ -60,7 +62,7 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
-2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
+2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
 3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
@@ -70,6 +72,8 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
+
+![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
 
 **Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
@@ -91,7 +95,7 @@ If you run a reverse proxy, its log contains the full links. Arciva leaves the s
 
 ## Social media image
 
-In a project, choose **Social media image** from the menu, or in the window **Export**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
+In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. On a phone, it is also in the menu **⋮**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
 
 If several photos are selected, choose between:
 
@@ -105,9 +109,11 @@ If several photos are selected, choose between:
 A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage, book or film** from the menu. On a phone in the library, it is under **More**.
+2. Choose **New collage, book or film**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
+
+![A collage of several photos with its settings](images/collage.webp "A collage")
 
 **Library → Collages** lists all your drafts. There you can also start with an empty page.
 
@@ -126,11 +132,13 @@ If a photo of a draft is moved to the trash, its place stays empty until you res
 
 ### Photo books
 
-1. Select photos, and choose **New collage, book or film** from the menu.
+1. Select photos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Photo book** and a format. The title you enter goes on the cover.
 3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
 4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
 5. Choose **Export**, then **PDF**.
+
+![The pages of a photo book](images/book.webp "A photo book")
 
 **Extra paper on each side** is for print shops, which cut the pages after printing. Many ask for 3 mm. Photos at the edge of a page go on into it, so that no white line remains. Keep text some millimetres away from the edge.
 
@@ -140,7 +148,9 @@ A book can have 100 pages. Ask your print shop for the exact size of its pages, 
 
 A film shows your photos one after another, as a video for phones, televisions and social media.
 
-1. Select photos, and choose **New collage, book or film** from the menu.
+![A film with its settings](images/film.webp "A film of twelve photos")
+
+1. Select photos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
 3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.

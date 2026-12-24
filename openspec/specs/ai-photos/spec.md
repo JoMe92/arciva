@@ -35,6 +35,13 @@ While the functions are on, each imported photo SHALL get a detailed English des
 - **WHEN** a user switches the functions on
 - **THEN** older photos are only analyzed after the user asks for it
 
+### Requirement: Show that photos are analyzed
+While photos wait for the analysis, the header SHALL say so and how many are left, on every page that has it. It SHALL wait until the photos themselves are prepared, and MUST NOT cover the page by itself.
+
+#### Scenario: After an import
+- **WHEN** 60 photos are prepared and the analysis has 40 of them to do
+- **THEN** the header says that the AI has 40 left
+
 ### Requirement: One analysis for RAW and JPEG
 The RAW and the JPEG file of one shot SHALL only be sent to the AI once, in a project or not. Both SHALL get the same description, search words and suggested rating with its reasons. Two files belong together if they are in the same account and have the same name and capture time, and no other JPEG or RAW file fits. Photos that are only in folders for exports SHALL be analyzed on their own. If both wait, the JPEG SHALL be sent, and the RAW file only if that fails. Judging one of them again SHALL judge both again, with one request. A result without reasons SHALL NOT be taken over.
 

@@ -1,9 +1,11 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
+import { OverflowMenu } from '../../../components/OverflowMenu'
 import { SparkIcon } from '../../ai/SparkIcon'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
+import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -254,6 +256,7 @@ export function CullingBar({
   suggested = 0,
   onUseSuggestion,
   position,
+  photoActions,
   onChange,
 }: {
   value: Culling
@@ -265,8 +268,11 @@ export function CullingBar({
   onUseSuggestion?: () => void
   /** Where the user is. Phones say it in the header. */
   position?: string
+  /** The menu for these photos. Phones have it elsewhere. */
+  photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
 }) {
+  const actions = photoActions ? photoItems(photoActions) : []
   const flagClass = (active: boolean, tone: string) =>
     `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
       active
@@ -323,9 +329,21 @@ export function CullingBar({
         {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
       </div>
       {position ? (
-        <p className="truncate text-footnote tabular-nums text-text-muted max-lg:hidden">
-          {position}
-        </p>
+        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
+          <p className="truncate text-footnote tabular-nums text-text-muted">{position}</p>
+          {actions.length ? (
+            <OverflowMenu
+              label="Actions for these photos"
+              items={actions}
+              disabled={disabled}
+              trigger={{
+                content: 'Actions',
+                className:
+                  'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
+              }}
+            />
+          ) : null}
+        </div>
       ) : null}
       <div className="flex items-center gap-1.5">
         <button

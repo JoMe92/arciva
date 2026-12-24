@@ -30,12 +30,12 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | --- | --- | --- |
 | Shooting with a connected camera, live view | L C | The camera is at the computer, Arciva runs on a server. |
 | Printing with printer profiles, soft proofing | L C | A browser has no access to the printer driver. |
-| Ordering photo books, direct upload to stock agencies | L | Depends on contracts with companies. |
+| Ordering printed photo books, direct upload to stock agencies | L | Depends on contracts with companies. Arciva makes the book as a PDF for any print shop. |
 | Generative filling in the cloud | L | Photos do not leave the server. **Remove** works without it. |
 
 ## Already there
 
-Layers and masks (object, brush, gradients, brightness, colour), removing, healing and cloning, curves, HSL, split toning, noise reduction, dehaze, vignette, grain, geometry, camera profiles, own looks, batch editing, ratings and labels, comparing, similar photos, descriptions and search by meaning, contact sheets, and reading catalogs of both programs.
+Layers and masks (object, brush, gradients, brightness, colour), removing, healing and cloning, curves, HSL, split toning, noise reduction, dehaze, vignette, grain, geometry, camera profiles, own looks, batch editing, ratings and labels, comparing, similar photos, descriptions and search by meaning, contact sheets, collages, photo books, films, galleries in which visitors choose photos, developing scans of negatives, and reading catalogs of both programs.
 
 ## Sources
 

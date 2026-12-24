@@ -15,8 +15,8 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
-- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
+- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
 
@@ -54,9 +54,9 @@ For a ratio that is not in the list, choose **Own** and enter two numbers, for e
 
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 
-![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tools HSL and Split Toning](images/tool-hsl.webp "HSL and split toning") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
+![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
-![The tools Looks, Crop and Exposure](images/tool-looks.webp "Looks and crop") ![The tools Vignette and Geometry](images/tool-effects.webp "Vignette and geometry")
+![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
 
 ## Change a single colour
 
@@ -119,4 +119,4 @@ An export uses the edits that the photo shows at that moment. To export several 
 
 ## Turn photos
 
-`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** in the menu turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).
+`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).

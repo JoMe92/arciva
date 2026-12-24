@@ -1005,7 +1005,7 @@ export default function ImageHubBrowser({
               type="button"
               onClick={onSelect}
               aria-label={label}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] xl:px-3 ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] min-[1440px]:px-3 ${
                 danger ? 'text-[var(--danger,#C73A37)]' : ''
               }`}
             >
@@ -1486,9 +1486,16 @@ export default function ImageHubBrowser({
                       }
                       onClick={(event) => {
                         if (tile.phone) setPhonePhoto(tile.phone)
-                        else if (mode === 'select' || picked) pick(tile, event.shiftKey)
+                        // Ctrl selects in every grid, without a button before.
+                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                          pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
+                      onSelect={
+                        mode === 'page' && !picked && !compact && !tile.phone
+                          ? (event) => pick(tile, event.shiftKey)
+                          : undefined
+                      }
                       onContextMenu={(event) => openTileMenu(tile, event)}
                     />
                   )}

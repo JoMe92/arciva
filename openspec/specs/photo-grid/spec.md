@@ -74,6 +74,17 @@ A click on the name below a photo SHALL do the same as a click on the photo.
 - **WHEN** a user clicks the file name of a photo in the grid
 - **THEN** the photo is selected
 
+### Requirement: Select with a circle
+On wide screens, a photo of a project and of the library SHALL show a circle below the mouse that selects it, also while a click would open the photo. Selected photos SHALL look the same in both: a mark in the circle and a frame. On phones, the circles SHALL appear once the user has chosen to select.
+
+#### Scenario: Two photos of a project
+- **WHEN** a user clicks a photo and then the circle of another one
+- **THEN** both are selected, and the bar below says so
+
+#### Scenario: Begin in the library
+- **WHEN** a user clicks the circle of a photo in the library
+- **THEN** the photo is selected instead of opened, and the actions for selected photos appear
+
 ### Requirement: Open a project where it was left
 A project SHALL open as a grid the first time. Later, it SHALL show the view and the photo that were shown last on this device. A link to a certain photo comes first. Logging out MUST forget it.
 

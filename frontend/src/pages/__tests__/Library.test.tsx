@@ -526,6 +526,7 @@ describe('Library', () => {
 
   it('shows few actions for selected photos, and the others in a menu', async () => {
     renderLibrary()
+    await tile('one')
     fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     fireEvent.click(await tile('one'))
     for (const name of ['Add to project', 'Export', 'Share gallery', 'Move to trash'])

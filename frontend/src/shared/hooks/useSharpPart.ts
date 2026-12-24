@@ -10,6 +10,8 @@ type SharpPart = PhotoPart & {
   key: string
   /** Width of the whole photo for which this part is sharp, in pixels of the screen. */
   photoWidth: number
+  /** Shape of the whole photo, which a crop has changed. */
+  ratio: number
 }
 
 /** Smaller photos have no more pixels than their preview. */
@@ -89,7 +91,9 @@ export function useSharpPart({
         image.src = url
         await image.decode()
         if (controller.signal.aborted) throw new DOMException('Not needed any more', 'AbortError')
-        setPart({ ...wanted, key, url, photoWidth })
+        const ratio =
+          (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
+        setPart({ ...wanted, key, url, photoWidth, ratio })
       } catch {
         // The preview is good enough, and the next movement asks again.
         if (url) URL.revokeObjectURL(url)

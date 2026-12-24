@@ -102,7 +102,15 @@ export default function ZoomablePhoto({
   }, [])
 
   const known = loaded ?? (width && height ? { width, height } : null)
-  const ratio = known ? known.width / known.height : area.width / area.height || 1
+  // The preview has the shape from before the edits. Only their picture knows the new one.
+  const look = previewComplete ? '' : JSON.stringify([assetId, adjustments])
+  const [finished, setFinished] = useState<{ look: string; ratio: number } | null>(null)
+  const ratio =
+    look && finished?.look === look
+      ? finished.ratio
+      : known
+        ? known.width / known.height
+        : area.width / area.height || 1
   const fitWidth = Math.min(area.width, area.height * ratio)
   const fitHeight = fitWidth / ratio
   const density = window.devicePixelRatio
@@ -235,12 +243,16 @@ export default function ZoomablePhoto({
   const sharp = useSharpPart({
     assetId,
     previewUrl: preview,
-    previewWidth: loaded?.width ?? 0,
+    // However small the photo is on the screen, such a preview is not enough.
+    previewWidth: loaded ? (previewComplete ? loaded.width : 1) : 0,
     adjustments,
     visible,
     photoWidth: shownWidth * density,
     enabled: !previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE),
   })
+  // From the whole photo only: the size of a part is rounded.
+  if (look && sharp && sharp.width === 1 && sharp.height === 1 && finished?.look !== look)
+    setFinished({ look, ratio: sharp.ratio })
   const transition = (names: string[]) =>
     moving ? 'none' : names.map((name) => `${name} 120ms ease-out`).join(', ')
 

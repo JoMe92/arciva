@@ -167,6 +167,10 @@ With two to four photos selected in a project, the system SHALL offer to show th
 - **WHEN** a user compares two photos and double taps a face in one of them
 - **THEN** both photos are magnified at the same place and show their real pixels
 
+#### Scenario: Cropped photo
+- **WHEN** a photo of a comparison or a slideshow was cropped to a square
+- **THEN** it is shown as a square, and nothing in it is stretched
+
 #### Scenario: Reject one of them
 - **WHEN** a user rejects a photo in the comparison
 - **THEN** only this photo is rejected and can still be told apart from the others

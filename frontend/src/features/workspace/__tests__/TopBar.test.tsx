@@ -131,6 +131,7 @@ describe('TopBar layout', () => {
       'Remove from project',
       'Move to trash',
       'Stack RAW pairs',
+      'Next photo after rating',
       'Dark theme',
       'Settings',
       'Log out',
@@ -178,7 +179,7 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW pairs', 'Dark theme', 'Settings'])
+    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Dark theme', 'Settings'])
   })
 
   it('starts one automatic correction', () => {

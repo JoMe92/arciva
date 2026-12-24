@@ -62,6 +62,8 @@ export function TopBar({
   stackPairsEnabled,
   onToggleStackPairs,
   stackTogglePending,
+  nextAfterRating = false,
+  onNextAfterRatingChange,
   selectedCount,
   onOpenExport,
   onOpenSettings,
@@ -110,6 +112,8 @@ export function TopBar({
   stackPairsEnabled: boolean
   onToggleStackPairs: (next: boolean) => void
   stackTogglePending?: boolean
+  nextAfterRating?: boolean
+  onNextAfterRatingChange?: (next: boolean) => void
   selectedCount: number
   onOpenExport: () => void
   onOpenSettings: () => void
@@ -486,6 +490,13 @@ export function TopBar({
       onSelect: () => onToggleStackPairs(!stackPairsEnabled),
       disabled: stackTogglePending,
       checked: stackPairsEnabled,
+    },
+    {
+      key: 'next-after-rating',
+      label: 'Next photo after rating',
+      icon: <ChevronRightIcon className="h-5 w-5" />,
+      onSelect: () => onNextAfterRatingChange?.(!nextAfterRating),
+      checked: nextAfterRating,
     },
     {
       key: 'theme',

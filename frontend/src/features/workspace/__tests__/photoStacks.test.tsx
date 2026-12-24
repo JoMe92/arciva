@@ -76,9 +76,9 @@ it.each([false, true])('opens a stack from the grid (compact: %s)', (compact) =>
 })
 
 describe('usePhotoStacks', () => {
-  const start = (onError = vi.fn()) => {
+  const start = (onError = vi.fn(), pushStep = vi.fn()) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    return renderHook(() => usePhotoStacks('p', { photoCount: 5, onError }), {
+    return renderHook(() => usePhotoStacks('p', { photoCount: 5, onError, pushStep }), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
@@ -99,6 +99,28 @@ describe('usePhotoStacks', () => {
     expect(api.makeStack).toHaveBeenCalledWith('p', { cover_id: 'a', asset_ids: ['a', 'b'] })
     act(() => result.current.unstack(['b']))
     await waitFor(() => expect(result.current.byPhoto.size).toBe(0))
+  })
+
+  it('takes a stack back, with the stacks that lost photos to it', async () => {
+    const before = [
+      { cover_id: 'd', asset_ids: ['b', 'd', 'e'] },
+      { cover_id: 'x', asset_ids: ['x', 'y'] },
+    ]
+    const after = [{ cover_id: 'a', asset_ids: ['a', 'b'] }]
+    vi.mocked(api.fetchStacks).mockResolvedValue(before)
+    vi.mocked(api.makeStack).mockResolvedValueOnce(after).mockResolvedValueOnce(before)
+    vi.mocked(api.dissolveStacks).mockResolvedValue([])
+    const pushStep = vi.fn()
+    const { result } = start(undefined, pushStep)
+    await waitFor(() => expect(result.current.byPhoto.size).toBe(5))
+    act(() => result.current.stack(['a', 'b'], 'a'))
+    await waitFor(() => expect(pushStep).toHaveBeenCalledOnce())
+    const [step] = pushStep.mock.calls[0]
+    expect(step.description).toBe('stack of 2 photos')
+    act(() => step.undo())
+    await waitFor(() => expect(result.current.byPhoto.get('b')?.cover_id).toBe('d'))
+    expect(api.dissolveStacks).toHaveBeenCalledWith('p', ['a', 'b'])
+    expect(vi.mocked(api.makeStack).mock.calls[1]).toEqual(['p', before[0]])
   })
 
   it('reports an error', async () => {

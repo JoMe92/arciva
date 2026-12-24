@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ScrollTimeline from '../../hub/components/ScrollTimeline'
 import { useFastScroll } from '../../../shared/hooks/useFastScroll'
@@ -7,6 +7,13 @@ import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
 import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 import { computeCols } from '../utils'
+
+/** For moving through the grid with the keyboard. */
+export type GridHandle = {
+  columns: number
+  /** Scrolls only as far as needed, and gives the photo the focus. */
+  show: (index: number) => void
+}
 
 /**
  * A grid that only creates the tiles on the screen and close to it. All rows must have
@@ -26,6 +33,7 @@ export function PhotoGridLayout<Item>({
   pinch = false,
   place,
   listKey = '',
+  handle,
   children,
 }: {
   items: Item[]
@@ -41,6 +49,7 @@ export function PhotoGridLayout<Item>({
   place?: React.RefObject<GridPlace>
   /** Another list starts at the top. */
   listKey?: string
+  handle?: React.RefObject<GridHandle | null>
   /** `passing` is true while the grid moves too fast to look at photos. */
   children: (item: Item, index: number, passing: boolean, tileWidth: number) => React.ReactNode
 }) {
@@ -81,6 +90,34 @@ export function PhotoGridLayout<Item>({
     stride,
     offset: padding,
   })
+
+  // The tile may only be created once the grid has scrolled to it.
+  const focusRef = useRef<number | null>(null)
+  const focusTile = useCallback(() => {
+    const tile = tilesRef.current?.querySelector<HTMLElement>(
+      `[data-grid-index="${focusRef.current}"]`
+    )
+    if (!tile) return
+    focusRef.current = null
+    tile.focus({ preventScroll: true })
+  }, [])
+  useLayoutEffect(() => {
+    if (focusRef.current !== null) focusTile()
+  })
+  useImperativeHandle(handle, () => {
+    const show = (index: number) => {
+      if (scroller) {
+        const top = padding + Math.floor(index / columns) * stride
+        const height = scroller.clientHeight
+        if (top - gap < scroller.scrollTop) scroller.scrollTop = Math.max(0, top - padding)
+        else if (top + stride > scroller.scrollTop + height)
+          scroller.scrollTop = top + stride - height
+      }
+      focusRef.current = index
+      focusTile()
+    }
+    return { columns, show }
+  }, [columns, focusTile, gap, padding, scroller, stride])
 
   const passing = useFastScroll(scroller)
   const labelAt = (scrollTop: number) => {

@@ -86,19 +86,12 @@ import {
 } from './quickFixState'
 import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatBytes } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
-
-const COLOR_SHORTCUT_MAP = {
-  '6': 'Red',
-  '7': 'Yellow',
-  '8': 'Green',
-  '9': 'Blue',
-  '0': 'Purple',
-} satisfies Record<string, ColorTag>
-type ColorShortcutKey = keyof typeof COLOR_SHORTCUT_MAP
+import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
+import { useNextAfterRating } from './useNextAfterRating'
+import { lastVisit, rememberVisit } from './lastVisit'
+import type { GridHandle } from './components/PhotoGridLayout'
 
 const SAVE_PATIENCE_MS = 15_000
-
-const isColorShortcutKey = (key: string): key is ColorShortcutKey => key in COLOR_SHORTCUT_MAP
 
 const isTextInputTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -744,7 +737,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => (anyPhotos ? warmUpRenderer() : undefined), [anyPhotos])
   const prevPhotosRef = useRef<Photo[]>([])
   const currentPhotoIdRef = useRef<string | null>(null)
-  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
+  const [visit] = useState(() => (id ? lastVisit(id) : undefined))
+  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>(visit?.view ?? 'grid')
   const compactNav =
     (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
   const activeMobilePanel = compactNav.panel
@@ -833,15 +827,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setActiveInspectorTab(tab)
   }, [])
   const steps = useHistory<void>()
+  const { push: pushStep, undo: undoStep, redo: redoStep } = steps
   const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const history = {
     ...steps,
-    undo: useCallback(() => {
-      // Its "Undo" would offer what has just been done.
-      setNotice((shown) => (shown?.step ? null : shown))
-      steps.undo()
-    }, [steps.undo]),
+    // Without a message, nobody knows what a key press has just taken back. It goes with the
+    // next mark, like all messages about a step.
+    undo: useCallback(
+      () => undoStep((step) => setNotice({ message: `Undone: ${step.description}`, step })),
+      [undoStep]
+    ),
+    redo: useCallback(
+      () => redoStep((step) => setNotice({ message: `Done again: ${step.description}`, step })),
+      [redoStep]
+    ),
   }
 
   const [liveQuickFix, setLiveQuickFix] = useState<{
@@ -1063,8 +1063,30 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [hideRejected, setHideRejected] = useState(true)
   const [filterColor, setFilterColor] = useState<'Any' | ColorTag>('Any')
 
+  const photosRef = useRef(photos)
+  useLayoutEffect(() => {
+    photosRef.current = photos
+  }, [photos])
+  const writeMarks = useCallback(
+    (marks: ReadonlyMap<string, InteractionPatch>) => {
+      const write = (list: Photo[]) =>
+        list.map((photo) => {
+          const patch = marks.get(photo.id)
+          return patch ? patchPhotoInteractions(photo, patch) : photo
+        })
+      photosRef.current = write(photosRef.current)
+      setPhotos(write)
+      ratedAtRef.current = performance.now()
+      if (!id) return
+      for (const { ids, patch } of groupMarks(marks)) {
+        const { tag, ...others } = patch
+        queueMarks(id, ids, tag ? { ...others, colorLabel: tag } : others)
+      }
+    },
+    [id]
+  )
   const applyInteraction = useCallback(
-    (targetIds: Set<string>, patch: InteractionPatch) => {
+    (targetIds: ReadonlySet<string>, patch: InteractionPatch) => {
       if (!targetIds.size) return
       const expanded = new Set<string>()
       targetIds.forEach((assetId) => {
@@ -1074,15 +1096,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           expanded.add(partner)
         }
       })
-      setPhotos((arr) =>
-        arr.map((photo) => (expanded.has(photo.id) ? patchPhotoInteractions(photo, patch) : photo))
-      )
-      ratedAtRef.current = performance.now()
-      if (!id) return
-      const { tag, ...marks } = patch
-      queueMarks(id, Array.from(expanded), tag ? { ...marks, colorLabel: tag } : marks)
+      const before = marksBefore(photosRef.current, expanded, patch)
+      if (!before.size) return
+      const changed = photosRef.current.filter((photo) => targetIds.has(photo.id))
+      const after = new Map(Array.from(before.keys(), (assetId) => [assetId, patch]))
+      const description = describeMarks(patch, changed)
+      const step = {
+        description,
+        undo: () => {
+          // The photos may have been hidden, and the user wants to see them again.
+          currentPhotoIdRef.current = changed[0]?.id ?? currentPhotoIdRef.current
+          setSelectedPhotoIds(new Set(targetIds))
+          writeMarks(before)
+        },
+        redo: () => writeMarks(after),
+      }
+      writeMarks(after)
+      pushStep(step)
+      // Rejected photos disappear, so the way back has to be in sight.
+      if (patch.rejected) setNotice({ message: `${description}.`, step })
+      else setNotice((shown) => (shown?.step ? null : shown))
     },
-    [id, pairLookup]
+    [pairLookup, pushStep, writeMarks]
   )
 
   const leftWidthKey = 'workspace:left-width'
@@ -1404,6 +1439,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         message: `The stack could not be changed. ${error.message}`.trim(),
         failed: true,
       }),
+    pushStep,
   })
   const { matches, ranks } = finder
   const { data: suggestions = NO_SUGGESTIONS } = useQuery({
@@ -1481,58 +1517,80 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return map
   }, [photos])
 
-  const shortcutPrimaryId = useCallback(() => {
-    const firstSelected = selectedPhotoIds.values().next().value as string | undefined
-    if (firstSelected) return firstSelected
-    const fallback = visible[current]
-    return fallback ? fallback.id : null
-  }, [selectedPhotoIds, visible, current])
+  // Keys can come faster than the screen is drawn. They belong to the photo that was asked
+  // for last, so the handlers read these instead of what was drawn.
+  const visibleRef = useRef(visible)
+  const selectedRef = useRef(selectedPhotoIds)
+  const requestedRef = useRef(current)
+  useLayoutEffect(() => {
+    visibleRef.current = visible
+    selectedRef.current = selectedPhotoIds
+    requestedRef.current = current
+  }, [visible, selectedPhotoIds, current])
 
-  const runWithShortcutTargets = useCallback(
-    (callback: (targets: Set<string>) => void) => {
-      const primaryId = shortcutPrimaryId()
-      if (!primaryId) return
-      const targets = resolveActionTargetIds(primaryId)
-      if (!targets.size) return
-      callback(targets)
+  const gridRef = useRef<GridHandle | null>(null)
+  /** Opens or selects the photo at a place of the list. */
+  const goTo = useCallback((index: number, focus = true) => {
+    const list = visibleRef.current
+    const next = Math.max(0, Math.min(index, list.length - 1))
+    const photo = list[next]
+    if (!photo) return
+    requestedRef.current = next
+    currentPhotoIdRef.current = photo.id
+    setCurrent(next)
+    // An open photo leaves a selection of several alone, which the edits apply to.
+    if (selectedRef.current.size <= 1 || gridRef.current) {
+      selectedRef.current = new Set([photo.id])
+      setSelectedPhotoIds(selectedRef.current)
+      lastSelectedPhotoIdRef.current = photo.id
+      selectionAnchorRef.current = photo.id
+    }
+    if (focus) gridRef.current?.show(next)
+  }, [])
+
+  /** The photos a key applies to. */
+  const keyTargets = useCallback(() => {
+    const list = visibleRef.current
+    const selected = selectedRef.current
+    // What was just rejected may be hidden and still selected.
+    const targets = list.filter((photo) => selected.has(photo.id))
+    const open = list[requestedRef.current]
+    return targets.length ? targets : open ? [open] : []
+  }, [])
+
+  const [nextAfterRating, setNextAfterRating] = useNextAfterRating()
+  /** Marks photos, and goes on to the next one if the user wants that. */
+  const mark = useCallback(
+    (targets: ReadonlySet<string>, patch: InteractionPatch, goOn = nextAfterRating) => {
+      const list = visibleRef.current
+      const [first] = targets
+      const index = list.findIndex((photo) => photo.id === first)
+      applyInteraction(targets, patch)
+      if (!goOn || targets.size !== 1 || !givesMark(patch)) return
+      // Phones rate in the grid only while photos are being selected.
+      if (isMobileLayout && view === 'grid') return
+      // If the filters hide the photo now, the next one keeps its place in the shorter list.
+      if (index >= 0 && index + 1 < list.length) goTo(index + 1)
     },
-    [shortcutPrimaryId, resolveActionTargetIds]
+    [applyInteraction, goTo, isMobileLayout, nextAfterRating, view]
   )
-
-  const togglePickSelection = useCallback(() => {
-    runWithShortcutTargets((targets) => {
-      // All get the same, also if some of them were picked before.
-      const all = Array.from(targets).every((id) => photoById.get(id)?.picked)
-      applyInteraction(targets, { picked: !all })
-    })
-  }, [runWithShortcutTargets, photoById, applyInteraction])
-
-  const toggleRejectSelection = useCallback(() => {
-    runWithShortcutTargets((targets) => {
-      const all = Array.from(targets).every((id) => photoById.get(id)?.rejected)
-      applyInteraction(targets, { rejected: !all })
-    })
-  }, [runWithShortcutTargets, photoById, applyInteraction])
-
-  const applyRatingShortcut = useCallback(
-    (rating: 1 | 2 | 3 | 4 | 5) => {
-      runWithShortcutTargets((targets) => {
-        // The same key again takes the stars away, like a click on the last star.
-        const all = Array.from(targets).every((id) => photoById.get(id)?.rating === rating)
-        applyInteraction(targets, { rating: all ? 0 : rating })
-      })
+  /** The same key again takes the mark away. All get the same, also if some had it before. */
+  const markWithKey = useCallback(
+    (patch: InteractionPatch, without?: InteractionPatch, goOn?: boolean) => {
+      const targets = keyTargets()
+      if (!targets.length) return
+      const marked = new Map(photosRef.current.map((photo) => [photo.id, photo]))
+      const all = targets.every(({ id }) =>
+        (Object.keys(patch) as (keyof InteractionPatch)[]).every(
+          (key) => marked.get(id)?.[key] === patch[key]
+        )
+      )
+      const ids = new Set(targets.map((photo) => photo.id))
+      // Whoever asks for the next photo gets it, also if this one has the mark already.
+      if (!all || goOn) mark(ids, patch, goOn)
+      else if (without) mark(ids, without)
     },
-    [runWithShortcutTargets, photoById, applyInteraction]
-  )
-
-  const applyColorShortcut = useCallback(
-    (tag: ColorTag) => {
-      runWithShortcutTargets((targets) => {
-        const all = Array.from(targets).every((id) => photoById.get(id)?.tag === tag)
-        applyInteraction(targets, { tag: all ? 'None' : tag })
-      })
-    },
-    [runWithShortcutTargets, photoById, applyInteraction]
+    [keyTargets, mark]
   )
 
   useEffect(() => {
@@ -1666,6 +1724,25 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
 
+  // Back to the photo that was open the last time.
+  const lastPhotoRef = useRef(wantedPhotoId ? null : (visit?.photoId ?? null))
+  useEffect(() => {
+    if (!id || !visible.length) return
+    const wanted = lastPhotoRef.current
+    if (wanted) {
+      const index = visible.findIndex((photo) => photo.id === wanted)
+      // It may only come with the rest of a long list. Whoever moves on does not wait.
+      if (index < 0 && !photosComplete && current === 0) return
+      lastPhotoRef.current = null
+      if (index > 0 && current === 0) {
+        gridPlaceRef.current.opened = index
+        goTo(index, false)
+        return
+      }
+    }
+    rememberVisit(id, { view: desktopView, photoId: visible[current]?.id ?? null })
+  }, [current, desktopView, goTo, id, photosComplete, visible])
+
   // Not a filter for the user, but still the reason why the numbers differ.
   const hiddenRejects =
     !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0
@@ -1676,7 +1753,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (await sendNow()) setNotice({ message: 'Everything is saved.' })
   }, [])
 
-  const visibleCount = visible.length
+  /** Selects everything from the photo where the selection began. */
+  const extendSelection = useCallback((index: number) => {
+    const list = visibleRef.current
+    const to = Math.max(0, Math.min(index, list.length - 1))
+    const start = list.findIndex((photo) => photo.id === selectionAnchorRef.current)
+    if (!list[to]) return
+    const from = start < 0 ? requestedRef.current : start
+    selectionAnchorRef.current = list[from].id
+    lastSelectedPhotoIdRef.current = list[to].id
+    requestedRef.current = to
+    selectedRef.current = new Set(
+      list.slice(Math.min(from, to), Math.max(from, to) + 1).map((photo) => photo.id)
+    )
+    setCurrent(to)
+    setSelectedPhotoIds(selectedRef.current)
+    gridRef.current?.show(to)
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1701,6 +1794,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // Goes to the projects, on every page.
       if (event.shiftKey && normalizedKey === 'p') return
+      // It has keys of its own, and hides the photos these would change.
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      if (event.key === 'Escape') {
+        setPhotoOnly(false)
+        return
+      }
       if (normalizedKey === 'q') {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
@@ -1725,59 +1824,54 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (photoShown) setPhotoOnly((only) => !only)
         return
       }
-      if (event.key === 'Escape') {
-        setPhotoOnly(false)
-        return
-      }
       if (normalizedKey === 'p') {
         paginatorRef.current?.focus({ preventScroll: true })
-        togglePickSelection()
+        markWithKey({ picked: true }, { picked: false })
         return
       }
       if (normalizedKey === 'x') {
-        toggleRejectSelection()
+        markWithKey({ rejected: true }, { rejected: false })
         return
       }
-      if (/^[1-5]$/.test(event.key)) {
-        applyRatingShortcut(Number(event.key) as 1 | 2 | 3 | 4 | 5)
+      if (normalizedKey === 'u') {
+        markWithKey({ picked: false, rejected: false })
         return
       }
-      if (isColorShortcutKey(event.key)) {
-        applyColorShortcut(COLOR_SHORTCUT_MAP[event.key])
+      // With Shift, the key has another sign, except where numbers always need Shift.
+      const once = event.shiftKey && !/^\d$/.test(event.key)
+      const number = once ? /^Digit([1-5])$/.exec(event.code)?.[1] : event.key
+      if (number && /^[0-5]$/.test(number)) {
+        const rating = Number(number) as Photo['rating']
+        markWithKey({ rating }, once ? undefined : { rating: 0 }, once || undefined)
         return
       }
-      if (event.key === 'ArrowRight') {
-        setCurrent((index) => Math.min(index + 1, visibleCount - 1))
+      const label = LABEL_KEYS[event.key]
+      if (label) {
+        markWithKey({ tag: label }, { tag: 'None' })
         return
       }
-      if (event.key === 'ArrowLeft') {
-        setCurrent((index) => Math.max(index - 1, 0))
-        return
+      const grid = gridRef.current
+      const at = requestedRef.current
+      const last = visibleRef.current.length - 1
+      const rowOf = (index: number) => Math.floor(index / (grid?.columns ?? 1))
+      const places: Record<string, number | undefined> = {
+        ArrowRight: at + 1,
+        ArrowLeft: at - 1,
+        ArrowDown: grid && rowOf(at) < rowOf(last) ? Math.min(at + grid.columns, last) : undefined,
+        ArrowUp: grid && at >= grid.columns ? at - grid.columns : undefined,
+        Home: 0,
+        End: last,
       }
-      if (event.key === 'Home') {
-        event.preventDefault()
-        setCurrent(0)
-        return
-      }
-      if (event.key === 'End') {
-        event.preventDefault()
-        setCurrent(Math.max(0, visibleCount - 1))
-      }
+      const place = places[event.key]
+      if (place === undefined) return
+      // The page would scroll as well.
+      if (grid || event.key === 'Home' || event.key === 'End') event.preventDefault()
+      if (event.shiftKey && grid) extendSelection(place)
+      else goTo(place)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [
-    applyChanges,
-    setView,
-    togglePickSelection,
-    toggleRejectSelection,
-    applyRatingShortcut,
-    applyColorShortcut,
-    setCurrent,
-    visibleCount,
-    photoShown,
-    toggleFilmStudio,
-  ])
+  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown, toggleFilmStudio])
 
   const photosWait = useMemo(() => photos.some(isWaiting), [photos])
 
@@ -3156,6 +3250,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     />
   )
   const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
+  const picked = visible.filter((photo) => photo.picked).length
+  const photoPosition = [
+    view === 'grid' && actionCount !== 1
+      ? `${actionCount} of ${visible.length} selected`
+      : `${current + 1} of ${visible.length}`,
+    picked ? `${picked} picked` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const cullingBar =
     view === 'detail' && currentPhoto ? (
       <CullingBar
@@ -3163,7 +3266,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suggestion={openSuggestion(currentPhoto, suggestions)}
         suggested={withSuggestion([currentPhoto]).length}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
-        onChange={(patch) => applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)}
+        position={photoPosition}
+        onChange={(patch) => mark(resolveActionTargetIds(currentPhoto.id), patch)}
       />
     ) : (
       <CullingBar
@@ -3171,7 +3275,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         disabled={!actionCount}
         suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
         onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
-        onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
+        position={photoPosition}
+        onChange={(patch) => mark(selectedPhotoIds, patch)}
       />
     )
   const mobileNav = photoOnly ? null : selectionBarShown ? (
@@ -3259,6 +3364,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <GridView
           items={visible}
           place={gridPlaceRef}
+          handle={gridRef}
           listKey={finder.listKey}
           size={gridSize}
           gap={GAP}
@@ -3294,7 +3400,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <TopBar
             photoPosition={
               photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
-                ? `${current + 1} of ${visible.length}`
+                ? photoPosition
                 : undefined
             }
             projectName={projectName}
@@ -3314,6 +3420,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackPairsEnabled={stackPairsEnabled}
             onToggleStackPairs={handleStackToggle}
             stackTogglePending={stackToggleMutation.isPending}
+            nextAfterRating={nextAfterRating}
+            onNextAfterRatingChange={setNextAfterRating}
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
             onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}

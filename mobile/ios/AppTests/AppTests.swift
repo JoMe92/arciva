@@ -1,0 +1,188 @@
+import WebKit
+import XCTest
+@testable import Arciva
+
+@MainActor
+final class AppTests: XCTestCase {
+    private var server: FakeServer!
+    private var window: UIWindow!
+    private var page: PageController!
+    private var changes = 0
+
+    override func setUp() async throws {
+        Server.forget()
+        changes = 0
+        server = try FakeServer()
+        server.answer = { request in
+            var answer = FakeServer.Answer()
+            switch request.path {
+            case "/health":
+                answer.body = Data(#"{"ok": true}"#.utf8)
+            case "/v1/login":
+                answer.headers["Set-Cookie"] = "session=secret; HttpOnly; SameSite=Lax; Path=/"
+            case "/v1/echo":
+                let cookie = request.headers["cookie"] ?? "none", origin = request.headers["origin"] ?? "none"
+                answer.body = Data("\(cookie)|\(origin)|".utf8) + request.body
+            case "/v1/size":
+                answer.body = Data("\(request.body.count)".utf8)
+            case "/v1/part":
+                answer.status = 206
+                answer.headers["Content-Range"] = "bytes 2-4/10"
+                answer.body = Data((request.headers["range"] ?? "none").utf8)
+            default:
+                answer.status = request.path == "/auth/me" ? 401 : 404
+                answer.body = Data(#"{"detail": "From the server"}"#.utf8)
+            }
+            return answer
+        }
+    }
+
+    override func tearDown() async throws {
+        page?.webView.stopLoading()
+        window?.isHidden = true
+        window = nil
+        page = nil
+        server.stop()
+        Server.forget()
+    }
+
+    private func open(_ origin: String?) {
+        page = PageController(origin: origin) { [weak self] in self?.changes += 1 }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
+        window = UIWindow(windowScene: scene)
+        window.rootViewController = page
+        window.makeKeyAndVisible()
+    }
+
+    /// The result of the body of an asynchronous function in the interface.
+    private func run(_ script: String) async throws -> Any? {
+        try await page.webView.callAsyncJavaScript(script, contentWorld: .page)
+    }
+
+    private func wait(for what: String, _ condition: String, line: UInt = #line) async throws {
+        for _ in 0..<240 {
+            if try await run("return Boolean(\(condition))") as? Bool == true { return }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        let text = try? await run("return document.documentElement.outerHTML.slice(0, 2000)")
+        XCTFail("No \(what). Page: \(text ?? "none")", line: line)
+    }
+
+    private func photograph(_ name: String) {
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let kept = XCTAttachment(image: picture)
+        kept.name = name
+        kept.lifetime = .keepAlways
+        add(kept)
+    }
+
+    func testChoosesAServer() async throws {
+        open(nil)
+        try await wait(for: "form for the address", "document.querySelector('input[name=address]')")
+        photograph("connect")
+        let refused = try await run("""
+            return await Capacitor.nativePromise('ArcivaServer', 'connect', {address: 'http://127.0.0.1:1'})
+              .then(() => 'ok', (error) => error.message)
+            """) as? String
+        XCTAssertTrue(refused?.hasPrefix("No server answers") == true, refused ?? "nothing")
+        XCTAssertNil(Server.saved)
+
+        // As a user does it.
+        _ = try await run("""
+            const input = document.querySelector('input[name=address]')
+            input.value = '\(server.origin.replacingOccurrences(of: "http://", with: ""))'
+            input.form.requestSubmit()
+            """)
+        for _ in 0..<80 where changes == 0 { try await Task.sleep(nanoseconds: 250_000_000) }
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(Server.saved, server.origin)
+    }
+
+    func testInterfaceComesFromTheAppAndDataFromTheServer() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        photograph("login")
+        let shown = try await run("return document.body.innerText") as? String ?? ""
+        XCTAssertTrue(shown.contains(server.origin.replacingOccurrences(of: "http://", with: "")), shown)
+
+        let status = try await run("return (await fetch('/v1/login', {method: 'POST'})).status") as? Int
+        XCTAssertEqual(status, 200)
+        // The login stays in the app, and the server sees its own address.
+        let cookies = try await run("return document.cookie") as? String
+        XCTAssertEqual(cookies, "")
+        let echo = try await run("return await (await fetch('/v1/echo', {method: 'POST', body: 'hello'})).text()") as? String
+        XCTAssertEqual(echo, "session=secret|\(server.origin)|hello")
+        let missing = try await run("const r = await fetch('/v1/other'); return r.status + (await r.json()).detail") as? String
+        XCTAssertEqual(missing, "404From the server")
+        let part = try await run("return await (await fetch('/v1/part', {headers: {Range: 'bytes=2-4'}})).text()") as? String
+        XCTAssertEqual(part, "bytes=2-4")
+        for request in server.requests {
+            XCTAssertTrue(request.path.hasPrefix("/v1/") || request.path.hasPrefix("/auth/"), request.path)
+        }
+    }
+
+    func testFilesArriveWhole() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let size = try await run("""
+            const file = new File([new Uint8Array(8 * 1024 * 1024)], 'a.raw')
+            return await new Promise((resolve, reject) => {
+              const xhr = new XMLHttpRequest()
+              xhr.open('PUT', '/v1/size')
+              xhr.onload = () => resolve(xhr.responseText)
+              xhr.onerror = () => reject(new Error('not sent'))
+              xhr.send(file)
+            })
+            """) as? String
+        XCTAssertEqual(size, String(8 * 1024 * 1024))
+    }
+
+    /// What the interface needs of WebKit under an address of its own.
+    func testWebKitCanDoEverything() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let found = try await run("""
+            const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])
+            const worker = new Worker(URL.createObjectURL(new Blob(['postMessage(typeof OffscreenCanvas)'])))
+            const canvas = await new Promise((resolve, reject) => {
+              worker.onmessage = ({ data }) => resolve(data)
+              worker.onerror = () => reject(new Error('no worker'))
+            })
+            localStorage.setItem('kept', '1')
+            const database = await new Promise((resolve) => {
+              const open = indexedDB.open('test')
+              open.onsuccess = () => resolve('ok')
+              open.onerror = () => resolve('none')
+            })
+            return {
+              origin: location.origin,
+              hash: typeof crypto.subtle?.digest,
+              wasm: String((await WebAssembly.instantiate(wasm)).instance instanceof WebAssembly.Instance),
+              canvas, database, kept: localStorage.getItem('kept'),
+            }
+            """) as? [String: String]
+        XCTAssertEqual(found, [
+            "origin": "arciva://server", "hash": "function", "wasm": "true", "canvas": "function",
+            "database": "ok", "kept": "1",
+        ])
+    }
+
+    func testPassesFilesToTheApp() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let answer = try await run("""
+            const call = (method, options) => Capacitor.nativePromise('ArcivaFiles', method, options)
+            const { id } = await call('create', {name: 'photo.jpg', type: 'image/jpeg'})
+            await call('append', {id, data: btoa('hello ')})
+            await call('append', {id, data: btoa('world')})
+            return await call('append', {id: 'other', data: ''}).then(() => 'ok', (error) => error.message)
+            """) as? String
+        XCTAssertEqual(answer, "Unknown file")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("outgoing")
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        let texts = files.filter { $0.lastPathComponent == "photo.jpg" }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+        XCTAssertTrue(texts.contains("hello world"), "\(files)")
+    }
+}

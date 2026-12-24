@@ -44,4 +44,8 @@
   - [x] Visitors of a gallery choose photos and write notes
   - [x] Photo books: cover, pages, overview, extra paper for the print shop
 - [ ] 5.3 iPhone
+  - [x] App with the existing interface, connection with a server, sharing and saving
+  - [ ] Backup, photos of the phone, free space
+  - [ ] Work without a connection, cards and drives
+  - [ ] Checked on a device
 - [ ] 5.4 Stores

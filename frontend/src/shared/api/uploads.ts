@@ -1,3 +1,4 @@
+import { sendsInParts } from '../native'
 import { requireBase } from './base'
 import { errorFrom } from './request'
 
@@ -100,20 +101,40 @@ export async function receivedBytes(assetId: string, token: string): Promise<num
   return ((await res.json()) as { received: number }).received
 }
 
+const PART_BYTES = 8 * 1024 * 1024
+
 /** Sends a file, or with an offset only the rest of it. */
-export function putUpload(
+export async function putUpload(
   assetId: string,
   file: Blob,
   token: string,
   onProgress?: (sent: number) => void,
   offset = 0
 ): Promise<PutUploadResponse> {
+  if (!sendsInParts()) return putPart(assetId, file, token, onProgress, offset)
+  let start = offset
+  for (; start + PART_BYTES < file.size; start += PART_BYTES) {
+    // Never without an offset: that would announce the whole file.
+    await putPart(assetId, file.slice(0, start + PART_BYTES), token, onProgress, start, true)
+    onProgress?.(start + PART_BYTES)
+  }
+  return putPart(assetId, file, token, onProgress, start, true)
+}
+
+function putPart(
+  assetId: string,
+  file: Blob,
+  token: string,
+  onProgress: ((sent: number) => void) | undefined,
+  offset: number,
+  isPart = offset > 0
+): Promise<PutUploadResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', requireBase(`/v1/uploads/${assetId}`))
     xhr.withCredentials = true
     xhr.setRequestHeader('X-Upload-Token', token)
-    if (offset) xhr.setRequestHeader('Upload-Offset', String(offset))
+    if (isPart) xhr.setRequestHeader('Upload-Offset', String(offset))
 
     xhr.upload.onprogress = (event) => onProgress?.(offset + event.loaded)
 

@@ -1,0 +1,74 @@
+name: iPhone
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/ios/**'
+      - 'frontend/src/shared/native.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build and test the app
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build the interface
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm config set @JoMe92:registry https://npm.pkg.github.com
+          pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
+          pnpm install --frozen-lockfile --filter ./frontend
+          pnpm --filter ./frontend build
+
+      - name: Test what does not need iOS
+        working-directory: mobile/ios/Core
+        run: swift test
+
+      - name: Make the project
+        working-directory: mobile/ios
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+
+      - name: Test in a simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          version=$(jq -r .version ../../frontend/package.json)
+          xcodebuild test -project Arciva.xcodeproj -scheme Arciva \
+            -destination "id=$device" -resultBundlePath results.xcresult \
+            MARKETING_VERSION="$version" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
+      - name: Collect the pictures of the tests
+        if: always()
+        working-directory: mobile/ios
+        run: xcrun xcresulttool export attachments --path results.xcresult --output-path pictures || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-reports
+          path: |
+            mobile/ios/results.xcresult
+            mobile/ios/pictures
+          retention-days: 7

@@ -11,7 +11,7 @@ import {
   photoFiles,
 } from '../../../shared/photoFiles'
 import { chooseCard, type Card } from '../../../shared/card'
-import { isNative } from '../../../shared/native'
+import { hasPlugin } from '../../../shared/native'
 import { formatBytes } from '../photoFacts'
 import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
@@ -377,7 +377,7 @@ export default function ImportDialog({
                 </span>
               </button>
             )}
-            {isNative() ? (
+            {hasPlugin('ArcivaCard') ? (
               <button type="button" onClick={readCard} disabled={readingCard} className={source}>
                 <span className="text-subhead">Memory card or drive</span>
                 <span className="text-footnote text-text-muted">

@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { galleryLink, type Gallery } from '../../shared/api/galleries'
+import { serverOrigin } from '../../shared/native'
 
-const onlyHere = () => /^(localhost|127\.|\[::1\])/.test(window.location.hostname)
+const onlyHere = () => /^(localhost|127\.|\[::1\])/.test(new URL(serverOrigin()).hostname)
 
 /** Who can open the links. */
 export function LinkReach() {
@@ -13,7 +14,7 @@ export function LinkReach() {
   ) : (
     <p className="field-hint">
       Everybody with the link can see the photos, unless you set a password. Others can only open it
-      if they can reach {window.location.host}.
+      if they can reach {new URL(serverOrigin()).host}.
     </p>
   )
 }

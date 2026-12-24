@@ -2,6 +2,9 @@
 
 type Bridge = {
   isNativePlatform?: () => boolean
+  /** Only on an iPhone, where the interface has an address of its own. */
+  server?: string | null
+  plugins?: string[]
   nativePromise: <T>(plugin: string, method: string, options?: object) => Promise<T>
 }
 
@@ -12,6 +15,18 @@ const bridge = (): Bridge | null => {
 
 export const isNative = () => bridge() !== null
 
+/** Whether the app has this part. The one for Android has all of them. */
+export const hasPlugin = (name: string) => {
+  const app = bridge()
+  return app !== null && (app.plugins?.includes(name) ?? true)
+}
+
+/** The address of the server, as others have to type it. */
+export const serverOrigin = () => bridge()?.server ?? window.location.origin
+
+/** WebKit gives an app the content of a request only as a whole, so large files go in parts. */
+export const sendsInParts = () => window.location.protocol === 'arciva:'
+
 /** Calls the app. Only for what is shown nowhere else. */
 export const callNative = <T>(plugin: string, method: string, options: object = {}) => {
   const app = bridge()
@@ -20,7 +35,7 @@ export const callNative = <T>(plugin: string, method: string, options: object = 
     : Promise.reject<T>(new Error('This works only in the app for phones.'))
 }
 
-/** The address of the interface until a server is chosen, see `Server.kt`. */
+/** The address of the interface until a server is chosen, see `Server.kt` and `PageRequest.swift`. */
 const NO_SERVER = 'arciva.invalid'
 
 export const needsServer = (hostname = window.location.hostname) => hostname === NO_SERVER

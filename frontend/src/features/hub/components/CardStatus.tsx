@@ -7,7 +7,7 @@ import {
   retryCardImport,
   type CardStatus as Status,
 } from '../../../shared/card'
-import { isNative } from '../../../shared/native'
+import { hasPlugin } from '../../../shared/native'
 import { countLabel } from '../utils'
 
 const PROBLEMS: Record<string, string> = {
@@ -30,7 +30,7 @@ export default function CardStatus() {
   const { data } = useQuery({
     queryKey: CARD_KEY,
     queryFn: fetchCardImport,
-    enabled: isNative(),
+    enabled: hasPlugin('ArcivaCard'),
     refetchInterval: ({ state }) => (state.data?.name && !state.data.finished ? 1_500 : false),
   })
   const save = {

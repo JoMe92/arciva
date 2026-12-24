@@ -9,7 +9,7 @@ import {
   type BackupChange,
   type BackupStatus,
 } from '../shared/backup'
-import { isNative } from '../shared/native'
+import { hasPlugin } from '../shared/native'
 import FreeSpaceDialog from './FreeSpaceDialog'
 
 const PROBLEMS: Record<string, string> = {
@@ -38,7 +38,7 @@ export default function BackupSettings() {
   const { data, error } = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
-    enabled: isNative(),
+    enabled: hasPlugin('ArcivaBackup'),
     refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
   })
   const save = {

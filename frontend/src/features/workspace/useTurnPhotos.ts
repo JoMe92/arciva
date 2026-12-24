@@ -24,7 +24,7 @@ export function useTurnPhotos({
   onFinished: () => void
   /** Has to be finished before the server turns the edits. Returns false if it failed. */
   saveEdits?: (ids: string[]) => Promise<boolean>
-  notify: (notice: { message: string; step?: Step }) => void
+  notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
   // One turn after the other, so quick clicks add up.
@@ -140,7 +140,7 @@ export function useTurnPhotos({
         } catch (error) {
           console.error('Failed to check photos', error)
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The photos could not be checked. ${reason}`.trim() })
+          notify({ message: `The photos could not be checked. ${reason}`.trim(), failed: true })
           return
         }
         if (!quartersOf.size) {

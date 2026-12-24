@@ -5,6 +5,7 @@ import {
   initDirectUpload,
   initUpload,
   putUpload,
+  receivedBytes,
   type InitUploadResponse,
 } from '../../shared/api/uploads'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
@@ -18,6 +19,21 @@ const DONE_VISIBLE_MS = 8000
 /** Uploads that broke off. The next try goes on with the same photo instead of a second one. */
 const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }>()
 
+/** The browser can only hash files as a whole, and videos would fill the memory. */
+const MAX_HASHED_BYTES = 100 * 1024 * 1024
+
+/** The SHA-256 of a file. Browsers offer it with HTTPS only, otherwise the file is sent. */
+async function checksumOf(file: File): Promise<string | undefined> {
+  if (!globalThis.crypto?.subtle || file.size > MAX_HASHED_BYTES) return undefined
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  } catch {
+    // Too little memory, or the file cannot be read. The upload says so better.
+    return undefined
+  }
+}
+
 /** Resolves to whether the library already had the photo. */
 async function uploadPhoto(
   file: File,
@@ -25,14 +41,16 @@ async function uploadPhoto(
   onSent?: (bytes: number) => void,
   about?: () => Promise<AboutPhoto>
 ): Promise<boolean> {
-  const send = (init: InitUploadResponse) =>
-    putUpload(init.assetId, file, init.uploadToken, (event) => onSent?.(event.loaded))
+  const send = async (init: InitUploadResponse, offset = 0) => {
+    if (!init.known) await putUpload(init.assetId, file, init.uploadToken, onSent, offset)
+  }
   const begin = async () => {
     const info = {
       filename: file.name,
       sizeBytes: file.size,
       mimeType: file.type || 'application/octet-stream',
       folder: folderOf(file) || undefined,
+      sha256: await checksumOf(file),
     }
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })
@@ -45,7 +63,8 @@ async function uploadPhoto(
   if (earlier && earlier.projectId === projectId) {
     init = earlier.init
     try {
-      await send(init)
+      // Only what the server does not have yet is sent again.
+      await send(init, init.known ? 0 : await receivedBytes(init.assetId, init.uploadToken))
     } catch (error) {
       // The server was started again and does not know the upload any more.
       const { status } = error as { status?: number }

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
 import { forgetImport } from '../hub/importPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { openOutbox, sendNow } from '../../shared/saving/outbox'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -49,6 +50,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
+  useEffect(() => {
+    if (!initializing) openOutbox(user?.id ?? null)
+  }, [initializing, user])
+
   // The session expired, or another device changed the password.
   useEffect(() => {
     const end = () => {
@@ -82,6 +87,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleLogout = useCallback(async () => {
+    // What cannot be sent now stays on this device for the next login.
+    await Promise.race([sendNow(), new Promise((done) => setTimeout(done, 3000))])
     await authApi.logout().catch((error: { status?: number }) => {
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error

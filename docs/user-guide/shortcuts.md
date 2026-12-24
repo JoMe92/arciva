@@ -125,6 +125,18 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
 
+## Collages and posts
+
+| Key | Effect |
+| --- | --- |
+| `Tab` | Go to the next photo or text |
+| `←` `→` `↑` `↓` | Move what is chosen by one millimetre or pixel, with `Shift` by ten |
+| `Delete` | Remove it from the page |
+| `Esc` | Choose nothing |
+| `Alt` + drag | Move without snapping to lines |
+| `Shift` + drag a corner | Keep the proportions |
+| `Ctrl`+`Z` | Undo, with `Shift` redo |
+
 ## Projects page
 
 | Key | Effect |

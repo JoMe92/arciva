@@ -18,6 +18,7 @@ import {
   StackIcon,
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
+import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
@@ -73,6 +74,7 @@ export function TopBar({
   onCompare,
   onSlideshow,
   onPrint,
+  onShareGallery,
   onMerge,
   stack,
   photoPosition,
@@ -121,6 +123,7 @@ export function TopBar({
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
   onPrint?: () => void
+  onShareGallery?: () => void
   /** Makes one photo out of the selected ones. */
   onMerge?: (kind: MergeKind) => void
   /** What can be done with stacks of the selected photos. */
@@ -278,6 +281,13 @@ export function TopBar({
       icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onPrint?.(),
       disabled: !onPrint,
+    },
+    {
+      key: 'share-gallery',
+      label: selectedCount > 1 ? `Share gallery of ${selectedCount} photos` : 'Share gallery',
+      icon: <LinkIcon className="h-5 w-5" />,
+      onSelect: () => onShareGallery?.(),
+      disabled: !onShareGallery,
     },
     {
       key: 'copy-edits',

@@ -51,6 +51,27 @@ In a project, choose **Print** from the menu. Arciva arranges the selected photo
 
 In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
 
+## Share a gallery
+
+Show photos to others by passing on a link. They need no account and no app, only a browser.
+
+1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
+2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
+3. Give the gallery a title. Choose how long the link works, and whether visitors get a download button.
+4. Choose **Create link**, and send it. You need not wait until all photos are ready.
+
+**Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
+
+- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
+- Without the download button, visitors can still save what their browser shows, as on every website.
+- Photos that you move to the trash disappear from the gallery too.
+
+**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title or the end, or delete a gallery. A deleted link stops working at once.
+
+A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, first let [other devices](../desktop.md) open Arciva.
+
+If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
+
 ## Social media image
 
 In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour.

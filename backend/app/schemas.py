@@ -2,6 +2,7 @@ import re
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -1637,6 +1638,52 @@ class SmartAlbumOut(BaseModel):
     id: UUID
     name: str
     filters: dict[str, Any]
+
+
+class GalleryIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    downloads: bool = False
+    #: Without it, the link works until the gallery is deleted.
+    expires_at: Optional[AwareDatetime] = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class GalleryCreate(GalleryIn):
+    # Without a project, photos have the edits of the project they were added to last.
+    project_id: Optional[UUID] = None
+    photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+
+
+class GalleryOut(BaseModel):
+    id: UUID
+    title: str
+    downloads: bool
+    expires_at: Optional[UtcDatetime]
+    created_at: UtcDatetime
+    token: str
+    total: int
+    finished: int
+    status: Literal["rendering", "ready", "failed"]
+    error_message: Optional[str]
+
+
+class SharedPhoto(BaseModel):
+    number: int
+    width: int
+    height: int
+
+
+class SharedGalleryOut(BaseModel):
+    """What visitors see. Nothing here tells who shared the photos."""
+
+    title: str
+    downloads: bool
+    complete: bool
+    photos: List[SharedPhoto]
 
 
 class EditVersionIn(BaseModel):

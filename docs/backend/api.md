@@ -100,6 +100,8 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/projects/{id}/stacks`, `POST /v1/projects/{id}/stacks:dissolve` | Stacks of a project. Each answers with all stacks |
 | `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
+| `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
+| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
 | `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |

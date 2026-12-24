@@ -53,7 +53,7 @@ def _slugify(value: str) -> str:
     return normalized or "export"
 
 
-def _file_stem(name: str) -> str:
+def file_stem(name: str) -> str:
     """The name of a photo without its ending, usable on every system."""
     stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
     # File systems allow 255 bytes, including ending and number.
@@ -65,7 +65,7 @@ def _file_name(
     pattern: str | None, asset: models.Asset, number: int, project: str
 ) -> str:
     """The name of an exported file without its ending."""
-    name = _file_stem(asset.original_filename or asset.id.hex)
+    name = file_stem(asset.original_filename or asset.id.hex)
     if not pattern:
         return name
     parts = {
@@ -79,7 +79,7 @@ def _file_name(
     # In one step, so that braces in a title or a name are not taken for parts.
     filled = re.sub(r"\{(\w+)\}", lambda found: parts[found[1]], pattern)
     # A point in the pattern is no ending.
-    return _file_stem(f"{filled}.x") if filled.strip(" .") else name
+    return file_stem(f"{filled}.x") if filled.strip(" .") else name
 
 
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
@@ -132,7 +132,7 @@ def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
         return file.read(4) in signatures.get(fmt, ())
 
 
-def _render_image(
+def render_image(
     source_path: Path,
     dest_path: Path,
     settings: schemas.ExportJobSettings,
@@ -205,6 +205,23 @@ def _render_image(
     return False
 
 
+def edits_to_render(
+    photo_id: UUID,
+    asset_id: UUID,
+    asset_map: dict[UUID, models.Asset],
+    edits: dict[UUID, dict[str, Any]],
+) -> tuple[UUID, dict[str, Any] | None, int]:
+    """The photo whose edits count, these edits, and how far the photo is turned.
+
+    A RAW photo may be rendered from its paired JPEG, but the way the selected photo is
+    turned counts.
+    """
+    turn = asset_map[photo_id].turn or 0
+    edited_id = photo_id if edits.get(photo_id) else asset_id
+    turned = turn_edits(edits.get(edited_id), turn - (asset_map[edited_id].turn or 0))
+    return edited_id, turned, turn
+
+
 def _for_print(
     settings: schemas.ExportJobSettings, layout: schemas.ExportPrint
 ) -> schemas.ExportJobSettings:
@@ -221,7 +238,7 @@ def _for_print(
     )
 
 
-async def _load_edits(
+async def load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
     if not job.settings.get("include_edits", True):
@@ -287,7 +304,7 @@ def _build_contact_sheet(
         sheet.save(dest_path, format=fmt.value)
 
 
-async def _load_assets_for_job(
+async def load_assets_for_job(
     db: AsyncSession,
     job: models.ExportJob,
     settings: schemas.ExportJobSettings,
@@ -356,8 +373,8 @@ async def process_export_job(job_id: UUID) -> None:
             settings = schemas.ExportJobSettings(**job.settings)
             if settings.print_pages:
                 settings = _for_print(settings, settings.print_pages)
-            asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
-            edits = await _load_edits(db, job, set(asset_map))
+            asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
+            edits = await load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
         except Exception as exc:
             job.status = models.ExportJobStatus.FAILED
@@ -416,16 +433,12 @@ async def process_export_job(job_id: UUID) -> None:
                     _output_extension(settings.output_format),
                     used_names,
                 )
-                # A RAW photo may be exported through its paired JPEG, but the way
-                # the selected photo is turned counts.
-                turn = asset_map[photo_id].turn or 0
-                edited_id = photo_id if edits.get(photo_id) else asset_id
-                photo_edits = turn_edits(
-                    edits.get(edited_id), turn - (asset_map[edited_id].turn or 0)
+                edited_id, photo_edits, turn = edits_to_render(
+                    photo_id, asset_id, asset_map, edits
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
-                    _render_image,
+                    render_image,
                     source_path,
                     dest_path,
                     settings,

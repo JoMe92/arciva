@@ -24,6 +24,8 @@ import {
   type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import LinkIcon from '../../shared/icons/LinkIcon'
+import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
 import SmartAlbums from './components/SmartAlbums'
@@ -520,6 +522,7 @@ export default function ImageHubBrowser({
   const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
+  const [sharing, setSharing] = useState<string[] | null>(null)
   const askForExport = (list: HubTile[]) => {
     setNotice(null)
     setExporting(list)
@@ -584,6 +587,14 @@ export default function ImageHubBrowser({
       shortLabel: 'Right',
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(pickedTiles, 1),
+    },
+    {
+      key: 'share-gallery',
+      more: true,
+      label: 'Share gallery',
+      shortLabel: 'Share',
+      icon: <LinkIcon className="h-5 w-5" />,
+      onSelect: () => setSharing(pickedTiles.map(({ primary }) => primary.asset_id)),
     },
     {
       key: 'upright',
@@ -1198,6 +1209,14 @@ export default function ImageHubBrowser({
               edited: hasLatestEdits(primary),
             }))}
             onClose={() => setExporting(null)}
+          />
+        ) : null}
+        {sharing ? (
+          <ShareGalleryDialog
+            photoIds={sharing}
+            projectId={null}
+            title=""
+            onClose={() => setSharing(null)}
           />
         ) : null}
         {dating ? (

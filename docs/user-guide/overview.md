@@ -102,6 +102,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 - **Export** JPEG, TIFF, PNG or AVIF in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
 - **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
+- **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format. [Social media image](exporting.md#social-media-image)
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 

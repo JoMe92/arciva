@@ -55,6 +55,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
 | `export_jobs` | Exports and their progress |
+| `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text
 media/
@@ -63,6 +64,7 @@ media/
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
   exports/                       finished exports
+  galleries/<gallery id>/        copies of photos that visitors of a link see
 ```
 
 The database changes its own schema at the start, see [Change the database](../backend/dev-guide.md#change-the-database).

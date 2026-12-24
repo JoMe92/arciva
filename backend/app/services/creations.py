@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from . import creation_film, videos
+from . import creation_film, creation_pages, videos
 from .derivatives import derivative_urls
 from .export_jobs import load_edits_of
 from .watermark import missing_letters
@@ -182,10 +182,17 @@ async def new_export(
     creation: models.Creation,
     output_format: schemas.CreationFormat,
     page: int | None = None,
+    bleed: float = 0,
 ) -> models.ExportJob:
     """The job that makes the finished files. Raises CreationError."""
     document = schemas.CreationDocument.model_validate(creation.document)
     title = creation.title
+    if bleed:
+        if document.size.unit != "mm" or output_format == "MP4":
+            raise CreationError("Only printed pages can have more paper around them.")
+        if max(document.size.width, document.size.height) + 2 * bleed > 1200:
+            raise CreationError("The page is too large for more paper around it.")
+        document = creation_pages.with_bleed(document, bleed)
     if page is not None:
         if page > len(document.pages):
             raise CreationError("The draft does not have this page.")

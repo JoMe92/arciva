@@ -183,14 +183,14 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 
 ## Drafts
 
-Collages, posts and other pages made of photos. `/docs` on a development server shows the format of the document.
+Collages, posts, photo books and films made of photos. `/docs` on a development server shows the format of the document.
 
 | Request | Purpose |
 | --- | --- |
 | `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
-| `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. Answers with the `job_id` of an [export job](export-service.md) |
+| `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
 | `GET /v1/creations/font.ttf` | The font of the texts, without a login |
 
 ## Export

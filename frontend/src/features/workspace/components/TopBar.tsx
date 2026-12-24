@@ -123,7 +123,7 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
-  /** Starts a collage, post or film. */
+  /** Starts a collage, book or film. */
   onCompose?: () => void
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
@@ -320,7 +320,7 @@ export function TopBar({
       ? [
           {
             key: 'compose',
-            label: 'New collage, post or film…',
+            label: 'New collage, book or film…',
             icon: <CollageIcon className="h-5 w-5" />,
             onSelect: onCompose,
           },

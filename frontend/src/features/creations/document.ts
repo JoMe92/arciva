@@ -177,6 +177,68 @@ export function newDocument(
   return { version: 1, size, pages, ...(options.film ? { film: NEW_FILM } : {}) }
 }
 
+/** How many photos the pages of a book have, so that it does not look the same everywhere. */
+const BOOK_PATTERN = [1, 2, 3, 1, 4, 2]
+
+/** How many photos each page of a book gets. `perPage` 0 changes from page to page. */
+export function bookPages(count: number, perPage = 0): number[] {
+  const pages: number[] = []
+  for (let left = count; left > 0;) {
+    const next = Math.min(left, perPage || BOOK_PATTERN[pages.length % BOOK_PATTERN.length])
+    pages.push(next)
+    left -= next
+  }
+  return pages
+}
+
+/** A cover with the title, and pages with the photos in their order. */
+export function newBook(
+  photoIds: string[],
+  { width, height, unit }: CreationSize,
+  { perPage, ratios, title }: { perPage: number; ratios: Ratios; title: string }
+): CreationDocument {
+  const size = { width, height, unit }
+  const short = Math.min(width, height)
+  const letters = Math.max(1, roundTo(short * 0.07, unit))
+  const background = '#ffffff'
+  const text = rounded(
+    {
+      ...newText(size),
+      text: title,
+      size: letters,
+      x: width * 0.05,
+      y: height * 0.86,
+      width: width * 0.9,
+      height: letters * LINE_HEIGHT,
+    },
+    unit
+  )
+  const cover: CreationPage = {
+    background,
+    items: photoIds.length
+      ? [
+          rounded(
+            newPhoto(photoIds[0], { x: 0, y: 0, width, height: roundTo(height * 0.82, unit) }),
+            unit
+          ),
+          text,
+        ]
+      : [text],
+  }
+  let next = 0
+  const pages = bookPages(photoIds.length, perPage).map((count): CreationPage => {
+    const ids = photoIds.slice(next, next + count)
+    next += count
+    const [ratio = DEFAULT_RATIO] = ids.map((id) => ratios[id])
+    const wide = width / height
+    // A photo with about the shape of the page takes all of it.
+    const whole = count === 1 && Math.max(ratio / wide, wide / ratio) < 1.45
+    const items = ids.map((id) => newPhoto(id, EMPTY_PLACE, whole || count > 1))
+    return arrange({ background, items }, size, ratios, whole ? NO_SPACING : NORMAL_SPACING)
+  })
+  return { version: 1, size, pages: [cover, ...pages] }
+}
+
 export const textHeight = ({ text, size }: Pick<CreationText, 'text' | 'size'>) =>
   text.split('\n').length * size * LINE_HEIGHT
 

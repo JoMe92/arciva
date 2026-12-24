@@ -672,7 +672,7 @@ export default function ImageHubBrowser({
           {
             key: 'compose',
             more: true,
-            label: 'New collage, post or film…',
+            label: 'New collage, book or film…',
             shortLabel: 'Collage',
             icon: <CollageIcon className="h-5 w-5" />,
             onSelect: () =>

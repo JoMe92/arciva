@@ -3306,12 +3306,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={() => setPrinting(false)}
           />
         ) : null}
-        <SocialMediaExportModal
-          isOpen={socialExportOpen}
-          onClose={() => setSocialExportOpen(false)}
-          photo={visible[current] ?? null}
-          adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
-        />
+        {socialExportOpen && visible[current] ? (
+          <SocialMediaExportModal
+            photos={actionCount > 1 ? selectedPhotos : [visible[current]]}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => setSocialExportOpen(false)}
+          />
+        ) : null}
       </div>
     </SuggestionsContext.Provider>
   )

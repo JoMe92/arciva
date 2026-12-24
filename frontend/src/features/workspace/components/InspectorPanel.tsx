@@ -49,8 +49,6 @@ type QuickFixControlsProps = {
   onApplyLook?: (look: QuickFixState) => void
   versions?: VersionsOf
   previewBusy: boolean
-  saving: boolean
-  errorMessage: string | null
   onAdjustingChange?: (adjusting: boolean) => void
   applyToSelection?: boolean
   onApplyToSelectionChange?: (apply: boolean) => void
@@ -455,8 +453,6 @@ export function InspectorPanel({
                 onApplyLook={quickFixControls?.onApplyLook}
                 versions={quickFixControls?.versions}
                 previewBusy={quickFixControls?.previewBusy ?? false}
-                saving={quickFixControls?.saving ?? false}
-                errorMessage={quickFixControls?.errorMessage ?? null}
                 onLiveStateChange={handleLiveQuickFixState}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
                 applyToSelection={quickFixControls?.applyToSelection}

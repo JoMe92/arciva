@@ -403,7 +403,8 @@ function ProjectOverviewDetails({
       return
     }
     if (trimmed === data.title) return
-    void onRename(trimmed)
+    // The reason is shown below the field, which keeps the new name.
+    void Promise.resolve(onRename(trimmed)).catch(() => undefined)
   }, [name, data.title, onRename])
 
   const handleNameBlur = useCallback(() => {
@@ -575,7 +576,17 @@ function ProjectOverviewDetails({
         </div>
       </div>
       {updateError ? (
-        <p className="text-[11px] text-[var(--danger,#C73A37)]">{updateError}</p>
+        <div role="alert" className="message message--danger">
+          <p>Not saved yet. Your text is still here. {updateError}</p>
+          <button
+            type="button"
+            className="mt-1 font-semibold underline"
+            disabled={updatePending}
+            onClick={() => void onUpdate({})}
+          >
+            Try again
+          </button>
+        </div>
       ) : null}
     </div>
   )

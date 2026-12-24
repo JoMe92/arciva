@@ -15,6 +15,7 @@ export function useAutoAdjust({
   suggest,
   statesRef,
   apply,
+  save,
   inOrder,
   notify,
   pushStep,
@@ -24,6 +25,8 @@ export function useAutoAdjust({
   /** The newest edits, which may change while the photos are analysed. */
   statesRef: RefObject<States>
   apply: (states: States) => void
+  /** Returns whether the edits of these photos have arrived on the server. */
+  save: (ids: string[]) => Promise<boolean>
   /** Runs a change after the ones that were asked for before it. */
   inOrder: (task: () => void | Promise<void>) => void
   notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
@@ -72,26 +75,27 @@ export function useAutoAdjust({
 
       const missed = ids.length - Object.keys(found).length
       const one = ids.length === 1
-      if (missed) {
-        const reason = failed ? ' Please check your connection and try again.' : ''
+      // Only what has arrived is reported as done.
+      const saved = !count || one || (await save(Object.keys(after)))
+      const unsaved = saved ? '' : ' They are not saved yet, Arciva tries again.'
+      const reason = failed ? ' Please check your connection and try again.' : ''
+      if (missed && !count) {
         const which = one ? 'The photo' : countLabel(missed)
-        notify({
-          message: `${which} could not be analysed.${reason}`,
-          step: count ? step : undefined,
-        })
+        notify({ message: `${which} could not be analysed.${reason}` })
       } else if (!count) {
         notify({
           message: `There is nothing to correct in ${one ? 'this photo' : 'these photos'}.`,
         })
       } else if (!one) {
-        const rest = ids.length - count
+        const rest = ids.length - count - missed
         const others = rest ? ` ${rest} did not need it.` : ''
-        notify({ message: `${countLabel(count)} corrected.${others}`, step })
+        const left = missed ? ` ${missed} could not be analysed.${reason}` : ''
+        notify({ message: `${countLabel(count)} corrected.${others}${left}${unsaved}`, step })
       } else if (!quiet) {
         notify({ message: `Corrected: ${parts.join(', ')}.`, step })
       }
     },
-    [apply, inOrder, notify, pushStep, statesRef, suggest]
+    [apply, inOrder, notify, pushStep, save, statesRef, suggest]
   )
 
   /** `quiet` says nothing about a single photo that changed in plain sight. */

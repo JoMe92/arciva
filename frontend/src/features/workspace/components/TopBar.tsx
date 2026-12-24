@@ -32,6 +32,7 @@ import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
+import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
@@ -589,6 +590,7 @@ export function TopBar({
             {resetInHeader && filterCount && !photoPosition ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
+            <SaveStatus compact />
             <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
@@ -626,6 +628,7 @@ export function TopBar({
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
+        <SaveStatus />
         {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"

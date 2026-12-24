@@ -263,7 +263,8 @@ export async function updateAssetInteractions(
     colorLabel?: ColorLabelValue
     picked?: boolean
     rejected?: boolean
-  }
+  },
+  init?: RequestInit
 ): Promise<AssetInteractionUpdateResponse> {
   if (!payload.assetIds.length) {
     throw new Error('At least one asset id is required')
@@ -277,6 +278,7 @@ export async function updateAssetInteractions(
   if (typeof payload.rejected === 'boolean') body.rejected = payload.rejected
 
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
+    ...init,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -353,23 +355,32 @@ export type QuickFixAdjustmentsPayload = {
   retouch?: any[] | null
 }
 
-export async function saveQuickFixAdjustments(
-  projectId: string,
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload
-): Promise<AssetDetail> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    // The server keeps layers and repairs that are not mentioned.
-    body: JSON.stringify({ layers: [], retouch: [], ...payload }),
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return (await res.json()) as AssetDetail
+export type EditsToSave = {
+  assetId: string
+  adjustments: Record<string, unknown>
+  /** For edits that could not be sent at once. They do not replace what is newer. */
+  ageSeconds?: number
 }
+
+export type SavedEdits = {
+  items: AssetListItem[]
+  refused: { asset_id: string; reason: string }[]
+}
+
+/** Saves the edits of up to 100 photos. One that is refused does not hold up the others. */
+export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: RequestInit) =>
+  request<SavedEdits>(`/v1/projects/${projectId}/assets/quick-fix:batch`, {
+    ...init,
+    method: 'POST',
+    body: JSON.stringify({
+      items: items.map(({ assetId, adjustments, ageSeconds }) => ({
+        asset_id: assetId,
+        // The server keeps layers and repairs that are not mentioned.
+        adjustments: { layers: [], retouch: [], ...adjustments },
+        age_seconds: ageSeconds,
+      })),
+    }),
+  })
 
 /** Values that suit a photo. A part is missing if there is nothing to go by. */
 export type SuggestedAdjustments = {

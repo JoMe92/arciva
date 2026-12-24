@@ -19,6 +19,7 @@ from . import assistants
 from .annotations import write_photo_metadata
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import GRID_VARIANT, find_file, find_preview
+from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
 from .photo_opinion import SCORES, PhotoOpinion, look_at
 from .turning import turn_photos
@@ -175,6 +176,50 @@ async def apply_opinion(
     await write_photo_metadata(asset, None, new_description)
 
 
+def _is_wide(asset: models.Asset) -> bool:
+    return (asset.width or 0) > (asset.height or 0)
+
+
+def _quarters_like(
+    asset: models.Asset, partner: models.Asset, turned: int | None
+) -> int:
+    """How to turn a photo whose other file was turned by the assistant."""
+    # Whoever turned the other file since then did not agree.
+    if not turned or partner.turn != turned:
+        return 0
+    # Upright already, if only the other file had lost the note of the camera.
+    if turned % 2 and _is_wide(asset) == _is_wide(partner):
+        return 0
+    return turned
+
+
+async def _opinion_of_partner(
+    db: AsyncSession, asset: models.Asset
+) -> PhotoOpinion | None:
+    """What the assistant found in the other file of a RAW and JPEG pair."""
+    partner = await find_partner(db, asset)
+    known = partner and await db.get(models.PhotoAnalysis, partner.id)
+    if not partner or not known or known.status != models.AnalysisStatus.DONE:
+        return None
+    if not known.description or not known.details:
+        return None
+    return PhotoOpinion(
+        description=known.description,
+        search_words=known.search_words or [],
+        quarters=_quarters_like(asset, partner, known.turned),
+        **{name: known.details[name] for name in SCORES},
+    )
+
+
+async def _first_of_pair(db: AsyncSession, asset: models.Asset) -> UUID:
+    """The JPEG if both files wait. The RAW file takes over its result afterwards."""
+    if is_raw(asset) and (partner := await find_partner(db, asset)):
+        known = await db.get(models.PhotoAnalysis, partner.id)
+        if known and known.status == models.AnalysisStatus.WAITING:
+            return partner.id
+    return asset.id
+
+
 async def analyze(asset_id: UUID) -> None:
     """Raises ``NotReady`` if the photo should wait."""
     assistants.nobody_waits.set(True)
@@ -189,9 +234,9 @@ async def analyze(asset_id: UUID) -> None:
             await db.refresh(asset)
         storage = PosixStorage.from_env()
         file = find_file(asset, GRID_VARIANT, storage) or find_preview(asset, storage)
+        opinion = await _opinion_of_partner(db, asset)
     error = "The photo has no preview."
-    opinion = None
-    if file:
+    if file and not opinion:
         try:
             jpeg = await asyncio.to_thread(file[1].read_bytes)
             opinion = await look_at(jpeg, user_id=user_id)
@@ -235,15 +280,20 @@ async def _next_photos(paused: set[UUID]) -> list[tuple[UUID, UUID]]:
             settings = await load_settings(db, user_id)
             if not settings.enabled:
                 continue
-            ids = await db.scalars(
-                select(models.PhotoAnalysis.asset_id)
-                .join(models.Asset, models.Asset.id == models.PhotoAnalysis.asset_id)
+            assets = await db.scalars(
+                select(models.Asset)
+                .join(
+                    models.PhotoAnalysis,
+                    models.PhotoAnalysis.asset_id == models.Asset.id,
+                )
                 .where(_WAITING, models.PhotoAnalysis.user_id == user_id)
                 .order_by(models.PhotoAnalysis.attempts, models.PhotoAnalysis.queued_at)
-                .limit(AT_ONCE)
+                # Both files of a pair may be among them.
+                .limit(AT_ONCE * 2)
             )
-            if photos := [(user_id, id_) for id_ in ids]:
-                return photos
+            ids = dict.fromkeys([await _first_of_pair(db, a) for a in assets.all()])
+            if ids:
+                return [(user_id, id_) for id_ in list(ids)[:AT_ONCE]]
     return []
 
 

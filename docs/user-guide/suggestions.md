@@ -73,6 +73,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
 - The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
+- The RAW and the JPEG file of one shot are analyzed once and get the same result, if name and capture time are the same.
 - A description that exists stays as it is. This also counts for shorter ones from earlier versions.
 
 ### Search by meaning

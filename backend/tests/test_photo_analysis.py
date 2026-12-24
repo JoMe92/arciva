@@ -19,7 +19,9 @@ from backend.app.services import (
     text_service,
     upright,
 )
+from backend.app.services.derivatives import create_missing_derivatives
 from backend.app.services.photo_opinion import PhotoOpinion
+from backend.app.storage import PosixStorage
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_turning import _photo
@@ -179,8 +181,6 @@ async def test_photo_is_described_and_a_rating_suggested(
     )
     assert str(asset.id) in found.text
     stored = await db_session.get(models.Asset, asset.id, populate_existing=True)
-    from backend.app.storage import PosixStorage
-
     path = PosixStorage.from_env().path_from_key(stored.storage_uri)
     metadata = read_exif(path)[2]
     assert metadata["XMP:Description"] == ANSWER["description"]
@@ -637,3 +637,171 @@ def test_answers_of_codex():
             assistants.read_codex(
                 lines({"type": "turn.failed", "error": {"message": text}})
             )
+
+
+def _taken(size, time="2026:05:01 10:00:00"):
+    exif = Image.Exif()
+    exif[0x0132] = time
+    with io.BytesIO() as buffer:
+        Image.new("RGB", size, (90, 90, 90)).save(buffer, "JPEG", exif=exif)
+        return buffer.getvalue()
+
+
+@pytest.fixture
+def pair_file(add_photo, db_session):  # noqa: F811
+    """Adds a photo that waits for the analysis, like after an import."""
+
+    async def _add(name, size, time="2026:05:01 10:00:00", *, waits=True, **changes):
+        # The content does not matter here, a small JPEG stands in for a RAW file.
+        asset = await add_photo(_taken(size, time), name)
+        stored = await db_session.get(models.Asset, asset.id)
+        stored.taken_at = datetime.strptime(time, "%Y:%m:%d %H:%M:%S").replace(
+            tzinfo=timezone.utc
+        )
+        stored.width, stored.height, stored.turn = *size, 0
+        for key, value in changes.items():
+            setattr(stored, key, value)
+        await create_missing_derivatives(db_session, stored, PosixStorage.from_env())
+        if waits:
+            db_session.add(
+                models.PhotoAnalysis(asset_id=asset.id, user_id=stored.user_id)
+            )
+        await db_session.commit()
+        return asset.id
+
+    return _add
+
+
+@pytest.fixture
+def looks(analysis, monkeypatch):
+    """The sizes of the photos the assistant was asked about."""
+    seen = []
+
+    async def look_at(jpeg, *, user_id):
+        with Image.open(io.BytesIO(jpeg)) as image:
+            seen.append(image.size)
+        return PhotoOpinion("A bridge.", ["fog"], look_at.quarters, 80, 70, 60)
+
+    look_at.quarters = 0
+    seen_by = type("Looks", (), {"sizes": seen, "at": look_at})
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    return seen_by
+
+
+async def _results(db, *ids):
+    rows = [
+        await db.get(models.PhotoAnalysis, id_, populate_existing=True) for id_ in ids
+    ]
+    return [(r.status.value, r.description, r.score, r.search_words) for r in rows]
+
+
+@pytest.mark.asyncio
+async def test_pair_is_analyzed_once(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    raw = await pair_file("DSC_1.ARW", (300, 200))
+    jpeg = await pair_file("dsc_1.jpg", (330, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    # The JPEG, although the RAW file was first.
+    assert looks.sizes == [(330, 220)]
+    first, second = await _results(db_session, raw, jpeg)
+    assert first == second == ("done", "A bridge.", 70, ["fog"])
+    for id_ in (raw, jpeg):
+        detail = (await client.get(f"/v1/assets/{id_}")).json()
+        assert (detail["description"], detail["ai_rating"]) == ("A bridge.", 4)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", [("A.ARW", "A.JPG"), ("B.JPG", "B.ARW")])
+async def test_file_that_comes_later_takes_over_the_result(
+    client, analysis, switched_on, looks, pair_file, db_session, names
+):
+    looks.at.quarters = 1
+    first = await pair_file(names[0], (301, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    second = await pair_file(names[1], (331, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert len(looks.sizes) == 1
+    # Turned like the first one.
+    detail = (await client.get(f"/v1/assets/{second}")).json()
+    assert (detail["width"], detail["height"]) == (220, 331)
+    results = await _results(db_session, first, second)
+    assert results[0] == results[1]
+
+
+@pytest.mark.asyncio
+async def test_upright_file_is_not_turned_like_the_other(
+    client, analysis, switched_on, looks, pair_file
+):
+    looks.at.quarters = 1
+    await pair_file("U.JPG", (302, 200))
+    raw = await pair_file("U.ARW", (220, 332))
+    while await analysis.analyze_waiting({}):
+        pass
+    detail = (await client.get(f"/v1/assets/{raw}")).json()
+    assert (len(looks.sizes), detail["width"], detail["height"]) == (1, 220, 332)
+
+
+@pytest.mark.asyncio
+async def test_photos_that_are_no_pair_are_analyzed_each(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+    db_session.add(other)
+    await db_session.commit()
+    # The same name on another day, another name, and the photo of another account.
+    await pair_file("N.JPG", (303, 200))
+    await pair_file("N.ARW", (304, 200), "2026:05:02 10:00:00")
+    await pair_file("M.ARW", (305, 200))
+    await pair_file("O.JPG", (306, 200))
+    await pair_file("O.ARW", (307, 200), waits=False, user_id=other.id)
+    foreign = await pair_file("P.ARW", (308, 200), waits=False, user_id=other.id)
+    await _analyzed(db_session, foreign, 99, "A secret.")
+    own = await pair_file("P.JPG", (309, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert sorted(w for w, _ in looks.sizes) == [303, 304, 305, 306, 309]
+    assert (await _results(db_session, own))[0][1] == "A bridge."
+
+
+@pytest.mark.asyncio
+async def test_raw_file_is_looked_at_if_the_jpeg_fails(
+    client, analysis, switched_on, looks, pair_file, db_session, monkeypatch
+):
+    async def look_at(jpeg, *, user_id):
+        with Image.open(io.BytesIO(jpeg)) as image:
+            if image.width == 330:
+                raise ValueError("no answer")
+        return await looks.at(jpeg, user_id=user_id)
+
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    raw = await pair_file("F.ARW", (300, 200))
+    jpeg = await pair_file("F.JPG", (330, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    results = await _results(db_session, raw, jpeg)
+    assert [status for status, *_ in results] == ["done", "failed"]
+
+
+@pytest.mark.asyncio
+async def test_exported_photo_is_not_the_jpeg_of_a_pair(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    async def export(name, size):
+        id_ = await pair_file(name, size)
+        db_session.add(
+            models.AssetFolder(asset_id=id_, user_id=USER, path="Out", exported=True)
+        )
+        await db_session.commit()
+
+    await pair_file("X.ARW", (310, 200))
+    await export("X.JPG", (311, 200))
+    await pair_file("Y.ARW", (312, 200))
+    await pair_file("Y.JPG", (313, 200))
+    await export("y.jpeg", (314, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert sorted(w for w, _ in looks.sizes) == [310, 311, 313, 314]

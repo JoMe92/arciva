@@ -38,7 +38,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Keep only the best** moves the others of a group to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** marks all photos of a group but the suggested one. **Move to trash** then moves all marked photos to the trash, where you can restore them.
 
 ## Photos that lie on their side
 

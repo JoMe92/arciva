@@ -147,7 +147,7 @@ export default function Similar() {
                             : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
                         }`}
                       >
-                        Keep only the best
+                        Mark the others
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">

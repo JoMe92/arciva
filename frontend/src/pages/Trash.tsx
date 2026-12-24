@@ -226,6 +226,7 @@ export default function Trash() {
           }
           primaryLabel={busy ? 'Deleting…' : 'Delete for good'}
           primaryDisabled={busy}
+          danger
         >
           <p className="text-sm">
             {countLabel(confirming === 'all' ? total : confirming.length)} will be deleted from the

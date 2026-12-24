@@ -31,7 +31,7 @@ TOPICS: dict[str, Topic] = {
         "projects",
     ),
     "import": Topic(
-        "Library: “Import photos”. In a project: “Import Photos” in the sidebar, on "
+        "Library: “Import photos”. In a project: “Import photos” in the sidebar, on "
         "phones “Import” above the photos. On computers whole folders and drag and drop "
         "work too. JPEG, PNG, TIFF, HEIC, AVIF and RAW are read. Exact duplicates are "
         "kept once. The import goes on while other pages are open. With the app "

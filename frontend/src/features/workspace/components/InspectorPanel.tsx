@@ -87,6 +87,20 @@ function Description({ text }: { text: string }) {
   )
 }
 
+/** The arrow keys go from tab to tab, which only one press of Tab reaches together. */
+function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+  if (!step) return
+  // Otherwise they would open the next photo.
+  event.preventDefault()
+  event.stopPropagation()
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
+  const at = tabs.indexOf(document.activeElement as HTMLElement)
+  const next = tabs[(at + step + tabs.length) % tabs.length]
+  next.focus()
+  next.click()
+}
+
 export function InspectorPanel({
   collapsed,
   onCollapse,
@@ -174,7 +188,7 @@ export function InspectorPanel({
 
   const keyDataRows = useMemo(
     () => [
-      ...withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace }),
+      ...withChanges(facts, { 'Capture date': onChangeDate, Place: onChangePlace }),
       // Only what somebody decided. The controls are below the photo.
       ...(metadataSummary?.rating
         ? [{ label: 'Rating', value: `${metadataSummary.rating} / 5` }]
@@ -319,6 +333,8 @@ export function InspectorPanel({
               </div>
               <div
                 role="tablist"
+                aria-label="Photo panel"
+                onKeyDown={moveBetweenTabs}
                 className="grid auto-cols-fr grid-flow-col rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
               >
                 <button

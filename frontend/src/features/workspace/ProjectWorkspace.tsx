@@ -157,6 +157,7 @@ import NoticeBar, { type Notice } from '../../components/NoticeBar'
 import {
   hasWaitingMarks,
   queueEdits,
+  noteServerPhotos,
   queueMarks,
   sendNow,
   waitingEdits,
@@ -946,6 +947,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
     (items: AssetListItem[], requestedAt: number) => {
+      const current = (item: AssetListItem) =>
+        (quickFixSavedAtRef.current.get(item.id) ?? 0) <= requestedAt
+      noteServerPhotos(id ?? '', items.filter(current))
       const states: Record<string, QuickFixState> = {}
       // States are never changed in place, and most photos have none of their own.
       const untouched = createDefaultQuickFixState()
@@ -957,7 +961,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           states[item.id] = quickFixStateFromApi(waiting) ?? untouched
           return
         }
-        if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
+        if (!current(item)) return
         const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
         states[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
       })
@@ -2037,6 +2041,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           void refreshAssets()
           return
         }
+        if (event.type === 'merged') {
+          const [which, whose] =
+            event.assetIds.length === 1
+              ? ['A photo was', 'its']
+              : [`${countLabel(event.assetIds.length)} were`, 'their']
+          setNotice({
+            message: `${which} also edited on another device. The later edits are shown, and the others are among ${whose} versions.`,
+          })
+          return
+        }
+        noteServerPhotos(id, event.items)
         for (const item of event.items) {
           quickFixSavedAtRef.current.set(item.id, performance.now())
           const key = ['asset-detail', item.id, id]
@@ -2182,6 +2197,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const showTurned = useCallback(
     (items: AssetListItem[]) => {
+      noteServerPhotos(id ?? '', items)
       setPhotos((prev) => mergePhotosFromItems(id ?? '', prev, items))
       const states: Record<string, QuickFixState> = {}
       for (const item of items) {

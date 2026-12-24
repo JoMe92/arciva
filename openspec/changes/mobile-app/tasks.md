@@ -26,7 +26,8 @@
   - [ ] Checked on a device with a card and a drive
 - [ ] 4.2 Synchronisation
   - [x] Server: changes of a device are merged, nothing gets lost
-  - [ ] App: keep changes, send them, get those of the server
+  - [x] Interface: late changes are sent with what they were based on
+  - [ ] App: show and edit without a connection what was seen before, or is kept on the phone
 - [ ] 4.3 Edit and export without a connection
 - [ ] 4.4 Free up space
 

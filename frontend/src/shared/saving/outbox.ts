@@ -1,11 +1,22 @@
 import { saveManyEdits, updateAssetInteractions, type AssetListItem } from '../api/assets'
 import type { ColorLabelValue } from '../api/assets'
+import {
+  MAX_CHANGES,
+  sendDeviceChanges,
+  type PhotoChange,
+  type ServerMarks,
+} from '../api/deviceChanges'
+import { expectChanges } from '../hooks/useChanges'
+import { isNative } from '../native'
 
 /**
  * Edits, stars, labels and picks on their way to the server.
  *
  * They are kept in the browser until the server has confirmed them. So nothing is lost
  * without a connection, or when the page is closed right after a change.
+ *
+ * Changes that arrive late say what they were based on, so that the server can merge them with
+ * those of other devices.
  */
 
 export type Marks = {
@@ -15,6 +26,8 @@ export type Marks = {
   rejected?: boolean
 }
 type Adjustments = Record<string, unknown>
+/** What the server had before the change. */
+type EditsBase = { adjustments: Adjustments | null; turn: number }
 type Entry = {
   projectId: string
   assetId: string
@@ -22,7 +35,10 @@ type Entry = {
   at: number
   /** From an earlier visit, so another device may have been faster. */
   restored?: boolean
-} & ({ kind: 'edits'; adjustments: Adjustments } | { kind: 'marks'; marks: Marks })
+} & (
+  | { kind: 'edits'; adjustments: Adjustments; base?: EditsBase }
+  | { kind: 'marks'; marks: Marks; base?: ServerMarks }
+)
 
 export type SaveProblem = 'offline' | 'server'
 export type OutboxState = {
@@ -36,11 +52,15 @@ export type OutboxState = {
 export type OutboxEvent =
   | { type: 'saved'; projectId: string; items: AssetListItem[] }
   | { type: 'refused'; projectId: string; assetIds: string[]; reason: string }
+  /** Another device changed them as well. The edits that lost are among their versions. */
+  | { type: 'merged'; projectId: string; assetIds: string[] }
 
 const PAUSE_MS = 800
 const RETRY_MS = [2000, 5000, 15_000, 30_000, 60_000]
 const BATCH = 50
 const TIMEOUT_MS = 60_000
+/** Until then, another device has hardly changed the same photo. */
+const LATE_MS = 30_000
 /** Browsers send no more than 64 KB for a page that is being closed. */
 const KEEPALIVE_BYTES = 60_000
 const STORAGE_KEY = 'arciva:unsaved:'
@@ -48,6 +68,8 @@ const STORAGE_KEY = 'arciva:unsaved:'
 const PAGE = Math.random().toString(36).slice(2)
 
 let owner: string | null = null
+/** Photos as the server sent them last, by project and photo. */
+const known = new Map<string, AssetListItem>()
 let entries = new Map<string, Entry>()
 let state: OutboxState = { waiting: 0, sending: false, problem: null, savedAt: null }
 let sending: Promise<void> | null = null
@@ -69,6 +91,28 @@ export const onOutboxEvent = (listener: (event: OutboxEvent) => void) => {
   return () => void eventListeners.delete(listener)
 }
 export const outboxState = () => state
+
+/** Changes from now on are based on these photos. */
+export function noteServerPhotos(projectId: string, items: AssetListItem[]) {
+  for (const item of items) known.set(`${projectId}/${item.id}`, item)
+}
+const editsBase = (projectId: string, assetId: string): EditsBase | undefined => {
+  const item = known.get(`${projectId}/${assetId}`)
+  const edits = item?.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
+  return item && { adjustments: edits ?? null, turn: item.turn ?? 0 }
+}
+const flagOf = ({ picked, rejected }: Marks): ServerMarks['flag'] =>
+  rejected ? 'rejected' : picked ? 'picked' : 'none'
+const marksBase = (projectId: string, assetId: string): ServerMarks | undefined => {
+  const item = known.get(`${projectId}/${assetId}`)
+  return (
+    item && {
+      rating: item.rating ?? 0,
+      color_label: item.color_label ?? 'None',
+      flag: flagOf(item),
+    }
+  )
+}
 
 const tell = (event: OutboxEvent) => eventListeners.forEach((listener) => listener(event))
 
@@ -126,6 +170,7 @@ export function openOutbox(user: string | null) {
   owner = user
   entries = user ? takeOver(user) : new Map()
   store()
+  known.clear()
   failures = 0
   publish({ problem: null, savedAt: null })
   if (entries.size) void sendNow()
@@ -139,13 +184,10 @@ function schedule(delay: number) {
 export function queueEdits(projectId: string, edits: Record<string, Adjustments>) {
   const at = Date.now()
   for (const [assetId, adjustments] of Object.entries(edits)) {
-    entries.set(keyOf('edits', projectId, assetId), {
-      kind: 'edits',
-      projectId,
-      assetId,
-      at,
-      adjustments,
-    })
+    const key = keyOf('edits', projectId, assetId)
+    const earlier = entries.get(key)
+    const base = earlier?.kind === 'edits' ? earlier.base : editsBase(projectId, assetId)
+    entries.set(key, { kind: 'edits', projectId, assetId, at, adjustments, base })
   }
   store()
   publish()
@@ -162,7 +204,8 @@ export function queueMarks(projectId: string, assetIds: string[], marks: Marks) 
     // A photo is either picked or rejected.
     if (marks.picked) next.rejected = false
     if (marks.rejected) next.picked = false
-    entries.set(key, { kind: 'marks', projectId, assetId, at, marks: next })
+    const base = earlier?.kind === 'marks' ? earlier.base : marksBase(projectId, assetId)
+    entries.set(key, { kind: 'marks', projectId, assetId, at, marks: next, base })
   }
   store()
   publish()
@@ -184,16 +227,54 @@ export const hasWaitingMarks = (projectId: string) =>
 function settle(sent: Entry[]) {
   for (const entry of sent) {
     const key = keyOf(entry.kind, entry.projectId, entry.assetId)
-    if (entries.get(key) === entry) entries.delete(key)
+    const newer = entries.get(key)
+    if (newer === entry) entries.delete(key)
+    // It is based on what the server has got now.
+    else if (newer?.kind === 'edits' && entry.kind === 'edits')
+      newer.base &&= { ...newer.base, adjustments: entry.adjustments }
+    else if (newer?.kind === 'marks' && entry.kind === 'marks')
+      newer.base &&= { ...newer.base, ...marksNow(entry.marks, newer.base) }
   }
   store()
 }
 
-type Bundle = { projectId: string; list: Entry[] }
+/** Only what the user changed. */
+function marksNow(marks: Marks, base: ServerMarks): ServerMarks {
+  const { rating, colorLabel, picked, rejected } = marks
+  return {
+    ...(rating === undefined ? {} : { rating }),
+    ...(colorLabel === undefined ? {} : { color_label: colorLabel }),
+    ...(picked === undefined && rejected === undefined
+      ? {}
+      : {
+          flag: flagOf({
+            picked: picked ?? base.flag === 'picked',
+            rejected: rejected ?? base.flag === 'rejected',
+          }),
+        }),
+  }
+}
+
+/** `late` changes can be of several projects. */
+type Bundle = { projectId: string; list: Entry[]; late?: boolean }
+
+const isLate = (entry: Entry) =>
+  Boolean(entry.base && (entry.restored || Date.now() - entry.at > LATE_MS))
 
 /** The oldest changes that fit into one request. Edits go first, see `ageSeconds`. */
 function nextBundle(): Bundle | null {
   const all = [...entries.values()]
+  const late = all.filter(isLate)
+  if (late.length) {
+    // Edits and marks of a photo go together, as the server takes each photo once.
+    const photos = new Set<string>()
+    const list = late.filter((entry) => {
+      const photo = `${entry.projectId}/${entry.assetId}`
+      if (photos.size < MAX_CHANGES) photos.add(photo)
+      return photos.has(photo)
+    })
+    return { projectId: list[0].projectId, list, late: true }
+  }
   const edits = all.filter((entry) => entry.kind === 'edits')
   const [first] = edits.length ? edits : all
   if (!first) return null
@@ -222,7 +303,51 @@ const toSave = (list: Entry[]) =>
       : []
   )
 
-async function send({ projectId, list }: Bundle) {
+async function sendLate(list: Entry[]) {
+  const photos = new Map<string, PhotoChange>()
+  for (const entry of list) {
+    const key = `${entry.projectId}/${entry.assetId}`
+    const photo = photos.get(key) ?? { project_id: entry.projectId, asset_id: entry.assetId }
+    photos.set(key, photo)
+    const changed_at = new Date(entry.at).toISOString()
+    if (entry.kind === 'edits')
+      photo.edits = {
+        changed_at,
+        base: entry.base?.adjustments ?? null,
+        now: entry.adjustments,
+        turn: entry.base?.turn ?? 0,
+      }
+    else {
+      const base = entry.base ?? {}
+      photo.marks = { changed_at, base, now: marksNow(entry.marks, base) }
+    }
+  }
+  const signal = AbortSignal.timeout(TIMEOUT_MS)
+  const device = isNative() ? 'Phone' : 'Browser'
+  const answer = await sendDeviceChanges(device, [...photos.values()], { signal })
+  settle(list)
+  const results = new Map<string, { merged: string[]; gone: string[]; incomplete: string[] }>()
+  for (const { project_id, asset_id, result, version } of answer) {
+    const project = results.get(project_id) ?? { merged: [], gone: [], incomplete: [] }
+    results.set(project_id, project)
+    if (result === 'gone') project.gone.push(asset_id)
+    else if (result === 'images_missing') project.incomplete.push(asset_id)
+    else if (version) project.merged.push(asset_id)
+  }
+  for (const [projectId, { merged, gone, incomplete }] of results) {
+    const refused = (assetIds: string[], reason: string) =>
+      assetIds.length && tell({ type: 'refused', projectId, assetIds, reason })
+    refused(gone, 'The photo is no longer in this project.')
+    refused(incomplete, 'An image of these edits is missing.')
+    if (merged.length) tell({ type: 'merged', projectId, assetIds: merged })
+    // Its photos come with the next question for changes.
+    tell({ type: 'saved', projectId, items: [] })
+  }
+  expectChanges()
+}
+
+async function send({ projectId, list, late }: Bundle) {
+  if (late) return sendLate(list)
   const ids = list.map((entry) => entry.assetId)
   const [first] = list
   // Some networks never answer.
@@ -275,10 +400,10 @@ async function sendAll() {
         pause(status)
         return
       }
-      const { projectId, list } = bundle
+      const { projectId, list, late } = bundle
       if (list.length > 1) {
         // One of them may be at fault, so each gets its own chance.
-        attempts.push(...list.map((entry) => ({ projectId, list: [entry] })))
+        attempts.push(...list.map((entry) => ({ projectId: entry.projectId, list: [entry], late })))
         continue
       }
       console.error('The server refused a change', error)
@@ -309,7 +434,7 @@ export async function sendNow(): Promise<boolean> {
 /** The browser still finishes these requests when the page is gone. */
 function sendWhileClosing() {
   if (!owner || sending) return
-  const edits = [...entries.values()].filter((entry) => entry.kind === 'edits')
+  const edits = [...entries.values()].filter((entry) => entry.kind === 'edits' && !isLate(entry))
   const projects = new Set(edits.map((entry) => entry.projectId))
   for (const projectId of projects) {
     const list = edits.filter((entry) => entry.projectId === projectId).slice(0, BATCH)

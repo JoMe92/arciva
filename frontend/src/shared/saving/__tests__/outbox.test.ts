@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ saveManyEdits: vi.fn(), updateAssetInteractions: vi.fn() }))
 vi.mock('../../api/assets', () => api)
+const sendDeviceChanges = vi.hoisted(() => vi.fn())
+vi.mock('../../api/deviceChanges', () => ({ sendDeviceChanges, MAX_CHANGES: 200 }))
 
 const failure = (status?: number) =>
   Object.assign(new Error(status ? 'Refused' : 'Failed to fetch'), { status })
@@ -16,6 +18,7 @@ beforeEach(() => {
   localStorage.clear()
   api.saveManyEdits.mockReset().mockResolvedValue({ items: [], refused: [] })
   api.updateAssetInteractions.mockReset().mockResolvedValue({ items: [] })
+  sendDeviceChanges.mockReset().mockResolvedValue([])
 })
 afterEach(() => vi.useRealTimers())
 
@@ -78,6 +81,74 @@ describe('outbox', () => {
     await sent
     expect(api.saveManyEdits.mock.lastCall![1][0].adjustments).toEqual({ grain: 2 })
     expect(box.outboxState().waiting).toBe(0)
+  })
+
+  it('says what late changes were based on', async () => {
+    const box = await load()
+    const events: unknown[] = []
+    box.onOutboxEvent((event) => events.push(event))
+    box.openOutbox('u')
+    const photo = { id: 'a', rating: 2, picked: true, turn: 1 }
+    box.noteServerPhotos('p', [
+      { ...photo, metadata_state: { edits: { quick_fix: { grain: 1 } } } },
+    ] as never)
+    api.saveManyEdits.mockRejectedValue(failure())
+    box.queueEdits('p', { a: { grain: 2 } })
+    box.queueEdits('p', { a: { grain: 3 } })
+    box.queueMarks('p', ['a'], { rating: 5 })
+    box.queueMarks('p', ['a'], { rejected: true })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(sendDeviceChanges).not.toHaveBeenCalled()
+
+    sendDeviceChanges.mockResolvedValue([
+      { project_id: 'p', asset_id: 'a', result: 'saved', version: 'Browser, 2026' },
+    ])
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(sendDeviceChanges).toHaveBeenCalledOnce()
+    const [, [change]] = sendDeviceChanges.mock.lastCall!
+    expect(change).toMatchObject({
+      project_id: 'p',
+      asset_id: 'a',
+      edits: { base: { grain: 1 }, now: { grain: 3 }, turn: 1 },
+      marks: {
+        base: { rating: 2, color_label: 'None', flag: 'picked' },
+        now: { rating: 5, flag: 'rejected' },
+      },
+    })
+    expect(events).toContainEqual({ type: 'merged', projectId: 'p', assetIds: ['a'] })
+    expect(box.outboxState()).toMatchObject({ waiting: 0, problem: null })
+  })
+
+  it('bases a change on the one that was sent before', async () => {
+    const box = await load()
+    box.openOutbox('u')
+    box.noteServerPhotos('p', [{ id: 'a' }] as never)
+    let answer = (_: unknown) => {}
+    api.saveManyEdits.mockImplementationOnce(() => new Promise((done) => (answer = done)))
+    box.queueEdits('p', { a: { grain: 1 } })
+    const sent = box.sendNow()
+    box.queueEdits('p', { a: { grain: 2 } })
+    api.saveManyEdits.mockRejectedValue(failure())
+    answer({ items: [], refused: [] })
+    await sent
+    await vi.advanceTimersByTimeAsync(60_000)
+    const [, [change]] = sendDeviceChanges.mock.lastCall!
+    expect(change.edits).toMatchObject({ base: { grain: 1 }, now: { grain: 2 } })
+  })
+
+  it('sends what is left of a photo that is gone to nobody', async () => {
+    const before = await load()
+    before.openOutbox('u')
+    before.noteServerPhotos('p', [{ id: 'a' }] as never)
+    before.queueEdits('p', { a: { grain: 1 } })
+    const after = await load()
+    const events: unknown[] = []
+    after.onOutboxEvent((event) => events.push(event))
+    sendDeviceChanges.mockResolvedValue([{ project_id: 'p', asset_id: 'a', result: 'gone' }])
+    after.openOutbox('u')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(events[0]).toMatchObject({ type: 'refused', assetIds: ['a'] })
+    expect(localStorage).toHaveLength(0)
   })
 
   it('separates the photo the server refuses from the others', async () => {

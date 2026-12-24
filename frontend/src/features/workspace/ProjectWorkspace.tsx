@@ -31,6 +31,7 @@ import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeh
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
+import { Slideshow } from './components/Slideshow'
 import type { QuickFixAction } from './autoActions'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
@@ -2474,6 +2475,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
       ? () => showComparison(selectedPhotos.map((photo) => photo.id))
       : undefined
+  // Several selected photos, or all of them from the current one on. In the history as well.
+  const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
+  const slides = slideshow?.ids
+    ? slideshow.ids.flatMap((photoId) => photoById.get(photoId) ?? [])
+    : visible
+  const startSlideshow =
+    visible.length && !cropping
+      ? () =>
+          navigate(
+            { pathname: location.pathname, search: location.search },
+            {
+              state: {
+                workspace: compactNav,
+                slideshow: {
+                  ids: actionCount > 1 ? selectedPhotos.map((photo) => photo.id) : null,
+                },
+              },
+            }
+          )
+      : undefined
   const canPasteEdits = actionCount > 0 && copiedEdits !== null
   const pasteEdits = () => {
     if (canPasteEdits) transferLook(copiedEdits, selectedPhotoIds, 'Paste edits')
@@ -2488,6 +2509,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onCompareSelected: compareSelected,
+    onSlideshow: startSlideshow,
   })
 
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
@@ -2759,6 +2781,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
             onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
             onCompare={compareSelected}
+            onSlideshow={startSlideshow}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
             }
@@ -3058,6 +3081,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               if (others.length > 1) showComparison(others, true)
               else navigate(-1)
             }}
+            onClose={() => navigate(-1)}
+          />
+        ) : null}
+        {slideshow && slides.length ? (
+          <Slideshow
+            photos={slides}
+            startId={slideshow.ids ? undefined : visible[current]?.id}
+            adjustments={quickFixStateByPhoto}
             onClose={() => navigate(-1)}
           />
         ) : null}

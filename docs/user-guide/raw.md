@@ -17,7 +17,9 @@ You import RAW files like all other photos. During the import, Arciva:
 - **corrects the lens**, so that bent lines are straight and dark corners bright, as far as the camera did so too,
 - **turns the photo upright**, if the camera was held upright.
 
-The screen, the magnified view and the export show the same result. The import of a RAW file takes longer than that of a JPEG, several seconds for each photo on a Raspberry Pi 5. Opening, magnifying and editing are fast after that.
+The screen, the magnified view and the export show the same result.
+
+**You do not wait for this.** At first, you see the picture that the camera stored in the file, and can already rate and edit the photo. Arciva develops it as soon as no import is waiting, which takes several seconds for each photo on a Raspberry Pi 5. The colours can change a little at that moment. Opening, magnifying and editing are fast after that.
 
 ## Choose a camera profile
 

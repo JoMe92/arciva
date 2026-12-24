@@ -280,7 +280,11 @@ async def test_earlier_database(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'old.db'}")
     async with engine.begin() as conn:
         await conn.run_sync(models.Base.metadata.create_all)
-        await conn.execute(text("ALTER TABLE assets DROP COLUMN trashed_at"))
+        for index in ("library", "shown", "camera", "lens", "changed", "developed"):
+            await conn.execute(text(f"DROP INDEX ix_assets_{index}"))
+        for column in ("trashed_at", "changed_at", "developed"):
+            await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {column}"))
+        await conn.execute(text("DROP INDEX ix_project_assets_shown"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN removed_at"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN stack_id"))
         await conn.execute(
@@ -306,6 +310,8 @@ async def test_earlier_database(tmp_path):
             assert (
                 await conn.scalar(select(func.count()).select_from(model.__table__))
             ) == 0
-        await conn.execute(select(models.Asset.__table__.c.trashed_at))
+        await conn.execute(select(models.Asset.__table__))
+        indexes = "SELECT name FROM sqlite_master WHERE type = 'index'"
+        assert "ix_assets_library" in set(await conn.scalars(text(indexes)))
         assert (await conn.execute(text("PRAGMA foreign_key_check"))).all() == []
     await engine.dispose()

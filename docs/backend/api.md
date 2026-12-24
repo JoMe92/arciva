@@ -34,6 +34,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
 | `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
+| `GET /v1/projects/{id}/assets/changes?since=` | Only the photos that are new or changed |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |
 | `POST /v1/projects/{id}/assets:remove`, `assets:restore` | Take photos out, and undo it |
@@ -92,7 +93,8 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 | Request | Purpose |
 | --- | --- |
-| `GET /v1/image-hub/assets` | Search and filter the library |
+| `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from datetime import datetime
 from typing import Dict, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from sqlalchemy import String, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +15,7 @@ from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
 from .app_settings import get_app_setting, set_app_setting
 from .folders import origin_condition, shot_folders
+from .metadata_states import has_rating
 
 logger = logging.getLogger("arciva.pairing")
 
@@ -123,7 +126,55 @@ async def _set_pairs(db: AsyncSession, pairs: Dict[UUID, UUID | None]) -> None:
         )
 
 
+async def _share_ratings(db: AsyncSession, pairs: List[Tuple[_Link, _Link]]) -> None:
+    """Both photos of a pair have the same rating.
+
+    The RAW file often arrives after its JPEG, which may be rated by then.
+    """
+    if not pairs:
+        return
+    known: Dict[UUID, models.MetadataState] = {}
+    ids = [link.id for pair in pairs for link in pair]
+    # SQLite limits the number of values in one statement.
+    for start in range(0, len(ids), 500):
+        states = await db.scalars(
+            select(models.MetadataState).where(
+                models.MetadataState.link_id.in_(ids[start : start + 500])
+            )
+        )
+        known.update((state.link_id, state) for state in states)
+    for pair in pairs:
+        rated = [
+            state
+            for link in pair
+            if (state := known.get(link.id)) and has_rating(state)
+        ]
+        if len(rated) != 1:
+            continue
+        for link in pair:
+            if link.id == rated[0].link_id:
+                continue
+            state = known.get(link.id)
+            if state is None:
+                state = models.MetadataState(link_id=link.id)
+                db.add(state)
+            for name in ("rating", "color_label", "picked", "rejected"):
+                setattr(state, name, getattr(rated[0], name))
+
+
+#: Two requests that find the same new pair would both add it.
+_syncing: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
+
+
 async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
+    lock = _syncing.setdefault(project_id, asyncio.Lock())
+    async with lock:
+        if await _update_pairs(db, project_id):
+            await db.commit()
+
+
+async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
+    """Whether there was something to change."""
     raw_rows = (
         await db.execute(
             select(*_COLUMNS)
@@ -200,12 +251,11 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             .all()
         )
         if not existing_pairs:
-            return
+            return False
         await _set_pairs(db, {link.id: None for link, *_ in rows if link.pair_id})
         for pair in existing_pairs:
             await db.delete(pair)
-        await db.commit()
-        return
+        return True
 
     existing_pairs = (
         (
@@ -228,6 +278,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
     seen_pair_ids: set[UUID] = set()
     changed = False
     links: Dict[UUID, UUID | None] = {}
+    new_pairs: List[Tuple[_Link, _Link]] = []
 
     for key, (
         (jpeg_link, jpeg_asset),
@@ -256,6 +307,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             existing_by_key[key] = pair
             existing_by_asset[jpeg_asset.id] = pair
             existing_by_asset[raw_asset.id] = pair
+            new_pairs.append((jpeg_link, raw_link))
             changed = True
         else:
             if pair.jpeg_asset_id != jpeg_asset.id:
@@ -291,6 +343,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         if asset.id not in asset_pair_map and link.pair_id is not None:
             links[link.id] = None
 
+    await _share_ratings(db, new_pairs)
     if links:
         await _set_pairs(db, links)
         changed = True
@@ -300,5 +353,4 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
             await db.delete(pair)
             changed = True
 
-    if changed:
-        await db.commit()
+    return changed

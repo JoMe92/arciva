@@ -10,7 +10,7 @@ export default function PairSettings() {
     onSuccess: (settings) => {
       queryClient.setQueryData(PAIR_SETTINGS_KEY, settings)
       void queryClient.invalidateQueries({
-        predicate: ({ queryKey }) => /^(imagehub-assets|projects?)$/.test(String(queryKey[0])),
+        predicate: ({ queryKey }) => /^(imagehub-(assets|area)|projects?)$/.test(String(queryKey[0])),
       })
     },
   })

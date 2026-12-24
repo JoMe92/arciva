@@ -154,5 +154,13 @@ async def turn_photos(
                 for row in rows:
                     row.edits = turn_edits(row.edits, quarters)
             await db.commit()
+            was_developed = asset.developed
+            await db.refresh(asset, ["developed"])
+            if asset.developed != was_developed:
+                # Meanwhile, the photo got other files for its old orientation.
+                await create_missing_derivatives(
+                    db, asset, storage, tuple(DERIVATIVE_SIZES)
+                )
+                await db.commit()
             turned.append(asset_id)
     return turned

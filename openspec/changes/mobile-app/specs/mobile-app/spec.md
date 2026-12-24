@@ -122,7 +122,7 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **THEN** every photo is on the server once, with the ratings and edits of the phone
 
 ### Requirement: Changes on two devices
-No edit SHALL be lost if two devices change the same photo without a connection.
+No edit SHALL be lost if two devices change the same photo without a connection. The interface SHALL send what a late change was based on, and SHALL say if another device had changed the same edits.
 
 #### Scenario: Both changed the exposure
 - **WHEN** both devices are connected again

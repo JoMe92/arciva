@@ -3,6 +3,7 @@ import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import RatingReasons from '../../ai/RatingReasons'
+import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
@@ -49,6 +50,7 @@ export default function PhotoDetailsDialog({
         <KeyDataGrid
           rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
         />
+        {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
         {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
         <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
           Title and keywords

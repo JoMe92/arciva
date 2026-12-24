@@ -1,4 +1,9 @@
-## ADDED Requirements
+# photo-recognition Specification
+
+## Purpose
+Define how the server finds people, animals and things in photos, how a user finds the same one again, and how biometric data is protected.
+
+## Requirements
 
 ### Requirement: Recognition on the server
 The system SHALL find people, animals and things in photos on the server itself, and SHALL NOT send photos, parts of them or their vectors anywhere for it. It SHALL be off until the user turns it on. Imports SHALL NOT wait for it.
@@ -16,7 +21,11 @@ Recognising people SHALL be turned on separately from things, next to a note tha
 
 #### Scenario: Turned off again
 - **WHEN** a user turns the recognition of people off and confirms
-- **THEN** no vector of a face or body of this account is left, and things are still recognised
+- **THEN** no vector of a face or body and no name of a person of this account is left, and things are still recognised
+
+#### Scenario: No consent
+- **WHEN** a photo shows a person, and only things are turned on
+- **THEN** the filter "Person" finds the photo, but nothing is stored that recognises the person
 
 ### Requirement: Filter by what is in a photo
 The library and smart albums SHALL filter by kinds of things, and by named people, animals and things. Several names SHALL mean photos that show all of them. Other filters SHALL still count.
@@ -24,6 +33,14 @@ The library and smart albums SHALL filter by kinds of things, and by named peopl
 #### Scenario: Kind
 - **WHEN** a user filters by bicycle
 - **THEN** all photos in which a bicycle was found are shown
+
+#### Scenario: Words
+- **WHEN** a user searches for "Fahrrad", "bicycle" or a name that was given
+- **THEN** the photos that show it are found, also without the AI functions
+
+#### Scenario: RAW and JPEG
+- **WHEN** a photo has a RAW and a JPEG file
+- **THEN** it is analyzed once, and both files are found
 
 #### Scenario: Two people
 - **WHEN** a user filters by two names
@@ -47,12 +64,31 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **WHEN** a user says that a photo does not show this person
 - **THEN** the photo is not suggested for this person again
 
+#### Scenario: New face
+- **WHEN** at least three photos show a clear face that is nobody known
+- **THEN** they become a group without a name, which the user can name, hide or let the system forget
+
+#### Scenario: Two with one name
+- **WHEN** a user gives a person the name of another person
+- **THEN** both become one
+
+#### Scenario: Looked at again
+- **WHEN** a photo is analyzed again
+- **THEN** names, answers and removed things stay as they were
+
 ### Requirement: Mark by hand
 The user SHALL be able to mark a thing that was not found, and to use it like all others.
 
 #### Scenario: Unknown thing
 - **WHEN** a user marks a sculpture that was not found, and asks where else it is
 - **THEN** other photos of it can be found
+
+### Requirement: Names stay in the library
+Names of people and things and their vectors SHALL NOT be in exports, shared galleries, project backups, logs or requests to an AI. Deleting a photo for good SHALL delete what was found in it, unless its other file stays.
+
+#### Scenario: Shared gallery
+- **WHEN** a user shares a photo of a named person
+- **THEN** visitors do not see the name
 
 ### Requirement: Accounts stay separate
 Things, names and vectors SHALL only be visible to and compared within the account they belong to.

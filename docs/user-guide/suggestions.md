@@ -7,11 +7,12 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Automatic corrections](#automatic-corrections) | On your server |
 | [Best of similar photos](#best-of-similar-photos) | On your server |
 | [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
+| [People and things](#people-and-things) | On your server |
 | [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
 | [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first three need nothing else, and no photo leaves your server. The others are off until you [switch them on](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
+The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
 
 ## Automatic corrections
 
@@ -44,6 +45,31 @@ Open a photo to look closely. **Keep only the best** moves the others of a group
 Some files lost the note about how the camera was held. During the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
 
 For photos you already have, select them and choose **Turn upright**. Only those that need it are turned, and **Undo** takes it back.
+
+## People and things
+
+Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
+
+1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days. You can go on working, and new photos come first.
+
+**Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
+
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+
+**Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
+
+**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
+
+**Something is missing?** Choose **Mark something** and click on it in the photo. Arciva finds its outline and can then look for it like all others.
+
+What it cannot do:
+
+- Tell apart two things that look the same, such as two bicycles of the same model.
+- Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
+- Look at videos.
+
+> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The assistant does not get the names. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
 
 ## Switch on the AI
 

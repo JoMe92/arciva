@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.mocked(fetchImageHubFacets).mockResolvedValue({
     cameras: [{ name: 'Canon', asset_count: 2 }],
     lenses: [],
+    things: [],
   })
   vi.mocked(fetchImageHubMatches).mockResolvedValue(['a', 'b'])
 })

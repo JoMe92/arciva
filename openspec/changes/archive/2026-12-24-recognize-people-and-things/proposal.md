@@ -16,9 +16,9 @@ Arciva can find photos that show *a* bicycle, if the AI has described them. It c
 
 - New capability: photo-recognition
 - New tables: photo_things, thing_vectors, subjects, thing_refusals, photo_scans
-- New settings: RECOGNITION_MODELS_DIR, RECOGNITION_THREADS
+- No new settings: the models go to EDIT_MODELS_DIR
 - Affected code: worker, search and filters of the library, smart albums, photo details, settings, assistant, deleting of photos and accounts
-- Changes a decision: docs/feature-comparison.md lists "Recognising people" as not planned, because of the Raspberry Pi and the biometric data. The measurements and the consent in [design.md](design.md) answer both points. If this proposal is accepted, that line changes and a decision record is added.
+- Changes a decision: docs/feature-comparison.md lists "Recognising people" as not planned, because of the Raspberry Pi and the biometric data. The measurements and the consent in [design.md](design.md) answer both points, and [ADR-0009](../../../../docs/architecture/adrs/ADR-0009-recognition.md) records the decision.
 
 ## Limits
 
@@ -26,4 +26,4 @@ Arciva can find photos that show *a* bicycle, if the AI has described them. It c
 - A person seen only from behind can be found within one event, by the clothes. Across days, the face is needed.
 - Videos are not analyzed at first.
 
-The research, the models, the measurements and the open decisions are in [design.md](design.md).
+The research, the models and the measurements are in [design.md](design.md).

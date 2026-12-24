@@ -1,4 +1,29 @@
-State of the research: 24 December 2026. This is a concept. Nothing of it is built.
+State of the research: 24 December 2026. This is the concept as it was before the work. Steps 1 to 3 are built.
+
+## What was built differently
+
+| Concept | Built | Why |
+| --- | --- | --- |
+| Test with own photos before the work (step 0) | Limits measured with public pictures, see below | No photos of a user may be used for it |
+| Groups of faces in `native/src/groups.rs` | NumPy in `services/subjects.py` | One face against thousands takes milliseconds |
+| `RECOGNITION_*` settings | None, the models are in `EDIT_MODELS_DIR` | Nobody needs a second folder |
+| Name and version of models in `photo_scans` | Only the name beside each vector | Enough to tell vectors apart |
+| Own requests for merging | The same name makes both one | One way less to learn |
+| A project backup may contain names | It never does | Nobody has asked for it |
+
+**Things**, found by the detector in public pictures (30 things, 80 other photos), compared with SigLIP 2. The order of the results is almost perfect (mean average precision 99.5 of 100, with all found things in the list). A fixed limit separates less well:
+
+| Limit | Pairs of the same thing above it, same kind | Different things of one kind above it |
+| --- | --- | --- |
+| 0.80 | 97.6 % | 6.1 % |
+| **0.86, "probably the same"** | 87.8 % | 0.2 % |
+| 0.90 | 69.1 % | 0 of 961 |
+
+"Similar" starts at 0.78. The model with 8-bit numbers has a quarter of the size and needs half of the time, but reaches only 93.6, so it is not used.
+
+**Faces**, 380 pictures of LFW, compared with SFace: no two different people are closer than 0.442. A face therefore joins a person from 0.45 on, a new group needs three clear faces above 0.50, and "similar" starts at 0.363. Grouping these pictures one after the other finds all 70 people with several pictures, places 318 of their 320 faces, and mixes up nobody. With 0.50 and 0.55 it finds 68 of them. LFW shows adults from the front in good light. Children and relatives are harder.
+
+**Clothes** were not measured, as there is no public set of pictures for it. The limit of 0.80 is a guess, and only leads to "similar".
 
 ## In short
 

@@ -11,7 +11,7 @@ import pytest
 from PIL import Image, ImageCms
 
 from backend.app import models
-from backend.app.services import edit_images, edit_models, object_tools
+from backend.app.services import edit_images, edit_models, model_files, object_tools
 from backend.app.services.edit_models import ModelFile
 from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT
 from backend.app.storage import PosixStorage
@@ -151,7 +151,7 @@ async def test_model_files(client, monkeypatch, tmp_path):
             return loader.stream(method, url)
 
     monkeypatch.setattr(edit_models, "folder", lambda: tmp_path / "models")
-    monkeypatch.setattr(edit_models, "httpx", Loading)
+    monkeypatch.setattr(model_files, "httpx", Loading)
     good = ModelFile("https://example.com/a", hashlib.sha256(content).hexdigest())
     monkeypatch.setitem(edit_models.FILES, "migan.onnx", good)
     for _ in range(2):

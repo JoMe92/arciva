@@ -32,6 +32,8 @@
   - [x] Interface: late changes are sent with what they were based on
   - [x] App: show and edit without a connection what was seen before, or is kept on the phone
 - [ ] 4.3 Edit and export without a connection
+  - [x] From the previews, with up to 2048 px
+  - [ ] In full size from originals on the phone
 - [ ] 4.4 Free up space
   - [x] Deletes what the server has, after it has confirmed each file
   - [ ] Checked on a device

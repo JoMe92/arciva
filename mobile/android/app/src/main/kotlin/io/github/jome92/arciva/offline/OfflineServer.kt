@@ -193,6 +193,7 @@ class OfflineServer(
         /** Their address has the version of the picture. */
         private val PICTURES = listOf(
             Regex("/v1/assets/$ID/(thumbs|derivatives)/\\w+\\?(.*&)?v=.+"),
+            Regex("/v1/assets/$ID/developed/[\\w.-]+/\\w+\\?(.*&)?v=.+"),
             Regex("/v1/assets/$ID/preview\\?(.*&)?v=.+"),
             Regex("/v1/assets/$ID/edit-images/\\w+"),
         )

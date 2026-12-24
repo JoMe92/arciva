@@ -147,6 +147,7 @@ import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
+import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
@@ -3856,6 +3857,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               : undefined
           }
           onClose={() => setExportDialogOpen(false)}
+          onDevice={(settings, options) =>
+            exportOnDevice(
+              actionCount > 0 ? selectedPhotos : visible,
+              quickFixStateByPhoto,
+              settings,
+              options
+            )
+          }
         />
         {merging && projectId ? (
           <MergeDialog

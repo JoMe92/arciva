@@ -125,6 +125,10 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **WHEN** a user chooses to keep a project on the phone
 - **THEN** all its photos can be opened and edited later without a connection, and new ones are added whenever the project is opened with one
 
+#### Scenario: Export without a connection
+- **WHEN** a user exports photos of a kept project without a connection
+- **THEN** the phone makes JPEG files with the edits and up to 2048 pixels, says so before, and names photos that it does not have
+
 #### Scenario: Something the phone does not have
 - **WHEN** a user opens something without a connection that the phone has not kept
 - **THEN** the app says so, and does not wait for the server

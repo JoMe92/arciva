@@ -250,6 +250,18 @@
     line-height: var(--text-caption2--line-height);
   }
 
+  /* A key, as it is written on the keyboard. */
+  .kbd {
+    display: inline-block;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background-color: var(--surface-subtle);
+    padding: 0.0625rem 0.375rem;
+    font-family: inherit;
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
+
   .badge--photo {
     background-color: var(--photo-control);
     color: var(--on-photo);

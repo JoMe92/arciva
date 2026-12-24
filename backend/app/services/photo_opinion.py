@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -105,6 +106,9 @@ class PhotoOpinion:
     reasons: dict[str, str] = field(default_factory=dict)
     #: What developing or cropping could make better, the most useful first.
     improve: list[str] = field(default_factory=list)
+    #: Who judged and when, if it was not just now.
+    judge: str | None = None
+    judged_at: datetime | None = None
 
 
 def _line(value: Any) -> str:

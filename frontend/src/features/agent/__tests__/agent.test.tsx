@@ -50,6 +50,8 @@ const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
   ...changes,
 })
 
+const AI = { company: 'Anthropic', enabled: true }
+
 class Events {
   static last: Events
   static CLOSED = 2
@@ -87,6 +89,8 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, ov
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '')
+    // Asked for again after a few seconds. Without the AI, the assistant would disappear.
+    if (path === '/v1/ai') return Response.json(AI)
     if (!init?.method) return Response.json({ turns })
     calls.push([
       `${init.method} ${path}`,
@@ -98,7 +102,7 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, ov
   })
   setAgentOpen(true)
   const client = new QueryClient()
-  client.setQueryData(AI_KEY, { company: 'Anthropic', enabled: true })
+  client.setQueryData(AI_KEY, AI)
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
@@ -123,6 +127,23 @@ describe('Assistant', () => {
     act(() => setAgentWidth(DEFAULT_WIDTH))
     vi.unstubAllGlobals()
     changed.mockClear()
+  })
+
+  it('continues after a limit only when asked to, and keeps the draft', async () => {
+    const problem = 'The weekly limit is reached.'
+    const failed = { state: 'failed', problem, resets_at: '2099-01-02T12:00:00Z' } as const
+    const calls = show([turn({ ...failed, id: 't0' }), turn(failed)])
+    act(() => setDraft('Something else'))
+    expect(await screen.findAllByText(/^The weekly limit is reached\. It ends on /)).toHaveLength(2)
+    expect(calls).toEqual([])
+    // Only the last request can go on.
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0][1]).toMatchObject({
+      text: 'Continue with my last request where you stopped',
+      pictures: [],
+    })
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
   })
 
   it('says who receives the photos and sends what the user sees', async () => {
@@ -365,6 +386,10 @@ describe('Assistant', () => {
     expect(screen.queryByLabelText('Your request')).toBeNull()
     const dialog = document.body.appendChild(document.createElement('div'))
     dialog.className = 'dialog-backdrop'
+    fireEvent.keyDown(document.body, { key: 'a' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+    dialog.className = ''
+    dialog.setAttribute('role', 'menu')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()
     dialog.remove()

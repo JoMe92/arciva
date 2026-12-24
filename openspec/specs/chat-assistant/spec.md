@@ -6,7 +6,7 @@ How an assistant operates Arciva for a user, and what it must not do.
 ## Requirements
 
 ### Requirement: Chat beside every page
-Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, except while the user types or a dialog is open. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
+Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, except while the user types or a dialog or a menu is open. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
 
 #### Scenario: Project with all photos
 - **WHEN** a user asks for a new project with all photos
@@ -155,6 +155,13 @@ Each step SHALL be shown in words of Arciva while it happens. The user SHALL be 
 #### Scenario: Stopped half way
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, and those that were can be undone
+
+### Requirement: Continue after a failure
+If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue, and SHALL NOT continue by itself.
+
+#### Scenario: Limit of the plan
+- **WHEN** the 5-hour limit is reached during a task, and the user chooses "Continue" after it has ended
+- **THEN** the assistant goes on with the request, knowing what it has changed, and a text the user has begun to write stays
 
 ### Requirement: Undo of an answer
 All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.

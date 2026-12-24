@@ -106,6 +106,22 @@ describe('ProjectIndex', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
   })
 
+  it('names the filters while their panel is closed, and removes them', async () => {
+    server = [project('p1', 'Alps'), project('p3', 'Coast')]
+    renderPage()
+    await screen.findByText('Coast')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
+      '1 of 2 projects'
+    )
+    expect(screen.queryByText('Coast')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.getByText('Coast')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it('creates a project with only a name', async () => {
     vi.mocked(createProject).mockResolvedValue(project('p3', 'Coast'))
     renderPage()
@@ -300,5 +316,30 @@ describe('ProjectIndex', () => {
     )
     expect(updateProject).toHaveBeenCalledTimes(1)
     expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
+  })
+
+  it('archives a project with a right-click, and asks before deleting it', async () => {
+    renderPage()
+    fireEvent.contextMenu(await screen.findByTestId('project-card-open-p1'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Project' })).toHaveTextContent('Alps')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete project…' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    )
+    fireEvent.contextMenu(screen.getByTestId('project-card-open-p1'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
+  })
+
+  it('has keys for a new project and for the search', async () => {
+    renderPage()
+    await screen.findByText('Alps')
+    fireEvent.keyDown(document.body, { key: '/' })
+    const search = screen.getByPlaceholderText('Search projects…')
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'n' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument()
   })
 })

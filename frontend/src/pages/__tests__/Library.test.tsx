@@ -90,7 +90,6 @@ function renderLibrary() {
 }
 
 const NO_CHANGES = { until: 'now', complete: true, processing: 0, developing: 0, ids: [] }
-const SLOW = { timeout: 5000 }
 
 const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
 
@@ -242,6 +241,30 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
   })
 
+  it('names the filters while their panel is closed, and removes them', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'RAW' }))
+    fireEvent.change(screen.getByLabelText('Rating'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+
+    const bar = await screen.findByRole('group', { name: 'Active filters' })
+    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: { ratings: [3], search: 'alps' } })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    expect(screen.getByLabelText('Search photos')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+  })
+
   it('adds selected photos to a project and offers to open it', async () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
@@ -386,7 +409,7 @@ describe('Library', () => {
     const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
     fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
 
-    expect(await screen.findByRole('button', { name: /^new.jpg/ }, SLOW)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^new.jpg/ })).toBeInTheDocument()
     expect(await tile('one')).toBeInTheDocument()
     expect(screen.getByText('241 photos')).toBeInTheDocument()
     // Only the new photo was loaded, not the whole library.
@@ -406,7 +429,7 @@ describe('Library', () => {
     vi.mocked(fetchLibraryChanges).mockClear()
     vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
     act(() => expectChanges())
-    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled(), SLOW)
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled())
     expect(fetchAssets).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
     await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(before + 1))
@@ -446,6 +469,57 @@ describe('Library', () => {
     expect(await screen.findByText('2 photos turned back.')).toBeInTheDocument()
     expect(turnLibraryPhotos).toHaveBeenLastCalledWith(['one', 'two'], 3)
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
+  })
+
+  it('has a menu for a photo, and one for all selected photos', async () => {
+    renderLibrary()
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Photo' })).toHaveTextContent('one.jpg')
+    expect(screen.getByRole('menuitem', { name: 'Go to Alps' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    // Not selected, so the menu is only for this one.
+    fireEvent.contextMenu(await tile('two'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu')).toHaveTextContent('2 photos')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }))
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['one', 'two']))
+  })
+
+  it('does not offer to turn a video', async () => {
+    const video: ImageHubAsset = { ...photo('two'), type: 'VIDEO' }
+    fetchAssets.mockResolvedValue({ assets: [photo('one'), video], total: 2 })
+    renderLibrary()
+    fireEvent.contextMenu(await tile('two'), { button: 2 })
+    expect(screen.getByRole('menuitem', { name: 'Export' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Turn/ })).toBeNull()
+  })
+
+  it('selects a photo that a finger holds', async () => {
+    renderLibrary()
+    const held = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    Object.defineProperty(held, 'pointerType', { value: 'touch' })
+    fireEvent(await tile('two'), held)
+    expect(held.defaultPrevented).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('has keys for the search and for ending the selection', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'l' })
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByText('2 selected')).toBeNull()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
   })
 
   it('selects a range with shift', async () => {

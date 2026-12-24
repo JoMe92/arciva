@@ -1,3 +1,4 @@
+import type React from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import { MoreIcon } from './OverflowMenu'
@@ -8,16 +9,21 @@ export default function ProjectTile({
   project,
   onOpen,
   onEdit,
+  onContextMenu,
 }: {
   project: Project
   onOpen: (id: string) => void
   onEdit: (project: Project) => void
+  onContextMenu?: (project: Project, event: React.MouseEvent) => void
 }) {
   const cover = project.previewImages?.[0]?.url ?? project.image
   const count = project.assetCount ?? 0
   const client = project.client && project.client !== 'Unassigned' ? project.client : null
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]">
+    <article
+      onContextMenu={(event) => onContextMenu?.(project, event)}
+      className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]"
+    >
       <button
         type="button"
         onClick={() => onOpen(project.id)}

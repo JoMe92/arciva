@@ -5,7 +5,8 @@ State of the research: 24 December 2026. Nothing of it is built yet.
 | Question | Answer |
 | --- | --- |
 | Does this exist already? | The calibration does, in several programs. A guided way from film and digital photos of a chart to a profile was not found. |
-| Can Arciva find the chart by itself? | Yes. OpenCV contains a detector, and its results can be checked with the colors of the chart. |
+| Can Arciva find the chart by itself? | Yes. The detector of OpenCV showed that it works, and its results can be checked with the colors of the chart. Ours is written in Rust and is compared with it. |
+| Where is it calculated? | In Rust, in a new crate of Chroma Lab that knows nothing about Arciva |
 | Does it need a new color engine? | No. Both results fit into the camera profiles that Arciva has. |
 | How many lights does a **camera** need? | Two: daylight and halogen. Sun, clouds and shade can share one. LED and fluorescent lamps are better with their own. |
 | How many photos does a **film** need? | Five exposures of the chart for each light. One is not enough. |
@@ -52,7 +53,11 @@ The manual of darktable could not be opened, only its summary in the search. No 
 
 ## Finding the chart
 
-**Detector: OpenCV.** Since version 5, the chart detector is part of the [main package](https://github.com/opencv/opencv/pull/26906) and works without a neural network. There are packages for Linux, Windows and the Mac. The one for the Mac needs macOS 15, while Arciva runs from macOS 14 on. The [detector of colour-science](https://pypi.org/project/colour-checker-detection) uses YOLO from Ultralytics for its better method, under AGPL, which does not fit to Arciva.
+**Detector: our own, in Rust.** The task is narrow: dark frame, 24 squares in a grid of 4 × 6, known colors. The steps are a local threshold, outlines, squares of similar size, a grid through them, and the colors as the judge.
+
+OpenCV has such a detector in its [main package](https://github.com/opencv/opencv/pull/26906) since version 5, without a neural network. It is the measure for ours, but no part of Arciva: it would bring 90 MB and FFmpeg, its package for the Mac needs macOS 15 while Arciva runs from macOS 14 on, and it does not run in our WebAssembly. The numbers below are those of OpenCV with our check of the colors. **Our detector has to reach them with the same pictures. If it does not, OpenCV is the way back.**
+
+The [detector of colour-science](https://pypi.org/project/colour-checker-detection) uses YOLO from Ultralytics for its better method, under AGPL, which does not fit to Arciva.
 
 **Then the colors decide.** The detector only knows a grid of 4 × 6 fields. Arciva reads the fields in all four directions and calculates how well one matrix explains the known colors. This tells which way the chart is turned, and refuses other charts.
 
@@ -102,7 +107,7 @@ The makers changed the pigments in November 2014. Both editions differ by 0.9 on
 
 ## Calibration
 
-**Calculation:** six values that make the difference to the known colors (in CIELAB) as small as possible, with less weight on outliers. This needs only NumPy.
+**Calculation:** six values that make the difference to the known colors (in CIELAB) as small as possible, with less weight on outliers. This is a small problem of least squares and needs no library.
 
 **More freedom is not worth it.** A root-polynomial correction is somewhat better in [comparisons](https://doi.org/10.3390/jimaging9100214) (1.19 instead of 1.62 on average), and does not depend on the exposure. In our simulation it won 0.2. With a little noise and glare, about half of that was left. It also does not fit into the profiles. A free table from 24 colors would guess everything between them.
 
@@ -152,7 +157,7 @@ Two invented films, calculated with overlapping layers, their own curve for each
 
 - **Five exposures**, because old shutters and apertures are not exact. With five, Arciva can find the true exposure of each photo. With fewer, it takes the error for a property of the film.
 - **The profiles of Arciva are sufficient.** With five exposures, a free table (thin plate spline) reached 0.4 to 0.6 and suffered more from wrong exposures (0.9 to 1.4). A table on top of the profile improved it by less than 0.1. A matrix with three curves alone was worse (0.6 to 1.1).
-- Calculating takes one to two seconds on the Raspberry Pi.
+- Calculating took one to two seconds in Python on the Raspberry Pi. Rust should be clearly faster, which was not measured.
 
 This is a simulation. Whether real films behave as well is the first thing to test before the second part is built.
 
@@ -218,23 +223,51 @@ They are saved, undone, copied and exported like all edits. A project backup con
 
 Existing requests for developed previews get `calibration` and `white`.
 
+## Speed
+
+| Work | How often | Today or measured | Goal on the Raspberry Pi 5 |
+| --- | --- | --- | --- |
+| Develop a photo with calibration or profile | For each photo | Rust, one grid for all pixels | No slower than without |
+| Find the chart in the whole picture | Once for each chart | OpenCV: about 1 s on one core | Below 0.3 s |
+| Search closer | On request | OpenCV: up to 20 s on one core | Below 2 s, on all cores |
+| Read patches, calculate a calibration | With every move of a corner | Python, not measured alone | Below 50 ms, so that the numbers follow the finger |
+| Calculate a film profile | Once for each light | Python: 1 to 2 s | Below 0.5 s |
+
+The first line matters most, and it does not depend on where the profile was calculated. Rust pays off for the others, and by saving OpenCV. The goals are not measured yet.
+
 ## Where it goes in the code
+
+**Chroma Lab** (`arciva-chroma-lab`) gets a second crate, `color-profiles`, beside `quickfix-renderer`. It takes linear colors and returns numbers. It knows no RAW files, no accounts and no database.
+
+| Module | Content |
+| --- | --- |
+| `chart` | Find, turn, straighten, measure and judge |
+| `reference` | Values of both editions, with the licence notice of colour-science |
+| `calibrate` | Six values from one chart, mixing two lights |
+| `profile` | The model of a profile and its grid, moved from `native/src/profile.rs`, because calculating a film profile needs it too. Own values as an argument, calibration and white balance before the grid. |
+| `fit` | Film profile from pairs of charts, after `tools/camera_profiles/fit.py` |
+| `files` | `.cube` and `.dcp` |
+
+A crate of its own keeps the renderer small, which every browser loads (0.6 MB today). WebAssembly for this crate is possible and loaded only in the tool, if following the corners over the network turns out to be too slow. The server then has to send the linear colors around the chart, as the preview already contains the look.
+
+**Arciva** uses it like the renderer today: `native/Cargo.toml` names the same tag of Chroma Lab for both crates.
 
 | Part | Place |
 | --- | --- |
-| Finding and judging a chart | `services/color_charts.py` |
-| Calculating | `services/color_fit.py`. `model.py` and `fit.py` move there from `tools/camera_profiles`, which then uses them too. |
-| Straightening and measuring the patches | `native/src/chart.rs`, as a function of `LinearPhoto` |
-| Own profiles, calibration, white balance | `native/src/profile.rs`: take the values as an argument, not only the name of a built-in one. The memory of tables needs the values as its key. |
-| Values of the chart | `backend/app/knowledge/color_charts.toml`, with the licence notice of colour-science |
+| Bridge to Python | `native/src/lib.rs`: functions of `LinearPhoto` that call the crate |
+| Charts and profiles of an account | `services/color_profiles.py`: permission, saving, messages. No calculation. |
+| Built-in profiles | `native/src/profiles.json` stays, and is given to the crate |
+| Memory of the grids | `native/`, with the values of a profile as the key instead of its name |
+| Python tools | `tools/camera_profiles` stays for the looks of the makers. Its results test the crate, as `profile_cases.json` does today. |
 | Requests | `routers/color_profiles.py` |
 | Interface | "Color chart" in the "Profile" tool, and a page **Color profiles** for own profiles and the film tool |
 
-Three places need care:
+Four places need care:
 
 - **Accounts:** previews are stored by the content of the photo, which several accounts can share. An own profile must be checked against the account before a stored preview is sent.
-- **Isolated decoding:** RAW files are read in a process without access to anything ([ADR-0011](../../../docs/architecture/adrs/ADR-0011-isolated-decoding.md)). It cannot look up a profile, so it gets the values. The chart is searched outside of it, in the finished pixels.
-- **Previews in the browser:** the browser does not develop RAW files. Previews with a calibration come from the server, as those with a profile do today. `quickfix-renderer` (Chroma Lab) stays as it is.
+- **Isolated decoding:** RAW files are read in a process without access to anything ([ADR-0011](../../../docs/architecture/adrs/ADR-0011-isolated-decoding.md)). It cannot look up a profile, so it gets the values. The chart is searched outside of it, in the pixels it returns.
+- **Previews in the browser:** the browser does not develop RAW files. Previews with a calibration come from the server, as those with a profile do today. `quickfix-renderer` stays as it is.
+- **Two repositories:** the crate is released first, then Arciva takes its new tag. The release of Chroma Lab only watches `quickfix-renderer` today and has to include the new crate.
 
 ## What the user sees
 
@@ -269,7 +302,8 @@ Limits, as a proposal: with the real photos, the calibrated chart is below 2.5 o
 
 | Question | Decision, 24 December 2026 |
 | --- | --- |
-| OpenCV, or an own detector in Rust? | OpenCV |
+| Where is it calculated? | In Rust, in Chroma Lab |
+| OpenCV, or an own detector in Rust? | An own one, measured against OpenCV. OpenCV is allowed as the way back |
 | Apply calibrations automatically? | No. A calibration or profile only counts for photos to which the user applies it |
 | Wait for real photos? | Not with the calibration. Film profiles wait for them |
 
@@ -277,7 +311,7 @@ Limits, as a proposal: with the real photos, the calibrated chart is below 2.5 o
 
 | Question | Recommendation |
 | --- | --- |
-| macOS 14, for which OpenCV has no package? | Set the four corners by hand there. The rest works without OpenCV |
+| Should the numbers follow the corners in the browser? | First over the server, WebAssembly only if that is too slow |
 | Which charts? | ColorChecker Classic and Passport. SpyderCheckr next, if its values may be used. |
 | Share profiles between accounts? | Later, as a file |
 | Name in the interface | "Color chart". ColorChecker is a brand, and only describes which chart fits. |
@@ -286,15 +320,16 @@ Limits, as a proposal: with the real photos, the calibrated chart is below 2.5 o
 
 - **Only read DCP files** from other programs. Less work, but needs a second program, and does not help with film.
 - **A free 3D table for everything.** Common for video. With 24 colors it guesses what lies between, and it was not better in the measurement.
-- **Calculate in the browser.** Would save a request, but the linear colors of the RAW file are on the server.
+- **Calculate everything in the browser.** The linear colors of the RAW file are on the server. Only the part around a chart is small enough to send.
+- **OpenCV and NumPy in the backend.** Less work at first, but slower, 90 MB more, and not usable in the browser.
 - **Search all photos for charts at import.** One second for each photo, for something few photos contain.
 
 ## What was not tested
 
 - No RAW photo of a chart and no real film. Colors were simulated, the detector was tested with finished pictures.
 - Only one camera with a usual sensor was simulated. The result for a Foveon sensor was clearly worse, and Arciva should say so if the difference stays large.
-- OpenCV was only started on the Raspberry Pi (ARM64, Python 3.13), not in the image with Python 3.11, on Windows or on the Mac.
-- The licence of FFmpeg in OpenCV has to be checked for the desktop packages.
+- Our own detector does not exist yet. That it can be as good as OpenCV is an expectation.
+- OpenCV was only started on the Raspberry Pi (ARM64, Python 3.13). As the way back, its package for the Mac and the licence of FFmpeg would have to be checked.
 
 ## Sources
 

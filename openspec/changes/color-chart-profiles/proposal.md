@@ -24,7 +24,7 @@ The same chart answers a second question: what does a film do with colors? If a 
 
 - New capability: color-charts. Changed: camera-profiles
 - New tables: `color_charts`, `color_profiles`. New fields in the edits: `calibration`, `white`
-- New dependency: `opencv-python-headless` (Apache 2.0, brings FFmpeg under LGPL 2.1), 35 to 57 MB to download on Linux
+- New crate `color-profiles` in Chroma Lab (`arciva-chroma-lab`), written in Rust. It finds charts and calculates profiles. No new Python dependency
 - Affected code: native module, RAW decoding, developed previews, exports, project backups, profile tool
 
 ## Limits

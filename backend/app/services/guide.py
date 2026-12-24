@@ -197,7 +197,9 @@ TOPICS: dict[str, Topic] = {
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
         "“Use AI ratings”. A small version of each photo goes to the provider and counts "
-        "towards the user's plan. “Analyze” does the same for older photos.",
+        "towards the user's plan. “Analyze” does the same for older photos. “Search by "
+        "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
+        "own TensorX key, which is billed there.",
         "settings",
     ),
     "settings": Topic(

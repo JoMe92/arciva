@@ -540,12 +540,23 @@ async def test_search_by_meaning(
     )
 
 
+class TextCalls(list):
+    """The address and the content of each request, and whose key was used."""
+
+    def __init__(self):
+        super().__init__()
+        self.keys = []
+
+
 @pytest.fixture
 def text_answers(monkeypatch, TestSessionLocal):
     """A service that knows two meanings: the sea, and everything else."""
-    calls = []
+    calls = TextCalls()
 
-    async def post(path, body, timeout):
+    async def post(path, body, timeout, key):
+        if key == "key-without-credit":
+            raise text_service.KeyRefused("TensorX does not accept the key.")
+        calls.keys.append(key)
         calls.append((path, body))
         if path == "embeddings":
             rows = []
@@ -558,9 +569,10 @@ def text_answers(monkeypatch, TestSessionLocal):
         content = json.dumps({"photos": [1]})
         return {"choices": [{"message": {"content": content}}]}
 
-    monkeypatch.setattr(text_service, "configured", lambda: True)
+    monkeypatch.setattr(text_service, "server_key", lambda: "key-of-the-server")
     monkeypatch.setattr(text_service, "_post", post)
     monkeypatch.setattr(photo_vectors, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(photo_vectors, "_paused", {})
     return calls
 
 

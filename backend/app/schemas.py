@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    SecretStr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -148,6 +149,8 @@ class AiState(BaseModel):
     signed_in: bool
     # Receives questions and descriptions for the search, if it is not the company.
     search_service: Optional[str]
+    # The search by meaning may start without being asked.
+    searches_by_itself: bool
     sign_in_command: Optional[str]
     enabled: bool
     # Why the photos wait, and when the limit of the plan ends, if that is known.
@@ -164,6 +167,44 @@ class AiState(BaseModel):
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiProgram(BaseModel):
+    """A program that can choose the photos of a search, with the plan of the user."""
+
+    id: Literal["claude", "codex"]
+    name: str
+    installed: bool
+    signed_in: bool
+    sign_in_command: Optional[str]
+
+
+class AiSearchState(BaseModel):
+    # The name of the text service.
+    service: str
+    # Whose key is used, and the end of an own one. The key itself is never sent.
+    key: Optional[Literal["own", "server"]]
+    key_end: Optional[str]
+    problem: Optional[str]
+    # The service makes embeddings of the descriptions: how many, of how many.
+    prepare: bool
+    prepared: int
+    described: int
+    # Who reads the candidates and chooses the photos.
+    chooser: Literal["claude", "codex", "service"]
+    programs: List[AiProgram]
+    by_itself: bool
+
+
+class AiSearchChange(BaseModel):
+    prepare: Optional[bool] = None
+    chooser: Optional[Literal["claude", "codex", "service"]] = None
+    by_itself: Optional[bool] = None
+
+
+class AiServiceKey(BaseModel):
+    # Checked by the route, as the usual message of a wrong value repeats the value.
+    key: SecretStr
 
 
 class AiAnalyze(BaseModel):

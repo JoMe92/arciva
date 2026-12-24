@@ -12,8 +12,8 @@ export function LinkReach() {
     </p>
   ) : (
     <p className="field-hint">
-      Everybody with the link can see the photos, without a login. Others can only open it if they
-      can reach {window.location.host}.
+      Everybody with the link can see the photos, unless you set a password. Others can only open it
+      if they can reach {window.location.host}.
     </p>
   )
 }

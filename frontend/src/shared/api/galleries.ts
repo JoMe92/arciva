@@ -6,9 +6,11 @@ export type GalleryOptions = {
   downloads: boolean
   /** Null for a link without an end. */
   expires_at: string | null
+  /** What visitors have to enter. Without it, nothing changes; empty removes it. */
+  password?: string
 }
 
-export type Gallery = GalleryOptions & {
+export type Gallery = Omit<GalleryOptions, 'password'> & {
   id: string
   created_at: string
   token: string
@@ -16,6 +18,10 @@ export type Gallery = GalleryOptions & {
   finished: number
   status: 'rendering' | 'ready' | 'failed'
   error_message: string | null
+  has_password: boolean
+  /** How often it was opened, and when last. */
+  views: number
+  last_viewed_at: string | null
 }
 
 export type SharedGallery = {
@@ -45,12 +51,19 @@ export const galleryLink = ({ token }: Pick<Gallery, 'token'>) =>
 
 const sharedPath = (token: string) => `/v1/shared/${encodeURIComponent(token)}`
 
-/** For visitors, so without the session of an account. */
+/** For visitors. Fails with status 403 if the gallery asks for a password. */
 export async function fetchSharedGallery(token: string): Promise<SharedGallery> {
-  const res = await fetch(requireBase(sharedPath(token)), { credentials: 'omit' })
+  // The cookie says that this visitor knows the password.
+  const res = await fetch(requireBase(sharedPath(token)), { credentials: 'include' })
   if (!res.ok) throw await errorFrom(res)
   return res.json()
 }
+
+export const enterSharedGallery = (token: string, password: string) =>
+  request<void>(`${sharedPath(token)}/visit`, {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  })
 
 export const sharedPhotoUrl = (
   token: string,

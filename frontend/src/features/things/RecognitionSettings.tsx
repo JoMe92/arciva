@@ -1,0 +1,159 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  scanLibrary,
+  stopScanning,
+  switchRecognition,
+  type RecognitionState,
+} from '../../shared/api/things'
+import { RECOGNITION_KEY, refreshThings } from './keys'
+import { useRecognition } from './useRecognition'
+
+const photos = (count: number) => `${count.toLocaleString('en')} photo${count === 1 ? '' : 's'}`
+
+const CHOICES = [
+  {
+    key: 'things',
+    label: 'Find animals and things',
+    hint: 'For example every photo with a bicycle, or with this bicycle.',
+    lost: 'All animals and things that were found, and their names, will be deleted.',
+  },
+  {
+    key: 'people',
+    label: 'Recognise people',
+    hint: 'Arciva remembers what faces look like, which is biometric data. If you take photos for others, you usually need the consent of the people in them.',
+    lost: 'What Arciva knows about faces, and the names of people, will be deleted.',
+  },
+] as const
+type Key = (typeof CHOICES)[number]['key']
+
+/** Turns on what the server finds in photos on its own, without sending them anywhere. */
+export default function RecognitionSettings() {
+  const { data: state, error } = useRecognition(true)
+  const queryClient = useQueryClient()
+  const [leaving, setLeaving] = useState<Key | null>(null)
+  const act = useMutation({
+    mutationFn: (action: () => Promise<RecognitionState>) => action(),
+    onSuccess: (next) => {
+      queryClient.setQueryData(RECOGNITION_KEY, next)
+      setLeaving(null)
+      return refreshThings(queryClient)
+    },
+  })
+  const change = (key: Key, on: boolean) => {
+    if (!state) return
+    const { things, people } = state
+    act.mutate(() => switchRecognition({ things, people, [key]: on }))
+  }
+  const failure = act.error ?? (state ? null : error)
+  const total = state ? state.waiting + state.done : 0
+  const older = state ? state.new + state.failed : 0
+
+  return (
+    <section className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-[15px] font-semibold">People and things</h3>
+      <p className="text-footnote text-text-muted">
+        Finds what is in new photos, and where else it is. This happens on your server, and nothing
+        is sent anywhere. The first time, it loads about 450 MB of models from the internet.
+      </p>
+      {CHOICES.map(({ key, label, hint, lost }) => (
+        <div key={key} className="space-y-1">
+          <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
+            {label}
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              aria-describedby={`recognition-${key}`}
+              checked={state?.[key] ?? false}
+              disabled={!state || act.isPending}
+              onChange={(event) => (event.target.checked ? change(key, true) : setLeaving(key))}
+            />
+          </label>
+          <p id={`recognition-${key}`} className="text-caption text-text-muted">
+            {hint}
+          </p>
+          {leaving === key ? (
+            <div role="alert" className="message message--warning space-y-2">
+              <p>{lost} This cannot be undone.</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  onClick={() => setLeaving(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--danger btn--compact"
+                  disabled={act.isPending}
+                  onClick={() => change(key, false)}
+                >
+                  Turn off and delete
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ))}
+      {state?.things || state?.people ? (
+        <div className="space-y-2">
+          <p role="status" className="text-footnote">
+            {state.waiting
+              ? `${state.done.toLocaleString('en')} of ${photos(total)} done`
+              : state.done
+                ? `${photos(state.done)} done.`
+                : 'New photos are looked at after the import.'}
+          </p>
+          {state.waiting ? (
+            <progress
+              aria-label="Photos that were looked at"
+              max={total}
+              value={state.done}
+              className="ai-progress block h-1.5 w-full"
+            />
+          ) : null}
+          {state.problem ? (
+            <p className="text-footnote text-warning-text">
+              {state.problem} Photos wait and continue by themselves.
+            </p>
+          ) : null}
+          {state.failed ? (
+            <p className="text-footnote text-text-muted">
+              {photos(state.failed)} could not be looked at.
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {older ? (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={act.isPending}
+                title="Runs in the background. On a small computer, a large library takes days."
+                onClick={() => act.mutate(scanLibrary)}
+              >
+                Look at {photos(older)} from before
+              </button>
+            ) : null}
+            {state.waiting ? (
+              <button
+                type="button"
+                className="btn btn--plain"
+                disabled={act.isPending}
+                onClick={() => act.mutate(stopScanning)}
+              >
+                Stop
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {failure ? (
+        <p role="alert" className="field-error">
+          {failure.message}
+        </p>
+      ) : null}
+    </section>
+  )
+}

@@ -549,7 +549,7 @@ async def change_photo_texts(
 @router.post("/assets:film", response_model=list[schemas.FilmDataChanged])
 async def change_photo_film_data(
     body: schemas.FilmDataChange,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.FilmDataChanged]:
     """Change what is known about photos on film, such as the camera. The answer has
@@ -559,7 +559,7 @@ async def change_photo_film_data(
 
 @router.get("/film-data", response_model=dict[str, list[str]])
 async def list_film_data(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> dict[str, list[str]]:
     """What the user entered for other photos, the most frequent first."""

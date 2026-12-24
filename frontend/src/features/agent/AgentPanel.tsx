@@ -584,7 +584,7 @@ function Guide({ place }: { place: AgentPlace }) {
         openPlace(place)
       }}
     >
-      {place.point_at.length ? 'Show me' : 'Open'}
+      {place.point_at.length ? 'Show me' : place.page === 'settings' ? 'Open settings' : 'Open'}
     </button>
   )
 }

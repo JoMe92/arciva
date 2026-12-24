@@ -134,6 +134,7 @@ describe('TopBar layout', () => {
       'Next photo after rating',
       'Dark theme',
       'Settings',
+      'User guide',
       'Log out',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
@@ -179,7 +180,13 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Dark theme', 'Settings'])
+    expect(names).toEqual([
+      'Stack RAW pairs',
+      'Next photo after rating',
+      'Dark theme',
+      'Settings',
+      'User guide',
+    ])
   })
 
   it('starts one automatic correction', () => {

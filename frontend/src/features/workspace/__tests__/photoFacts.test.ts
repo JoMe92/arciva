@@ -25,7 +25,7 @@ const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
 
 it('names the format of the file', () => {
   const type = (name: string, kind: string) =>
-    buildPhotoFacts(undefined, { name, type: kind }).find((fact) => fact.label === 'File Type')
+    buildPhotoFacts(undefined, { name, type: kind }).find((fact) => fact.label === 'File type')
       ?.value
   expect(type('a.jpg', 'JPEG')).toBe('JPEG')
   expect(type('IMG_1.HEIC', 'JPEG')).toBe('HEIC')
@@ -50,19 +50,19 @@ it('starts with the capture data', () => {
     Lens: 'XF 35mm',
     Exposure: 'f/2.8 · 1/250 s · ISO 160 · 35 mm',
     Dimensions: '30×20',
-    'File Size': '2.0 KB',
+    'File size': '2.0 KB',
   })
-  expect(values['Capture Date']).toBe(formatDate('2024-05-01T12:30:00'))
-  expect(Object.keys(values)[0]).toBe('Capture Date')
+  expect(values['Capture date']).toBe(formatDate('2024-05-01T12:30:00'))
+  expect(Object.keys(values)[0]).toBe('Capture date')
   // A corrected date counts more than the one in the file.
-  expect(facts(exif, '1998-07-12T10:00:00Z')['Capture Date']).toBe(
+  expect(facts(exif, '1998-07-12T10:00:00Z')['Capture date']).toBe(
     formatDate('1998-07-12T10:00:00')
   )
 })
 
 it('leaves out what the file does not have', () => {
   const values = facts({ 'File:ColorModel': 'x' })
-  expect(values['Capture Date']).toBe('Unknown')
+  expect(values['Capture date']).toBe('Unknown')
   expect(values).not.toHaveProperty('Camera')
   expect(values).not.toHaveProperty('Exposure')
 })

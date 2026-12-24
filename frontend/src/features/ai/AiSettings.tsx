@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
+import { HELP_URL } from '../../shared/help'
 import { withReset } from './limitReset'
 import { AI_KEY, useAi } from './useAi'
 
@@ -126,9 +127,16 @@ function SignIn({ program, command }: { program: string; command: string }) {
   return (
     <div className="space-y-3">
       <p className="text-[13px]">
-        Sign in to {program} once with your own subscription. Run this in a terminal on the server
-        and follow its steps:
+        This uses your own subscription for {program}. Arciva itself costs nothing extra.
       </p>
+      <ol className="list-decimal space-y-1 pl-5 text-[13px]">
+        <li>Copy this command.</li>
+        <li>
+          On the computer that runs Arciva, open <strong>Terminal</strong>, or{' '}
+          <strong>PowerShell</strong> on Windows. Paste the command and press Enter.
+        </li>
+        <li>Open the link it shows, sign in, and come back here.</li>
+      </ol>
       <code className="block select-all rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2.5 text-[12px] [overflow-wrap:anywhere]">
         {command}
       </code>
@@ -152,7 +160,18 @@ function SignIn({ program, command }: { program: string; command: string }) {
           Waiting for your sign-in…
         </span>
       </div>
-      <p className={muted}>Your login stays with {program}. Arciva never sees it.</p>
+      <p className={muted}>
+        Is somebody else running this server? Send them the command, and sign in together. Your
+        login stays with {program}. Arciva never sees it.{' '}
+        <a
+          href={`${HELP_URL}ai-setup/`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          All steps with explanations
+        </a>
+      </p>
     </div>
   )
 }

@@ -37,7 +37,7 @@ describe('Similar', () => {
 
   it('keeps the best photo and brings the others back', async () => {
     show()
-    const keep = await screen.findByRole('button', { name: 'Keep only the best' })
+    const keep = await screen.findByRole('button', { name: 'Mark the others' })
     fireEvent.click(keep)
     expect(keep).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('2 marked')).toBeInTheDocument()

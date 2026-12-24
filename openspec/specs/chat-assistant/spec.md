@@ -163,6 +163,10 @@ If an answer fails, the chat SHALL say why, and for a limit of the plan which on
 - **WHEN** the 5-hour limit is reached during a task, and the user chooses "Continue" after it has ended
 - **THEN** the assistant goes on with the request, knowing what it has changed, and a text the user has begun to write stays
 
+#### Scenario: Signed out
+- **WHEN** the server is signed out of the program of the assistant
+- **THEN** the chat says so instead of asking to try again, and offers to open the settings
+
 ### Requirement: Undo of an answer
 All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
 

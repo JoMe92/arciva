@@ -3918,7 +3918,7 @@ const NO_SUGGESTIONS: Suggestions = {}
 
 /** What the film studio shows of the photo. */
 const FILM_FACTS = new Set([
-  'Capture Date',
+  'Capture date',
   'Place',
   'Camera',
   'Lens',

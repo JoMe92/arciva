@@ -50,6 +50,10 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Keyboard shortcuts and right-click](shortcuts.md)
 - [Questions and problems](faq.md)
 
+## Menu
+
+The menu **⋮** at the top right leads to this guide and to **Log out**. On a phone, the settings are there as well.
+
 ## Settings
 
 - **Appearance:** light, dark, or as your system is set. The dark theme is also in the menu of a project.

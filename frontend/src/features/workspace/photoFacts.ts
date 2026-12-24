@@ -118,7 +118,7 @@ export function buildPhotoFacts(
   const facts: [string, string | null][] = [
     ['Title', detail?.title || null],
     [
-      'Capture Date',
+      'Capture date',
       // Not the date in the file, which may be corrected.
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
@@ -136,14 +136,14 @@ export function buildPhotoFacts(
     ['Lab', film?.lab || null],
     ['Scanner', film?.scanner || null],
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
-    ['File Name', detail?.original_filename ?? photo.name],
-    ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
+    ['File name', detail?.original_filename ?? photo.name],
+    ['File type', fileType(detail?.original_filename ?? photo.name, photo.type)],
     ['Folder', detail?.folders?.join(', ') || null],
     ['Origin', detail?.exported ? 'Export, not the original' : null],
-    ['File Size', detail ? formatBytes(detail.size_bytes) : null],
+    ['File size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
     ['Copyright', detail?.copyright || null],
-    ['Import Date', formatDate(photo.importedAt)],
+    ['Import date', formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))
 }

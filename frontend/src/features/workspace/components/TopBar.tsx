@@ -27,6 +27,9 @@ import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
+import { openHelp } from '../../../shared/help'
+import { usePageTitle } from '../../../shared/hooks/usePageTitle'
+import HelpIcon from '../../../shared/icons/HelpIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -522,10 +525,17 @@ export function TopBar({
       icon: <SettingsIcon className="h-5 w-5" />,
       onSelect: onOpenSettings,
     },
+    {
+      key: 'help',
+      label: 'User guide',
+      icon: <HelpIcon className="h-5 w-5" />,
+      onSelect: openHelp,
+    },
     ...(onLogout
       ? [
           {
             key: 'logout',
+            separated: true,
             label: 'Log out',
             icon: <LogoutIcon className="h-5 w-5" />,
             onSelect: onLogout,
@@ -544,6 +554,8 @@ export function TopBar({
     setFiltersOpen(true)
     syncFiltersAnchor()
   }
+
+  usePageTitle(projectName)
 
   const title = editing ? (
     <div className="relative min-w-0 flex-1">
@@ -567,23 +579,25 @@ export function TopBar({
       ) : null}
     </div>
   ) : (
-    <button
-      type="button"
-      onClick={startEditing}
-      title="Rename project"
-      className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
-    >
-      {compact && photoPosition ? (
-        <>
-          <span className="block truncate leading-5">{projectName}</span>
-          <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
-            {photoPosition}
-          </span>
-        </>
-      ) : (
-        projectName
-      )}
-    </button>
+    <h1 className={`flex min-w-0 ${compact ? 'flex-1' : ''}`}>
+      <button
+        type="button"
+        onClick={startEditing}
+        title="Rename project"
+        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+      >
+        {compact && photoPosition ? (
+          <>
+            <span className="block truncate leading-5">{projectName}</span>
+            <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
+              {photoPosition}
+            </span>
+          </>
+        ) : (
+          projectName
+        )}
+      </button>
+    </h1>
   )
 
   const dialogs = (

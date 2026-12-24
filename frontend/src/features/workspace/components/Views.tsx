@@ -1311,7 +1311,7 @@ export function DetailView({
                 aria-label="Previous image"
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1320,7 +1320,7 @@ export function DetailView({
                 aria-label="Next image"
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1416,9 +1416,7 @@ export function DetailView({
                               title={p.tag}
                             />
                           ) : null}
-                          {p.picked ? (
-                            <span className="text-[var(--success,#34B37A)]">Pick</span>
-                          ) : null}
+                          {p.picked ? <span className="text-success-text">Pick</span> : null}
                           {p.rejected ? (
                             <span className="text-[var(--danger,#C73A37)]">Reject</span>
                           ) : null}
@@ -1439,9 +1437,12 @@ export function DetailView({
 export function ThumbContent({ p }: { p: Photo }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
-      <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
-        {typeLabel(p)}
-      </span>
+      {/* Most photos are JPEG files, so only the others are named. */}
+      {typeLabel(p) === 'JPEG' ? null : (
+        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+          {typeLabel(p)}
+        </span>
+      )}
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
@@ -1514,11 +1515,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
           />
         ) : null}
         {p.picked ? (
-          <CheckIcon
-            role="img"
-            aria-label="Picked"
-            className="h-4 w-4 text-[var(--success,#34B37A)]"
-          />
+          <CheckIcon role="img" aria-label="Picked" className="h-4 w-4 text-success-text" />
         ) : null}
         {p.rejected ? (
           <span

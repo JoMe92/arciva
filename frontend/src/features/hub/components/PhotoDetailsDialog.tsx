@@ -50,7 +50,7 @@ export default function PhotoDetailsDialog({
         ))}
         {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
         <KeyDataGrid
-          rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
+          rows={withChanges(facts, { 'Capture date': onChangeDate, Place: onChangePlace })}
         />
         {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
         {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}

@@ -12,6 +12,8 @@ export interface ModalShellProps {
   formId?: string
   primaryLabel?: string
   primaryDisabled?: boolean
+  /** The primary button deletes something that cannot be brought back. */
+  danger?: boolean
   headerRight?: React.ReactNode
   footerLeft?: React.ReactNode
   footerRight?: React.ReactNode
@@ -34,6 +36,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   formId,
   primaryLabel,
   primaryDisabled,
+  danger = false,
   headerRight,
   footerLeft,
   footerRight,
@@ -84,7 +87,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
           className={`h-11 rounded-full px-5 text-[14px] transition-colors ${
             primaryDisabled
               ? 'cursor-not-allowed border border-[var(--border,#E1D3B9)] bg-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-              : 'border border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
+              : danger
+                ? 'border border-danger-fill bg-danger-fill text-white hover:opacity-90'
+                : 'border border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
           }`}
         >
           {primaryLabel}

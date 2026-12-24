@@ -24,7 +24,7 @@ PROGRAM = """#!{python}
 import asyncio, json, os, pathlib, sys, time
 here = pathlib.Path({folder!r})
 if sys.argv[1:] == ["auth", "status"]:
-    print(json.dumps({{"loggedIn": True}}))
+    print(json.dumps({{"loggedIn": not (here / "signed-out").exists()}}))
     sys.exit()
 asked = sys.stdin.read()
 failures = here / "failures"
@@ -277,6 +277,21 @@ async def test_says_why_it_cannot_work(client, program):
 
 
 @pytest.mark.asyncio
+async def test_says_that_it_is_signed_out(client, program):
+    settings = {"page": "settings", "project_id": None, "photo_id": None}
+    program.plan(is_error=True, result="Not logged in. Please run /login")
+    last = (await _follow(client, await _ask(client, "Hello")))[-1]
+    assert last["problem"] == "Please sign in to Claude Code again."
+    assert last["open"].items() >= settings.items()
+    # Some versions only end, without a reason.
+    (program.folder / "signed-out").touch()
+    program.fail(times=2)
+    last = (await _follow(client, await _ask(client, "Hello")))[-1]
+    assert last["problem"] == "The server is signed out of Claude Code."
+    assert last["open"]["page"] == "settings"
+
+
+@pytest.mark.asyncio
 async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=1)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
@@ -285,6 +300,7 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=2)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["state"] == "failed"
+    assert last["problem"].endswith("Please try again.") and last["open"] is None
 
 
 @pytest.mark.asyncio

@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
-import UserMenu from '../features/auth/UserMenu'
 import { useAuth } from '../features/auth/AuthContext'
+import { openHelp } from '../shared/help'
+import { usePageTitle } from '../shared/hooks/usePageTitle'
+import HelpIcon from '../shared/icons/HelpIcon'
 import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
@@ -103,6 +105,15 @@ export function AppHeader({
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const pages = usePages()
+  usePageTitle(title)
+
+  const small = compact || narrow
+  const settings: OverflowMenuItem = {
+    key: 'settings',
+    label: 'Settings',
+    icon: <SettingsIcon className="h-4 w-4" />,
+    onSelect: () => setSettingsOpen(true),
+  }
 
   return (
     <header className="safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
@@ -132,36 +143,33 @@ export function AppHeader({
         )}
         <div className="flex flex-shrink-0 items-center gap-2">
           {children}
-          <AgentButton compact={compact || narrow} />
-          {compact || narrow ? (
-            <OverflowMenu
-              items={[
-                ...menuItems,
-                {
-                  key: 'settings',
-                  label: 'Settings',
-                  icon: <SettingsIcon className="h-4 w-4" />,
-                  onSelect: () => setSettingsOpen(true),
-                },
-                {
-                  key: 'logout',
-                  label: 'Log out',
-                  icon: <LogoutIcon className="h-4 w-4" />,
-                  onSelect: () => {
-                    logout().catch(() => window.alert('Could not log out. Please try again.'))
-                  },
-                },
-              ]}
+          <AgentButton compact={small} />
+          {small ? null : (
+            <ProjectSettingsButton
+              onClick={() => setSettingsOpen(true)}
+              title="Application settings"
             />
-          ) : (
-            <>
-              <ProjectSettingsButton
-                onClick={() => setSettingsOpen(true)}
-                title="Application settings"
-              />
-              <UserMenu variant="compact" />
-            </>
           )}
+          <OverflowMenu
+            items={[
+              ...(small ? [...menuItems, settings] : []),
+              {
+                key: 'help',
+                label: 'User guide',
+                icon: <HelpIcon className="h-4 w-4" />,
+                onSelect: openHelp,
+              },
+              {
+                key: 'logout',
+                separated: true,
+                label: 'Log out',
+                icon: <LogoutIcon className="h-4 w-4" />,
+                onSelect: () => {
+                  logout().catch(() => window.alert('Could not log out. Please try again.'))
+                },
+              },
+            ]}
+          />
         </div>
       </div>
       {settingsOpen

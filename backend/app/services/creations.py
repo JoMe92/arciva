@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from . import videos
+from . import creation_film, videos
 from .derivatives import derivative_urls
 from .export_jobs import load_edits_of
 from .watermark import missing_letters
@@ -202,6 +202,13 @@ async def new_export(
         )
     if await videos.are_among(db, ids):
         raise CreationError("Videos cannot be on a page. Take them out first.")
+    if output_format == "MP4":
+        minutes = creation_film.seconds_of(document) / 60
+        if minutes > creation_film.MAX_MINUTES:
+            raise CreationError(
+                f"The film would take {minutes:.0f} minutes. Up to "
+                f"{creation_film.MAX_MINUTES} are possible."
+            )
     texts = "".join(
         item.text
         for page in document.pages

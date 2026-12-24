@@ -730,3 +730,27 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
     background-clip: content-box;
   }
 }
+
+/* The preview of a film. Its times come from the draft. */
+@keyframes film-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes film-motion {
+  from {
+    transform: scale(var(--film-from));
+  }
+  to {
+    transform: scale(var(--film-to));
+  }
+}
+
+.film-fade {
+  animation: film-fade linear both;
+}
+
+.film-motion {
+  animation: film-motion linear both;
+}

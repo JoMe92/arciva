@@ -20,7 +20,8 @@ import {
   type Spacing,
 } from '../features/creations/document'
 import ExportCreationDialog from '../features/creations/ExportCreationDialog'
-import { ItemPanel, PagePanel } from '../features/creations/Panel'
+import FilmPreview from '../features/creations/FilmPreview'
+import { FilmPanel, ItemPanel, PagePanel } from '../features/creations/Panel'
 import Stage from '../features/creations/Stage'
 import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
 import { usePictures } from '../features/creations/usePictures'
@@ -96,6 +97,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const [safeShown, setSafeShown] = useState(false)
   const [adding, setAdding] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const film = doc.film ?? null
 
   // Undo can take pages and items away.
   const current = Math.min(pageShown, pages.length - 1)
@@ -166,7 +169,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       }))
     )
     const place = { x: 0, y: 0, width: size.width, height: size.height }
-    const items = [...page.items, ...photos.map(({ asset_id }) => newPhoto(asset_id, place))]
+    const added = photos.map(({ asset_id }) => newPhoto(asset_id, place, !film))
+    const items = [...page.items, ...added]
     const known = {
       ...ratios,
       ...Object.fromEntries(
@@ -176,13 +180,21 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         ])
       ),
     }
-    setPage(arrange({ ...page, items }, size, known, spacing))
+    if (film) {
+      // Every photo is a scene of its own. An empty page takes the first one.
+      const begun = page.items.length ? current + 1 : current
+      const scenes = added.map((item) => ({ background: page.background, items: [item] }))
+      setPages([...pages.slice(0, begun), ...scenes, ...pages.slice(current + 1)])
+      showPage(begun)
+    } else {
+      setPage(arrange({ ...page, items }, size, known, spacing))
+    }
     setAdding(false)
     // The answer has the edits of the new photos. The change is there after this moment.
     window.setTimeout(() => void draft.save())
   }
   const addText = () => {
-    setPage({ items: [...page.items, newText(size)] })
+    setPage({ items: [...page.items, newText(size, page.background)] })
     setChosenItem(page.items.length)
   }
 
@@ -222,6 +234,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   }, [undo, redo])
 
   const full = page.items.length >= MAX_ITEMS
+  /** For more scenes. */
+  const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
   const pageItems = [
     {
       key: 'new-page',
@@ -456,11 +470,22 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
+                {film ? (
+                  <button
+                    type="button"
+                    onClick={() => setPlaying(true)}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    Play
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  disabled={full}
-                  title={full ? `A page has up to ${MAX_ITEMS} photos and texts` : undefined}
+                  disabled={film ? !room : full}
+                  title={
+                    full && !film ? `A page has up to ${MAX_ITEMS} photos and texts` : undefined
+                  }
                   className="btn btn--secondary btn--compact"
                 >
                   Add photos
@@ -474,6 +499,15 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                   Add text
                 </button>
               </div>
+              {film ? (
+                <FilmPanel
+                  film={film}
+                  pages={pages}
+                  current={current}
+                  onFilm={(next, step) => change({ document: { ...doc, film: next } }, step)}
+                  onSeconds={(seconds, step) => setPage({ seconds }, step)}
+                />
+              ) : null}
               <PagePanel
                 key={current}
                 size={size}
@@ -492,9 +526,18 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
 
       {adding ? (
         <AddPhotosDialog
-          most={MAX_ITEMS - page.items.length}
+          most={film ? room : MAX_ITEMS - page.items.length}
           onAdd={addPhotos}
           onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {playing && film ? (
+        <FilmPreview
+          document={doc}
+          film={film}
+          photos={draft.photos}
+          first={current}
+          onClose={() => setPlaying(false)}
         />
       ) : null}
       {exporting ? (
@@ -502,6 +545,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           id={creation.id}
           unit={size.unit}
           pages={pages.length}
+          film={film !== null}
           save={draft.save}
           onClose={() => setExporting(false)}
         />

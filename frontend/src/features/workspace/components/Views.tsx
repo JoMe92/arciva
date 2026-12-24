@@ -15,7 +15,9 @@ import {
   withoutLook,
 } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
+import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
+import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -58,6 +60,7 @@ export function GridView({
   dateLabel,
   place,
   listKey,
+  adjustmentsOf,
 }: {
   items: Photo[]
   size: number
@@ -73,6 +76,8 @@ export function GridView({
   dateLabel?: (photo: Photo) => string
   place?: React.RefObject<GridPlace>
   listKey?: string
+  /** The edits to show, with those of a slider that is being moved. */
+  adjustmentsOf?: (photoId: string) => QuickFixState | null
 }) {
   const thumbSize = useThumbSize()
   if (compact) {
@@ -100,11 +105,12 @@ export function GridView({
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
               {passing ? null : (
-                <Thumb
+                <GridImage
                   photo={p}
-                  {...gridImage(p, `${Math.round(tileWidth)}px`)}
+                  state={adjustmentsOf?.(p.id)}
+                  sizes={`${Math.round(tileWidth)}px`}
                   alt=""
-                  className="h-full w-full object-cover"
+                  fit="object-cover"
                 />
               )}
               {isBroken(p) ? (
@@ -172,11 +178,12 @@ export function GridView({
               aria-label={`Open ${p.name || 'photo'}`}
             >
               {passing ? null : (
-                <Thumb
+                <GridImage
                   photo={p}
-                  {...gridImage(p, `${Math.round(size * 1.25)}px`)}
+                  state={adjustmentsOf?.(p.id)}
+                  sizes={`${Math.round(size * 1.25)}px`}
                   alt={p.name}
-                  className="h-full w-full object-contain"
+                  fit="object-contain"
                 />
               )}
             </button>
@@ -269,8 +276,13 @@ function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
 }
 
 /** What the grid has loaded per photo. Other views show it without a request. */
-const loadedGridImages = new Map<string, string>()
-const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
+const loadedGridImages = new Map<string, { src: string; thumbSrc: Photo['thumbSrc'] }>()
+/** A photo that was turned since then has other files. */
+const loadedGridImage = (photo: Photo) => {
+  const loaded = loadedGridImages.get(photo.id)
+  return loaded && loaded.thumbSrc === photo.thumbSrc ? loaded.src : null
+}
+const cachedThumb = (photo: Photo) => loadedGridImage(photo) ?? photo.thumbSrc ?? undefined
 
 /** Only the small picture shows the adjustments of a photo without rendering them. */
 const swipeNeighbour = (photo: Photo | undefined) => {
@@ -283,17 +295,57 @@ const swipeNeighbour = (photo: Photo | undefined) => {
   }
 }
 
-/** Lets the browser choose the sharper file only where the tile needs it. */
-function gridImage(photo: Photo, sizes: string) {
-  return {
-    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
-      loadedGridImages.set(photo.id, event.currentTarget.currentSrc)
-    },
-    src: photo.thumbSrc ?? undefined,
-    srcSet: photo.gridSrcSet ?? undefined,
-    sizes,
-  }
+/** A photo in the grid with its edits. The file without them stays until they are drawn. */
+function GridImage({
+  photo,
+  state,
+  sizes,
+  alt,
+  fit,
+}: {
+  photo: Photo
+  state?: QuickFixState | null
+  sizes: string
+  alt: string
+  fit: 'object-cover' | 'object-contain'
+}) {
+  const [, setLoadedSrc] = useState<string | null>(null)
+  const isVideo = photo.type === 'VIDEO'
+  const adjustments = useMemo(
+    () => (state && !isVideo ? renderedPayload(state) : null),
+    [isVideo, state]
+  )
+  const profile = photo.type === 'RAW' ? state?.profile.id : null
+  const loaded = loadedGridImage(photo)
+  const image = useThumbRender(
+    photo.id,
+    profile ? profilePreviewUrl(photo.previewSrc, profile, 'thumb') : loaded,
+    adjustments ?? (profile ? NO_ADJUSTMENTS : null)
+  )
+  return (
+    <>
+      {/* The browser chooses the sharper file only where the tile needs it. */}
+      <Thumb
+        photo={photo}
+        onLoad={(event) => {
+          const src = event.currentTarget.currentSrc
+          loadedGridImages.set(photo.id, { src, thumbSrc: photo.thumbSrc })
+          setLoadedSrc(src)
+        }}
+        src={photo.thumbSrc ?? undefined}
+        srcSet={photo.gridSrcSet ?? undefined}
+        sizes={sizes}
+        alt={alt}
+        className={`h-full w-full ${fit} ${image ? 'invisible' : ''}`}
+      />
+      {image ? (
+        <RenderedImage image={image} alt={alt} className={`absolute inset-0 ${fit}`} />
+      ) : null}
+    </>
+  )
 }
+
+const NO_ADJUSTMENTS = {}
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
@@ -321,7 +373,15 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
 }
 
 /** Paints renderer output directly, without encoding it to an image file first. */
-function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
+function RenderedImage({
+  image,
+  alt,
+  className = 'object-contain',
+}: {
+  image: ImageData
+  alt: string
+  className?: string
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -333,9 +393,10 @@ function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
   return (
     <canvas
       ref={canvasRef}
-      role="img"
-      aria-label={alt}
-      className="pointer-events-none h-full w-full select-none object-contain"
+      role={alt ? 'img' : undefined}
+      aria-label={alt || undefined}
+      aria-hidden={alt ? undefined : true}
+      className={`pointer-events-none h-full w-full select-none ${className}`}
     />
   )
 }

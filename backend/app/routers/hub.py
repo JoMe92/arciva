@@ -17,7 +17,7 @@ from .. import models, schemas
 from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
-from ..services import library, originals_archive, similar, upright
+from ..services import library, originals_archive, similar, subjects, upright
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -156,14 +156,16 @@ def _parse_day(value: str) -> datetime:
         raise HTTPException(422, f"invalid date: {value}") from exc
 
 
+def _uuids(values: list[str] | None, name: str) -> list[UUID]:
+    try:
+        return [UUID(value) for value in values or []]
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(422, f"{name} must be a list of ids") from exc
+
+
 def _listed_ids(data: dict) -> list[UUID] | None:
     ids = data.get("ids")
-    if ids is None:
-        return None
-    try:
-        return [UUID(id_) for id_ in ids]
-    except (TypeError, ValueError, AttributeError) as exc:
-        raise HTTPException(422, "ids must be a list of photos") from exc
+    return None if ids is None else _uuids(ids, "ids")
 
 
 _ONLY = {
@@ -209,12 +211,16 @@ async def _filter_conditions(
                 PHOTO_DATE,
                 [tuple(row) for row in rows],
                 await folder_paths(db, user_id),
+                await subjects.search_words(db, user_id, str(search)),
             )
         )
     if cameras := data.get("cameras"):
         conditions.append(models.Asset.camera.in_(cameras))
     if lenses := data.get("lenses"):
         conditions.append(models.Asset.lens.in_(lenses))
+    conditions += subjects.filter_conditions(
+        user_id, data.get("things") or [], _uuids(data.get("subjects"), "subjects")
+    )
 
     types = set(data.get("types") or [])
     asset_format = func.upper(models.Asset.format)
@@ -390,7 +396,8 @@ async def list_hub_facets(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
-    """Cameras and lenses in the library or a project, the most frequent first."""
+    """Cameras, lenses and things in the library or a project, the most frequent
+    first."""
     in_project = (
         [
             models.Asset.id.in_(
@@ -404,17 +411,18 @@ async def list_hub_facets(
         else []
     )
 
+    listed = [
+        models.Asset.user_id == current_user.id,
+        models.Asset.status == models.AssetStatus.READY,
+        models.Asset.trashed_at.is_(None),
+        *in_project,
+    ]
+
     async def values(column) -> list[schemas.ImageHubFacet]:
         count = func.count()
         rows = await db.execute(
             select(column, count)
-            .where(
-                models.Asset.user_id == current_user.id,
-                models.Asset.status == models.AssetStatus.READY,
-                models.Asset.trashed_at.is_(None),
-                column.is_not(None),
-                *in_project,
-            )
+            .where(column.is_not(None), *listed)
             .group_by(column)
             .order_by(count.desc(), column)
             .limit(MAX_FACETS)
@@ -426,6 +434,12 @@ async def list_hub_facets(
     return schemas.ImageHubFacets(
         cameras=await values(models.Asset.camera),
         lenses=await values(models.Asset.lens),
+        things=[
+            schemas.ThingFacet(key=group.key, name=group.name, asset_count=total)
+            for group, total in await subjects.count_kinds(
+                db, select(models.Asset.id).where(*listed)
+            )
+        ],
     )
 
 

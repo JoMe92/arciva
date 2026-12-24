@@ -10,19 +10,13 @@ version. Browsers get them from here, so a device never asks another server.
 
 from __future__ import annotations
 
-import hashlib
-import logging
-import os
-import threading
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from typing import NamedTuple
-
-import httpx
 
 from ..deps import get_settings
+from . import model_files
+from .model_files import ModelFile, ModelUnavailable
 
-logger = logging.getLogger("arciva.edit_models")
+__all__ = ["FILES", "ModelFile", "ModelUnavailable", "folder", "path_of"]
 
 _SAM = (
     "https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/"
@@ -32,11 +26,6 @@ _MIGAN = (
     "https://huggingface.co/andraniksargsyan/migan/resolve/"
     "406830d0fa60666da0071c342ad2fbc8f30c5c64"
 )
-
-
-class ModelFile(NamedTuple):
-    url: str
-    sha256: str
 
 
 # The names inside of the models refer to the files with `_data`. Processors are fast
@@ -80,53 +69,12 @@ FILES = {
     ),
 }
 
-_loading = {name: threading.Lock() for name in FILES}
-
-
-class ModelUnavailable(Exception):
-    """A model is not here and could not be loaded."""
-
 
 def folder() -> Path:
     settings = get_settings()
     return Path(settings.edit_models_dir or Path(settings.app_media_root) / "models")
 
 
-def _download(name: str, target: Path) -> None:
-    file = FILES[name]
-    logger.info("edit_models: loading %s", name)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    found = hashlib.sha256()
-    with NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as part:
-        try:
-            with httpx.stream(
-                "GET", file.url, follow_redirects=True, timeout=30
-            ) as response:
-                response.raise_for_status()
-                for chunk in response.iter_bytes(1024 * 1024):
-                    found.update(chunk)
-                    part.write(chunk)
-            if found.hexdigest() != file.sha256:
-                raise ValueError("unexpected content")
-            part.close()
-            os.chmod(part.name, 0o644)
-            os.replace(part.name, target)
-        except BaseException:
-            part.close()
-            Path(part.name).unlink(missing_ok=True)
-            raise
-
-
 def path_of(name: str) -> Path:
     """The file, loaded if it is not here yet. May take minutes."""
-    target = folder() / name
-    if target.is_file():
-        return target
-    with _loading[name]:
-        if not target.is_file():
-            try:
-                _download(name, target)
-            except (httpx.HTTPError, OSError, ValueError) as exc:
-                logger.warning("edit_models: %s not loaded: %s", name, exc)
-                raise ModelUnavailable(name) from exc
-    return target
+    return model_files.fetch(name, FILES[name], folder())

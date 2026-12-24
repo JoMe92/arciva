@@ -25,6 +25,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Installation](installation.md): Linux, Raspberry Pi and Windows
 - [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
 - [Configuration](configuration.md): all settings, where data is stored, HTTPS
+- [Originals on a NAS or another drive](network-storage.md): connect it, move the photos there
 - [Operations](self-hosting.md): updates, backup, restore, passwords, logs, problems
 
 ## Developing

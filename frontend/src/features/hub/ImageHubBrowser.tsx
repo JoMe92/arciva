@@ -30,6 +30,9 @@ import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
+import { fetchSubjects } from '../../shared/api/things'
+import { SUBJECTS_KEY } from '../things/keys'
+import { shownFilters } from '../things/shownFilters'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
@@ -215,6 +218,9 @@ type ImageHubBrowserProps = {
   onImport?: () => void
 }
 
+/** What another page wants to see here. */
+type AskedPhotos = { area?: MapArea; subjects?: string[] } | null
+
 export default function ImageHubBrowser({
   mode,
   selectedIds,
@@ -227,16 +233,18 @@ export default function ImageHubBrowser({
   const navigate = useNavigate()
   const location = useLocation()
   const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
-  // The map asks for the photos of an area, and not for what the library showed before.
-  const [area] = useState(
-    () => (mode === 'page' && (location.state as { area?: MapArea } | null)?.area) || undefined
-  )
-  const last = area ? undefined : kept
+  // The map asks for the photos of an area, and the page of a person for theirs, and not
+  // for what the library showed before.
+  const [asked] = useState(() => {
+    const { area, subjects } = (mode === 'page' && (location.state as AskedPhotos)) || {}
+    return area || subjects ? { area, subjects } : undefined
+  })
+  const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
   const [filters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? { ...createDefaultFilters(), area }
+    () => last?.filters ?? { ...createDefaultFilters(), ...asked }
   )
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
@@ -297,7 +305,12 @@ export default function ImageHubBrowser({
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets'],
     queryFn: () => fetchImageHubFacets(),
-    enabled: filtersOpen,
+    enabled: filtersOpen || Boolean(filters.things?.length),
+  })
+  const { data: subjects } = useQuery({
+    queryKey: SUBJECTS_KEY,
+    queryFn: fetchSubjects,
+    enabled: filtersOpen || Boolean(filters.subjects?.length),
   })
   // Words that are searched by their meaning cannot be looked up again.
   const albumFilters = meaning.active ? undefined : filtersPayload
@@ -864,6 +877,9 @@ export default function ImageHubBrowser({
         onRemove: () => change({ [key]: undefined }),
       })
   }
+  const shown = shownFilters(filters, facets?.things, subjects)
+  for (const { label, without } of shown.chosen)
+    currentFilters.push({ label, onRemove: () => change(without) })
   if (filters.aiPicks)
     currentFilters.push({ label: 'AI picks', onRemove: () => change({ aiPicks: false }) })
   if (filters.origin)
@@ -1213,6 +1229,39 @@ export default function ImageHubBrowser({
                 </label>
               )
             })}
+            {shown.selects.map(({ key, label, all, options, chosen }) => (
+              <div key={key} className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center">
+                <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+                  <span className="font-medium">{label}</span>
+                  {/* Each choice adds one more that has to be in the photo. */}
+                  <select
+                    value=""
+                    onChange={(event) =>
+                      change({ [key]: [...(filters[key] ?? []), event.target.value] })
+                    }
+                    className={`${fieldClass} lg:max-w-44`}
+                  >
+                    <option value="">{chosen.length ? 'And also…' : all}</option>
+                    {options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {chosen.map(({ label: name, without }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-label={`Remove filter: ${name}`}
+                    onClick={() => change(without)}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    <span className="truncate">{name}</span> <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+            ))}
             <div className="contents lg:flex lg:gap-4">
               {(['dateFrom', 'dateTo'] as const).map((key) => (
                 <label

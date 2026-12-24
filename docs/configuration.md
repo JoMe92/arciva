@@ -43,6 +43,7 @@ These are paths inside the container. To change where data is on your disk, chan
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
+| `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 
@@ -60,7 +61,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
-| `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `backend/app/services/edit_models.py` lists them. They need no backup. |
+| `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB), and those that [recognise people and things](user-guide/suggestions.md#people-and-things) (about 450 MB). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `edit_models.py` and `recognition_models.py` in `backend/app/services` list them. They need no backup. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-opus-5-6` | The model that looks at the photos. |
@@ -88,7 +89,7 @@ The volumes in `deploy/docker-compose.local.yml` decide this. Create that file a
 
 | In the container | Content | Back up? |
 | --- | --- | --- |
-| `/data/media/originals` | Your photos, named after their checksum. A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
+| `/data/media/originals` | Your photos, in [folders by year and month](network-storage.md#folders-and-names). A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
 | `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |

@@ -1,6 +1,6 @@
 # ADR-0002 — Content-Addressed Global Asset Store (SHA-256)
 
-**Status**: Accepted, changed. Files are deleted through the [trash](../../user-guide/library.md#trash) and not when the last project link disappears. Accounts do not share files, even with the same content.
+**Status**: Accepted, changed. Files are deleted through the [trash](../../user-guide/library.md#trash) and not when the last project link disappears. Accounts do not share files, even with the same content. Files are no longer named after the checksum, see [ADR-0010](ADR-0010-readable-originals.md).
 
 **Context**: Avoid duplicates, enable cross-project reuse.
 

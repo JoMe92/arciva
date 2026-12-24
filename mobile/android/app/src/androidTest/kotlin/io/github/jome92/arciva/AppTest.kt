@@ -3,6 +3,8 @@ package io.github.jome92.arciva
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -28,6 +30,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -207,13 +210,17 @@ class AppTest {
             setLatLong(53.54, 9.98)
             saveAttributes()
         }
-        val target = "/sdcard/DCIM/Camera/backup-test-${System.currentTimeMillis()}.jpg"
+        val target = "/storage/emulated/0/DCIM/Camera/backup-test-${System.currentTimeMillis()}.jpg"
         shell("mkdir -p /sdcard/DCIM/Camera")
         shell("cp ${photo.path} $target")
         for (permission in PhoneMedia.permissions()) {
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
         }
         try {
+            // Android finds files of a shell only some time later.
+            val found = CompletableFuture<Uri?>()
+            MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
+            assertNotNull("not in the gallery", found.get(30, TimeUnit.SECONDS))
             signedIn = true
             Server.save(context, origin)
             BackupSettings(context).mobileData = true

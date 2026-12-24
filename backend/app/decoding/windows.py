@@ -1,9 +1,8 @@
-"""Starts the process that reads photos on Windows, without rights of its own.
+"""Starts the process that reads photos on Windows, in a container for applications.
 
-Its token matches no user and no group, so it can open nothing: no file, no connection
-and no other process. To load Python and the libraries, its first thread borrows the
-rights of the user. `sandbox.enter` gives them back for good. Browsers start the
-processes for their pages in the same way.
+Windows keeps such a process away from the files of the user, from the network and from
+all other processes. Browsers use the same for their pages. It may only read folders
+that let the container in, so the program itself has to do that once.
 """
 
 from __future__ import annotations
@@ -13,14 +12,17 @@ import os
 import subprocess
 import sys
 from ctypes import wintypes
-from typing import Any, BinaryIO
+from pathlib import Path
+from typing import Any, BinaryIO, Iterator
 
-_DISABLE_PRIVILEGES = 0x1
-_FULL_ACCESS = 0x02000000  # Whatever this process may have.
-_USER, _GROUPS = 1, 2
-_IS_INTEGRITY = 0x20
-_IMPERSONATION = 2
-_SUSPENDED, _DETACHED, _UNICODE = 0x4, 0x8, 0x400
+_NAME = "Arciva.Photos"
+_EXISTS_ALREADY = 0x800700B7
+#: Containers of all applications, which folders such as "Program Files" let in.
+_ALL_CONTAINERS = "S-1-15-2-1"
+_READ_AND_RUN = 0x1200A9
+_A_FILE, _ITS_LIST = 1, 4
+_CONTAINER_OPTION, _HANDLES_OPTION = 0x20009, 0x20002
+_DETACHED, _UNICODE, _WITH_OPTIONS = 0x8, 0x400, 0x80000
 _USE_HANDLES = 0x100
 _SAME_ACCESS = 0x2
 _FOREVER = 0xFFFFFFFF
@@ -28,10 +30,6 @@ _STILL_RUNS = 0x102
 
 _HANDLE = wintypes.HANDLE
 _POINTER = ctypes.c_void_p
-
-
-class _Sid(ctypes.Structure):
-    _fields_ = [("sid", _POINTER), ("attributes", wintypes.DWORD)]
 
 
 class _Startup(ctypes.Structure):
@@ -48,6 +46,7 @@ class _Startup(ctypes.Structure):
         ("stdin", _HANDLE),
         ("stdout", _HANDLE),
         ("stderr", _HANDLE),
+        ("options", _POINTER),
     ]
 
 
@@ -60,6 +59,17 @@ class _Started(ctypes.Structure):
     ]
 
 
+class _Container(ctypes.Structure):
+    """Without any capability, such as the one for the network."""
+
+    _fields_ = [
+        ("sid", _POINTER),
+        ("capabilities", _POINTER),
+        ("count", wintypes.DWORD),
+        ("reserved", wintypes.DWORD),
+    ]
+
+
 def _library(name: str, functions: dict[str, tuple[Any, list[Any]]]) -> Any:
     library = ctypes.WinDLL(name, use_last_error=True)  # type: ignore[attr-defined]
     for function, (result, arguments) in functions.items():
@@ -68,49 +78,52 @@ def _library(name: str, functions: dict[str, tuple[Any, list[Any]]]) -> Any:
     return library
 
 
-def _libraries() -> tuple[Any, Any]:
+def _kernel() -> Any:
     yes, number, text = wintypes.BOOL, wintypes.DWORD, wintypes.LPCWSTR
-    kernel = _library(
+    size = ctypes.c_size_t
+    return _library(
         "kernel32",
         {
             "GetCurrentProcess": (_HANDLE, []),
-            "ResumeThread": (number, [_HANDLE]),
             "TerminateProcess": (yes, [_HANDLE, wintypes.UINT]),
             "WaitForSingleObject": (number, [_HANDLE, number]),
             "CloseHandle": (yes, [_HANDLE]),
+            "LocalFree": (_POINTER, [_POINTER]),
             "DuplicateHandle": (
                 yes,
                 [_HANDLE, _HANDLE, _HANDLE, _POINTER, number, yes, number],
             ),
-        },
-    )
-    security = _library(
-        "advapi32",
-        {
-            "OpenProcessToken": (yes, [_HANDLE, number, _POINTER]),
-            "GetTokenInformation": (
+            "InitializeProcThreadAttributeList": (
                 yes,
-                [_HANDLE, ctypes.c_int, _POINTER, number, _POINTER],
+                [_POINTER, number, number, _POINTER],
             ),
-            "ConvertStringSidToSidW": (yes, [text, _POINTER]),
-            "CreateRestrictedToken": (
+            "UpdateProcThreadAttribute": (
                 yes,
-                [_HANDLE, number, number, _POINTER, number, _POINTER]
-                + [number, _POINTER, _POINTER],
+                [_POINTER, number, size, _POINTER, size, _POINTER, _POINTER],
             ),
-            "DuplicateTokenEx": (
+            "DeleteProcThreadAttributeList": (None, [_POINTER]),
+            "CreateProcessW": (
                 yes,
-                [_HANDLE, number, _POINTER, ctypes.c_int, ctypes.c_int, _POINTER],
-            ),
-            "SetThreadToken": (yes, [_POINTER, _HANDLE]),
-            "CreateProcessAsUserW": (
-                yes,
-                [_HANDLE, text, wintypes.LPWSTR, _POINTER, _POINTER, yes, number]
+                [text, wintypes.LPWSTR, _POINTER, _POINTER, yes, number]
                 + [_POINTER, text, _POINTER, _POINTER],
             ),
         },
     )
-    return kernel, security
+
+
+def _security() -> Any:
+    yes, number, text = wintypes.BOOL, wintypes.DWORD, wintypes.LPCWSTR
+    return _library(
+        "advapi32",
+        {
+            "ConvertSidToStringSidW": (yes, [_POINTER, _POINTER]),
+            "GetNamedSecurityInfoW": (
+                number,
+                [text, ctypes.c_int, number] + [_POINTER] * 5,
+            ),
+            "GetAce": (yes, [_POINTER, number, _POINTER]),
+        },
+    )
 
 
 def _check(result: int, what: str) -> None:
@@ -119,164 +132,214 @@ def _check(result: int, what: str) -> None:
         raise OSError(f"{what}: error {code}")
 
 
-def _sids(security: Any, token: Any, kind: int) -> tuple[list[_Sid], Any]:
-    """The user or the groups of a token, and the memory they are in."""
-    size = wintypes.DWORD()
-    security.GetTokenInformation(token, kind, None, 0, ctypes.byref(size))
-    memory = ctypes.create_string_buffer(size.value)
-    _check(
-        security.GetTokenInformation(token, kind, memory, size, ctypes.byref(size)),
-        "groups",
+def _container() -> Any:
+    """The number under which Windows knows the container. Made at the first start."""
+    text = wintypes.LPCWSTR
+    library = _library(
+        "userenv",
+        {
+            "CreateAppContainerProfile": (
+                ctypes.c_uint32,
+                [text, text, text, _POINTER, wintypes.DWORD, _POINTER],
+            ),
+            "DeriveAppContainerSidFromAppContainerName": (
+                ctypes.c_uint32,
+                [text, _POINTER],
+            ),
+        },
     )
-    count, start = 1, 0
-    if kind == _GROUPS:
-        count = wintypes.DWORD.from_buffer(memory).value
-        start = ctypes.sizeof(_POINTER)
-    return list((_Sid * count).from_buffer(memory, start)), memory
+    sid = _POINTER()
+    problem = library.CreateAppContainerProfile(
+        _NAME, "Arciva", "Reads photos", None, 0, ctypes.byref(sid)
+    )
+    if problem == _EXISTS_ALREADY:
+        problem = library.DeriveAppContainerSidFromAppContainerName(
+            _NAME, ctypes.byref(sid)
+        )
+    if problem:
+        raise OSError(f"container: error {problem:#x}")
+    return sid
 
 
-def _tokens(kernel: Any, security: Any, opened: list[Any]) -> tuple[Any, Any]:
-    """One that opens nothing, and one to borrow while the process loads."""
+def _as_text(sid: Any) -> str:
+    text = wintypes.LPWSTR()
+    _check(_security().ConvertSidToStringSidW(sid, ctypes.byref(text)), "sid")
+    try:
+        return text.value or ""
+    finally:
+        _kernel().LocalFree(text)
 
-    def token() -> Any:
-        opened.append(_HANDLE())
-        return opened[-1]
 
-    own, locked, usual, borrowed = token(), token(), token(), token()
-    process = kernel.GetCurrentProcess()
-    _check(
-        security.OpenProcessToken(process, _FULL_ACCESS, ctypes.byref(own)), "own token"
+def _let_in(folder: Path) -> Iterator[str]:
+    """Who may read this folder. A disk without such a list lets everybody."""
+    security = _security()
+    rules, memory = _POINTER(), _POINTER()
+    problem = security.GetNamedSecurityInfoW(
+        str(folder),
+        _A_FILE,
+        _ITS_LIST,
+        None,
+        None,
+        ctypes.byref(rules),
+        None,
+        ctypes.byref(memory),
     )
-    user, _keep_user = _sids(security, own, _USER)
-    groups, _keep_groups = _sids(security, own, _GROUPS)
-    everybody = user + [g for g in groups if not g.attributes & _IS_INTEGRITY]
-    # Windows wants no attributes here.
-    sids = (_Sid * len(everybody))(*(_Sid(entry.sid, 0) for entry in everybody))
-    nobody = _POINTER()
-    _check(security.ConvertStringSidToSidW("S-1-0-0", ctypes.byref(nobody)), "nobody")
-    only_nobody = (_Sid * 1)(_Sid(nobody.value, 0))
-    _check(
-        security.CreateRestrictedToken(
-            own,
-            _DISABLE_PRIVILEGES,
-            len(sids),
-            sids,
-            0,
-            None,
-            1,
-            only_nobody,
-            ctypes.byref(locked),
-        ),
-        "locked token",
-    )
-    # A process with a restricted token can only borrow one that is restricted as well,
-    # here to everything that the user is.
-    _check(
-        security.CreateRestrictedToken(
-            own, 0, 0, None, 0, None, len(sids), sids, ctypes.byref(usual)
-        ),
-        "usual token",
-    )
-    _check(
-        security.DuplicateTokenEx(
-            usual,
-            _FULL_ACCESS,
-            None,
-            _IMPERSONATION,
-            _IMPERSONATION,
-            ctypes.byref(borrowed),
-        ),
-        "borrowed token",
-    )
-    return locked, borrowed
+    if problem:
+        raise OSError(f"rights of {folder}: error {problem}")
+    try:
+        if not rules:
+            yield _ALL_CONTAINERS
+            return
+        count = ctypes.c_uint16.from_address((rules.value or 0) + 4).value
+        for index in range(count):
+            rule = _POINTER()
+            _check(security.GetAce(rules, index, ctypes.byref(rule)), "rule")
+            start = rule.value or 0
+            is_allowed = ctypes.c_uint8.from_address(start).value == 0
+            rights = ctypes.c_uint32.from_address(start + 4).value
+            if is_allowed and rights & _READ_AND_RUN == _READ_AND_RUN:
+                yield _as_text(_POINTER(start + 8))
+    finally:
+        _kernel().LocalFree(memory)
+
+
+def _folders() -> dict[Path, bool]:
+    """What the process has to load, and whether that is everything in the folder."""
+    if getattr(sys, "frozen", False):
+        return {Path(sys.executable).parent: True}
+    backend = Path(__file__).resolve().parents[2]
+    # The main folder can have a `.env` file, so only its names are shown.
+    return {
+        Path(sys.base_prefix): True,
+        Path(sys.prefix): True,
+        backend: True,
+        backend.parent: False,
+    }
+
+
+#: Folders that were looked at since the start.
+_open: set[Path] = set()
+
+
+def _open_folders(container: str) -> None:
+    for folder, with_content in _folders().items():
+        if folder in _open:
+            continue
+        if not {container, _ALL_CONTAINERS} & set(_let_in(folder)):
+            rights = f"*{container}:{'(OI)(CI)' if with_content else ''}(RX)"
+            program = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
+            done = subprocess.run(
+                [str(program), str(folder), "/grant", rights, "/Q"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if done.returncode:
+                raise OSError(f"cannot let the container read {folder}")
+        _open.add(folder)
 
 
 class Process:
     """Like `subprocess.Popen`, as far as it is needed here."""
 
     def __init__(self, command: list[str], environment: dict[str, str]) -> None:
-        self._kernel, security = _libraries()
+        self._kernel = _kernel()
+        container = _container()
+        _open_folders(_as_text(container))
+        # Windows wants this one, and replaces it by a folder of the container.
+        usual = str(Path.home() / "AppData" / "Local")
+        environment = {
+            **environment,
+            "LOCALAPPDATA": os.environ.get("LOCALAPPDATA", usual),
+        }
         if command[0] == sys.executable and sys.prefix != sys.base_prefix:
             # In a virtual environment, that is a program which starts the real Python.
             command = [sys._base_executable, *command[1:]]  # type: ignore[attr-defined]
-            environment = {**environment, "__PYVENV_LAUNCHER__": sys.executable}
-        opened: list[Any] = []
+            environment["__PYVENV_LAUNCHER__"] = sys.executable
         their_input, our_output = os.pipe()
         our_input, their_output = os.pipe()
         nothing = os.open(os.devnull, os.O_RDWR)
         self.stdin: BinaryIO = os.fdopen(our_output, "wb")
         self.stdout: BinaryIO = os.fdopen(our_input, "rb")
+        theirs = (their_input, their_output, nothing)
         try:
-            tokens = _tokens(self._kernel, security, opened)
-            started = self._start(
-                security,
-                tokens,
-                command,
-                environment,
-                their_input,
-                their_output,
-                nothing,
-            )
+            started = self._start(container, command, environment, theirs)
         except BaseException:
             self.stdin.close()
             self.stdout.close()
             raise
         finally:
-            for number in (their_input, their_output, nothing):
+            for number in theirs:
                 os.close(number)
-            for handle in opened:
-                if handle:
-                    self._kernel.CloseHandle(handle)
+        self._kernel.CloseHandle(started.thread)
         self.pid = started.process_id
         # Closed when nobody needs it any more.
         self._handle = subprocess.Handle(started.process)  # type: ignore[attr-defined]
 
     def _start(
         self,
-        security: Any,
-        tokens: tuple[Any, Any],
+        container: Any,
         command: list[str],
         environment: dict[str, str],
-        *numbers: int,
+        numbers: tuple[int, int, int],
     ) -> _Started:
         import msvcrt
 
-        locked, borrowed = tokens
-        handles = [msvcrt.get_osfhandle(n) for n in numbers]  # type: ignore
-        for handle in handles:
+        kernel = self._kernel
+        opened = [msvcrt.get_osfhandle(n) for n in numbers]  # type: ignore
+        for handle in opened:
             os.set_handle_inheritable(handle, True)  # type: ignore[attr-defined]
-        startup = _Startup(flags=_USE_HANDLES)
-        startup.size = ctypes.sizeof(startup)
-        startup.stdin, startup.stdout, startup.stderr = handles
-        variables = "".join(f"{name}={value}\0" for name, value in environment.items())
-        started = _Started()
+        handles = (_HANDLE * len(opened))(*opened)
+        rules = _Container(sid=container)
+        size = ctypes.c_size_t()
+        kernel.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
+        options = ctypes.create_string_buffer(size.value)
         _check(
-            security.CreateProcessAsUserW(
-                locked,
-                None,
-                ctypes.create_unicode_buffer(subprocess.list2cmdline(command)),
-                None,
-                None,
-                True,
-                _SUSPENDED | _DETACHED | _UNICODE,
-                ctypes.create_unicode_buffer(variables),
-                None,
-                ctypes.byref(startup),
-                ctypes.byref(started),
-            ),
-            "start",
+            kernel.InitializeProcThreadAttributeList(options, 2, 0, ctypes.byref(size)),
+            "options",
         )
-        thread = _HANDLE(started.thread)
+        started = _Started()
         try:
-            _check(security.SetThreadToken(ctypes.byref(thread), borrowed), "borrow")
-            if self._kernel.ResumeThread(thread) == _FOREVER:
-                _check(0, "resume")
-        except BaseException:
-            self._kernel.TerminateProcess(started.process, 1)
-            self._kernel.CloseHandle(started.process)
-            raise
+            for option, value in (
+                (_CONTAINER_OPTION, rules),
+                # Nothing else that this process has open.
+                (_HANDLES_OPTION, handles),
+            ):
+                _check(
+                    kernel.UpdateProcThreadAttribute(
+                        options,
+                        0,
+                        option,
+                        ctypes.byref(value),
+                        ctypes.sizeof(value),
+                        None,
+                        None,
+                    ),
+                    "option",
+                )
+            startup = _Startup(flags=_USE_HANDLES)
+            startup.size = ctypes.sizeof(startup)
+            startup.stdin, startup.stdout, startup.stderr = opened
+            startup.options = ctypes.addressof(options)
+            variables = "".join(f"{name}={environment[name]}\0" for name in environment)
+            _check(
+                kernel.CreateProcessW(
+                    None,
+                    ctypes.create_unicode_buffer(subprocess.list2cmdline(command)),
+                    None,
+                    None,
+                    True,
+                    _DETACHED | _UNICODE | _WITH_OPTIONS,
+                    ctypes.create_unicode_buffer(variables),
+                    None,
+                    ctypes.byref(startup),
+                    ctypes.byref(started),
+                ),
+                "start",
+            )
         finally:
-            self._kernel.CloseHandle(thread)
+            kernel.DeleteProcThreadAttributeList(options)
         return started
 
     def hand_over(self, file: BinaryIO) -> int:

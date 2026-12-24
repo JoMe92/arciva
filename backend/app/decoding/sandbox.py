@@ -217,14 +217,13 @@ def _enter_macos() -> list[str]:
 
 
 def _enter_windows() -> list[str]:
-    """Gives back the rights that `windows.py` lent for loading. None are left."""
+    """Most of it comes from the container in which `windows.py` starts the process."""
     from ctypes import wintypes
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     security = ctypes.WinDLL("advapi32", use_last_error=True)
     handle = wintypes.HANDLE
     kernel.GetCurrentProcess.restype = handle
-    security.IsTokenRestricted.argtypes = [handle]
     kernel.CreateJobObjectW.restype = handle
     kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     kernel.AssignProcessToJobObject.argtypes = [handle, handle]
@@ -314,8 +313,17 @@ def _enter_windows() -> list[str]:
         ),
         "integrity",
     )
-    check(security.IsTokenRestricted(token), "the token is not restricted")
-    kernel.CloseHandle.argtypes = [handle]
-    kernel.CloseHandle(token)
-    check(security.RevertToSelf(), "give back")
-    return ["job", "low integrity", "locked token"]
+    in_container, size = wintypes.DWORD(), wintypes.DWORD()
+    is_container = 29
+    check(
+        security.GetTokenInformation(
+            token,
+            is_container,
+            ctypes.byref(in_container),
+            ctypes.sizeof(in_container),
+            ctypes.byref(size),
+        )
+        and in_container.value,
+        "not in a container",
+    )
+    return ["job", "low integrity", "container"]

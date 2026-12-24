@@ -90,7 +90,7 @@ def test_process_can_only_calculate():
 
 #: The same for Windows. The arguments are a file of the user and the port of a server.
 WINDOWS_PROBE = """
-import json, os, socket, subprocess, sys, threading
+import json, os, socket, subprocess, sys
 from backend.app.decoding import sandbox
 
 file, port = sys.argv[1], int(sys.argv[2])
@@ -100,25 +100,19 @@ def attempt(name, work):
     try:
         work()
         found[name] = "allowed"
-    except OSError as exc:
-        found.setdefault(name, "refused")
+    except OSError:
+        found[name] = "refused"
 
-def look():
-    attempt("read a file", lambda: open(file).read())
-    attempt("read the system", lambda: open(os.environ["SYSTEMROOT"] + "/win.ini"))
-    attempt("write a file", lambda: open(file + ".new", "w"))
-    attempt("list files", lambda: os.listdir(os.path.dirname(file)))
-    attempt("connect", lambda: socket.create_connection(("127.0.0.1", port), 5))
-    attempt("start a program", lambda: subprocess.Popen(["cmd", "/c", "exit"]))
-
-look()
-before, found = found, {}
 active = sandbox.enter()
-look()
-thread = threading.Thread(target=lambda: (look(), found.update(thread="works")))
-thread.start()
-thread.join()
-print(json.dumps([active, before, found]), flush=True)
+attempt("read a file", lambda: open(file).read())
+attempt("write a file", lambda: open(file + ".new", "w"))
+attempt("write the program", lambda: open(sys.argv[3], "a"))
+attempt("list files", lambda: os.listdir(os.path.dirname(file)))
+attempt("this computer", lambda: socket.create_connection(("127.0.0.1", port), 3))
+attempt("internet", lambda: socket.create_connection(("1.1.1.1", 443), 3))
+attempt("start a program", lambda: subprocess.Popen(["cmd", "/c", "exit"]))
+attempt("read the program", lambda: open(sys.argv[3]).read())
+print(json.dumps([active, found]), flush=True)
 os._exit(0)
 """
 
@@ -135,18 +129,14 @@ def test_process_can_only_calculate_on_windows(tmp_path):
     with socket.create_server(("127.0.0.1", 0)) as server:
         port = str(server.getsockname()[1])
         process = windows.Process(
-            [sys.executable, "-c", WINDOWS_PROBE, str(file), port],
+            [sys.executable, "-c", WINDOWS_PROBE, str(file), port, protocol.__file__],
             pool._environment(),
         )
         answer = process.stdout.read()
         process.wait()
-    active, before, found = json.loads(answer)
-    assert "locked token" in active
-    # Otherwise the probe itself would be wrong. A program would not get far even then.
-    before.pop("start a program")
-    assert set(before.values()) == {"allowed"}, before
-    assert found.pop("thread") == "works"
-    assert [name for name in found if found[name] != "refused"] == []
+    active, found = json.loads(answer)
+    assert "container" in active
+    assert [name for name in found if found[name] == "allowed"] == ["read the program"]
 
 
 def test_passwords_stay_here(monkeypatch):

@@ -1,0 +1,230 @@
+"""Galleries that everybody with the link can see."""
+
+from __future__ import annotations
+
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+from fastapi import HTTPException
+from PIL import Image
+
+from backend.app import models
+from backend.app.services import export_jobs, galleries
+from backend.app.storage import PosixStorage
+from backend.tests.test_image_pipeline import (  # noqa: F401  fixture
+    _jpeg,
+    add_photo,
+)
+
+
+@contextmanager
+def _account(app, who):
+    from backend.app.security import get_current_user
+
+    app.dependency_overrides[get_current_user] = who
+    try:
+        yield
+    finally:
+        del app.dependency_overrides[get_current_user]
+
+
+@pytest.fixture
+def visitor(app, client):
+    """Somebody without an account: every route that asks for one refuses."""
+
+    def nobody():
+        raise HTTPException(401, "Not authenticated")
+
+    async def get(path: str, **options):
+        with _account(app, nobody):
+            return await client.get(path, **options)
+
+    return get
+
+
+@pytest_asyncio.fixture
+async def stranger(app, TestSessionLocal):
+    """Requests in this block come from a second account."""
+    async with TestSessionLocal() as db:
+        user = models.User(email=f"{uuid.uuid4().hex}@example.com", password_hash="x")
+        db.add(user)
+        await db.commit()
+    return _account(app, lambda: user)
+
+
+async def _share(client, *assets, **options) -> dict:
+    body = {"title": "Norway", "photo_ids": [str(a.id) for a in assets], **options}
+    created = await client.post("/v1/galleries", json=body)
+    assert created.status_code == 201, created.text
+    all_ = (await client.get("/v1/galleries")).json()
+    return next(g for g in all_ if g["id"] == created.json()["id"])
+
+
+def _folder(gallery: dict) -> Path:
+    return galleries.folder(PosixStorage.from_env(), uuid.UUID(gallery["id"]))
+
+
+@pytest.mark.asyncio
+async def test_visitors_see_edited_copies(client, visitor, add_photo):  # noqa: F811
+    first, second = [await add_photo(_jpeg(), n) for n in ("home.jpg", "b.jpg")]
+    url = f"/v1/projects/{add_photo.project_id}/assets/{first.id}/quick-fix"
+    square = {"crop": {"aspect_ratio": 1.0}}
+    assert (await client.patch(url, json=square)).is_success
+    gallery = await _share(client, first, second, project_id=str(add_photo.project_id))
+    assert (gallery["status"], gallery["finished"]) == ("ready", 2)
+    assert len(gallery["token"]) >= 43
+
+    base = f"/v1/shared/{gallery['token']}"
+    shown = await visitor(base)
+    assert shown.json() == {
+        "title": "Norway",
+        "downloads": False,
+        "complete": True,
+        "photos": [
+            {"number": 1, "width": 400, "height": 400},
+            {"number": 2, "width": 600, "height": 400},
+        ],
+    }
+    assert "noindex" in shown.headers["x-robots-tag"]
+    assert shown.headers["referrer-policy"] == "no-referrer"
+    # Neither names nor ids of the library.
+    assert "home" not in shown.text and str(first.id) not in shown.text
+
+    photo = await visitor(f"{base}/photos/1/preview")
+    with Image.open(BytesIO(photo.content)) as image:
+        assert image.size == (400, 400)
+        assert not image.getexif()
+    assert (await visitor(f"{base}/photos/2/thumb")).is_success
+    etag = {"If-None-Match": photo.headers["etag"]}
+    again = await visitor(f"{base}/photos/1/preview", headers=etag)
+    assert again.status_code == 304
+
+    # The link opens nothing else.
+    assert (await visitor("/v1/galleries")).status_code == 401
+    assert (await visitor(f"/v1/assets/{first.id}/preview")).status_code == 401
+    for path in ("0/preview", "3/preview", "1/original", "1/..%2F2-preview"):
+        assert (await visitor(f"{base}/photos/{path}")).status_code == 404, path
+    assert (await visitor("/v1/shared/guessed")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_place_and_camera_stay_private(client, visitor, add_photo):  # noqa: F811
+    with Image.open(BytesIO(_jpeg())) as image:
+        exif = image.getexif()
+        exif[0x010F] = "Camera of the owner"
+        exif.get_ifd(0x8825)[1] = "N"
+        exif.get_ifd(0x8825)[2] = (59.0, 54.0, 0.0)
+        source = BytesIO()
+        image.save(source, "JPEG", exif=exif)
+    assert b"Camera of the owner" in source.getvalue()
+    gallery = await _share(client, await add_photo(source.getvalue()), downloads=True)
+    for size in ("preview", "thumb", "download"):
+        photo = await visitor(f"/v1/shared/{gallery['token']}/photos/1/{size}")
+        assert photo.is_success
+        assert b"Exif" not in photo.content and b"Camera" not in photo.content
+
+
+@pytest.mark.asyncio
+async def test_downloads_only_if_allowed(client, visitor, add_photo):  # noqa: F811
+    gallery = await _share(client, await add_photo(_jpeg()))
+    url = f"/v1/shared/{gallery['token']}/photos/1/download"
+    assert (await visitor(url)).status_code == 403
+    changed = await client.put(
+        f"/v1/galleries/{gallery['id']}", json={"title": "Sea/Sun", "downloads": True}
+    )
+    assert changed.json()["title"] == "Sea/Sun"
+    found = await visitor(url)
+    assert found.is_success
+    assert 'filename="Sea-Sun-001.jpg"' in found.headers["content-disposition"]
+
+
+@pytest.mark.asyncio
+async def test_link_ends(client, visitor, add_photo):  # noqa: F811
+    gallery = await _share(client, await add_photo(_jpeg()))
+    base = f"/v1/shared/{gallery['token']}"
+    mine = f"/v1/galleries/{gallery['id']}"
+    now = datetime.now(timezone.utc)
+    for days, status in ((-1, 404), (1, 200)):
+        ends = {"title": "x", "expires_at": (now + timedelta(days=days)).isoformat()}
+        assert (await client.put(mine, json=ends)).is_success
+        for path in (base, f"{base}/photos/1/preview", f"{base}/photos/1/thumb"):
+            assert (await visitor(path)).status_code == status, path
+
+    assert _folder(gallery).is_dir()
+    assert (await client.delete(mine)).status_code == 204
+    assert (await visitor(f"{base}/photos/1/preview")).status_code == 404
+    assert not _folder(gallery).exists()
+
+
+@pytest.mark.asyncio
+async def test_photos_in_the_trash_are_not_shown(
+    client, visitor, add_photo, TestSessionLocal  # noqa: F811
+):
+    first, second = [await add_photo(_jpeg()) for _ in range(2)]
+    gallery = await _share(client, first, second)
+    base = f"/v1/shared/{gallery['token']}"
+    trashed = await client.post("/v1/trash", json={"asset_ids": [str(first.id)]})
+    assert trashed.is_success, trashed.text
+    # The other photo keeps its number.
+    assert [p["number"] for p in (await visitor(base)).json()["photos"]] == [2]
+    assert (await visitor(f"{base}/photos/1/preview")).status_code == 404
+    assert (await visitor(f"{base}/photos/2/preview")).is_success
+
+    storage = PosixStorage.from_env()
+    async with TestSessionLocal() as db:
+        # It can still come back.
+        await galleries.delete_unused(db, storage)
+        assert (_folder(gallery) / "1-preview.jpg").exists()
+        await db.execute(
+            models.Asset.__table__.delete().where(models.Asset.id == first.id)
+        )
+        await db.commit()
+        orphan = galleries.folder(storage, uuid.uuid4())
+        orphan.mkdir(parents=True)
+        await galleries.delete_unused(db, storage)
+    left = {path.name for path in _folder(gallery).iterdir()}
+    assert left == {"2-preview.jpg", "2-thumb.jpg"}
+    assert not orphan.exists()
+
+
+@pytest.mark.asyncio
+async def test_second_account(client, add_photo, stranger):  # noqa: F811
+    asset = await add_photo(_jpeg())
+    gallery = await _share(client, asset)
+    mine = f"/v1/galleries/{gallery['id']}"
+    with stranger:
+        assert (await client.get("/v1/galleries")).json() == []
+        assert (await client.put(mine, json={"title": "x"})).status_code == 404
+        assert (await client.delete(mine)).status_code == 404
+        body = {"title": "x", "photo_ids": [str(asset.id)]}
+        assert (await client.post("/v1/galleries", json=body)).status_code == 400
+        body["project_id"] = str(add_photo.project_id)
+        assert (await client.post("/v1/galleries", json=body)).status_code == 404
+    assert (await client.get("/v1/galleries")).json()[0]["title"] == "Norway"
+
+
+@pytest.mark.asyncio
+async def test_failure_is_shown(client, add_photo, monkeypatch):  # noqa: F811
+    def fail(*_):
+        raise RuntimeError("secret path")
+
+    monkeypatch.setattr(export_jobs, "render_image", fail)
+    gallery = await _share(client, await add_photo(_jpeg()))
+    assert gallery["status"] == "failed"
+    assert gallery["error_message"] == "Not all photos could be prepared."
+
+
+def test_token_is_not_logged(app):
+    from backend.app.main import without_token
+
+    assert without_token("/v1/shared/abc") == "/v1/shared/…"
+    assert without_token("/v1/shared/abc/photos/1/thumb") == (
+        "/v1/shared/…/photos/1/thumb"
+    )
+    assert without_token("/g/abc") == "/g/…"
+    assert without_token("/v1/galleries/abc") == "/v1/galleries/abc"

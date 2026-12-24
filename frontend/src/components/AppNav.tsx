@@ -28,7 +28,12 @@ const iconProps = {
 const PAGES = [
   { to: '/', label: 'Projects', Icon: FolderIcon },
   // The other pages belong to the library.
-  { to: '/library', label: 'Library', Icon: LibraryIcon, also: ['/trash', '/similar'] },
+  {
+    to: '/library',
+    label: 'Library',
+    Icon: LibraryIcon,
+    also: ['/trash', '/similar', '/galleries'],
+  },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]
 

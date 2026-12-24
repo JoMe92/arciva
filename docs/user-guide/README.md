@@ -27,7 +27,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 | Place | What it is for |
 | --- | --- |
 | **Projects** (start page) | All projects. From here you reach the archive. |
-| **Library** | All photos, similar photos and the trash. |
+| **Library** | All photos, similar photos, shared galleries and the trash. |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
 | **Settings** | Appearance, thumbnail size, account, download of all originals. |
 

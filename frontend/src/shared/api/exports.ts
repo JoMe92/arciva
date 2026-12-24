@@ -1,7 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
 
-export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG'
+export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG' | 'AVIF'
 export type RawHandlingStrategy = 'raw' | 'developed'
 export type ExportSizeMode = 'original' | 'resize'
 export type ContactSheetFormat = 'JPEG' | 'TIFF' | 'PDF'

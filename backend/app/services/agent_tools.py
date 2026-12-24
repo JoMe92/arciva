@@ -1314,7 +1314,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def export_photos(
         photos: _Photos,
         project: str | None = None,
-        file_format: Literal["JPEG", "PNG", "TIFF"] = "JPEG",
+        file_format: Literal["JPEG", "PNG", "TIFF", "AVIF"] = "JPEG",
         long_edge: Annotated[int | None, Field(ge=32, le=20_000)] = None,
         jpeg_quality: Annotated[int, Field(ge=10, le=100)] = 90,
         contact_sheet_pdf: bool = False,

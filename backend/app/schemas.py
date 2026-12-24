@@ -750,6 +750,7 @@ class ExportOutputFormat(str, Enum):
     JPEG = "JPEG"
     TIFF = "TIFF"
     PNG = "PNG"
+    AVIF = "AVIF"
 
 
 class ExportRawStrategy(str, Enum):

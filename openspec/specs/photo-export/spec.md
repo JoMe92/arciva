@@ -95,7 +95,7 @@ After an export as image files, the dialog SHALL offer the share sheet of the de
 - **THEN** the file is downloaded at once and only the download is offered
 
 ### Requirement: Fast exports
-Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG and TIFF and shown in white in JPEG.
+Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
 
 #### Scenario: Large PNG
 - **WHEN** a 24 MP photo is exported as PNG on a Raspberry Pi 5
@@ -104,6 +104,13 @@ Exported photos SHALL be encoded by native code, with the color profile of the o
 #### Scenario: Transparent photo as JPEG
 - **WHEN** a transparent PNG is exported as JPEG
 - **THEN** the transparent areas are white
+
+### Requirement: AVIF
+Photos SHALL be exportable as AVIF, with the quality that the user chooses, and with their metadata and colour profile like in other formats. The place SHALL be left out in the same way.
+
+#### Scenario: Smaller than JPEG
+- **WHEN** the same photo is exported as JPEG and as AVIF with the same quality
+- **THEN** the AVIF file is smaller
 
 ### Requirement: Export by purpose
 The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last export. All single settings SHALL be available in a section that is closed at first.

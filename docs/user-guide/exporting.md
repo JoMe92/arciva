@@ -20,8 +20,8 @@ One photo is delivered as an image file, several as a ZIP archive. On phones, up
 
 Open the settings below the purposes to change:
 
-- **Format:** JPEG, PNG or TIFF. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
-- **JPEG quality:** higher means larger files.
+- **Format:** JPEG, PNG, TIFF or AVIF. AVIF files are smaller than JPEG files that look the same, but older programs cannot open them. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
+- **Quality,** for JPEG and AVIF: higher means larger files.
 - **Longest side:** in pixels, or the original size. Photos are not enlarged beyond their content.
 - **Largest file:** in KB, for forms and websites with a limit. Arciva lowers the quality of the JPEG only as far as necessary. If the photo still does not fit, the export stops and says so. Then choose a smaller longest side.
 - **Sharpen for the output:** makes up for the softness of a smaller size or of paper. Low or standard suits screens, high suits matte paper. It comes on top of the sharpening in your edits.

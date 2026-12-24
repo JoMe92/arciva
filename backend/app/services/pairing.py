@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
 from weakref import WeakValueDictionary
@@ -30,6 +30,46 @@ def _split(filename: str | None) -> tuple[str | None, str | None]:
     elif extension in RAW_EXTENSIONS:
         kind = "raw"
     return stem.strip() or None, kind
+
+
+#: Both files of one shot note the same time, some RAW files with fractions of a second.
+_SAME_SHOT = timedelta(seconds=1)
+
+
+def is_raw(asset: models.Asset) -> bool:
+    return _split(asset.original_filename)[1] == "raw"
+
+
+async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | None:
+    """The RAW file of a JPEG or the other way round, in a project or not.
+
+    Cameras use names again, so the capture time has to be the same, too. As in a
+    project, there is no pair if several files fit.
+    """
+    name, kind = _split(asset.original_filename)
+    if not name or not kind or not asset.taken_at:
+        return None
+    photos = await db.scalars(
+        select(models.Asset).where(
+            models.Asset.user_id == asset.user_id,
+            models.Asset.status == models.AssetStatus.READY,
+            models.Asset.taken_at.between(
+                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
+            ),
+            # An exported JPEG can look quite different from its original.
+            origin_condition("original"),
+        )
+    )
+    shot: dict[str, list[models.Asset]] = {"jpeg": [], "raw": []}
+    for photo in photos:
+        other_name, other_kind = _split(photo.original_filename)
+        if other_kind and other_name and other_name.lower() == name.lower():
+            shot[other_kind].append(photo)
+    if len(shot["jpeg"]) != 1 or len(shot["raw"]) != 1:
+        return None
+    pair = {photo.id: photo for photo in (*shot["jpeg"], *shot["raw"])}
+    # An export is no part of the pair of its original.
+    return None if pair.pop(asset.id, None) is None else pair.popitem()[1]
 
 
 class _Link(NamedTuple):

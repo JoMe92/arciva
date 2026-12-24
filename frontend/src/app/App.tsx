@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import AppMenu from '../components/AppMenu'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
@@ -42,6 +43,7 @@ const AppRoutes: React.FC = () => (
       </Routes>
     </Suspense>
     <Agent />
+    <AppMenu />
   </BrowserRouter>
 )
 

@@ -15,6 +15,8 @@ export type AiState = {
   enabled: boolean
   /** Why the photos wait. */
   problem: string | null
+  /** When the limit of the plan ends, if that is the problem and known. */
+  resets_at: string | null
   /** Photos nobody asked about yet. */
   new: number
   waiting: number

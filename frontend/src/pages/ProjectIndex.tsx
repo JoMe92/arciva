@@ -1,9 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import AskBar from '../features/agent/AskBar'
 import { useNarrowPage } from '../features/agent/agentSize'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import ContextMenu from '../components/ContextMenu'
+import type { MenuItem } from '../components/MenuEntries'
+import { menuPlace, type MenuPlace } from '../components/menuPlace'
+import { usePageMenu } from '../components/pageMenu'
 import NoticeBar from '../components/NoticeBar'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import { Project } from '../features/projects/types'
@@ -18,6 +23,9 @@ import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
 import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import SettingsIcon from '../shared/icons/SettingsIcon'
+import TrashIcon from '../shared/icons/TrashIcon'
+import { useShortcuts } from '../shared/hooks/useShortcuts'
 import { startImport } from '../features/hub/importPhotos'
 import { isMediaFile, photoFiles } from '../shared/photoFiles'
 import CreateModal from '../components/modals/CreateModal'
@@ -653,6 +661,67 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     closeEditor()
   }
 
+  const [menu, setMenu] = useState<{ place: MenuPlace; project: Project } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const menuItems = (project: Project): MenuItem[] => [
+    {
+      key: 'open',
+      label: 'Open',
+      icon: <FolderIcon className="h-5 w-5" />,
+      onSelect: () => onOpen(project.id),
+    },
+    {
+      key: 'tab',
+      label: 'Open in new tab',
+      onSelect: () => window.open(`/projects/${project.id}`, '_blank', 'noopener'),
+    },
+    {
+      key: 'settings',
+      separated: true,
+      label: 'Project settings',
+      icon: <SettingsIcon className="h-5 w-5" />,
+      onSelect: () => openEditor(project),
+    },
+    {
+      key: 'archive',
+      label: archiveMode ? 'Move back to the projects' : 'Archive',
+      icon: <ArchiveIcon className="h-5 w-5" />,
+      onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
+    },
+    {
+      key: 'delete',
+      separated: true,
+      label: 'Delete project…',
+      icon: <TrashIcon className="h-5 w-5" />,
+      onSelect: () => handleRequestDelete(project),
+    },
+  ]
+  const searchProjects = () => {
+    flushSync(() => setFiltersOpen(true))
+    document.getElementById(FILTER_PANEL_ID)?.querySelector('input')?.focus()
+  }
+  useShortcuts({ n: archiveMode ? undefined : openCreateModal, '/': searchProjects })
+  usePageMenu([
+    ...(archiveMode
+      ? []
+      : [
+          {
+            key: 'new',
+            label: 'New project',
+            icon: <PlusIcon className="h-5 w-5" />,
+            shortcut: 'N',
+            onSelect: openCreateModal,
+          },
+        ]),
+    {
+      key: 'search',
+      label: 'Search',
+      icon: <FilterIcon className="h-5 w-5" />,
+      shortcut: '/',
+      onSelect: searchProjects,
+    },
+  ])
+
   const activeFilters: ActiveFilter[] = tags.map((tag) => ({
     label: tag,
     onRemove: () => setTags(tags.filter((other) => other !== tag)),
@@ -786,7 +855,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           type="button"
           onClick={openCreateModal}
           aria-label="New project"
-          title="New project (Ctrl+N)"
+          title="New project (N)"
           data-testid="new-project-button"
           className={
             isMobileLayout || narrow
@@ -871,12 +940,30 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         ) : (
           <div className={TILE_GRID}>
             {filtered.map((project) => (
-              <ProjectTile key={project.id} project={project} onOpen={onOpen} onEdit={openEditor} />
+              <ProjectTile
+                key={project.id}
+                project={project}
+                onOpen={onOpen}
+                onEdit={openEditor}
+                onContextMenu={(target, event) => {
+                  const place = menuPlace(event)
+                  if (place) setMenu({ place, project: target })
+                }}
+              />
             ))}
           </div>
         )}
       </main>
       {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
+      {menu ? (
+        <ContextMenu
+          place={menu.place}
+          label="Project"
+          title={menu.project.title}
+          items={menuItems(menu.project)}
+          onClose={closeMenu}
+        />
+      ) : null}
       {notice ? (
         <NoticeBar
           notice={notice}

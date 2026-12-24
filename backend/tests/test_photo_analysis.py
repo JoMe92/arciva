@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import uuid
@@ -19,7 +20,9 @@ from backend.app.services import (
     text_service,
     upright,
 )
-from backend.app.services.photo_opinion import PhotoOpinion
+from backend.app.services.derivatives import create_missing_derivatives
+from backend.app.services.photo_opinion import SCORES, PhotoOpinion
+from backend.app.storage import PosixStorage
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_turning import _photo
@@ -186,8 +189,6 @@ async def test_photo_is_described_and_a_rating_suggested(
     )
     assert str(asset.id) in found.text
     stored = await db_session.get(models.Asset, asset.id, populate_existing=True)
-    from backend.app.storage import PosixStorage
-
     path = PosixStorage.from_env().path_from_key(stored.storage_uri)
     metadata = read_exif(path)[2]
     assert metadata["XMP:Description"] == ANSWER["description"]
@@ -513,10 +514,12 @@ async def test_search_by_meaning(
     assert [a["asset_id"] for a in page.json()["assets"]] == best
 
     async def fail(*_, **__):
-        raise assistants.LimitReached("The limit is reached.")
+        reset = datetime.now(timezone.utc) + timedelta(hours=1)
+        raise assistants.LimitReached("The limit is reached.", reset)
 
     monkeypatch.setattr(assistants, "ask", fail)
     response = await client.post("/v1/ai/search", json=question)
+    assert 3500 < int(response.headers["Retry-After"]) <= 3600
     assert (response.status_code, response.json()["detail"]) == (
         503,
         "The limit is reached.",
@@ -651,6 +654,287 @@ def test_answers_of_codex():
             assistants.read_codex(
                 lines({"type": "turn.failed", "error": {"message": text}})
             )
+
+
+def _claude_error(text, error_status, /, **limit):
+    info = {"type": "rate_limit_event", "rate_limit_info": limit}
+    result = {"type": "result", "is_error": True, "result": text}
+    result["api_error_status"] = error_status
+    return "\n".join(map(json.dumps, (info, result))).encode()
+
+
+@pytest.mark.parametrize(
+    "type_, kind",
+    [
+        ("five_hour", "5-hour"),
+        ("seven_day", "weekly"),
+        ("seven_day_opus", "weekly"),
+        ("overage", "usage"),
+    ],
+)
+def test_limit_of_claude_has_a_name_and_an_end(type_, kind):
+    reset = int(datetime.now().timestamp()) + 600
+    output = _claude_error("", 429, status="rejected", rateLimitType=type_)
+    with pytest.raises(assistants.LimitReached, match=f"The {kind} limit") as caught:
+        assistants.read_claude(output)
+    assert caught.value.resets_at is None
+    for resets_at, known in ((reset, True), (reset - 1200, False), ("soon", False)):
+        output = _claude_error(
+            "", 429, status="rejected", rateLimitType=type_, resetsAt=resets_at
+        )
+        with pytest.raises(assistants.LimitReached) as caught:
+            assistants.read_claude(output)
+        found = caught.value.resets_at
+        assert (found and found.timestamp()) == (reset if known else None)
+
+
+@pytest.mark.parametrize(
+    "text, status, error",
+    [
+        ("You've hit your session limit · resets 3pm", None, assistants.LimitReached),
+        ("You've reached your Fable limit.", None, assistants.LimitReached),
+        ("You're out of extra usage", None, assistants.LimitReached),
+        ("Limiting requests (not your usage limit)", 429, assistants.NotReady),
+        ("exceeded retry limit, last status: 503", None, assistants.NotReady),
+        ("exceeded retry limit, last status: 429", None, assistants.LimitReached),
+        ("The request exceeds the context limit", 400, ValueError),
+        ("The image is over the size limit", 400, ValueError),
+    ],
+)
+def test_only_limits_of_the_plan_count_as_such(text, status, error):
+    # A limit that let the request pass is no reason.
+    output = _claude_error(text, status, status="allowed", resetsAt=9999999999)
+    with pytest.raises(error) as caught:
+        assistants.read_claude(output)
+    assert type(caught.value) is error
+    assert getattr(caught.value, "resets_at", None) is None
+
+
+def test_limit_of_codex_has_an_end():
+    def reset_of(text):
+        error = {"message": f"You've hit your usage limit. {text}"}
+        with pytest.raises(assistants.LimitReached) as caught:
+            assistants.read_codex(
+                json.dumps({"type": "turn.failed", "error": error}).encode()
+            )
+        return caught.value.resets_at
+
+    later = (datetime.now() + timedelta(days=3)).replace(second=0, microsecond=0)
+    day = f"{later:%b} {later.day}th, {later.year} {later:%I:%M %p}"
+    assert reset_of(f"Visit the page or try again at {day}.") == later.astimezone()
+    assert reset_of("Try again later.") is None
+    assert reset_of("Try again at Feb 31st, 2099 1:00 PM.") is None
+    today = datetime.now().replace(hour=23, minute=59, second=0, microsecond=0)
+    expected = today.astimezone() if today > datetime.now() else None
+    assert reset_of("Try again at 11:59 PM.") == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minutes, pause", [(5, 310), (300, 900), (None, 900)])
+async def test_photos_continue_when_the_limit_ends(
+    client, analysis, switched_on, import_photo, monkeypatch, minutes, pause
+):
+    reset = minutes and datetime.now(timezone.utc) + timedelta(minutes=minutes)
+
+    async def look_at(*_, **__):
+        raise assistants.LimitReached("The weekly limit is reached.", reset)
+
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    await import_photo(_photo((655, 400 + (minutes or 0))))
+    paused = {}
+    assert await analysis.analyze_waiting(paused)
+    [until] = paused.values()
+    left = until - asyncio.get_running_loop().time()
+    assert pause - 30 < left <= pause
+    state = (await client.get("/v1/ai")).json()
+    assert state["problem"] == "The weekly limit is reached."
+    shown = state["resets_at"] and datetime.fromisoformat(state["resets_at"])
+    assert shown == reset
+
+    async def answers(*_, **__):
+        return PhotoOpinion("A bridge.", [], 0, 50, 50, 50)
+
+    monkeypatch.setattr(analysis, "look_at", answers)
+    assert await analysis.analyze_waiting({})
+    state = (await client.get("/v1/ai")).json()
+    assert (state["problem"], state["resets_at"]) == (None, None)
+
+
+def _taken(size, time="2026:05:01 10:00:00"):
+    exif = Image.Exif()
+    exif[0x0132] = time
+    with io.BytesIO() as buffer:
+        Image.new("RGB", size, (90, 90, 90)).save(buffer, "JPEG", exif=exif)
+        return buffer.getvalue()
+
+
+@pytest.fixture
+def pair_file(add_photo, db_session):  # noqa: F811
+    """Adds a photo that waits for the analysis, like after an import."""
+
+    async def _add(name, size, time="2026:05:01 10:00:00", *, waits=True, **changes):
+        # The content does not matter here, a small JPEG stands in for a RAW file.
+        asset = await add_photo(_taken(size, time), name)
+        stored = await db_session.get(models.Asset, asset.id)
+        stored.taken_at = datetime.strptime(time, "%Y:%m:%d %H:%M:%S").replace(
+            tzinfo=timezone.utc
+        )
+        stored.width, stored.height, stored.turn = *size, 0
+        for key, value in changes.items():
+            setattr(stored, key, value)
+        await create_missing_derivatives(db_session, stored, PosixStorage.from_env())
+        if waits:
+            db_session.add(
+                models.PhotoAnalysis(asset_id=asset.id, user_id=stored.user_id)
+            )
+        await db_session.commit()
+        return asset.id
+
+    return _add
+
+
+@pytest.fixture
+def looks(analysis, monkeypatch):
+    """The sizes of the photos the assistant was asked about."""
+    seen = []
+
+    async def look_at(jpeg, *, user_id):
+        with Image.open(io.BytesIO(jpeg)) as image:
+            seen.append(image.size)
+        return PhotoOpinion(
+            look_at.description,
+            ["fog"],
+            look_at.quarters,
+            80,
+            70,
+            60,
+            intent="A quiet morning.",
+            reasons={name: f"{name}!" for name in SCORES},
+        )
+
+    look_at.quarters, look_at.description = 0, "A bridge."
+    seen_by = type("Looks", (), {"sizes": seen, "at": look_at})
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    return seen_by
+
+
+async def _results(db, *ids):
+    rows = [
+        await db.get(models.PhotoAnalysis, id_, populate_existing=True) for id_ in ids
+    ]
+    return [(r.status.value, r.description, r.score, r.search_words) for r in rows]
+
+
+@pytest.mark.asyncio
+async def test_pair_is_analyzed_once(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    raw = await pair_file("DSC_1.ARW", (300, 200))
+    jpeg = await pair_file("dsc_1.jpg", (330, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    # The JPEG, although the RAW file was first.
+    assert looks.sizes == [(330, 220)]
+    first, second = await _results(db_session, raw, jpeg)
+    assert first == second == ("done", "A bridge.", 70, ["fog"])
+    for id_ in (raw, jpeg):
+        detail = (await client.get(f"/v1/assets/{id_}")).json()
+        assert (detail["description"], detail["ai_rating"]) == ("A bridge.", 4)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", [("A.ARW", "A.JPG"), ("B.JPG", "B.ARW")])
+async def test_file_that_comes_later_takes_over_the_result(
+    client, analysis, switched_on, looks, pair_file, db_session, names
+):
+    looks.at.quarters = 1
+    first = await pair_file(names[0], (301, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    second = await pair_file(names[1], (331, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert len(looks.sizes) == 1
+    # Turned like the first one.
+    detail = (await client.get(f"/v1/assets/{second}")).json()
+    assert (detail["width"], detail["height"]) == (220, 331)
+    results = await _results(db_session, first, second)
+    assert results[0] == results[1]
+
+
+@pytest.mark.asyncio
+async def test_upright_file_is_not_turned_like_the_other(
+    client, analysis, switched_on, looks, pair_file
+):
+    looks.at.quarters = 1
+    await pair_file("U.JPG", (302, 200))
+    raw = await pair_file("U.ARW", (220, 332))
+    while await analysis.analyze_waiting({}):
+        pass
+    detail = (await client.get(f"/v1/assets/{raw}")).json()
+    assert (len(looks.sizes), detail["width"], detail["height"]) == (1, 220, 332)
+
+
+@pytest.mark.asyncio
+async def test_photos_that_are_no_pair_are_analyzed_each(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+    db_session.add(other)
+    await db_session.commit()
+    # The same name on another day, another name, and the photo of another account.
+    await pair_file("N.JPG", (303, 200))
+    await pair_file("N.ARW", (304, 200), "2026:05:02 10:00:00")
+    await pair_file("M.ARW", (305, 200))
+    await pair_file("O.JPG", (306, 200))
+    await pair_file("O.ARW", (307, 200), waits=False, user_id=other.id)
+    foreign = await pair_file("P.ARW", (308, 200), waits=False, user_id=other.id)
+    await _analyzed(db_session, foreign, 99, "A secret.")
+    own = await pair_file("P.JPG", (309, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert sorted(w for w, _ in looks.sizes) == [303, 304, 305, 306, 309]
+    assert (await _results(db_session, own))[0][1] == "A bridge."
+
+
+@pytest.mark.asyncio
+async def test_raw_file_is_looked_at_if_the_jpeg_fails(
+    client, analysis, switched_on, looks, pair_file, db_session, monkeypatch
+):
+    async def look_at(jpeg, *, user_id):
+        with Image.open(io.BytesIO(jpeg)) as image:
+            if image.width == 330:
+                raise ValueError("no answer")
+        return await looks.at(jpeg, user_id=user_id)
+
+    monkeypatch.setattr(analysis, "look_at", look_at)
+    raw = await pair_file("F.ARW", (300, 200))
+    jpeg = await pair_file("F.JPG", (330, 220))
+    while await analysis.analyze_waiting({}):
+        pass
+    results = await _results(db_session, raw, jpeg)
+    assert [status for status, *_ in results] == ["done", "failed"]
+
+
+@pytest.mark.asyncio
+async def test_exported_photo_is_not_the_jpeg_of_a_pair(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    async def export(name, size):
+        id_ = await pair_file(name, size)
+        db_session.add(
+            models.AssetFolder(asset_id=id_, user_id=USER, path="Out", exported=True)
+        )
+        await db_session.commit()
+
+    await pair_file("X.ARW", (310, 200))
+    await export("X.JPG", (311, 200))
+    await pair_file("Y.ARW", (312, 200))
+    await pair_file("Y.JPG", (313, 200))
+    await export("y.jpeg", (314, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert sorted(w for w, _ in looks.sizes) == [310, 311, 313, 314]
 
 
 @pytest.mark.asyncio
@@ -810,3 +1094,40 @@ def test_exported_originals_do_not_say_what_the_ai_finds_weak(tmp_path):
     metadata = read_exif(photo)[2]
     assert not [name for name in metadata if ":Ai" in name]
     assert metadata["XMP:Description"] == "A bridge."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chosen", [0, 1])
+async def test_pair_is_judged_again_once(
+    client, analysis, switched_on, looks, pair_file, db_session, chosen
+):
+    # The photos of all tests are in one library.
+    names = [f"J{chosen}.{end}" for end in ("ARW", "JPG")]
+    pair = [await pair_file(name, (320, 200)) for name in names]
+    while await analysis.analyze_waiting({}):
+        pass
+    looks.at.description = "Another bridge."
+    body = {"again": True, "asset_ids": [str(pair[chosen])]}
+    state = (await client.post("/v1/ai/photos", json=body)).json()
+    assert state["waiting"] == 2
+    while await analysis.analyze_waiting({}):
+        pass
+    assert len(looks.sizes) == 2
+    raw, jpeg = await _results(db_session, *pair)
+    assert raw == jpeg and raw[1] == "Another bridge."
+    opinions = [(await client.get(f"/v1/ai/photos/{id_}")).json() for id_ in pair]
+    assert opinions[0] == opinions[1]
+    assert opinions[0]["parts"][0]["reason"]
+
+
+@pytest.mark.asyncio
+async def test_result_without_reasons_is_not_taken_over(
+    client, analysis, switched_on, looks, pair_file, db_session
+):
+    jpeg = await pair_file("K.JPG", (321, 200), waits=False)
+    await _analyzed(db_session, jpeg, 50)
+    raw = await pair_file("K.ARW", (322, 200))
+    while await analysis.analyze_waiting({}):
+        pass
+    assert looks.sizes == [(322, 200)]
+    assert (await _results(db_session, raw))[0][1] == "A bridge."

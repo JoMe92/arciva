@@ -31,6 +31,21 @@ While the functions are on, each imported photo SHALL get a detailed English des
 - **WHEN** a user switches the functions on
 - **THEN** older photos are only analyzed after the user asks for it
 
+### Requirement: One analysis for RAW and JPEG
+The RAW and the JPEG file of one shot SHALL only be sent to the AI once, in a project or not. Both SHALL get the same description, search words and suggested rating with its reasons. Two files belong together if they are in the same account and have the same name and capture time, and no other JPEG or RAW file fits. Photos that are only in folders for exports SHALL be analyzed on their own. If both wait, the JPEG SHALL be sent, and the RAW file only if that fails. Judging one of them again SHALL judge both again, with one request. A result without reasons SHALL NOT be taken over.
+
+#### Scenario: Both files are imported
+- **WHEN** a RAW and a JPEG file of the same shot are imported
+- **THEN** only the JPEG is sent, and both files get its result
+
+#### Scenario: The other file comes later
+- **WHEN** a file is imported whose other file was analyzed before
+- **THEN** it gets that result, and nothing is sent
+
+#### Scenario: Same name, other shot
+- **WHEN** a RAW and a JPEG file have the same name but were taken on different days
+- **THEN** each is analyzed
+
 ### Requirement: Suggested ratings
 The AI SHALL only suggest ratings from 1 to 5 stars. A suggestion SHALL look different from a rating of the user, SHALL NOT be written to files as the rating and SHALL disappear once the user has rated, picked or rejected the photo. The user SHALL be able to take over the suggestions of one or many selected photos in one step, and to undo it. Existing ratings SHALL stay.
 
@@ -97,8 +112,16 @@ The analysis SHALL NOT replace a description that exists, and SHALL NOT turn a p
 - **THEN** the photo is not turned
 
 ### Requirement: The program is not available
-Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings SHALL say why. A photo that fails three times for another reason SHALL be given up until the user asks again.
+Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings and the library SHALL say why. For a limit, they SHALL name which one it is and when it ends, if the program says so, and the settings SHALL say that the photos continue by themselves. Photos SHALL continue shortly after that time, and SHALL be tried in between, as a limit can end earlier. Only limits of the plan SHALL be shown as such. A photo that fails three times for another reason SHALL be given up until the user asks again.
 
 #### Scenario: Limit of the plan
 - **WHEN** the limit is reached during an import
 - **THEN** the photos are imported, and analyzed once there are answers again
+
+#### Scenario: End of the limit
+- **WHEN** the weekly limit of Claude Code is reached and photos wait
+- **THEN** settings and library name the weekly limit with the day and time it ends, in the time zone of the user
+
+#### Scenario: Search at the limit
+- **WHEN** a user searches by meaning while the limit is reached
+- **THEN** the search says so, with the time it ends if known, and can be tried again

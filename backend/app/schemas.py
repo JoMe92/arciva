@@ -147,8 +147,9 @@ class AiState(BaseModel):
     search_service: Optional[str]
     sign_in_command: Optional[str]
     enabled: bool
-    # Why the photos wait.
+    # Why the photos wait, and when the limit of the plan ends, if that is known.
     problem: Optional[str]
+    resets_at: Optional[UtcDatetime]
     # Photos nobody asked about, and those by the state of their analysis.
     new: int
     waiting: int
@@ -298,8 +299,9 @@ class AgentSource(BaseModel):
 class AgentAnswer(BaseModel):
     state: Literal["working", "done", "stopped", "failed"] = "working"
     text: str = ""
-    # Why there is no answer.
+    # Why there is no answer, and when the limit of the plan ends, if that is known.
     problem: Optional[str] = None
+    resets_at: Optional[UtcDatetime] = None
     steps: List[AgentStep] = Field(default_factory=list)
     photos: List[AgentPhoto] = Field(default_factory=list)
     # With those that are not in the list.

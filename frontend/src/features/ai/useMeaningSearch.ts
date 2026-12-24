@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { searchByMeaning } from '../../shared/api/ai'
+import type { RequestError } from '../../shared/api/request'
+import { withReset } from './limitReset'
 import { useAi } from './useAi'
 
 /** Long enough that nobody is still typing. */
@@ -48,7 +50,10 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     pending: active && isFetching,
     /** The best first, or null while there is no answer. */
     photos: active && data ? data.photos : null,
-    error: active && !isFetching && error ? error.message : null,
+    error:
+      active && !isFetching && error
+        ? withReset(error.message, (error as RequestError).retryAt)
+        : null,
     ask,
     leave,
   }

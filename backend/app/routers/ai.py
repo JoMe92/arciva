@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
+from math import ceil
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -41,6 +43,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         sign_in_command=assistants.sign_in_command(user.id) if installed else None,
         enabled=settings.enabled,
         problem=settings.problem,
+        resets_at=settings.resets_at,
         new=counts.get(None, 0),
         waiting=counts.get(models.AnalysisStatus.WAITING, 0),
         done=counts.get(models.AnalysisStatus.DONE, 0),
@@ -130,7 +133,11 @@ async def search(
             db, user.id, body.question, body.project_id
         )
     except assistants.NotReady as exc:
-        raise HTTPException(503, str(exc)) from exc
+        headers = {}
+        if resets_at := getattr(exc, "resets_at", None):
+            left = resets_at - datetime.now(timezone.utc)
+            headers["Retry-After"] = str(max(1, ceil(left.total_seconds())))
+        raise HTTPException(503, str(exc), headers) from exc
     except (OSError, ValueError, asyncio.TimeoutError) as exc:
         raise HTTPException(502, "The search did not work. Please try again.") from exc
     return schemas.AiAnswer(photos=found.asset_ids, searched=found.searched)

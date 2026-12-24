@@ -131,7 +131,17 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
+- An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - No menus in menus. With more than about 12 entries, look for a better place.
+
+`ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
+
+- **Never the only way:** whatever is in it is also in a bar, a menu or a dialog that can be seen.
+- It is for the whole selection if the photo is part of it, and its `title` says so: "3 photos".
+- `menuPlace` decides whether the browser keeps its own menu: in fields, on selected text, and with Shift.
+- What is chosen by its look, such as stars, is a row in `top`: `CullingRows.tsx`, with `data-menu-row` for the arrow keys.
+- As it has everything for a photo, it may have more than 12 entries. Groups keep it readable.
+- What has no menu of its own gets the one of the page: `AppMenu.tsx`. Pages add their actions with `usePageMenu`.
 
 ## Navigation
 
@@ -187,6 +197,10 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Badge
 
 `.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
+
+## Key
+
+`.kbd` shows a key in the list of shortcuts: `<kbd class="kbd">`. Beside an entry of a menu, the key is plain text.
 
 ## Cards and tiles
 

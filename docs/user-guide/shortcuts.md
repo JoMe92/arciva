@@ -29,6 +29,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift`+`P` | Projects |
 | `Shift`+`L` | Library |
 | `Shift`+`A` | Archive |
+| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
 
 ## In a project
 
@@ -87,7 +88,7 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | --- | --- |
 | `/` | Search |
 | `Ctrl`+`A` | Select all photos |
-| `A` | Add the selected photos to a project |
+| `L` | Add the selected photos to a project |
 | `E` | Export the selected photos |
 | `R` / `Shift`+`R` | Turn the selected photos right / left |
 | `Delete` | **Move the selected photos to the trash** |
@@ -101,7 +102,7 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `F` | Show only the photo |
 | `I` | Info |
-| `A` | Add to a project |
+| `L` | Add to a project |
 | `E` | Export |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Delete` | **Move to trash** |

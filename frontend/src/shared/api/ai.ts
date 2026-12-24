@@ -20,6 +20,8 @@ export type AiState = {
   waiting: number
   done: number
   failed: number
+  /** Judged by an earlier version, which kept no reasons. */
+  unexplained: number
 }
 
 const path = '/v1/ai'
@@ -32,6 +34,34 @@ export const switchAi = (enabled: boolean) =>
   })
 /** Asks for all photos that have no description yet. */
 export const analyzeLibrary = () => request<AiState>(`${path}/photos`, { method: 'POST' })
+
+/** Has photos looked at once more: these, or all that were judged without reasons. */
+export const judgeAgain = (assetIds?: string[]) =>
+  request<AiState>(`${path}/photos`, {
+    method: 'POST',
+    body: JSON.stringify({ again: true, asset_ids: assetIds }),
+  })
+
+/** What a suggested rating is based on. */
+export type AiOpinion = {
+  /** From 0 to 100. */
+  score: number
+  rating: number
+  /** What the photo seems to aim for. */
+  intent: string | null
+  parts: {
+    name: 'technique' | 'composition' | 'subject'
+    score: number
+    weight: number
+    /** Unknown if an earlier version judged the photo. */
+    reason: string | null
+  }[]
+  /** What developing or cropping could make better. */
+  improve: string[]
+  judge: string | null
+  judged_at: string | null
+}
+export const getOpinion = (assetId: string) => request<AiOpinion>(`${path}/photos/${assetId}`)
 
 /** Counts only once the user takes it over. */
 export type AiSuggestion = { rating: number; pick: boolean }

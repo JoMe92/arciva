@@ -100,6 +100,7 @@ export function InspectorPanel({
   facts,
   description,
   suggestion,
+  reasons,
   metadataSummary,
   metadataRows,
   metadataWarnings,
@@ -126,6 +127,8 @@ export function InspectorPanel({
   /** What can be seen on the photo. */
   description?: string | null
   suggestion?: AiSuggestion | null
+  /** What the suggestion is based on. */
+  reasons?: React.ReactNode
   metadataSummary: MetadataSummary | null
   metadataRows: InspectorField[]
   metadataWarnings: string[]
@@ -384,7 +387,10 @@ export function InspectorPanel({
                     <Description key={description} text={description} />
                   ) : null}
                   {hasSelection ? (
-                    <KeyDataGrid rows={keyDataRows} />
+                    <>
+                      <KeyDataGrid rows={keyDataRows} />
+                      {reasons ? <div className="mt-3">{reasons}</div> : null}
+                    </>
                   ) : (
                     <p className="text-sm text-[var(--text-muted,#6B645B)]">
                       Select a photo from the gallery to inspect its details.

@@ -7,6 +7,8 @@ import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
+import { AgentButton } from '../../agent/Agent'
+import { useAgentOpen } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
@@ -66,6 +68,7 @@ export default function PhotoViewer({
   const navigate = useNavigate()
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
+  const asking = useAgentOpen()
   const photo = tiles[index].primary
   const isVideo = photo.type === 'VIDEO'
   // A video has controls of its own.
@@ -102,7 +105,7 @@ export default function PhotoViewer({
     else if (event.ctrlKey || event.metaKey) return
     else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
     else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
-    else if (event.key.toLowerCase() === 'a' && !event.altKey && !event.shiftKey) onAdd()
+    else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
@@ -143,7 +146,7 @@ export default function PhotoViewer({
       separated: true,
       label: 'Add to project',
       icon: <FolderPlusIcon className="h-5 w-5" />,
-      shortcut: 'A',
+      shortcut: 'L',
       onSelect: onAdd,
     },
     {
@@ -206,11 +209,12 @@ export default function PhotoViewer({
     <div
       ref={dialogRef}
       role="dialog"
-      aria-modal="true"
+      // The assistant is beside it and must stay within reach.
+      aria-modal={!asking}
       aria-label={photo.original_filename}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
+      className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
     >
       <div
         className={`h-14 flex-shrink-0 items-center px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
@@ -241,6 +245,7 @@ export default function PhotoViewer({
         {compact ? null : (
           <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
         )}
+        <AgentButton onPhoto />
         <button
           type="button"
           onClick={onShowDetails}
@@ -286,6 +291,11 @@ export default function PhotoViewer({
           if (place) setMenuAt(place)
         }}
       >
+        {photoOnly ? (
+          <div className="safe-top absolute right-2 top-2 z-10">
+            <AgentButton onPhoto />
+          </div>
+        ) : null}
         {isVideo ? (
           <VideoPlayer
             key={photo.asset_id}
@@ -330,7 +340,7 @@ export default function PhotoViewer({
       </div>
 
       <div
-        className={`flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
+        className={`viewer-actions flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
           type="button"

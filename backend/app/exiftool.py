@@ -19,6 +19,10 @@ _ANSWER_SECONDS = 60
 _IDLE_SECONDS = 60
 # Windows has its own encoding of names, and opens a console for each program.
 FILE_NAME_OPTIONS = ["-charset", "filename=utf8"] if sys.platform == "win32" else []
+#: Lets exiftool write the tags of Arciva. It has to be the first option.
+OWN_TAGS = ["-config", str(Path(__file__).with_name("exiftool.config"))]
+#: In every file that has them.
+OWN_NAMESPACE = b"https://github.com/JoMe92/arciva/ns/"
 NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 

@@ -5,6 +5,7 @@ const EVERYWHERE: ShortcutSection = {
   title: 'Everywhere',
   keys: [
     ['?', 'Show the shortcuts of this page'],
+    ['A', 'Open or close the assistant, once it is switched on'],
     ['Shift + P', 'Go to the projects'],
     ['Shift + L', 'Go to the library'],
     ['Shift + A', 'Go to the archive'],
@@ -25,7 +26,7 @@ const LIBRARY: ShortcutSection = {
   keys: [
     ['/', 'Search the photos'],
     ['Ctrl + A', 'Select all photos'],
-    ['A', 'Add the selected photos to a project'],
+    ['L', 'Add the selected photos to a project'],
     ['E', 'Export the selected photos'],
     ['R / Shift + R', 'Turn the selected photos right or left'],
     ['Delete', 'Move the selected photos to the trash'],
@@ -40,7 +41,7 @@ const OPEN_PHOTO: ShortcutSection = {
     ['+ / - / 0', 'Zoom in, zoom out, fit'],
     ['F', 'Show only the photo'],
     ['I', 'Info'],
-    ['A', 'Add to a project'],
+    ['L', 'Add to a project'],
     ['E', 'Export'],
     ['R / Shift + R', 'Turn right or left'],
     ['Delete', 'Move to the trash'],

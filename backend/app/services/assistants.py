@@ -80,6 +80,13 @@ def name() -> str:
     return "Codex" if _is_codex() else "Claude Code"
 
 
+def judge() -> str:
+    """Whose opinion of a photo it is, with the model if it is known."""
+    settings = get_settings()
+    model = settings.codex_model if _is_codex() else settings.claude_model
+    return f"{name()} ({model})" if model else name()
+
+
 def company() -> str:
     """Who receives the photos."""
     return "OpenAI" if _is_codex() else "Anthropic"

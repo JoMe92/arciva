@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Text, cast, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -20,7 +20,8 @@ from .annotations import write_photo_metadata
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import GRID_VARIANT, find_file, find_preview
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
-from .photo_opinion import SCORES, PhotoOpinion, look_at
+from .photo_opinion import PhotoOpinion, look_at
+from .photo_suggestions import WEIGHTS, opinion_of
 from .turning import turn_photos
 from .upright import turn_unchecked
 
@@ -32,8 +33,6 @@ POLL_SECONDS = 2
 #: How long all photos of an account wait after the assistant was not available.
 PAUSE_SECONDS = {assistants.SignedOut: 30, assistants.LimitReached: 900}
 OTHER_PAUSE_SECONDS = 60
-
-_WEIGHTS = {"technique": 0.30, "composition": 0.35, "subject": 0.35}
 
 
 class AnalysisSettings(NamedTuple):
@@ -57,7 +56,7 @@ async def save_settings(
 
 
 def score(opinion: PhotoOpinion) -> int:
-    return round(sum(getattr(opinion, name) * w for name, w in _WEIGHTS.items()))
+    return round(sum(getattr(opinion, name) * w for name, w in WEIGHTS.items()))
 
 
 async def queue_photos(
@@ -90,6 +89,64 @@ async def queue_photos(
     return len(wanted)
 
 
+def _unexplained():
+    """Judged by an earlier version, which kept no reasons."""
+    analysis = models.PhotoAnalysis
+    return (
+        (analysis.status == models.AnalysisStatus.DONE)
+        & analysis.score.is_not(None)
+        & cast(analysis.details, Text).not_like('%"reasons"%')
+    )
+
+
+async def count_unexplained(db: AsyncSession, user_id: UUID) -> int:
+    analysis = models.PhotoAnalysis
+    query = (
+        select(func.count())
+        .select_from(analysis)
+        .join(models.Asset, models.Asset.id == analysis.asset_id)
+        .where(
+            analysis.user_id == user_id,
+            models.Asset.status == models.AssetStatus.READY,
+            _unexplained(),
+        )
+    )
+    return await db.scalar(query) or 0
+
+
+async def judge_again(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID] | None = None
+) -> int:
+    """Let the assistant look once more at these photos, or at all that were judged
+    without reasons. What is known about them stays until then."""
+    analysis = models.PhotoAnalysis
+    ready = select(models.Asset.id).where(
+        models.Asset.user_id == user_id,
+        models.Asset.status == models.AssetStatus.READY,
+    )
+    done = await db.execute(
+        update(analysis)
+        .where(
+            analysis.user_id == user_id,
+            analysis.status == models.AnalysisStatus.DONE,
+            analysis.asset_id.in_(ready),
+            (
+                _unexplained()
+                if asset_ids is None
+                else analysis.asset_id.in_(list(asset_ids))
+            ),
+        )
+        .values(
+            status=models.AnalysisStatus.WAITING,
+            attempts=0,
+            error=None,
+            queued_at=datetime.now(timezone.utc),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return done.rowcount
+
+
 async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
     if (await load_settings(db, asset.user_id)).enabled:
         await queue_photos(db, asset.user_id, [asset.id])
@@ -97,6 +154,17 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
 
 
 async def forget_waiting(db: AsyncSession, user_id: UUID) -> None:
+    # Those that wait for a second look keep the result of the first.
+    await db.execute(
+        update(models.PhotoAnalysis)
+        .where(
+            models.PhotoAnalysis.user_id == user_id,
+            models.PhotoAnalysis.status == models.AnalysisStatus.WAITING,
+            models.PhotoAnalysis.finished_at.is_not(None),
+        )
+        .values(status=models.AnalysisStatus.DONE)
+        .execution_options(synchronize_session=False)
+    )
     await db.execute(
         delete(models.PhotoAnalysis).where(
             models.PhotoAnalysis.user_id == user_id,
@@ -160,19 +228,31 @@ async def apply_opinion(
             DESCRIPTION_TAG: new_description,
         }
         index_photo(asset)
+    if analysis.description not in (None, opinion.description):
+        # The search has to learn the new one.
+        await db.execute(
+            delete(models.PhotoVector).where(models.PhotoVector.asset_id == asset_id)
+        )
     analysis.status = models.AnalysisStatus.DONE
     analysis.description = opinion.description
     analysis.search_words = opinion.search_words
     # A suggestion. The ratings themselves belong to the user.
     analysis.score = score(opinion)
-    analysis.details = {name: getattr(opinion, name) for name in SCORES}
-    analysis.turned = turned
+    analysis.details = {
+        **{name: getattr(opinion, name) for name in WEIGHTS},
+        "weights": WEIGHTS,
+        "intent": opinion.intent,
+        "reasons": opinion.reasons,
+        "improve": opinion.improve,
+        "judge": assistants.judge(),
+    }
+    analysis.turned = turned or analysis.turned or 0
     analysis.error = None
     analysis.finished_at = datetime.now(timezone.utc)
     # The stars it suggests are shown, too.
     asset.changed_at = analysis.finished_at
     await db.commit()
-    await write_photo_metadata(asset, None, new_description)
+    await write_photo_metadata(asset, None, new_description, opinion_of(analysis))
 
 
 async def analyze(asset_id: UUID) -> None:
@@ -216,7 +296,12 @@ async def analyze(asset_id: UUID) -> None:
         analysis.attempts += 1
         analysis.error = error
         if analysis.attempts >= MAX_ATTEMPTS or not file:
-            analysis.status = models.AnalysisStatus.FAILED
+            # A second look that fails does not take away the first.
+            analysis.status = (
+                models.AnalysisStatus.DONE
+                if analysis.finished_at
+                else models.AnalysisStatus.FAILED
+            )
         await db.commit()
 
 

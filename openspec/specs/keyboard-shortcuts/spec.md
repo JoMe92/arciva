@@ -20,7 +20,7 @@ Shift + P, Shift + L and Shift + A SHALL open the projects, the library and the 
 - **THEN** the library opens
 
 ### Requirement: Shortcuts do not get in the way
-Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for pages, for `/`, `N`, `E`, `I` and `A` SHALL do nothing while a dialog or a menu is open.
+Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for pages, for `/`, `N`, `E`, `I` and `L` SHALL do nothing while a dialog or a menu is open.
 
 #### Scenario: Name of a project
 - **WHEN** a user types a capital L in the name of a project

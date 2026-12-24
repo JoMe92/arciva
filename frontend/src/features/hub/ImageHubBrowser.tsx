@@ -713,7 +713,7 @@ export default function ImageHubBrowser({
     )
     // The keys are for picked photos.
     const keys: Record<string, string> = picked?.has(tile.id)
-      ? { add: 'A', export: 'E', left: 'Shift + R', right: 'R', trash: 'Delete' }
+      ? { add: 'L', export: 'E', left: 'Shift + R', right: 'R', trash: 'Delete' }
       : {}
     return [
       ...(list.length === 1
@@ -799,7 +799,7 @@ export default function ImageHubBrowser({
     mode === 'page'
       ? {
           '/': () => searchRef.current?.focus(),
-          a: pickedTiles.length ? () => setAdding(pickedTiles) : undefined,
+          l: pickedTiles.length ? () => setAdding(pickedTiles) : undefined,
           escape: picked ? () => setPicked(null) : undefined,
         }
       : {}

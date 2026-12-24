@@ -458,6 +458,24 @@ class Look(Base):
     )
 
 
+class SmartAlbum(Base):
+    """Filters of the library under a name. Its photos are looked up each time."""
+
+    __tablename__ = "smart_albums"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_smart_albums_user_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
 class EditVersion(Base):
     """All edits a photo had in a project, kept under a name."""
 

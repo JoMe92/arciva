@@ -12,7 +12,7 @@ from pydantic import (
     model_validator,
 )
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from enum import Enum
 from uuid import UUID
 
@@ -1425,6 +1425,59 @@ class LookOut(BaseModel):
     id: UUID
     name: str
     adjustments: dict[str, Any]
+
+
+Names = Annotated[
+    List[Annotated[str, Field(max_length=255)]], Field(min_length=1, max_length=50)
+]
+
+
+class AlbumFilters(BaseModel):
+    """The filters of `GET /v1/image-hub/assets` that make sense for later photos."""
+
+    # Whatever is unknown would be lost, and the album would show too much.
+    model_config = ConfigDict(extra="forbid")
+
+    search: Optional[str] = Field(None, min_length=1, max_length=200)
+    types: Optional[
+        Annotated[List[Literal["JPEG", "RAW"]], Field(min_length=1, max_length=2)]
+    ] = None
+    ratings: Optional[
+        Annotated[
+            List[Annotated[int, Field(ge=1, le=5)]], Field(min_length=1, max_length=5)
+        ]
+    ] = None
+    labels: Optional[Annotated[List[ColorLabel], Field(min_length=1, max_length=6)]] = (
+        None
+    )
+    cameras: Optional[Names] = None
+    lenses: Optional[Names] = None
+    dateFrom: Optional[date] = None
+    dateTo: Optional[date] = None
+    aiPicks: Optional[Literal[True]] = None
+
+
+class SmartAlbumIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    filters: AlbumFilters
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("filters")
+    @classmethod
+    def _not_empty(cls, value: AlbumFilters) -> AlbumFilters:
+        if not value.model_dump(exclude_none=True):
+            raise ValueError("An album needs a search or a filter")
+        return value
+
+
+class SmartAlbumOut(BaseModel):
+    id: UUID
+    name: str
+    filters: dict[str, Any]
 
 
 class EditVersionIn(BaseModel):

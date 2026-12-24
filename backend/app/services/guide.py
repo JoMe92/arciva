@@ -55,6 +55,13 @@ TOPICS: dict[str, Topic] = {
         "library",
         ("Search photos",),
     ),
+    "albums": Topic(
+        "In the library, search or set “Filters”, then “Save as album” and a name. The "
+        "album stands above the filters from then on and always shows the photos that "
+        "match now, also new ones.",
+        "library",
+        ("Filters", "Save as album"),
+    ),
     "select": Topic(
         "“Select” above the photos starts choosing several; “Select all” takes all "
         "shown. In a project on a computer, a click with Ctrl or Shift does it without "

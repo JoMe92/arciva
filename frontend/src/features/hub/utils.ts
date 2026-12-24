@@ -46,6 +46,33 @@ export function buildFilters(
   return Object.keys(payload).length ? payload : undefined
 }
 
+export const ALBUMS_KEY = ['smart-albums']
+
+/** The settings of the filters for an album, whose search is separate. */
+export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
+  return {
+    ...createDefaultFilters(),
+    types: new Set(album.types),
+    rating: album.ratings?.length ? Math.min(...album.ratings) : 0,
+    label: album.labels?.[0] ?? 'Any',
+    camera: album.cameras?.[0],
+    lens: album.lenses?.[0],
+    dateFrom: album.dateFrom,
+    dateTo: album.dateTo,
+    aiPicks: album.aiPicks,
+  }
+}
+
+export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
+  const text = (filters: ImageHubAssetFilters = {}) =>
+    JSON.stringify(
+      Object.entries(filters)
+        .map(([key, value]) => [key, Array.isArray(value) ? [...value].sort() : value])
+        .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))
+    )
+  return text(a) === text(b)
+}
+
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   const pairMap = new Map<string, HubTile>()
   const orderedTiles: HubTile[] = []

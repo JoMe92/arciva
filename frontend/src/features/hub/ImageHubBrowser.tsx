@@ -23,9 +23,14 @@ import {
   type Quarters,
 } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import { fetchAlbums } from '../../shared/api/smartAlbums'
+import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
+  ALBUMS_KEY,
   buildFilters,
+  filtersOfAlbum,
+  sameFilters,
   countLabel,
   createDefaultFilters,
   groupAssetsByPair,
@@ -249,6 +254,16 @@ export default function ImageHubBrowser({
     queryFn: () => fetchImageHubFacets(),
     enabled: filtersOpen,
   })
+  // Words that are searched by their meaning cannot be looked up again.
+  const albumFilters = meaning.active ? undefined : filtersPayload
+  const { data: albums = [] } = useQuery({
+    queryKey: ALBUMS_KEY,
+    queryFn: fetchAlbums,
+    enabled: filtersOpen || Boolean(albumFilters),
+  })
+  const activeAlbum = albumFilters
+    ? albums.find((album) => sameFilters(album.filters, albumFilters))
+    : undefined
   const assetQueryKey = ['imagehub-assets', source, filtersPayload]
   const listKey = JSON.stringify(assetQueryKey)
 
@@ -604,7 +619,7 @@ export default function ImageHubBrowser({
     ].filter(Boolean).length
   const sourceLabel =
     tab === 'all'
-      ? 'All photos'
+      ? (activeAlbum?.name ?? 'All photos')
       : tab === 'date'
         ? dateLabel(dateSelection)
         : (activeProject?.name ?? 'Projects')
@@ -764,6 +779,16 @@ export default function ImageHubBrowser({
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
             {compact ? viewSwitch : null}
+            <SmartAlbums
+              albums={albums}
+              active={activeAlbum}
+              filters={albumFilters}
+              onOpen={(album) => {
+                setTab('all')
+                setSearch(album?.filters.search ?? '')
+                setFilters(album ? filtersOfAlbum(album.filters) : createDefaultFilters())
+              }}
+            />
             <div className="flex items-center gap-1 lg:gap-2">
               <span className="sr-only font-medium lg:not-sr-only">Type</span>
               {(['JPEG', 'RAW'] as const).map((type) => {

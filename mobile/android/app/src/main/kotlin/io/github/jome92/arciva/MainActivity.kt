@@ -14,6 +14,7 @@ import com.getcapacitor.BridgeActivity
 import com.getcapacitor.CapConfig
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.card.CardPlugin
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,7 +25,9 @@ class MainActivity : BridgeActivity() {
             .setHostname(host)
             .setHTML5mode(true)
             .create()
-        registerPlugins(listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java))
+        registerPlugins(
+            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java),
+        )
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return

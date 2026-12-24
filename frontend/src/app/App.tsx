@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
 import Agent from '../features/agent/Agent'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
+import CardStatus from '../features/hub/components/CardStatus'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages, sharedToken } from './pages'
@@ -71,6 +72,7 @@ const ProtectedApp: React.FC = () => {
     <>
       <AppRoutes />
       <ImportStatus />
+      <CardStatus />
       <NewVersion />
       <LibraryUpdates />
       <PwaInstallPrompt />

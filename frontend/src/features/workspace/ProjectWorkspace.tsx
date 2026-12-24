@@ -3770,6 +3770,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           >
             <ImportDialog
               projectId={id}
+              projectName={projectName}
               onClose={() => setImportOpen(false)}
               onFiles={(files) => {
                 startImport(files, queryClient, id)

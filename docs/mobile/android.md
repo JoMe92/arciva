@@ -1,6 +1,6 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -25,6 +25,21 @@ Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/
 - The login is that of the interface. If it ends, the backup waits for the next login.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Photos that were deleted on the server are not sent again, and nothing is ever deleted on the phone.
+
+## Memory cards and drives
+
+Connect the card or drive, open the import, and choose "Memory card or drive". Android then asks for a folder. The root of an SD card cannot be chosen since Android 11, so choose `DCIM`. The code is in `mobile/android/…/card/`:
+
+| File | Task |
+| --- | --- |
+| `Card.kt` | Photos and videos in all folders of the card |
+| `CardWorker.kt` | One import, directly or over the phone |
+| `PhoneCopies.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
+
+- **Directly:** the files are read from the card and sent with the `Sender` of the backup.
+- **Copied first (Android 10 and later):** the card can be taken out after the copies. The backup sends them later, also if it is off for all other photos, and puts them into the project.
+- If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
+- Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
 
 ## Get it from GitHub
 

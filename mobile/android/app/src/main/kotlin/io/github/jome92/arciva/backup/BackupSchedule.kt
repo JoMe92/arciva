@@ -25,10 +25,15 @@ object BackupSchedule {
         val work = WorkManager.getInstance(context)
         val settings = BackupSettings(context)
         if (!settings.enabled) {
-            for (name in listOf(RUN, NEW_PHOTOS, REGULAR)) work.cancelUniqueWork(name)
+            work.cancelUniqueWork(NEW_PHOTOS)
+        } else {
+            watch(context, ExistingWorkPolicy.KEEP)
+        }
+        // Photos of a card may still wait for the server.
+        if (!settings.enabled && settings.imports.isEmpty()) {
+            for (name in listOf(RUN, REGULAR)) work.cancelUniqueWork(name)
             return
         }
-        watch(context, ExistingWorkPolicy.KEEP)
         work.enqueueUniquePeriodicWork(
             REGULAR,
             ExistingPeriodicWorkPolicy.UPDATE,
@@ -39,7 +44,7 @@ object BackupSchedule {
     /** Starts now, or as soon as the network allows it. */
     fun run(context: Context, tryAgain: Boolean = false, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
         val settings = BackupSettings(context)
-        if (!settings.enabled) return
+        if (!settings.enabled && settings.imports.isEmpty()) return
         val network = if (settings.mobileData) NetworkType.CONNECTED else NetworkType.UNMETERED
         WorkManager.getInstance(context).enqueueUniqueWork(
             RUN,

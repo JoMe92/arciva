@@ -21,11 +21,15 @@ The settings SHALL offer the AI functions to each account. They SHALL need Claud
 - **THEN** the photos of the other account are not analyzed
 
 ### Requirement: Analyze imported photos
-While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis.
+While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis. Several photos SHALL be analyzed at the same time, as many as configured, and the next one SHALL start as soon as one is done.
 
 #### Scenario: Import
 - **WHEN** a sideways photo is imported
 - **THEN** it can be opened at once, and is upright and described a little later without a reload
+
+#### Scenario: One answer takes long
+- **WHEN** many photos wait and the answer for one of them takes long
+- **THEN** the others are analyzed in the meantime
 
 #### Scenario: Photos from before
 - **WHEN** a user switches the functions on
@@ -112,7 +116,7 @@ The analysis SHALL NOT replace a description that exists, and SHALL NOT turn a p
 - **THEN** the photo is not turned
 
 ### Requirement: The program is not available
-Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings and the library SHALL say why. For a limit, they SHALL name which one it is and when it ends, if the program says so, and the settings SHALL say that the photos continue by themselves. Photos SHALL continue shortly after that time, and SHALL be tried in between, as a limit can end earlier. Only limits of the plan SHALL be shown as such. A photo that fails three times for another reason SHALL be given up until the user asks again.
+Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings and the library SHALL say why. For a limit, they SHALL name which one it is and when it ends, if the program says so, and the settings SHALL say that the photos continue by themselves. Photos SHALL continue shortly after that time, and SHALL be tried in between, as a limit can end earlier. Only limits of the plan SHALL be shown as such. One photo SHALL be enough to find out whether there are answers again. A photo that fails three times for another reason SHALL be given up until the user asks again.
 
 #### Scenario: Limit of the plan
 - **WHEN** the limit is reached during an import

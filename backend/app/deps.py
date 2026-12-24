@@ -1,6 +1,6 @@
 # backend/app/deps.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 from functools import lru_cache
@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     codex_path: str = "codex"
     # The default of Codex if not set.
     codex_model: str = ""
+    # Each is a process that mostly waits for the answer.
+    ai_photos_at_once: int = Field(default=8, ge=1)
     # Holds the sign-ins. Next to the database if not set.
     ai_config_root: str = ""
     # With a key, this service searches by meaning instead of the program above.

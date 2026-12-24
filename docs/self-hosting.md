@@ -188,7 +188,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |
-| The machine runs out of memory during an import | Lower `WORKER_CONCURRENCY` to 1. |
+| The machine runs out of memory during an import | Lower `WORKER_CONCURRENCY` to 1, and `AI_PHOTOS_AT_ONCE` to 2 if the AI functions are on. |
 | All photos are missing after a change | The app started with other folders. Stop it, and compare `ARCIVA_MEDIA`, `ARCIVA_DB` and `docker-compose.local.yml`. The old data is still in the old place, see [From version 0.49 or older](#from-version-049-or-older). |
 
 If this does not help, open an [issue](https://github.com/JoMe92/arciva/issues) with the version, the relevant log lines and what you did. Remove passwords and email addresses first.

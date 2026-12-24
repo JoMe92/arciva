@@ -5,6 +5,7 @@ import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.OpenUpload
 import io.github.jome92.arciva.UnreadableFile
 import io.github.jome92.arciva.readFile
+import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
@@ -154,7 +155,16 @@ class Sender(
             log.keepUpload(file, upload)
             received = ArcivaApi.Received(0, upload.known)
         }
-        if (!received.complete) sendRest(file, upload, received.bytes, checksum.size)
+        if (!received.complete) {
+            try {
+                sendRest(file, upload, received.bytes, checksum.size)
+            } catch (error: ApiError) {
+                if (error.status != 409) throw error
+                // The server was still busy with what arrived before a break. The next run asks it
+                // again how much it has. The file has no fault.
+                throw IOException(error)
+            }
+        }
         api.complete(upload)
         finish(file)
     }

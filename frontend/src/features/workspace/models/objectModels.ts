@@ -120,8 +120,8 @@ export async function findObject(
   points: ObjectPoint[],
   report: Report
 ): Promise<FoundObject> {
-  const image = await photoPixels(source.url, 1024)
-  const job: ModelJob = { type: 'find', photo: source.url, image, points }
+  const image = await photoPixels(source.url, 1024, source.film)
+  const job: ModelJob = { type: 'find', photo: source.url + JSON.stringify(source.film ?? ''), image, points }
   return (
     (await onDevice<FoundObject>(job, report)) ?? (await findObjectOnServer(source.assetId, points))
   )

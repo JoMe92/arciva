@@ -1,0 +1,5 @@
+- [x] Development and analysis in the native module
+- [x] The same development in the browser, tested with shared examples
+- [x] API, film data, search, exports and backups
+- [x] Studio on computers and phones
+- [x] User guide, API overview and assistant

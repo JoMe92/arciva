@@ -5,6 +5,7 @@ import { commonCulling, SlidersIcon } from './components/MobileComponents'
 import CullingRows from './components/CullingRows'
 import type { InteractionPatch, Photo } from './types'
 import TurnIcon from '../../components/TurnIcon'
+import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import {
@@ -38,6 +39,7 @@ type PhotoActions = {
   onChangeDate?: () => void
   onChangePlace?: () => void
   onChangeTexts?: () => void
+  onChangeFilmData?: () => void
   onExport?: () => void
   onRemove?: (target: 'project' | 'trash') => void
 }
@@ -163,6 +165,12 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
         label: 'Title and keywords',
         icon: <LabelIcon className={ICON} />,
         onSelect: actions.onChangeTexts,
+      },
+      {
+        key: 'film-data',
+        label: 'Film data',
+        icon: <FilmIcon className={ICON} />,
+        onSelect: actions.onChangeFilmData,
       },
       {
         key: 'export',

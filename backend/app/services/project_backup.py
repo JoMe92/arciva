@@ -71,6 +71,7 @@ class SavedPhoto(BaseModel):
     taken_at: datetime | None = None
     turn: int | None = Field(default=None, ge=0, le=3)
     texts: schemas.PhotoTexts | None = None
+    film: schemas.FilmData | None = None
     place: schemas.ChosenPlace | None = None
     keywords: list[str] | None = None
     #: Where it was when it was imported.
@@ -171,6 +172,7 @@ async def collect(
                 "taken_at": _utc(photo.taken_at) if photo.date_chosen else None,
                 "turn": photo.turn,
                 "texts": photo.texts,
+                "film": photo.film,
                 "place": photo.place,
                 "keywords": photo.keywords,
                 "folders": folders[photo.id],
@@ -428,6 +430,7 @@ async def _asset_for(
             if photo.texts
             else None
         ),
+        film=photo.film.known() or None if photo.film else None,
         place=photo.place.model_dump() if photo.place else None,
         keywords=photo.keywords,
     )

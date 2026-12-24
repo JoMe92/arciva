@@ -9,6 +9,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm.exc import StaleDataError
 from uuid import UUID
 from fastapi.responses import FileResponse
+from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..middleware import STREAMED
 from .. import models, schemas
@@ -446,6 +447,10 @@ async def get_region(
     source = derivatives.find_full_size(asset, storage)
     # The standard is what the photo was imported with.
     profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    is_film = bool(body.adjustments and body.adjustments.film)
+    if is_film:
+        # The file from the import has 8 bits only, too few for a negative.
+        profile = profile or camera_profiles.STANDARD
     raw_file = _raw_file(asset, storage) if profile else None
     if raw_file:
         source = raw_file
@@ -462,6 +467,7 @@ async def get_region(
         asset.turn or 0,
         profile if raw_file else None,
         storage.edit_images(asset.id),
+        is_film,
     )
     # Rendering takes a while and needs no connection to the database.
     await db.close()
@@ -985,7 +991,7 @@ async def save_quick_fix(
         current_edits = dict(metadata.edits or {})
         quick_fix_payload = body.model_dump(mode="json", exclude_none=True)
         # A page from before an update does not know these and must not delete them.
-        for name in ("layers", "retouch"):
+        for name in ("film", "layers", "retouch"):
             if name not in body.model_fields_set:
                 quick_fix_payload[name] = (current_edits.get("quick_fix") or {}).get(
                     name
@@ -1046,4 +1052,50 @@ async def suggest_adjustments(
         )
     )
     assets = (await db.scalars(query)).all()
-    return await suggestions.suggest(assets, PosixStorage.from_env())
+    states = await db.execute(
+        select(models.ProjectAsset.asset_id, models.MetadataState.edits)
+        .join(
+            models.MetadataState,
+            models.MetadataState.link_id == models.ProjectAsset.id,
+        )
+        .where(
+            models.ProjectAsset.project_id == project_id,
+            models.ProjectAsset.user_id == current_user.id,
+            models.ProjectAsset.asset_id.in_([asset.id for asset in assets]),
+        )
+    )
+    films = {
+        asset_id: film
+        for asset_id, edits in states
+        if (film := ((edits or {}).get("quick_fix") or {}).get("film"))
+    }
+    return await suggestions.suggest(assets, PosixStorage.from_env(), films)
+
+
+@router.post(
+    "/projects/{project_id}/assets/film-analysis",
+    response_model=dict[UUID, schemas.FilmAnalysis],
+)
+async def analyse_film(
+    project_id: UUID,
+    body: schemas.FilmAnalysisRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Values that develop scans of film, and where the picture is. Nothing is saved.
+
+    Photos without a preview are missing in the answer.
+    """
+    await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
+    query = (
+        select(models.Asset)
+        .join(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
+        .where(
+            models.ProjectAsset.project_id == project_id,
+            models.ProjectAsset.user_id == current_user.id,
+            models.Asset.id.in_(set(body.asset_ids)),
+            models.Asset.format.not_in(VIDEO_FORMATS),
+        )
+    )
+    assets = (await db.scalars(query)).all()
+    return await suggestions.analyse_film(assets, PosixStorage.from_env(), body.kind)

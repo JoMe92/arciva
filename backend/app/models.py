@@ -288,6 +288,9 @@ class Asset(Base):
     # What the user wrote: title, caption, keywords and copyright. These replace those
     # in the file, also if they are empty. What is missing here is as in the file.
     texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # What the user knows about a photo on film: the film, the camera, the frame and so
+    # on. See `schemas.FilmData`.
+    film: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Where the user says the photo was taken: latitude and longitude, or both without a
     # value for nowhere. NULL is the place in the file.
     place: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

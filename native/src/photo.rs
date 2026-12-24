@@ -1,3 +1,4 @@
+use crate::film;
 use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
@@ -275,7 +276,11 @@ pub fn render(
     long_edge: Option<u32>,
     images: Option<&Path>,
 ) -> Result<Rendered, String> {
-    let (image, icc) = photo.into_rgb();
+    let (mut image, mut icc) = photo.into_rgb();
+    if let Some(film) = film::of_edits(adjustments)? {
+        image = film.develop(image);
+        icc = icc.filter(|_| film.keeps_profile());
+    }
     let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)

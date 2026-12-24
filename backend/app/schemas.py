@@ -667,6 +667,8 @@ class AssetDetail(BaseModel):
     description: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
     copyright: Optional[str] = None
+    #: What the user knows about a photo on film, see `FilmData`.
+    film: Optional[Dict[str, Any]] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     # Suggested, which the user has not decided yet.
@@ -899,6 +901,84 @@ class PhotoTextsChange(PhotoTexts):
             self.photos
         ):
             raise ValueError("Give either photos and changes, or the texts of photos.")
+        return self
+
+
+Aperture = Annotated[float, Field(gt=0, le=1000)]
+FilmSpeed = Annotated[int, Field(ge=1, le=1_000_000)]
+FrameNumber = Annotated[int, Field(ge=0, le=100_000)]
+
+
+def _exposure_time(value: Any) -> Any:
+    """In seconds, as it is on the dial of a camera: 1/125 or 0.5."""
+    if not isinstance(value, str):
+        return value
+    if not value.strip():
+        return ""
+    text = value.replace(" ", "").rstrip('s"”').replace(",", ".")
+    match = re.fullmatch(r"(\d{1,6}(?:\.\d{1,4})?)(?:/(\d{1,6}))?", text)
+    if not match or not float(match[1]) or match[2] and not int(match[2]):
+        raise ValueError("Give the exposure time in seconds, such as 1/125 or 0.5.")
+    return text
+
+
+class FilmData(BaseModel):
+    """What a scan of film does not know about the photo. The names are those of the
+    form. What is missing is unknown."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The film, such as Kodak Portra 400.
+    stock: Optional[OneLine] = Field(None, max_length=100)
+    #: Such as 35 mm or 6 × 7.
+    format: Optional[OneLine] = Field(None, max_length=40)
+    #: The speed the photo was exposed for.
+    iso: Optional[FilmSpeed] = None
+    camera: Optional[OneLine] = Field(None, max_length=100)
+    lens: Optional[OneLine] = Field(None, max_length=100)
+    aperture: Optional[Aperture] = None
+    shutter: Annotated[Optional[str], BeforeValidator(_exposure_time)] = None
+    roll: Optional[OneLine] = Field(None, max_length=60)
+    frame: Optional[FrameNumber] = None
+    #: How it was developed: process, developer, push or pull.
+    process: Optional[OneLine] = Field(None, max_length=200)
+    lab: Optional[OneLine] = Field(None, max_length=100)
+    scanner: Optional[OneLine] = Field(None, max_length=100)
+
+    def known(self) -> dict[str, Any]:
+        """Without the fields that are missing or empty."""
+        values = self.model_dump(exclude_none=True)
+        return {name: value for name, value in values.items() if value != ""}
+
+
+class FilmDataOf(BaseModel):
+    asset_id: UUID
+    film: FilmData
+
+
+class FilmDataChanged(FilmDataOf):
+    previous: FilmData
+
+
+class FilmDataChange(BaseModel):
+    """Either the same change for all photos, or what each photo had, to undo one."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    #: Fields that are missing stay as they are. Empty ones and null are removed.
+    film: Optional[FilmData] = None
+    #: Numbers the frames in the order of the photos, beginning with this one.
+    first_frame: Optional[FrameNumber] = None
+    photos: Optional[List[FilmDataOf]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "FilmDataChange":
+        changes = self.first_frame is not None or bool(
+            self.film and self.film.model_fields_set
+        )
+        if (self.photos is None) == (self.asset_ids is None) or changes == bool(
+            self.photos
+        ):
+            raise ValueError("Give either photos and changes, or the data of photos.")
         return self
 
 
@@ -1823,7 +1903,63 @@ class Patch(BaseModel):
 RetouchStep = Annotated[Union[Repair, Patch], Field(discriminator="type")]
 
 
+Triple = Tuple[Share, Share, Share]
+Exponent = Annotated[float, Field(ge=0.1, le=10)]
+
+
+class FilmPaper(BaseModel):
+    """How a development profile prints the tones. See native/src/film.rs."""
+
+    contrast: Change = 0.0
+    saturation: Annotated[float, Field(ge=0, le=3)] = 1.0
+    #: Exponents for red, green and blue.
+    curve: Tuple[Exponent, Exponent, Exponent] = (1.0, 1.0, 1.0)
+    #: The color of black and of white.
+    low: Triple = (0.0, 0.0, 0.0)
+    high: Triple = (1.0, 1.0, 1.0)
+
+
+class FilmSettings(BaseModel):
+    """Develops a scan of film, before all other edits."""
+
+    kind: Literal["color", "bw", "slide"]
+    #: Values of the scan that become black and white. In a negative, black is the
+    #: bright film base.
+    black: Triple
+    white: Triple
+    brightness: Change = 0.0
+    contrast: Change = 0.0
+    blacks: Change = 0.0
+    whites: Change = 0.0
+    temperature: Change = 0.0
+    tint: Change = 0.0
+    saturation: Annotated[float, Field(ge=0, le=3)] = 1.0
+    #: Only to show which one was chosen. Its values are in `paper`.
+    profile: Optional[str] = Field(default=None, max_length=80)
+    paper: Optional[FilmPaper] = None
+
+
+class FilmAnalysisRequest(BaseModel):
+    asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)
+    #: What is on the scans. Found out for each photo if empty.
+    kind: Optional[Literal["color", "bw", "slide"]] = None
+
+
+class FilmAnalysis(BaseModel):
+    """Values that develop a scan."""
+
+    kind: Literal["color", "bw", "slide"]
+    black: Triple
+    white: Triple
+    brightness: float
+    temperature: float
+    tint: float
+    #: The picture without the holder and the edge of the film.
+    crop: Optional[CropSettings] = None
+
+
 class QuickFixAdjustments(BaseModel):
+    film: Optional[FilmSettings] = None
     #: Camera profile of a RAW photo, see services/camera_profiles.py.
     profile: Optional[str] = Field(default=None, max_length=80)
     crop: Optional[CropSettings] = None
@@ -1986,15 +2122,15 @@ class PhotoRegionIn(BaseModel):
 
 
 class LookAdjustments(QuickFixAdjustments):
-    """Crop, geometry, distortion and repairs depend on the single photo, and so do
-    layers whose mask was painted or found in it."""
+    """Film, crop, geometry, distortion and repairs depend on the single photo, and so
+    do layers whose mask was painted or found in it."""
 
     @model_validator(mode="before")
     @classmethod
     def _drop_framing(cls, value: Any) -> Any:
         if not isinstance(value, dict):
             return value
-        framing = {"crop", "geometry", "distortion", "retouch"}
+        framing = {"film", "crop", "geometry", "distortion", "retouch"}
         return {key: item for key, item in value.items() if key not in framing}
 
     @field_validator("layers")

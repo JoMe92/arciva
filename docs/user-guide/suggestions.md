@@ -95,6 +95,8 @@ The normal search finds words while you type. **Search by meaning** finds photos
 | Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
+**Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
+
 You can close the chat during a long task. A dot on its button shows when it is done.
 
 In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.

@@ -9,6 +9,7 @@ import LinkIcon from '../shared/icons/LinkIcon'
 import MapIcon from '../shared/icons/MapIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
+import { useNarrowPage, useRoomBesideAgent } from '../features/agent/agentSize'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { droppedFiles } from '../shared/droppedFiles'
 import { isPhotoFile, photoFiles } from '../shared/photoFiles'
@@ -24,6 +25,8 @@ const LINKS = [
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
+  const room = useRoomBesideAgent()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -58,7 +61,7 @@ export default function Library() {
           onSelect: () => navigate(to),
         }))}
       >
-        {compact
+        {compact || narrow
           ? null
           : LINKS.map(({ to, label, Icon }) => (
               <Link
@@ -70,7 +73,9 @@ export default function Library() {
               >
                 <Icon className="h-4 w-4" />
                 {/* Narrower windows have no room for the names. */}
-                <span className="max-xl:hidden">{label}</span>
+                <span className={room !== null && room < 1280 ? 'hidden' : 'max-xl:hidden'}>
+                  {label}
+                </span>
               </Link>
             ))}
         <button

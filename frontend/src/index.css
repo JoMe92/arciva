@@ -455,7 +455,7 @@ body:has(.nav-rail) #root .safe-x {
   .agent-panel {
     top: 0;
     left: auto;
-    width: 380px;
+    width: var(--agent-width, 380px);
     height: auto;
     max-height: none;
     border-top-width: 0;
@@ -476,12 +476,37 @@ body:has(.nav-rail) #root .safe-x {
 
 @media (min-width: 1280px) and (min-height: 500px) {
   body[data-agent='open'] #root {
-    padding-right: 380px;
+    padding-right: var(--agent-width, 380px);
+  }
+
+  /* Bars above the page are in its middle, not in the middle of the screen. */
+  body[data-agent='open'] .beside-agent {
+    right: calc(var(--agent-width, 380px) + 1rem);
   }
 
   body[data-agent='open'] .agent-panel {
     box-shadow: none;
   }
+}
+
+/* After the sizes above, which it replaces on every screen. */
+.agent-panel[data-full] {
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border-width: 0;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Lines stay short enough to read. */
+.agent-column {
+  max-width: 48rem;
+  margin-inline: auto;
 }
 
 .agent-thinking {

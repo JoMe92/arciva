@@ -1,0 +1,166 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  allowBackup,
+  BACKUP_KEY,
+  changeBackup,
+  fetchBackup,
+  runBackup,
+  type BackupChange,
+  type BackupStatus,
+} from '../shared/backup'
+import { isNative } from '../shared/native'
+
+const PROBLEMS: Record<string, string> = {
+  'not-permitted':
+    'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.',
+  'other-account':
+    'The backup belongs to another account of this server. Turn it off and on again to use yours.',
+  'signed-out': 'You were logged out. The backup goes on after the next login.',
+  'no-connection': 'The server does not answer. The backup tries it again later.',
+}
+
+const photos = (count: number) => (count === 1 ? '1 photo' : `${count} photos`)
+
+function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: BackupStatus) {
+  const waiting = all - done - failed.length
+  if (!enabled) return null
+  if (!all) return 'There are no photos in the chosen albums.'
+  if (!waiting) return failed.length ? null : `${photos(all)} backed up.`
+  return `${done} of ${photos(all)} backed up. ${running ? 'Backing up now.' : `${waiting} waiting.`}`
+}
+
+/** The backup of the phone. Only the app for phones has it. */
+export default function BackupSettings() {
+  const queryClient = useQueryClient()
+  const { data, error } = useQuery({
+    queryKey: BACKUP_KEY,
+    queryFn: fetchBackup,
+    enabled: isNative(),
+    refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
+  })
+  const save = {
+    onSuccess: (status: BackupStatus) => queryClient.setQueryData(BACKUP_KEY, status),
+  }
+  const change = useMutation({
+    mutationFn: async (wanted: BackupChange) => {
+      if (wanted.enabled) {
+        const status = await allowBackup()
+        if (!status.permitted) throw new Error(PROBLEMS['not-permitted'])
+      }
+      return changeBackup(wanted)
+    },
+    ...save,
+  })
+  const run = useMutation({ mutationFn: runBackup, ...save })
+  if (!data) {
+    return error ? (
+      <p role="alert" className="field-error">
+        {error.message}
+      </p>
+    ) : null
+  }
+
+  const enabled = change.isPending ? (change.variables.enabled ?? data.enabled) : data.enabled
+  const albums = data.albums ?? []
+  const failed = data.failed ?? []
+  const status = summary(data)
+  const problem = enabled && data.problem ? (PROBLEMS[data.problem] ?? data.problem) : null
+  const failure = change.error ?? run.error
+
+  const choose = (id: string, chosen: boolean) =>
+    change.mutate({
+      albums: albums
+        .filter((album) => (album.id === id ? chosen : album.chosen))
+        .map((album) => album.id),
+    })
+
+  return (
+    <section className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-[15px] font-semibold">Backup of this phone</h3>
+      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
+        Back up new photos and videos
+        <input
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={enabled}
+          disabled={change.isPending}
+          onChange={(event) => change.mutate({ enabled: event.target.checked })}
+        />
+      </label>
+      <p className="field-hint">
+        They go to your library, also while the app is closed. Photos you delete there stay on the
+        phone and are not sent again.
+      </p>
+      {enabled ? (
+        <>
+          <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
+            Also with mobile data
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={data.mobileData}
+              disabled={change.isPending}
+              onChange={(event) => change.mutate({ mobileData: event.target.checked })}
+            />
+          </label>
+          {albums.length ? (
+            <fieldset disabled={change.isPending} className="max-w-sm">
+              <legend className="field-label mb-1">Albums</legend>
+              {albums.map(({ id, name, photos: count, chosen }) => (
+                <label key={id} className="flex min-h-control items-center gap-3 text-body">
+                  <input
+                    type="checkbox"
+                    checked={chosen}
+                    onChange={(event) => choose(id, event.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-primary"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  <span className="text-caption text-text-muted">{count}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          {status ? (
+            <div role="status" className="space-y-1 text-body">
+              <p>{status}</p>
+              {data.sending ? (
+                <p className="truncate text-caption text-text-muted">
+                  {data.sending.name} ·{' '}
+                  {Math.floor((100 * data.sending.sent) / Math.max(data.sending.size, 1))}%
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {problem ? <p className="message message--warning">{problem}</p> : null}
+          {failed.length ? (
+            <details className="message message--warning">
+              <summary>{photos(failed.length)} could not be backed up</summary>
+              <ul className="mt-2 space-y-1 break-words">
+                {failed.slice(0, 20).map(({ name, reason }, index) => (
+                  <li key={index}>
+                    {name}: {reason}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={data.running || run.isPending}
+            onClick={() => run.mutate()}
+          >
+            Back up now
+          </button>
+        </>
+      ) : null}
+      {failure ? (
+        <p role="alert" className="field-error">
+          {failure.message}
+        </p>
+      ) : null}
+    </section>
+  )
+}

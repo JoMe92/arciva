@@ -12,6 +12,8 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.CapConfig
+import io.github.jome92.arciva.backup.BackupPlugin
+import io.github.jome92.arciva.backup.BackupSchedule
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,12 +24,15 @@ class MainActivity : BridgeActivity() {
             .setHostname(host)
             .setHTML5mode(true)
             .create()
-        registerPlugins(listOf(ServerPlugin::class.java, FilesPlugin::class.java))
+        registerPlugins(listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java))
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
         bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
+        // While the app is open, Android lets a long backup run without a break.
+        BackupSchedule.update(this)
+        BackupSchedule.run(this)
         onBackPressedDispatcher.addCallback(this) {
             if (bridge.webView.canGoBack()) bridge.webView.goBack() else moveTaskToBack(true)
         }

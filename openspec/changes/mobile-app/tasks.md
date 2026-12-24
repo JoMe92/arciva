@@ -16,6 +16,8 @@
   - [x] App for Android with the existing interface, connection with a server, sharing and saving
   - [ ] Checked on a device
 - [ ] 3.3 Backup in the background
+  - [x] Choice of albums, only what the server does not know, goes on after a break
+  - [ ] Checked on a device for a few days, with the app closed
 
 ## 4. Android: offline
 - [ ] 4.0 Rust packages for rendering without Python

@@ -40,6 +40,30 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 - **WHEN** a photo was deleted for good on the server and is still on the phone
 - **THEN** the backup does not bring it back
 
+#### Scenario: Turned on for the first time
+- **WHEN** a user turns the backup on and allows the access to the photos
+- **THEN** the photos of the camera are sent, and the user can add other albums
+
+#### Scenario: Only some photos are allowed
+- **WHEN** a user lets the app see only selected photos
+- **THEN** the backup stays off, and the app says what is missing
+
+#### Scenario: Place of a photo
+- **WHEN** a photo contains the place where it was taken
+- **THEN** the server gets the file unchanged, with the place
+
+#### Scenario: Mobile data
+- **WHEN** the phone has only mobile data, and the user has not allowed it
+- **THEN** the backup waits for another network
+
+#### Scenario: Another account or server
+- **WHEN** somebody else logs in on the phone, or the app is connected with another server
+- **THEN** no photos are sent until the backup is turned on again
+
+#### Scenario: One file cannot be sent
+- **WHEN** a file is too large for the server or cannot be read
+- **THEN** the other files are sent, and the settings name the file and the reason
+
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.
 

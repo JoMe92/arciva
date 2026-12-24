@@ -24,6 +24,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The import window](images/import.webp "Import")
 
 - **Search the library** by name, camera, lens, keyword and date, or filter it. [Find photos](library.md#find-photos)
+- **Smart albums** keep a search with filters and fill themselves. [Smart albums](library.md#smart-albums)
 - **Work with many photos at once**: add to a project, export, turn, change the date, move to the trash. [Work with several photos](library.md#work-with-several-photos)
 
 ![The library with three selected photos and the actions for them](images/library-select.webp "The library holds every photo once.")

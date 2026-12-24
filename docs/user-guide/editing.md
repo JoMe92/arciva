@@ -9,7 +9,8 @@ Edits belong to the project. In another project, the same photo can look differe
 ## Basics
 
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
-- **Before and after:** hold the compare button or `B`.
+- **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
+- **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Reset one value:** click or tap the number next to its slider.
 - **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu.
@@ -24,6 +25,7 @@ Edits belong to the project. In another project, the same photo can look differe
 | --- | --- |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. |
+| **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows. |
 | **Curves** | Brightness curve for all colours, or for red, green and blue alone. |
@@ -83,6 +85,14 @@ For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo
 ## Your own looks
 
 When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
+
+## Versions of a photo
+
+To keep a result and try something else, open **Versions**, enter a name and press **Save**. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
+
+A version belongs to the photo in this project. If you save under a name that already exists, that version is replaced. The original photo stays as it is, and versions need almost no space. A photo can have up to 50.
+
+An export uses the edits that the photo shows at that moment. To export several versions, choose and export one after the other.
 
 ## Turn photos
 

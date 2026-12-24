@@ -1,6 +1,9 @@
+import re
+
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     EmailStr,
     Field,
@@ -531,8 +534,10 @@ class AssetDetail(BaseModel):
     preview_url: Optional[str]
     derivatives: List[AssetDerivativeOut] = Field(default_factory=list)
     metadata: Optional[Dict[str, Any]] = None
+    title: Optional[str] = None
     description: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
+    copyright: Optional[str] = None
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False
@@ -664,6 +669,72 @@ class PhotoDatesChange(BaseModel):
         return self
 
 
+MAX_KEYWORD = 200
+MAX_KEYWORDS = 1000
+
+
+def _one_line(value: Any) -> Any:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+def _keyword_list(value: Any) -> Any:
+    """Without empty and repeated ones, whatever their case is."""
+    if not isinstance(value, list):
+        return value
+    words: dict[str, str] = {}
+    for word in map(_one_line, value):
+        if not isinstance(word, str):
+            return value
+        if word:
+            words.setdefault(word.casefold(), word)
+    return list(words.values())
+
+
+# Title, caption and copyright have the lengths that IPTC, the oldest of the standards
+# in the files, allows.
+OneLine = Annotated[str, BeforeValidator(_one_line)]
+Keyword = Annotated[str, Field(max_length=MAX_KEYWORD)]
+Keywords = Annotated[
+    List[Keyword], BeforeValidator(_keyword_list), Field(max_length=MAX_KEYWORDS)
+]
+
+
+class PhotoTexts(BaseModel):
+    """What is missing stays as it is. Empty texts replace those in the file, too."""
+
+    title: Optional[OneLine] = Field(None, max_length=64)
+    caption: Optional[OneLine] = Field(None, max_length=2000)
+    keywords: Optional[Keywords] = None
+    copyright: Optional[OneLine] = Field(None, max_length=128)
+
+
+class PhotoTextsOf(BaseModel):
+    asset_id: UUID
+    texts: PhotoTexts
+
+
+class PhotoTextsChanged(PhotoTextsOf):
+    previous: PhotoTexts
+
+
+class PhotoTextsChange(PhotoTexts):
+    """Either the same change for all photos, or what each photo had, to undo one."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    add_keywords: Optional[Keywords] = None
+    remove_keywords: Optional[Keywords] = None
+    photos: Optional[List[PhotoTextsOf]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoTextsChange":
+        changes = self.model_dump(exclude={"asset_ids", "photos"}, exclude_none=True)
+        if (self.photos is None) == (self.asset_ids is None) or bool(changes) == bool(
+            self.photos
+        ):
+            raise ValueError("Give either photos and changes, or the texts of photos.")
+        return self
+
+
 class AssetInteractionUpdateOut(BaseModel):
     items: List[AssetListItem]
 
@@ -705,6 +776,36 @@ class ExportJobStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class ExportSharpening(str, Enum):
+    NONE = "none"
+    LOW = "low"
+    STANDARD = "standard"
+    HIGH = "high"
+
+
+class ExportWatermark(BaseModel):
+    text: str = Field(min_length=1, max_length=100)
+    place: Literal["top-left", "top-right", "center", "bottom-left", "bottom-right"] = (
+        "bottom-right"
+    )
+    # Width as a part of the photo.
+    size: float = Field(default=0.25, ge=0.05, le=1)
+    opacity: float = Field(default=0.6, ge=0.1, le=1)
+    tone: Literal["light", "dark"] = "light"
+
+    @field_validator("text")
+    @classmethod
+    def one_line(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("The watermark needs a text")
+        return value
+
+
+# What {…} in the name of an exported file can stand for.
+EXPORT_NAME_PARTS = ("name", "number", "date", "time", "project", "camera")
+
+
 class ExportJobSettings(BaseModel):
     output_format: ExportOutputFormat = ExportOutputFormat.JPEG
     raw_handling: ExportRawStrategy = ExportRawStrategy.DEVELOPED
@@ -716,6 +817,26 @@ class ExportJobSettings(BaseModel):
     include_location: bool = False
     # Otherwise the photos are exported as they were taken.
     include_edits: bool = True
+    # Like "{date}-{number}". Without it, files keep the names of the originals.
+    name_pattern: Optional[str] = Field(default=None, max_length=120)
+    # The first {number}, for clients that export photos one by one.
+    first_number: int = Field(default=1, ge=1, le=1_000_000)
+    sharpening: ExportSharpening = ExportSharpening.NONE
+    watermark: Optional[ExportWatermark] = None
+    # The largest JPEG in KB. The quality is lowered as far as necessary.
+    max_file_kb: Optional[int] = Field(default=None, ge=50, le=100_000)
+
+    @field_validator("name_pattern")
+    @classmethod
+    def known_name_parts(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        for part in re.findall(r"\{([^{}]*)\}", value):
+            if part not in EXPORT_NAME_PARTS:
+                raise ValueError(
+                    f"{{{part}}} is unknown. Possible: "
+                    + ", ".join(f"{{{name}}}" for name in EXPORT_NAME_PARTS)
+                )
+        return value or None
 
     @model_validator(mode="after")
     def validate_resize(self):
@@ -1319,6 +1440,23 @@ class LookIn(BaseModel):
 
 
 class LookOut(BaseModel):
+    id: UUID
+    name: str
+    adjustments: dict[str, Any]
+
+
+class EditVersionIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    #: Empty for the photo without edits.
+    adjustments: QuickFixAdjustments
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class EditVersionOut(BaseModel):
     id: UUID
     name: str
     adjustments: dict[str, Any]

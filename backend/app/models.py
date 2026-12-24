@@ -236,6 +236,9 @@ class Asset(Base):
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # From another program. Those in the file itself are in metadata_json.
     keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # What the user wrote: title, caption, keywords and copyright. These replace those
+    # in the file, also if they are empty. What is missing here is as in the file.
+    texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise, that the user or the import gave the photo
     # after its orientation in the file was applied.
     # Width and height are those of the turned photo.
@@ -487,6 +490,28 @@ class Look(Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class EditVersion(Base):
+    """All edits a photo had in a project, kept under a name."""
+
+    __tablename__ = "edit_versions"
+    __table_args__ = (
+        UniqueConstraint("link_id", "name", name="uq_edit_versions_link_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_assets.link_id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Same format as MetadataState.edits. Turning a photo changes both.
+    edits: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 

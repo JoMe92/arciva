@@ -19,6 +19,7 @@ from .routers import (
     assets,
     settings,
     hub,
+    edit_versions,
     looks,
     moves,
     trash,
@@ -193,7 +194,7 @@ def create_app() -> FastAPI:
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
-    app = FastAPI(title="Arciva API", version="0.48.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.49.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -216,6 +217,7 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(edit_versions.router)
     app.include_router(moves.router)
     app.include_router(trash.router)
     app.include_router(export_jobs.router)

@@ -100,9 +100,11 @@ import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
@@ -116,6 +118,7 @@ import {
 } from '../ai/suggestions'
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
+import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar from '../../components/NoticeBar'
@@ -127,7 +130,7 @@ import {
   restoreFromTrash,
   restoreToProject,
 } from '../../shared/api/trash'
-import { CompareButton, useEditShortcuts } from './components/CompareButton'
+import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
@@ -736,6 +739,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   // While true, the open photo is shown without its edits.
   const [comparing, setComparing] = useState(false)
+  /** Before and after side by side. Stays on for the next photos. */
+  const [split, setSplit] = useState(false)
+  const { aids, toggle: toggleAid } = usePhotoAids()
   const [copiedEdits, setCopiedEdits] = useState<QuickFixState | null>(null)
 
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
@@ -1925,7 +1931,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useAgentChanges(() => void refreshAssets())
   const refreshAfterTurn = useCallback(() => {
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(asset-detail|imagehub-|projects$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) => /^(asset-detail|edit-versions|imagehub-|projects$)/.test(String(queryKey[0])),
     })
   }, [queryClient])
   const { turn, turnUpright, turningRef, inOrder } = useTurnPhotos({
@@ -2134,6 +2140,35 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
   )
+  /** Brings back all edits of the open photo, with its crop. */
+  const applyVersion = useCallback(
+    (next: QuickFixState) => {
+      if (!currentAssetId || turningRef.current.has(currentAssetId)) return
+      const own = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      if (areQuickFixStatesEqual(own, next)) return
+      history.push({
+        description: 'Apply version',
+        undo: () => restoreQuickFixStates({ [currentAssetId]: own }),
+        redo: () => restoreQuickFixStates({ [currentAssetId]: next }),
+      })
+      setQuickFixStates({ [currentAssetId]: next })
+    },
+    [
+      currentAssetId,
+      history,
+      quickFixStateByPhoto,
+      restoreQuickFixStates,
+      setQuickFixStates,
+      turningRef,
+    ]
+  )
+  const versions = useMemo(
+    () =>
+      projectId && currentAssetId
+        ? { projectId, photoId: currentAssetId, onApply: applyVersion }
+        : undefined,
+    [applyVersion, currentAssetId, projectId]
+  )
   /** A stacked photo stands for its RAW and its JPEG file. */
   const fileIdsOf = useCallback(
     (list: Photo[]) =>
@@ -2260,6 +2295,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice(null)
     setDating(list)
   }
+  const changeTexts = usePhotoTexts({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [writing, setWriting] = useState<string[] | null>(null)
+  const askForTexts = (list: Photo[]) => {
+    setNotice(null)
+    setWriting(list.map((photo) => photo.id))
+  }
   const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
@@ -2347,6 +2392,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       onApplyLook: handleApplyLook,
+      versions,
       previewBusy: false,
       saving: quickFixSaving,
       errorMessage: quickFixError,
@@ -2370,6 +2416,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixAdjustingChange,
       handleStartCrop,
       local,
+      versions,
       turnOpenPhoto,
       quickFixError,
       quickFixSaving,
@@ -2426,6 +2473,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           projectName),
   })
   const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
+  const aidsOffered = view === 'detail' && !cropping && Boolean(currentPhoto)
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -2457,6 +2505,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onPaste: pasteEdits,
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
+    onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
+    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
+    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onCompareSelected: compareSelected,
   })
@@ -2494,7 +2545,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         assetDimensions={currentAssetDimensions}
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
+        split={split && comparable && !comparing && !photoOnly}
+        aids={aids}
+        onToggleAid={toggleAid}
       />
+      {comparable && !photoOnly && !comparing ? (
+        <SplitButton active={split} onChange={setSplit} />
+      ) : null}
       {comparable && !photoOnly ? (
         <CompareButton active={comparing} onChange={setComparing} />
       ) : null}
@@ -2726,6 +2783,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onCompare={compareSelected}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
+            }
+            onChangeTexts={
+              actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined
             }
             layout={isMobileLayout ? 'mobile' : 'desktop'}
             backLabel={
@@ -2999,6 +3059,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               )
             }
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {writing ? (
+          <PhotoTextsDialog
+            photoIds={writing}
+            onChange={(change) => changeTexts(writing, change)}
+            onClose={() => setWriting(null)}
           />
         ) : null}
         {comparedPhotos.length > 1 ? (

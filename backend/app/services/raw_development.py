@@ -70,6 +70,20 @@ def _develop(source: Path, picture: Path | None, turn: int) -> _Developed:
     return _Developed(width, height, pixel_hash, (data, *size), smaller)
 
 
+async def _is_touched(db: AsyncSession, asset: models.Asset) -> bool:
+    """What the user has already done to a photo must not disappear with it."""
+    if asset.trashed_at or asset.texts or await changed_states(db, [asset.id]):
+        return True
+    version = await db.scalar(
+        select(models.EditVersion.id)
+        .join(models.ProjectAsset, models.ProjectAsset.id == models.EditVersion.link_id)
+        .where(models.ProjectAsset.asset_id == asset.id)
+        .limit(1),
+        execution_options={"include_deleted": True},
+    )
+    return version is not None
+
+
 async def _merge_into_same(
     db: AsyncSession, asset: models.Asset, pixel_hash: str, storage: PosixStorage
 ) -> bool:
@@ -85,8 +99,7 @@ async def _merge_into_same(
         .limit(1),
         execution_options={"include_deleted": True},
     )
-    # What the user has already done to a photo must not disappear with it.
-    if same is None or asset.trashed_at or await changed_states(db, [asset.id]):
+    if same is None or await _is_touched(db, asset):
         return False
     await adopt_duplicate_asset(
         db, duplicate_asset=asset, existing_asset=same, storage=storage

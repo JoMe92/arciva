@@ -23,13 +23,17 @@ Open the settings below the purposes to change:
 - **Format:** JPEG, PNG or TIFF. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
 - **JPEG quality:** higher means larger files.
 - **Longest side:** in pixels, or the original size. Photos are not enlarged beyond their content.
+- **Largest file:** in KB, for forms and websites with a limit. Arciva lowers the quality of the JPEG only as far as necessary. If the photo still does not fit, the export stops and says so. Then choose a smaller longest side.
+- **Sharpen for the output:** makes up for the softness of a smaller size or of paper. Low or standard suits screens, high suits matte paper. It comes on top of the sharpening in your edits.
+- **File names:** as the original, or with a number, the date or the project. With **Own pattern**, you combine `{name}`, `{number}`, `{date}`, `{time}`, `{project}` and `{camera}`, for example `{date}_{project}_{number}`.
+- **Watermark:** a text such as `© Your name`, in a corner or in the centre, white or black, with the width and opacity you choose.
 - **Contact sheet:** an extra overview of all photos as PDF, JPEG or TIFF.
 - **Pairs of RAW and JPEG:** develop the RAW file, or use the JPEG of the camera.
 - **Include where they were taken:** the location is left out unless you choose this. Consider this before you publish photos taken at home.
 
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
-Exported files keep their name, date, camera data, copyright, title and keywords.
+Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
 
 **From the library:** a photo gets the edits of the project it was added to last. You can also export it without edits.
 

@@ -22,11 +22,12 @@ Choose **Select** and tap the photos, or **Select all**. You can then:
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
 - **Change date**
+- **Title and keywords**
 - **Move to trash**
 
 ![Three selected photos and the actions above them](images/library-select.webp "The actions appear when you select photos.")
 
-Turning a photo or changing its date applies everywhere: in the library, in all projects and in exports.
+Turning a photo or changing its date or texts applies everywhere: in the library, in all projects and in exports.
 
 ## Correct the capture date
 
@@ -41,6 +42,15 @@ Select photos and choose **Change date** (in a project: **Change capture date** 
 ![The window Capture date](images/dates.webp "Move corrects a wrong camera clock.")
 
 The date in the original file stays as it is. Exports carry the new date.
+
+## Title, caption, keywords and copyright
+
+Open or select photos and choose **Title and keywords**. In the library, **Info** of an open photo has it as well.
+
+- **One photo:** the fields show what the photo has, from its file or from you. Change what you like, or empty a field to remove the text.
+- **Several photos:** what you fill in is set for all of them. Empty fields stay as they are. Keywords can be added to those the photos have, or removed.
+
+Separate keywords with commas. The search finds titles, captions and keywords, and one undo takes the change back for all photos. The original file stays as it is, exports carry the new texts. The caption is one paragraph, line breaks become spaces.
 
 ## Similar photos
 

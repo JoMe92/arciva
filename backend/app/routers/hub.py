@@ -21,6 +21,7 @@ from ..services.derivatives import derivative_urls
 from ..services.library import as_utc
 from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
+from ..services.photo_texts import change_texts
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.photo_suggestions import (
     Suggestion,
@@ -458,6 +459,17 @@ async def change_photo_dates(
 ) -> list[schemas.PhotoDate]:
     """Correct capture dates. The answer has the photos that were changed."""
     return await change_dates(db, body, user_id=current_user.id)
+
+
+@router.post("/assets:texts", response_model=list[schemas.PhotoTextsChanged])
+async def change_photo_texts(
+    body: schemas.PhotoTextsChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoTextsChanged]:
+    """Change title, caption, keywords and copyright. The answer has the photos that
+    were changed."""
+    return await change_texts(db, body, user_id=current_user.id)
 
 
 @router.get("/matches", response_model=list[UUID])

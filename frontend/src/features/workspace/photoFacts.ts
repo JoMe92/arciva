@@ -87,6 +87,7 @@ export function buildPhotoFacts(
 ): InspectorField[] {
   const metadata = detail?.metadata
   const facts: [string, string | null][] = [
+    ['Title', detail?.title || null],
     [
       'Capture Date',
       // Not the date in the file, which may be corrected.
@@ -100,6 +101,7 @@ export function buildPhotoFacts(
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
+    ['Copyright', detail?.copyright || null],
     ['Import Date', formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))

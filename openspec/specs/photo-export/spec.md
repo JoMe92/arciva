@@ -176,6 +176,13 @@ Exported photos SHALL carry the corrected capture date.
 - **WHEN** a photo whose date was set to 12 July 1998 is exported
 - **THEN** other programs show 12 July 1998 as its capture date
 
+### Requirement: Texts in exports
+Exported photos SHALL carry the title, caption, keywords and copyright that the user wrote, in the tags of XMP, IPTC and EXIF that other programs read. A text the user removed MUST NOT be exported.
+
+#### Scenario: Removed caption
+- **WHEN** a photo whose caption was emptied is exported
+- **THEN** the exported file has no caption, although the original has one
+
 ### Requirement: Export from the library
 Photos of the library SHALL be exported like those of a project, whether or not they belong to one. They SHALL have the edits of the project they were added to last, unless the user leaves the edits out.
 
@@ -216,7 +223,7 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 - **THEN** the export fails
 
 ### Requirement: Exported files keep their names
-An exported file SHALL have the name of its original with the ending of its new type. Only characters that a common system does not allow SHALL be replaced. Files with the same name SHALL get a number, without regard to upper and lower case.
+Unless the user chooses a pattern, an exported file SHALL have the name of its original with the ending of its new type. Only characters that a common system does not allow SHALL be replaced. Files with the same name SHALL get a number, without regard to upper and lower case.
 
 #### Scenario: Name of a camera
 - **WHEN** the photo "IMG_1234.HEIC" is exported as JPEG
@@ -225,3 +232,43 @@ An exported file SHALL have the name of its original with the ending of its new 
 #### Scenario: Same name twice
 - **WHEN** two photos called "IMG_1.jpg" are exported together, as an archive or as single images
 - **THEN** the files are called "IMG_1.jpg" and "IMG_1-1.jpg"
+
+### Requirement: File names from a pattern
+Users SHALL be able to build file names from the name of the original, a number, the capture date and time, the project and the camera. Numbers SHALL follow the order of the photos, also when a device exports them one by one. A pattern with unknown parts MUST be refused.
+
+#### Scenario: Date and number
+- **WHEN** two photos of 17 May 2024 are exported with the pattern "{date}_{number}"
+- **THEN** the files are called "2024-05-17_001.jpg" and "2024-05-17_002.jpg"
+
+#### Scenario: Photo without a date
+- **WHEN** a photo without a capture date is exported with "{date}"
+- **THEN** its name contains "undated"
+
+#### Scenario: Unknown part
+- **WHEN** the pattern contains "{place}"
+- **THEN** the export is refused, and the message names the possible parts
+
+### Requirement: Watermark
+Users SHALL be able to put a text on exported photos, with its place, width, opacity and a light or dark colour. The original and the photos in Arciva MUST NOT change. Characters that cannot be drawn MUST be refused instead of being drawn as boxes.
+
+#### Scenario: Name of the photographer
+- **WHEN** a photo is exported with the watermark "© Jörg Müller" at the bottom right
+- **THEN** the text is readable there and covers no other part of the photo
+
+#### Scenario: Unchanged PNG
+- **WHEN** a PNG without edits is exported as PNG with a watermark
+- **THEN** the file has the watermark
+
+### Requirement: Sharpening for the output
+Users SHALL be able to sharpen exported photos in three strengths, after they have their final size. Even areas SHALL stay as they are.
+
+#### Scenario: Off
+- **WHEN** a user does not choose a strength
+- **THEN** the photo is exported with the sharpness of its edits
+
+### Requirement: Largest file size
+Users SHALL be able to limit the size of exported JPEG files, including their metadata. The quality SHALL be as high as the limit allows. If a photo does not fit even with a low quality, the export SHALL fail and name the photo.
+
+#### Scenario: Limit of a website
+- **WHEN** a photo that would have 1 MB is exported with at most 200 KB
+- **THEN** the file has at most 200 KB

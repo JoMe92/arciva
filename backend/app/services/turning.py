@@ -141,18 +141,16 @@ async def turn_photos(
                 logger.warning("turn_photos: asset=%s failed: %s", asset_id, exc)
                 await db.rollback()
                 continue
-            states = await db.scalars(
-                select(models.MetadataState)
-                .join(
-                    models.ProjectAsset,
-                    models.ProjectAsset.id == models.MetadataState.link_id,
+            for table in (models.MetadataState, models.EditVersion):
+                rows = await db.scalars(
+                    select(table)
+                    .join(models.ProjectAsset, models.ProjectAsset.id == table.link_id)
+                    .where(models.ProjectAsset.asset_id == asset_id)
+                    # Photos that were removed from a project can come back.
+                    .execution_options(populate_existing=True, include_deleted=True)
                 )
-                .where(models.ProjectAsset.asset_id == asset_id)
-                # Photos that were removed from a project can come back.
-                .execution_options(populate_existing=True, include_deleted=True)
-            )
-            for state in states:
-                state.edits = turn_edits(state.edits, quarters)
+                for row in rows:
+                    row.edits = turn_edits(row.edits, quarters)
             await db.commit()
             was_developed = asset.developed
             await db.refresh(asset, ["developed"])

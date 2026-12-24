@@ -44,11 +44,12 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | --- | --- |
 | `users`, `user_sessions` | Accounts and logins |
 | `projects` | Projects with client, description, tags, cover and archive state |
-| `assets` | One row for each photo of an account: file, dates, camera, state, trash |
+| `assets` | One row for each photo of an account: file, dates, camera, texts, state, trash |
 | `project_assets` | Which photo is in which project |
 | `asset_metadata_states` | Stars, label, pick, reject and edits, for each photo **in a project** |
 | `project_asset_pairs` | RAW and JPEG files that belong together |
 | `derivatives` | Available previews |
+| `edit_versions` | Edits of a photo in a project that were kept under a name |
 | `looks` | Own looks |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |

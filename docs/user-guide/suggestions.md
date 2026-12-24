@@ -63,7 +63,7 @@ The pictures below show example values.
 
 ### Descriptions and suggested ratings
 
-The AI describes in English what a photo shows, so that the search finds it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
+The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
 
 ![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and a ✦. Your own stars look different.")
 
@@ -72,6 +72,7 @@ The AI describes in English what a photo shows, so that the search finds it, and
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
+- A description that exists stays as it is. This also counts for shorter ones from earlier versions.
 
 ### Search by meaning
 

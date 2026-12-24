@@ -217,20 +217,24 @@ async def test_same_photo_with_other_metadata_is_merged(
     add_photo, worker, load, TestSessionLocal  # noqa: F811
 ):
     await _develop_all()
-    first, again, rated = [
+    first, again, rated, named, saved = [
         await add_photo(_raw(0.38) + bytes(extra), "same.DNG", imported=False)
-        for extra in (0, 2, 4)
+        for extra in (0, 2, 4, 6, 8)
     ]
-    for photo in (first, again, rated):
+    for photo in (first, again, rated, named, saved):
         assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
     async with TestSessionLocal() as db:
         states = await _states(db, rated.id)
         states[0].rating = 3
+        (await db.get_one(models.Asset, named.id)).texts = {"title": "Bridge"}
+        (state,) = await _states(db, saved.id)
+        db.add(models.EditVersion(link_id=state.link_id, name="Warm", edits={}))
         await db.commit()
     await _develop_all()
     assert await load(first.id) and await load(again.id) is None
     # What the user has done to a photo does not disappear.
-    assert (await load(rated.id)).developed is None
+    for photo in (rated, named, saved):
+        assert (await load(photo.id)).developed is None
 
 
 async def _states(db, asset_id):

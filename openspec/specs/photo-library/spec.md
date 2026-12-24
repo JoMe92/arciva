@@ -254,6 +254,25 @@ The viewer of the library SHALL show capture date, camera, lens and exposure of 
 - **WHEN** a photo is open on a phone that is 360 px wide
 - **THEN** its date and its position in the library are readable completely
 
+### Requirement: Texts of photos
+A user SHALL be able to change title, caption, keywords and copyright of one or many of their photos, in the library and in projects. The texts apply to the photo everywhere and to both files of a RAW and JPEG pair. The search SHALL find them, and no longer what they replace. The original file MUST NOT be changed.
+
+#### Scenario: Several photos
+- **WHEN** a user selects photos, fills in the copyright and adds a keyword
+- **THEN** all of them have this copyright, the keyword is added to those each photo had, and title and caption stay as they were
+
+#### Scenario: Remove a text of the file
+- **WHEN** a user empties the title of a photo whose file has one
+- **THEN** the photo has no title, and the search does not find the old one
+
+#### Scenario: Undo
+- **WHEN** a user takes the change back
+- **THEN** every photo has the texts it had before
+
+#### Scenario: Caption by the AI
+- **WHEN** a user wrote or emptied the caption and the AI describes the photo afterwards
+- **THEN** the caption of the user stays
+
 ### Requirement: Similar photos
 The library SHALL lead to a page that shows groups of photos that show nearly the same, the newest first, and SHALL suggest one photo of each group. It SHALL NOT remove or mark photos on its own.
 

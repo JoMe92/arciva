@@ -6,6 +6,7 @@
 mod auto;
 mod background;
 mod export;
+mod finish;
 mod jpeg;
 mod lens;
 mod list;
@@ -67,6 +68,35 @@ fn process_photo(
     Ok((result.width, result.height, result.fingerprint, derivatives))
 }
 
+/// A drawing for `export_photo`, as a dictionary. The mask has one byte per pixel.
+#[derive(FromPyObject)]
+#[pyo3(from_item_all)]
+struct Watermark {
+    mask: Vec<u8>,
+    width: u32,
+    height: u32,
+    place: String,
+    size: f32,
+    opacity: f32,
+    color: [u8; 3],
+}
+
+impl TryFrom<Watermark> for finish::Mark {
+    type Error = String;
+
+    fn try_from(mark: Watermark) -> Result<Self, String> {
+        Ok(Self {
+            place: finish::Place::parse(&mark.place)?,
+            mask: mark.mask,
+            width: mark.width,
+            height: mark.height,
+            size: mark.size,
+            opacity: mark.opacity,
+            color: mark.color,
+        })
+    }
+}
+
 /// Renders a photo with Quick Fix adjustments (JSON), writes it to `target` and
 /// returns its `(width, height)`.
 ///
@@ -74,8 +104,10 @@ fn process_photo(
 /// limits the finished, cropped photo. The photo is turned clockwise by `quarters`
 /// before the adjustments. PNG and TIFF keep more than 8 bits per color if the photo
 /// is only turned. `images` is the folder with the PNG files the adjustments refer to.
+/// `sharpen` from 0 to 1 is for the finished size, `mark` is drawn on top, and
+/// `max_bytes` lowers the quality of a JPEG until it is small enough.
 #[pyfunction]
-#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0, images=None))]
+#[pyo3(signature = (source, target, format, quality=90, adjustments=None, long_edge=None, quarters=0, images=None, sharpen=0.0, mark=None, max_bytes=None))]
 #[allow(clippy::too_many_arguments)]
 fn export_photo(
     py: Python<'_>,
@@ -87,19 +119,35 @@ fn export_photo(
     long_edge: Option<u32>,
     quarters: u8,
     images: Option<PathBuf>,
+    sharpen: f32,
+    mark: Option<Watermark>,
+    max_bytes: Option<usize>,
 ) -> PyResult<(u32, u32)> {
     let format = export::Format::parse(format, quality).map_err(PyValueError::new_err)?;
+    let mark = mark
+        .map(finish::Mark::try_from)
+        .transpose()
+        .map_err(PyValueError::new_err)?;
     py.detach(|| {
         let photo = photo::open(&source.read()?, quarters)?;
-        let unchanged = adjustments.is_none() && long_edge.is_none();
+        let unchanged =
+            adjustments.is_none() && long_edge.is_none() && sharpen <= 0.0 && mark.is_none();
         let deep = unchanged
             .then(|| export::encode_deep(&photo, format))
             .flatten();
         let (size, file) = if let Some(file) = deep {
             ((photo.image.width(), photo.image.height()), file)
         } else {
-            let photo = photo::render(photo, adjustments.as_deref(), long_edge, images.as_deref())?;
-            ((photo.width, photo.height), export::encode(photo, format)?)
+            let mut photo =
+                photo::render(photo, adjustments.as_deref(), long_edge, images.as_deref())?;
+            finish::sharpen(&mut photo, sharpen);
+            if let Some(mark) = &mark {
+                finish::stamp(&mut photo, mark)?;
+            }
+            (
+                (photo.width, photo.height),
+                export::encode(photo, format, max_bytes)?,
+            )
         };
         std::fs::write(&target, file).map_err(|e| e.to_string())?;
         Ok(size)

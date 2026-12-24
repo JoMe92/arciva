@@ -219,6 +219,32 @@ export const restorePhotoDates = (dates: RestoredDate[]) =>
     body: JSON.stringify({ dates }),
   })
 
+/** What is missing stays as it is, an empty text is removed. */
+export type PhotoTexts = {
+  title?: string | null
+  caption?: string | null
+  keywords?: string[] | null
+  copyright?: string | null
+}
+export type PhotoTextsChange = PhotoTexts & {
+  add_keywords?: string[]
+  remove_keywords?: string[]
+}
+type TextsOfPhoto = { asset_id: string; texts: PhotoTexts }
+export type ChangedTexts = TextsOfPhoto & { previous: PhotoTexts }
+
+const postTexts = (body: object) =>
+  request<ChangedTexts[]>('/v1/image-hub/assets:texts', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have other texts now. */
+export const changePhotoTexts = (assetIds: string[], change: PhotoTextsChange) =>
+  postTexts({ asset_ids: assetIds, ...change })
+
+export const restorePhotoTexts = (photos: TextsOfPhoto[]) => postTexts({ photos })
+
 export type ImageHubFacet = { name: string; asset_count: number }
 export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
 

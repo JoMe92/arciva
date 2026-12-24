@@ -3,6 +3,7 @@ import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import {
   CalendarIcon,
+  LabelIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExportIcon,
@@ -60,6 +61,7 @@ export function TopBar({
   onTurn,
   onUpright,
   onChangeDate,
+  onChangeTexts,
   onCompare,
   photoPosition,
 }: {
@@ -98,6 +100,7 @@ export function TopBar({
   onTurn?: (quarters: 1 | 3) => void
   onUpright?: () => void
   onChangeDate?: () => void
+  onChangeTexts?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Which photo is open, on compact screens. */
@@ -272,6 +275,13 @@ export function TopBar({
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
+    },
+    {
+      key: 'texts',
+      label: 'Title and keywords',
+      icon: <LabelIcon className="h-5 w-5" />,
+      onSelect: () => onChangeTexts?.(),
+      disabled: !onChangeTexts,
     },
     {
       key: 'remove',
@@ -806,6 +816,9 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },
   { keys: 'Hold B', description: 'Show the photo without edits' },
+  { keys: 'Y', description: 'Show before and after side by side' },
+  { keys: 'H', description: 'Show the histogram' },
+  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
 ]

@@ -11,9 +11,12 @@ const ACTIONS: Record<string, () => Promise<unknown>> = {
   Save: () => request('/v1/projects', { method: 'POST' }),
   Import: () => initDirectUpload({ filename: 'a.jpg', sizeBytes: 1, mimeType: 'image/jpeg' }),
   Export: () =>
-    exportSelectedPhotos({ projectId: '1', photoIds: ['1'] } as Parameters<
-      typeof exportSelectedPhotos
-    >[0]),
+    exportSelectedPhotos({
+      projectId: '1',
+      photoIds: ['1'],
+      namePattern: '',
+      watermark: { text: '' },
+    } as Parameters<typeof exportSelectedPhotos>[0]),
 }
 
 function Page() {

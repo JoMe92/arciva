@@ -29,6 +29,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The library with three selected photos and the actions for them](images/library-select.webp "The library holds every photo once.")
 
 - **Correct dates** if the clock of the camera was wrong. [Correct the capture date](library.md#correct-the-capture-date)
+- **Write titles, captions, keywords and copyright**, for many photos at once. [Title, caption, keywords and copyright](library.md#title-caption-keywords-and-copyright)
 - **Restore from the trash** within 30 days. [Trash](library.md#trash)
 
 ## Choose the best

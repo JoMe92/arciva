@@ -8,7 +8,12 @@ import React, {
   useMemo,
 } from 'react'
 import { Photo, GridSelectOptions } from '../types'
-import { createDefaultQuickFixState, QuickFixState, renderedPayload } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  QuickFixState,
+  renderedPayload,
+  withoutLook,
+} from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
 import { COLOR_MAP, developedPreview } from '../utils'
 import type { CropDraft } from '../cropUtils'
@@ -17,6 +22,9 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
+import { SplitView } from './SplitView'
+import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -275,6 +283,9 @@ export function DetailView({
   compact = false,
   photoOnly = false,
   onPhotoOnlyChange,
+  split = false,
+  aids,
+  onToggleAid,
 }: {
   items: Photo[]
   index: number
@@ -305,6 +316,10 @@ export function DetailView({
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
   onPhotoOnlyChange?: (photoOnly: boolean) => void
+  /** Shows the photo without edits beside the edited one. */
+  split?: boolean
+  aids?: PhotoAids
+  onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const cur = items[index]
@@ -693,6 +708,26 @@ export function DetailView({
   )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 
+  // Sliders make a new state all the time, but rarely change what the original needs.
+  const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
+  const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
+  const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
+  const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
+  const originalAsset = useMemo(
+    () => (cur?.id && originalSrc ? { id: cur.id, preview_url: originalSrc } : null),
+    [cur?.id, originalSrc]
+  )
+  const { rendered: original } = useQuickFixRenderer(originalAsset, originalPayload)
+
+  const aidsShown = Boolean(aids && cur) && !cropModeActive && !photoOnly
+  const shownPixels = useShownPixels(
+    rendered?.image ?? null,
+    // Until the first render is there, the pixels would be those of the original.
+    quickFixPayload ? null : developedSrc,
+    aidsShown && Boolean(aids?.histogram)
+  )
+
   const detailImage = useMemo(() => {
     if (!cur) return null
 
@@ -766,6 +801,14 @@ export function DetailView({
     y: scaledHeight ? (1 - shownHeight) / 2 - pan.y / scaledHeight : 0,
     width: shownWidth,
     height: shownHeight,
+  }
+
+  /** Where the photo is in the viewer, for what lies on it without being scaled. */
+  const photoBox = {
+    left: containerSize.width / 2 + pan.x - scaledWidth / 2,
+    top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+    width: scaledWidth,
+    height: scaledHeight,
   }
 
   const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
@@ -921,6 +964,29 @@ export function DetailView({
                         }}
                       />
                     ) : null}
+                    {shownPixels && aids?.clipping && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <ClippingShade image={shownPixels} />
+                      </div>
+                    ) : null}
+                    {splitShown && scaledWidth && (original || (originalSrc && !originalPayload)) ? (
+                      <SplitView
+                        key={`split-${cur.id}`}
+                        photo={photoBox}
+                        viewerWidth={containerSize.width}
+                      >
+                        {original ? (
+                          <RenderedImage image={original.image} alt="Without edits" />
+                        ) : (
+                          <img
+                            src={originalSrc!}
+                            alt="Without edits"
+                            draggable={false}
+                            className="h-full w-full select-none"
+                          />
+                        )}
+                      </SplitView>
+                    ) : null}
                     {local &&
                     photoMap &&
                     quickFixState &&
@@ -929,12 +995,7 @@ export function DetailView({
                       // Not scaled, so that handles keep their size.
                       <div
                         className="absolute"
-                        style={{
-                          left: containerSize.width / 2 + pan.x - scaledWidth / 2,
-                          top: containerSize.height / 2 + pan.y - scaledHeight / 2,
-                          width: scaledWidth,
-                          height: scaledHeight,
-                        }}
+                        style={photoBox}
                       >
                         <PhotoToolOverlay
                           key={cur.id}
@@ -959,6 +1020,14 @@ export function DetailView({
                 </div>
               </div>
             </div>
+            {aidsShown && aids && onToggleAid ? (
+              <PhotoTonesPanel
+                image={shownPixels}
+                aids={aids}
+                onToggle={onToggleAid}
+                compact={compact}
+              />
+            ) : null}
             {compact || cropModeActive || !onZoomChange ? null : (
               <ZoomControls
                 zoom={zoomValue}

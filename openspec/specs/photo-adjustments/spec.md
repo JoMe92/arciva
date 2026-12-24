@@ -27,6 +27,36 @@ While a user holds the compare button on an edited photo or the key B, the photo
 - **WHEN** a photo has no edits other than crop and geometry
 - **THEN** the button is not shown
 
+### Requirement: Before and after side by side
+Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
+
+#### Scenario: Move the line
+- **WHEN** a user drags the line to the right
+- **THEN** more of the photo is shown without its edits, and the photo does not move
+
+#### Scenario: Zoomed photo
+- **WHEN** a user zooms in while both sides are shown
+- **THEN** the line is still on the screen, and both sides show the same place
+
+#### Scenario: Change a value
+- **WHEN** a user moves a slider while both sides are shown
+- **THEN** only the edited side changes
+
+### Requirement: Histogram and lost details
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+
+#### Scenario: Raise the exposure
+- **WHEN** a user raises the exposure while the histogram is shown
+- **THEN** the curves move to the right and the part of white grows
+
+#### Scenario: One channel is full
+- **WHEN** only the red channel of a place has reached its end
+- **THEN** the place counts as lost highlights
+
+#### Scenario: Dark but coloured
+- **WHEN** a deep blue place has no red and no green
+- **THEN** it does not count as lost shadows
+
 ### Requirement: Transfer edits
 A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change.
 
@@ -64,6 +94,33 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 #### Scenario: Nothing to save
 - **WHEN** the photo has no edits other than crop and geometry
 - **THEN** saving is not offered
+
+### Requirement: Versions
+A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
+
+#### Scenario: Bring back
+- **WHEN** a user taps a version
+- **THEN** the open photo has exactly the edits of the version, other selected photos stay as they are, and one undo brings the earlier edits back
+
+#### Scenario: Same name
+- **WHEN** a user saves a version under a name that a version of this photo has
+- **THEN** that version is replaced
+
+#### Scenario: Photo without edits
+- **WHEN** a user saves a version of a photo without edits
+- **THEN** the version is kept, and choosing it removes all edits
+
+#### Scenario: Turned photo
+- **WHEN** a photo is turned after a version was saved
+- **THEN** crop, masks and repairs of the version are turned as well
+
+#### Scenario: Images of masks
+- **WHEN** only a version still uses the image of a mask or a repair
+- **THEN** the cleanup keeps this image
+
+#### Scenario: Too many
+- **WHEN** a photo has 50 versions and another one is saved
+- **THEN** it is refused with a message
 
 ### Requirement: Readable sliders
 A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.

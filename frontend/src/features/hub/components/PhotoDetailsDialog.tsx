@@ -10,6 +10,7 @@ import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../work
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
   onChangeDate: () => void
+  onChangeTexts: () => void
   onClose: () => void
 }
 
@@ -17,6 +18,7 @@ type PhotoDetailsDialogProps = {
 export default function PhotoDetailsDialog({
   photo,
   onChangeDate,
+  onChangeTexts,
   onClose,
 }: PhotoDetailsDialogProps) {
   const { data, error } = useQuery({
@@ -55,7 +57,11 @@ export default function PhotoDetailsDialog({
             {warning}
           </p>
         ))}
+        {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
         <KeyDataGrid rows={facts} />
+        <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
+          Title and keywords
+        </button>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             The data of the file could not be loaded.

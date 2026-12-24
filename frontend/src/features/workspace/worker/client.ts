@@ -124,6 +124,14 @@ function withPhoto<T>(
   return job
 }
 
+function toImageData(result: Awaited<ReturnType<QuickFixClient['render']>>): ImageData {
+  const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
+  if (!result.width || pixels.length !== result.width * result.height * 4) {
+    throw new Error('Renderer returned an invalid image')
+  }
+  return new ImageData(pixels, result.width, result.height)
+}
+
 /** A draft is smaller and much faster, for use while a slider moves. */
 export function renderPhoto(
   source: PhotoSource,
@@ -132,13 +140,32 @@ export function renderPhoto(
   draft = false
 ): Promise<ImageData> {
   return withPhoto(source, adjustments, signal, async (client) => {
-    const result = await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined)
-    const pixels = new Uint8ClampedArray(result.imageBitmap as ArrayBuffer)
-    if (!result.width || pixels.length !== result.width * result.height * 4) {
-      throw new Error('Renderer returned an invalid image')
-    }
-    return new ImageData(pixels, result.width, result.height)
+    return toImageData(await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined))
   })
+}
+
+/** At most this many masks and patches stay in the worker while thumbnails are rendered. */
+const MAX_THUMB_IMAGES = 24
+
+/** Renders a small picture and leaves the photo that the worker holds as it is. */
+export function renderPixels(
+  pixels: ImageData,
+  assetId: string,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal
+): Promise<ImageData> {
+  const job = queue.then(async () => {
+    signal.throwIfAborted()
+    const client = await getQuickFixClient()
+    await loadImages(client, assetId, adjustments, loadedImages.size > MAX_THUMB_IMAGES, signal)
+    // A copy, because the worker takes it over.
+    const { buffer } = pixels.data.slice()
+    return toImageData(
+      await client.render(buffer as ArrayBuffer, pixels.width, pixels.height, adjustments)
+    )
+  })
+  queue = job.catch(() => undefined)
+  return job
 }
 
 /** Where the layer at `index` applies, with one value for each pixel of the finished photo. */

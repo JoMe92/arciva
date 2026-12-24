@@ -12,7 +12,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Reset one value:** click or tap the number next to its slider.
-- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them.
+- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 

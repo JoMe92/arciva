@@ -1,0 +1,134 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Render = { assetId: string; exposure: number; finish: () => Promise<void> }
+const renders = vi.hoisted(() => [] as unknown[]) as Render[]
+
+vi.mock('../client', () => ({
+  renderPixels: (
+    pixels: { url: string },
+    assetId: string,
+    adjustments: { exposure: { exposure: number } }
+  ) =>
+    new Promise((resolve) => {
+      const { exposure } = adjustments.exposure
+      renders.push({
+        assetId,
+        exposure,
+        finish: () => act(async () => resolve(`${pixels.url}:${exposure}`)),
+      })
+    }),
+}))
+
+import { useThumbRender } from '../useThumbRender'
+
+const edits = (exposure: number) => ({ exposure: { exposure } })
+const show = (assetId: string, exposure: number | null, url: string | null = `/${assetId}`) =>
+  renderHook(
+    (props: { exposure: number | null; url: string | null }) =>
+      useThumbRender(assetId, props.url, props.exposure === null ? null : edits(props.exposure)),
+    { initialProps: { exposure, url } }
+  )
+
+describe('useThumbRender', () => {
+  let slow: Record<string, () => void>
+
+  beforeEach(() => {
+    renders.length = 0
+    slow = {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.startsWith('/slow')) await new Promise<void>((done) => (slow[url] = done))
+        return { ok: true, blob: async () => url }
+      })
+    )
+    vi.stubGlobal('createImageBitmap', async (url: string) => ({
+      url,
+      width: 1,
+      height: 1,
+      close: () => undefined,
+    }))
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => {
+          let drawn = ''
+          return {
+            drawImage: ({ url }: { url: string }) => (drawn = url),
+            getImageData: () => ({ url: drawn }),
+          }
+        }
+      }
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('does nothing for a photo without edits', () => {
+    expect(show('plain', null).result.current).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('skips positions of the slider that are already out of date', async () => {
+    const { result, rerender } = show('drag', 0.1)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    for (const exposure of [0.2, 0.3, 0.4]) rerender({ exposure, url: '/drag' })
+    await renders[0].finish()
+    expect(result.current).toBe('/drag:0.1')
+    await waitFor(() => expect(renders).toHaveLength(2))
+    expect(renders[1].exposure).toBe(0.4)
+    await renders[1].finish()
+    expect(result.current).toBe('/drag:0.4')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders all photos in turn while a slider moves', async () => {
+    const tiles = ['one', 'two', 'three'].map((id) => ({ id, ...show(id, 0.1) }))
+    const order: string[] = []
+    for (let step = 0; step < 6; step++) {
+      await waitFor(() => expect(renders).toHaveLength(step + 1))
+      order.push(renders[step].assetId)
+      for (const { id, rerender } of tiles) rerender({ exposure: 0.2 + step / 10, url: `/${id}` })
+      await renders[step].finish()
+    }
+    expect(new Set(order.slice(0, 3)).size).toBe(3)
+    expect(order.slice(3)).toEqual(order.slice(0, 3))
+    tiles.forEach(({ unmount }) => unmount())
+    await waitFor(() => expect(renders).toHaveLength(7))
+    await renders[6].finish()
+  })
+
+  it('does not wait for a file that takes long', async () => {
+    show('slow', 0.1)
+    show('fast', 0.1)
+    await waitFor(() => expect(renders.map(({ assetId }) => assetId)).toEqual(['fast']))
+    await renders[0].finish()
+    await act(async () => slow['/slow']())
+    await waitFor(() => expect(renders).toHaveLength(2))
+    await renders[1].finish()
+  })
+
+  it('shows the render at once when the tile comes back, and none without edits', async () => {
+    const first = show('back', 0.1)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    first.unmount()
+    const { result, rerender } = show('back', 0.1)
+    expect(result.current).toBe('/back:0.1')
+    expect(renders).toHaveLength(1)
+    rerender({ exposure: null, url: '/back' })
+    expect(result.current).toBeNull()
+  })
+
+  it('drops the picture of a photo that was turned', async () => {
+    const { result, rerender } = show('turn', 0.1)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    rerender({ exposure: 0.1, url: null })
+    rerender({ exposure: 0.1, url: '/turn?2' })
+    expect(result.current).toBeNull()
+    await waitFor(() => expect(renders).toHaveLength(2))
+    await renders[1].finish()
+    expect(result.current).toBe('/turn?2:0.1')
+  })
+})

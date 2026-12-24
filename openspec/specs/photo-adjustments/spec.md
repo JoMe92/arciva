@@ -38,7 +38,11 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 
 #### Scenario: Changed on another device meanwhile
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
-- **THEN** the later edit stays
+- **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so
+
+#### Scenario: Waited, but nobody else edited
+- **WHEN** an edit that has waited is sent, and the server still has what it was based on
+- **THEN** it is saved, however long it has waited, and no version is added
 
 #### Scenario: Another account in the same browser
 - **WHEN** a user logs out with unsaved changes and another user logs in

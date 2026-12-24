@@ -72,6 +72,9 @@ import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
+import PhonePhotoDialog from './components/PhonePhotoDialog'
+import { usePhonePhotos, withPhonePhotos } from './phonePhotos'
+import type { PhonePhoto } from '../../shared/phone'
 import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
 import ContextMenu from '../../components/ContextMenu'
@@ -347,6 +350,17 @@ export default function ImageHubBrowser({
     () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
     [assetQuery.data]
   )
+  // Photos of the phone have none of what can be filtered.
+  const phonePhotos = usePhonePhotos()
+  const mixed = mode === 'page' && tab === 'all' && !filtersPayload && !meaning.active
+  const timeline = useMemo(
+    () =>
+      mixed && assetQuery.data
+        ? withPhonePhotos(tiles, phonePhotos, !assetQuery.hasNextPage)
+        : tiles,
+    [assetQuery.data, assetQuery.hasNextPage, mixed, phonePhotos, tiles]
+  )
+  const [phonePhoto, setPhonePhoto] = useState<PhonePhoto | null>(null)
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
@@ -754,7 +768,7 @@ export default function ImageHubBrowser({
   const closeMenu = useCallback(() => setMenu(null), [])
   const openTileMenu = (tile: HubTile, event: React.MouseEvent) => {
     const place = menuPlace(event)
-    if (!place || mode === 'select') return
+    if (!place || mode === 'select' || tile.phone) return
     if (place.touch) {
       // With a finger, the bar at the bottom has the actions.
       if (!picked?.has(tile.id)) pick(tile, false)
@@ -1437,11 +1451,11 @@ export default function ImageHubBrowser({
                 )
               ) : loading ? (
                 message('Loading photos…')
-              ) : tiles.length ? (
+              ) : timeline.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
                   key={listKey}
-                  items={tiles}
+                  items={timeline}
                   viewMode={viewMode}
                   rowHeight={
                     viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
@@ -1450,7 +1464,7 @@ export default function ImageHubBrowser({
                   pinch={compact}
                   place={place}
                   listKey={listKey}
-                  openIndex={openIndex}
+                  openIndex={openTile ? timeline.indexOf(openTile) : -1}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
                   renderItem={(tile, passing, width) => (
                     <AssetTile
@@ -1461,15 +1475,27 @@ export default function ImageHubBrowser({
                       compact={compact}
                       width={compact ? Math.round(width) : undefined}
                       selected={
-                        mode === 'select' ? !!selectedIds?.has(tile.id) : picked?.has(tile.id)
+                        tile.phone
+                          ? undefined
+                          : mode === 'select'
+                            ? !!selectedIds?.has(tile.id)
+                            : picked?.has(tile.id)
                       }
                       disabled={
                         mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                       }
                       onClick={(event) => {
-                        if (mode === 'select' || picked) pick(tile, event.shiftKey)
+                        if (tile.phone) setPhonePhoto(tile.phone)
+                        // Ctrl selects in every grid, without a button before.
+                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                          pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
+                      onSelect={
+                        mode === 'page' && !picked && !compact && !tile.phone
+                          ? (event) => pick(tile, event.shiftKey)
+                          : undefined
+                      }
                       onContextMenu={(event) => openTileMenu(tile, event)}
                     />
                   )}
@@ -1544,6 +1570,9 @@ export default function ImageHubBrowser({
             onDelete={trashOpenPhoto}
             onClose={() => navigate(-1)}
           />
+        ) : null}
+        {phonePhoto ? (
+          <PhonePhotoDialog photo={phonePhoto} onClose={() => setPhonePhoto(null)} />
         ) : null}
         {menu ? (
           <ContextMenu

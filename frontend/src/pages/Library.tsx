@@ -119,6 +119,7 @@ export default function Library() {
       </AppHeader>
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
+        {compact ? null : <h1 className="sr-only">Library</h1>}
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
           <ImageHubBrowser mode="page" onPickingChanged={setPicking} onImport={askForFiles} />
         </div>

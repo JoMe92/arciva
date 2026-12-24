@@ -1,0 +1,62 @@
+import { callNative } from './native'
+import { withBase } from './api/base'
+
+/** A photo or video of the phone that the server does not have yet. */
+export type PhonePhoto = {
+  id: string
+  name: string
+  type: string
+  /** In milliseconds. */
+  taken: number
+  size: number
+  /** Why it could not be backed up. */
+  problem?: string | null
+}
+
+export type PhonePhotos = {
+  /** Who gets them. Missing while the backup is off. */
+  account?: string
+  /** The newest first. */
+  photos: PhonePhoto[]
+}
+
+export type BackedUp = {
+  /** Android lets apps ask for this since version 11. */
+  possible: boolean
+  photos: number
+  bytes: number
+}
+
+export type Freed = {
+  deleted: number
+  /** They stay, because the server does not have them (any more). */
+  kept: number
+  /** Whether there are photos that were not looked at. */
+  more: boolean
+  cancelled?: boolean
+}
+
+const call = <T>(method: string, options: object = {}) =>
+  callNative<T>('ArcivaPhone', method, options)
+
+export const PHONE_KEY = ['phone-photos']
+export const fetchPhonePhotos = () => call<PhonePhotos>('photos')
+export const openInGallery = (id: string) => call<void>('open', { id })
+
+/** The app answers this address itself. Without a size, it is the whole photo. */
+export const phonePicture = (id: string, size?: number) =>
+  withBase(`/_phone/${id}${size ? `?size=${size}` : ''}`)!
+
+export const BACKED_UP_KEY = ['phone-backed-up']
+export const fetchBackedUp = (days: number) => call<BackedUp>('backedUp', { days })
+
+/** Deletes photos from the phone that the server has. Android asks about 1000 at a time. */
+export async function freeSpace(days: number): Promise<Freed> {
+  let deleted = 0
+  for (;;) {
+    const step = await call<Freed>('free', { days })
+    deleted += step.deleted
+    // Each step looks at those again that stay.
+    if (!step.more || step.cancelled || !step.deleted) return { ...step, deleted }
+  }
+}

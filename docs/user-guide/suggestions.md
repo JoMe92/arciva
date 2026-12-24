@@ -38,7 +38,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Keep only the best** moves the others of a group to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** marks all photos of a group but the suggested one. **Move to trash** then moves all marked photos to the trash, where you can restore them.
 
 ## Photos that lie on their side
 
@@ -97,6 +97,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
+- As long as the AI still looks at photos, a ring at the top says how many are left. Descriptions and stars appear one after another, and you can go on working.
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.

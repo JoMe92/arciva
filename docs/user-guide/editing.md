@@ -8,15 +8,15 @@ Edits belong to the project. In another project, the same photo can look differe
 
 ## Basics
 
-- **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. `Ctrl`+`S` sends them at once.
+- **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. If you edited the same photo on another device meanwhile, the later edit counts, and the other one is kept as a version of the photo. `Ctrl`+`S` sends them at once.
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
-- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
+- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
 
@@ -119,4 +119,4 @@ An export uses the edits that the photo shows at that moment. To export several 
 
 ## Turn photos
 
-`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** in the menu turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).
+`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).

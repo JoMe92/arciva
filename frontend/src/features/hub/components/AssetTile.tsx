@@ -4,7 +4,7 @@ import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BrokenPhoto from '../../../components/BrokenPhoto'
-import { CheckIcon } from '../../workspace/components/icons'
+import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { photoDateLabel } from '../utils'
 
@@ -21,6 +21,8 @@ type AssetTileProps = {
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
+  /** Selects the photo while a click still opens it. */
+  onSelect?: (event: React.MouseEvent) => void
   onContextMenu?: (event: React.MouseEvent) => void
 }
 
@@ -53,18 +55,6 @@ const Photo: React.FC<{
   )
 }
 
-const SelectMark = ({ selected }: { selected: boolean }) => (
-  <span
-    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-white shadow ${
-      selected
-        ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
-        : 'bg-black/25'
-    }`}
-  >
-    {selected ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
-  </span>
-)
-
 function TileRating({ asset, className }: { asset: ImageHubAsset; className: string }) {
   const state = asset.projects?.[0]?.metadata_state
   const suggestion = asset.ai_rating
@@ -81,6 +71,11 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
   if (!asset.rating && !suggestion) return null
   return (
     <span
+      title={
+        asset.rating && asset.projects?.length
+          ? `Rated in ${asset.projects.map(({ title }) => title).join(', ')}`
+          : undefined
+      }
       className={`absolute left-1.5 inline-flex rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
     >
       {asset.rating ? (
@@ -107,6 +102,7 @@ export default function AssetTile({
   passing,
   width = compact ? 128 : 256,
   onClick,
+  onSelect,
   onContextMenu,
 }: AssetTileProps) {
   const { primary } = tile
@@ -131,20 +127,28 @@ export default function AssetTile({
       </span>
     )
 
+  const phoneBadge = tile.phone ? (
+    <span
+      className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+    >
+      {tile.phone.problem ? 'Not backed up' : 'On phone'}
+    </span>
+  ) : null
+
   const addedBadge = (
     <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
       In project
     </span>
   )
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={onClick}
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -168,7 +172,7 @@ export default function AssetTile({
               {primary.original_filename}
             </span>
             <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
-              {date} · {type}
+              {date} · {tile.phone ? 'Only on this phone' : type}
             </span>
           </span>
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
@@ -186,6 +190,7 @@ export default function AssetTile({
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
           {typeBadge}
+          {phoneBadge}
           <TileRating asset={primary} className={compact ? 'bottom-1' : 'bottom-[3.75rem]'} />
           {disabled ? <span className="absolute right-1.5 top-1.5">{addedBadge}</span> : null}
           {compact ? null : (
@@ -204,5 +209,13 @@ export default function AssetTile({
         </>
       )}
     </button>
+  )
+  // A list has its own column for the circle once the selection has begun.
+  if (!onSelect || disabled || list) return button
+  return (
+    <div className="group relative h-full w-full min-w-0">
+      {button}
+      <SelectButton name={primary.original_filename} selected={false} onClick={onSelect} />
+    </div>
   )
 }

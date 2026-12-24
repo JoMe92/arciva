@@ -395,7 +395,7 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 - **THEN** they form no group, so that the original is not suggested for the trash
 
 #### Scenario: Keep the best
-- **WHEN** a user chooses "Keep only the best" and moves the marked photos to the trash
+- **WHEN** a user chooses "Mark the others" and moves the marked photos to the trash
 - **THEN** only the suggested photo stays, and one step brings the others back
 
 #### Scenario: Nothing similar

@@ -298,10 +298,10 @@ export function Sidebar({
                     type="button"
                     onClick={onOpenImport}
                     data-testid="nav-import-action"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast shadow-sm transition hover:bg-(--primary-strong) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
                   >
                     <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                    Import Photos
+                    Import photos
                   </button>
                 </div>
               </PanelSection>

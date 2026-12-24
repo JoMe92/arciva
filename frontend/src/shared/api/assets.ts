@@ -40,6 +40,8 @@ export type AssetListItem = {
   metadata_state?: Pick<MetadataState, 'edits'> | null
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** Quarters of a full turn. Edits are for the turned photo. */
+  turn?: number
 }
 
 export type AssetDerivative = {

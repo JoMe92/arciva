@@ -1,5 +1,6 @@
 import type { ImageHubAsset, MapArea, ImageHubAssetFilters } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
+import type { PhonePhoto } from '../../shared/phone'
 
 export type HubViewMode = 'grid' | 'list'
 export type HubBrowserTab = 'all' | 'project' | 'date' | 'folder'
@@ -29,6 +30,8 @@ export type HubTile = {
   primary: ImageHubAsset
   secondary?: ImageHubAsset
   isPaired: boolean
+  /** Only on this phone so far. The server knows nothing of it. */
+  phone?: PhonePhoto
 }
 
 export type VirtualMetrics = {

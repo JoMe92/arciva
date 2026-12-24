@@ -1,11 +1,38 @@
 ## ADDED Requirements
 
 ### Requirement: One timeline
-The app SHALL show the photos of the phone and those of the server in one timeline, each photo once, and SHALL say where a photo is stored.
+While the backup is on, the library SHALL show the photos of the chosen albums and those of the server in one timeline, each photo once, and SHALL mark those that are only on the phone.
+
+#### Scenario: New photo without a connection
+- **WHEN** a user takes a photo and opens the library before the backup
+- **THEN** the photo is at its place in the timeline, marked as only on the phone, and can be opened
 
 #### Scenario: Photo in both places
 - **WHEN** a photo of the phone is also on the server
-- **THEN** it is shown once and marked as backed up
+- **THEN** it is shown once, as a photo of the server
+
+#### Scenario: Filters and other views
+- **WHEN** a user filters the library, or selects photos for an action of the server
+- **THEN** photos that are only on the phone are left out
+
+### Requirement: Space on the phone
+The app SHALL delete photos from the phone that are on the server, only if the user asks for it. Right before, the server SHALL confirm with the checksum that it still has each file.
+
+#### Scenario: Photos of the last months stay
+- **WHEN** a user frees up space with photos older than 30 days
+- **THEN** the app says how many there are and how much space they take, Android asks once more, and newer photos stay
+
+#### Scenario: Photo is not on the server any more
+- **WHEN** a photo was backed up, but is in the trash of the server or deleted there
+- **THEN** it stays on the phone, and the app says so
+
+#### Scenario: Photo was changed on the phone
+- **WHEN** another app changed a photo after the backup
+- **THEN** it stays until the new version is backed up
+
+#### Scenario: Server does not answer
+- **WHEN** the server cannot be reached
+- **THEN** nothing is deleted
 
 ### Requirement: Connection with a server
 The app SHALL ask for the address of a server before the login, and SHALL send a password over HTTP only if the user typed `http://` or if the server is in a home network.
@@ -60,6 +87,10 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 - **WHEN** somebody else logs in on the phone, or the app is connected with another server
 - **THEN** no photos are sent until the backup is turned on again
 
+#### Scenario: Server is still busy with the first part
+- **WHEN** the connection is back before the server has noticed the break
+- **THEN** the backup tries this file again later, and does not count it as failed
+
 #### Scenario: One file cannot be sent
 - **WHEN** a file is too large for the server or cannot be read
 - **THEN** the other files are sent, and the settings name the file and the reason
@@ -91,7 +122,7 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **THEN** every photo is on the server once, with the ratings and edits of the phone
 
 ### Requirement: Changes on two devices
-No edit SHALL be lost if two devices change the same photo without a connection.
+No edit SHALL be lost if two devices change the same photo without a connection. The interface SHALL send what a late change was based on, and SHALL say if another device had changed the same edits.
 
 #### Scenario: Both changed the exposure
 - **WHEN** both devices are connected again

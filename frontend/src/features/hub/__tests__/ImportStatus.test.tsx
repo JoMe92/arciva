@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { completeUpload, initUpload, putUpload, receivedBytes } from '../../../shared/api/uploads'
+import { getAi } from '../../../shared/api/ai'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import { forgetImport, startImport } from '../importPhotos'
@@ -15,6 +16,7 @@ vi.mock('../../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
+vi.mock('../../../shared/api/ai', () => ({ getAi: vi.fn() }))
 
 const client = new QueryClient()
 const file = (name: string) => new File([name], name, { type: 'image/jpeg' })
@@ -26,8 +28,14 @@ const show = () =>
   )
 const start = (names: string[]) => act(async () => startImport(names.map(file), client, 'project'))
 
+const AI = { enabled: false, problem: null, waiting: 0 }
+const aiSays = (state: object) =>
+  vi.mocked(getAi).mockResolvedValue({ ...AI, ...state } as Awaited<ReturnType<typeof getAi>>)
+
 beforeEach(() => {
   client.clear()
+  vi.mocked(getAi).mockReset()
+  aiSays({})
   vi.mocked(fetchProcessingState)
     .mockReset()
     .mockResolvedValue({ running: true, waiting: 0, originals: 'connected' })
@@ -285,4 +293,43 @@ it('does not say that everything is uploaded while another window sends photos',
   show()
   expect(await screen.findByText(/Another window or device is still uploading/)).toBeInTheDocument()
   expect(screen.queryByText(/Everything is uploaded/)).toBeNull()
+})
+
+const withHeader = () =>
+  render(
+    <QueryClientProvider client={client}>
+      <header>
+        <ProgressSlot />
+      </header>
+      <ImportStatus />
+    </QueryClientProvider>
+  )
+
+it('says that the AI still looks at the photos', async () => {
+  aiSays({ enabled: true, waiting: 6 })
+  withHeader()
+  const button = await screen.findByRole('button', { name: 'The AI looks at 6 photos' })
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(button)
+  expect(screen.getByRole('status')).toHaveTextContent('suggested stars appear')
+  aiSays({ enabled: true, waiting: 0 })
+  await act(() => client.invalidateQueries({ queryKey: ['ai'] }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /The AI looks/ })).toBeNull())
+})
+
+it.each([
+  ['the photos themselves are not ready', { waiting: 3 }, {}],
+  ['the AI is stopped', { waiting: 0 }, { problem: 'limit' }],
+])('does not show the AI while %s', async (_, server, ai) => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    originals: 'connected',
+    ...server,
+  })
+  aiSays({ enabled: true, waiting: 6, ...ai })
+  withHeader()
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 50))
+  })
+  expect(screen.queryByRole('button', { name: /The AI looks/ })).toBeNull()
 })

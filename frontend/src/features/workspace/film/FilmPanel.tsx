@@ -97,7 +97,7 @@ export function FilmPanel(props: FilmPanelProps) {
     <QuickFixGroup title="Film data" subtitle="Camera, film and date, for the search and exports">
       <KeyDataGrid
         rows={withChanges(props.facts, {
-          'Capture Date': props.onChangeDate,
+          'Capture date': props.onChangeDate,
           Place: props.onChangePlace,
         })}
       />

@@ -337,3 +337,37 @@ async def test_too_large_file_is_refused_at_once(client, monkeypatch):
     response = await client.post("/v1/uploads/init", json=body)
     assert response.status_code == 413
     assert response.json()["detail"] == "The file is larger than 1 MB."
+
+
+@pytest.mark.asyncio
+async def test_what_needs_photos_refuses_videos(client, upload):
+    root = _root()
+    response = await client.post("/v1/projects", json={"title": "Videos"})
+    project = response.json()["id"]
+    ids = [
+        await upload("clip.mp4", _video(), root, project),
+        await upload("photo.jpg", _jpeg((9, 90, 200)), root, project),
+    ]
+    for path, body in (
+        ("/v1/galleries", {"title": "Mine", "photo_ids": ids}),
+        (
+            "/v1/export-jobs",
+            {"photo_ids": ids, "settings": {"print_pages": {}}},
+        ),
+        (
+            f"/v1/projects/{project}/merges",
+            {"kind": "hdr", "asset_ids": ids},
+        ),
+    ):
+        refused = await client.post(path, json=body)
+        assert refused.status_code == 422, refused.text
+        assert "Videos" in refused.text or "videos" in refused.text
+
+
+@pytest.mark.asyncio
+async def test_album_of_originals_and_videos(client):
+    filters = {"types": ["VIDEO"], "origin": "original"}
+    body = {"name": "Clips", "filters": filters}
+    saved = await client.put("/v1/smart-albums", json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["filters"] == filters

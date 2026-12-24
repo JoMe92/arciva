@@ -84,6 +84,13 @@ function fileType(name: string, type: string) {
   return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
 }
 
+function formatPlace({ latitude, longitude }: AssetDetail): string {
+  if (latitude == null || longitude == null) return 'Unknown'
+  const part = (value: number, [positive, negative]: string) =>
+    `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
+  return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
+}
+
 /** What a photographer wants to know, followed by the data of the file. */
 export function buildPhotoFacts(
   detail: AssetDetail | undefined,
@@ -96,11 +103,13 @@ export function buildPhotoFacts(
 ): InspectorField[] {
   const metadata = detail?.metadata
   const facts: [string, string | null][] = [
+    ['Title', detail?.title || null],
     [
       'Capture Date',
       // Not the date in the file, which may be corrected.
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
+    ['Place', detail ? formatPlace(detail) : null],
     ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
     ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
     ['Exposure', formatExposure(metadata)],
@@ -111,6 +120,7 @@ export function buildPhotoFacts(
     ['Origin', detail?.exported ? 'Export, not the original' : null],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
+    ['Copyright', detail?.copyright || null],
     ['Import Date', formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))

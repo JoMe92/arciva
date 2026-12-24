@@ -1,6 +1,7 @@
 import logging
 import mimetypes
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,17 +20,23 @@ from .routers import (
     assets,
     settings,
     hub,
+    edit_versions,
+    photo_merges,
+    photo_stacks,
+    smart_albums,
     looks,
     moves,
     trash,
     edit_tools,
     export_jobs,
+    galleries,
     auth,
     ai,
     agent,
     network,
     processing,
 )
+from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .services import jobs
 from .schema_utils import ensure_base_schema
@@ -85,12 +92,20 @@ class SPAStaticFiles(StaticFiles):
             if exc.status_code != 404 or not is_page:
                 raise
             response = await super().get_response("index.html", scope)
+        if path.startswith("g/"):
+            # The address of a shared gallery is a secret.
+            response.headers.update(PRIVATE_PAGE)
         if path.startswith("assets/") and response.status_code == 200:
             # Vite puts a content hash into these file names.
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             response.headers["Cache-Control"] = "no-cache"
         return response
+
+
+def without_token(path: str) -> str:
+    """The path for the log. Whoever knows the token of a gallery can open it."""
+    return re.sub(r"^/(g|v1/shared)/[^/]+", r"/\1/…", path)
 
 
 class RequestLogMiddleware:
@@ -116,7 +131,7 @@ class RequestLogMiddleware:
                 status = message["status"]
             await send(message)
 
-        request = f"{scope['method']} {scope['path']}"
+        request = f"{scope['method']} {without_token(scope['path'])}"
         try:
             await self.app(scope, receive, send_and_note)
         except Exception:
@@ -140,9 +155,9 @@ class TextGZipMiddleware(GZipMiddleware):
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if path.endswith(("/preview", "/download", "/thumbs/256", ".zip")) or (
-            "/derivatives/" in path
-        ):
+        if path.endswith(
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+        ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
@@ -192,7 +207,7 @@ def create_app() -> FastAPI:
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
-    app = FastAPI(title="Arciva API", version="0.48.0", lifespan=lifespan)
+    app = FastAPI(title="Arciva API", version="0.49.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -215,8 +230,14 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(edit_versions.router)
+    app.include_router(smart_albums.router)
+    app.include_router(photo_merges.router)
+    app.include_router(photo_stacks.router)
     app.include_router(moves.router)
     app.include_router(trash.router)
+    app.include_router(galleries.router)
+    app.include_router(galleries.public_router)
     app.include_router(export_jobs.router)
     app.include_router(ai.router)
     app.include_router(agent.router)

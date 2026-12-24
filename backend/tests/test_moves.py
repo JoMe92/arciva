@@ -140,7 +140,7 @@ async def test_a_photo_arrives_as_it_was_in_lightroom(
     edits = state.edits["quick_fix"]
     assert edits["exposure"]["exposure"] == 0.5
     assert edits["crop"]["rect"] == {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5}
-    assert by_project["Virtual copies"].edits["quick_fix"]["color"]["saturation"] == -1
+    assert by_project["Virtual copies"].edits["quick_fix"]["blackWhite"]["enabled"]
 
     details = (await client.get(f"/v1/assets/{photo}")).json()
     assert details["keywords"] == ["Oslo", "Norway"]

@@ -70,7 +70,11 @@ export type AssetDetail = {
   metadata?: Record<string, unknown> | null
   /** What can be seen, from the file or from Claude. */
   description?: string | null
+  title?: string | null
   keywords?: string[]
+  copyright?: string | null
+  latitude?: number | null
+  longitude?: number | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean
@@ -318,6 +322,12 @@ export type QuickFixAdjustmentsPayload = {
   curves?: any | null // Simplified for shared type, ideally strict
   hsl?: any | null
   splitToning?: any | null
+  levels?: any | null
+  pointColors?: any[] | null
+  blackWhite?: any | null
+  colorGrading?: any | null
+  texture?: any | null
+  defringe?: any | null
   vignette?: any | null
   sharpen?: any | null
   clarity?: any | null

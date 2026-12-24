@@ -46,21 +46,64 @@ export function CompareButton({
   )
 }
 
+/** Shows the photo with and without edits side by side, until it is pressed again. */
+export function SplitButton({
+  active,
+  onChange,
+}: {
+  active: boolean
+  onChange: (active: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label="Before and after side by side"
+      aria-pressed={active}
+      title="Before and after side by side (Y)"
+      onClick={() => onChange(!active)}
+      className={`btn btn--photo absolute right-16 top-3 z-20 w-control px-0 ${active ? 'ring-2 ring-on-photo' : ''}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3v18M8.5 8.5 5 12l3.5 3.5M15.5 8.5 19 12l-3.5 3.5" />
+      </svg>
+    </button>
+  )
+}
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
     target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
 
-/** C and V copy and paste edits, Shift+C compares the selected photos, holding B shows the original, Delete removes the photo,
+/** Y shows before and after side by side, H the histogram and J what is too dark or bright.
+ *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow and with Shift opens a stack,
+ *  Ctrl+G makes a stack and Ctrl+Shift+G dissolves it, holding B shows the original, Delete removes the photo,
  *  R turns it to the right and with Shift to the left. */
 export function useEditShortcuts(actions: {
   onCopy?: () => void
   onPaste?: () => void
+  onPasteChosen?: () => void
   onCompare?: (active: boolean) => void
   onRemove?: () => void
   onTurn?: (quarters: 1 | 3) => void
   onSelectAll?: () => void
   onCompareSelected?: () => void
+  onSlideshow?: () => void
+  onStack?: () => void
+  onUnstack?: () => void
+  onToggleStack?: () => void
+  onSplit?: () => void
+  onHistogram?: () => void
+  onClipping?: () => void
 }) {
   const latest = useRef(actions)
   useEffect(() => {
@@ -73,16 +116,25 @@ export function useEditShortcuts(actions: {
       if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
-        if (key !== 'a' || !latest.current.onSelectAll) return
+        const { onSelectAll, onStack, onUnstack } = latest.current
+        const grouping = event.shiftKey ? onUnstack : onStack
+        const action = key === 'a' ? onSelectAll : key === 'g' ? grouping : undefined
+        if (!action) return
         event.preventDefault()
-        latest.current.onSelectAll()
+        action()
         return
       }
       if (key === 'delete') latest.current.onRemove?.()
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()
-      if (key === 'v') latest.current.onPaste?.()
+      if (key === 's' && event.shiftKey) latest.current.onToggleStack?.()
+      else if (key === 's') latest.current.onSlideshow?.()
+      if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
+      else if (key === 'v') latest.current.onPaste?.()
+      if (key === 'y') latest.current.onSplit?.()
+      if (key === 'h') latest.current.onHistogram?.()
+      if (key === 'j') latest.current.onClipping?.()
       if (key === 'b') latest.current.onCompare?.(true)
     }
     const handleKeyUp = (event: KeyboardEvent) => {

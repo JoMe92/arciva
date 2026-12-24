@@ -35,6 +35,14 @@ export type Photo = {
   stackPrimaryAssetId?: string | null
   displayType?: string
   isStacked?: boolean
+  /** The stack of the photo, if others of it are in the same list. */
+  stack?: {
+    coverId: string
+    count: number
+    open: boolean
+    /** This photo is the one on top. */
+    top: boolean
+  }
   hasEdits?: boolean
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean

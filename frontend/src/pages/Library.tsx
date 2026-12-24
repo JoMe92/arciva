@@ -6,11 +6,21 @@ import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
+import LinkIcon from '../shared/icons/LinkIcon'
+import MapIcon from '../shared/icons/MapIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { droppedFiles } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
+
+/** Pages that belong to the library. */
+const LINKS = [
+  { to: '/map', label: 'Map', Icon: MapIcon },
+  { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
+  { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
+  { to: '/trash', label: 'Trash', Icon: TrashIcon },
+]
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
@@ -45,39 +55,28 @@ export default function Library() {
     >
       <AppHeader
         title="Library"
-        menuItems={[
-          {
-            key: 'similar',
-            label: 'Similar photos',
-            icon: <SimilarIcon className="h-5 w-5" />,
-            onSelect: () => navigate('/similar'),
-          },
-          {
-            key: 'trash',
-            label: 'Trash',
-            icon: <TrashIcon className="h-5 w-5" />,
-            onSelect: () => navigate('/trash'),
-          },
-        ]}
+        menuItems={LINKS.map(({ to, label, Icon }) => ({
+          key: to,
+          label,
+          icon: <Icon className="h-5 w-5" />,
+          onSelect: () => navigate(to),
+        }))}
       >
-        {compact ? null : (
-          <Link
-            to="/similar"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-medium hover:border-[var(--text-muted,#6B645B)]"
-          >
-            <SimilarIcon className="h-4 w-4" />
-            Similar photos
-          </Link>
-        )}
-        {compact ? null : (
-          <Link
-            to="/trash"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px] font-medium hover:border-[var(--text-muted,#6B645B)]"
-          >
-            <TrashIcon className="h-4 w-4" />
-            Trash
-          </Link>
-        )}
+        {compact
+          ? null
+          : LINKS.map(({ to, label, Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-label={label}
+                title={label}
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted xl:px-4"
+              >
+                <Icon className="h-4 w-4" />
+                {/* Narrower windows have no room for the names. */}
+                <span className="max-xl:hidden">{label}</span>
+              </Link>
+            ))}
         <button
           type="button"
           onClick={askForFiles}

@@ -328,6 +328,7 @@ async def test_turns_copies_corrects_dates_and_projects(
     await call("apply_style", photos="selected", look="crisp")
     await call("change_looks", remove="Crisp")
     await call("change_photo_dates", photos="selected", taken_at="2020-01-02T03:04:05")
+    await call("change_photo_places", photos="selected", latitude=38.7, longitude=-9.1)
     await call(
         "change_project",
         project="open",

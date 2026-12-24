@@ -20,8 +20,8 @@ One photo is delivered as an image file, several as a ZIP archive. On phones, up
 
 Open the settings below the purposes to change:
 
-- **Format:** JPEG, PNG or TIFF. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
-- **JPEG quality:** higher means larger files.
+- **Format:** JPEG, PNG, TIFF or AVIF. AVIF files are smaller than JPEG files that look the same, but older programs cannot open them. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
+- **Quality,** for JPEG and AVIF: higher means larger files.
 - **Longest side:** in pixels, or the original size. Photos are not enlarged beyond their content.
 - **Largest file:** in KB, for forms and websites with a limit. Arciva lowers the quality of the JPEG only as far as necessary. If the photo still does not fit, the export stops and says so. Then choose a smaller longest side.
 - **Sharpen for the output:** makes up for the softness of a smaller size or of paper. Low or standard suits screens, high suits matte paper. It comes on top of the sharpening in your edits.
@@ -35,11 +35,44 @@ Open the settings below the purposes to change:
 
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
-Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title and keywords.
+Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
 
 **From the library:** a photo gets the edits of the project it was added to last. You can also export it without edits.
 
 ![The export window with open settings](images/export-settings.webp "All settings")
+
+## Print
+
+In a project, choose **Print** from the menu. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+
+- **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
+- **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
+- **Below each photo:** nothing, its file name or its title.
+- **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
+- **Fill the space:** no white around the photos, but their edges are cut off.
+
+In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
+
+## Share a gallery
+
+Show photos to others by passing on a link. They need no account and no app, only a browser.
+
+1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
+2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
+3. Give the gallery a title. Choose how long the link works, and whether visitors get a download button.
+4. Choose **Create link**, and send it. You need not wait until all photos are ready.
+
+**Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
+
+- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
+- Without the download button, visitors can still save what their browser shows, as on every website.
+- Photos that you move to the trash disappear from the gallery too.
+
+**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title or the end, or delete a gallery. A deleted link stops working at once.
+
+A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, first let [other devices](../desktop.md) open Arciva.
+
+If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
 
 ## Social media image
 

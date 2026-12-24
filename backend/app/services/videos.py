@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from uuid import UUID
 
-from ..constants import VIDEO_EXTENSIONS
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from ..constants import VIDEO_EXTENSIONS, VIDEO_FORMATS
 
 #: Many videos begin with a black or blurred picture.
 _SKIPPED_SECONDS = 1
@@ -25,6 +30,13 @@ _MEDIA_TYPES = {
 
 def supports(name: str | Path) -> bool:
     return Path(name).suffix.lower() in VIDEO_EXTENSIONS
+
+
+async def are_among(db: AsyncSession, asset_ids: list[UUID]) -> bool:
+    found = select(models.Asset.id).where(
+        models.Asset.id.in_(asset_ids), models.Asset.format.in_(VIDEO_FORMATS)
+    )
+    return await db.scalar(found.limit(1)) is not None
 
 
 def media_type(name: str | Path) -> str:

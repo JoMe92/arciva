@@ -21,7 +21,7 @@ The settings SHALL offer the AI functions to each account. They SHALL need Claud
 - **THEN** the photos of the other account are not analyzed
 
 ### Requirement: Analyze imported photos
-While the functions are on, each imported photo SHALL get an English description of what can be seen. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis.
+While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis.
 
 #### Scenario: Import
 - **WHEN** a sideways photo is imported
@@ -51,6 +51,10 @@ Library and projects SHALL find photos for a question in any language, by what t
 #### Scenario: Other language, other words
 - **WHEN** a user searches by meaning for "Schmiererei an der Wand"
 - **THEN** photos described as graffiti are found
+
+#### Scenario: Small detail
+- **WHEN** a photo has a long description and the user searches by meaning for something at its end
+- **THEN** that part of the description counts as well
 
 #### Scenario: Words
 - **WHEN** a user types "graffiti" and photos have that word

@@ -42,13 +42,21 @@ def test_index_of_a_photo():
     )
     assert index.lens == "XF35mmF2 R WR"
     assert index.search_terms == "gr\u00fcn.jpg\nxf35mmf2 r wr\nforest autumn\n2024"
-    assert build_index("a.jpg", None) == (None, None, "a.jpg")
+    assert build_index("a.jpg", None) == (
+        None,
+        None,
+        "a.jpg",
+        None,
+        None,
+    )
 
 
 @pytest_asyncio.fixture
 async def photos(client, TestSessionLocal):
     """Three photos of an own project, so that other photos do not matter."""
-    word = f"zebra{uuid.uuid4().int % 10**8}"
+    # Only 0 and 1, as the title would otherwise sometimes contain a year or number
+    # that a test searches for.
+    word = f"zebra{uuid.uuid4().int % 2**32:b}"
     project = await client.post(
         "/v1/projects", json={"title": f"{word} trip", "tags": ["Wedding", "Été"]}
     )
@@ -147,6 +155,12 @@ async def test_worker_indexes_photos_of_earlier_versions(
         await db.execute(
             update(models.Asset).values(camera=None, lens=None, search_terms=None)
         )
+        # What the user wrote belongs to the search as well.
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.original_filename == "b.jpg")
+            .values(texts={"title": "Lighthouse"})
+        )
         await db.commit()
     assert await photos("canon") == set()
 
@@ -154,6 +168,7 @@ async def test_worker_indexes_photos_of_earlier_versions(
     monkeypatch.setattr(worker, "INDEX_BATCH", 2)
     await worker.index_photos({})
     assert await photos("canon") == {"c"}
+    assert await photos("lighthouse") == {"b"}
 
 
 def test_description_survives_a_new_reading_of_the_file():

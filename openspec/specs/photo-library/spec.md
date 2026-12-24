@@ -58,6 +58,67 @@ The library SHALL offer the folders the photos were imported from as a tree. A f
 - **WHEN** a user filters by "Originals only"
 - **THEN** no photo that is marked as an export is shown
 
+### Requirement: Smart albums
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+
+#### Scenario: New photo
+- **WHEN** a photo that matches an album is imported after the album was saved
+- **THEN** the album shows it
+
+#### Scenario: Same name
+- **WHEN** a user saves filters under a name that one of their albums has
+- **THEN** the filters of that album are replaced
+
+#### Scenario: Delete
+- **WHEN** a user deletes an album
+- **THEN** its photos stay in the library
+
+#### Scenario: Nothing to save
+- **WHEN** no search and no filter is set, or the photos were searched by their meaning
+- **THEN** saving is not offered
+
+### Requirement: Map
+The library SHALL show on a map where photos were taken, from the metadata of the files or as the user chose, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
+
+#### Scenario: Photos close to each other
+- **WHEN** several photos are so close that their markers would cover each other
+- **THEN** one marker shows their number, and choosing it goes closer
+
+#### Scenario: From the map to the library
+- **WHEN** a user chooses "Show in library"
+- **THEN** the library shows only the photos of the visible part, until the user removes this filter
+
+#### Scenario: No place in the file
+- **WHEN** a file has no place, or the camera wrote zeros because it had no signal
+- **THEN** the photo is not on the map
+
+#### Scenario: Photos of earlier versions
+- **WHEN** Arciva is updated from a version without the map
+- **THEN** the photos that are already there appear on it, without importing them again
+
+### Requirement: Choose the place
+A user SHALL be able to choose where one or many own photos were taken: on a map, by the name of a town, by coordinates, or from GPS tracks in GPX files. They SHALL be able to remove the place and to return to the one in the file. The original file MUST NOT change. Both files of a JPEG and RAW pair SHALL get the same place. Searching for a town MUST NOT ask other servers.
+
+#### Scenario: Photos without a place
+- **WHEN** a user selects 40 photos and chooses a town
+- **THEN** all of them are on the map there, and one undo restores the previous places
+
+#### Scenario: Track
+- **WHEN** a user chooses a GPX file and the time zone of the camera
+- **THEN** each photo gets the place between the two track points around its capture time, and the user is told how many photos stayed the same
+
+#### Scenario: No track point near
+- **WHEN** the nearest track point is more than 15 minutes away, and the device did not rest at one place
+- **THEN** the photo stays as it is
+
+#### Scenario: Photo with a place
+- **WHEN** a photo has a place already and the user did not choose to replace it
+- **THEN** the track does not change it
+
+#### Scenario: Photo of somebody else
+- **WHEN** a request contains a photo of another account
+- **THEN** this photo is not changed
+
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
 
@@ -245,6 +306,25 @@ The viewer of the library SHALL show capture date, camera, lens and exposure of 
 #### Scenario: Phone held upright
 - **WHEN** a photo is open on a phone that is 360 px wide
 - **THEN** its date and its position in the library are readable completely
+
+### Requirement: Texts of photos
+A user SHALL be able to change title, caption, keywords and copyright of one or many of their photos, in the library and in projects. The texts apply to the photo everywhere and to both files of a RAW and JPEG pair. The search SHALL find them, and no longer what they replace. The original file MUST NOT be changed.
+
+#### Scenario: Several photos
+- **WHEN** a user selects photos, fills in the copyright and adds a keyword
+- **THEN** all of them have this copyright, the keyword is added to those each photo had, and title and caption stay as they were
+
+#### Scenario: Remove a text of the file
+- **WHEN** a user empties the title of a photo whose file has one
+- **THEN** the photo has no title, and the search does not find the old one
+
+#### Scenario: Undo
+- **WHEN** a user takes the change back
+- **THEN** every photo has the texts it had before
+
+#### Scenario: Caption by the AI
+- **WHEN** a user wrote or emptied the caption and the AI describes the photo afterwards
+- **THEN** the caption of the user stays
 
 ### Requirement: Similar photos
 The library SHALL lead to a page that shows groups of photos that show nearly the same, the newest first, and SHALL suggest one photo of each group. It SHALL NOT remove or mark photos on its own.

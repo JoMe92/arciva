@@ -39,6 +39,34 @@ Select two to four photos and choose **Compare**, or press `Shift`+`C`. All phot
 
 ![Two photos side by side on a black background](images/compare.webp "Rate and zoom while comparing.")
 
+## Slideshow
+
+**Slideshow** in the menu, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
+
+Move the mouse or tap the photo to see the controls: pause, the photo before and after, and the time for each photo. On a phone you can also swipe. At the end it starts again.
+
+## Stacks
+
+Put similar photos of a project, such as a series, on a stack, and the grid shows only the best one. Select the photos and choose **Stack photos** in the menu, or press `Ctrl`+`G`. The number on the photo says how many are in the stack. Click or tap it to open and close the stack, or press `Shift`+`S`.
+
+In an open stack, **Put on top of the stack** in the menu chooses the photo that stands for the others. **Dissolve stack** shows all of them again. Filters come first: a stack shows only the photos that match.
+
+As long as a stack is closed, ratings, edits, exports, slideshows and **Remove** apply only to the photo on top. Open the stack to select the others.
+
+## Merge photos
+
+Several photos can become one:
+
+- **Merge to HDR:** photos of the same scene with different exposures, 2 to 9. The result shows details in the bright and in the dark parts. A tripod is good, but not needed.
+- **Merge to panorama:** photos that overlap, 2 to 20. Let each photo share about a third with the next one, and turn on the spot instead of walking.
+
+Select the photos and choose one of the two in the menu. After a few seconds, a preview shows the result. If a photo does not fit, Arciva says which one: take it out of the selection and try again. For a panorama, **Shape** changes how a wide view is laid out on the flat picture. Choose **Merge**, and the new photo appears next to the others.
+
+- The new photo is a JPEG with up to 50 megapixels. The other photos stay as they are, and **Stack the photos below the new one** hides them in the grid.
+- Merge first and edit afterwards: edits of the single photos are not used. RAW photos are developed first.
+- Uneven edges are cut off.
+- What moved between the exposures of an HDR photo is taken from only one of them.
+
 ## RAW and JPEG pairs
 
 If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. [RAW photos](raw.md) explains how RAW files are developed.

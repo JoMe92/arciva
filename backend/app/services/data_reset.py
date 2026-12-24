@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 TABLE_DELETE_ORDER = [
     "bulk_image_exports",
     "export_jobs",
+    "galleries",
     "derivatives",
     "asset_folders",
     "arriving_records",

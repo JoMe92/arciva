@@ -24,11 +24,14 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The import window](images/import.webp "Import")
 
 - **Search the library** by name, camera, lens, keyword and date, or filter it. [Find photos](library.md#find-photos)
+- **Smart albums** keep a search with filters and fill themselves. [Smart albums](library.md#smart-albums)
+- **See your photos on a map**, without telling anybody else where you were. [Map](library.md#map)
 - **Work with many photos at once**: add to a project, export, turn, change the date, move to the trash. [Work with several photos](library.md#work-with-several-photos)
 
 ![The library with three selected photos and the actions for them](images/library-select.webp "The library holds every photo once.")
 
 - **Correct dates** if the clock of the camera was wrong. [Correct the capture date](library.md#correct-the-capture-date)
+- **Write titles, captions, keywords and copyright**, for many photos at once. [Title, caption, keywords and copyright](library.md#title-caption-keywords-and-copyright)
 - **Restore from the trash** within 30 days. [Trash](library.md#trash)
 
 ## Choose the best
@@ -38,6 +41,9 @@ All functions at a glance, with a picture and a link to the details. New here? B
 - **Rate** with stars, colour labels, pick and reject, with one key each. [Rate photos](choosing.md#rate-photos)
 - **Filter and sort** by everything you rated, by type or by date. [Filter and sort](choosing.md#filter-and-sort)
 - **Compare** two to four photos at the same zoom. [Compare](choosing.md#compare)
+- **Show a slideshow** of a project or of selected photos. [Slideshow](choosing.md#slideshow)
+- **Stack similar photos**, so that only the best one shows. [Stacks](choosing.md#stacks)
+- **Merge photos** to an HDR photo or a panorama. [Merge photos](choosing.md#merge-photos)
 - **Stack RAW and JPEG** files of the same shot. [RAW and JPEG pairs](choosing.md#raw-and-jpeg-pairs)
 
 ![Two photos side by side](images/compare.webp "Compare")
@@ -47,8 +53,8 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The editing tools beside a photo](images/edit-exposure.webp "Every change is visible at once and can be undone.")
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
-- **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, curves, HSL and split toning.
-- **Detail and effects:** sharpening, noise reduction, clarity, dehaze, grain, vignette and geometry.
+- **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
+- **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
 
@@ -94,7 +100,9 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![The export window with three purposes](images/export.webp "Export by purpose: to share, full size, or to edit further")
 
-- **Export** JPEG, TIFF or PNG in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
+- **Export** JPEG, TIFF, PNG or AVIF in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
+- **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
+- **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format. [Social media image](exporting.md#social-media-image)
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 

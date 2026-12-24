@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_stacks
 from .folders import take_over_folders
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
@@ -89,13 +90,14 @@ async def adopt_duplicate_asset(
 
     linked = 0
     for link, metadata in link_rows:
-        _, created = await link_asset_to_project(
+        new_link, created = await link_asset_to_project(
             db,
             project_id=link.project_id,
             asset=existing_asset,
             user_id=existing_asset.user_id,
             metadata_template=metadata,
         )
+        await photo_stacks.replace_photo(db, link, new_link)
         if created:
             linked += 1
 

@@ -327,6 +327,36 @@ export function ExportIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+const SMALL_STROKE = {
+  viewBox: '0 0 20 20',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: '1.4',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
+
+/** A light and a dark picture that lie on each other. */
+export function MergeIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...SMALL_STROKE} {...props}>
+      <rect x="3" y="3.5" width="10" height="9" rx="1.4" />
+      <rect x="7" y="7.5" width="10" height="9" rx="1.4" />
+      <path d="M9.5 12h5M12 9.5v5" />
+    </svg>
+  )
+}
+
+/** A wide picture, bent at its long edges. */
+export function PanoramaIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...SMALL_STROKE} {...props}>
+      <path d="M2.5 5c5 1.6 10 1.6 15 0v10c-5-1.6-10-1.6-15 0z" />
+      <path d="m5 13.7 3.2-4 2.4 2.6 1.6-1.6 2.8 3" />
+    </svg>
+  )
+}
+
 export function StackIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -358,6 +388,57 @@ export function SettingsIcon(props: React.SVGProps<SVGSVGElement>) {
       <circle cx="8" cy="8" r="2.5" />
       <path d="M8 2v1.5M8 12.5V14M14 8h-1.5M3.5 8H2" />
       <path d="m12.25 3.75-1.1 1.1M4.85 11.15l-1.1 1.1M12.25 12.25l-1.1-1.1M4.85 4.85l-1.1-1.1" />
+    </svg>
+  )
+}
+
+export function LabelIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M3.5 4.5v5l7 7 6-6-7-7h-5a1 1 0 0 0-1 1Z" />
+      <circle cx="7" cy="7.5" r="1" />
+    </svg>
+  )
+}
+
+export function PrintIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2" />
+      <path d="M7 14h10v6H7z" />
+    </svg>
+  )
+}
+
+export function PlayIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.8-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z" />
+    </svg>
+  )
+}
+
+export function PauseIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <rect x="6.5" y="5" width="4" height="14" rx="1" />
+      <rect x="13.5" y="5" width="4" height="14" rx="1" />
     </svg>
   )
 }

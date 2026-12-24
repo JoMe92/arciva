@@ -22,9 +22,9 @@ from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
-from .export_metadata import ExportedFile, write_metadata
+from .export_metadata import ExportedFile, text_bytes, write_metadata
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos, videos, watermark
+from . import camera_profiles, modern_photos, print_pages, videos, watermark
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -53,7 +53,7 @@ def _slugify(value: str) -> str:
     return normalized or "export"
 
 
-def _file_stem(name: str) -> str:
+def file_stem(name: str) -> str:
     """The name of a photo without its ending, usable on every system."""
     stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
     # File systems allow 255 bytes, including ending and number.
@@ -65,7 +65,7 @@ def _file_name(
     pattern: str | None, asset: models.Asset, number: int, project: str
 ) -> str:
     """The name of an exported file without its ending."""
-    name = _file_stem(asset.original_filename or asset.id.hex)
+    name = file_stem(asset.original_filename or asset.id.hex)
     if not pattern:
         return name
     parts = {
@@ -79,7 +79,7 @@ def _file_name(
     # In one step, so that braces in a title or a name are not taken for parts.
     filled = re.sub(r"\{(\w+)\}", lambda found: parts[found[1]], pattern)
     # A point in the pattern is no ending.
-    return _file_stem(f"{filled}.x") if filled.strip(" .") else name
+    return file_stem(f"{filled}.x") if filled.strip(" .") else name
 
 
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
@@ -87,6 +87,8 @@ def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
         return ".png"
     if fmt == schemas.ExportOutputFormat.TIFF:
         return ".tiff"
+    if fmt == schemas.ExportOutputFormat.AVIF:
+        return ".avif"
     return ".jpg"
 
 
@@ -137,13 +139,14 @@ def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
         return file.read(4) in signatures.get(fmt, ())
 
 
-def _render_image(
+def render_image(
     source_path: Path,
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
     turn: int = 0,
     images: Path | None = None,
+    metadata_bytes: int = METADATA_BYTES,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -162,7 +165,10 @@ def _render_image(
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format != schemas.ExportOutputFormat.JPEG
+        deep = untouched and settings.output_format in {
+            schemas.ExportOutputFormat.PNG,
+            schemas.ExportOutputFormat.TIFF,
+        }
         source = RawPyAdapter().develop(
             source_path, deep, camera_profiles.chosen(edits)
         )
@@ -176,12 +182,16 @@ def _render_image(
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
         return True
+    avif = settings.output_format == schemas.ExportOutputFormat.AVIF
+    # The native module does not write AVIF.
+    rendered = dest_path.with_name(f"{dest_path.name}.tiff") if avif else dest_path
     arciva_imaging.export_photo(
         source,
-        str(dest_path),
-        settings.output_format.value,
+        str(rendered),
+        "TIFF" if avif else settings.output_format.value,
         settings.jpeg_quality or 90,
-        adjustments,
+        # Without any adjustments, the TIFF could have 16 bits, which Pillow cannot read.
+        adjustments or ("{}" if avif else None),
         (
             settings.long_edge
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
@@ -192,15 +202,53 @@ def _render_image(
         sharpen,
         watermark.draw(settings.watermark) if settings.watermark else None,
         (
-            settings.max_file_kb * 1024 - METADATA_BYTES
+            max(settings.max_file_kb * 1024 - metadata_bytes, 1024)
             if settings.max_file_kb
             else None
         ),
     )
+    if avif:
+        try:
+            modern_photos.write_avif(rendered, dest_path, settings.jpeg_quality or 90)
+        finally:
+            rendered.unlink(missing_ok=True)
     return False
 
 
-async def _load_edits(
+def edits_to_render(
+    photo_id: UUID,
+    asset_id: UUID,
+    asset_map: dict[UUID, models.Asset],
+    edits: dict[UUID, dict[str, Any]],
+) -> tuple[UUID, dict[str, Any] | None, int]:
+    """The photo whose edits count, these edits, and how far the photo is turned.
+
+    A RAW photo may be rendered from its paired JPEG, but the way the selected photo is
+    turned counts.
+    """
+    turn = asset_map[photo_id].turn or 0
+    edited_id = photo_id if edits.get(photo_id) else asset_id
+    turned = turn_edits(edits.get(edited_id), turn - (asset_map[edited_id].turn or 0))
+    return edited_id, turned, turn
+
+
+def _for_print(
+    settings: schemas.ExportJobSettings, layout: schemas.ExportPrint
+) -> schemas.ExportJobSettings:
+    """The photos are only needed for the pages, in the size they have there."""
+    return settings.model_copy(
+        update={
+            "output_format": schemas.ExportOutputFormat.JPEG,
+            "size_mode": schemas.ExportSizeMode.RESIZE,
+            "long_edge": print_pages.long_edge(layout),
+            "jpeg_quality": 95,
+            "max_file_kb": None,
+            "contact_sheet_enabled": False,
+        }
+    )
+
+
+async def load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
     if not job.settings.get("include_edits", True):
@@ -266,7 +314,7 @@ def _build_contact_sheet(
         sheet.save(dest_path, format=fmt.value)
 
 
-async def _load_assets_for_job(
+async def load_assets_for_job(
     db: AsyncSession,
     job: models.ExportJob,
     settings: schemas.ExportJobSettings,
@@ -333,8 +381,10 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError("Project not found for export job")
                 title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
-            asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
-            edits = await _load_edits(db, job, set(asset_map))
+            if settings.print_pages:
+                settings = _for_print(settings, settings.print_pages)
+            asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
+            edits = await load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
         except Exception as exc:
             job.status = models.ExportJobStatus.FAILED
@@ -398,22 +448,19 @@ async def process_export_job(job_id: UUID) -> None:
                     ),
                     used_names,
                 )
-                # A RAW photo may be exported through its paired JPEG, but the way
-                # the selected photo is turned counts.
-                turn = asset_map[photo_id].turn or 0
-                edited_id = photo_id if edits.get(photo_id) else asset_id
-                photo_edits = turn_edits(
-                    edits.get(edited_id), turn - (asset_map[edited_id].turn or 0)
+                edited_id, photo_edits, turn = edits_to_render(
+                    photo_id, asset_id, asset_map, edits
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
-                    _render_image,
+                    render_image,
                     source_path,
                     dest_path,
                     settings,
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
+                    METADATA_BYTES + text_bytes(asset.texts),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 
@@ -433,6 +480,8 @@ async def process_export_job(job_id: UUID) -> None:
                         dest_path,
                         copied,
                         None if is_video else corrected_date(asset),
+                        asset.texts,
+                        asset.place,
                         not is_video or _names_place(asset.metadata_json),
                     )
                 )
@@ -442,7 +491,10 @@ async def process_export_job(job_id: UUID) -> None:
                 await db.commit()
                 await _check_cancelled(db, job)
 
-            await asyncio.to_thread(write_metadata, exported, settings.include_location)
+            if not settings.print_pages:
+                await asyncio.to_thread(
+                    write_metadata, exported, settings.include_location
+                )
             await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
@@ -457,7 +509,20 @@ async def process_export_job(job_id: UUID) -> None:
                 )
 
             await _check_cancelled(db, job)
-            if len(exported) == 1 and not settings.contact_sheet_enabled:
+            if settings.print_pages:
+                artifact_name = f"{_slugify(title)}-print.pdf"
+                artifact_path = job_dir / artifact_name
+                captions = [
+                    print_pages.caption_of(asset_map[photo_id], settings.print_pages)
+                    for photo_id in photo_ids
+                ]
+                await asyncio.to_thread(
+                    print_pages.write_pdf,
+                    [(file.path, text) for file, text in zip(exported, captions)],
+                    artifact_path,
+                    settings.print_pages,
+                )
+            elif len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
                 artifact_path = job_dir / artifact_name

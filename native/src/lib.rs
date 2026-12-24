@@ -3,12 +3,15 @@
 //! Decoding, resizing and edits run here without holding the Python GIL, and so does
 //! the list of all photos of a project.
 
+mod align;
 mod auto;
+mod blend;
 mod export;
 mod finish;
 mod jpeg;
 mod lens;
 mod list;
+mod merge;
 mod photo;
 mod profile;
 mod raw;
@@ -363,12 +366,73 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
         .collect()
 }
 
+/// Merges photos and writes the result to `target` as a JPEG. Returns its size.
+///
+/// Each photo is `(path, quarters, focal)`: how often to turn it, and the focal length as
+/// on 35 mm film or `None`. `kind` is `hdr` or `panorama`, `shape` is `flat`, `cylinder`,
+/// `sphere` or `None` for the one that suits the photos. If a photo has too little in
+/// common with the others, the ValueError has its position as the second argument.
+/// `most_pixels` limits the size of the result.
+#[pyfunction]
+#[pyo3(signature = (photos, target, kind, shape=None, quality=95, most_pixels=None))]
+fn merge_photos(
+    py: Python<'_>,
+    photos: Vec<(PathBuf, u8, Option<f64>)>,
+    target: PathBuf,
+    kind: &str,
+    shape: Option<&str>,
+    quality: u8,
+    most_pixels: Option<f64>,
+) -> PyResult<(u32, u32)> {
+    let shape = match shape {
+        None => None,
+        Some("flat") => Some(merge::Shape::Flat),
+        Some("cylinder") => Some(merge::Shape::Cylinder),
+        Some("sphere") => Some(merge::Shape::Sphere),
+        Some(_) => return Err(PyValueError::new_err("unknown shape")),
+    };
+    let kind = match kind {
+        "hdr" => merge::Kind::Hdr,
+        "panorama" => merge::Kind::Panorama(shape),
+        _ => return Err(PyValueError::new_err("unknown kind")),
+    };
+    if !(2..=100).contains(&photos.len()) {
+        return Err(PyValueError::new_err("2 to 100 photos are needed"));
+    }
+    let inputs: Vec<merge::Input> = photos
+        .into_iter()
+        .map(|(path, quarters, focal)| merge::Input {
+            path,
+            quarters,
+            focal: focal.filter(|focal| (4.0..=3000.0).contains(focal)),
+        })
+        .collect();
+    py.detach(|| {
+        let merge::Merged { image, icc } = merge::merge(&inputs, kind, most_pixels)?;
+        let file = jpeg::encode(
+            &image,
+            icc.as_deref(),
+            quality,
+            jpeg_encoder::SamplingFactor::F_1_1,
+        )?;
+        std::fs::write(&target, file).map_err(|e| e.to_string())?;
+        Ok(image.dimensions())
+    })
+    .map_err(|problem| match problem {
+        merge::Problem::Unrelated(photo) => {
+            PyValueError::new_err(("the photo has too little in common", photo))
+        }
+        merge::Problem::Other(message) => PyValueError::new_err(message),
+    })
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;

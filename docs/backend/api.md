@@ -95,10 +95,17 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos |
+| `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
-| `POST /v1/image-hub/assets:turn`, `assets:date` | Turn photos, change the capture date |
+| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts` | Turn photos, change the capture date, the place, or title, caption, keywords and copyright |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
+| `GET`, `PUT /v1/projects/{id}/stacks`, `POST /v1/projects/{id}/stacks:dissolve` | Stacks of a project. Each answers with all stacks |
+| `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
+| `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
+| `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
+| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
 | `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
 

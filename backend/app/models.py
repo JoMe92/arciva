@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     Text,
     Enum as SAEnum,
+    Float,
     ForeignKey,
     BigInteger,
     Integer,
@@ -211,8 +212,16 @@ class Asset(Base):
     camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     # From another program. Those in the file itself are in metadata_json.
     keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # What the user wrote: title, caption, keywords and copyright. These replace those
+    # in the file, also if they are empty. What is missing here is as in the file.
+    texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Where the user says the photo was taken: latitude and longitude, or both without a
+    # value for nowhere. NULL is the place in the file.
+    place: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Quarters of a full turn, clockwise, that the user or the import gave the photo
     # after its orientation in the file was applied.
     # Width and height are those of the turned photo.
@@ -323,12 +332,32 @@ class ProjectAsset(Base):
         ForeignKey("project_asset_pairs.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # The photo on top of the stack this one is in, see `services/photo_stacks.py`.
+    stack_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
             "project_id", "asset_id", name="uq_project_assets_project_asset"
         ),
     )
+
+
+class PhotoMerge(Base):
+    """A photo that is made from others. The worker needs this until it has a file."""
+
+    __tablename__ = "photo_merges"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # "hdr" or "panorama".
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # That of a panorama, chosen by the photos if empty.
+    shape: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
 
 
 class Derivative(Base):
@@ -470,6 +499,73 @@ class Look(Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class SmartAlbum(Base):
+    """Filters of the library under a name. Its photos are looked up each time."""
+
+    __tablename__ = "smart_albums"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_smart_albums_user_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class Gallery(Base):
+    """Copies of photos that everybody with the link can see, without an account."""
+
+    __tablename__ = "galleries"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The finished copies in their order: asset_id, width, height.
+    photos: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class EditVersion(Base):
+    """All edits a photo had in a project, kept under a name."""
+
+    __tablename__ = "edit_versions"
+    __table_args__ = (
+        UniqueConstraint("link_id", "name", name="uq_edit_versions_link_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_assets.link_id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Same format as MetadataState.edits. Turning a photo changes both.
+    edits: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 

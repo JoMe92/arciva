@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CompareDialog } from '../components/CompareDialog'
+import { createDefaultQuickFixState } from '../quickFixState'
+import { fetchPhotoPart } from '../../../shared/api/assets'
 import type { Photo } from '../types'
+
+vi.mock('../../../shared/api/assets', async (original) => ({
+  ...(await original<object>()),
+  fetchPhotoPart: vi.fn(),
+}))
 
 const photo = (id: string, values: Partial<Photo> = {}) =>
   ({
@@ -73,5 +80,46 @@ describe('CompareDialog', () => {
     window.removeEventListener('keydown', behind)
     expect(behind).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('shows a cropped photo in its new shape', async () => {
+    vi.mocked(fetchPhotoPart).mockResolvedValue(new Blob())
+    URL.createObjectURL = vi.fn(() => 'blob:part')
+    URL.revokeObjectURL = vi.fn()
+    // What the server renders is upright, the preview is not.
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = 200
+        naturalHeight = 400
+        decode = () => Promise.resolve()
+      }
+    )
+    const edits = createDefaultQuickFixState()
+    edits.crop.rotation = 4
+    render(
+      <CompareDialog
+        photos={[photo('a', { hasEdits: true, aspectRatio: 1.5 }), photo('b')]}
+        adjustments={{ a: edits }}
+        onChange={onChange}
+        onRemove={onRemove}
+        onClose={onClose}
+      />
+    )
+    const preview = pane('a').getByAltText('a.jpg')
+    Object.defineProperties(preview, {
+      naturalWidth: { value: 256 },
+      naturalHeight: { value: 171 },
+    })
+    fireEvent.load(preview)
+    await waitFor(() =>
+      expect(preview.parentElement).toHaveStyle({ width: '200px', height: '400px' })
+    )
+    // It is smaller than the preview now, but still needs its edits.
+    expect(await pane('a').findByTestId('sharp-part')).toHaveStyle({
+      width: '200px',
+      height: '400px',
+    })
+    vi.unstubAllGlobals()
   })
 })

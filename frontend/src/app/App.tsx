@@ -8,7 +8,7 @@ import Agent from '../features/agent/Agent'
 import { AnalysisUpdates } from '../features/ai/useAi'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
-import { pages } from './pages'
+import { pages, sharedToken } from './pages'
 
 const ProjectIndex = lazy(pages.projects)
 const ProjectWorkspace = lazy(pages.workspace)
@@ -16,7 +16,10 @@ const Library = lazy(pages.library)
 const Share = lazy(pages.share)
 const Trash = lazy(pages.trash)
 const Similar = lazy(pages.similar)
+const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
+const Galleries = lazy(pages.galleries)
+const SharedGallery = lazy(pages.sharedGallery)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -29,7 +32,9 @@ const AppRoutes: React.FC = () => (
         <Route path="/share" element={<Share />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/similar" element={<Similar />} />
+        <Route path="/map" element={<PhotoMap />} />
         <Route path="/switch" element={<Switch />} />
+        <Route path="/galleries" element={<Galleries />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -62,12 +67,20 @@ const ProtectedApp: React.FC = () => {
 
 export default function App() {
   const [client] = useState(() => new QueryClient())
+  const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (
     <QueryClientProvider client={client}>
-      <AuthProvider>
-        <ProtectedApp />
-      </AuthProvider>
+      {token ? (
+        // Visitors have no account, so nothing here may ask for one.
+        <Suspense fallback={<div className="app-screen" />}>
+          <SharedGallery token={token} />
+        </Suspense>
+      ) : (
+        <AuthProvider>
+          <ProtectedApp />
+        </AuthProvider>
+      )}
     </QueryClientProvider>
   )
 }

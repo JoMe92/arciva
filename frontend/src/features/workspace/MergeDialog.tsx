@@ -1,0 +1,160 @@
+import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
+import ModalShell from '../../components/modals/ModalShell'
+import {
+  mergePhotos,
+  previewMerge,
+  type MergeKind,
+  type PanoramaShape,
+} from '../../shared/api/photoMerges'
+import type { Photo } from './types'
+
+const TITLES: Record<MergeKind, string> = {
+  hdr: 'Merge to HDR',
+  panorama: 'Merge to panorama',
+}
+const SHAPES: { value: PanoramaShape | ''; label: string }[] = [
+  { value: '', label: 'Automatic' },
+  { value: 'flat', label: 'Flat, keeps lines straight' },
+  { value: 'cylinder', label: 'Cylinder, for wide panoramas' },
+  { value: 'sphere', label: 'Sphere, for several rows' },
+]
+const messageOf = (reason: unknown, otherwise: string) =>
+  (reason instanceof Error && reason.message) || otherwise
+
+type Preview = { shape: string; url?: string; error?: string }
+
+/** Shows what several photos look like as one, and adds that photo to the project. */
+export function MergeDialog({
+  kind,
+  photos,
+  projectId,
+  onMerged,
+  onClose,
+}: {
+  kind: MergeKind
+  photos: Pick<Photo, 'id' | 'hasEdits'>[]
+  projectId: string
+  onMerged: (photoId: string) => void
+  onClose: () => void
+}) {
+  const formId = useId()
+  // The selection may change below the dialog, for example when photos arrive.
+  const [ids] = useState(() => photos.map((photo) => photo.id))
+  const [shape, setShape] = useState<PanoramaShape | ''>('')
+  const [stack, setStack] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [latest, setLatest] = useState<Preview | null>(null)
+  const preview = latest?.shape === shape ? latest : null
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let url: string | undefined
+    previewMerge(
+      projectId,
+      { kind, asset_ids: ids, shape: shape || undefined },
+      controller.signal
+    ).then(
+      (picture) => {
+        if (controller.signal.aborted) return
+        url = URL.createObjectURL(picture)
+        setLatest({ shape, url })
+      },
+      (reason) => {
+        if (controller.signal.aborted) return
+        setLatest({ shape, error: messageOf(reason, 'The photos could not be merged.') })
+      }
+    )
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [projectId, kind, ids, shape])
+
+  const merge = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!preview?.url || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const merged = await mergePhotos(projectId, {
+        kind,
+        asset_ids: ids,
+        shape: shape || undefined,
+        stack,
+      })
+      onMerged(merged.asset_id)
+    } catch (reason) {
+      setError(messageOf(reason, 'The photo could not be made.'))
+      setSaving(false)
+    }
+  }
+
+  return createPortal(
+    <ModalShell
+      title={TITLES[kind]}
+      subtitle={`${ids.length} photos`}
+      onClose={onClose}
+      closeDisabled={saving}
+      formId={formId}
+      primaryLabel={saving ? 'Merging…' : 'Merge'}
+      primaryDisabled={!preview?.url || saving}
+    >
+      <form id={formId} onSubmit={merge} className="space-y-3">
+        <div className="flex h-56 items-center justify-center sm:h-80">
+          {preview?.url ? (
+            <img
+              src={preview.url}
+              alt="Preview of the merged photo"
+              className="max-h-full max-w-full object-contain"
+            />
+          ) : preview?.error ? (
+            <p role="alert" className="field-error text-center">
+              {preview.error}
+            </p>
+          ) : (
+            <p role="status" className="field-hint">
+              Making a preview…
+            </p>
+          )}
+        </div>
+        {error ? (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        ) : null}
+        {kind === 'panorama' ? (
+          <label className="field-label">
+            Shape
+            <select
+              value={shape}
+              onChange={(event) => setShape(event.target.value as PanoramaShape | '')}
+              className="field"
+            >
+              {SHAPES.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="flex min-h-control items-center gap-2.5 text-body">
+          <input
+            type="checkbox"
+            checked={stack}
+            onChange={(event) => setStack(event.target.checked)}
+            className="accent-primary"
+          />
+          Stack the photos below the new one
+        </label>
+        <p className="field-hint">
+          The new photo is a JPEG next to the others, which stay as they are.
+          {photos.some((photo) => photo.hasEdits) ? ' Their edits are not used.' : ''}
+        </p>
+      </form>
+    </ModalShell>,
+    document.body
+  )
+}

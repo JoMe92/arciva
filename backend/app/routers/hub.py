@@ -28,7 +28,10 @@ from ..services.folders import (
 )
 from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
+from ..services.photo_texts import change_texts
+from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
+from ..services.photo_places import area_condition, count_places, map_tiles
 from ..services.photo_suggestions import (
     Suggestion,
     load_suggestions,
@@ -219,6 +222,11 @@ async def _filter_conditions(
         if only not in _ONLY:
             raise HTTPException(422, f"only must be one of {', '.join(_ONLY)}")
         conditions.append(_ONLY[only])
+    if area := data.get("area"):
+        try:
+            conditions.append(area_condition(area))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     # What a search by meaning found.
     if (ids := _listed_ids(data)) is not None:
         conditions.append(models.Asset.id.in_(ids))
@@ -488,6 +496,27 @@ async def change_photo_dates(
     return await change_dates(db, body, user_id=current_user.id)
 
 
+@router.post("/assets:texts", response_model=list[schemas.PhotoTextsChanged])
+async def change_photo_texts(
+    body: schemas.PhotoTextsChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoTextsChanged]:
+    """Change title, caption, keywords and copyright. The answer has the photos that
+    were changed."""
+    return await change_texts(db, body, user_id=current_user.id)
+
+
+@router.post("/assets:place", response_model=list[schemas.PhotoPlaceChanged])
+async def change_photo_places(
+    body: schemas.PhotoPlacesChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.PhotoPlaceChanged]:
+    """Change where photos were taken. The answer has the photos that were changed."""
+    return await change_places(db, body, user_id=current_user.id)
+
+
 @router.get("/matches", response_model=list[UUID])
 async def list_hub_matches(
     project_id: UUID,
@@ -589,6 +618,25 @@ async def list_hub_assets(
             if mode == "date" and not day
             else []
         ),
+    )
+
+
+@router.get("/places", response_model=schemas.PhotoPlaces)
+async def list_photo_places(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.PhotoPlaces:
+    """Where the photos of the library were taken, with the number of photos."""
+    points = await db.execute(
+        select(models.Asset.latitude, models.Asset.longitude).where(
+            models.Asset.user_id == current_user.id,
+            models.Asset.status == models.AssetStatus.READY,
+            models.Asset.trashed_at.is_(None),
+            models.Asset.latitude.is_not(None),
+        )
+    )
+    return schemas.PhotoPlaces(
+        places=count_places(tuple(point) for point in points), tiles=map_tiles()
     )
 
 

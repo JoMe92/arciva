@@ -249,7 +249,7 @@ async def test_metadata_is_written_by_one_process(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "step", ["_render_image", "write_metadata", "_make_zip_archive"]
+    "step", ["render_image", "write_metadata", "_make_zip_archive"]
 )
 async def test_cancelled_export_stops(
     client, add_photo, TestSessionLocal, monkeypatch, test_settings, step
@@ -300,14 +300,14 @@ async def test_export_cancelled_before_it_starts(
     from backend.app.services import export_jobs
 
     asset = await add_photo(_jpeg())
-    load, render = export_jobs._load_edits, MagicMock()
+    load, render = export_jobs.load_edits, MagicMock()
 
     async def cancel_and_load(db, job, asset_ids):
         assert (await client.post(f"/v1/export-jobs/{job.id}:cancel")).is_success
         return await load(db, job, asset_ids)
 
-    monkeypatch.setattr(export_jobs, "_load_edits", cancel_and_load)
-    monkeypatch.setattr(export_jobs, "_render_image", render)
+    monkeypatch.setattr(export_jobs, "load_edits", cancel_and_load)
+    monkeypatch.setattr(export_jobs, "render_image", render)
     job, _ = await _export(client, add_photo.project_id, asset)
     assert job["status"] == "cancelled"
     render.assert_not_called()
@@ -383,7 +383,7 @@ def _camera_exif() -> Image.Exif:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("output_format", ["JPEG", "PNG", "TIFF"])
+@pytest.mark.parametrize("output_format", ["JPEG", "PNG", "TIFF", "AVIF"])
 async def test_export_keeps_capture_data(client, add_photo, output_format):
     asset = await add_photo(_jpeg(exif=_camera_exif()))
     for include_location in (False, True):

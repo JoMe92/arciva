@@ -8,15 +8,23 @@ import React, {
   useMemo,
 } from 'react'
 import { Photo, GridSelectOptions } from '../types'
-import { createDefaultQuickFixState, QuickFixState, renderedPayload } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  QuickFixState,
+  renderedPayload,
+  withoutLook,
+} from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
 import { COLOR_MAP, developedPreview } from '../utils'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
+import { SplitView } from './SplitView'
+import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -43,6 +51,7 @@ export function GridView({
   gap = 12,
   onOpen,
   onSelect,
+  onToggleStack,
   selectedIds,
   compact = false,
   selecting = false,
@@ -55,6 +64,7 @@ export function GridView({
   gap?: number
   onOpen: (idx: number) => void
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  onToggleStack?: (photo: Photo) => void
   selectedIds?: Set<string>
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
   compact?: boolean
@@ -80,7 +90,7 @@ export function GridView({
       >
         {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
-          return (
+          const tile = (
             <button
               key={p.id}
               type="button"
@@ -119,6 +129,14 @@ export function GridView({
                 </span>
               ) : null}
             </button>
+          )
+          return p.stack ? (
+            <div key={p.id} className="relative grid">
+              {tile}
+              <StackButton photo={p} onToggle={onToggleStack} className="left-0" />
+            </div>
+          ) : (
+            tile
           )
         }}
       </PhotoGridLayout>
@@ -175,11 +193,49 @@ export function GridView({
               )}
             </button>
             <ThumbContent p={p} />
+            <StackButton photo={p} onToggle={onToggleStack} className="right-0" />
           </div>
           <ThumbCaption p={p} />
         </div>
       )}
     </PhotoGridLayout>
+  )
+}
+
+/** How many photos are in the stack. Opens and closes it. */
+function StackButton({
+  photo,
+  onToggle,
+  className,
+}: {
+  photo: Photo
+  onToggle?: (photo: Photo) => void
+  className: string
+}) {
+  const { stack } = photo
+  if (!stack) return null
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle?.(photo)}
+      aria-expanded={stack.open}
+      aria-label={`Stack of ${stack.count} photos`}
+      title={stack.open ? 'Close the stack (Shift + S)' : 'Open the stack (Shift + S)'}
+      className={`absolute top-0 flex h-control min-w-control items-start p-1 ${className === 'right-0' ? 'justify-end' : ''} ${className}`}
+    >
+      <StackBadge stack={stack} />
+    </button>
+  )
+}
+
+function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full bg-photo-control px-2 py-0.5 text-[11px] font-semibold text-on-photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}
+    >
+      <StackIcon className="h-4 w-4" aria-hidden="true" />
+      {stack.top ? stack.count : null}
+    </span>
   )
 }
 
@@ -282,6 +338,9 @@ export function DetailView({
   compact = false,
   photoOnly = false,
   onPhotoOnlyChange,
+  split = false,
+  aids,
+  onToggleAid,
 }: {
   items: Photo[]
   index: number
@@ -312,6 +371,10 @@ export function DetailView({
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
   onPhotoOnlyChange?: (photoOnly: boolean) => void
+  /** Shows the photo without edits beside the edited one. */
+  split?: boolean
+  aids?: PhotoAids
+  onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const cur = items[index]
@@ -700,6 +763,26 @@ export function DetailView({
   )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 
+  // Sliders make a new state all the time, but rarely change what the original needs.
+  const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
+  const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
+  const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
+  const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
+  const originalAsset = useMemo(
+    () => (cur?.id && originalSrc ? { id: cur.id, preview_url: originalSrc } : null),
+    [cur?.id, originalSrc]
+  )
+  const { rendered: original } = useQuickFixRenderer(originalAsset, originalPayload)
+
+  const aidsShown = Boolean(aids && cur) && !cropModeActive && !photoOnly
+  const shownPixels = useShownPixels(
+    rendered?.image ?? null,
+    // Until the first render is there, the pixels would be those of the original.
+    quickFixPayload ? null : developedSrc,
+    aidsShown && Boolean(aids?.histogram)
+  )
+
   const detailImage = useMemo(() => {
     if (!cur) return null
 
@@ -773,6 +856,14 @@ export function DetailView({
     y: scaledHeight ? (1 - shownHeight) / 2 - pan.y / scaledHeight : 0,
     width: shownWidth,
     height: shownHeight,
+  }
+
+  /** Where the photo is in the viewer, for what lies on it without being scaled. */
+  const photoBox = {
+    left: containerSize.width / 2 + pan.x - scaledWidth / 2,
+    top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+    width: scaledWidth,
+    height: scaledHeight,
   }
 
   const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
@@ -937,21 +1028,38 @@ export function DetailView({
                         }}
                       />
                     ) : null}
+                    {shownPixels && aids?.clipping && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <ClippingShade image={shownPixels} />
+                      </div>
+                    ) : null}
+                    {splitShown &&
+                    scaledWidth &&
+                    (original || (originalSrc && !originalPayload)) ? (
+                      <SplitView
+                        key={`split-${cur.id}`}
+                        photo={photoBox}
+                        viewerWidth={containerSize.width}
+                      >
+                        {original ? (
+                          <RenderedImage image={original.image} alt="Without edits" />
+                        ) : (
+                          <img
+                            src={originalSrc!}
+                            alt="Without edits"
+                            draggable={false}
+                            className="h-full w-full select-none"
+                          />
+                        )}
+                      </SplitView>
+                    ) : null}
                     {local &&
                     photoMap &&
                     quickFixState &&
                     scaledWidth &&
                     workerAsset?.preview_url ? (
                       // Not scaled, so that handles keep their size.
-                      <div
-                        className="absolute"
-                        style={{
-                          left: containerSize.width / 2 + pan.x - scaledWidth / 2,
-                          top: containerSize.height / 2 + pan.y - scaledHeight / 2,
-                          width: scaledWidth,
-                          height: scaledHeight,
-                        }}
-                      >
+                      <div className="absolute" style={photoBox}>
                         <PhotoToolOverlay
                           key={cur.id}
                           width={scaledWidth}
@@ -975,6 +1083,14 @@ export function DetailView({
                 </div>
               </div>
             </div>
+            {aidsShown && aids && onToggleAid ? (
+              <PhotoTonesPanel
+                image={shownPixels}
+                aids={aids}
+                onToggle={onToggleAid}
+                compact={compact}
+              />
+            ) : null}
             {compact || cropModeActive || !onZoomChange ? null : (
               <ZoomControls
                 zoom={zoomValue}
@@ -1084,7 +1200,11 @@ export function DetailView({
                               : 'border-[var(--border,#E1D3B9)]'
                         }`}
                         style={{ width: THUMB, height: THUMB }}
-                        aria-label={`View ${p.name}`}
+                        aria-label={
+                          p.stack
+                            ? `View ${p.name}, stack of ${p.stack.count} photos`
+                            : `View ${p.name}`
+                        }
                       >
                         <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
                           {p.thumbSrc ? (
@@ -1103,6 +1223,12 @@ export function DetailView({
                             />
                           )}
                         </div>
+                        {/* Too small for a button of its own: the menu and Shift + S open it. */}
+                        {p.stack ? (
+                          <span className="absolute right-1 top-1 flex">
+                            <StackBadge stack={p.stack} />
+                          </span>
+                        ) : null}
                       </button>
                       {compact ? null : (
                         <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">

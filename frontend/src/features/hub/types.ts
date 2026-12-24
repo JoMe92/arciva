@@ -1,4 +1,4 @@
-import type { ImageHubAsset, ImageHubAssetFilters } from '../../shared/api/hub'
+import type { ImageHubAsset, MapArea, ImageHubAssetFilters } from '../../shared/api/hub'
 import type { ColorLabelValue } from '../../shared/api/assets'
 
 export type HubViewMode = 'grid' | 'list'
@@ -15,6 +15,8 @@ export type HubFilterState = {
   lens?: string
   aiPicks?: boolean
   origin?: 'original' | 'export'
+  /** Chosen on the map. */
+  area?: MapArea
 }
 
 export type HubTile = {

@@ -701,15 +701,24 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         brighter", and for several photos.
 
         advanced has the other tools. A single curve or color not given stays, null
-        removes a group. curves {intensity, master|red|green|blue {points [{x, y}] from 0
-        to 1; first y above 0 lifts blacks}}, hsl {red|orange|yellow|green|aqua|blue|
-        purple|magenta {hue, saturation, luminance: -1 to 1; above 0.1 they also color
-        grays}}, splitToning {shadowHue, highlightHue: 0 to 360, shadowSat, highlightSat:
-        0 to 1, balance: -1 to 1}, grain {amount: 0 to 1, size: fine|medium|coarse},
-        denoise {luminance, color: 0 to 1}, vignette {amount: below 0 darkens, midpoint,
-        roundness, feather}, sharpen {amount, radius, threshold}, crop {rotation in
-        degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
-        {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1, k2}.
+        removes a group. curves {intensity, master|luminance|red|green|blue {points [{x,
+        y}] from 0 to 1; first y above 0 lifts blacks}}, hsl
+        {red|orange|yellow|green|aqua|blue|purple|magenta {hue, saturation, luminance:
+        -1 to 1; above 0.1 they also color grays}}, splitToning {shadowHue,
+        highlightHue: 0 to 360, shadowSat, highlightSat: 0 to 1, balance: -1 to 1},
+        colorGrading {shadows|midtones|highlights|global {hue, saturation: 0 to 1,
+        luminance: -1 to 1}, blending, balance}, blackWhite {red to magenta as in hsl,
+        each -1 to 1 for its shade of gray}, levels {master|red|green|blue {black,
+        white, gamma, outBlack, outWhite}}, exposure {whites, blacks, brightness: -1 to
+        1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
+        saturation, luminance of the color, hueRange, hueShift, saturationShift,
+        luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
+        {amount: 0 to 1, size: fine|medium|coarse}, denoise {luminance, color: 0 to 1},
+        vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
+        {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
+        in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
+        {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
+        k2}.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """
@@ -734,7 +743,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             for group, settings in (advanced or {}).items():
                 if settings is None:
                     adjustments.pop(group, None)
-                elif group in ("crop", "profile"):
+                elif group in ("crop", "profile", "pointColors"):
                     adjustments[group] = settings
                 else:
                     adjustments[group] = {**adjustments.get(group, {}), **settings}
@@ -1135,6 +1144,34 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = f"Changed the date of {count(done)}"
         return step.label
 
+    @tool
+    async def change_photo_places(
+        photos: _Photos,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        from_file: bool = False,
+    ) -> dict[str, Any]:
+        """Set where photos were taken, for the map: the same place for all in degrees
+        (south and west below 0), or back to the place in the file. Without values the
+        photos have no place."""
+        ids = await resolve(photos)
+        async with change(f"Changing the place of {count(ids)}") as step:
+            await agree_to_many(ids, "Change the place of")
+            body: dict[str, Any] = {"asset_ids": ids, "from_file": from_file}
+            if not from_file:
+                body["place"] = {"latitude": latitude, "longitude": longitude}
+            path = "/v1/image-hub/assets:place"
+            done = await api.json("POST", path, json=body)
+            if done:
+                before = [
+                    {"asset_id": photo["asset_id"], "place": photo["previous"]}
+                    for photo in done
+                ]
+                _call(turn, "POST", path, {"photos": before})
+                turn.show([photo["asset_id"] for photo in done])
+            step.label = f"Changed the place of {count(done)}"
+        return step.label
+
     # Projects
 
     @tool
@@ -1314,7 +1351,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def export_photos(
         photos: _Photos,
         project: str | None = None,
-        file_format: Literal["JPEG", "PNG", "TIFF"] = "JPEG",
+        file_format: Literal["JPEG", "PNG", "TIFF", "AVIF"] = "JPEG",
         long_edge: Annotated[int | None, Field(ge=32, le=20_000)] = None,
         jpeg_quality: Annotated[int, Field(ge=10, le=100)] = 90,
         contact_sheet_pdf: bool = False,
@@ -1535,7 +1572,7 @@ def check_advanced(advanced: _Adjustments) -> None:
     """Says what is wrong. The API would ignore a value it does not know."""
 
     def check(given: dict[str, Any], model: type[BaseModel], where: str) -> None:
-        known = model.model_fields
+        known = {info.alias or key: info for key, info in model.model_fields.items()}
         for name, value in given.items():
             if name not in known:
                 names = ", ".join(known)

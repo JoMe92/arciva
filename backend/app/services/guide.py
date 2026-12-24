@@ -55,6 +55,13 @@ TOPICS: dict[str, Topic] = {
         "library",
         ("Search photos",),
     ),
+    "albums": Topic(
+        "In the library, search or set “Filters”, then “Save as album” and a name. The "
+        "album stands above the filters from then on and always shows the photos that "
+        "match now, also new ones.",
+        "library",
+        ("Filters", "Save as album"),
+    ),
     "select": Topic(
         "“Select” above the photos starts choosing several; “Select all” takes all "
         "shown. In a project on a computer, a click with Ctrl or Shift does it without "
@@ -104,6 +111,14 @@ TOPICS: dict[str, Topic] = {
         "photo",
         ("Edit", "Looks", "Match a picture"),
     ),
+    "versions": Topic(
+        "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
+        "them. Then edit on, for example in black and white, and save that as well. A "
+        "tap on a version brings all its edits back, with the crop. Versions belong to "
+        "the photo in this project.",
+        "photo",
+        ("Edit", "Versions"),
+    ),
     "turn": Topic(
         "“More actions” has “Turn left”, “Turn right” and “Turn upright”, which finds "
         "the right way by itself. In the library, select photos for the same actions. "
@@ -117,6 +132,14 @@ TOPICS: dict[str, Topic] = {
         "file” to return to the original date. The file itself does not change.",
         "photo",
         (_MORE, "Change capture date"),
+    ),
+    "texts": Topic(
+        "Open or select photos, “More actions”, “Title and keywords”. One photo shows "
+        "its title, caption, keywords and copyright; for several, filled fields are set "
+        "for all and keywords can be added or removed. The search finds them and "
+        "exports contain them. The original file does not change.",
+        "photo",
+        (_MORE, "Title and keywords"),
     ),
     "export": Topic(
         "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "

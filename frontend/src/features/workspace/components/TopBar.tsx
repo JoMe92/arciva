@@ -3,16 +3,23 @@ import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import {
   CalendarIcon,
+  LabelIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
   FrameIcon,
+  PlayIcon,
+  PrintIcon,
   SettingsIcon,
   ShortcutIcon,
+  MergeIcon,
+  PanoramaIcon,
   StackIcon,
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
+import LinkIcon from '../../../shared/icons/LinkIcon'
+import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -22,6 +29,7 @@ import { countLabel } from '../../hub/utils'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
@@ -55,12 +63,20 @@ export function TopBar({
   onOpenSocialExport,
   onCopyEdits,
   onPasteEdits,
+  onPasteChosen,
   onUndo,
   onRemove,
   onTurn,
   onUpright,
   onChangeDate,
+  onChangePlace,
+  onChangeTexts,
   onCompare,
+  onSlideshow,
+  onPrint,
+  onShareGallery,
+  onMerge,
+  stack,
   photoPosition,
 }: {
   projectName: string
@@ -90,6 +106,8 @@ export function TopBar({
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
+  /** Asks which of the copied edits to paste. */
+  onPasteChosen?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Undefined while no photo is open or selected. */
@@ -98,8 +116,24 @@ export function TopBar({
   onTurn?: (quarters: 1 | 3) => void
   onUpright?: () => void
   onChangeDate?: () => void
+  onChangePlace?: () => void
+  onChangeTexts?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
+  /** Undefined while there are no photos to show. */
+  onSlideshow?: () => void
+  onPrint?: () => void
+  onShareGallery?: () => void
+  /** Makes one photo out of the selected ones. */
+  onMerge?: (kind: MergeKind) => void
+  /** What can be done with stacks of the selected photos. */
+  stack?: {
+    onStack?: () => void
+    onUnstack?: () => void
+    onToggle?: () => void
+    onPutOnTop?: () => void
+    open: boolean
+  }
   /** Which photo is open, on compact screens. */
   photoPosition?: string
 }) {
@@ -235,6 +269,27 @@ export function TopBar({
         ]
       : []),
     {
+      key: 'slideshow',
+      label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
+      icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onSlideshow?.(),
+      disabled: !onSlideshow,
+    },
+    {
+      key: 'print',
+      label: selectedCount > 1 ? `Print ${selectedCount} photos` : 'Print',
+      icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onPrint?.(),
+      disabled: !onPrint,
+    },
+    {
+      key: 'share-gallery',
+      label: selectedCount > 1 ? `Share gallery of ${selectedCount} photos` : 'Share gallery',
+      icon: <LinkIcon className="h-5 w-5" />,
+      onSelect: () => onShareGallery?.(),
+      disabled: !onShareGallery,
+    },
+    {
       key: 'copy-edits',
       label: 'Copy edits',
       icon: <CopyIcon className="h-5 w-5" />,
@@ -250,6 +305,13 @@ export function TopBar({
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
+    },
+    {
+      key: 'paste-chosen',
+      label: 'Paste some edits…',
+      icon: <PasteIcon className="h-5 w-5" />,
+      onSelect: () => onPasteChosen?.(),
+      disabled: !onPasteChosen,
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
@@ -272,6 +334,65 @@ export function TopBar({
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
+    },
+    {
+      key: 'place',
+      label: 'Change place',
+      icon: <MapIcon className="h-5 w-5" />,
+      onSelect: () => onChangePlace?.(),
+      disabled: !onChangePlace,
+    },
+    {
+      key: 'texts',
+      label: 'Title and keywords',
+      icon: <LabelIcon className="h-5 w-5" />,
+      onSelect: () => onChangeTexts?.(),
+      disabled: !onChangeTexts,
+    },
+    {
+      key: 'merge-hdr',
+      separated: true,
+      label: 'Merge to HDR',
+      icon: <MergeIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('hdr'),
+      disabled: !onMerge,
+    },
+    {
+      key: 'merge-panorama',
+      label: 'Merge to panorama',
+      icon: <PanoramaIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('panorama'),
+      disabled: !onMerge,
+    },
+    {
+      key: 'make-stack',
+      separated: true,
+      label: `Stack ${selectedCount} photos`,
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onStack?.(),
+      disabled: !stack?.onStack,
+    },
+    {
+      key: 'open-stack',
+      separated: !stack?.onStack,
+      label: stack?.open ? 'Close stack' : 'Open stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onToggle?.(),
+      disabled: !stack?.onToggle,
+    },
+    {
+      key: 'stack-top',
+      label: 'Put on top of the stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onPutOnTop?.(),
+      disabled: !stack?.onPutOnTop,
+    },
+    {
+      key: 'unstack',
+      label: 'Dissolve stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onUnstack?.(),
+      disabled: !stack?.onUnstack,
     },
     {
       key: 'remove',
@@ -818,12 +939,19 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Shift + V', description: 'Choose which edits to paste' },
   { keys: 'F', description: 'Show only the photo' },
   { keys: 'Shift + C', description: 'Compare two to four selected photos' },
+  { keys: 'S', description: 'Slideshow' },
+  { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
+  { keys: 'Shift + S', description: 'Open or close the stack' },
   { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
   { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
   { keys: 'Delete', description: 'Remove the selection from the project' },
   { keys: 'Hold B', description: 'Show the photo without edits' },
+  { keys: 'Y', description: 'Show before and after side by side' },
+  { keys: 'H', description: 'Show the histogram' },
+  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
 ]

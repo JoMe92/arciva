@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
-from ..security import get_current_user
+from ..security import get_current_user, require_owner
+from ..services import updates
 from ..services.app_settings import get_app_setting, set_app_setting
 from ..services.pairing import set_stacks_pairs, stacks_pairs
 
@@ -74,3 +75,41 @@ async def update_image_hub_settings(
     )
     await db.commit()
     return body
+
+
+async def _update_check(request: Request, enabled: bool) -> schemas.UpdateCheck:
+    version = await updates.newer_than(request.app.version) if enabled else None
+    return schemas.UpdateCheck(
+        enabled=enabled,
+        version=version,
+        url=f"{updates.RELEASES}/tag/v{version}" if version else None,
+    )
+
+
+@router.get(
+    "/updates",
+    response_model=schemas.UpdateCheck,
+    dependencies=[Depends(require_owner)],
+)
+async def get_update_check(
+    request: Request, db: AsyncSession = Depends(get_db, scope="function")
+) -> schemas.UpdateCheck:
+    enabled = await updates.is_enabled(db)
+    # The answer of GitHub may take a while, and others need the connection.
+    await db.close()
+    return await _update_check(request, enabled)
+
+
+@router.put(
+    "/updates",
+    response_model=schemas.UpdateCheck,
+    dependencies=[Depends(require_owner)],
+)
+async def change_update_check(
+    body: schemas.UpdateCheckIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.UpdateCheck:
+    await updates.enable(db, body.enabled)
+    await db.close()
+    return await _update_check(request, body.enabled)

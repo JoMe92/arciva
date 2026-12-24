@@ -128,7 +128,8 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
         window.events.loaded.wait(60)
         # The page is there when React has drawn something.
         for _ in range(60):
-            text = window.evaluate_js("document.getElementById('root')?.innerText")
+            # Not `evaluate_js`: it uses eval, which the page does not allow.
+            text = window.run_js("document.getElementById('root')?.innerText")
             if text:
                 result.append(text)
                 break

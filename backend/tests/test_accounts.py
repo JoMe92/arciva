@@ -150,6 +150,14 @@ async def test_first_account_needs_the_code(app, new_server, caplog):
         assert not (await auth.get_signup_state(_request(app), db)).open
         # Nothing is left to find.
         assert (await db.scalars(select(models.AppSetting))).all() == []
+        # The next device does not report this one as new.
+        first = (await db.scalars(select(models.UserSession))).one()
+        owner = (await db.scalars(select(models.User))).one()
+        assert not await db.scalar(
+            select(auth._is_new(owner, SimpleNamespace(id=uuid.uuid4()))).where(
+                models.UserSession.id == first.id
+            )
+        )
         caplog.clear()
         await setup_code.announce(db)
         assert not caplog.text
@@ -651,3 +659,62 @@ async def test_limit_of_requests(browser, account, owner, monkeypatch):
     results = [(await device.get("/auth/me")).status_code for _ in range(7)]
     assert results == [200] * 5 + [429] * 2
     assert (await owner.get("/auth/me")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_updates_are_looked_up_only_if_the_owner_wants_it(
+    browser, account, owner, monkeypatch
+):
+    from backend.app.services import updates
+
+    asked = []
+
+    class GitHub:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def get(self, url):
+            asked.append(url)
+            return SimpleNamespace(
+                raise_for_status=lambda: None, json=lambda: {"tag_name": "v999.0.0"}
+            )
+
+    monkeypatch.setattr(updates, "_found", None)
+    monkeypatch.setattr(updates, "_ask_after", 0.0)
+    monkeypatch.setattr(updates.httpx, "AsyncClient", GitHub)
+    path = "/v1/settings/updates"
+    assert (await owner.get(path)).json()["enabled"] is False
+    assert not asked
+
+    turned_on = (await owner.put(path, json={"enabled": True})).json()
+    assert turned_on["version"] == "999.0.0"
+    assert turned_on["url"].endswith("/releases/tag/v999.0.0")
+    assert (await owner.get(path)).json() == turned_on
+    assert len(asked) == 1
+
+    other = browser()
+    assert (await _login(other, account)).status_code == 200
+    assert (await other.get(path)).status_code == 403
+    assert (await other.put(path, json={"enabled": False})).status_code == 403
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tag", ["v0.0.1", "nightly", None, "v1.0.0/../x"])
+async def test_no_update_without_a_newer_version(tag, monkeypatch):
+    from backend.app.services import updates
+
+    async def get(*_):
+        return SimpleNamespace(
+            raise_for_status=lambda: None, json=lambda: {"tag_name": tag}
+        )
+
+    monkeypatch.setattr(updates, "_found", None)
+    monkeypatch.setattr(updates, "_ask_after", 0.0)
+    monkeypatch.setattr(updates.httpx.AsyncClient, "get", get)
+    assert await updates.newer_than("0.49.0") is None

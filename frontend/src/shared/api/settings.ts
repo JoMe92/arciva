@@ -39,3 +39,18 @@ export async function updateImageHubSettings(payload: ImageHubSettings): Promise
   }
   return (await res.json()) as ImageHubSettings
 }
+
+export type UpdateCheck = {
+  enabled: boolean
+  /** Only if it is newer than this server. */
+  version: string | null
+  url: string | null
+}
+
+export const fetchUpdateCheck = () => request<UpdateCheck>('/v1/settings/updates')
+
+export const changeUpdateCheck = (enabled: boolean) =>
+  request<UpdateCheck>('/v1/settings/updates', {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
+  })

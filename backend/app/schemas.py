@@ -736,6 +736,16 @@ class PairSettings(BaseModel):
     stack_pairs: bool
 
 
+class UpdateCheckIn(BaseModel):
+    enabled: bool
+
+
+class UpdateCheck(UpdateCheckIn):
+    #: Only if it is newer than this server.
+    version: Optional[str] = None
+    url: Optional[str] = None
+
+
 class NetworkAccess(BaseModel):
     # False if whoever set up the server decides about it.
     available: bool

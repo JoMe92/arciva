@@ -23,6 +23,8 @@ class PhonePhoto(
     override val folder: String?,
     override val size: Long,
     modified: Long,
+    /** In milliseconds. */
+    val taken: Long,
     val albumId: String,
     val albumName: String,
     override val project: String? = null,
@@ -66,6 +68,7 @@ class PhoneMedia(private val context: Context) {
             MediaColumns.DATE_MODIFIED,
             BUCKET_ID,
             BUCKET_NAME,
+            DATE_TAKEN,
             MediaColumns.RELATIVE_PATH.takeIf { withPath },
         )
         val photos = mutableListOf<PhonePhoto>()
@@ -87,7 +90,7 @@ class PhoneMedia(private val context: Context) {
                     else -> MediaStore.Files.getContentUri("external")
                 }
                 val album = row.getString(7) ?: "Phone"
-                val folder = if (withPath) row.getString(8)?.trim('/')?.ifEmpty { null } else album
+                val folder = if (withPath) row.getString(9)?.trim('/')?.ifEmpty { null } else album
                 photos += PhonePhoto(
                     context,
                     ContentUris.withAppendedId(collection, row.getLong(0)),
@@ -96,6 +99,8 @@ class PhoneMedia(private val context: Context) {
                     folder = folder,
                     size = row.getLong(4),
                     modified = row.getLong(5),
+                    // A picture without a date in it, such as a screenshot, has only that of the file.
+                    taken = if (row.isNull(8)) row.getLong(5) * 1_000 else row.getLong(8),
                     albumId = row.getString(6) ?: "",
                     albumName = album,
                     project = importOf(folder, imports)?.project,
@@ -112,6 +117,8 @@ class PhoneMedia(private val context: Context) {
         fun importOf(folder: String?, imports: List<ImportFolder>) =
             folder?.let { imports.firstOrNull { import -> folder == import.path || folder.startsWith("${import.path}/") } }
 
+        // Older versions of Android have these columns as well, only without a name for them.
+        private const val DATE_TAKEN = "datetaken"
         private const val BUCKET_ID = "bucket_id"
         private const val BUCKET_NAME = "bucket_display_name"
 

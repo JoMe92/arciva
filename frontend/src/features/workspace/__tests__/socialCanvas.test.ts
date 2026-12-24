@@ -3,7 +3,9 @@ import {
   calculateCanvasDimensions,
   collagePlaces,
   collageSize,
+  cutOff,
   drawPhotos,
+  filledCanvasDimensions,
   framedPlace,
   SOCIAL_TEMPLATES,
 } from '../socialCanvas'
@@ -67,13 +69,13 @@ describe('collagePlaces', () => {
 })
 
 describe('drawPhotos', () => {
-  const draw = (fill: boolean) => {
+  const draw = (fill: boolean, section?: number) => {
     const canvas = document.createElement('canvas')
     const context = { fillStyle: '', fillRect: vi.fn(), drawImage: vi.fn() }
     vi.spyOn(canvas, 'getContext').mockReturnValue(context as unknown as null)
     const source = { width: 100, height: 50 } as ImageBitmap
     const size = { width: 100, height: 100 }
-    drawPhotos(canvas, size, '#123456', [{ source, place: { x: 0, y: 0, ...size } }], fill)
+    drawPhotos(canvas, size, '#123456', [{ source, place: { x: 0, y: 0, ...size }, section }], fill)
     expect(canvas).toMatchObject(size)
     expect(context.fillStyle).toBe('#123456')
     expect(context.fillRect).toHaveBeenCalledWith(0, 0, 100, 100)
@@ -86,5 +88,31 @@ describe('drawPhotos', () => {
 
   it('cuts off the edges to fill the place', () => {
     expect(draw(true)).toEqual([25, 0, 50, 50, 0, 0, 100, 100])
+    expect(draw(true, 0).slice(0, 4)).toEqual([0, 0, 50, 50])
+    expect(draw(true, 1).slice(0, 4)).toEqual([50, 0, 50, 50])
+  })
+})
+
+describe('filling the format', () => {
+  it('never enlarges the photo', () => {
+    expect(filledCanvasDimensions({ width: 1500, height: 1000 }, 4 / 5)).toEqual({
+      width: 800,
+      height: 1000,
+    })
+    for (const { ratio } of SOCIAL_TEMPLATES) {
+      for (const photo of [
+        { width: 2000, height: 1000 },
+        { width: 1000, height: 2000 },
+      ]) {
+        const place = framedPlace(filledCanvasDimensions(photo, ratio, 0.1), 0.1)
+        expect(Math.max(place.width / photo.width, place.height / photo.height)).toBeCloseTo(1, 2)
+      }
+    }
+  })
+
+  it('knows how much is cut off, and only on one side', () => {
+    const cut = cutOff({ width: 1500, height: 1000 }, { width: 800, height: 1000 })
+    expect(cut.x).toBeCloseTo(7 / 15)
+    expect(cut.y).toBe(0)
   })
 })

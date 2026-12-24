@@ -127,6 +127,14 @@ export default function AssetTile({
       </span>
     )
 
+  const phoneBadge = tile.phone ? (
+    <span
+      className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+    >
+      {tile.phone.problem ? 'Not backed up' : 'On phone'}
+    </span>
+  ) : null
+
   const addedBadge = (
     <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
       In project
@@ -140,7 +148,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -164,7 +172,7 @@ export default function AssetTile({
               {primary.original_filename}
             </span>
             <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
-              {date} · {type}
+              {date} · {tile.phone ? 'Only on this phone' : type}
             </span>
           </span>
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
@@ -182,6 +190,7 @@ export default function AssetTile({
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
           {typeBadge}
+          {phoneBadge}
           <TileRating asset={primary} className={compact ? 'bottom-1' : 'bottom-[3.75rem]'} />
           {disabled ? <span className="absolute right-1.5 top-1.5">{addedBadge}</span> : null}
           {compact ? null : (

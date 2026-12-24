@@ -91,7 +91,7 @@ If you run a reverse proxy, its log contains the full links. Arciva leaves the s
 
 ## Social media image
 
-In a project, choose **Share** at the top and then **Social media image**. On a phone, it is in the menu **⋮**. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour. **Border** leaves more space around the photo. Videos cannot be used.
+In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. On a phone, it is also in the menu **⋮**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
 
 If several photos are selected, choose between:
 

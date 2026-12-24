@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   allowBackup,
@@ -9,6 +10,7 @@ import {
   type BackupStatus,
 } from '../shared/backup'
 import { isNative } from '../shared/native'
+import FreeSpaceDialog from './FreeSpaceDialog'
 
 const PROBLEMS: Record<string, string> = {
   'not-permitted':
@@ -32,6 +34,7 @@ function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: B
 /** The backup of the phone. Only the app for phones has it. */
 export default function BackupSettings() {
   const queryClient = useQueryClient()
+  const [freeing, setFreeing] = useState(false)
   const { data, error } = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
@@ -89,8 +92,8 @@ export default function BackupSettings() {
         />
       </label>
       <p className="field-hint">
-        They go to your library, also while the app is closed. Photos you delete there stay on the
-        phone and are not sent again.
+        They go to your library, also while the app is closed. Until then, you see them there with
+        “On phone”. Photos you delete in Arciva stay on the phone and are not sent again.
       </p>
       {enabled ? (
         <>
@@ -153,7 +156,13 @@ export default function BackupSettings() {
             onClick={() => run.mutate()}
           >
             Back up now
-          </button>
+          </button>{' '}
+          {data.done ? (
+            <button type="button" className="btn btn--secondary" onClick={() => setFreeing(true)}>
+              Free up space
+            </button>
+          ) : null}
+          {freeing ? <FreeSpaceDialog onClose={() => setFreeing(false)} /> : null}
         </>
       ) : null}
       {failure ? (

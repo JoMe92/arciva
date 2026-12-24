@@ -3822,6 +3822,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           photos={actionCount > 0 ? selectedPhotos : visible}
           everything={actionCount === 0}
           projectId={projectId ?? null}
+          onSocialImage={
+            // Without a selection, the export takes all photos, and this only the open one.
+            actionCount > 0 && socialPhotos.length
+              ? () => {
+                  setExportDialogOpen(false)
+                  setSocialExportOpen(true)
+                }
+              : undefined
+          }
           onClose={() => setExportDialogOpen(false)}
         />
         {merging && projectId ? (

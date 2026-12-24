@@ -1,6 +1,6 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -24,7 +24,19 @@ Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/
 
 - The login is that of the interface. If it ends, the backup waits for the next login.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
-- Photos that were deleted on the server are not sent again, and nothing is ever deleted on the phone.
+- Photos that were deleted on the server are not sent again, and the backup deletes nothing on the phone.
+
+## Photos of the phone in the library
+
+While the backup is on, the library shows photos that wait for it with **On phone**. Tap one to see it, to open it in the gallery, or to back it up now. The code is in `mobile/android/…/phone/`:
+
+| File | Task |
+| --- | --- |
+| `PhonePictures.kt` | Answers `/_phone/image/<id>` in the WebView with a photo of the phone. Such an address never leaves the device. |
+| `PhonePlugin.kt` | Which photos wait, which are on the server, and the question of Android before photos are deleted |
+| `SpaceOnPhone.kt` | Asks the server whether it still has each file |
+
+**Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
 
 ## Memory cards and drives
 

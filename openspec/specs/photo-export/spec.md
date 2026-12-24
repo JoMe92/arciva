@@ -169,6 +169,17 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **WHEN** a user cancels an export of 100 photos after the third
 - **THEN** the server renders no further photos beyond those already begun
 
+### Requirement: Fill the format of a social media image
+A user SHALL be able to choose whether the whole photo is shown on a background, or fills the format with its edges cut off. The section that is kept SHALL be movable for each photo, by dragging and with a slider, and the image SHALL NOT be enlarged. The size in pixels SHALL be shown. The export SHALL lead to the social media image as well.
+
+#### Scenario: Landscape photo as 4:5
+- **WHEN** a user chooses "Fill" for a landscape photo and drags it to the right
+- **THEN** the image has no empty space, and shows more of the left part of the photo
+
+#### Scenario: Series
+- **WHEN** a user moves the section of the second of three photos and downloads all
+- **THEN** only the second one has the other section
+
 ### Requirement: Social media images of several photos
 With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable. Videos are left out.
 

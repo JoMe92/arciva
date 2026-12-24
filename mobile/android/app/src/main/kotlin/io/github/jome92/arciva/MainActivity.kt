@@ -15,6 +15,7 @@ import com.getcapacitor.CapConfig
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.phone.PhonePlugin
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,7 +27,7 @@ class MainActivity : BridgeActivity() {
             .setHTML5mode(true)
             .create()
         registerPlugins(
-            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java),
+            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java),
         )
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.

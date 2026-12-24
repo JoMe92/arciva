@@ -127,6 +127,14 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a photo is imported again whose first upload did not finish
 - **THEN** it is stored and processed like a new one
 
+#### Scenario: Photo cannot be processed
+- **WHEN** a photo in a project could not be processed, or its file is missing
+- **THEN** the grid and the film strip mark it as an error, and show a placeholder if there is no picture of it
+
+#### Scenario: Picture is gone
+- **WHEN** the small picture of a photo cannot be loaded
+- **THEN** the placeholder takes its place, and it is not asked for again until it changes
+
 ### Requirement: Imported photos are processed at once
 The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker is idle.
 

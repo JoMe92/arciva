@@ -802,6 +802,21 @@ class ExportWatermark(BaseModel):
         return value
 
 
+class ExportPrint(BaseModel):
+    """Pages with photos, in millimetres."""
+
+    paper: Literal["A3", "A4", "A5", "letter", "10x15", "13x18"] = "A4"
+    landscape: bool = False
+    per_page: Literal[1, 2, 4, 6, 9, 12, 20] = 1
+    margin: float = Field(default=10, ge=0, le=30)
+    gap: float = Field(default=5, ge=0, le=20)
+    # The place is filled and the photo cut off, instead of shown as a whole.
+    fill: bool = False
+    # Photos are turned if they use the place better that way.
+    turn: bool = True
+    caption: Literal["none", "name", "title"] = "none"
+
+
 # What {…} in the name of an exported file can stand for.
 EXPORT_NAME_PARTS = ("name", "number", "date", "time", "project", "camera")
 
@@ -825,6 +840,8 @@ class ExportJobSettings(BaseModel):
     watermark: Optional[ExportWatermark] = None
     # The largest JPEG in KB. The quality is lowered as far as necessary.
     max_file_kb: Optional[int] = Field(default=None, ge=50, le=100_000)
+    # One PDF with pages to print, instead of the photos. Their format and size follow.
+    print_pages: Optional[ExportPrint] = None
 
     @field_validator("name_pattern")
     @classmethod

@@ -98,6 +98,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 ![The export window with three purposes](images/export.webp "Export by purpose: to share, full size, or to edit further")
 
 - **Export** JPEG, TIFF or PNG in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
+- **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
 - **Create an image for social media** with a border in the right format. [Social media image](exporting.md#social-media-image)
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 

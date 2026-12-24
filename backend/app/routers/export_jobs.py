@@ -16,6 +16,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
+from ..services import print_pages
 from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -98,6 +99,13 @@ async def start_export_job(
         raise HTTPException(
             status_code=422,
             detail=f"The watermark cannot show these characters: {missing}",
+        )
+    layout = body.settings.print_pages
+    if layout and not print_pages.has_room(layout):
+        raise HTTPException(
+            status_code=422,
+            detail="There is no room for the photos. Choose fewer photos per page, "
+            "a smaller margin or larger paper.",
         )
     job = models.ExportJob(
         user_id=current_user.id,

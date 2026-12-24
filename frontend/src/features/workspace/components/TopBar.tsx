@@ -10,6 +10,7 @@ import {
   FilterIcon,
   FrameIcon,
   PlayIcon,
+  PrintIcon,
   SettingsIcon,
   ShortcutIcon,
   StackIcon,
@@ -66,6 +67,7 @@ export function TopBar({
   onChangeTexts,
   onCompare,
   onSlideshow,
+  onPrint,
   photoPosition,
 }: {
   projectName: string
@@ -110,6 +112,7 @@ export function TopBar({
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
+  onPrint?: () => void
   /** Which photo is open, on compact screens. */
   photoPosition?: string
 }) {
@@ -250,6 +253,13 @@ export function TopBar({
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
       disabled: !onSlideshow,
+    },
+    {
+      key: 'print',
+      label: selectedCount > 1 ? `Print ${selectedCount} photos` : 'Print',
+      icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onPrint?.(),
+      disabled: !onPrint,
     },
     {
       key: 'copy-edits',

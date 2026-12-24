@@ -272,3 +272,22 @@ Users SHALL be able to limit the size of exported JPEG files, including their me
 #### Scenario: Limit of a website
 - **WHEN** a photo that would have 1 MB is exported with at most 200 KB
 - **THEN** the file has at most 200 KB
+
+### Requirement: Pages for printing
+Users SHALL be able to arrange photos of a project on pages, and get them as one PDF with 300 dpi. They SHALL choose the paper, its direction, 1 to 20 photos per page, the margin, the space between the photos, and whether the file name or title is below each photo. The photos SHALL have their edits, and be shown as a whole unless the user chooses to fill the space. The size on paper SHALL be the chosen one. A layout without room for the photos MUST be refused.
+
+#### Scenario: Two photos per page
+- **WHEN** a user prints three photos on paper of 10 × 15 cm with two per page
+- **THEN** the PDF has two pages of 10 × 15 cm
+
+#### Scenario: Wide photo on upright paper
+- **WHEN** a wide photo is printed alone on upright paper, and photos may be turned
+- **THEN** it is turned and uses the length of the paper
+
+#### Scenario: Photo with a wide colour space
+- **WHEN** a photo with the profile Display P3 is printed
+- **THEN** its colours are converted to those of the page
+
+#### Scenario: Photo of another user
+- **WHEN** a client asks for pages with a photo that belongs to somebody else
+- **THEN** the request is refused

@@ -30,6 +30,9 @@ vi.mock('../../shared/api/uploads', () => ({
   putUpload: vi.fn(),
   completeUpload: vi.fn(),
 }))
+vi.mock('../../shared/api/processing', () => ({
+  fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0 })),
+}))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../shared/api/assets', () => ({
   getAsset: vi.fn(),
@@ -114,6 +117,13 @@ describe('Library', () => {
     const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
     fireEvent.click(screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!)
     expect(click).toHaveBeenCalledOnce()
+  })
+
+  it('says when there are no photos among the chosen files', async () => {
+    renderLibrary()
+    const file = new File(['x'], 'notes.txt', { type: 'text/plain' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+    expect(await screen.findByText('There are no photos in what you chose.')).toBeInTheDocument()
   })
 
   it('narrows down to a project', async () => {

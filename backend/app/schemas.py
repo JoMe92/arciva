@@ -337,7 +337,6 @@ class ProjectCreate(BaseModel):
     client: Optional[str] = None
     note: Optional[str] = None
     tags: ProjectTags = Field(default_factory=list)
-    stack_pairs_enabled: bool = False
 
 
 class ProjectPreviewImage(BaseModel):
@@ -359,6 +358,7 @@ class ProjectOut(BaseModel):
     updated_at: UtcDatetime
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
+    # The setting of the user, which is the same in all projects.
     stack_pairs_enabled: bool = False
     tags: List[str] = Field(default_factory=list)
     archived: bool = False
@@ -648,6 +648,13 @@ class PhotosTurn(BaseModel):
 class ProcessingState(BaseModel):
     # False while imported photos wait without anybody working on them.
     running: bool
+    # Uploaded photos of the user that are not ready yet.
+    waiting: int
+
+
+class PairSettings(BaseModel):
+    # RAW and JPEG of the same shot are one photo, in the library and in projects.
+    stack_pairs: bool
 
 
 class NetworkAccess(BaseModel):

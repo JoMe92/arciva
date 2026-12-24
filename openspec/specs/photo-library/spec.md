@@ -24,13 +24,28 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once
 
-#### Scenario: RAW and JPEG of one shot
-- **WHEN** a project pairs the RAW and JPEG file of a shot
-- **THEN** the library shows them as one tile
-
 #### Scenario: Archived project
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library
+
+### Requirement: Stack RAW and JPEG everywhere
+A user SHALL be able to choose once for their account whether the RAW and the JPEG file of a shot are shown as one photo. The choice SHALL count in the library and in all projects, and SHALL be offered in the settings and in the menu of a project. Without a choice, pairs SHALL be stacked if a project stacked them in an earlier version. In the library, files that no project pairs SHALL be a pair if only these two have the same name and the same capture time. Files of other accounts MUST NOT be paired.
+
+#### Scenario: Import into the library
+- **WHEN** pairs are stacked and a user imports the RAW and JPEG files of 100 shots into the library
+- **THEN** the library shows 100 photos, and actions apply to both files
+
+#### Scenario: Turned on in a project
+- **WHEN** a user turns stacking on in one project
+- **THEN** the library and the other projects stack pairs as well
+
+#### Scenario: Not stacked
+- **WHEN** stacking is off
+- **THEN** the library and the projects show both files
+
+#### Scenario: Same name again
+- **WHEN** a camera gave the same name to a RAW and a JPEG file of different shots
+- **THEN** they are two photos in the library
 
 ### Requirement: Narrow down the library
 The library SHALL offer projects, dates, a search and filters to narrow down the photos.

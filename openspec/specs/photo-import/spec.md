@@ -108,6 +108,14 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user imports a hundred photos into a project and opens the library
 - **THEN** the import goes on and its progress is shown
 
+#### Scenario: Uploaded but not ready
+- **WHEN** all photos are uploaded and the server still prepares 600 of them
+- **THEN** every page says how many are left, also after it is loaded again, and says when all are ready
+
+#### Scenario: Nothing to import
+- **WHEN** a user chooses files for the library and none of them is a photo
+- **THEN** the library says so
+
 #### Scenario: Leave the app
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving

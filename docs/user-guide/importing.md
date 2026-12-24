@@ -9,7 +9,7 @@
 
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
-The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep the browser tab open** until all photos are uploaded. After that, the server finishes the work alone.
+The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep the browser tab open** until all photos are uploaded. After that, the server finishes the work alone. A message on every page shows how many photos are left, and when all are ready.
 
 If a photo fails, the others continue. Arciva names the photo and the reason, and offers **Try again**.
 

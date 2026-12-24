@@ -1272,7 +1272,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         cover: _Photos | None = None,
     ) -> str:
         """Rename a project, change its client, note, tags or cover photo, archive it, or
-        show RAW and JPEG of the same shot as one."""
+        show RAW and JPEG of the same shot as one, here and everywhere else."""
         body = {
             "title": title,
             "client": client_name,

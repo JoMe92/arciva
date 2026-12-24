@@ -607,6 +607,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     onSuccess: (updated) => {
       applyProjectUpdate(updated)
+      // The setting counts for the library and the other projects as well.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          /^(imagehub-assets|pair-settings|projects?)$/.test(String(queryKey[0])),
+      })
     },
   })
   const projectInfoMutation = useMutation({

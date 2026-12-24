@@ -19,6 +19,7 @@ from ..security import get_current_user
 from ..services import originals_archive, similar, upright
 from ..services.derivatives import derivative_urls
 from ..services.http_range import parse_range
+from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
@@ -544,6 +545,10 @@ async def list_hub_assets(
         refs, pairs = await _load_project_refs(
             db, asset_ids, current_user.id, project_id
         )
+        if not await stacks_pairs(db, current_user.id):
+            pairs = {}
+        elif not project_id:
+            pairs = {**await library_pairs(db, current_user.id, asset_ids), **pairs}
         rows = await db.execute(
             select(models.Asset).where(models.Asset.id.in_(asset_ids))
         )

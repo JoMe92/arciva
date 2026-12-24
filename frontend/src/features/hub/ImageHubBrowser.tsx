@@ -532,7 +532,7 @@ export default function ImageHubBrowser({
   const { data: ai } = useAi()
   const acceptAiRatings = async (list: HubTile[]) => {
     try {
-      const accepted = await acceptRatings(list.map((tile) => tile.id))
+      const accepted = await acceptRatings(list.map((tile) => tile.primary.asset_id))
       refreshAll()
       setNotice({
         message: acceptedMessage(accepted),

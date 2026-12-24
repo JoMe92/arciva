@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import NoticeBar from '../components/NoticeBar'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
@@ -21,6 +22,8 @@ const LINKS = [
   { to: '/trash', label: 'Trash', Icon: TrashIcon },
 ]
 
+const NOTHING_FOUND = { message: 'There are no photos in what you chose.' }
+
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const { compact } = useCompactLayout()
@@ -30,7 +33,14 @@ export default function Library() {
   const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
 
-  const importFiles = (files: File[]) => startImport(files.filter(isPhotoFile), queryClient)
+  const [nothingFound, setNothingFound] = useState(false)
+  const importFiles = (files: File[]) => {
+    const photos = files.filter(isPhotoFile)
+    setNothingFound(files.length > 0 && !photos.length)
+    startImport(photos, queryClient)
+  }
+
+  const closeNotice = useCallback(() => setNothingFound(false), [])
 
   return (
     <div
@@ -105,6 +115,7 @@ export default function Library() {
         ) : null}
       </main>
       {compact && !picking ? <BottomNav /> : null}
+      {nothingFound ? <NoticeBar notice={NOTHING_FOUND} onClose={closeNotice} /> : null}
 
       <input
         ref={fileInputRef}

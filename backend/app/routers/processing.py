@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..db import get_db
 from ..security import get_current_user
 from ..services import jobs
 
@@ -13,6 +16,17 @@ router = APIRouter(prefix="/v1/processing", tags=["processing"])
 
 @router.get("", response_model=schemas.ProcessingState)
 async def get_processing_state(
-    _: models.User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ) -> schemas.ProcessingState:
-    return schemas.ProcessingState(running=await jobs.worker_is_running())
+    waiting = await db.scalar(
+        select(func.count(models.Asset.id)).where(
+            models.Asset.user_id == current_user.id,
+            models.Asset.status.in_(
+                (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
+            ),
+        )
+    )
+    return schemas.ProcessingState(
+        running=await jobs.worker_is_running(), waiting=waiting or 0
+    )

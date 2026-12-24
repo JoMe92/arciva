@@ -72,6 +72,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
+- The RAW and the JPEG file of one shot are analyzed once and get the same result, if name and capture time are the same.
 - The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. The suggestion and its reasons are there too, in fields of their own (`XMP-arciva`), so that they are never mistaken for your rating. Exported photos do not contain them.
 - A description that exists stays as it is. This also counts for shorter ones from earlier versions.
 

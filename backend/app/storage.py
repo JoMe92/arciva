@@ -169,6 +169,7 @@ class PosixStorage:
         self.temp_path_for(aid).unlink(missing_ok=True)
 
     def original_path_for(self, sha256_hex: str, ext: str) -> Path:
+        """The name in earlier versions. See `services/original_places.py`."""
         if not ext.startswith("."):
             ext = f".{ext}"
         self.location.check()
@@ -176,25 +177,19 @@ class PosixStorage:
         dest.parent.mkdir(parents=True, exist_ok=True)
         return dest
 
-    def move_to_originals(self, temp_path: Path, sha256_hex: str, ext: str) -> Path:
+    def move_to_originals(self, received: Path, target: Path) -> None:
         """Copies if they are on another disk, which takes a while.
 
         Raises OriginalsUnavailable, or OSError if the copy fails.
         """
         self.location.check_now()
-        dest = self.original_path_for(sha256_hex, ext)
-        # If already exists (dedupe), remove temp and return existing
-        if dest.exists():
-            temp_path.unlink(missing_ok=True)
-            return dest
         try:
-            os.rename(temp_path, dest)
+            os.replace(received, target)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise
-            copy_checked(temp_path, dest)
-            temp_path.unlink(missing_ok=True)
-        return dest
+            copy_checked(received, target)
+            received.unlink(missing_ok=True)
 
     def derivative_path(self, sha256_hex: str, variant: str, fmt: str) -> Path:
         p = self.derivatives / sha256_hex / f"{variant}.{fmt}"
@@ -237,7 +232,8 @@ class PosixStorage:
             return False
         except OriginalsUnavailable:
             return True
-        return path is not None and path.is_file()
+        # An empty file only reserves the name for a photo that is on its way.
+        return path is not None and path.is_file() and path.stat().st_size > 0
 
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:

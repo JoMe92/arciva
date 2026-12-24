@@ -15,6 +15,33 @@ The server SHALL be able to keep the originals and their sidecar files in anothe
 - **WHEN** the folder does not exist or is on the same disk as the previews
 - **THEN** nothing is copied, and the command says why
 
+### Requirement: Folders that people can read
+Originals SHALL be stored as `<account>/<year>/<month>/<name of the file>`, by the capture date that Arciva shows. Photos without one SHALL be in a folder `undated`. Characters that common drives do not accept SHALL be replaced. A photo SHALL never replace another file.
+
+#### Scenario: Same name
+- **WHEN** another photo in the month has the same name, also if only upper and lower case differ
+- **THEN** a number is added to the name of the new one
+
+#### Scenario: RAW and JPEG
+- **WHEN** the files of a shot are imported in any order
+- **THEN** they have the same name and number, and a photo of another shot does not share them
+
+#### Scenario: Two accounts
+- **WHEN** two accounts have photos of the same name and month
+- **THEN** the photos are in different folders
+
+#### Scenario: Corrected date
+- **WHEN** the capture date of a photo changes to another month
+- **THEN** its file moves there, together with its `.xmp` file
+
+#### Scenario: Interrupted
+- **WHEN** Arciva stops or the drive disappears while a file is moved
+- **THEN** the photo is found again, and the move is finished later
+
+#### Scenario: Photos of earlier versions
+- **WHEN** Arciva is updated
+- **THEN** existing files keep their names until the command to sort them is run
+
 ### Requirement: Notice a missing drive
 Arciva SHALL recognise the folder by a mark, and SHALL NOT write to a folder without it. A drive that does not answer SHALL NOT block requests that do not need it. The settings SHALL show whether the drive is connected and how much space is free.
 

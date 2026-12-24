@@ -9,9 +9,9 @@
 - [ ] 1.8 Try it with a real NAS, also pulling the cable
 
 ## 2. Folders by year and month
-- [ ] 2.1 Names, numbers for equal ones, pairs of RAW and JPEG
-- [ ] 2.2 Move when the capture date changes
-- [ ] 2.3 Rename existing originals
+- [x] 2.1 Names, numbers for equal ones, pairs of RAW and JPEG
+- [x] 2.2 Move when the capture date changes
+- [x] 2.3 Rename existing originals
 
 ## 3. Backup next to the originals
 - [ ] 3.1 Database, masks of edits and a readable list of the projects, every night

@@ -68,6 +68,43 @@ Nothing is deleted. The old files stay in `originals-before-move` in the media f
 
 It stops if the folder is on the same disk as the previews, because the drive is then probably not connected. `--same-disk` allows it.
 
+## Folders and names
+
+Every account has a folder with the first part of its email address. In it, photos are sorted by the month in which they were taken:
+
+```text
+jonas/
+  2024/
+    07/
+      DSCF1234.JPG
+      DSCF1234.RAF
+      DSCF1234.RAF.xmp
+      DSCF1234-1.JPG
+  undated/
+    scan.jpg
+```
+
+- Files keep their name. Characters that some drives do not accept become `_`.
+- If another photo in the month has the same name, a number is added. RAW and JPEG of a shot get the same one.
+- Photos without a capture date are in `undated`.
+- When you correct a capture date, the file moves to the right month within a minute.
+
+You can open and copy the files with any program. Do not rename, move or change them there: Arciva would not find them any more.
+
+### Photos of earlier versions
+
+Until now, files were named after their checksum. They stay that way and go on working until you sort them. Make a [backup](self-hosting.md#backup), and with Docker run:
+
+```bash
+arciva down
+arciva run --rm app python -m backend.tools.arrange_originals
+arciva up -d --no-build
+```
+
+Without Docker, stop the API and the worker, and run `python -m backend.tools.arrange_originals`. Files are only renamed, which needs no additional space. After an interruption, run it again.
+
+If you also want to bring the photos to another drive, do that first.
+
 ## When the drive is gone
 
 **Settings → Storage of the originals** shows the folder and whether it is connected, **Settings → Storage** how much is free. Without the drive:
@@ -82,7 +119,7 @@ Arciva also notices when another drive is connected at the same place, or when `
 
 ## Backup
 
-RAID is no backup. Back up the drive **and** the server: file names, projects and edits are only in the database, and the masks of edits are in the media folder. See [Operations](self-hosting.md#backup). The command there does not include a drive of its own; use the backup of the NAS for it, including the hidden file `.arciva-originals`.
+RAID is no backup. Back up the drive **and** the server: projects, ratings and edits are in the database, and the masks of edits are in the media folder. See [Operations](self-hosting.md#backup). The command there does not include a drive of its own; use the backup of the NAS for it, including the hidden file `.arciva-originals`.
 
 ## Move to a new server
 

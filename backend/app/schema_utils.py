@@ -25,6 +25,7 @@ _SCHEMA_LOCK_ID = 727_482
 
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
+    "users": ("originals_folder",),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",

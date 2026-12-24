@@ -160,22 +160,27 @@ async def _delete_for_good(
     # Otherwise the files would stay on the drive with nobody knowing them.
     if any(asset.storage_uri for asset in assets):
         await asyncio.to_thread(storage.location.check_now)
-    await db.execute(
-        delete(models.Asset)
-        .where(models.Asset.id.in_([asset.id for asset in assets]))
-        .execution_options(synchronize_session=False)
-    )
+    # Where the files are now. A photo may just have moved to another month.
+    keys = {
+        asset_id: key
+        for asset_id, key in await db.execute(
+            delete(models.Asset)
+            .where(models.Asset.id.in_([asset.id for asset in assets]))
+            .returning(models.Asset.id, models.Asset.storage_uri)
+            .execution_options(synchronize_session=False)
+        )
+    }
     # Files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
     for asset in assets:
         storage.remove_temp(asset.id)
         try:
-            original = storage.path_from_key(asset.storage_uri)
+            original = storage.path_from_key(keys.get(asset.id))
         except ValueError:
             original = None
         if original:
             sidecar_path(original).unlink(missing_ok=True)
-        storage.remove_original(asset.storage_uri)
+        storage.remove_original(keys.get(asset.id))
         storage.remove_derivatives(asset.sha256)
         storage.remove_edit_images(asset.id)
 

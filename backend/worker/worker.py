@@ -36,6 +36,7 @@ from backend.app.services import (
     galleries,
     jobs,
     modern_photos,
+    original_places,
     photo_merges,
     project_backup,
     videos,
@@ -374,12 +375,6 @@ async def _ingest_asset(asset_id: str):
                     )
                     return {"duplicate_of": str(duplicate.id)}
 
-            ext = Path(asset.original_filename).suffix.lower()
-            if not ext and original_path:
-                ext = original_path.suffix.lower()
-            if not ext:
-                ext = ".bin"
-
             asset_format = detect_asset_format(asset.original_filename, asset.mime)
             asset.format = asset_format
 
@@ -605,18 +600,17 @@ async def _ingest_asset(asset_id: str):
                     size=(processed[0], processed[1]),
                 )
 
-            final_path: Path
-            if temp_exists:
-                final_path = await asyncio.to_thread(
-                    storage.move_to_originals, temp_path, sha, ext
-                )
-            elif source_path and source_path.exists():
-                final_path = source_path
-            else:
-                final_path = storage.original_path_for(sha, ext)
-
             asset.sha256 = sha
-            asset.storage_uri = storage.storage_key_for(final_path)
+            if temp_exists:
+                await db.refresh(asset, ["date_chosen", "taken_at"])
+                await original_places.store_new(
+                    db,
+                    storage,
+                    asset,
+                    temp_path,
+                    asset.taken_at if asset.date_chosen else taken_at,
+                )
+
             asset.width = width
             asset.height = height
             # The user may have chosen a date, even while the photo was processed.
@@ -813,6 +807,7 @@ async def startup(ctx):
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
+    ctx["places"] = asyncio.create_task(original_places.arrange_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
@@ -848,7 +843,7 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "development")
+_LOOPS = ("analysis", "vectors", "originals", "places", "development")
 
 
 async def shutdown(ctx):

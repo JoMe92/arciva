@@ -14,7 +14,7 @@ Photo archives outgrow the disk of a small server. People keep them on a NAS, an
 - Originals are stored as `<year>/<month>/<name of the file>`, for each account in a folder of its own. Photos without a date go to a folder for them.
 - Files with the same name in a month get a number. RAW, JPEG and XMP files of a shot keep the same one.
 - A photo moves when its capture date is corrected.
-- The command moves existing originals to the new names.
+- A command moves existing originals to the new names. Until then they keep theirs.
 
 **Third part: backup next to the originals**
 - Every night, a copy of the database, the masks of edits and a readable list of the projects are written to the drive.
@@ -25,7 +25,7 @@ Photo archives outgrow the disk of a small server. People keep them on a NAS, an
 ## Impact
 
 - New capability: originals-storage
-- No new columns: `assets.storage_uri` has the place of each original already.
+- `assets.storage_uri` has the place of each original already. New column `users.originals_folder` with the name of the folder of an account
 - Affected code: storage, worker, trash, settings page
 
 ## Limits

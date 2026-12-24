@@ -7,6 +7,7 @@ import os
 import shutil
 import threading
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -167,15 +168,19 @@ async def test_import_to_another_disk(
     db_session,
     monkeypatch,
 ):
-    def rename(_source, _target):
-        raise OSError(errno.EXDEV, "another disk")
+    replace = os.replace
 
-    monkeypatch.setattr(os, "rename", rename)
+    def replace_here(source, target):
+        if drive.storage.uploads in Path(source).parents:
+            raise OSError(errno.EXDEV, "another disk")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", replace_here)
     asset = await add_photo(_jpeg(color=(11, 90, 30)), imported=False)
     await worker.ingest_asset({}, str(asset.id))
     asset = await _stored(db_session, asset)
     assert asset.status == models.AssetStatus.READY
-    assert drive.storage.path_from_key(asset.storage_uri).parent == drive.folder
+    assert drive.storage.path_from_key(asset.storage_uri).is_relative_to(drive.folder)
     assert not drive.storage.temp_path_for(str(asset.id)).exists()
     assert not list((drive.storage.root / "originals").iterdir())
 

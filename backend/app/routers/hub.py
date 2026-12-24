@@ -29,6 +29,7 @@ from ..services.folders import (
 from ..services.library import as_utc
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
+from ..services.film_data import change_film_data, known_film_data
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
@@ -543,6 +544,26 @@ async def change_photo_texts(
     """Change title, caption, keywords and copyright. The answer has the photos that
     were changed."""
     return await change_texts(db, body, user_id=current_user.id)
+
+
+@router.post("/assets:film", response_model=list[schemas.FilmDataChanged])
+async def change_photo_film_data(
+    body: schemas.FilmDataChange,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.FilmDataChanged]:
+    """Change what is known about photos on film, such as the camera. The answer has
+    the photos that were changed."""
+    return await change_film_data(db, body, user_id=current_user.id)
+
+
+@router.get("/film-data", response_model=dict[str, list[str]])
+async def list_film_data(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> dict[str, list[str]]:
+    """What the user entered for other photos, the most frequent first."""
+    return await known_film_data(db, user_id=current_user.id)
 
 
 @router.post("/assets:place", response_model=list[schemas.PhotoPlaceChanged])

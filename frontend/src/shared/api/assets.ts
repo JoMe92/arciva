@@ -1,3 +1,4 @@
+import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
 import { read } from './early'
 import { errorFrom, request } from './request'
@@ -74,6 +75,7 @@ export type AssetDetail = {
   title?: string | null
   keywords?: string[]
   copyright?: string | null
+  film?: FilmData | null
   latitude?: number | null
   longitude?: number | null
   rating?: number
@@ -362,8 +364,8 @@ export async function saveQuickFixAdjustments(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    // The server keeps layers and repairs that are not mentioned.
-    body: JSON.stringify({ layers: [], retouch: [], ...payload }),
+    // The server keeps film, layers and repairs that are not mentioned.
+    body: JSON.stringify({ film: null, layers: [], retouch: [], ...payload }),
   })
   if (!res.ok) {
     throw await errorFrom(res)
@@ -397,6 +399,35 @@ export async function suggestAdjustments(
     throw await errorFrom(res)
   }
   return (await res.json()) as Record<string, SuggestedAdjustments>
+}
+
+type Rgb = [number, number, number]
+/** Values that develop a scan of film. `black` and `white` are those of the scan. */
+export type FilmStart = {
+  kind: 'color' | 'bw' | 'slide'
+  black: Rgb
+  white: Rgb
+  brightness: number
+  temperature: number
+  tint: number
+}
+/** With the picture in the scan, without the holder and the edge of the film. */
+export type FilmAnalysis = FilmStart & { crop: SuggestedAdjustments['crop'] | null }
+
+/** Values that develop up to 100 scans of film. Those that cannot be read are missing. */
+export async function analyzeFilm(
+  projectId: string,
+  assetIds: string[],
+  kind: FilmStart['kind'] | null
+): Promise<Record<string, FilmAnalysis>> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ asset_ids: assetIds, kind }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as Record<string, FilmAnalysis>
 }
 
 /** A part of a photo in full size as a JPEG. All but `photo_width` are fractions. */

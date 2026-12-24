@@ -761,6 +761,8 @@ async def index_photos(ctx):
                     models.Asset.metadata_json,
                     models.Asset.keywords,
                     models.Asset.texts,
+                    models.Asset.place,
+                    models.Asset.film,
                 )
                 .where(
                     models.Asset.search_terms.is_(None),

@@ -1,14 +1,17 @@
 import { QuickFixClient } from '@JoMe92/quickfix-renderer/client.js'
-import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+import type { QuickFixAdjustments as RendererAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 import { fetchEditImage } from '../../../shared/api/editImages'
 import { decodePng } from '../../../shared/png'
+import { needsPlainValues } from '../film/develop'
+import type { FilmState } from '../film/types'
 import type { Position, Stroke } from '../layers/types'
 import QuickFixWorker from './worker?worker'
 
-export type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+/** What the renderer takes, and what is done to a scan of film before. */
+export type QuickFixAdjustments = RendererAdjustments & { film?: FilmState }
 
-/** `url` is the preview of the photo. */
-export type PhotoSource = { url: string; assetId: string }
+/** `url` is the preview of the photo, and `film` develops it if it is a scan of film. */
+export type PhotoSource = { url: string; assetId: string; film?: FilmState | null }
 
 let instance: QuickFixClient | null = null
 let ready: Promise<QuickFixClient> | null = null
@@ -102,15 +105,19 @@ function withPhoto<T>(
     signal.throwIfAborted()
     const client = await getQuickFixClient()
     try {
-      const otherPhoto = loadedUrl !== url
+      const plain = needsPlainValues(adjustments.film)
+      const wanted = plain ? `${url}#plain` : url
+      const otherPhoto = loadedUrl !== wanted
       if (otherPhoto) {
         const response = await fetch(url, { credentials: 'include', signal })
         if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-        const bitmap = await createImageBitmap(await response.blob())
+        const bitmap = await createImageBitmap(await response.blob(), {
+          colorSpaceConversion: plain ? 'none' : 'default',
+        })
         signal.throwIfAborted()
         loadedUrl = null
         await client.setImage(bitmap, bitmap.width, bitmap.height)
-        loadedUrl = url
+        loadedUrl = wanted
       }
       await loadImages(client, assetId, adjustments, otherPhoto, signal)
       return await work(client)
@@ -155,7 +162,9 @@ export const findHealSource = (
   source: PhotoSource,
   strokes: Stroke[],
   signal: AbortSignal
-): Promise<Position | null> => withPhoto(source, {}, signal, (client) => client.healSource(strokes))
+): Promise<Position | null> =>
+  // Without the film, the photo would have to be loaded again.
+  withPhoto(source, source.film ? { film: source.film } : {}, signal, (client) => client.healSource(strokes))
 
 /** What `steps` make of a single color, one after another. Colors are from 0 to 1. */
 export function renderColor(

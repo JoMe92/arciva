@@ -16,6 +16,7 @@ import {
 } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
 import { COLOR_MAP, developedPreview } from '../utils'
+import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -193,14 +194,26 @@ function BrokenBadge() {
   )
 }
 
+/** Without another size, the picture is one of the filmstrip. */
+const STRIP_WIDTH = 88
+
 /** The small picture of a photo, or the placeholder if there is none or it is gone. */
 function Thumb({
   photo,
-  src,
+  src: file,
+  srcSet: files,
+  onLoad,
   ...image
 }: { photo: Photo } & React.ImgHTMLAttributes<HTMLImageElement>) {
+  // A scan of film is shown as the photo it was developed to.
+  const width = parseInt(image.sizes ?? '', 10) || STRIP_WIDTH
+  const developed = useFilmThumb(photo.id, file, files, width)
+  const src = developed ?? file
+  const srcSet = developed ? undefined : files
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
+  // The scan would only flash until the photo is there.
+  if (developed === undefined) return null
   if (!src || failed === src)
     return (
       <RawPlaceholder
@@ -213,6 +226,9 @@ function Thumb({
     <img
       {...image}
       src={src}
+      srcSet={srcSet}
+      // Other places develop the scan themselves.
+      onLoad={developed ? undefined : onLoad}
       loading="lazy"
       decoding="async"
       onError={() => {
@@ -265,9 +281,9 @@ const loadedGridImages = new Map<string, string>()
 const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
 
 /** Only the small picture shows the adjustments of a photo without rendering them. */
-const swipeNeighbour = (photo: Photo | undefined) => {
+const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
   if (!photo) return null
-  const placeholder = cachedThumb(photo)
+  const placeholder = finishedThumb(photo.thumbSrc ?? undefined, state) ?? cachedThumb(photo)
   return {
     id: photo.id,
     src: (photo.hasEdits ? placeholder : photo.previewSrc) ?? placeholder,
@@ -360,6 +376,7 @@ export function DetailView({
   photoOnly = false,
   onPhotoOnlyChange,
   split = false,
+  compareScan = false,
   aids,
   onToggleAid,
 }: {
@@ -394,6 +411,8 @@ export function DetailView({
   onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** Shows the photo without edits beside the edited one. */
   split?: boolean
+  /** The photo without edits is the scan of the film, not the developed photo. */
+  compareScan?: boolean
   aids?: PhotoAids
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
@@ -777,7 +796,8 @@ export function DetailView({
     [crop, cropModeActive, geometry, photoRatio]
   )
 
-  const { rendered: newest } = useQuickFixRenderer(
+  const filmEdits = useContext(FilmEditsContext)
+  const { rendered: newest, error: renderError } = useQuickFixRenderer(
     workerAsset,
     cur ? quickFixPayload : null,
     adjusting
@@ -786,7 +806,10 @@ export function DetailView({
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
-  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
+  const originalState =
+    splitShown && quickFixState
+      ? { ...withoutLook(quickFixState), ...(compareScan && { film: null }) }
+      : null
   const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
   const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
   const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
@@ -810,6 +833,9 @@ export function DetailView({
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
     const displaySrc = developedSrc || cur.thumbSrc
+    // A negative would only flash until the photo is developed.
+    const waiting = Boolean(quickFixState?.film) && !renderError
+    const thumb = waiting ? finishedThumb(cur.thumbSrc ?? undefined, quickFixState!) : null
     if (displaySrc) {
       return (
         <img
@@ -830,8 +856,14 @@ export function DetailView({
             }
           }}
           // The image of the grid is already cached and holds the place meanwhile.
-          style={{ backgroundImage: cur.thumbSrc ? `url("${cachedThumb(cur)}")` : undefined }}
-          className="pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat object-contain"
+          style={
+            {
+              backgroundImage: waiting
+                ? thumb && `url("${thumb}")`
+                : cur.thumbSrc && `url("${cachedThumb(cur)}")`,
+            } as React.CSSProperties
+          }
+          className={`pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat ${waiting ? 'object-none [object-position:-9999px]' : 'object-contain'}`}
         />
       )
     }
@@ -845,7 +877,7 @@ export function DetailView({
         />
       </div>
     )
-  }, [cur, developedSrc, rendered])
+  }, [cur, developedSrc, quickFixState, renderError, rendered])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
@@ -1087,8 +1119,11 @@ export function DetailView({
                     ) : null}
                     {swiping ? (
                       <SwipeNeighbours
-                        previous={swipeNeighbour(items[index - 1])}
-                        next={swipeNeighbour(items[index + 1])}
+                        previous={swipeNeighbour(
+                          items[index - 1],
+                          filmEdits?.(items[index - 1]?.id)
+                        )}
+                        next={swipeNeighbour(items[index + 1], filmEdits?.(items[index + 1]?.id))}
                       />
                     ) : null}
                   </div>

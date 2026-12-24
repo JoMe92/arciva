@@ -33,6 +33,7 @@ ADDED_COLUMNS = {
         "search_terms",
         "keywords",
         "texts",
+        "film",
         "place",
         "turn",
         "date_chosen",

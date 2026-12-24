@@ -59,7 +59,7 @@ _SLIDERS = {
     "vignette": ("vignette", "amount", -1, 1),
 }
 #: These depend on the single photo.
-_FRAMING = ("crop", "geometry", "distortion", "retouch")
+_FRAMING = ("film", "crop", "geometry", "distortion", "retouch")
 #: What the edits of the look build on. The profile develops a RAW photo.
 _BASIS = (*_FRAMING, "profile", "layers")
 #: Pictures to compare, side by side.

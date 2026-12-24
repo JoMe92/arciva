@@ -26,6 +26,7 @@ import {
 import type { ColorLabelValue } from '../../shared/api/assets'
 import LinkIcon from '../../shared/icons/LinkIcon'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
+import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
 import { fetchAlbums } from '../../shared/api/smartAlbums'
 import SmartAlbums from './components/SmartAlbums'
@@ -77,9 +78,11 @@ import { useEditShortcuts } from '../workspace/components/CompareButton'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
+import { useFilmData } from '../../shared/hooks/useFilmData'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
+import FilmDataDialog from '../../components/modals/FilmDataDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useKeptView } from '../../shared/hooks/useKeptView'
@@ -520,6 +523,12 @@ export default function ImageHubBrowser({
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
   const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
+  const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
+  const askForFilmData = (list: HubTile[]) => {
+    setNotice(null)
+    setFilmDataOf(list.map((tile) => tile.primary.asset_id))
+  }
+  const changeFilm = useFilmData({ refresh: refreshAll, notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const [sharing, setSharing] = useState<string[] | null>(null)
@@ -627,6 +636,14 @@ export default function ImageHubBrowser({
       shortLabel: 'Keywords',
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(pickedTiles),
+    },
+    {
+      key: 'film-data',
+      more: true,
+      label: 'Film data',
+      shortLabel: 'Film',
+      icon: <FilmIcon className="h-5 w-5" />,
+      onSelect: () => askForFilmData(pickedTiles),
     },
     {
       key: 'trash',
@@ -1196,6 +1213,10 @@ export default function ImageHubBrowser({
               setDetailsShown(false)
               askForTexts([tiles[openIndex]])
             }}
+            onChangeFilmData={() => {
+              setDetailsShown(false)
+              askForFilmData([tiles[openIndex]])
+            }}
             onClose={() => setDetailsShown(false)}
           />
         ) : null}
@@ -1255,6 +1276,16 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setWriting(null)}
+          />
+        ) : null}
+        {filmDataOf ? (
+          <FilmDataDialog
+            photoIds={filmDataOf}
+            onChange={async (change) => {
+              await changeFilm(filmDataOf, change)
+              setPicked(null)
+            }}
+            onClose={() => setFilmDataOf(null)}
           />
         ) : null}
         {adding ? (

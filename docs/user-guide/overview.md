@@ -54,6 +54,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
 - **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
+- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. [Film studio](film.md)
 - **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")

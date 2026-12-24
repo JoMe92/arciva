@@ -102,6 +102,17 @@ TOPICS: dict[str, Topic] = {
         "photo",
         (_MORE, "Copy edits"),
     ),
+    "film": Topic(
+        "“Film studio” above the photos of a project (on phones in “More actions”) is a "
+        "mode for scans of negatives and slides. “Develop all” turns negatives into "
+        "photos and crops them to the picture. The tab “Film” has “Development "
+        "profile”, “Brightness”, “Contrast”, “Temperature”, “Find frame” and “Remove "
+        "dust”. “Pick black” takes the film base from the clear edge if colors are off. "
+        "“Film data” adds film, camera, lens, exposure and frame numbers to the "
+        "selected photos. The scans themselves do not change.",
+        "project",
+        ("Film studio",),
+    ),
     "looks": Topic(
         "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
         "and “By the assistant”. “Match a picture” takes a picture that is attached to "

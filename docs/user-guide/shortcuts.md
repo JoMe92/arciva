@@ -12,6 +12,7 @@ On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** 
 | `1` to `5` | Stars |
 | `P` / `X` | Pick / reject |
 | `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label |
+| `N` | Open or leave the [film studio](film.md) |
 | `Q` | Open the Edit tab (detail view) |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |

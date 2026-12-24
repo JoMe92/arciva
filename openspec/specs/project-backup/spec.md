@@ -6,7 +6,7 @@ Keeping a project as one file, and bringing it back in the same or another Arciv
 ## Requirements
 
 ### Requirement: One file for a project
-A user SHALL be able to download a project as one ZIP file with its originals, ratings, labels, picks, edits with their images, versions, stacks, cover, and the date, texts, place and orientation the user gave its photos. Photos that are not processed yet, removed or in the trash are left out. An interrupted download SHALL be able to continue. Projects of other accounts MUST NOT be offered.
+A user SHALL be able to download a project as one ZIP file with its originals, ratings, labels, picks, edits with their images, versions, stacks, cover, and the date, texts, place, film data and orientation the user gave its photos. Photos that are not processed yet, removed or in the trash are left out. An interrupted download SHALL be able to continue. Projects of other accounts MUST NOT be offered.
 
 #### Scenario: File of a photo is gone
 - **WHEN** the original of a photo is missing on the server

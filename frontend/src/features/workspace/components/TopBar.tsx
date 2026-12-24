@@ -17,6 +17,7 @@ import {
   PanoramaIcon,
   StackIcon,
 } from './icons'
+import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
@@ -71,6 +72,9 @@ export function TopBar({
   onChangeDate,
   onChangePlace,
   onChangeTexts,
+  onChangeFilmData,
+  filmStudio = false,
+  onToggleFilmStudio,
   onCompare,
   onSlideshow,
   onPrint,
@@ -118,6 +122,10 @@ export function TopBar({
   onChangeDate?: () => void
   onChangePlace?: () => void
   onChangeTexts?: () => void
+  onChangeFilmData?: () => void
+  /** Whether the tools for scans of film are open. */
+  filmStudio?: boolean
+  onToggleFilmStudio?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
@@ -236,6 +244,17 @@ export function TopBar({
   const canExport = selectedCount > 0
 
   const allItems: OverflowMenuItem[] = [
+    ...(compact && onToggleFilmStudio
+      ? [
+          {
+            key: 'film-studio',
+            label: 'Film studio',
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onToggleFilmStudio,
+            checked: filmStudio,
+          },
+        ]
+      : []),
     ...(compact && onUndo
       ? [
           {
@@ -348,6 +367,13 @@ export function TopBar({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
+    },
+    {
+      key: 'film-data',
+      label: 'Film data',
+      icon: <FilmIcon className="h-5 w-5" />,
+      onSelect: () => onChangeFilmData?.(),
+      disabled: !onChangeFilmData,
     },
     {
       key: 'merge-hdr',
@@ -635,6 +661,22 @@ export function TopBar({
             Detail
           </button>
         </div>
+        {onToggleFilmStudio ? (
+          <button
+            type="button"
+            onClick={onToggleFilmStudio}
+            aria-pressed={filmStudio}
+            aria-label="Film studio"
+            title="Film studio: develop scans of negatives and slides (N)"
+            className={`${pillClasses} max-xl:w-9 max-xl:px-0 ${
+              filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
+            }`}
+            data-testid="topbar-film-studio"
+          >
+            <FilmIcon className="h-4 w-4" />
+            <span className="max-xl:hidden">Film studio</span>
+          </button>
+        ) : null}
         <button
           type="button"
           ref={filtersButtonRef}
@@ -920,6 +962,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     keys: '6 / 7 / 8 / 9 / 0',
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
+  { keys: 'N', description: 'Open or leave the film studio' },
   { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
   { keys: 'Shift + V', description: 'Choose which edits to paste' },
   { keys: 'F', description: 'Show only the photo' },

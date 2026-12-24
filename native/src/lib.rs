@@ -7,6 +7,7 @@ mod align;
 mod auto;
 mod blend;
 mod export;
+mod film;
 mod finish;
 mod jpeg;
 mod lens;
@@ -314,12 +315,39 @@ impl LinearPhoto {
 }
 
 /// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
-/// fine or cannot be judged is missing.
+/// fine or cannot be judged is missing. If the edits `adjustments` (JSON) develop a scan
+/// of film, the suggestions are for the developed photo.
 #[pyfunction]
-fn suggest_adjustments(py: Python<'_>, source: Source) -> PyResult<String> {
+#[pyo3(signature = (source, adjustments=None))]
+fn suggest_adjustments(
+    py: Python<'_>,
+    source: Source,
+    adjustments: Option<String>,
+) -> PyResult<String> {
     py.detach(|| {
-        let suggestion = auto::suggest(&source.read()?)?;
+        let film = film::of_edits(adjustments.as_deref())?;
+        let suggestion = auto::suggest(&source.read()?, film.as_ref())?;
         serde_json::to_string(&suggestion).map_err(|e| e.to_string())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+/// Values (JSON) that develop a scan of film: `kind`, `black`, `white`, `brightness`,
+/// `temperature`, `tint` and `crop`, the picture without what is around it, or null.
+/// `kind` is `color`, `bw` or `slide`, or None to find out.
+#[pyfunction]
+#[pyo3(signature = (source, kind=None))]
+fn analyze_film(py: Python<'_>, source: Source, kind: Option<&str>) -> PyResult<String> {
+    let kind = match kind {
+        None => None,
+        Some("color") => Some(film::Kind::Color),
+        Some("bw") => Some(film::Kind::Bw),
+        Some("slide") => Some(film::Kind::Slide),
+        Some(_) => return Err(PyValueError::new_err("unknown kind")),
+    };
+    py.detach(|| {
+        let analysis = film::analyze(&source.read()?, kind)?;
+        serde_json::to_string(&analysis).map_err(|e| e.to_string())
     })
     .map_err(PyValueError::new_err)
 }
@@ -435,6 +463,7 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
+    module.add_function(wrap_pyfunction!(analyze_film, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;

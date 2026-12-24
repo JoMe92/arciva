@@ -1,5 +1,6 @@
 import type { CropRect } from './types'
 import { mirrorCrop, type MirrorAxis } from './cropUtils'
+import type { FilmKind, FilmPaper, FilmState, Rgb } from './film/types'
 import { combineLayers } from './layers/layerState'
 import type { Layer, LayerLook, RetouchStep } from './layers/types'
 
@@ -150,6 +151,8 @@ export type QuickFixProfileState = {
 }
 
 export type QuickFixState = {
+  /** Develops a scan of film, before all other edits. Null for other photos. */
+  film: FilmState | null
   profile: QuickFixProfileState
   crop: QuickFixCropState
   exposure: QuickFixExposureState
@@ -408,7 +411,39 @@ function sanitizeVignetteSettings(payload: unknown): QuickFixVignetteState {
   }
 }
 
+const isRgb = (value: unknown): value is Rgb =>
+  Array.isArray(value) && value.length === 3 && value.every((entry) => Number.isFinite(entry))
+
+function sanitizeFilm(payload: any): FilmState | null {
+  const kinds: FilmKind[] = ['color', 'bw', 'slide']
+  if (!kinds.includes(payload?.kind) || !isRgb(payload.black) || !isRgb(payload.white)) return null
+  const paper = payload.paper ?? null
+  const plain = { contrast: 0, saturation: 1 }
+  return {
+    kind: payload.kind,
+    black: payload.black,
+    white: payload.white,
+    ...withNumbers(payload, {
+      brightness: 0,
+      contrast: 0,
+      blacks: 0,
+      whites: 0,
+      temperature: 0,
+      tint: 0,
+      saturation: 1,
+    }),
+    profile: typeof payload.profile === 'string' ? payload.profile : null,
+    paper: paper && {
+      ...withNumbers(paper, plain),
+      curve: isRgb(paper.curve) ? paper.curve : [1, 1, 1],
+      low: isRgb(paper.low) ? paper.low : [0, 0, 0],
+      high: isRgb(paper.high) ? paper.high : [1, 1, 1],
+    } satisfies FilmPaper | null,
+  }
+}
+
 const DEFAULT_STATE: QuickFixState = {
+  film: null,
   profile: { id: null },
   crop: { rotation: 0, aspectRatio: null, rect: null },
   exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0, whites: 0, blacks: 0, brightness: 0 },
@@ -623,6 +658,7 @@ export function areQuickFixStatesEqual(
   if (!a && !b) return true
   if (!a || !b) return false
   return (
+    deepEqual(a.film, b.film) &&
     a.profile.id === b.profile.id &&
     cropEqual(a.crop, b.crop) &&
     exposureEqual(a.exposure, b.exposure) &&
@@ -645,6 +681,8 @@ export function areQuickFixStatesEqual(
 
 export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGroupKey): boolean {
   switch (group) {
+    case 'film':
+      return !state.film
     case 'profile':
       return state.profile.id === null
     case 'crop':
@@ -685,6 +723,7 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
 export function hasQuickFixAdjustments(state: QuickFixState | null | undefined): boolean {
   if (!state) return false
   return (
+    !isQuickFixGroupDefault(state, 'film') ||
     !isQuickFixGroupDefault(state, 'profile') ||
     !isQuickFixGroupDefault(state, 'crop') ||
     !isQuickFixGroupDefault(state, 'exposure') ||
@@ -740,13 +779,20 @@ export function copyChangedGroups(
   for (const group of Object.keys(after) as QuickFixGroupKey[]) {
     if (!deepEqual(before[group], after[group])) next[group] = after[group]
   }
+  if (before.film && after.film && target.film && next.film !== target.film) {
+    // Every scan has its own values, so only those that were changed go along.
+    const changes = Object.entries(after.film).filter(
+      ([name, value]) => !deepEqual(value, before.film![name as keyof FilmState])
+    )
+    next.film = { ...target.film, ...Object.fromEntries(changes) }
+  }
   next.retouch = target.retouch
   if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)
 }
 
 /**
- * The look of `look` with what belongs to the photo of `framing`: crop, geometry, repairs,
+ * The look of `look` with what belongs to the photo of `framing`: film, crop, geometry, repairs,
  * and layers that were painted or found in it. A look without a camera profile suits all of
  * them, so the one of `framing` stays.
  */
@@ -755,6 +801,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
+    film: framing.film,
     crop: framing.crop,
     geometry: framing.geometry,
     retouch: framing.retouch,
@@ -764,6 +811,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
 
 /** Edits that can go to other photos one by one, as they are named in the edit panel. */
 const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
+  { group: 'film', title: 'Film development' },
   { group: 'profile', title: 'Profile' },
   { group: 'exposure', title: 'Exposure' },
   { group: 'color', title: 'Color' },
@@ -802,7 +850,7 @@ export function copyGroups(
   return cloneQuickFixState(next as QuickFixState)
 }
 
-/** The photo without edits, framed as it is now. */
+/** The photo without edits, framed as it is now. A scan of film stays developed. */
 export const withoutLook = (state: QuickFixState): QuickFixState => ({
   ...withFraming(createDefaultQuickFixState(), state),
   profile: { id: null },
@@ -810,10 +858,15 @@ export const withoutLook = (state: QuickFixState): QuickFixState => ({
   layers: [],
 })
 
-/** Whether there are edits other than crop and geometry. */
+/** Whether there are edits other than crop, geometry and the development of film. */
 export const hasLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
   Boolean(state) &&
-  hasQuickFixAdjustments({ ...state!, crop: DEFAULT_STATE.crop, geometry: DEFAULT_STATE.geometry })
+  hasQuickFixAdjustments({
+    ...state!,
+    film: null,
+    crop: DEFAULT_STATE.crop,
+    geometry: DEFAULT_STATE.geometry,
+  })
 
 /** Whether there are edits that suit other photos too. */
 export const hasPortableLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
@@ -825,6 +878,11 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
   if (!hasQuickFixAdjustments(state)) return null
 
   const payload: any = {}
+
+  if (state.film) {
+    const { profile, paper, ...film } = state.film
+    payload.film = { ...film, ...(profile && { profile }), ...(paper && { paper }) }
+  }
 
   if (state.profile.id) payload.profile = state.profile.id
 
@@ -965,6 +1023,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   const p = payload as any
   const next = createDefaultQuickFixState()
 
+  if (p.film) next.film = sanitizeFilm(p.film)
   if (typeof p.profile === 'string' && p.profile) next.profile = { id: p.profile }
 
   // Crop

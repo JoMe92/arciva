@@ -154,11 +154,13 @@ def render_image(
     )
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format in {
-            schemas.ExportOutputFormat.PNG,
-            schemas.ExportOutputFormat.TIFF,
-        }
+        # More than 8 bits are only of use if nothing is changed afterwards, or for
+        # negatives, which only use a small part of the range.
+        deep = (
+            untouched
+            and settings.output_format
+            in {schemas.ExportOutputFormat.PNG, schemas.ExportOutputFormat.TIFF}
+        ) or camera_profiles.is_film(edits)
         source = RawPyAdapter().develop(
             source_path, deep, camera_profiles.chosen(edits)
         )
@@ -445,7 +447,7 @@ async def process_export_job(job_id: UUID) -> None:
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
-                    METADATA_BYTES + text_bytes(asset.texts),
+                    METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
                 renderings.append((asset, source_path, dest_path, rendering))
 
@@ -466,6 +468,7 @@ async def process_export_job(job_id: UUID) -> None:
                         corrected_date(asset),
                         asset.texts,
                         asset.place,
+                        asset.film,
                     )
                 )
 

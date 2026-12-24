@@ -1,11 +1,25 @@
-type Loaded = { url: string; edge: number; image: Promise<ImageData> }
+import { developFilm, needsPlainValues } from '../film/develop'
+import type { FilmState } from '../film/types'
+
+type Loaded = { key: string; image: Promise<ImageData> }
 let last: Loaded | null = null
 
-/** The pixels of a preview, at most `edge` wide and high. The last ones are kept. */
-export function photoPixels(url: string, edge: number): Promise<ImageData> {
-  if (last?.url === url && last.edge === edge) return last.image
-  const image = load(url, edge)
-  const loaded = { url, edge, image }
+/**
+ * The pixels of a preview, at most `edge` wide and high, developed if it is a scan of `film`.
+ * The last ones are kept.
+ */
+export function photoPixels(
+  url: string,
+  edge: number,
+  film?: FilmState | null
+): Promise<ImageData> {
+  const key = JSON.stringify([url, edge, film ?? null])
+  if (last?.key === key) return last.image
+  const image = loadPixels(url, edge, needsPlainValues(film)).then((scan) => {
+    if (film) scan.data.set(developFilm(scan.data, film))
+    return scan
+  })
+  const loaded = { key, image }
   last = loaded
   image.catch(() => {
     if (last === loaded) last = null
@@ -13,10 +27,12 @@ export function photoPixels(url: string, edge: number): Promise<ImageData> {
   return image
 }
 
-async function load(url: string, edge: number): Promise<ImageData> {
+/** With `plain`, the values are those in the file, whatever its color profile says. */
+export async function loadPixels(url: string, edge: number, plain = false): Promise<ImageData> {
   const response = await fetch(url, { credentials: 'include' })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-  return bitmapPixels(await createImageBitmap(await response.blob()), edge)
+  const colorSpaceConversion = plain ? 'none' : 'default'
+  return bitmapPixels(await createImageBitmap(await response.blob(), { colorSpaceConversion }), edge)
 }
 
 export function bitmapPixels(bitmap: ImageBitmap, edge = Infinity): ImageData {

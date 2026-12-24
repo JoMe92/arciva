@@ -41,6 +41,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `POST /v1/projects/{id}/assets/interactions:apply` | Set stars, label, pick, reject |
 | `PATCH /v1/projects/{id}/assets/{asset_id}/quick-fix` | Save the edits |
 | `POST /v1/projects/{id}/assets/suggested-adjustments` | Automatic corrections |
+| `POST /v1/projects/{id}/assets/film-analysis` | Values that develop scans of film, and where the picture is. Nothing is saved |
 | `PUT /v1/projects/{id}/assets/{asset_id}/preview` | Choose the cover |
 
 ## Upload
@@ -97,7 +98,8 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/processing` | Whether a worker is running that processes imported photos |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
-| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts` | Turn photos, change the capture date, the place, or title, caption, keywords and copyright |
+| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
+| `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
 | `GET`, `PUT /v1/projects/{id}/stacks`, `POST /v1/projects/{id}/stacks:dissolve` | Stacks of a project. Each answers with all stacks |
 | `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |

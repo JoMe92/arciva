@@ -47,6 +47,8 @@ _REPLACED_TAGS = {
     "caption": (*_DESCRIPTION_TAGS, "EXIF:ImageDescription"),
     "keywords": _KEYWORD_TAGS,
 }
+#: Besides camera and lens. A number alone would match far too much.
+_FILM_WORDS = ("stock", "format", "roll", "process", "lab", "scanner")
 _MAX_NAME = 255
 _MAX_WORDS = 10
 _MONTHS = {
@@ -177,6 +179,7 @@ def build_index(
     keywords: Sequence[str] | None = None,
     texts: Mapping[str, Any] | None = None,
     place: Mapping[str, Any] | None = None,
+    film: Mapping[str, Any] | None = None,
 ) -> PhotoIndex:
     data = metadata or {}
     replaced = {tag for name in texts or () for tag in _REPLACED_TAGS.get(name, ())}
@@ -198,6 +201,12 @@ def build_index(
         found += keywords or []
     for value in (texts or {}).values():
         found += value if isinstance(value, list) else [_text(value)]
+    if film:
+        # The file only knows the scanner, which can still be found.
+        found += [model, lens]
+        model = _text(film.get("camera")) or model
+        lens = _text(film.get("lens")) or lens
+        found += [_text(film.get(name)) for name in _FILM_WORDS]
     words = dict.fromkeys(filter(None, found))
     return PhotoIndex(
         model[:_MAX_NAME] or None,
@@ -215,6 +224,7 @@ def index_photo(asset: models.Asset) -> None:
         asset.keywords,
         asset.texts,
         asset.place,
+        asset.film,
     )
     for name, value in index._asdict().items():
         setattr(asset, name, value)

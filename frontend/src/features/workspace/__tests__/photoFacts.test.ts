@@ -82,3 +82,30 @@ it('hides technical data and codes', () => {
   expect(describeWarnings(['EXIF_UNAVAILABLE'])).toEqual([])
   expect(describeWarnings(['RAW_NO_THUMBNAIL', 'RAW_PREVIEW_ERROR:x'])).toHaveLength(1)
 })
+
+it('knows more about film than the scanner', () => {
+  const film = {
+    camera: 'Nikon FM2',
+    stock: 'Tri-X',
+    format: '35 mm',
+    iso: 800,
+    shutter: '1/125',
+    roll: '7',
+    frame: 0,
+  }
+  const detail = {
+    metadata: { 'EXIF:Model': 'V600', 'EXIF:LensModel': 'Macro', 'EXIF:FNumber': 8 },
+    film,
+    size_bytes: 1,
+  } as unknown as AssetDetail
+  const values = Object.fromEntries(
+    buildPhotoFacts(detail, photo).map(({ label, value }) => [label, value.replace(/\u00a0/g, ' ')])
+  )
+  expect(values).toMatchObject({
+    Camera: 'Nikon FM2',
+    Exposure: '1/125 s · ISO 800',
+    Film: 'Tri-X · 35 mm',
+    Roll: 'Roll 7 · Frame 0',
+  })
+  expect(values).not.toHaveProperty('Lens')
+})

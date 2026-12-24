@@ -482,7 +482,7 @@ def _claude_work(folder: Path, instructions: str, tools_url: str) -> list[str]:
 
 
 def _claude_text(
-    message: dict[str, Any], written: str, limit: dict[str, Any] | None
+    message: dict[str, Any], written: str, limit: dict[str, Any] | None = None
 ) -> str | None:
     if message.get("type") == "result":
         if message.get("is_error"):
@@ -526,7 +526,9 @@ def _codex_work(tools_url: str) -> list[str]:
     return [*arguments, "-"]
 
 
-def _codex_text(message: dict[str, Any], _written: str, _limit: None) -> str | None:
+def _codex_text(
+    message: dict[str, Any], _written: str, _limit: None = None
+) -> str | None:
     if message.get("type") == "turn.failed":
         _refuse(str((message.get("error") or {}).get("message") or ""))
     item = message.get("item") or {}

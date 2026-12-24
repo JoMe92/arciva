@@ -656,10 +656,10 @@ def test_answers_of_codex():
             )
 
 
-def _claude_error(text, status=None, **limit):
+def _claude_error(text, error_status, /, **limit):
     info = {"type": "rate_limit_event", "rate_limit_info": limit}
     result = {"type": "result", "is_error": True, "result": text}
-    result["api_error_status"] = status
+    result["api_error_status"] = error_status
     return "\n".join(map(json.dumps, (info, result))).encode()
 
 
@@ -740,7 +740,7 @@ async def test_photos_continue_when_the_limit_ends(
         raise assistants.LimitReached("The weekly limit is reached.", reset)
 
     monkeypatch.setattr(analysis, "look_at", look_at)
-    await import_photo(_photo((655, 400 + pause)))
+    await import_photo(_photo((655, 400 + (minutes or 0))))
     paused = {}
     assert await analysis.analyze_waiting(paused)
     [until] = paused.values()

@@ -56,6 +56,10 @@ async def announce(db: AsyncSession) -> None:
     """Writes the code to the log of a server that has no account yet."""
     if await has_accounts(db):
         return
+    if not logger.handlers:
+        # Other messages are only in the log file, but `docker compose logs`, where
+        # everybody looks for this one, shows the console.
+        logger.addHandler(logging.StreamHandler())
     if get_settings().setup_code.get_secret_value().strip():
         logger.warning("This server has no account. SETUP_CODE creates the first one.")
         return

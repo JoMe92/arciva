@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -105,6 +105,8 @@ async def signup(
     user = await db.get_one(models.User, user_id)
     await setup_code.forget(db)
     record(db, "server_set_up", user=user, request=request)
+    # The next device would otherwise report this one.
+    user.devices_seen_at = datetime.now(timezone.utc) + timedelta(seconds=1)
     await _log_in(db, request, response, user)
     return _out(user)
 

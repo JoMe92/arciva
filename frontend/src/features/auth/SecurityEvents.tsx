@@ -39,9 +39,7 @@ export default function SecurityEvents({
   })
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="flex min-h-control cursor-pointer items-center font-semibold">
-        {title}
-      </summary>
+      <summary className="cursor-pointer py-3 font-semibold">{title}</summary>
       {!open ? null : error ? (
         <p role="alert" className="field-error">
           {error.message}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { prepareSecondFactor, turnOffSecondFactor, turnOnSecondFactor } from '../../shared/api/auth'
 import AccountForm, { Field, OwnPassword } from './AccountForm'
 import { useAuth } from './AuthContext'
@@ -24,8 +25,14 @@ export const CodeField = ({ label, autoFocus }: { label: string; autoFocus?: boo
 /** A code from an app on the phone, so a stolen password is not enough. */
 export default function SecondFactor() {
   const { user, noteChange } = useAuth()
+  const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>({ name: 'idle' })
   const cancel = () => setStep({ name: 'idle' })
+  const note = (second_factor: boolean) => {
+    noteChange({ second_factor })
+    // The devices without it are logged out, and the owner sees it in the list.
+    void queryClient.invalidateQueries({ queryKey: ['auth'] })
+  }
   const on = user?.second_factor
 
   return (
@@ -56,7 +63,7 @@ export default function SecondFactor() {
           onCancel={cancel}
           onSubmit={async (data) => {
             const { codes } = await turnOnSecondFactor(String(data.get('code')))
-            noteChange({ second_factor: true })
+            note(true)
             setStep({ name: 'codes', codes })
           }}
         >
@@ -98,7 +105,7 @@ export default function SecondFactor() {
               own_password: String(data.get('own')),
               code: String(data.get('code')),
             })
-            noteChange({ second_factor: false })
+            note(false)
             cancel()
           }}
         >

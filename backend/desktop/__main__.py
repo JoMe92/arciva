@@ -86,7 +86,6 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
             f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
             flush=True,
         )
-    print(f"The setup code of a new server is in {data_dir / 'logs'}.", flush=True)
     _wait_for_end(server)
     server.stop()
     return 0

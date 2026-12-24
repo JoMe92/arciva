@@ -16,7 +16,7 @@ export default function NewDeviceNotice() {
   return (
     <div
       role="alert"
-      className="safe-x fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-[75] mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-4 text-text shadow-xl"
+      className="fixed inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-[75] mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-4 text-text shadow-xl"
     >
       <p className="text-body">
         <strong className="block">

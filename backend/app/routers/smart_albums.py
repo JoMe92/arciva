@@ -19,7 +19,7 @@ def _out(album: models.SmartAlbum) -> schemas.SmartAlbumOut:
 
 @router.get("", response_model=list[schemas.SmartAlbumOut])
 async def list_albums(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.SmartAlbumOut]:
     albums = await db.scalars(
@@ -33,7 +33,7 @@ async def list_albums(
 @router.put("", response_model=schemas.SmartAlbumOut)
 async def save_album(
     body: schemas.SmartAlbumIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.SmartAlbumOut:
     """Create an album, or replace the filters of the one of the same name."""
@@ -62,7 +62,7 @@ async def save_album(
 @router.delete("/{album_id}", status_code=204)
 async def delete_album(
     album_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     album = await db.get(models.SmartAlbum, album_id)

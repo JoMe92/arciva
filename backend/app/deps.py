@@ -1,8 +1,10 @@
 # backend/app/deps.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr, Field, field_validator
+from pydantic import SecretStr, field_validator
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from functools import lru_cache
-from typing import Any, List, Literal
+from typing import List, Literal
 from pathlib import Path
 import logging
 import os
@@ -18,6 +20,16 @@ class Settings(BaseSettings):
 
     app_env: str = "dev"
     secret_key: str = "changeme"
+
+    # Creates the first account. If empty, the server writes a new code to its log.
+    setup_code: SecretStr = SecretStr("")
+    # The names this server answers to, separated by commas. Empty: all of them.
+    allowed_hosts: str = ""
+    # Limits for each account, for servers with users who do not know each other.
+    max_requests_per_minute: int = 0
+    max_storage_gb_per_account: float = 0
+    # Larger pictures are refused before they need memory.
+    max_megapixels: int = 210
 
     # Default to both localhost and loopback since browsers treat them as
     # different origins.
@@ -38,9 +50,6 @@ class Settings(BaseSettings):
     fs_originals_dir: str = ""
     fs_derivatives_dir: str = ""
     fs_exports_dir: str = ""
-    photo_store_locations: List[dict[str, Any]] = Field(default_factory=list)
-    photo_store_state: dict[str, Any] | None = None
-    experimental_photo_store_enabled: bool = False
 
     max_upload_mb: int = 200
     # Catalogs of other programs. Those of professionals have several GB.
@@ -95,6 +104,43 @@ def _fail_config(message: str) -> None:
     raise RuntimeError(message)
 
 
+def without_password(database_url: str) -> str:
+    """For the log, which users send to others when they ask for help."""
+    try:
+        return make_url(database_url).render_as_string(hide_password=True)
+    except ArgumentError:
+        return "<not a database address>"
+
+
+#: From the templates and from earlier versions, so everybody knows them.
+_PUBLIC_SECRETS = {"", "password", "changeme", "change-me", "change-me-too", "secret"}
+
+
+def _check_secrets(s: Settings) -> None:
+    """A server for others may not start with secrets that are printed in the manual."""
+    if s.app_env.lower() != "prod":
+        return
+    if s.secret_key.strip().lower() in _PUBLIC_SECRETS or len(s.secret_key) < 16:
+        _fail_config(
+            "SECRET_KEY is missing or too simple. Set it to a random value, for example "
+            "with: openssl rand -hex 32"
+        )
+    if not s.database_url:
+        return
+    try:
+        password = make_url(s.database_url).password
+    except ArgumentError:
+        return
+    if password in _PUBLIC_SECRETS - {""}:
+        _fail_config("The password in DATABASE_URL is the one of the template.")
+    if password == "arciva":
+        # The default of earlier versions. Refusing it would stop servers that run.
+        _config_logger.warning(
+            "The database has the old default password. Please change it: "
+            "docs/self-hosting.md"
+        )
+
+
 def _normalize_path(raw: str, *, name: str) -> Path:
     candidate = Path(raw).expanduser()
     if not candidate.is_absolute():
@@ -116,6 +162,18 @@ def _check_directory_access(path: Path, *, description: str) -> None:
         test_file.unlink(missing_ok=True)
     except OSError as exc:  # pragma: no cover - depends on host FS
         _fail_config(f"{description} is not writable ({path}): {exc}")
+
+
+def _keep_from_others(path: Path) -> None:
+    """Other accounts of the computer cannot open it. The group still can, as backups
+    and network shares may depend on that."""
+    try:
+        mode = path.stat().st_mode
+        if mode & 0o007:
+            path.chmod(mode & 0o770)
+    except OSError as exc:
+        # Not ours, or a file system without permissions.
+        _config_logger.warning("Others may be able to read %s: %s", path, exc)
 
 
 def _validate_db_path(raw: str) -> Path:
@@ -170,16 +228,22 @@ def _subdir(root: Path, name: str) -> Path:
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
+    _check_secrets(s)
+    if os.name == "posix":
+        # For all files that this process creates from now on.
+        os.umask(0o027)
     media_root = _validate_media_root(s.app_media_root)
+    _keep_from_others(media_root)
     _config_logger.info("Validated APP_MEDIA_ROOT -> %s", media_root)
 
     db_path: Path | None = None
     db_url = (s.database_url or "").strip()
     if db_url:
         s.database_url = db_url
-        _config_logger.info("Using DATABASE_URL=%s", db_url)
+        _config_logger.info("Using DATABASE_URL=%s", without_password(db_url))
     else:
         db_path = _validate_db_path(s.app_db_path)
+        _keep_from_others(db_path)
         _config_logger.info("Validated APP_DB_PATH -> %s", db_path)
         db_dir = db_path.parent.resolve()
         media_resolved = media_root.resolve()
@@ -207,13 +271,11 @@ def get_settings() -> Settings:
     s.fs_originals_dir = str(originals)
     s.fs_derivatives_dir = str(derivatives)
     s.fs_exports_dir = str(exports)
-    setattr(s, "experimental_photo_store_enabled", False)
-    setattr(s, "photo_store_locations", [])
-    setattr(s, "photo_store_state", None)
     logs_path = Path(s.logs_dir).expanduser()
     if not logs_path.is_absolute():
         logs_path = Path.cwd() / logs_path
     logs_path.mkdir(parents=True, exist_ok=True)
+    _keep_from_others(logs_path)
     s.logs_dir = str(logs_path)
     if s.app_env.lower() == "dev" and s.allow_lan_frontend_origins:
         lan_ips = _detect_local_ipv4_addresses()

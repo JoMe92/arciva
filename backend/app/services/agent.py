@@ -29,6 +29,7 @@ from sqlalchemy import delete, select
 
 from .. import db as database
 from .. import models, schemas
+from ..middleware import OWN_REQUEST
 from ..security import SESSION_COOKIE_NAME
 from . import agent_pictures, assistants
 from .agent_tools import Api, Numbers, build_server, count
@@ -327,7 +328,7 @@ def api_of(app: Any, cookie: str | None) -> Iterator[httpx.AsyncClient]:
             if message["type"] == "http.response.body" and not message.get("more_body"):
                 answered.set()
 
-        work = asyncio.ensure_future(app(scope, receive, note))
+        work = asyncio.ensure_future(app({**scope, OWN_REQUEST: True}, receive, note))
         tasks.add(work)
         work.add_done_callback(tasks.discard)
         waiting = asyncio.ensure_future(answered.wait())

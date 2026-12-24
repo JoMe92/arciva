@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
-from ..security import SESSION_COOKIE_NAME, get_current_user
+from ..middleware import STREAMED
+from ..security import get_current_user, session_cookie
 from ..services import agent, agent_pictures
 from .ai import _require_enabled
 
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/v1/agent", tags=["agent"])
 
 async def _own_turn(
     turn_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> models.AgentTurn:
     row = await db.get(models.AgentTurn, turn_id)
@@ -32,7 +33,7 @@ async def _own_turn(
 
 @router.get("/turns", response_model=schemas.AgentChat)
 async def list_turns(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentChat:
     return schemas.AgentChat(turns=await agent.list_turns(db, user.id))
@@ -42,7 +43,7 @@ async def list_turns(
 async def ask(
     body: schemas.AgentRequest,
     request: Request,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentTurnOut:
     """Starts to work on a request. It goes on if the page is closed."""
@@ -50,7 +51,7 @@ async def ask(
     for picture in body.pictures:
         if not agent_pictures.find(user.id, picture):
             raise HTTPException(404, "Please attach the picture again.")
-    cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    cookie = session_cookie(request)
     try:
         return agent.out(await agent.start(db, user.id, body, request.app, cookie))
     except agent.Busy as exc:
@@ -59,7 +60,7 @@ async def ask(
 
 @router.delete("/turns", status_code=204)
 async def start_over(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     """Forgets the chat. The changes stay."""
@@ -69,10 +70,15 @@ async def start_over(
         raise HTTPException(409, str(exc)) from exc
 
 
-@router.post("/pictures", response_model=schemas.AgentPicture, status_code=201)
+@router.post(
+    "/pictures",
+    response_model=schemas.AgentPicture,
+    status_code=201,
+    max_body_size=STREAMED,
+)
 async def add_picture(
     request: Request,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentPicture:
     """Takes an example picture for the chat. The body is the file itself."""
@@ -137,14 +143,14 @@ async def decide(
 async def undo(
     request: Request,
     row: models.AgentTurn = Depends(_own_turn),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.AgentTurnOut:
     """Takes all changes of an answer back."""
     if agent.running(row.id, row.user_id):
         raise HTTPException(409, "Please stop the current request first.")
     if not row.undo:
         raise HTTPException(409, "There is nothing to take back.")
-    cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    cookie = session_cookie(request)
     with agent.api_of(request.app, cookie) as client:
         shown = await agent.take_back(row, client)
     row.answer = shown.model_dump(mode="json")

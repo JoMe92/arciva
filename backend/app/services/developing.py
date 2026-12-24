@@ -11,7 +11,8 @@ from typing import NamedTuple
 import arciva_imaging
 
 from .. import models
-from ..adapters.raw_py import RawPyAdapter, RawPyAdapterError
+from ..adapters.raw_py import RawPyAdapterError
+from ..decoding.raw import RawDecoder
 from ..storage import PosixStorage
 from . import derivatives
 
@@ -81,7 +82,7 @@ class Developer:
 
     @staticmethod
     def _read(source: Path) -> SmallPhoto:
-        linear, *rest = RawPyAdapter().small(source, SIZES["preview"])
+        linear, *rest = RawDecoder().small(source, SIZES["preview"])
         return SmallPhoto(linear, linear.small(SIZES["thumb"]), *rest)
 
     async def _photo(self, source: Path) -> SmallPhoto:

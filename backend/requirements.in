@@ -1,0 +1,32 @@
+# The packages that Arciva needs. After a change, run in the main folder:
+#   uv pip compile --universal --python-version 3.11 --generate-hashes \
+#     backend/requirements.in -o backend/requirements.txt
+#   uv pip compile --universal --python-version 3.11 --generate-hashes \
+#     -c backend/requirements.txt packaging/requirements.in -o packaging/requirements.txt
+fastapi>=0.115
+uvicorn>=0.34
+sqlalchemy[asyncio]>=2.1.10
+aiosqlite>=0.20
+pydantic[email]>=2.14.4
+pydantic-settings>=2.7
+httpx>=0.29.0
+pytest>=9.2.0
+pytest-asyncio>=1.5.0
+arq>=0.28.0
+rawpy>=0.28
+mcp>=2.4,<3
+numpy>=2.0
+onnxruntime>=1.32.0
+asyncpg>=0.32.0
+argon2-cffi>=25.1.0
+itsdangerous>=2.2
+segno>=1.6
+pillow>=13.0.0
+pillow-heif>=1.9
+av>=17
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp
+opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-sqlalchemy
+opentelemetry-instrumentation-logging

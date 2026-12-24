@@ -1,15 +1,27 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException, Response
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from starlette.requests import Request
 
 # Imported in the tests: the app fixture replaces parts of these modules first.
+
+OWNER_PASSWORD = "password of the owner"
+OLD, NEW = "old horse battery", "new horse battery"
+
+
+def _client(app, address: str = "192.0.2.1", scheme: str = "http") -> AsyncClient:
+    transport = ASGITransport(app=app, client=(address, 5000))
+    return AsyncClient(transport=transport, base_url=f"{scheme}://testserver")
 
 
 @pytest_asyncio.fixture
@@ -17,164 +29,324 @@ async def browser(app):
     """Creates clients with their own cookies."""
     clients = []
 
-    def _open():
-        client = AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://testserver"
-        )
-        clients.append(client)
-        return client
+    def _open(**options):
+        clients.append(_client(app, **options))
+        return clients[-1]
 
     yield _open
     for client in clients:
         await client.aclose()
 
 
-@pytest.fixture
-def account():
-    return {"email": f"{uuid.uuid4().hex}@example.com", "password": "old-password"}
+@pytest_asyncio.fixture
+async def owner(browser, mock_user, TestSessionLocal):
+    """The owner of the server, logged in."""
+    from backend.app import models, security
+
+    hashed = await security.hash_password(OWNER_PASSWORD)
+    async with TestSessionLocal() as db:
+        await db.execute(
+            update(models.User)
+            .where(models.User.email == "test@example.com")
+            .values(password_hash=hashed, is_owner=True)
+        )
+        await db.commit()
+    client = browser()
+    body = {"email": "test@example.com", "password": OWNER_PASSWORD}
+    assert (await client.post("/auth/login", json=body)).status_code == 200
+    return client
+
+
+@pytest_asyncio.fixture
+async def account(owner):
+    credentials = {"email": f"{uuid.uuid4().hex}@example.com", "password": OLD}
+    body = {**credentials, "own_password": OWNER_PASSWORD}
+    created = await owner.post("/auth/accounts", json=body)
+    assert created.status_code == 201, created.text
+    return {**credentials, "id": created.json()["id"]}
+
+
+def _login(client, account, **more):
+    body = {"email": account["email"], "password": account["password"], **more}
+    return client.post("/auth/login", json=body)
 
 
 @pytest.mark.asyncio
 async def test_sign_up_is_closed(client):
-    assert (await client.get("/auth/signup")).json() == {"open": False}
-    account = {"email": "late@example.com", "password": "old-password"}
+    state = (await client.get("/auth/signup")).json()
+    assert state == {"open": False, "needs_code": False}
+    account = {"email": "late@example.com", "password": OLD}
     assert (await client.post("/auth/signup", json=account)).status_code == 403
 
 
-@pytest.mark.asyncio
-async def test_only_one_first_account(app, tmp_path):
-    from backend.app import models, schemas, security
+def _request(
+    app, host="photos.example.com", client="203.0.113.7", **headers
+) -> Request:
+    raw = [(b"host", host.encode())]
+    raw += [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]
+    return Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/auth/signup",
+            "query_string": b"",
+            "headers": raw,
+            "client": (client, 1),
+            "server": ("testserver", 80),
+            "app": app,
+        }
+    )
+
+
+@pytest_asyncio.fixture
+async def new_server(app, tmp_path):
+    from backend.app import models
     from backend.app.db import configure_sqlite
-    from backend.app.routers import auth
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/new.db")
     configure_sqlite(engine)
     async with engine.begin() as connection:
         await connection.run_sync(models.Base.metadata.create_all)
-
-    async def sign_up(email):
-        async with AsyncSession(engine, expire_on_commit=False) as db:
-            body = schemas.AuthSignupRequest(email=email, password="old-password")
-            response = Response()
-            try:
-                user = await auth.signup(body, response, db)
-            except HTTPException as error:
-                return error.status_code
-            assert security.SESSION_COOKIE_NAME in response.headers["set-cookie"]
-            return user.email
-
-    async with AsyncSession(engine) as db:
-        assert (await auth.get_signup_state(db)).open
-    results = await asyncio.gather(*(sign_up(f"{i}@example.com") for i in range(4)))
-    assert sorted(map(str, results))[1:] == ["403"] * 3
-    async with AsyncSession(engine) as db:
-        assert not (await auth.get_signup_state(db)).open
+    yield lambda: AsyncSession(engine, expire_on_commit=False)
     await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_change_password_logs_out_other_devices(client, browser, account):
-    assert (await client.post("/auth/accounts", json=account)).status_code == 201
-    assert (await client.post("/auth/accounts", json=account)).status_code == 409
+async def test_first_account_needs_the_code(app, new_server, caplog):
+    from backend.app import models, schemas, security
+    from backend.app.routers import auth
+    from backend.app.services import setup_code
+
+    async with new_server() as db:
+        await setup_code.announce(db)
+        code = await setup_code.current(db)
+    assert code in caplog.text
+
+    async def sign_up(email, code):
+        async with new_server() as db:
+            body = schemas.AuthSignupRequest(email=email, password=OLD, setup_code=code)
+            response = Response()
+            try:
+                user = await auth.signup(body, _request(app), response, db)
+            except HTTPException as error:
+                return error.status_code
+            assert security.SESSION_COOKIE_NAME in response.headers["set-cookie"]
+            assert user.is_owner
+            return user.email
+
+    async with new_server() as db:
+        state = await auth.get_signup_state(_request(app), db)
+        assert state.open and state.needs_code
+    assert await sign_up("a@example.com", None) == 403
+    assert await sign_up("a@example.com", "wrong") == 403
+    # Two people at the same time, and one typed it without the lines.
+    codes = [code, code.replace("-", "").upper(), code]
+    results = await asyncio.gather(
+        *(sign_up(f"{i}@example.com", code) for i, code in enumerate(codes))
+    )
+    assert sorted(map(str, results))[1:] == ["403"] * 2
+    async with new_server() as db:
+        assert not (await auth.get_signup_state(_request(app), db)).open
+        # Nothing is left to find.
+        assert (await db.scalars(select(models.AppSetting))).all() == []
+        caplog.clear()
+        await setup_code.announce(db)
+        assert not caplog.text
+
+
+@pytest.mark.asyncio
+async def test_code_cannot_be_guessed(app, new_server):
+    from backend.app.services import setup_code
+
+    async with new_server() as db:
+        for attempt in range(10):
+            with pytest.raises(HTTPException) as error:
+                await setup_code.check(db, _request(app), f"guess-{attempt}")
+            assert error.value.status_code == 403
+        with pytest.raises(HTTPException) as error:
+            await setup_code.check(db, _request(app), await setup_code.current(db))
+        assert error.value.status_code == 429
+
+
+def test_only_the_own_window_needs_no_code(monkeypatch):
+    from backend.app.services.setup_code import is_own_window
+
+    window = SimpleNamespace(state=SimpleNamespace(is_window=True))
+    server = SimpleNamespace(state=SimpleNamespace())
+    here = {"host": "127.0.0.1:47800", "client": "127.0.0.1"}
+    assert is_own_window(_request(window, **here))
+    assert is_own_window(_request(window, **here, origin="http://127.0.0.1:47800"))
+    assert not is_own_window(_request(server, **here))
+    assert not is_own_window(_request(window, **{**here, "client": "192.0.2.1"}))
+    # Tailscale or another proxy on this computer.
+    assert not is_own_window(_request(window, **{**here, "host": "pc.ts.net"}))
+    assert not is_own_window(_request(window, **here, x_forwarded_for="100.64.0.2"))
+    assert not is_own_window(_request(window, **here, origin="https://evil.example"))
+
+
+@pytest.mark.asyncio
+async def test_change_password_logs_out_other_devices(browser, account):
     computer, phone = browser(), browser()
     for device in (computer, phone):
-        assert (await device.post("/auth/login", json=account)).status_code == 200
+        assert (await _login(device, account)).status_code == 200
 
-    change = {"current_password": "wrong", "new_password": "new-password"}
+    change = {"current_password": "wrong", "new_password": NEW}
     response = await computer.post("/auth/password", json=change)
     assert response.status_code == 400
     change["current_password"] = account["password"]
+    for weak in ("short", "password1234", f"{account['email']}1"):
+        response = await computer.post(
+            "/auth/password", json={**change, "new_password": weak}
+        )
+        assert response.status_code == 422, weak
+        assert isinstance(response.json()["detail"], str)
     response = await computer.post("/auth/password", json=change)
     assert response.status_code == 204
 
     assert (await computer.post("/auth/logout")).status_code == 204
     # A session that is gone cannot be logged out.
     assert (await phone.post("/auth/logout")).status_code == 401
-    assert (await phone.post("/auth/login", json=account)).status_code == 401
-    account["password"] = "new-password"
-    assert (await phone.post("/auth/login", json=account)).status_code == 200
+    assert (await _login(phone, account)).status_code == 401
+    account["password"] = NEW
+    assert (await _login(phone, account)).status_code == 200
 
 
 @pytest.mark.asyncio
 async def test_passwords_during_a_password_change(
-    client, account, monkeypatch, TestSessionLocal
+    client, browser, account, monkeypatch, TestSessionLocal
 ):
     from backend.app.routers import auth
     from backend.tools import set_password
 
     monkeypatch.setattr(set_password, "SessionLocal", TestSessionLocal)
-
-    await client.post("/auth/accounts", json=account)
-    check_login = auth.check_login
+    check_login, check_password = auth.check_login, auth.check_password
 
     async def change_after_check(*args):
         right = await check_login(*args)
-        await set_password.set_password(account["email"], "new-password")
+        await set_password.set_password(account["email"], NEW)
         return right
 
     monkeypatch.setattr(auth, "check_login", change_after_check)
-    assert (await client.post("/auth/login", json=account)).status_code == 401
+    assert (await _login(client, account)).status_code == 401
     monkeypatch.setattr(auth, "check_login", check_login)
-    account["password"] = "new-password"
-    assert (await client.post("/auth/login", json=account)).status_code == 200
+    account["password"] = NEW
+    device = browser()
+    assert (await _login(device, account)).status_code == 200
 
     async def reset_after_check(*args):
-        right = await check_login(*args)
-        await set_password.set_password(account["email"], "reset-password")
-        return right
+        await check_password(*args)
+        await set_password.set_password(account["email"], "reset horse battery")
 
-    monkeypatch.setattr(auth, "check_login", reset_after_check)
-    change = {"current_password": "new-password", "new_password": "late-password"}
-    assert (await client.post("/auth/password", json=change)).status_code == 400
-    monkeypatch.setattr(auth, "check_login", check_login)
-    account["password"] = "reset-password"
-    assert (await client.post("/auth/login", json=account)).status_code == 200
+    monkeypatch.setattr(auth, "check_password", reset_after_check)
+    change = {"current_password": NEW, "new_password": "late horse battery"}
+    assert (await device.post("/auth/password", json=change)).status_code == 400
+    account["password"] = "reset horse battery"
+    assert (await _login(client, account)).status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_too_many_wrong_passwords(client, account, monkeypatch):
+async def test_guessing_does_not_lock_the_owner_out(browser, account, monkeypatch):
+    from backend.app.services import attempts
+
+    known = browser(address="198.51.100.1")
+    assert (await _login(known, account)).status_code == 200
+    await known.post("/auth/logout")
+
+    attacker = browser(address="198.51.100.2")
+    wrong = {**account, "password": "wrong horse battery"}
+    for _ in range(10):
+        response = await _login(attacker, wrong)
+        assert response.status_code == 401
+    unknown = {**wrong, "email": "nobody@example.com"}
+    assert (await _login(attacker, unknown)).json() == response.json()
+    # From other addresses as well, even with the right password.
+    assert (await _login(browser(address="198.51.100.3"), account)).status_code == 429
+    # But not where the account was used before.
+    assert (await _login(known, account)).status_code == 200
+
+    # That device cannot guess for ever either.
+    for _ in range(10):
+        assert (await _login(known, wrong)).status_code == 401
+    assert (await _login(known, account)).status_code == 429
+    attempts.forget_all()
+    assert (await _login(known, account)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_one_password_for_many_accounts(browser, account):
+    attacker = browser(address="2001:db8::1")
+    neighbour = browser(address="2001:db8::2")
+    for number in range(30):
+        guess = {"email": f"{number}@example.com", "password": "summer in the city"}
+        device = attacker if number % 2 else neighbour
+        assert (await _login(device, guess)).status_code == 401
+    assert (await _login(attacker, account)).status_code == 429
+    assert (await _login(browser(address="2001:db8:1::1"), account)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_many_logins_do_not_block_the_server(
+    browser, account, monkeypatch, test_engine
+):
     from backend.app import security
 
-    await client.post("/auth/accounts", json=account)
-    wrong = {**account, "password": "wrong-password"}
-    unknown = {**wrong, "email": "nobody@example.com"}
-    for _ in range(security.MAX_WRONG_PASSWORDS):
-        response = await client.post("/auth/login", json=wrong)
-        assert response.status_code == 401
-    assert (await client.post("/auth/login", json=unknown)).json() == response.json()
-    assert (await client.post("/auth/login", json=account)).status_code == 429
+    device = browser(address="198.51.100.9")
+    assert (await _login(device, account)).status_code == 200
+    checked = []
 
-    monkeypatch.setattr(security, "WRONG_PASSWORD_WINDOW_SECONDS", 0)
-    assert (await client.post("/auth/login", json=account)).status_code == 200
-    assert account["email"] not in security._wrong_passwords
+    def slow(password, hashed):
+        checked.append(test_engine.pool.checkedout())
+        time.sleep(0.1)
+        return False
+
+    monkeypatch.setattr(security, "_verify", slow)
+    # The one of the module belongs to the loop of the first test that waited for it.
+    monkeypatch.setattr(security, "_hashing", asyncio.Lock())
+
+    async def attack(number):
+        attacker = browser(address=f"203.0.113.{number}")
+        guess = {"email": f"{number}@example.com", "password": "wrong"}
+        return (await _login(attacker, guess)).status_code
+
+    attacks = [asyncio.create_task(attack(number)) for number in range(40)]
+    await asyncio.sleep(0.15)
+    start = time.monotonic()
+    assert (await device.get("/auth/me")).status_code == 200
+    assert time.monotonic() - start < 1
+    results = await asyncio.gather(*attacks)
+    # The rest does not wait in the memory.
+    assert set(results) == {401, 429}
+    assert results.count(401) < 25 and security._waiting == 0
+    # Nobody holds a connection while a password is checked.
+    assert checked[-1] <= 1 and test_engine.pool.checkedout() == 0
 
 
 @pytest.mark.asyncio
-async def test_forgotten_password(client, browser, account, TestSessionLocal):
+async def test_forgotten_password(browser, account, TestSessionLocal, monkeypatch):
     from backend.tools import set_password
 
-    set_password.SessionLocal = TestSessionLocal
-    await client.post("/auth/accounts", json=account)
+    monkeypatch.setattr(set_password, "SessionLocal", TestSessionLocal)
     phone = browser()
-    await phone.post("/auth/login", json=account)
-    assert await set_password.set_password(account["email"].upper(), "found-again")
-    assert not await set_password.set_password("nobody@example.com", "found-again")
+    await _login(phone, account)
+    assert await set_password.set_password(account["email"].upper(), NEW)
+    assert not await set_password.set_password("nobody@example.com", NEW)
     assert (await phone.post("/auth/logout")).status_code == 401
-    account["password"] = "found-again"
-    assert (await phone.post("/auth/login", json=account)).status_code == 200
+    account["password"] = NEW
+    assert (await _login(phone, account)).status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_session_lasts_while_it_is_used(browser, account, client, db_session):
+async def test_session_lasts_while_it_is_used(browser, account, db_session):
     from datetime import datetime, timedelta, timezone
-
-    from sqlalchemy import select, update
 
     from backend.app import models
 
-    assert (await client.post("/auth/accounts", json=account)).status_code == 201
     device = browser()
-    assert (await device.post("/auth/login", json=account)).status_code == 200
+    response = await _login(device, account)
+    # A year of 2083, as in earlier versions, would be an error of ours.
+    assert "Max-Age=1209600" in response.headers["set-cookie"]
+    assert "expires" not in response.headers["set-cookie"].lower()
     session = await db_session.scalar(
         select(models.UserSession)
         .join(models.User)
@@ -206,3 +378,276 @@ async def test_session_lasts_while_it_is_used(browser, account, client, db_sessi
     assert await visit(age=88, left=2) == (False, 2)
     assert await visit(age=80, left=1) == (True, 10)
     assert (await device.get("/auth/me")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_cookie_of_https(browser, account):
+    from backend.app import security
+
+    device = browser()
+    old_name = (await _login(device, account)).cookies[security.SESSION_COOKIE_NAME]
+
+    # The same server has got HTTPS since.
+    secure = browser(scheme="https")
+    secure.cookies.set(security.SESSION_COOKIE_NAME, old_name)
+    response = await secure.get("/auth/me")
+    assert response.status_code == 200
+    cookies = response.headers.get_list("set-cookie")
+    new = next(c for c in cookies if c.startswith(security.SECURE_SESSION_COOKIE_NAME))
+    assert "Secure" in new and "HttpOnly" in new and "Path=/" in new
+    # Other programs on this host do not get it any more.
+    assert any(c.startswith(f'{security.SESSION_COOKIE_NAME}=""') for c in cookies)
+    secure.cookies.delete(security.SESSION_COOKIE_NAME)
+    assert (await secure.get("/auth/me")).status_code == 200
+    assert (await secure.post("/auth/logout")).status_code == 204
+    assert (await secure.get("/auth/me")).status_code == 401
+
+
+def _code(secret: str, steps: int = 0) -> str:
+    from backend.app.services import second_factor
+
+    return second_factor.code_at(secret, int(time.time()) // 30 + steps)
+
+
+def test_codes_of_the_standard():
+    from backend.app.services import second_factor
+
+    # From RFC 6238, appendix B, shortened to six digits.
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    for seconds, code in (
+        (59, "287082"),
+        (1111111109, "081804"),
+        (2000000000, "279037"),
+    ):
+        assert second_factor.code_at(secret, seconds // 30) == code
+
+
+@pytest.mark.asyncio
+async def test_second_factor(browser, account, owner):
+    computer, phone = browser(), browser()
+    for device in (computer, phone):
+        await _login(device, account)
+    wrong = await computer.post("/auth/second-factor", json={"own_password": "wrong"})
+    assert wrong.status_code == 400
+    own = {"own_password": account["password"]}
+    started = (await computer.post("/auth/second-factor", json=own)).json()
+    assert started["qr_code"].startswith("data:image/svg+xml")
+    # Not in use before the first right code.
+    assert (await _login(browser(), account)).status_code == 200
+    refused = await computer.put("/auth/second-factor", json={"code": "000000"})
+    assert refused.status_code == 400
+    first = _code(started["secret"], -1)
+    turned_on = await computer.put("/auth/second-factor", json={"code": first})
+    codes = turned_on.json()["codes"]
+    assert len(set(codes)) == 10
+    assert (await phone.get("/auth/me")).status_code == 401
+    assert (await computer.get("/auth/me")).json()["second_factor"] is True
+
+    assert (await _login(phone, account)).status_code == 428
+    assert (await _login(phone, account, code="123 456")).status_code == 401
+    # Seen by somebody else, so each code counts once.
+    assert (await _login(phone, account, code=first)).status_code == 401
+    now = _code(started["secret"])
+    assert (
+        await _login(phone, account, code=f"{now[:3]} {now[3:]}")
+    ).status_code == 200
+    assert (await _login(phone, account, code=now)).status_code == 401
+    assert (await _login(phone, account, code=codes[0].upper())).status_code == 200
+    assert (await _login(phone, account, code=codes[0])).status_code == 401
+
+    remove = {**own, "code": codes[1]}
+    off = await computer.post("/auth/second-factor:remove", json=remove)
+    assert off.status_code == 204
+    assert (await _login(phone, account)).status_code == 200
+    kinds = [event["kind"] for event in (await computer.get("/auth/events")).json()]
+    for kind in ("second_factor_on", "recovery_code_used", "wrong_code", "login"):
+        assert kind in kinds
+
+
+@pytest.mark.asyncio
+async def test_codes_cannot_be_guessed(browser, account):
+    device = browser()
+    await _login(device, account)
+    own = {"own_password": account["password"]}
+    secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
+    await device.put("/auth/second-factor", json={"code": _code(secret)})
+    for _ in range(5):
+        assert (await _login(device, account, code="000000")).status_code == 401
+    right = _code(secret, 1)
+    assert (await _login(device, account, code=right)).status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_devices(browser, account):
+    agent = {"User-Agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile Safari"}
+    computer, phone = browser(), browser(address="198.51.100.7")
+    await _login(computer, account)
+    phone.headers.update(agent)
+    await _login(phone, account)
+
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 1
+    devices = (await computer.get("/auth/devices")).json()
+    other = next(device for device in devices if not device["current"])
+    assert (other["name"], other["ip_address"]) == ("Chrome on Android", "198.51.100.7")
+    assert other["new"]
+    await computer.post("/auth/devices:seen")
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 0
+
+    # Known now, so a second log in is no news.
+    await phone.post("/auth/logout")
+    await _login(phone, account)
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 0
+
+    devices = (await computer.get("/auth/devices")).json()
+    other = next(device for device in devices if not device["current"])
+    stranger = browser()
+    body = {"email": "test@example.com", "password": OWNER_PASSWORD}
+    await stranger.post("/auth/login", json=body)
+    url = f"/auth/devices/{other['id']}"
+    assert (await stranger.delete(url)).status_code == 404
+    assert (await phone.get("/auth/me")).status_code == 200
+    assert (await computer.delete(url)).status_code == 204
+    assert (await phone.get("/auth/me")).status_code == 401
+    await _login(phone, account)
+    assert (await computer.post("/auth/devices:log-out-others")).status_code == 204
+    assert (await phone.get("/auth/me")).status_code == 401
+    assert (await computer.get("/auth/me")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_only_the_owner_manages_accounts(browser, account, owner):
+    member = browser()
+    await _login(member, account)
+    me = (await member.get("/auth/me")).json()
+    assert me["is_owner"] is False
+    own = {"own_password": account["password"]}
+    new = {"email": "third@example.com", "password": NEW}
+    url = f"/auth/accounts/{account['id']}"
+    for response in (
+        await member.get("/auth/accounts"),
+        await member.post("/auth/accounts", json={**new, **own}),
+        await member.post(f"{url}/lock", json={**own, "locked": True}),
+        await member.post(f"{url}/password", json={**own, "new_password": NEW}),
+        await member.post(f"{url}/delete", json=own),
+        await member.get("/auth/events", params={"everybody": True}),
+    ):
+        assert response.status_code == 403
+
+    # A stolen session is not enough.
+    wrong = {"own_password": "wrong"}
+    assert (
+        await owner.post("/auth/accounts", json={**new, **wrong})
+    ).status_code == 400
+    assert (await owner.post(f"{url}/delete", json=wrong)).status_code == 400
+    # Nobody locks the last door from the inside.
+    mine = (await owner.get("/auth/me")).json()["id"]
+    body = {"own_password": OWNER_PASSWORD, "locked": True}
+    locked = await owner.post(f"/auth/accounts/{mine}/lock", json=body)
+    assert locked.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_lock_and_reset(browser, account, owner):
+    member = browser()
+    await _login(member, account)
+    url = f"/auth/accounts/{account['id']}"
+    own = {"own_password": OWNER_PASSWORD}
+    lock = await owner.post(f"{url}/lock", json={**own, "locked": True})
+    assert lock.status_code == 204
+    assert (await member.get("/auth/me")).status_code == 401
+    assert (await _login(member, account)).status_code == 403
+    listed = (await owner.get("/auth/accounts")).json()
+    assert next(a for a in listed if a["id"] == account["id"])["locked"]
+    await owner.post(f"{url}/lock", json={**own, "locked": False})
+    assert (await _login(member, account)).status_code == 200
+
+    reset = {**own, "new_password": NEW}
+    assert (await owner.post(f"{url}/password", json=reset)).status_code == 204
+    assert (await member.get("/auth/me")).status_code == 401
+    assert (await _login(member, account)).status_code == 401
+    account["password"] = NEW
+    assert (await _login(member, account)).status_code == 200
+    events = (await owner.get("/auth/events", params={"everybody": True})).json()
+    kinds = {event["kind"] for event in events if event["email"] == account["email"]}
+    assert {"account_locked", "account_unlocked", "password_reset"} <= kinds
+    # Members only see what happened to them.
+    mine = (await member.get("/auth/events")).json()
+    assert {event["email"] for event in mine} == {account["email"]}
+
+
+@pytest.mark.asyncio
+async def test_delete_an_account(
+    browser, account, owner, TestSessionLocal, monkeypatch, test_settings
+):
+    from pathlib import Path
+
+    from backend.app import models
+    from backend.app.services import accounts, jobs
+    from backend.app.storage import PosixStorage
+
+    queued = []
+
+    async def enqueue(function, *args):
+        queued.append(function)
+
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
+    monkeypatch.setattr(accounts, "get_settings", lambda: test_settings)
+    storage = PosixStorage.from_env()
+    user_id = uuid.UUID(account["id"])
+    kept = storage.originals / f"{uuid.uuid4().hex}.jpg"
+    gone = storage.originals / f"{uuid.uuid4().hex}.jpg"
+    signed_in = Path(test_settings.ai_config_root) / "claude" / str(user_id)
+    signed_in.mkdir(parents=True)
+    me = uuid.UUID((await owner.get("/auth/me")).json()["id"])
+    async with TestSessionLocal() as db:
+        for owner_id, path in ((me, kept), (user_id, gone)):
+            path.write_bytes(b"photo")
+            db.add(
+                models.Asset(
+                    user_id=owner_id,
+                    original_filename="a.jpg",
+                    mime="image/jpeg",
+                    size_bytes=5,
+                    sha256=path.stem,
+                    status=models.AssetStatus.READY,
+                    storage_uri=storage.storage_key_for(path),
+                )
+            )
+        await db.commit()
+    member = browser()
+    await _login(member, account)
+
+    url = f"/auth/accounts/{account['id']}/delete"
+    deleted = await owner.post(url, json={"own_password": OWNER_PASSWORD})
+    assert deleted.status_code == 204
+    assert queued == ["delete_accounts"]
+    assert (await member.get("/auth/me")).status_code == 401
+    assert (await _login(member, account)).status_code == 401
+    ids = [listed["id"] for listed in (await owner.get("/auth/accounts")).json()]
+    assert account["id"] not in ids
+    # The address is free at once.
+    body = {**account, "own_password": OWNER_PASSWORD}
+    assert (await owner.post("/auth/accounts", json=body)).status_code == 201
+
+    async with TestSessionLocal() as db:
+        await accounts.delete_marked(db, storage)
+        assert await db.get(models.User, user_id) is None
+        left = await db.scalars(
+            select(models.Asset.user_id).where(models.Asset.user_id == user_id)
+        )
+        assert left.all() == []
+    assert kept.exists() and not gone.exists() and not signed_in.exists()
+    kept.unlink()
+
+
+@pytest.mark.asyncio
+async def test_limit_of_requests(browser, account, owner, monkeypatch):
+    from backend.app import security
+
+    monkeypatch.setattr(security.get_settings(), "max_requests_per_minute", 5)
+    security.account_requests.clear()
+    device = browser()
+    await _login(device, account)
+    results = [(await device.get("/auth/me")).status_code for _ in range(7)]
+    assert results == [200] * 5 + [429] * 2
+    assert (await owner.get("/auth/me")).status_code == 200

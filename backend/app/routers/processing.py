@@ -16,7 +16,7 @@ router = APIRouter(prefix="/v1/processing", tags=["processing"])
 
 @router.get("", response_model=schemas.ProcessingState)
 async def get_processing_state(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ProcessingState:
     waiting = await db.scalar(

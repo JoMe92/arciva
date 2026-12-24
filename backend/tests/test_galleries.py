@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
+from httpx import ASGITransport, AsyncClient
 from PIL import Image
 
 from backend.app import models
@@ -230,3 +231,77 @@ def test_token_is_not_logged(app):
     )
     assert without_token("/g/abc") == "/g/…"
     assert without_token("/v1/galleries/abc") == "/v1/galleries/abc"
+
+
+@pytest.mark.asyncio
+async def test_gallery_with_a_password(client, visitor, add_photo):  # noqa: F811
+    photo = await add_photo(_jpeg(), "a.jpg")
+    body = {"title": "Norway", "photo_ids": [str(photo.id)], "password": "abc"}
+    assert (await client.post("/v1/galleries", json=body)).status_code == 422
+    gallery = await _share(client, photo, password="fjord and sea")
+    assert gallery["has_password"] and "password_hash" not in gallery
+    base = f"/v1/shared/{gallery['token']}"
+    for path in ("", "/photos/1/preview", "/photos/1/thumb"):
+        assert (await visitor(base + path)).status_code == 403, path
+
+    async def enter(password):
+        return await client.post(f"{base}/visit", json={"password": password})
+
+    assert (await enter("wrong")).status_code == 400
+    entered = await enter("fjord and sea")
+    assert entered.status_code == 204
+    assert f"Path={base}" in entered.headers["set-cookie"]
+    assert (await visitor(base)).is_success
+    assert (await visitor(f"{base}/photos/1/preview")).is_success
+    listed = (await client.get("/v1/galleries")).json()
+    seen = next(entry for entry in listed if entry["id"] == gallery["id"])
+    assert seen["views"] == 1 and seen["last_viewed_at"]
+
+    # Other changes leave it, and another one ends the visits.
+    url = f"/v1/galleries/{gallery['id']}"
+    changed = await client.put(url, json={"title": "Fjords"})
+    assert changed.json()["has_password"]
+    assert (await visitor(base)).is_success
+    await client.put(url, json={"title": "Fjords", "password": "another one"})
+    assert (await visitor(base)).status_code == 403
+    for _ in range(10):
+        assert (await enter("wrong")).status_code == 400
+    assert (await enter("another one")).status_code == 429
+    opened = await client.put(url, json={"title": "Fjords", "password": ""})
+    assert not opened.json()["has_password"]
+    assert (await visitor(base)).is_success
+
+
+@pytest.mark.asyncio
+async def test_links_end_unless_somebody_wants_otherwise(
+    client, add_photo  # noqa: F811
+):
+    photo = await add_photo(_jpeg(), "a.jpg")
+    usual = await _share(client, photo)
+    left = datetime.fromisoformat(usual["expires_at"]) - datetime.now(timezone.utc)
+    assert timedelta(days=29) < left <= timedelta(days=30)
+    assert (await _share(client, photo, expires_at=None))["expires_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_slow_visitors_do_not_hold_the_database(
+    client, app, add_photo, test_engine  # noqa: F811
+):
+    gallery = await _share(client, await add_photo(_jpeg(), "a.jpg"))
+    used = []
+
+    async def watched(scope, receive, send):
+        async def note(message):
+            if message["type"] == "http.response.body":
+                used.append(test_engine.pool.checkedout())
+            await send(message)
+
+        await app(scope, receive, note)
+
+    before = test_engine.pool.checkedout()
+    async with AsyncClient(
+        transport=ASGITransport(app=watched), base_url="http://testserver"
+    ) as visitor:
+        url = f"/v1/shared/{gallery['token']}/photos/1/preview"
+        assert (await visitor.get(url)).status_code == 200
+    assert used and max(used) <= before

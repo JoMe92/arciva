@@ -299,6 +299,10 @@ def _read_manifest(archive: zipfile.ZipFile) -> Manifest:
         raise BackupError("The backup is damaged.") from exc
 
 
+#: All masks and repaired parts of one project together.
+MAX_IMAGE_BYTES = 512 * 1024 * 1024
+
+
 def _copy(source: BinaryIO, target: Path) -> tuple[str, int]:
     digest, size = hashlib.sha256(), 0
     with target.open("wb") as file:
@@ -338,6 +342,7 @@ def unpack(
     """
     arrived: list[_Arrived] = []
     started: list[UUID] = []
+    image_bytes = 0
     try:
         with zipfile.ZipFile(file) as archive:
             manifest = _read_manifest(archive)
@@ -363,6 +368,10 @@ def unpack(
                     for name in photo.image_names()
                     if (data := _edit_image(archive, photo.id, name)) is not None
                 }
+                image_bytes += sum(len(data) for data in images.values())
+                if image_bytes > MAX_IMAGE_BYTES:
+                    # They stay in memory until the photos are known.
+                    raise BackupError("The masks of this backup are too large.")
                 arrived.append(_Arrived(photo, new_id, sha, size, images))
         return manifest, arrived
     except BaseException as exc:

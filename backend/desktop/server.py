@@ -14,6 +14,7 @@ from typing import Any, Iterator
 
 import uvicorn
 
+from . import networks
 from .environment import Preferences
 
 logger = logging.getLogger("arciva.desktop")
@@ -22,6 +23,9 @@ logger = logging.getLogger("arciva.desktop")
 LOCAL_PORT = 47800
 # For phones and other computers, and easy to type.
 NETWORK_PORT = 8000
+SCOPES = ("tailscale", "home")
+#: How long an entrance may stay open after the computer moved to another network.
+LOOK_SECONDS = 10
 
 
 def listen(host: str, port: int) -> socket.socket:
@@ -64,7 +68,12 @@ def _server(app: Any, **options: Any) -> _Server:
 
 
 class NetworkAccess:
-    """A second entrance to the same server, for the other devices of the network."""
+    """A second entrance to the same server, for the other devices of the user.
+
+    It has one of two scopes: "tailscale" is for the devices of the tailnet, whose
+    connection is encrypted. "home" is for the network in which it was turned on, too.
+    In other networks, such as in a hotel, it stays closed.
+    """
 
     def __init__(self, app: Any, preferences: Preferences, port: int) -> None:
         self.port = port
@@ -72,43 +81,118 @@ class NetworkAccess:
         self._preferences = preferences
         self._server: _Server | None = None
         self._task: asyncio.Task[None] | None = None
+        self._watcher: asyncio.Task[None] | None = None
+        self._addresses: tuple[str, ...] = ()
+        #: Our address at home, for the moments in which the network is not known.
+        self._at_home: str | None = None
+        self._changing = asyncio.Lock()
+
+    @property
+    def scope(self) -> str | None:
+        """What the user chose, also while it is closed because of the network."""
+        scope = self._preferences.get("network_scope")
+        return scope if scope in SCOPES else None
 
     @property
     def enabled(self) -> bool:
-        return self._server is not None
+        return self.scope is not None
 
     def urls(self) -> list[str]:
-        if not self.enabled:
-            return []
-        from backend.app.deps import _detect_local_ipv4_addresses
+        return [f"http://{address}:{self.port}" for address in self._addresses]
 
-        return [f"http://{ip}:{self.port}" for ip in _detect_local_ipv4_addresses()]
-
-    async def set_enabled(self, enabled: bool) -> None:
-        if enabled:
-            await self.open()
-        else:
+    async def set_scope(self, scope: str | None) -> None:
+        """Raises OSError if it cannot be opened."""
+        if scope is None:
+            self._preferences.set("network_scope", None)
             self.close()
-        self._preferences.set("network_access", enabled)
-
-    async def open(self) -> None:
-        if self.enabled:
             return
-        if self._task:
-            await self._task
-        sock = listen("0.0.0.0", self.port)
-        # The first server starts and ends the application.
-        self._server = _server(self._app, lifespan="off")
-        self._task = asyncio.create_task(self._server.serve(sockets=[sock]))
-        logger.info("Reachable in the network at port %s", self.port)
+        if scope == "home":
+            network = await asyncio.to_thread(networks.home_network)
+            if network:
+                known = self._preferences.get("home_networks") or []
+                if network not in known:
+                    self._preferences.set("home_networks", [*known, network][-20:])
+            else:
+                # Cannot be told apart from others, so only until the next start.
+                self._at_home = await asyncio.to_thread(networks.home_address)
+        before = self.scope
+        self._preferences.set("network_scope", scope)
+        try:
+            await self.adapt()
+        except OSError:
+            self._preferences.set("network_scope", before)
+            raise
+
+    def _wanted(self) -> tuple[str, ...]:
+        """The addresses to open now. Asks the system, which can take a while."""
+        if self.scope is None:
+            return ()
+        wanted = [networks.tailscale_address()]
+        if self.scope == "home":
+            home = networks.home_address()
+            network = networks.home_network()
+            if network is not None:
+                known = network in (self._preferences.get("home_networks") or [])
+                self._at_home = home if known else None
+            if home and home == self._at_home:
+                wanted.append(home)
+        return tuple(address for address in wanted if address)
+
+    async def adapt(self) -> None:
+        """Open or close, whichever the network of this moment asks for."""
+        async with self._changing:
+            wanted = await asyncio.to_thread(self._wanted)
+            if wanted == self._addresses:
+                return
+            self.close()
+            if not wanted:
+                logger.info("Not reachable in this network")
+                return
+            if self._task:
+                await self._task
+            sockets: list[socket.socket] = []
+            try:
+                for address in wanted:
+                    sockets.append(listen(address, self.port))
+            except OSError:
+                for sock in sockets:
+                    sock.close()
+                raise
+            # The first server starts and ends the application.
+            self._server = _server(self._app, lifespan="off")
+            self._task = asyncio.create_task(self._server.serve(sockets=sockets))
+            self._addresses = wanted
+            logger.info("Reachable in the network at port %s", self.port)
+
+    async def start(self) -> None:
+        if self._preferences.get("network_access") and not self.scope:
+            # Earlier versions opened everywhere. This one takes the network of the
+            # first start for the one at home.
+            self._preferences.set("network_access", None)
+            with contextlib.suppress(OSError):
+                await self.set_scope("home")
+        self._watcher = asyncio.create_task(self._watch())
+
+    async def _watch(self) -> None:
+        """A laptop moves to other networks while the program runs."""
+        while True:
+            try:
+                await self.adapt()
+            except OSError as exc:
+                logger.warning("Not reachable in the network: %s", exc)
+            await asyncio.sleep(LOOK_SECONDS)
 
     def close(self) -> None:
         """Does not wait, as the request for it may have come this way."""
+        self._addresses = ()
         if self._server:
             self._server.should_exit = True
             self._server = None
 
     async def finish(self) -> None:
+        if self._watcher:
+            self._watcher.cancel()
+            await asyncio.gather(self._watcher, return_exceptions=True)
         self.close()
         if self._task:
             await self._task
@@ -163,6 +247,8 @@ class DesktopServer:
         if self._network_port is not None:
             access = NetworkAccess(app, self._preferences, self._network_port)
         app.state.network_access = access
+        # The first account needs no code there. See services/setup_code.py.
+        app.state.is_window = access is not None
         self._server = _server(app)
         task = asyncio.create_task(self._server.serve(sockets=[self._sock]))
         while not self._server.started and not task.done():
@@ -170,11 +256,8 @@ class DesktopServer:
         if not self._server.started:
             await task
             raise RuntimeError("see the log")
-        if access and self._preferences.get("network_access"):
-            try:
-                await access.open()
-            except OSError as exc:
-                logger.warning("Not reachable in the network: %s", exc)
+        if access:
+            await access.start()
         self._ready.set()
         await task
         if access:

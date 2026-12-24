@@ -16,8 +16,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..adapters.raw_py import RawPyAdapter
 from ..constants import VIDEO_FORMATS
+from ..decoding.raw import RawDecoder
 from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
 from ..storage import PosixStorage
@@ -143,7 +143,8 @@ async def preview(sources: Sequence[models.Asset], body: schemas.PhotoMergeIn) -
         photos.append((file[1], 0, _focal(asset.metadata_json)))
     names = [asset.original_filename for asset in sources]
     async with _merging:
-        with TemporaryDirectory(prefix="arciva-merge-") as folder:
+        # Not in /tmp, which other users of the computer see and which may be in memory.
+        with TemporaryDirectory(prefix=".merge-", dir=storage.uploads) as folder:
             target = Path(folder) / "preview.jpg"
             await _merge(
                 names,
@@ -217,7 +218,7 @@ async def create(
 def _full_size(asset: models.Asset, source: Path, folder: Path) -> Path:
     """The file, or a copy that the native module can read."""
     if RawReaderService().supports(source):
-        pixels = RawPyAdapter().develop(source)
+        pixels = RawDecoder().develop(source)
     elif modern_photos.supports(source):
         pixels = modern_photos.to_tiff(source)
     else:

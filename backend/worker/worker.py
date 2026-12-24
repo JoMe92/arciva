@@ -19,6 +19,7 @@ from sqlalchemy import func, select, update
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
+from backend.app.decoding import pool as decoding_pool
 from backend.app.imaging import (
     CAPTURE_DATE_TAGS,
     capture_date,
@@ -26,9 +27,10 @@ from backend.app.imaging import (
     sha256_file,
 )
 from backend.app.logging_utils import setup_logging
-from backend.app.storage import PosixStorage
+from backend.app.storage import PosixStorage, safe_extension
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
+    accounts,
     annotations,
     edit_images,
     galleries,
@@ -36,6 +38,7 @@ from backend.app.services import (
     modern_photos,
     photo_merges,
     project_backup,
+    security_events,
     videos,
 )
 from backend.app.services.moving.arrival import bring_over
@@ -236,11 +239,10 @@ async def _ingest_asset(asset_id: str):
             return {"error": "asset not found"}
 
         logger.info(
-            "ingest_asset: start asset=%s status=%s size=%s filename=%s",
+            "ingest_asset: start asset=%s status=%s size=%s",
             asset_id,
             asset.status,
             asset.size_bytes,
-            asset.original_filename,
         )
 
         await ensure_asset_metadata_column(db)
@@ -323,9 +325,9 @@ async def _ingest_asset(asset_id: str):
                     )
                     return {"duplicate_of": str(duplicate.id)}
 
-            ext = Path(asset.original_filename).suffix.lower()
+            ext = safe_extension(asset.original_filename)
             if not ext and original_path:
-                ext = original_path.suffix.lower()
+                ext = safe_extension(original_path.name)
             if not ext:
                 ext = ".bin"
 
@@ -738,11 +740,20 @@ async def delete_expired_photos(ctx):
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
+        await security_events.delete_old(db)
+        await accounts.delete_marked(db, storage)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 
 
+async def delete_accounts(ctx):
+    """Delete the photos of accounts that the owner of the server has removed."""
+    async with SessionLocal() as db:
+        await accounts.delete_marked(db, PosixStorage.from_env())
+
+
 async def startup(ctx):
+    arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
@@ -796,6 +807,7 @@ async def shutdown(ctx):
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await annotations.finish_writing()
+    await asyncio.to_thread(decoding_pool.end_all)
 
 
 class WorkerSettings:
@@ -809,7 +821,10 @@ class WorkerSettings:
         correct_capture_dates,
         index_photos,
         delete_expired_photos,
+        delete_accounts,
     ]
+    job_serializer = jobs.pack
+    job_deserializer = jobs.unpack
     max_jobs = SETTINGS.worker_concurrency
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800

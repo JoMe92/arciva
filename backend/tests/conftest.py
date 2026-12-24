@@ -8,6 +8,7 @@ from pathlib import Path as _P
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
     async_sessionmaker,
@@ -82,6 +83,11 @@ def test_settings(temp_fs_root):
         codex_path = "codex-of-the-tests"
         codex_model = ""
         ai_config_root = str(temp_fs_root / "ai")
+        setup_code = SecretStr("")
+        allowed_hosts = ""
+        max_requests_per_minute = 0
+        max_storage_gb_per_account = 0
+        max_megapixels = 250
 
     # Ensure env var points to test DB before importing app modules
     os.environ["APP_DB_PATH"] = _S.app_db_path
@@ -124,7 +130,10 @@ async def mock_user(TestSessionLocal):
         user = await session.get(models.User, user_id)
         if not user:
             user = models.User(
-                id=user_id, email="test@example.com", password_hash="mock"
+                id=user_id,
+                email="test@example.com",
+                password_hash="mock",
+                is_owner=True,
             )
             session.add(user)
             await session.commit()
@@ -175,6 +184,8 @@ def app(test_settings, TestSessionLocal, test_engine):
         )
 
     security.get_current_user = _get_current_user_override
+    # Most tests do not log in.
+    security.has_signed_session = lambda _: True
 
     # Import here after overrides so modules see test settings
     from backend.app.main import create_app
@@ -205,3 +216,10 @@ def no_orientation_model(monkeypatch):
     from backend.app.services import upright
 
     monkeypatch.setattr(upright, "is_available", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def no_attempts_of_other_tests():
+    from backend.app.services import attempts
+
+    attempts.forget_all()

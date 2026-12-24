@@ -14,7 +14,7 @@ router = APIRouter(prefix="/v1/projects/{project_id}/stacks", tags=["photo stack
 
 async def _project(
     project_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> UUID:
     await ensure_project_access(db, project_id=project_id, user_id=user.id)
@@ -24,7 +24,7 @@ async def _project(
 @router.get("", response_model=list[schemas.PhotoStack])
 async def list_stacks(
     project_id: UUID = Depends(_project),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoStack]:
     return await photo_stacks.list_stacks(db, project_id, user_id=user.id)
@@ -34,7 +34,7 @@ async def list_stacks(
 async def make_stack(
     body: schemas.PhotoStackIn,
     project_id: UUID = Depends(_project),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoStack]:
     """Put photos on a stack, or another photo of a stack on top. Returns all stacks."""
@@ -51,7 +51,7 @@ async def make_stack(
 async def dissolve_stacks(
     body: schemas.StackedPhotos,
     project_id: UUID = Depends(_project),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.PhotoStack]:
     """Dissolve the stacks that have any of these photos. Returns those that are left."""

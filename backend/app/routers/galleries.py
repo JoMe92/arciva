@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import func, select
+from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
-from ..security import get_current_user
-from ..services import galleries, videos
+from ..deps import get_settings
+from ..security import get_current_user, hash_password, is_secure, verify_password
+from ..services import attempts, galleries, videos
+from ..services.devices import address_of
 from ..services.export_jobs import file_stem
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -23,6 +27,9 @@ router = APIRouter(prefix="/v1/galleries", tags=["galleries"])
 public_router = APIRouter(prefix="/v1/shared/{token}", tags=["shared galleries"])
 
 MAX_GALLERIES = 100
+USUAL_TIME = timedelta(days=30)
+#: How long a visitor may look around before the password is asked again.
+VISIT_SECONDS = 24 * 60 * 60
 #: Neither search engines nor other websites may learn the address.
 PRIVATE_PAGE = {
     "X-Robots-Tag": "noindex, nofollow",
@@ -42,12 +49,29 @@ def _out(gallery: models.Gallery) -> schemas.GalleryOut:
         finished=len(gallery.photos),
         status=galleries.status(gallery),
         error_message=gallery.error_message,
+        has_password=gallery.password_hash is not None,
+        views=gallery.views or 0,
+        last_viewed_at=gallery.last_viewed_at,
     )
+
+
+MIN_PASSWORD = 6
+
+
+async def _password_hash(password: str | None, before: str | None) -> str | None:
+    if password is None:
+        return before
+    password = password.strip()
+    if not password:
+        return None
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(422, f"Use at least {MIN_PASSWORD} characters.")
+    return await hash_password(password)
 
 
 async def _own_gallery(
     gallery_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> models.Gallery:
     gallery = await db.get(models.Gallery, gallery_id)
@@ -58,7 +82,7 @@ async def _own_gallery(
 
 @router.get("", response_model=list[schemas.GalleryOut])
 async def list_galleries(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.GalleryOut]:
     rows = await db.scalars(
@@ -73,7 +97,7 @@ async def list_galleries(
 async def create_gallery(
     body: schemas.GalleryCreate,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.GalleryOut:
     photo_ids = list(dict.fromkeys(body.photo_ids))
@@ -98,12 +122,21 @@ async def create_gallery(
         raise HTTPException(
             409, f"You can have {MAX_GALLERIES} galleries. Delete one first."
         )
+    await db.close()
+    password_hash = await _password_hash(body.password, None)
     gallery = models.Gallery(
         user_id=user.id,
         title=body.title,
         token=secrets.token_urlsafe(32),
         downloads=body.downloads,
-        expires_at=body.expires_at,
+        # Whoever wants a link without an end has to say so.
+        expires_at=(
+            body.expires_at
+            if "expires_at" in body.model_fields_set
+            else datetime.now(timezone.utc) + USUAL_TIME
+        ),
+        password_hash=password_hash,
+        views=0,
         total=len(photo_ids),
         photos=[],
     )
@@ -119,8 +152,16 @@ async def create_gallery(
 async def change_gallery(
     body: schemas.GalleryIn,
     gallery: models.Gallery = Depends(_own_gallery),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.GalleryOut:
+    gallery_id = gallery.id
+    await db.close()
+    password_hash = await _password_hash(body.password, gallery.password_hash)
+    # The database was free for others while the password was hashed.
+    gallery = await db.get(models.Gallery, gallery_id)
+    if gallery is None:
+        raise HTTPException(404, "Gallery not found")
+    gallery.password_hash = password_hash
     gallery.title = body.title
     gallery.downloads = body.downloads
     gallery.expires_at = body.expires_at
@@ -131,7 +172,7 @@ async def change_gallery(
 @router.delete("/{gallery_id}", status_code=204)
 async def delete_gallery(
     gallery: models.Gallery = Depends(_own_gallery),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     gallery_id = gallery.id
     await db.delete(gallery)
@@ -139,8 +180,33 @@ async def delete_gallery(
     galleries.remove_files(PosixStorage.from_env(), gallery_id)
 
 
-async def _shared_gallery(
-    token: str, db: AsyncSession = Depends(get_db)
+def _visit_cookie(gallery: models.Gallery) -> str:
+    return f"arciva_gallery_{gallery.id.hex}"
+
+
+def _visit_signer() -> TimestampSigner:
+    return TimestampSigner(get_settings().secret_key, salt="arciva-gallery")
+
+
+def _visit_value(gallery: models.Gallery) -> str:
+    # Another password ends all visits.
+    digest = hashlib.sha256((gallery.password_hash or "").encode("utf-8"))
+    return f"{gallery.id}:{digest.hexdigest()[:32]}"
+
+
+def _may_enter(request: Request, gallery: models.Gallery) -> bool:
+    if gallery.password_hash is None:
+        return True
+    cookie = request.cookies.get(_visit_cookie(gallery), "")
+    try:
+        value = _visit_signer().unsign(cookie, max_age=VISIT_SECONDS)
+    except (BadSignature, SignatureExpired):
+        return False
+    return secrets.compare_digest(value, _visit_value(gallery).encode("utf-8"))
+
+
+async def _open_gallery(
+    token: str, db: AsyncSession = Depends(get_db, scope="function")
 ) -> models.Gallery:
     gallery = await db.scalar(
         select(models.Gallery).where(models.Gallery.token == token)
@@ -155,14 +221,63 @@ async def _shared_gallery(
     return gallery
 
 
+async def _shared_gallery(
+    request: Request, gallery: models.Gallery = Depends(_open_gallery)
+) -> models.Gallery:
+    if not _may_enter(request, gallery):
+        raise HTTPException(403, "This gallery has a password.", headers=PRIVATE_PAGE)
+    return gallery
+
+
+@public_router.post("/visit", status_code=204, max_body_size=4096)
+async def visit(
+    body: schemas.GalleryPassword,
+    request: Request,
+    gallery: models.Gallery = Depends(_open_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> Response:
+    """Lets a visitor in who knows the password."""
+    response = Response(status_code=204, headers=PRIVATE_PAGE)
+    if gallery.password_hash is None:
+        return response
+    await db.close()
+    key = f"{gallery.id}:{attempts.network_of(address_of(request))}"
+    attempts.galleries.count(key)
+    if not await verify_password(body.password.strip(), gallery.password_hash):
+        raise HTTPException(400, "This password is wrong.")
+    attempts.galleries.forget(key)
+    response.set_cookie(
+        key=_visit_cookie(gallery),
+        value=_visit_signer().sign(_visit_value(gallery)).decode("utf-8"),
+        httponly=True,
+        secure=is_secure(request),
+        samesite="lax",
+        max_age=VISIT_SECONDS,
+        path=f"/v1/shared/{gallery.token}",
+    )
+    return response
+
+
 @public_router.get("", response_model=schemas.SharedGalleryOut)
 async def shared_gallery(
     response: Response,
     gallery: models.Gallery = Depends(_shared_gallery),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.SharedGalleryOut:
     response.headers.update({**PRIVATE_PAGE, "Cache-Control": "no-store"})
     photos = await galleries.visible_photos(db, gallery)
+    # Pages ask again and again until all photos are there.
+    if galleries.status(gallery) != "rendering":
+        await db.execute(
+            update(models.Gallery)
+            .where(models.Gallery.id == gallery.id)
+            .values(
+                views=func.coalesce(models.Gallery.views, 0) + 1,
+                last_viewed_at=datetime.now(timezone.utc),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await db.commit()
     return schemas.SharedGalleryOut(
         title=gallery.title,
         downloads=gallery.downloads,
@@ -182,7 +297,7 @@ async def shared_photo(
     number: int,
     size: str,
     gallery: models.Gallery = Depends(_shared_gallery),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     download = size == "download"
     if size not in (galleries.PREVIEW, galleries.THUMB, "download"):

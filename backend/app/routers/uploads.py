@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import models, schemas
 from ..db import get_db
+from ..middleware import STREAMED
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
@@ -21,6 +22,7 @@ from ..services import jobs
 from ..services.metadata_states import ensure_state_for_link
 from ..services.folders import remember_folder
 from ..services.dedup import adopt_duplicate_asset, find_content_key
+from ..services.storage_space import room_for
 from ..utils.assets import detect_asset_format
 from ..utils.projects import ensure_project_access
 
@@ -84,12 +86,13 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
 async def upload_init(
     project_id: UUID,
     body: schemas.UploadInitIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
 
     _check_size(body.size_bytes)
+    (await room_for(db, current_user.id)).check(body.size_bytes)
     asset_format = detect_asset_format(body.filename, body.mime)
     asset = models.Asset(
         user_id=current_user.id,
@@ -115,10 +118,9 @@ async def upload_init(
     await db.commit()
 
     logger.info(
-        "upload_init: project=%s asset=%s filename=%s size=%s mime=%s",
+        "upload_init: project=%s asset=%s size=%s mime=%s",
         project_id,
         asset.id,
-        body.filename,
         body.size_bytes,
         body.mime,
     )
@@ -143,10 +145,11 @@ async def upload_init(
 )
 async def upload_init_direct(
     body: schemas.UploadInitIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     _check_size(body.size_bytes)
+    (await room_for(db, current_user.id)).check(body.size_bytes)
     asset_format = detect_asset_format(body.filename, body.mime)
     asset = models.Asset(
         user_id=current_user.id,
@@ -165,9 +168,8 @@ async def upload_init_direct(
     await db.commit()
 
     logger.info(
-        "upload_init_direct: asset=%s filename=%s size=%s mime=%s",
+        "upload_init_direct: asset=%s size=%s mime=%s",
         asset.id,
-        body.filename,
         body.size_bytes,
         body.mime,
     )
@@ -185,18 +187,20 @@ async def upload_init_direct(
     )
 
 
-@router.put("/uploads/{asset_id}")
+@router.put("/uploads/{asset_id}", max_body_size=STREAMED)
 async def upload_file(
     asset_id: UUID,
     request: Request,
     x_upload_token: str = Header(...),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     sid = str(asset_id)
     session = UPLOAD_TOKENS.get(sid)
     token = session.get("token") if session else None
-    if not token or token != x_upload_token:
+    if not token or not secrets.compare_digest(
+        token.encode("utf-8"), x_upload_token.encode("utf-8")
+    ):
         raise HTTPException(403, "invalid upload token")
 
     asset = (
@@ -209,6 +213,10 @@ async def upload_file(
     ).scalar_one_or_none()
     if not asset:
         raise HTTPException(404, "asset not found")
+
+    room = await room_for(db, current_user.id, without=asset_id)
+    # A slow connection takes minutes, in which others need the database.
+    await db.close()
 
     storage = PosixStorage.from_env()
     temp_path: Path = storage.temp_path_for(sid)
@@ -225,6 +233,7 @@ async def upload_file(
                 total += len(chunk)
                 if total > max_bytes:
                     raise HTTPException(413, "file too large")
+                room.take(len(chunk))
                 hasher.update(chunk)
                 f.write(chunk)
         part.replace(temp_path)
@@ -237,6 +246,13 @@ async def upload_file(
     session["duplicate_asset_id"] = None
     session["temp_removed"] = False
 
+    # The user may have deleted it in the meantime.
+    asset = await db.get(models.Asset, asset_id)
+    if not asset:
+        temp_path.unlink(missing_ok=True)
+        raise HTTPException(404, "asset not found")
+    # What the browser announced may be wrong.
+    asset.size_bytes = total
     key, duplicate = await find_content_key(db, asset, sha)
 
     if duplicate:
@@ -290,14 +306,10 @@ async def upload_file(
 @router.post("/uploads/complete")
 async def upload_complete(
     body: schemas.UploadCompleteIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     sid = str(body.asset_id)
-    session = UPLOAD_TOKENS.pop(sid, None)
-    if not session:
-        raise HTTPException(400, "no upload in progress")
-
     asset = (
         await db.execute(select(models.Asset).where(models.Asset.id == body.asset_id))
     ).scalar_one_or_none()
@@ -305,6 +317,10 @@ async def upload_complete(
         raise HTTPException(404, "asset not found")
     if asset.user_id != current_user.id:
         raise HTTPException(404, "asset not found")
+    # Only now, as another account must not end the upload.
+    session = UPLOAD_TOKENS.pop(sid, None)
+    if not session:
+        raise HTTPException(400, "no upload in progress")
 
     storage = PosixStorage.from_env()
     temp_path = storage.temp_path_for(sid)

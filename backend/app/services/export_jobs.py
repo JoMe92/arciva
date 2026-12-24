@@ -18,8 +18,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
+from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, text_bytes, write_metadata
@@ -169,9 +169,7 @@ def render_image(
             schemas.ExportOutputFormat.PNG,
             schemas.ExportOutputFormat.TIFF,
         }
-        source = RawPyAdapter().develop(
-            source_path, deep, camera_profiles.chosen(edits)
-        )
+        source = RawDecoder().develop(source_path, deep, camera_profiles.chosen(edits))
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (

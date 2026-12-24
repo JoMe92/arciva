@@ -109,7 +109,7 @@ def _download(name: str, target: Path) -> None:
             if found.hexdigest() != file.sha256:
                 raise ValueError("unexpected content")
             part.close()
-            os.chmod(part.name, 0o644)
+            os.chmod(part.name, 0o640)
             os.replace(part.name, target)
         except BaseException:
             part.close()

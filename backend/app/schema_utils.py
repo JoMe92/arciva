@@ -25,6 +25,18 @@ _SCHEMA_LOCK_ID = 727_482
 
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
+    "users": (
+        "is_owner",
+        "locked_at",
+        "deleted_at",
+        "totp_secret",
+        "totp_enabled_at",
+        "totp_last_step",
+        "recovery_codes",
+        "devices_seen_at",
+    ),
+    "user_sessions": ("device", "ip_address", "new_device"),
+    "galleries": ("password_hash", "views", "last_viewed_at"),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",
@@ -70,6 +82,14 @@ def _add_missing_columns(conn: Connection) -> None:
             if (table, name) == ("assets", "latitude"):
                 # The worker then reads the known metadata of all photos again.
                 conn.execute(text("UPDATE assets SET search_terms = NULL"))
+            if (table, name) == ("users", "is_owner"):
+                # Whoever set up the server created the first account.
+                conn.execute(
+                    text(
+                        "UPDATE users SET is_owner = (id = (SELECT id FROM users "
+                        "ORDER BY created_at, id LIMIT 1))"
+                    )
+                )
 
 
 def _allow_exports_without_project(conn: Connection) -> None:

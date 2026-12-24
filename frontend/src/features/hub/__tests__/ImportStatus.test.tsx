@@ -167,7 +167,12 @@ it('shows the next import although the one before was hidden', async () => {
 it('names photos that could not be read until the user has closed it', async () => {
   localStorage.clear()
   const broken = [{ asset_id: 'x', name: 'IMG_7.jpg' }]
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 0, broken })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 0,
+    broken,
+    originals: 'connected',
+  })
   const { unmount } = show()
   expect(await screen.findByText('1 photo damaged')).toBeInTheDocument()
   expect(screen.getByText('IMG_7.jpg')).toBeInTheDocument()
@@ -182,6 +187,7 @@ it('names photos that could not be read until the user has closed it', async () 
     running: true,
     waiting: 0,
     broken: [{ asset_id: 'y', name: 'IMG_8.jpg' }, ...broken],
+    originals: 'connected',
   })
   client.clear()
   show()

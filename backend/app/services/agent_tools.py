@@ -25,18 +25,26 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args
+from uuid import uuid4
 
 import httpx
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as PILImage
-from pydantic import BaseModel, BeforeValidator, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    TypeAdapter,
+    ValidationError,
+)
 
 from .. import schemas
 from ..imaging import common_jpeg
-from . import camera_profiles, knowledge, look_match
+from . import camera_profiles, knowledge, look_match, series
 from .contact_sheet import contact_sheet
 from .guide import TOPICS
+from .selections import with_grid
 
 LOOK_WIDTH = 768
 #: More photos than this are only changed after the user agreed.
@@ -58,6 +66,11 @@ _SLIDERS = {
     "sharpen": ("sharpen", "amount", 0, 1),
     "vignette": ("vignette", "amount", -1, 1),
 }
+#: Sliders that a layer has as well.
+_PART_SLIDERS = {name: x for name, x in _SLIDERS.items() if name != "vignette"}
+_AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
+#: They move the content, and places are those before that.
+_PLACED = ("crop", "geometry", "distortion")
 #: These depend on the single photo.
 _FRAMING = ("crop", "geometry", "distortion", "retouch")
 #: What the edits of the look build on. The profile develops a RAW photo.
@@ -75,6 +88,8 @@ _Photos = Annotated[
         )
     ),
 ]
+#: Left, top, right and bottom, as fractions of the photo.
+_Part = tuple[float, float, float, float] | None
 _Color = Literal["None", "Red", "Green", "Blue", "Yellow", "Purple"]
 _Adjustments = dict[str, Any]
 
@@ -395,6 +410,28 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         jpeg = await asyncio.to_thread(common_jpeg, jpeg)
         return Image(data=jpeg, format="jpeg")
 
+    async def uncropped(photo_id: str, adjustments: _Adjustments, part: _Part) -> bytes:
+        """With a grid, so that places in the photo can be read."""
+        x0, y0, x1, y1 = part or (0, 0, 1, 1)
+        if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+            raise ToolError("A part has left, top, right and bottom from 0 to 1.")
+        kept = {k: v for k, v in adjustments.items() if k not in _PLACED}
+        body = {
+            **{"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0},
+            "photo_width": round(LOOK_WIDTH / (x1 - x0)),
+            "adjustments": kept or None,
+        }
+        response = await api("POST", f"/v1/assets/{photo_id}/region", json=body)
+
+        def draw() -> bytes:
+            with PILImage.open(io.BytesIO(common_jpeg(response.content))) as image:
+                image.thumbnail((LOOK_WIDTH, LOOK_WIDTH))
+                target = io.BytesIO()
+                with_grid(image, (x0, y0, x1, y1)).save(target, "JPEG", quality=88)
+                return target.getvalue()
+
+        return await asyncio.to_thread(draw)
+
     async def adjust_each(
         step: Step,
         places: list[tuple[str, str]],
@@ -595,10 +632,39 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         head = f"{count(found['total'], 'group')}. All but the best: list {name}."
         return "\n".join([head, *lines]).strip()
 
+    async def opinion_on(photo_id: str, photo: dict[str, Any]) -> Any:
+        """What the suggested stars are based on, in few words."""
+        if photo.get("ai_rating") is None:
+            return "not judged yet"
+        opinion = await api.json("GET", f"/v1/ai/photos/{photo_id}")
+        parts = {
+            part["name"]: {
+                "score": part["score"],
+                "weight": part["weight"],
+                "reason": part["reason"],
+            }
+            for part in opinion.pop("parts")
+        }
+        known = {name: value for name, value in opinion.items() if value}
+        known["suggested_stars"] = known.pop("rating")
+        if not all(part["reason"] for part in parts.values()):
+            known["note"] = (
+                "Judged by an earlier version that kept no reasons. Do not guess them. "
+                "Offer to have it judged again with describe_photos."
+            )
+        return {**known, **parts}
+
+    def stars_by(detail: dict[str, Any]) -> str | dict[str, Any] | None:
+        basis = (detail.get("metadata_state") or {}).get("rating_basis")
+        if not detail.get("rating"):
+            return None
+        return basis or "the user, or not known"
+
     @tool
     async def photo_details(photo: _Photos, project: str | None = None) -> str:
-        """Everything about one photo: file name, full description, camera, size, and its
-        stars and adjustments in the project."""
+        """Everything about one photo: file name, full description, camera, size, its stars
+        and adjustments in the project, who gave the stars, and ai_rating: the suggested
+        stars with the score, the reasons and what would improve the photo."""
         photo_id = await one(photo)
         async with turn.step("Read the details of a photo"):
             found = await api.photos([photo_id])
@@ -610,6 +676,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 place = next(iter(places)) if len(places) == 1 else None
             params = {"project_id": place} if place else {}
             detail = await api.json("GET", f"/v1/assets/{photo_id}", params=params)
+            opinion = await opinion_on(photo_id, found[0])
         wanted = ("Model", "LensModel", "FNumber", "ExposureTime", "ISO", "FocalLength")
         fields = {
             "name": found[0].get("original_filename"),
@@ -621,13 +688,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 for name in wanted
                 if (value := (detail.get("metadata") or {}).get(f"EXIF:{name}"))
             },
-            "suggested_stars": found[0].get("ai_rating"),
+            "ai_rating": opinion,
             "projects": [f"P{turn.projects.of(id_)} {t}" for id_, t in places.items()],
         }
         if place:
             fields["in_project"] = {
                 "project": f"P{turn.projects.of(place)}",
                 "stars": detail.get("rating"),
+                "stars_by": stars_by(detail),
                 "picked": detail.get("picked"),
                 "rejected": detail.get("rejected"),
                 "color_label": detail.get("color_label"),
@@ -637,12 +705,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def look(
-        photos: _Photos, project: str | None = None, without_adjustments: bool = False
+        photos: _Photos,
+        project: str | None = None,
+        without_adjustments: bool = False,
+        grid: bool = False,
+        part: _Part = None,
     ) -> Image:
         """See one photo or example picture large, with its adjustments, or up to 30 small
         with their numbers in one picture, as they were taken. Costs much more than
         reading the lines of find_photos, so look only if they do not answer the question,
-        and rather at many together."""
+        and rather at many together. For one photo, grid shows it uncropped with lines and
+        their places for adjust_part, and part: [left, top, right, bottom] enlarges that.
+        """
         if photos in turn.pictures:
             async with turn.step("Looking at your example picture"):
                 jpeg = await asyncio.to_thread(example_jpeg, turn.pictures[photos])
@@ -678,6 +752,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if clear and not without_adjustments:
                 [(_, place)] = await in_projects(ids, project)
                 adjustments = await api.adjustments(ids[0], place) or None
+            if grid or part:
+                jpeg = await uncropped(ids[0], adjustments or {}, part)
+                return Image(data=jpeg, format="jpeg")
             return await picture(ids[0], adjustments)
 
     # Editing
@@ -751,13 +828,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if relative:
                     value += own.get(field, 1 if name == "contrast" else 0)
                 own[field] = round(min(high, max(low, value)), 3)
-            for group, settings in (advanced or {}).items():
-                if settings is None:
-                    adjustments.pop(group, None)
-                elif group in ("crop", "profile", "pointColors"):
-                    adjustments[group] = settings
-                else:
-                    adjustments[group] = {**adjustments.get(group, {}), **settings}
+            put_advanced(adjustments, advanced or {})
             return adjustments
 
         sign = "+" if relative else ""
@@ -769,6 +840,186 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             return await adjust_each(
                 step, places, edit, f"Adjusted {{}}: {', '.join(parts)}"
             )
+
+    async def mask_of(photo_id: str, area: list[dict[str, Any]]) -> list[Any]:
+        """The parts of a mask. What has no exact form yet gets one from the photo."""
+        parts = []
+        for part in area:
+            kind = part.get("type")
+            shared = {name: part[name] for name in ("op", "invert") if name in part}
+            if (
+                kind == "sky"
+                or kind in ("object", "outline", "brush")
+                and (kind != "brush" or part.get("snap"))
+            ):
+                own = {k: v for k, v in part.items() if k not in (*shared, "snap")}
+                path = f"/v1/assets/{photo_id}/selections"
+                found = await api.json("POST", path, json=own)
+                part = {"type": "image", "image": found["image"], **shared}
+            part = {name: value for name, value in part.items() if name != "snap"}
+            try:
+                parts.append(_AREA.validate_python(part).model_dump(mode="json"))
+            except ValidationError as exc:
+                error = exc.errors()[0]
+                place = ".".join(map(str, error["loc"]))
+                said = f"This area is not complete. {place}: {error['msg']}"
+                raise ToolError(said) from exc
+        return parts
+
+    async def mask_view(photo_id: str, mask: list[Any], part: _Part) -> list[Any]:
+        body = {"mask": mask, "part": part or (0, 0, 1, 1), "size": LOOK_WIDTH}
+        path = f"/v1/assets/{photo_id}/mask-view"
+        response = await api("POST", path, json=body)
+        covered = float(response.headers["X-Covered"])
+        said = f"The mask is red here and covers {covered:.1%} of the photo:"
+        return [said, Image(data=response.content, format="jpeg")]
+
+    @tool
+    async def adjust_part(
+        photo: _Photos,
+        layer: Annotated[str, Field(min_length=1, max_length=60)],
+        project: str | None = None,
+        area: list[dict[str, Any]] | None = None,
+        exposure: float | None = None,
+        contrast: float | None = None,
+        highlights: float | None = None,
+        shadows: float | None = None,
+        temperature: float | None = None,
+        tint: float | None = None,
+        vibrance: float | None = None,
+        saturation: float | None = None,
+        clarity: float | None = None,
+        dehaze: float | None = None,
+        sharpen: float | None = None,
+        advanced: dict[str, Any] | None = None,
+        opacity: Annotated[float | None, Field(ge=0, le=1)] = None,
+        show_mask: _Part = None,
+        remove: bool = False,
+    ) -> Any:
+        """Develop only a part of one photo, such as the sky or a dog, on a layer the user
+        can change afterwards. Values as in adjust_photos. The answer has the picture and,
+        for a new area, the mask in red.
+
+        layer: a short name for the user, such as "Sky". An existing name changes that
+        layer: values not given stay, area replaces its mask. remove deletes it.
+        area, needed for a new layer: a list of parts, combined with op: add, subtract or
+        intersect; each can have invert. Places are [x, y] from the top left, 0 to 1, of
+        the uncropped photo, as look with grid shows them.
+        {type: sky} finds the sky. {type: object, box: [left, top, right, bottom], points:
+        [[x, y]], not_points} finds what is there with its exact edge, best with a box
+        around it; not_points take away what does not belong. {type: outline,
+        points} is an area you draw around, {type: brush, strokes: [{points: [x, y, x, y],
+        radius, hardness, opacity, erase}]} what you paint, with radius as a share of the
+        long edge; snap: true fits the brush to edges. {type: linear, from, to} is full
+        before from and ends at to. {type: radial, center, radius: [a, b], feather}.
+        {type: luma, min, max} is brightness, {type: color, color: [r, g, b], tolerance}.
+        show_mask: [left, top, right, bottom] only shows the mask there, large, and changes
+        nothing; with an area as a try, else that of the layer.
+        """
+        given = locals()
+        values = {n: given[n] for n in _PART_SLIDERS if given[n] is not None}
+        for name, value in values.items():
+            low, high = _PART_SLIDERS[name][2:]
+            if not low <= value <= high:
+                raise ToolError(f"{name} must be from {low} to {high}.")
+        check_advanced(advanced or {}, schemas.LayerAdjustments)
+        photo_id = await one(photo)
+        places = await in_projects([photo_id], project)
+        if show_mask:
+            async with turn.step(f"Checking the mask of {_quoted(layer)}"):
+                if area:
+                    mask = await mask_of(photo_id, area)
+                else:
+                    layers = (await api.adjustments(*places[0])).get("layers") or []
+                    found = [x for x in layers if x.get("name") == layer]
+                    mask = found[0].get("mask") if found else None
+                    if not mask:
+                        raise ToolError("There is no such layer with a mask.")
+                return await mask_view(photo_id, mask, show_mask)
+        made: list[Any] = []
+
+        async def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
+            layers = adjustments.setdefault("layers", [])
+            known = next((x for x in layers if x.get("name") == layer), None)
+            if remove:
+                if not known:
+                    names = ", ".join(_quoted(x.get("name") or "") for x in layers)
+                    raise ToolError(f"No such layer. There are: {names or 'none'}")
+                layers.remove(known)
+                return adjustments
+            if not known:
+                if not area or not (values or advanced):
+                    raise ToolError("A new layer needs an area and a value.")
+                if len(layers) >= schemas.MAX_LAYERS:
+                    raise ToolError("This photo has as many layers as possible.")
+                known = {"id": uuid4().hex[:12], "name": layer, "adjustments": {}}
+            # Only now, so that a request that fails leaves no layer without a mask.
+            if area:
+                made[:] = known["mask"] = await mask_of(photo_id, area)
+            if opacity is not None:
+                known["opacity"] = opacity
+            groups = known.setdefault("adjustments", {})
+            put_advanced(groups, advanced or {})
+            for name, value in values.items():
+                group, field, *_ = _PART_SLIDERS[name]
+                groups[group] = {**(groups.get(group) or {}), field: value}
+            if known not in layers:
+                layers.append(known)
+            return adjustments
+
+        what = _quoted(layer)
+        done = (
+            f"Removed the layer {what} from {{}}"
+            if remove
+            else f"Adjusted {what} in {{}}"
+        )
+        async with change(f"Working on {what}") as step:
+            answer = await adjust_each(step, places, edit, done)
+            if made and isinstance(answer, list):
+                try:
+                    answer += await mask_view(photo_id, made, None)
+                except ToolError as exc:
+                    # The layer is there already.
+                    answer.append(f"Its mask could not be shown. {exc}")
+            return answer
+
+    @tool
+    async def compare_photos(
+        photos: _Photos | None = None, project: str | None = None
+    ) -> Any:
+        """All edited photos of a project, or the given ones, finished and side by side,
+        with measured brightness, contrast and white balance, and how far each is from the
+        middle of them.
+        """
+        if photos:
+            places = await in_projects(photos, project)
+        else:
+            found = await project_of(project or "open")
+            listed = await api.json("GET", f"/v1/projects/{found['id']}/assets")
+            places = [
+                (photo["id"], found["id"]) for photo in listed if adjustments_of(photo)
+            ]
+        if len(places) < 2:
+            raise ToolError("There are not two photos to compare.")
+        more = places[SHEET_PHOTOS:]
+        places = places[:SHEET_PHOTOS]
+        async with turn.step(f"Measuring {count(places)}") as step:
+            cells: list[tuple[int | str, bytes | None]] = []
+            for done, (photo_id, place) in enumerate(places, start=1):
+                turn.check()
+                step.label = f"Measuring {count(places)} ({done} of {len(places)})"
+                after = await api.adjustments(photo_id, place)
+                finished = await render(photo_id, after or None, 512)
+                cells.append((turn.photos.of(photo_id), finished))
+            files = {number: file for number, file in cells if file}
+            measured = await asyncio.to_thread(series.report, files)
+            jpeg = await asyncio.to_thread(contact_sheet, cells)
+            step.label = f"Compared {count(places)} side by side"
+        turn.show([photo_id for photo_id, _ in places])
+        if more:
+            numbers = turn.photos.spans(photo_id for photo_id, _ in more)
+            measured += f"\nNot shown, compare them on their own: {numbers}"
+        return [measured, Image(data=jpeg, format="jpeg")]
 
     @tool
     async def auto_correct(
@@ -1058,9 +1309,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         picked: bool | None = None,
         rejected: bool | None = None,
         color_label: _Color | None = None,
+        reason: Annotated[str | None, Field(max_length=600)] = None,
     ) -> dict[str, Any]:
         """Set stars, pick, reject or color label of photos in a project. suggested_stars
-        takes over what the AI suggested, for photos the user has not rated."""
+        takes over what the AI suggested, for photos the user has not rated. reason: why,
+        in English, if you chose the stars; it is kept with the photo. Leave it out if the
+        user named the stars."""
         if suggested_stars:
             return await take_suggested(photos, project)
         wanted = {
@@ -1087,7 +1341,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 listed = await api.json("GET", f"/v1/projects/{place}/assets")
                 before = {photo["id"]: photo for photo in listed}
                 path = f"/v1/projects/{place}/assets/interactions:apply"
-                body = {"asset_ids": own, **wanted}
+                body = {"asset_ids": own, **wanted, "rating_reason": reason}
                 done = (await api.json("POST", path, json=body))["items"]
                 # Photos that had the same values get them back together.
                 groups: dict[str, list[str]] = {}
@@ -1572,9 +1826,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return "\n".join(lines)
 
     @tool
-    async def describe_photos() -> str:
-        """Have photos looked at in the background that have no description yet, so that
-        they can be found and sorted by what they show. Asks the user."""
+    async def describe_photos(again: _Photos | None = None) -> str:
+        """Have photos described and judged in the background that were not yet, so that
+        they can be found and sorted by what they show. again: photos to judge once more,
+        with reasons, or "without reasons" for all that have none. Asks the user."""
+        if again:
+            return await judge_again(again)
         async with turn.step("Looked for photos without a description") as step:
             state = await api.json("GET", "/v1/ai")
             missing = state["new"] + state["failed"]
@@ -1592,6 +1849,25 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = f"Has {count(missing)} described in the background"
         return "Started. It takes some seconds for each photo and goes on by itself."
 
+    async def judge_again(photos: str) -> str:
+        async with turn.step("Looked for photos to judge again") as step:
+            state = await api.json("GET", "/v1/ai")
+            everything = photos.strip().lower() == "without reasons"
+            ids = None if everything else await resolve(photos)
+            number = state["unexplained"] if ids is None else len(ids)
+            if not number:
+                return "All judged photos have reasons."
+            await turn.confirm(
+                f"Have {count(number)} judged again by {state['company']}? This counts "
+                "towards your plan. Your own stars stay.",
+                "Judge again",
+                ids or [],
+            )
+            body = {"again": True, "asset_ids": ids}
+            await api.json("POST", "/v1/ai/photos", json=body)
+            step.label = f"Has {count(number)} judged again in the background"
+        return "Started. It takes some seconds for each photo and goes on by itself."
+
     return server
 
 
@@ -1603,7 +1879,19 @@ def example_jpeg(path: str) -> bytes:
     return target.getvalue()
 
 
-def check_advanced(advanced: _Adjustments) -> None:
+def put_advanced(adjustments: _Adjustments, advanced: _Adjustments) -> None:
+    for group, settings in advanced.items():
+        if settings is None:
+            adjustments.pop(group, None)
+        elif group in ("crop", "profile", "pointColors"):
+            adjustments[group] = settings
+        else:
+            adjustments[group] = {**(adjustments.get(group) or {}), **settings}
+
+
+def check_advanced(
+    advanced: _Adjustments, model: type[BaseModel] = schemas.QuickFixAdjustments
+) -> None:
     """Says what is wrong. The API would ignore a value it does not know."""
 
     def check(given: dict[str, Any], model: type[BaseModel], where: str) -> None:
@@ -1618,13 +1906,13 @@ def check_advanced(advanced: _Adjustments) -> None:
                     if isinstance(value, dict):
                         check(value, part, f"{where}.{name}")
 
-    check(advanced, schemas.QuickFixAdjustments, "advanced")
+    check(advanced, model, "advanced")
     profile = advanced.get("profile")
     if profile is not None and profile not in camera_profiles.PROFILES:
         names = ", ".join(camera_profiles.PROFILES)
         raise ToolError(f"There is no profile {profile!r}, but: {names}")
     try:
-        schemas.QuickFixAdjustments.model_validate(advanced)
+        model.model_validate(advanced)
     except ValidationError as exc:
         first = exc.errors()[0]
         place = ".".join(map(str, first["loc"]))

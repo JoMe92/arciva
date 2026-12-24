@@ -124,6 +124,8 @@ import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
 import { fitPanels, type Side } from './panelFit'
 import { useAgentChanges, useTellAgent } from '../agent/agentStore'
+import { AgentButton } from '../agent/Agent'
+import RatingReasons from '../ai/RatingReasons'
 import { useAi } from '../ai/useAi'
 import {
   acceptedMessage,
@@ -2792,6 +2794,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         aids={aids}
         onToggleAid={toggleAid}
       />
+      {photoOnly ? (
+        <div className="safe-top absolute right-2 top-2 z-20">
+          <AgentButton onPhoto />
+        </div>
+      ) : null}
       {comparable && !photoOnly && !comparing ? (
         <SplitButton active={split} onChange={setSplit} />
       ) : null}
@@ -2800,6 +2807,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : null}
     </div>
   )
+  const ratingReasons =
+    currentPhoto && suggestions[currentPhoto.id] ? (
+      <RatingReasons
+        key={currentPhoto.id}
+        assetId={currentPhoto.id}
+        basis={currentPhoto.rating ? currentAssetDetail?.metadata_state?.rating_basis : null}
+      />
+    ) : null
   const cropControls =
     cropping && cropDraft ? (
       <CropControls
@@ -2834,6 +2849,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       facts={photoFacts}
       description={currentAssetDetail?.description}
       suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
+      reasons={ratingReasons}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
       metadataWarnings={metadataWarnings}
@@ -2972,7 +2988,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   return (
     <SuggestionsContext.Provider value={suggestions}>
       <div
-        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
       >
         {photoOnly ? null : (
           <TopBar
@@ -3271,6 +3287,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 facts={photoFacts}
                 description={currentAssetDetail?.description}
                 suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
+                reasons={ratingReasons}
                 metadataSummary={metadataSummary}
                 metadataRows={metadataRows}
                 metadataWarnings={metadataWarnings}

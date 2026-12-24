@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { withBase } from '../../../shared/api/base'
 import type { SimilarShot } from '../../../shared/api/similar'
+import { AgentButton } from '../../agent/Agent'
+import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { trapTab } from '../../../shared/trapTab'
@@ -33,6 +35,8 @@ export default function SimilarViewer({
   const [view, setView] = useState(WHOLE)
   const photo = shots[index].asset
   const leaves = leaving.has(photo.asset_id)
+  const asking = useAgentOpen()
+  useTellAgent({ photo_id: photo.asset_id, label: photo.original_filename ?? undefined }, 'over')
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -76,11 +80,11 @@ export default function SimilarViewer({
     <div
       ref={dialogRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!asking}
       aria-label="Similar photos"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button
@@ -98,6 +102,7 @@ export default function SimilarViewer({
             {photo.asset_id === bestId ? ' · Suggested' : ''}
           </p>
         </div>
+        <AgentButton onPhoto />
         <button
           type="button"
           onClick={() => onToggle(photo.asset_id)}
@@ -132,7 +137,7 @@ export default function SimilarViewer({
       <div
         role="group"
         aria-label="Shots"
-        className="flex flex-shrink-0 gap-2 overflow-x-auto p-2 short:p-1"
+        className="viewer-actions flex flex-shrink-0 gap-2 overflow-x-auto p-2 short:p-1"
       >
         {shots.map(({ asset }, position) => (
           <button

@@ -72,10 +72,53 @@ class AiState(BaseModel):
     waiting: int
     done: int
     failed: int
+    # Of those that are done: judged by an earlier version, which kept no reasons.
+    unexplained: int
 
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiAnalyze(BaseModel):
+    # Look once more at photos that were judged already.
+    again: bool = False
+    # Otherwise all that were never analyzed or, again, those without reasons.
+    asset_ids: Optional[List[UUID]] = Field(default=None, max_length=20_000)
+
+
+class AiOpinionPart(BaseModel):
+    name: Literal["technique", "composition", "subject"]
+    # From 0 to 100.
+    score: int
+    # Its share of the whole score.
+    weight: float
+    reason: Optional[str]
+
+
+class AiOpinion(BaseModel):
+    """What the suggested rating of a photo is based on."""
+
+    # From 0 to 100, and the stars that follow from it.
+    score: int
+    rating: int
+    # What the photo seems to aim for, by which it was judged.
+    intent: Optional[str]
+    # Without reasons if an earlier version judged the photo.
+    parts: List[AiOpinionPart]
+    # What developing or cropping could make better.
+    improve: List[str]
+    judge: Optional[str]
+    judged_at: Optional[UtcDatetime]
+
+
+class RatingBasis(BaseModel):
+    """Who gave the stars, if it was not the user, and why."""
+
+    # A suggestion that was taken over, or the assistant in the chat.
+    by: Literal["ai", "assistant"]
+    reason: Optional[str] = None
+    at: UtcDatetime
 
 
 class AiQuestion(BaseModel):
@@ -469,6 +512,7 @@ class MetadataStateOut(BaseModel):
     color_label: ColorLabel
     picked: bool
     rejected: bool
+    rating_basis: Optional[RatingBasis] = None
     edits: Optional[Dict[str, Any]] = None
     source_project_id: Optional[UUID] = None
     created_at: UtcDatetime
@@ -641,6 +685,8 @@ class ProjectAssetPreviewUpdate(BaseModel):
 class AssetInteractionUpdate(BaseModel):
     asset_ids: List[UUID] = Field(default_factory=list, min_length=1)
     rating: Optional[int] = Field(default=None, ge=0, le=5)
+    # Only from the assistant: why it gave these stars.
+    rating_reason: Optional[str] = Field(default=None, max_length=600)
     color_label: Optional[ColorLabel] = None
     picked: Optional[bool] = None
     rejected: Optional[bool] = None
@@ -1660,6 +1706,74 @@ class FoundObjectOut(BaseModel):
     scores: list[float]
     #: Base64 of 256 x 256 values for the whole photo. The edge is at 127.5.
     masks: list[str]
+
+
+#: A place in the upright photo before its crop, as fractions of width and height.
+Place = Tuple[Share, Share]
+
+
+def _is_box(value: Tuple[float, float, float, float]) -> Tuple[float, ...]:
+    if value[0] >= value[2] or value[1] >= value[3]:
+        raise ValueError("Give left, top, right and bottom")
+    return value
+
+
+#: Left, top, right and bottom.
+PhotoBox = Annotated[Tuple[Share, Share, Share, Share], AfterValidator(_is_box)]
+
+
+class ObjectSelection(BaseModel):
+    """What is at some places or in a box, with its exact edge."""
+
+    type: Literal["object"]
+    points: List[Place] = Field(default_factory=list, max_length=20)
+    not_points: List[Place] = Field(default_factory=list, max_length=20)
+    box: Optional[PhotoBox] = None
+
+    @model_validator(mode="after")
+    def _says_where(self) -> "ObjectSelection":
+        if not self.points and not self.box:
+            raise ValueError("An object needs points or a box")
+        return self
+
+
+class SkySelection(BaseModel):
+    type: Literal["sky"]
+
+
+class OutlineSelection(BaseModel):
+    """The inside of a line that somebody drew roughly."""
+
+    type: Literal["outline"]
+    points: List[Place] = Field(min_length=3, max_length=200)
+
+
+class BrushSelection(BaseModel):
+    """What was painted roughly, fitted to the edges in the photo."""
+
+    type: Literal["brush"]
+    strokes: Strokes
+
+
+SelectionIn = Annotated[
+    Union[ObjectSelection, SkySelection, OutlineSelection, BrushSelection],
+    Field(discriminator="type"),
+]
+
+
+class SelectionOut(BaseModel):
+    #: Name of the mask, for an `ImageMask`.
+    image: str
+    #: The share of the photo it covers.
+    covered: float
+
+
+class MaskViewIn(BaseModel):
+    mask: List[MaskPart] = Field(min_length=1, max_length=20)
+    #: What to show of the photo.
+    part: PhotoBox = (0.0, 0.0, 1.0, 1.0)
+    #: Long edge of the answer in pixels.
+    size: int = Field(default=768, ge=64, le=1536)
 
 
 class CameraProfileOut(BaseModel):

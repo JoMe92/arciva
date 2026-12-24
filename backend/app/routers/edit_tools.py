@@ -1,5 +1,6 @@
 import asyncio
 import base64
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services import derivatives, edit_models, object_tools
+from ..services import derivatives, edit_images, edit_models, object_tools, selections
 from ..storage import PosixStorage
 
 router = APIRouter(
@@ -36,14 +37,10 @@ async def get_edit_model(name: str):
     )
 
 
-@router.post("/assets/{asset_id}/objects", response_model=schemas.FoundObjectOut)
-async def find_object(
-    asset_id: UUID,
-    body: schemas.FindObjectIn,
-    db: AsyncSession = Depends(get_db),
-    user: models.User = Depends(get_current_user),
-):
-    """The object at some points of a photo, for devices that cannot find it."""
+async def _preview_of(
+    db: AsyncSession, asset_id: UUID, user: models.User
+) -> tuple[str, Path]:
+    """The preview of a photo, and a name for its content."""
     asset = await db.scalar(
         select(models.Asset).where(
             models.Asset.id == asset_id, models.Asset.user_id == user.id
@@ -57,11 +54,71 @@ async def find_object(
     if not asset or not file:
         raise HTTPException(404, "The photo is not available.")
     key = f"{asset.sha256}/{file[0]}"
-    # This takes a while and needs no connection to the database.
+    # What follows takes a while and needs no connection to the database.
     await db.close()
+    return key, file[1]
+
+
+@router.post(
+    "/assets/{asset_id}/selections",
+    response_model=schemas.SelectionOut,
+    status_code=201,
+)
+async def select_part(
+    asset_id: UUID,
+    body: schemas.SelectionIn,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> schemas.SelectionOut:
+    """Makes an exact mask of the sky, an object or what was drawn roughly, and keeps it
+    for the edits of the photo. For somebody who cannot paint, such as the assistant."""
+    key, preview = await _preview_of(db, asset_id, user)
+    try:
+        selection = await selections.select(key, preview, body)
+        name = await asyncio.to_thread(
+            edit_images.store, PosixStorage.from_env(), asset_id, selection.png
+        )
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
+    except selections.NothingFound as exc:
+        raise HTTPException(422, str(exc)) from None
+    return schemas.SelectionOut(image=name, covered=round(selection.covered, 4))
+
+
+@router.post(
+    "/assets/{asset_id}/mask-view",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+async def view_mask(
+    asset_id: UUID,
+    body: schemas.MaskViewIn,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> Response:
+    """The photo with a mask in red and a grid of places, for checking the mask."""
+    _, preview = await _preview_of(db, asset_id, user)
+    folder = PosixStorage.from_env().edit_images(asset_id)
+    try:
+        jpeg, covered = await selections.show(preview, body, folder)
+    except (ValueError, OSError):
+        raise HTTPException(422, "This mask cannot be shown.") from None
+    headers = {"Cache-Control": "no-store", "X-Covered": f"{covered:.4f}"}
+    return Response(jpeg, media_type="image/jpeg", headers=headers)
+
+
+@router.post("/assets/{asset_id}/objects", response_model=schemas.FoundObjectOut)
+async def find_object(
+    asset_id: UUID,
+    body: schemas.FindObjectIn,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    """The object at some points of a photo, for devices that cannot find it."""
+    key, preview = await _preview_of(db, asset_id, user)
     points = [(point.x, point.y, point.keep) for point in body.points]
     try:
-        scores, masks = await object_tools.find_object(key, file[1], points)
+        scores, masks = await object_tools.find_object(key, preview, points)
     except edit_models.ModelUnavailable:
         raise HTTPException(503, _NOT_LOADED) from None
     return schemas.FoundObjectOut(

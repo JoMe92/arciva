@@ -14,6 +14,7 @@ from backend.app import models, schemas
 from backend.app.services import agent, agent_tools, guide
 
 from test_image_pipeline import add_photo  # noqa: F401
+from test_object_tools import _with_preview
 from test_turning import _photo
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
@@ -393,7 +394,7 @@ async def test_costs_little_before_anything_is_asked(chat):
     size = sum(
         len(tool.description) + len(json.dumps(tool.input_schema)) for tool in tools
     )
-    assert size + len(agent.INSTRUCTIONS) < 22_000
+    assert size + len(agent.INSTRUCTIONS) < 23_500
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
 
@@ -423,3 +424,185 @@ async def test_camera_profile_is_set_and_survives_other_looks(
     assert await profile(ids[1]) == "fujifilm-velvia"
     with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
         await call("adjust_photos", photos=first, advanced={"profile": "velvia"})
+
+
+@pytest.mark.asyncio
+async def test_develops_only_a_part_of_a_photo(chat, add_photo):  # noqa: F811
+    asset = await _with_preview(add_photo, _photo((900, 600)))
+    project = str(add_photo.project_id)
+    call = await chat(project_id=project, photo_id=asset.id)
+
+    async def layers():
+        details = await call.details(asset.id)
+        return details["in_project"]["adjustments"].get("layers") or []
+
+    with pytest.raises(Exception, match="needs an area"):
+        await call("adjust_part", photo="open", layer="Sky", exposure=-0.5)
+    with pytest.raises(Exception, match="not complete"):
+        broken = [{"type": "linear", "from": [0, 0]}]
+        await call("adjust_part", photo="open", layer="Sky", exposure=-1, area=broken)
+    assert await layers() == []
+
+    sky = [
+        {"type": "linear", "from": [0.5, 0.2], "to": [0.5, 0.5]},
+        {"type": "luma", "min": 0.6, "max": 1, "op": "intersect"},
+    ]
+    said = await call(
+        "adjust_part", photo="open", layer="Sky", area=sky, exposure=-0.5, dehaze=0.2
+    )
+    assert "Adjusted “Sky” in 1 photo" in said
+    [layer] = await layers()
+    assert layer["mask"][0]["from"] == [0.5, 0.2]
+    assert layer["mask"][1]["op"] == "intersect"
+
+    # The same name again changes the layer and keeps the rest.
+    await call("adjust_part", photo="open", layer="Sky", exposure=-0.8, opacity=0.5)
+    [layer] = await layers()
+    assert layer["adjustments"]["exposure"]["exposure"] == -0.8
+    assert layer["adjustments"]["dehaze"]["amount"] == 0.2
+    assert layer["opacity"] == 0.5
+    levels = {"levels": {"master": {"gamma": 1.2}}, "texture": {"amount": -0.3}}
+    await call("adjust_part", photo="open", layer="Sky", advanced=levels)
+    [layer] = await layers()
+    assert layer["adjustments"]["texture"]["amount"] == -0.3
+    assert layer["adjustments"]["exposure"]["exposure"] == -0.8
+    with pytest.raises(Exception, match="has no 'crop'"):
+        turned = {"crop": {"rotation": 2}}
+        await call("adjust_part", photo="open", layer="Sky", advanced=turned)
+    assert len(layer["mask"]) == 2
+
+    await call("adjust_part", photo="open", layer="Sky", remove=True)
+    assert await layers() == []
+    await call.undo()
+    assert await layers() == []
+
+
+@pytest.mark.asyncio
+async def test_finds_paints_and_checks_a_part(
+    chat, add_photo, monkeypatch  # noqa: F811
+):
+    from backend.app.services import object_tools
+
+    asset = await _with_preview(add_photo, _photo((901, 601)))
+    asked = []
+
+    async def find_object(key, preview, points, box=None, part=None):
+        asked.append((points, box, part))
+        answer = bytearray(256 * 256)
+        for row in range(64, 192):
+            answer[row * 256 + 64 : row * 256 + 192] = b"\xff" * 128
+        return [0.9], [bytes(answer)]
+
+    monkeypatch.setattr(object_tools, "find_object", find_object)
+    call = await chat(project_id=str(add_photo.project_id), photo_id=asset.id)
+    dog = {"type": "object", "box": [0.2, 0.2, 0.8, 0.8], "not_points": [[0.1, 0.1]]}
+
+    async def layers():
+        details = await call.details(asset.id)
+        return details["in_project"]["adjustments"].get("layers") or []
+
+    # A try changes nothing.
+    whole = [0, 0, 1, 1]
+    result = await call.server.call_tool(
+        "adjust_part",
+        {"photo": "open", "layer": "Dog", "area": [dog], "show_mask": whole},
+    )
+    content = getattr(result, "content", result)
+    assert content[0].text.startswith("The mask is red here and covers 2")
+    assert content[1].type == "image"
+    assert asked[0] == ([(0.1, 0.1, False)], (0.2, 0.2, 0.8, 0.8), None)
+    assert await layers() == []
+
+    paint = {"points": [0.1, 0.1, 0.3, 0.1], "radius": 0.02, "hardness": 0.5}
+    brush = {"type": "brush", "strokes": [paint], "op": "subtract"}
+    said = await call(
+        "adjust_part", photo="open", layer="Dog", area=[dog, brush], exposure=0.4
+    )
+    assert "The mask is red" in said
+    [layer] = await layers()
+    # What was painted stays strokes, which the user can change with the brush.
+    assert [part["type"] for part in layer["mask"]] == ["image", "brush"]
+    snapped = [{**brush, "op": "add", "snap": True}]
+    await call("adjust_part", photo="open", layer="Dog", area=snapped)
+    [layer] = await layers()
+    assert [part["type"] for part in layer["mask"]] == ["image"]
+
+    async def find_nothing(*_, **__):
+        return [0.5], [bytes(256 * 256)]
+
+    monkeypatch.setattr(object_tools, "find_object", find_nothing)
+    with pytest.raises(Exception, match="no clear object"):
+        await call("adjust_part", photo="open", layer="Cat", area=[dog], exposure=0.4)
+
+
+@pytest.mark.asyncio
+async def test_looks_closely_with_places(chat, add_photo):  # noqa: F811
+    asset = await add_photo(_photo((903, 603)), "near.jpg")
+    call = await chat(project_id=str(add_photo.project_id), photo_id=asset.id)
+    part = [0.25, 0.25, 0.5, 0.5]
+    shown = await call("look", photos="open", grid=True, part=part)
+    with Image.open(io.BytesIO(base64.b64decode(shown.data))) as image:
+        assert image.width / image.height == pytest.approx(903 / 603, abs=0.02)
+    with pytest.raises(Exception, match="left, top, right and bottom"):
+        await call("look", photos="open", part=[0.5, 0.5, 0.2, 0.9])
+
+
+@pytest.mark.asyncio
+async def test_compares_all_edited_photos_with_numbers(
+    chat, client, add_photo  # noqa: F811
+):
+    photos = [
+        (await add_photo(_photo((904 + n, 604)), f"{n}.jpg")).id for n in range(4)
+    ]
+    project = await project_with(client, "Series", photos)
+    call = await chat(project_id=project)
+    with pytest.raises(Exception, match="not two photos"):
+        await call("compare_photos")
+    for photo, exposure in zip(photos[:3], (0.1, 0.1, -1.5)):
+        await call("adjust_photos", photos=call.n(photo), exposure=exposure)
+    said = await call("compare_photos")
+    lines = {line.split("|")[0]: line for line in said.splitlines() if "|" in line}
+    numbers = [call.n(photo) for photo in photos]
+    # The one without edits is not part of it.
+    assert set(numbers[:3]) <= lines.keys() and numbers[3] not in lines
+    assert "darker" in lines[numbers[2]] and "darker" not in lines[numbers[0]]
+
+
+@pytest.mark.asyncio
+async def test_knows_what_a_rating_is_based_on(
+    chat, client, add_photo, TestSessionLocal  # noqa: F811
+):
+    asset = await add_photo(_photo((902, 602)), "tiles.jpg")
+    call = await chat(project_id=str(add_photo.project_id), photo_id=asset.id)
+    assert (await call.details(asset.id))["ai_rating"] == "not judged yet"
+
+    numbers = {"technique": 25, "composition": 30, "subject": 28}
+
+    async def judged(details):
+        async with TestSessionLocal() as db:
+            await db.merge(
+                models.PhotoAnalysis(
+                    asset_id=asset.id,
+                    user_id=USER,
+                    status=models.AnalysisStatus.DONE,
+                    description="Paint on tiles.",
+                    score=28,
+                    details=details,
+                )
+            )
+            await db.commit()
+        return (await call.details(asset.id))["ai_rating"]
+
+    before = await judged(numbers)
+    assert before["suggested_stars"] == 1 and "Do not guess" in before["note"]
+    reasons = {name: f"About {name}." for name in numbers}
+    known = await judged({**numbers, "reasons": reasons, "improve": ["more contrast"]})
+    assert known["composition"]["reason"] == "About composition."
+    assert known["improve"] == ["more contrast"] and "note" not in known
+
+    await call("rate_photos", photos="open", stars=4, reason="Strong shapes.")
+    details = await call.details(asset.id)
+    assert details["in_project"]["stars_by"]["reason"] == "Strong shapes."
+    await call("rate_photos", photos="open", stars=3)
+    details = await call.details(asset.id)
+    assert details["in_project"]["stars_by"] == "the user, or not known"

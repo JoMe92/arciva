@@ -18,6 +18,7 @@ const SIGNED_OUT: AiState = {
   waiting: 0,
   done: 0,
   failed: 0,
+  unexplained: 0,
 }
 const ON = { ...SIGNED_OUT, signed_in: true, enabled: true }
 

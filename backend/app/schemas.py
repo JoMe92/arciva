@@ -383,6 +383,8 @@ class UploadInitIn(BaseModel):
     filename: str
     size_bytes: int
     mime: str
+    # Where the file was, from the folder the user chose.
+    folder: Optional[str] = Field(default=None, max_length=4000)
 
 
 class UploadInitOut(BaseModel):
@@ -505,6 +507,8 @@ class AssetListItem(BaseModel):
     rejected: bool = False
     metadata_source_project_id: Optional[UUID] = None
     metadata_state: Optional[PhotoEdits] = None
+    # Imported from a folder for finished photos, so it is no original.
+    exported: bool = False
 
 
 class StackedPhotos(BaseModel):
@@ -603,6 +607,9 @@ class AssetDetail(BaseModel):
     format: Optional[str] = None
     pixel_format: Optional[str] = None
     pixel_hash: Optional[str] = None
+    # The folders the file was in when it was imported.
+    folders: List[str] = Field(default_factory=list)
+    exported: bool = False
 
 
 class AssetProjectUsage(BaseModel):
@@ -1029,7 +1036,8 @@ class HubAssetProjectRef(BaseModel):
 class HubAsset(BaseModel):
     asset_id: UUID
     original_filename: Optional[str] = None
-    type: Literal["JPEG", "RAW"]
+    type: Literal["JPEG", "RAW", "VIDEO"]
+    exported: bool = False
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None
@@ -1109,6 +1117,13 @@ class ImageHubFacet(BaseModel):
 class ImageHubFacets(BaseModel):
     cameras: List[ImageHubFacet]
     lenses: List[ImageHubFacet]
+
+
+class ImageHubFolder(BaseModel):
+    path: str
+    # Including the folders below.
+    asset_count: int
+    exported: bool
 
 
 class PhotoPlace(BaseModel):
@@ -1715,7 +1730,9 @@ class AlbumFilters(BaseModel):
 
     search: Optional[str] = Field(None, min_length=1, max_length=200)
     types: Optional[
-        Annotated[List[Literal["JPEG", "RAW"]], Field(min_length=1, max_length=2)]
+        Annotated[
+            List[Literal["JPEG", "RAW", "VIDEO"]], Field(min_length=1, max_length=3)
+        ]
     ] = None
     ratings: Optional[
         Annotated[
@@ -1730,6 +1747,7 @@ class AlbumFilters(BaseModel):
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
+    origin: Optional[Literal["original", "export"]] = None
     area: Optional[MapArea] = None
 
 

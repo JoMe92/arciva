@@ -14,10 +14,18 @@ from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
 from ..services import originals_archive, similar, upright
 from ..services.derivatives import derivative_urls
+from ..services.folders import (
+    count_folders,
+    folder_paths,
+    in_folder,
+    load_folders,
+    origin_condition,
+)
 from ..services.http_range import parse_range
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
@@ -180,7 +188,12 @@ async def _filter_conditions(
             )
         )
         conditions.extend(
-            search_condition(str(search), PHOTO_DATE, [tuple(row) for row in rows])
+            search_condition(
+                str(search),
+                PHOTO_DATE,
+                [tuple(row) for row in rows],
+                await folder_paths(db, user_id),
+            )
         )
     if cameras := data.get("cameras"):
         conditions.append(models.Asset.camera.in_(cameras))
@@ -188,11 +201,19 @@ async def _filter_conditions(
         conditions.append(models.Asset.lens.in_(lenses))
 
     types = set(data.get("types") or [])
-    if types == {"RAW"}:
-        conditions.append(func.upper(models.Asset.format) == "RAW")
-    elif types == {"JPEG"}:
-        # Every format except RAW is shown as JPEG.
-        conditions.append(func.upper(models.Asset.format) != "RAW")
+    asset_format = func.upper(models.Asset.format)
+    kinds = {
+        "RAW": asset_format == "RAW",
+        "VIDEO": asset_format.in_(VIDEO_FORMATS),
+        # Every other format is shown as JPEG.
+        "JPEG": asset_format.not_in({"RAW", *VIDEO_FORMATS}),
+    }
+    if types and not types.issuperset(kinds):
+        conditions.append(or_(*(kinds[t] for t in kinds if t in types)))
+    if origin := data.get("origin"):
+        if origin not in ("original", "export"):
+            raise HTTPException(422, "origin must be original or export")
+        conditions.append(origin_condition(origin))
 
     if ratings := data.get("ratings"):
         conditions.append(func.coalesce(models.MetadataState.rating, 0) >= min(ratings))
@@ -318,12 +339,19 @@ def hub_asset(
     pair_id: UUID | None,
     storage: PosixStorage,
     suggestion: Suggestion | None = None,
+    exported: bool = False,
 ) -> schemas.HubAsset:
+    asset_format = (asset.format or "").upper()
     state = projects[0].metadata_state if projects else None
     return schemas.HubAsset(
         asset_id=asset.id,
         original_filename=asset.original_filename,
-        type="RAW" if (asset.format or "").upper() == "RAW" else "JPEG",
+        type=(
+            "RAW"
+            if asset_format == "RAW"
+            else "VIDEO" if asset_format in VIDEO_FORMATS else "JPEG"
+        ),
+        exported=exported,
         width=asset.width,
         height=asset.height,
         created_at=asset.created_at,
@@ -382,6 +410,20 @@ async def list_hub_facets(
         cameras=await values(models.Asset.camera),
         lenses=await values(models.Asset.lens),
     )
+
+
+@router.get("/folders", response_model=list[schemas.ImageHubFolder])
+async def list_hub_folders(
+    filters: str | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[schemas.ImageHubFolder]:
+    """The folders photos were imported from, each after the one it is in."""
+    photos = await _matching_photos(db, current_user.id, filters, None)
+    return [
+        schemas.ImageHubFolder(**folder._asdict())
+        for folder in await count_folders(db, current_user.id, photos)
+    ]
 
 
 async def _matching_photos(
@@ -490,11 +532,12 @@ async def list_hub_matches(
 
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
 async def list_hub_assets(
-    mode: Literal["all", "project", "date"] = Query("project"),
+    mode: Literal["all", "project", "date", "folder"] = Query("project"),
     project_id: UUID | None = Query(None),
     year: int | None = Query(None, ge=1, le=9998),
     month: int | None = Query(None, ge=1, le=12),
     day: int | None = Query(None, ge=1, le=31),
+    folder: str | None = Query(None, description="With the folders below it"),
     filters: str | None = Query(None),
     cursor: str | None = Query(None),
     limit: int = Query(100, ge=0, le=500),
@@ -503,6 +546,8 @@ async def list_hub_assets(
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage:
     photos = await _matching_photos(db, current_user.id, filters, project_id)
+    if folder:
+        photos = photos.where(in_folder(current_user.id, folder))
     for name, value in (("year", year), ("month", month), ("day", day)):
         if value:
             photos = photos.where(func.extract(name, PHOTO_DATE) == value)
@@ -555,6 +600,7 @@ async def list_hub_assets(
         by_id = {asset.id: asset for asset in rows.scalars()}
         storage = PosixStorage.from_env()
         suggestions = await load_suggestions(db, current_user.id, asset_ids)
+        folders = await load_folders(db, asset_ids)
         assets = [
             hub_asset(
                 by_id[asset_id],
@@ -562,6 +608,7 @@ async def list_hub_assets(
                 pairs.get(asset_id),
                 storage,
                 suggestions.get(asset_id),
+                asset_id in folders and folders[asset_id].exported,
             )
             for asset_id in asset_ids
         ]

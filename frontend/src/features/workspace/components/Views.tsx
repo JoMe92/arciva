@@ -32,6 +32,8 @@ import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { typeLabel } from '../photoFacts'
+import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -112,6 +114,11 @@ export function GridView({
                   fit="contain"
                 />
               )}
+              {p.type === 'VIDEO' || p.exported ? (
+                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
+                  {typeLabel(p)}
+                </span>
+              ) : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
                 <span
@@ -722,7 +729,7 @@ export function DetailView({
 
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
-    if (!cur) return null
+    if (!cur || cur.type === 'VIDEO') return null
     return {
       id: cur.id,
       preview_url: developedSrc,
@@ -909,7 +916,16 @@ export function DetailView({
   return (
     <div className={rootClass} style={{ gridTemplateRows }}>
       <div className="relative min-h-0 min-w-0 overflow-hidden">
-        {cur ? (
+        {cur?.type === 'VIDEO' ? (
+          <VideoPlayer
+            key={cur.id}
+            assetId={cur.id}
+            name={cur.name}
+            poster={cur.previewSrc}
+            onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
+            onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
+          />
+        ) : cur ? (
           <>
             <div
               className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
@@ -1254,7 +1270,7 @@ export function ThumbContent({ p }: { p: Photo }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
       <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
-        {p.displayType ?? p.type}
+        {typeLabel(p)}
       </span>
       {p.hasEdits ? (
         <span

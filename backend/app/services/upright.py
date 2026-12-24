@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import videos
 from .derivatives import MEDIUM_VARIANT, find_file, find_preview
 from .turning import turn_photos
 
@@ -157,7 +158,7 @@ async def find_turns(
     )
     turns: dict[UUID, int] = {}
     for asset in assets.all():
-        if not asset.sha256:
+        if not asset.sha256 or videos.supports(asset.original_filename):
             continue
         file = find_file(asset, MEDIUM_VARIANT, storage) or find_preview(asset, storage)
         if file is None:

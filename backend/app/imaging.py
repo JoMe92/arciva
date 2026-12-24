@@ -142,6 +142,9 @@ CAPTURE_DATE_TAGS = (
     "EXIF:CreateDate",
     "MakerNotes:DateTimeOriginal",
     "XMP:DateTimeOriginal",
+    # Phones note the time on the clock here, and the one in UTC in the next.
+    "QuickTime:CreationDate",
+    "XML:CreationDateValue",
     "QuickTime:CreateDate",
     "XMP:CreateDate",
     "IPTC:DateCreated",

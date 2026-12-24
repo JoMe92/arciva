@@ -36,6 +36,8 @@ export type AssetListItem = {
   rejected?: boolean
   metadata_source_project_id?: string | null
   metadata_state?: Pick<MetadataState, 'edits'> | null
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
 }
 
 export type AssetDerivative = {
@@ -82,6 +84,9 @@ export type AssetDetail = {
   pixel_format?: string | null
   pixel_hash?: string | null
   projects?: AssetProjectUsage[] | null
+  /** Where the file was when it was imported. */
+  folders?: string[]
+  exported?: boolean
 }
 
 export type MetadataState = {

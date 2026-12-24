@@ -32,6 +32,7 @@ from backend.app.services import (
     jobs,
     modern_photos,
     photo_merges,
+    videos,
 )
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
@@ -325,6 +326,10 @@ async def ingest_asset(ctx, asset_id: str):
                         )
 
             is_modern = modern_photos.supports(asset.original_filename)
+            is_video = videos.supports(asset.original_filename)
+            if is_video:
+                # Players turn videos on their own.
+                asset.turn = 0
 
             async def _pixels():
                 nonlocal raw_preview_bytes
@@ -343,6 +348,10 @@ async def ingest_asset(ctx, asset_id: str):
                     if is_modern:
                         raw_preview_bytes = await asyncio.to_thread(
                             modern_photos.to_jpeg, source_path
+                        )
+                    if is_video:
+                        raw_preview_bytes = await asyncio.to_thread(
+                            videos.picture, source_path
                         )
                     return await _process_photo_async(
                         raw_preview_bytes or source_path, asset.turn or 0
@@ -397,6 +406,9 @@ async def ingest_asset(ctx, asset_id: str):
                     width, height = height, width
             else:
                 warnings.append("DERIVATIVES_FAILED")
+            if is_video:
+                # Different videos can begin with the same picture.
+                pixel_hash = None
 
             if pixel_hash:
                 collision = (

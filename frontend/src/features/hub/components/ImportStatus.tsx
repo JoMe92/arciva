@@ -68,7 +68,8 @@ export default function ImportStatus() {
   if (!phase || hidden === view) return null
 
   const { total = 0, done = 0, known = 0 } = state ?? {}
-  const stopped = phase === 'preparing' && server?.running === false
+  const isAway = server !== undefined && server.originals !== 'connected'
+  const stopped = phase === 'preparing' && (server?.running === false || isAway)
   const title = {
     sending: `Importing ${Math.min(done + failed.length + 1, total)} of ${total}`,
     failed: `${countLabel(failed.length)} not imported`,
@@ -87,7 +88,9 @@ export default function ImportStatus() {
     sending: 'Keep this page open until all photos are uploaded.',
     failed: null,
     preparing: stopped
-      ? 'The server is not processing photos at the moment. They are safe and continue once it runs again.'
+      ? isAway
+        ? 'The storage with the originals is not connected. Your photos are safe and continue once it is back.'
+        : 'The server is not processing photos at the moment. They are safe and continue once it runs again.'
       : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
     done: knownNote,
     ready: null,

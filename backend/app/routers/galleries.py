@@ -37,7 +37,7 @@ PRIVATE_PAGE = {
 }
 
 
-def _out(gallery: models.Gallery) -> schemas.GalleryOut:
+def _out(gallery: models.Gallery, chosen: int = 0) -> schemas.GalleryOut:
     return schemas.GalleryOut(
         id=gallery.id,
         title=gallery.title,
@@ -52,6 +52,10 @@ def _out(gallery: models.Gallery) -> schemas.GalleryOut:
         has_password=gallery.password_hash is not None,
         views=gallery.views or 0,
         last_viewed_at=gallery.last_viewed_at,
+        selection=bool(gallery.selection),
+        selection_limit=gallery.selection_limit,
+        selection_sent_at=gallery.selection_sent_at,
+        chosen=chosen,
     )
 
 
@@ -90,7 +94,14 @@ async def list_galleries(
         .where(models.Gallery.user_id == user.id)
         .order_by(models.Gallery.created_at.desc())
     )
-    return [_out(gallery) for gallery in rows]
+    chosen = await db.execute(
+        select(models.GalleryChoice.gallery_id, func.count())
+        .join(models.Gallery, models.Gallery.id == models.GalleryChoice.gallery_id)
+        .where(models.Gallery.user_id == user.id, models.GalleryChoice.chosen)
+        .group_by(models.GalleryChoice.gallery_id)
+    )
+    counts = {gallery_id: count for gallery_id, count in chosen}
+    return [_out(gallery, counts.get(gallery.id, 0)) for gallery in rows]
 
 
 @router.post("", response_model=schemas.GalleryOut, status_code=201)
@@ -141,6 +152,9 @@ async def create_gallery(
         views=0,
         total=len(photo_ids),
         photos=[],
+        selection=body.selection,
+        selection_limit=body.selection_limit,
+        project_id=body.project_id,
     )
     db.add(gallery)
     await db.commit()
@@ -167,8 +181,50 @@ async def change_gallery(
     gallery.title = body.title
     gallery.downloads = body.downloads
     gallery.expires_at = body.expires_at
+    gallery.selection = body.selection
+    gallery.selection_limit = body.selection_limit
     await db.commit()
-    return _out(gallery)
+    choices = await galleries.choices(db, gallery_id)
+    return _out(gallery, sum(choice.chosen for choice in choices.values()))
+
+
+@router.get("/{gallery_id}/selection", response_model=schemas.GallerySelectionOut)
+async def gallery_selection(
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.GallerySelectionOut:
+    photos = await galleries.visible_photos(db, gallery)
+    project_id = await db.scalar(
+        select(models.Project.id).where(
+            models.Project.id == gallery.project_id,
+            models.Project.user_id == gallery.user_id,
+        )
+    )
+    return schemas.GallerySelectionOut(
+        project_id=project_id,
+        sent_at=gallery.selection_sent_at,
+        message=gallery.selection_message or "",
+        photos=[
+            schemas.GalleryChosenPhoto(
+                asset_id=photos[number]["asset_id"],
+                number=number,
+                chosen=choice.chosen,
+                note=choice.note,
+            )
+            for number, choice in (await galleries.choices(db, gallery.id)).items()
+            if number in photos and (choice.chosen or choice.note)
+        ],
+    )
+
+
+@router.post("/{gallery_id}/selection/reopen", status_code=204)
+async def reopen_selection(
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    """Visitors can change their selection again."""
+    gallery.selection_sent_at = None
+    await db.commit()
 
 
 @router.delete("/{gallery_id}", status_code=204)
@@ -281,17 +337,59 @@ async def shared_gallery(
             .execution_options(synchronize_session=False)
         )
         await db.commit()
+    choices = await galleries.choices(db, gallery.id) if gallery.selection else {}
     return schemas.SharedGalleryOut(
         title=gallery.title,
         downloads=gallery.downloads,
         complete=galleries.status(gallery) != "rendering",
         photos=[
             schemas.SharedPhoto(
-                number=number, width=photo["width"], height=photo["height"]
+                number=number,
+                width=photo["width"],
+                height=photo["height"],
+                chosen=number in choices and choices[number].chosen,
+                note=choices[number].note if number in choices else "",
             )
             for number, photo in photos.items()
         ],
+        selection=bool(gallery.selection),
+        selection_limit=gallery.selection_limit,
+        selection_sent=gallery.selection_sent_at is not None,
     )
+
+
+async def _open_selection(
+    gallery: models.Gallery = Depends(_shared_gallery),
+) -> models.Gallery:
+    if not gallery.selection:
+        raise HTTPException(403, "The owner does not ask for a selection.")
+    if gallery.selection_sent_at is not None:
+        raise HTTPException(409, "The selection was already sent.")
+    return gallery
+
+
+@public_router.put("/choices/{number}", status_code=204, max_body_size=4096)
+async def choose_photo(
+    number: int,
+    body: schemas.GalleryChoiceIn,
+    gallery: models.Gallery = Depends(_open_selection),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    if number not in await galleries.visible_photos(db, gallery):
+        raise HTTPException(404, "Photo not found")
+    await galleries.choose(db, gallery.id, number, body.chosen, body.note)
+
+
+@public_router.post("/choices/send", status_code=204, max_body_size=16384)
+async def send_selection(
+    body: schemas.GallerySelectionIn,
+    gallery: models.Gallery = Depends(_open_selection),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    """The visitors have finished."""
+    gallery.selection_sent_at = datetime.now(timezone.utc)
+    gallery.selection_message = body.message.strip()
+    await db.commit()
 
 
 @public_router.get("/photos/{number}/{size}")

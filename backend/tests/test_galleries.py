@@ -66,6 +66,9 @@ async def _share(client, *assets, **options) -> dict:
     return next(g for g in all_ if g["id"] == created.json()["id"])
 
 
+_unmarked = {"chosen": False, "note": ""}
+
+
 def _folder(gallery: dict) -> Path:
     return galleries.folder(PosixStorage.from_env(), uuid.UUID(gallery["id"]))
 
@@ -87,9 +90,12 @@ async def test_visitors_see_edited_copies(client, visitor, add_photo):  # noqa: 
         "downloads": False,
         "complete": True,
         "photos": [
-            {"number": 1, "width": 400, "height": 400},
-            {"number": 2, "width": 600, "height": 400},
+            {**_unmarked, "number": 1, "width": 400, "height": 400},
+            {**_unmarked, "number": 2, "width": 600, "height": 400},
         ],
+        "selection": False,
+        "selection_limit": None,
+        "selection_sent": False,
     }
     assert "noindex" in shown.headers["x-robots-tag"]
     assert shown.headers["referrer-policy"] == "no-referrer"

@@ -73,6 +73,18 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 **Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
+### Let visitors choose photos
+
+A client or friend can mark the photos they want, for example for prints or a photo book.
+
+1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change**. If you want, enter how many photos they should choose. They see the number, but can choose more.
+2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
+3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
+
+Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
+
+All visitors of a link share one selection. If several people should choose on their own, share a gallery with each of them.
+
 A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can open it, so export the photos and send them instead.
 
 If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.

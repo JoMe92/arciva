@@ -28,6 +28,8 @@ export function ShareGalleryDialog({
     title,
     downloads: false,
     expires_at: inDays(USUAL_DAYS),
+    selection: false,
+    selection_limit: null,
   }))
   const create = useMutation({
     mutationFn: () =>

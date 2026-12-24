@@ -90,7 +90,6 @@ function renderLibrary() {
 }
 
 const NO_CHANGES = { until: 'now', complete: true, processing: 0, developing: 0, ids: [] }
-const SLOW = { timeout: 5000 }
 
 const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
 
@@ -386,7 +385,7 @@ describe('Library', () => {
     const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
     fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
 
-    expect(await screen.findByRole('button', { name: /^new.jpg/ }, SLOW)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^new.jpg/ })).toBeInTheDocument()
     expect(await tile('one')).toBeInTheDocument()
     expect(screen.getByText('241 photos')).toBeInTheDocument()
     // Only the new photo was loaded, not the whole library.
@@ -406,7 +405,7 @@ describe('Library', () => {
     vi.mocked(fetchLibraryChanges).mockClear()
     vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
     act(() => expectChanges())
-    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled(), SLOW)
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled())
     expect(fetchAssets).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
     await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(before + 1))

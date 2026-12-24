@@ -1,8 +1,23 @@
 import { request } from './request'
 
+export type OriginalsState = 'connected' | 'not_prepared' | 'not_connected' | 'not_writable'
+
 export type ProcessingState = {
   /** False while imported photos wait without anybody working on them. */
   running: boolean
+  /** Anything but "connected" lets imports wait, although the worker runs. */
+  originals: OriginalsState
+}
+
+export type OriginalsPlace = {
+  /** False if the originals are in the usual folder, next to the previews. */
+  chosen: boolean
+  state: OriginalsState
+  folder: string | null
+  free_bytes: number | null
+  total_bytes: number | null
 }
 
 export const fetchProcessingState = () => request<ProcessingState>('/v1/processing')
+
+export const fetchOriginalsPlace = () => request<OriginalsPlace>('/v1/processing/originals')

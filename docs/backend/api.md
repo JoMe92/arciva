@@ -131,5 +131,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices.
 
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` has the folder of the originals and its free space, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
+
 
 `GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.

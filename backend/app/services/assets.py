@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
 from .photo_index import (
@@ -466,6 +467,8 @@ async def ensure_asset_metadata_populated(
             candidate = storage.path_from_key(asset.storage_uri)
         except ValueError:
             candidate = None
+        except OriginalsUnavailable:
+            return
         if candidate and candidate.exists():
             source_path = candidate
 

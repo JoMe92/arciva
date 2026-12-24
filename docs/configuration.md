@@ -43,6 +43,7 @@ These are paths inside the container. To change where data is on your disk, chan
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
+| `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 

@@ -17,6 +17,8 @@ from datetime import date, datetime, timezone
 from enum import Enum
 from uuid import UUID
 
+from .originals import LocationState
+
 
 def _with_time_zone(value: datetime) -> str:
     if value.tzinfo is None:
@@ -648,6 +650,19 @@ class PhotosTurn(BaseModel):
 class ProcessingState(BaseModel):
     # False while imported photos wait without anybody working on them.
     running: bool
+    # Anything but "connected" lets imports wait, although the worker runs.
+    originals: LocationState
+
+
+class OriginalsPlace(BaseModel):
+    """Where the originals are, if somebody chose a place for them."""
+
+    chosen: bool
+    state: LocationState
+    folder: Optional[str]
+    # None while the drive is gone.
+    free_bytes: Optional[int]
+    total_bytes: Optional[int]
 
 
 class NetworkAccess(BaseModel):

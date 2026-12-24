@@ -38,6 +38,7 @@ from .routers import (
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
+from .originals import OriginalsUnavailable
 from .services import jobs
 from .schema_utils import ensure_base_schema
 
@@ -221,6 +222,10 @@ def create_app() -> FastAPI:
     )
 
     app.add_middleware(RequestLogMiddleware)
+
+    @app.exception_handler(OriginalsUnavailable)
+    async def originals_unavailable(_request, exc: OriginalsUnavailable):
+        return JSONResponse({"detail": str(exc)}, status_code=503)
 
     app.include_router(auth.router)
     app.include_router(projects.router)

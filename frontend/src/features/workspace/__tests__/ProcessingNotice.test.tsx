@@ -16,13 +16,19 @@ const show = () =>
 beforeEach(() => vi.mocked(fetchProcessingState).mockReset())
 
 it('says that nobody processes the photos', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false })
+  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false, originals: 'connected' })
   show()
   expect((await screen.findByRole('status')).textContent).toContain('not being processed')
 })
 
+it('says that the drive with the originals is gone', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, originals: 'not_connected' })
+  show()
+  expect((await screen.findByRole('status')).textContent).toContain('storage with the originals')
+})
+
 it('stays silent while the worker runs', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true })
+  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, originals: 'connected' })
   show()
   await waitFor(() => expect(fetchProcessingState).toHaveBeenCalled())
   expect(screen.queryByRole('status')).toBeNull()

@@ -60,7 +60,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 ```text
 media/
   uploads/                       unfinished uploads
-  originals/<sha256>.<ext>       photos, and .xmp files for RAW ratings
+  originals/<sha256>.<ext>       photos, and .xmp files for RAW ratings (or in ORIGINALS_DIR)
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
   exports/                       finished exports
@@ -78,7 +78,7 @@ The database changes its own schema at the start, see [Change the database](../b
 3. The API puts the job `ingest_asset` into the queue.
 4. The worker calculates the checksum. If the account already has this photo, the existing one is used.
 5. In one pass, Rust decodes the photo and creates all previews, while exiftool reads the metadata.
-6. The file moves to `originals/`, and the photo becomes `READY`.
+6. The file moves to `originals/`, and the photo becomes `READY`. If the originals are on a [drive of their own](../network-storage.md) that is gone, the photo waits in the queue before step 4 (`backend/app/originals.py`).
 
 ### RAW photos
 

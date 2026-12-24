@@ -43,6 +43,8 @@ cp deploy/.env.arciva deploy/docker-compose.local.yml /path/to/backup/
 
 Move `arciva.sql` and `arciva-media.tar.gz` to another disk or machine as well. The settings contain passwords, so keep them private.
 
+If the originals are on a [drive of their own](network-storage.md), `arciva-media.tar.gz` does not contain them. Back up that drive separately.
+
 With SQLite, stop Arciva first (`arciva down`) and save the database folder in place of the first command:
 
 ```bash
@@ -103,6 +105,7 @@ After 10 wrong passwords within a minute, an address is blocked for a short time
 | A container restarts again and again | `arciva logs app`. Often a setting is wrong: paths must be absolute, and `ALLOWED_ORIGINS` must be a JSON list. |
 | Uploaded photos never become ready | `arciva ps`, then `arciva logs worker`. Restart with `arciva restart worker`. Check the free disk space with `df -h`. |
 | Uploads failed after a restart | Expected: a restart ends running uploads. Import the files again, finished ones are recognised. |
+| "The storage with the originals is not connected" | Check the drive, for example with `ls /mnt/photos`, then `arciva restart app worker`. See [Originals on a NAS](network-storage.md#when-the-drive-is-gone). |
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |

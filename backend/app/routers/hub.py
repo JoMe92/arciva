@@ -18,7 +18,6 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import originals_archive, similar, upright
 from ..services.derivatives import derivative_urls
-from ..services.http_range import parse_range
 from ..services.photo_dates import change_dates
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
@@ -28,9 +27,11 @@ from ..services.photo_suggestions import (
     Suggestion,
     load_suggestions,
     pick_condition,
+    stars_condition,
 )
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
+from ..utils.archive_response import send_archive
 from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
@@ -161,7 +162,7 @@ _ONLY = {
 
 
 async def _filter_conditions(
-    db: AsyncSession, filters: str | None, user_id: UUID
+    db: AsyncSession, filters: str | None, user_id: UUID, project_id: UUID | None
 ) -> list[ColumnElement[bool]]:
     """Translate the JSON filters of the client into conditions."""
     try:
@@ -194,7 +195,7 @@ async def _filter_conditions(
         conditions.append(func.upper(models.Asset.format) != "RAW")
 
     if ratings := data.get("ratings"):
-        conditions.append(func.coalesce(models.MetadataState.rating, 0) >= min(ratings))
+        conditions.append(stars_condition(user_id, min(ratings), project_id))
     if data.get("aiPicks"):
         conditions.append(await pick_condition(db, user_id))
     if only := data.get("only"):
@@ -397,7 +398,7 @@ async def _matching_photos(
         .where(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.user_id == user_id,
-            *await _filter_conditions(db, filters, user_id),
+            *await _filter_conditions(db, filters, user_id, project_id),
         )
     )
     if project_id:
@@ -691,29 +692,4 @@ async def download_originals(
         raise HTTPException(404, "There are no photos yet.")
     archive, etag = prepared
     filename = f"photos-{datetime.now():%Y-%m-%d}.zip"
-    headers = {
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "no-store",
-        "Content-Disposition": f'attachment; filename="{filename}"',
-        "ETag": etag,
-    }
-    part = None
-    # Another archive has to be sent from its start.
-    if range_header and if_range in (None, etag):
-        try:
-            part = parse_range(range_header, archive.size)
-        except ValueError:
-            raise HTTPException(
-                416,
-                "There is no such part of the archive.",
-                headers={"Content-Range": f"bytes */{archive.size}"},
-            ) from None
-    start, stop = part or (0, archive.size)
-    if part:
-        headers["Content-Range"] = f"bytes {start}-{stop - 1}/{archive.size}"
-    return StreamingResponse(
-        archive.write(start, stop),
-        status_code=206 if part else 200,
-        media_type="application/zip",
-        headers={**headers, "Content-Length": str(stop - start)},
-    )
+    return send_archive(archive, etag, filename, range_header, if_range)

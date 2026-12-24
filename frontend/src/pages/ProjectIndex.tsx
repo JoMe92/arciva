@@ -584,16 +584,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     setModalOpen(true)
   }, [])
 
+  const openNewProject = ({ id }: ProjectApiResponse) => {
+    setCreateError(null)
+    closeCreateModal()
+    queryClient.invalidateQueries({ queryKey: ['projects'] })
+    update(id)
+    navigate(`/projects/${id}`)
+  }
+
   const createMutation = useMutation({
     mutationFn: createProject,
-    onSuccess: (proj) => {
-      setCreateError(null)
-      closeCreateModal()
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      const newId = proj.id
-      update(newId)
-      navigate(`/projects/${newId}`)
-    },
+    onSuccess: openNewProject,
     onError: (err: unknown) => {
       setCreateError(err instanceof Error ? err.message : '')
     },
@@ -976,6 +977,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         open={modalOpen}
         onClose={closeCreateModal}
         onCreate={createProjectHandler}
+        onRestored={openNewProject}
         existingTags={allTags}
         busy={createMutation.isPending}
         error={createError}

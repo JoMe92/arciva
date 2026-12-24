@@ -53,7 +53,13 @@ import {
   type GridSelectOptions,
   type MobileWorkspacePanel,
 } from './types'
-import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
+import {
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -65,6 +71,7 @@ import {
   hasLook,
   hasPortableLook,
   copyGroups,
+  mirrorEdits,
   groupsToCopy,
   withFraming,
   withoutLook,
@@ -118,6 +125,7 @@ import { useAnalyzedPhotos } from '../ai/useAi'
 import {
   acceptedMessage,
   openSuggestion,
+  shownStars,
   SuggestionsContext,
   type Suggestions,
 } from '../ai/suggestions'
@@ -1285,6 +1293,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
   })
   const { matches, ranks } = finder
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
@@ -1298,7 +1312,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
           : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
-      const ratingOk = p.rating >= minStars
+      const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
@@ -1320,6 +1334,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showJPEG,
     showRAW,
     minStars,
+    suggestions,
     onlyPicked,
     hideRejected,
     filterColor,
@@ -2111,6 +2126,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
+  /** Each photo keeps its own crop and geometry. */
+  const mirrorOpenPhoto = useCallback(
+    (axis: MirrorAxis) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      transferEdits(
+        all ? selectedPhotoIds : [currentAssetId],
+        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        (own) => mirrorEdits(own, axis)
+      )
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+  )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
     (look: QuickFixState, ids: Iterable<string>, description: string) =>
@@ -2272,12 +2300,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     void remove()
   }
-  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
-    queryKey: ['ai-suggestions', id],
-    queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
-    staleTime: 60_000,
-  })
   const withSuggestion = (list: Photo[]) =>
     list.filter((photo) => openSuggestion(photo, suggestions))
   const acceptAiRatings = (list: Photo[]) => {
@@ -2429,6 +2451,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       photo: currentPhoto,
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
+      onMirror: mirrorOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
       cropping,
       local,
@@ -3408,12 +3431,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={() => setPrinting(false)}
           />
         ) : null}
-        <SocialMediaExportModal
-          isOpen={socialExportOpen}
-          onClose={() => setSocialExportOpen(false)}
-          photo={visible[current] ?? null}
-          adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
-        />
+        {socialExportOpen && visible[current] ? (
+          <SocialMediaExportModal
+            photos={actionCount > 1 ? selectedPhotos : [visible[current]]}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => setSocialExportOpen(false)}
+          />
+        ) : null}
       </div>
     </SuggestionsContext.Provider>
   )

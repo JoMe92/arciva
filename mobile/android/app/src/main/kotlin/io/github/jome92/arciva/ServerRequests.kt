@@ -5,6 +5,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
+import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 
 /**
@@ -18,11 +20,25 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val path = request.url.path.orEmpty()
         return when {
-            isForServer(path) -> null
+            // Films are played in parts, and downloads are not for the interface.
+            isForServer(path) && (request.method != "GET" || request.isForMainFrame || request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }) -> null
+            isForServer(path) -> request.url.encodedQuery.let { query ->
+                Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query")?.let(::response)
+            }
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
             else -> super.shouldInterceptRequest(view, request)
         }
     }
+
+    private fun response(answer: OfflineServer.Answer) = WebResourceResponse(
+        answer.type.substringBefore(';').trim(),
+        if ("json" in answer.type) "utf-8" else null,
+        answer.status,
+        // The WebView wants some text, and shows it nowhere.
+        if (answer.status == 200) "OK" else "Error",
+        answer.headers,
+        answer.content,
+    )
 
     companion object {
         fun isForServer(path: String) =

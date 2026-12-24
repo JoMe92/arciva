@@ -5,6 +5,7 @@ import { forgetImport } from '../hub/importPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
+import { forgetAccount, keepFor } from '../../shared/offline'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -68,6 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const handleLogin = useCallback(
     async (email: string, password: string, code?: string) => {
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
+      await keepFor(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -81,6 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         password,
         setup_code: setupCode,
       })
+      await keepFor(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -94,6 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
+    await forgetAccount()
     forgetImport()
     forgetVisits()
     queryClient.clear()

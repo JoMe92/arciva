@@ -27,10 +27,10 @@
 - [ ] 4.1 Memory cards and drives
   - [x] Import directly, or copied to the phone and compared first
   - [ ] Checked on a device with a card and a drive
-- [ ] 4.2 Synchronisation
+- [x] 4.2 Synchronisation
   - [x] Server: changes of a device are merged, nothing gets lost
   - [x] Interface: late changes are sent with what they were based on
-  - [ ] App: show and edit without a connection what was seen before, or is kept on the phone
+  - [x] App: show and edit without a connection what was seen before, or is kept on the phone
 - [ ] 4.3 Edit and export without a connection
 - [ ] 4.4 Free up space
   - [x] Deletes what the server has, after it has confirmed each file

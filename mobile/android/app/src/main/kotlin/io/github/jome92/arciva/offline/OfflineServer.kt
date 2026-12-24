@@ -1,0 +1,216 @@
+package io.github.jome92.arciva.offline
+
+import io.github.jome92.arciva.Cookies
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Whose answers are kept. Null if nobody is logged in, and then nothing is shown or kept. */
+interface Owner {
+    var account: String?
+
+    /** The place for the answers that this account got. */
+    fun store(account: String): AnswerStore
+}
+
+/**
+ * Answers the questions of the interface, if possible from the server, otherwise with what the
+ * server answered last. Pictures never change under the same address, so they are asked for once.
+ */
+class OfflineServer(
+    private val origin: String,
+    private val cookies: Cookies,
+    private val owner: Owner,
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** The connection is gone, or it is back. */
+    private val onChange: (connected: Boolean) -> Unit = {},
+) {
+    class Answer(val status: Int, val type: String, val headers: Map<String, String>, val content: InputStream)
+
+    @Volatile
+    var connected = true
+        private set
+
+    /** Until then, nobody waits for a server that has just not answered. */
+    private val nextTry = AtomicLong(0)
+
+    /** Null if this question is not for here: then the WebView asks the server itself. */
+    fun answer(path: String): Answer? = when (kindOf(path)) {
+        AnswerStore.Kind.PICTURE -> picture(path)
+        AnswerStore.Kind.LIST -> list(path)
+        null -> null
+    }
+
+    private fun picture(path: String): Answer {
+        val store = owner.account?.let(owner::store)
+        store?.find(AnswerStore.Kind.PICTURE, path)?.let { return answer(it, FOREVER) }
+        if (!mayTry()) return unavailable()
+        return try {
+            val got = ask(path, quick = false)
+            if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got)
+            got.answer(if (got.status == 200 && got.fixed) FOREVER else NEVER)
+        } catch (_: IOException) {
+            lost()
+            unavailable()
+        }
+    }
+
+    private fun list(path: String): Answer {
+        val stored = owner.account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
+        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        return try {
+            val got = ask(path, quick = stored != null)
+            if (got.status == 200) {
+                if (path == ME) learnOwner(got)
+                keep(AnswerStore.Kind.LIST, path, got)
+            }
+            // A proxy answers for a server that is not there.
+            if (got.status in GATEWAY && stored != null) answer(stored, NEVER) else got.answer(NEVER)
+        } catch (_: IOException) {
+            lost()
+            stored?.let { answer(it, NEVER) } ?: unavailable()
+        }
+    }
+
+    /** Brings the lists of a project up to date, after something was changed in it. */
+    fun refresh(prefix: String) {
+        val store = owner.account?.let(owner::store) ?: return
+        for (path in store.lists().filter { it == prefix || it.startsWith("$prefix/") || it.startsWith("$prefix?") }) {
+            if (!connected) return
+            load(path)
+        }
+    }
+
+    /** Returns whether the answer is kept now. */
+    fun load(path: String): Boolean {
+        val kind = kindOf(path) ?: return false
+        val store = owner.account?.let(owner::store) ?: return false
+        if (kind == AnswerStore.Kind.PICTURE && store.find(kind, path) != null) return true
+        val got = ask(path, quick = false)
+        if (got.status != 200) return false
+        keep(kind, path, got)
+        return true
+    }
+
+    private fun mayTry(): Boolean {
+        if (connected) return true
+        val next = nextTry.get()
+        // One question tries it again, and the others do not wait for it.
+        return clock() >= next && nextTry.compareAndSet(next, clock() + PAUSE)
+    }
+
+    private fun lost() {
+        nextTry.set(clock() + PAUSE)
+        if (connected) {
+            connected = false
+            onChange(false)
+        }
+    }
+
+    private class Got(val status: Int, val type: String, val fixed: Boolean, val content: ByteArray) {
+        fun answer(caching: String) = Answer(status, type, mapOf("Cache-Control" to caching), ByteArrayInputStream(content))
+    }
+
+    @Throws(IOException::class)
+    private fun ask(path: String, quick: Boolean): Got {
+        val connection = URL(origin + path).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = if (quick) 4_000 else 15_000
+            connection.readTimeout = if (quick) 20_000 else 60_000
+            connection.instanceFollowRedirects = false
+            cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
+            val status = connection.responseCode
+            connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
+                .values.flatten().forEach(cookies::write)
+            // The login page of a hotel, for example. It is not the server.
+            if (status in 300..399) throw IOException("This was no answer of Arciva.")
+            val type = connection.contentType ?: "application/octet-stream"
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val content = stream?.use(InputStream::readBytes) ?: ByteArray(0)
+            if (status == 401) owner.account = null
+            if (!connected) {
+                connected = true
+                onChange(true)
+            }
+            val fixed = connection.getHeaderField("Cache-Control")?.contains("immutable") == true
+            return Got(status, type, fixed, content)
+        } finally {
+            // Without `disconnect`, the connection is used for the next question as well.
+            connection.errorStream?.close()
+        }
+    }
+
+    private fun learnOwner(got: Got) {
+        owner.account = try {
+            JSONObject(String(got.content)).getString("id")
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
+    private fun keep(kind: AnswerStore.Kind, path: String, got: Got) {
+        val expected = when (kind) {
+            AnswerStore.Kind.LIST -> got.type.startsWith("application/json")
+            // Otherwise the address names an older version than what came.
+            AnswerStore.Kind.PICTURE -> got.type.startsWith("image/") && got.fixed
+        }
+        if (!expected) return
+        try {
+            owner.account?.let(owner::store)?.keep(kind, path, got.type, got.content, clock())
+        } catch (_: IOException) {
+            // The phone is full. With a connection, everything still works.
+        }
+    }
+
+    private fun answer(stored: StoredAnswer, caching: String) = Answer(
+        200,
+        stored.type,
+        mapOf("Cache-Control" to caching, "X-Arciva-Kept" to stored.savedAt.toString()),
+        stored.open(),
+    )
+
+    private fun unavailable() = Answer(
+        503,
+        "application/json",
+        mapOf("Cache-Control" to NEVER),
+        """{"detail": "There is no connection to the server, and this phone has not kept this."}""".byteInputStream(),
+    )
+
+    companion object {
+        private const val ME = "/auth/me"
+        private const val PAUSE = 10_000L
+        private const val FOREVER = "private, max-age=31536000, immutable"
+        private const val NEVER = "no-store"
+        private val GATEWAY = setOf(502, 503, 504)
+
+        private const val ID = "[0-9a-f-]{36}"
+
+        /** Their address has the version of the picture. */
+        private val PICTURES = listOf(
+            Regex("/v1/assets/$ID/(thumbs|derivatives)/\\w+\\?(.*&)?v=.+"),
+            Regex("/v1/assets/$ID/preview\\?(.*&)?v=.+"),
+            Regex("/v1/assets/$ID/edit-images/\\w+"),
+        )
+
+        /** What the interface needs to show photos and projects. All others need the server. */
+        private val LISTS = Regex(
+            "/auth/me" +
+                "|/v1/projects(/$ID(/assets(/order)?)?)?" +
+                "|/v1/assets/$ID(/projects|/profiles)?" +
+                "|/v1/image-hub/(assets|projects|dates|folders|facets)" +
+                "|/v1/settings/(image-hub|pairs)|/v1/looks|/v1/smart-albums|/v1/subjects" +
+                "|/v1/creations(/$ID)?",
+        )
+
+        fun kindOf(path: String): AnswerStore.Kind? = when {
+            PICTURES.any { it.matches(path) } -> AnswerStore.Kind.PICTURE
+            LISTS.matches(path.substringBefore('?')) -> AnswerStore.Kind.LIST
+            else -> null
+        }
+    }
+}

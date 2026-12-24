@@ -1,0 +1,126 @@
+package io.github.jome92.arciva.offline
+
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.UUID
+
+/** An answer of the server that is kept on this device. */
+class StoredAnswer(val path: String, val type: String, val savedAt: Long, private val file: File, private val start: Int) {
+    val size get() = file.length() - start
+
+    fun open(): InputStream = file.inputStream().also { stream ->
+        var left = start.toLong()
+        while (left > 0) {
+            val skipped = stream.skip(left)
+            if (skipped <= 0) throw IOException("The file is too short.")
+            left -= skipped
+        }
+    }
+}
+
+/**
+ * Keeps what the server answered, for times without a connection. Lists and pictures are kept
+ * apart: pictures make place for newer ones, lists are small and stay.
+ */
+class AnswerStore(private val folder: File) {
+    enum class Kind { LIST, PICTURE }
+
+    private fun fileOf(kind: Kind, path: String): File {
+        val key = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return File(folder, "${kind.name.lowercase()}/${key.take(2)}/$key")
+    }
+
+    fun find(kind: Kind, path: String): StoredAnswer? {
+        val file = fileOf(kind, path)
+        val answer = read(file)?.takeIf { it.path == path } ?: return null
+        // So that `trim` knows what is still used.
+        if (kind == Kind.PICTURE) file.setLastModified(System.currentTimeMillis())
+        return answer
+    }
+
+    private fun read(file: File): StoredAnswer? {
+        if (!file.isFile) return null
+        return try {
+            DataInputStream(file.inputStream().buffered(1_024)).use { stream ->
+                val path = stream.readUTF()
+                val type = stream.readUTF()
+                val savedAt = stream.readLong()
+                // As `writeUTF` writes it: the length in two bytes, then the text.
+                val start = 2 + path.toByteArray().size + 2 + type.toByteArray().size + 8
+                StoredAnswer(path, type, savedAt, file, start)
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /** Throws if there is no space. What was kept before stays then. */
+    @Throws(IOException::class)
+    fun keep(kind: Kind, path: String, type: String, content: ByteArray, now: Long = System.currentTimeMillis()) {
+        val file = fileOf(kind, path)
+        file.parentFile!!.mkdirs()
+        val partial = File(folder, "partial-${UUID.randomUUID()}")
+        try {
+            DataOutputStream(partial.outputStream().buffered()).use {
+                it.writeUTF(path)
+                it.writeUTF(type)
+                it.writeLong(now)
+                it.write(content)
+            }
+            if (!partial.renameTo(file)) throw IOException("The answer could not be kept.")
+        } finally {
+            partial.delete()
+        }
+    }
+
+    /** The paths of the lists that are kept. */
+    fun lists(): List<String> = files(Kind.LIST).mapNotNull { read(it)?.path }.toList()
+
+    private fun files(kind: Kind) =
+        File(folder, kind.name.lowercase()).walk().filter(File::isFile)
+
+    // Projects that the user wants to have with them.
+
+    private fun kept(project: String) = File(folder, "kept/${project.filter { it.isLetterOrDigit() || it == '-' }}")
+
+    fun keptProjects(): List<String> = File(folder, "kept").list()?.sorted().orEmpty()
+
+    /** How many pictures of a project are wanted, and how many are here. */
+    fun keptPictures(project: String): Pair<Int, Int> {
+        val names = kept(project).takeIf(File::isFile)?.readLines()?.filter(String::isNotEmpty).orEmpty()
+        val pictures = File(folder, AnswerStore.Kind.PICTURE.name.lowercase())
+        return names.size to names.count { File(pictures, "${it.take(2)}/$it").isFile }
+    }
+
+    /** `trim` leaves these pictures alone. */
+    fun setKept(project: String, pictures: List<String>?) {
+        val file = kept(project)
+        if (pictures == null) {
+            file.delete()
+        } else {
+            file.parentFile!!.mkdirs()
+            file.writeText(pictures.joinToString("\n") { fileOf(Kind.PICTURE, it).name })
+        }
+    }
+
+    /** Removes the pictures that were not shown for the longest time. */
+    fun trim(limit: Long) {
+        val pictures = files(Kind.PICTURE).map { Triple(it, it.length(), it.lastModified()) }.toList()
+        var total = pictures.sumOf { it.second }
+        if (total <= limit) return
+        val wanted = keptProjects().flatMapTo(HashSet()) { kept(it).readLines() }
+        for ((file, size, _) in pictures.sortedBy { it.third }) {
+            if (total <= limit) return
+            if (file.name !in wanted && file.delete()) total -= size
+        }
+    }
+
+    fun clear() {
+        folder.deleteRecursively()
+    }
+}

@@ -18,6 +18,7 @@ import androidx.test.runner.lifecycle.Stage
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
@@ -233,6 +234,14 @@ class AppTest {
             val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true}).then(x => x.enabled)")
             assertEquals("ok:true", status)
 
+            // The interface can show it, also before the server has it.
+            val id = PhonePictures.idOf(found.get()!!)
+            for (size in listOf("", "?size=256")) {
+                val picture = "createImageBitmap(await (await fetch('/_phone/$id$size')).blob())"
+                assertEquals("ok:3:2", await("(async () => { const p = await $picture; return p.width / p.height === 1.5 ? '3:2' : p.width + 'x' + p.height })()"))
+            }
+            assertEquals("ok:404", await("fetch('/_phone/image/999999999').then(r => r.status)"))
+
             val end = System.currentTimeMillis() + 90_000
             val settings = BackupSettings(context)
             while (settings.completedAt == 0L && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -247,6 +256,14 @@ class AppTest {
             val again = await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.photos - x.done)")
             assertEquals("ok:0", again)
             assertEquals(sent, arrived.size)
+            val call = { method: String, answer: String ->
+                await("Capacitor.nativePromise('ArcivaPhone', '$method', {days: 0}).then(x => $answer)")
+            }
+            assertEquals("ok:me 0", call("photos", "x.account + ' ' + x.photos.length"))
+            assertEquals("ok:true", call("backedUp", "x.photos > 0"))
+            // This server says that it does not have the file any more, so it must stay on the phone.
+            assertEquals("ok:0 true", call("free", "x.deleted + ' ' + (x.kept > 0)"))
+            assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
             BackupSettings(context).account = null
             BackupSchedule.update(context)

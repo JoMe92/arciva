@@ -18,6 +18,9 @@
 - [ ] 3.3 Backup in the background
   - [x] Choice of albums, only what the server does not know, goes on after a break
   - [ ] Checked on a device for a few days, with the app closed
+- [ ] 3.4 One timeline
+  - [x] The library shows photos of the phone that wait for the backup
+  - [ ] Checked on a device with many photos
 
 ## 4. Android: offline
 - [ ] 4.0 Rust packages for rendering without Python
@@ -29,6 +32,8 @@
   - [ ] App: keep changes, send them, get those of the server
 - [ ] 4.3 Edit and export without a connection
 - [ ] 4.4 Free up space
+  - [x] Deletes what the server has, after it has confirmed each file
+  - [ ] Checked on a device
 
 ## 5. Later
 - [ ] 5.1 Slideshows

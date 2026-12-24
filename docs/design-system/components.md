@@ -132,7 +132,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
-- No menus in menus. With more than about 12 entries, look for a better place.
+- No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
 
@@ -158,6 +158,10 @@ One line: back or logo on the left, then the title, actions on the right. On a p
 ## Action bar
 
 `ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
+
+## Selection
+
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary`.
 
 ## Dialog
 
@@ -194,7 +198,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx`.
 - There is no spinner.
 
-`ImportStatus.tsx` shows a long task on every page, so that the user can go on.
+`ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time.
 
 ## Empty page
 

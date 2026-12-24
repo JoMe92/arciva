@@ -38,6 +38,7 @@ import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
+import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -132,11 +133,8 @@ export function GridView({
               ) : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
-                <span
-                  aria-hidden="true"
-                  className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-[var(--primary,#A56A4A)] text-white' : 'bg-black/25'}`}
-                >
-                  {selected ? <CheckIcon className="h-4 w-4" /> : null}
+                <span className="absolute right-1.5 top-1.5">
+                  <SelectMark selected={selected} />
                 </span>
               ) : null}
             </button>
@@ -144,7 +142,11 @@ export function GridView({
           return p.stack ? (
             <div key={p.id} className="relative grid">
               {tile}
-              <StackButton photo={p} onToggle={onToggleStack} className="left-0" />
+              <StackButton
+                photo={p}
+                onToggle={onToggleStack}
+                className="left-0 top-0 items-start"
+              />
             </div>
           ) : (
             tile
@@ -171,8 +173,8 @@ export function GridView({
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
-              ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)]'
+              ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
+              : 'border-border'
           }`}
         >
           <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
@@ -208,7 +210,20 @@ export function GridView({
               )}
             </button>
             <ThumbContent p={p} />
-            <StackButton photo={p} onToggle={onToggleStack} className="right-0" />
+            <StackButton
+              photo={p}
+              onToggle={onToggleStack}
+              className="bottom-0 right-0 items-end justify-end"
+            />
+            {onSelect ? (
+              <SelectButton
+                name={p.name || 'photo'}
+                selected={Boolean(selectedIds?.has(p.id))}
+                onClick={(event) =>
+                  onSelect(idx, { shiftKey: event.shiftKey, ctrlKey: !event.shiftKey })
+                }
+              />
+            ) : null}
           </div>
           {/* The name belongs to the tile. The button above serves the keyboard. */}
           <div
@@ -306,7 +321,7 @@ function StackButton({
       aria-expanded={stack.open}
       aria-label={`Stack of ${stack.count} photos`}
       title={stack.open ? 'Close the stack (Shift + S)' : 'Open the stack (Shift + S)'}
-      className={`absolute top-0 flex h-control min-w-control items-start p-1 ${className === 'right-0' ? 'justify-end' : ''} ${className}`}
+      className={`absolute flex h-control min-w-control p-1 ${className}`}
     >
       <StackBadge stack={stack} />
     </button>

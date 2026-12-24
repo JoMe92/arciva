@@ -1467,9 +1467,16 @@ export default function ImageHubBrowser({
                         mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                       }
                       onClick={(event) => {
-                        if (mode === 'select' || picked) pick(tile, event.shiftKey)
+                        // Ctrl selects in every grid, without a button before.
+                        if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                          pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
+                      onSelect={
+                        mode === 'page' && !picked && !compact
+                          ? (event) => pick(tile, event.shiftKey)
+                          : undefined
+                      }
                       onContextMenu={(event) => openTileMenu(tile, event)}
                     />
                   )}

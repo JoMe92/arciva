@@ -4,7 +4,7 @@ import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BrokenPhoto from '../../../components/BrokenPhoto'
-import { CheckIcon } from '../../workspace/components/icons'
+import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { photoDateLabel } from '../utils'
 
@@ -21,6 +21,8 @@ type AssetTileProps = {
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
+  /** Selects the photo while a click still opens it. */
+  onSelect?: (event: React.MouseEvent) => void
   onContextMenu?: (event: React.MouseEvent) => void
 }
 
@@ -53,18 +55,6 @@ const Photo: React.FC<{
   )
 }
 
-const SelectMark = ({ selected }: { selected: boolean }) => (
-  <span
-    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-white shadow ${
-      selected
-        ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
-        : 'bg-black/25'
-    }`}
-  >
-    {selected ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
-  </span>
-)
-
 function TileRating({ asset, className }: { asset: ImageHubAsset; className: string }) {
   const state = asset.projects?.[0]?.metadata_state
   const suggestion = asset.ai_rating
@@ -81,6 +71,11 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
   if (!asset.rating && !suggestion) return null
   return (
     <span
+      title={
+        asset.rating && asset.projects?.length
+          ? `Rated in ${asset.projects.map(({ title }) => title).join(', ')}`
+          : undefined
+      }
       className={`absolute left-1.5 inline-flex rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
     >
       {asset.rating ? (
@@ -107,6 +102,7 @@ export default function AssetTile({
   passing,
   width = compact ? 128 : 256,
   onClick,
+  onSelect,
   onContextMenu,
 }: AssetTileProps) {
   const { primary } = tile
@@ -137,7 +133,7 @@ export default function AssetTile({
     </span>
   )
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={onClick}
@@ -204,5 +200,13 @@ export default function AssetTile({
         </>
       )}
     </button>
+  )
+  // A list has its own column for the circle once the selection has begun.
+  if (!onSelect || disabled || list) return button
+  return (
+    <div className="group relative h-full w-full min-w-0">
+      {button}
+      <SelectButton name={primary.original_filename} selected={false} onClick={onSelect} />
+    </div>
   )
 }

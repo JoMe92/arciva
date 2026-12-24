@@ -128,7 +128,7 @@ On wide screens, stars, pick, reject and colour label SHALL be available below t
 - **THEN** all three are rejected
 
 ### Requirement: Menus with usable entries
-The menu of a project SHALL only have entries that can be used at the moment, in groups that are set apart. Every menu SHALL be usable with the arrow keys and close with Escape.
+The menu of a project SHALL only have entries that can be used at the moment, in groups that are set apart. On wide screens, what changes the photos SHALL be in a menu beside the number of selected photos, and what makes something out of them in the menu "Share". While photos are selected on a phone, both SHALL be in the bar at the bottom instead of the menu of the project. Every menu SHALL be usable with the arrow keys and close with Escape.
 
 #### Scenario: Nothing selected
 - **WHEN** a user opens the menu in the list of photos on a phone and no photo is selected
@@ -136,7 +136,7 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 
 #### Scenario: Photo open
 - **WHEN** a user opens the menu while a photo is open
-- **THEN** the entries for this photo are there
+- **THEN** the entries for this photo are there, and on a phone none for the whole application except the settings
 
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen

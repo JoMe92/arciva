@@ -6,6 +6,9 @@ import { forgetImport, retryImport, useImport } from '../importPhotos'
 import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
+import AnalysisStatus from '../../ai/AnalysisStatus'
+import { AI_KEY, useAi } from '../../ai/useAi'
+import ProgressButton from './ProgressButton'
 
 const SHOWN_NAMES = 3
 const CHECK_MS = 3000
@@ -22,53 +25,6 @@ const readSeen = (): string[] => {
   } catch {
     return []
   }
-}
-
-/** How far the import is, in the header, where it covers nothing. */
-function ProgressButton({
-  percent,
-  text,
-  unit,
-  label,
-  open,
-  onClick,
-}: {
-  percent: number
-  text: string
-  /** Left out on phones, for the sake of the title. */
-  unit: string
-  label: string
-  open: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      data-progress
-      onClick={onClick}
-      aria-expanded={open}
-      aria-label={label}
-      title={label}
-      className="inline-flex h-control flex-shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-2.5 text-[13px] font-medium tabular-nums text-text lg:h-9 lg:px-3"
-    >
-      <svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-90" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" strokeWidth="3" className="stroke-border" />
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          strokeWidth="3"
-          pathLength={100}
-          strokeDasharray={`${percent} 100`}
-          className="stroke-primary transition-[stroke-dasharray]"
-        />
-      </svg>
-      <span aria-hidden="true">
-        {text}
-        <span className="max-sm:hidden">{unit}</span>
-      </span>
-    </button>
-  )
 }
 
 /** Shows on every page how far the import is, and what did not arrive. */
@@ -109,6 +65,8 @@ export default function ImportStatus() {
     void queryClient.invalidateQueries({
       predicate: ({ queryKey }) => /^(imagehub-|projects$)/.test(String(queryKey[0])),
     })
+    // It begins with the photos only now.
+    void queryClient.invalidateQueries({ queryKey: AI_KEY })
     const timer = setTimeout(() => setReady(false), READY_VISIBLE_MS)
     return () => clearTimeout(timer)
   }, [queryClient, ready])
@@ -116,6 +74,8 @@ export default function ImportStatus() {
   const [round, setRound] = useState(0)
   if (state && state.round !== round) setRound(state.round)
   const slot = useProgressSlot()
+  const ai = useAi().data
+  const analyzing = ai?.enabled && !ai.problem ? ai.waiting : 0
   /** What the user chose for a phase, or nothing yet. */
   const [chosen, setChosen] = useState<{ view: string; open: boolean } | null>(null)
   const [introduced, setIntroduced] = useState(0)
@@ -155,7 +115,10 @@ export default function ImportStatus() {
     phase === 'sending' ? 100 - (state?.percent ?? 0) : waiting,
     dataUpdatedAt
   )
-  if (!phase) return null
+  // One ring is enough: the photos come first, then what the AI finds in them.
+  const analysis =
+    phase === 'sending' || phase === 'preparing' ? null : <AnalysisStatus waiting={analyzing} />
+  if (!phase) return analysis
 
   const isAway = server !== undefined && server.originals !== 'connected'
   const stopped = phase === 'preparing' && (server?.running === false || isAway)
@@ -195,7 +158,7 @@ export default function ImportStatus() {
         : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
     broken: `Keep the original${broken.length === 1 ? '' : 's'} on the memory card or computer, and import ${broken.length === 1 ? 'it' : 'them'} again. All other photos are ready.`,
     done: knownNote,
-    ready: null,
+    ready: analyzing ? 'The AI now describes them and suggests stars.' : null,
   }[phase]
   const percent =
     phase === 'sending'
@@ -288,6 +251,7 @@ export default function ImportStatus() {
             slot
           )
         : null}
+      {analysis}
       {card}
     </>
   )

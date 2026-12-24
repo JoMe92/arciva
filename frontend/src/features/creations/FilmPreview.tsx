@@ -1,8 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { CreationAsset, CreationDocument, CreationFilm } from '../../shared/api/creations'
+import type {
+  CreationAsset,
+  CreationDocument,
+  CreationFilm,
+  CreationMusic,
+} from '../../shared/api/creations'
+import { soundUrl } from '../../shared/api/sounds'
 import { trapTab } from '../../shared/trapTab'
-import { FADE_SECONDS, filmLength, MOTION, photoIdsOf, secondsOf, timeLabel } from './document'
+import {
+  BEHIND_A_VIDEO,
+  FADE_SECONDS,
+  filmLength,
+  MOTION,
+  photoIdsOf,
+  secondsOf,
+  timeLabel,
+} from './document'
 import PageView from './PageView'
 import { usePictures } from './usePictures'
 
@@ -12,6 +26,7 @@ export default function FilmPreview({
   film,
   photos,
   first = 0,
+  hasMusic = false,
   onClose,
 }: {
   document: CreationDocument
@@ -19,6 +34,8 @@ export default function FilmPreview({
   photos: CreationAsset[]
   /** The page it begins with. */
   first?: number
+  /** False if the music of the film was deleted. */
+  hasMusic?: boolean
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -30,6 +47,8 @@ export default function FilmPreview({
   // Only the pages around this one, because many large pictures fill the memory of a phone.
   const near = pages.slice(Math.max(0, shown - 1), shown + 2)
   const ids = new Set(photoIdsOf(near))
+  const videos = new Set(photos.filter(({ video }) => video).map(({ id }) => id))
+  const hasVideo = (index: number) => photoIdsOf([pages[index]]).some((id) => videos.has(id))
   const pictures = usePictures(
     useSteady(
       photos.filter(({ id }) => ids.has(id)),
@@ -56,6 +75,9 @@ export default function FilmPreview({
     if (!playing && shown === pages.length - 1) setShown(0)
     setPlaying(!playing)
   }
+  const audible = page.items.some(
+    (item) => item.type === 'photo' && videos.has(item.asset_id) && (item.volume ?? 1) > 0
+  )
   const over = Math.min(FADE_SECONDS, seconds / 2)
   return createPortal(
     <div
@@ -91,7 +113,7 @@ export default function FilmPreview({
                 style={{ animationDuration: `${over}s` }}
               >
                 <div
-                  className={film.motion ? 'film-motion' : ''}
+                  className={film.motion && !hasVideo(index) ? 'film-motion' : ''}
                   style={
                     {
                       '--film-from': index % 2 ? 1 + MOTION : 1,
@@ -101,13 +123,27 @@ export default function FilmPreview({
                     } as React.CSSProperties
                   }
                 >
-                  <PageView size={size} page={pages[index]} pictures={pictures} />
+                  <PageView
+                    size={size}
+                    page={pages[index]}
+                    pictures={pictures}
+                    videos={videos}
+                    playing={playing && index === shown}
+                  />
                 </div>
               </div>
             ) : null
           )}
         </div>
       </div>
+      {film.music && hasMusic ? (
+        <FilmMusic
+          music={film.music}
+          at={pages.slice(0, shown).reduce((sum, entry) => sum + secondsOf(entry, film), 0)}
+          playing={playing}
+          quiet={audible}
+        />
+      ) : null}
       <div className="flex flex-none items-center gap-2 p-3">
         <button type="button" onClick={play} className="btn btn--photo">
           {playing ? 'Pause' : 'Play'}
@@ -121,6 +157,53 @@ export default function FilmPreview({
       </div>
     </div>,
     document.body
+  )
+}
+
+/** The music behind the pages. It follows when another page is chosen. */
+function FilmMusic({
+  music: { sound_id, start, volume },
+  at,
+  playing,
+  quiet,
+}: {
+  music: CreationMusic
+  /** When the shown page begins. */
+  at: number
+  playing: boolean
+  /** While a video can be heard. */
+  quiet: boolean
+}) {
+  const ref = useRef<HTMLAudioElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.volume = volume * (quiet ? BEHIND_A_VIDEO : 1)
+  }, [volume, quiet])
+  useEffect(() => {
+    if (!playing) ref.current?.pause()
+    // Without permission for sound, the pages still show what the film looks like.
+    else ref.current?.play().catch(() => {})
+  }, [playing])
+  const follow = useCallback(() => {
+    const audio = ref.current
+    if (!audio || !Number.isFinite(audio.duration)) return
+    const length = audio.duration - start
+    if (length <= 0) return
+    const wanted = start + (at % length)
+    // Small differences come from loading. Correcting them would be heard.
+    if (Math.abs(audio.currentTime - wanted) > 1) audio.currentTime = wanted
+  }, [at, start])
+  useEffect(follow, [follow])
+  return (
+    <audio
+      ref={ref}
+      src={soundUrl(sound_id)}
+      preload="auto"
+      onLoadedMetadata={follow}
+      onEnded={({ currentTarget }) => {
+        currentTarget.currentTime = start
+        currentTarget.play().catch(() => {})
+      }}
+    />
   )
 }
 

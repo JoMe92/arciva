@@ -1,0 +1,308 @@
+"""Videos and music in films."""
+
+from __future__ import annotations
+
+from io import BytesIO
+from pathlib import Path
+from uuid import uuid4
+
+import av
+import numpy as np
+import pytest
+from PIL import Image
+
+from backend.app import models
+from backend.app.decoding import SOUND_RATE, pool
+from backend.app.deps import get_settings
+from backend.tests.test_creation_film import _frames, _middle
+from backend.tests.test_creations import (  # noqa: F401  fixture
+    URL,
+    _create,
+    _draft,
+    _export,
+    _photo,
+    _text,
+    as_other_user,
+)
+from backend.tests.test_image_pipeline import _jpeg, add_photo  # noqa: F401  fixture
+
+RED, BLUE = (200, 30, 30), (30, 30, 200)
+SOUNDS = "/v1/sounds"
+
+
+@pytest.fixture(autouse=True)
+def end_processes():
+    yield
+    pool.end_all()
+
+
+def _tone(pitch: int, seconds: float) -> av.AudioFrame:
+    time = np.arange(round(seconds * SOUND_RATE)) / SOUND_RATE
+    wave = np.rint(8000 * np.sin(2 * np.pi * pitch * time)).astype(np.int16)
+    frame = av.AudioFrame.from_ndarray(
+        np.repeat(wave, 2).reshape(1, -1), format="s16", layout="stereo"
+    )
+    frame.sample_rate = SOUND_RATE
+    return frame
+
+
+def _song(pitch: int = 440, seconds: float = 2, title: str | None = None) -> bytes:
+    buffer = BytesIO()
+    with av.open(buffer, "w", format="flac") as file:
+        if title:
+            file.metadata["title"] = title
+        stream = file.add_stream("flac", rate=SOUND_RATE, layout="stereo")
+        file.mux(stream.encode(_tone(pitch, seconds)))
+        file.mux(stream.encode())
+    return buffer.getvalue()
+
+
+def _clip(pitch: int | None = 1500, turned: int = 0) -> bytes:
+    """Red for a second, then blue for a second, with 10 pictures a second."""
+    buffer = BytesIO()
+    with av.open(buffer, "w", format="mp4") as file:
+        stream = file.add_stream("libx264", rate=10)
+        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuv420p"
+        stream.set_display_rotation(turned) if turned else None
+        voice = file.add_stream("aac", rate=SOUND_RATE, layout="stereo")
+        for number in range(20):
+            color = RED if number < 10 else BLUE
+            pixels = np.full((240, 320, 3), color, np.uint8)
+            file.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, "rgb24")))
+        file.mux(stream.encode())
+        if pitch:
+            file.mux(voice.encode(_tone(pitch, 2)))
+            file.mux(voice.encode())
+    return buffer.getvalue()
+
+
+def _heard(film: bytes) -> np.ndarray:
+    with av.open(BytesIO(film)) as file:
+        parts = [f.to_ndarray()[0] for f in file.decode(audio=0)]
+    return np.concatenate(parts)
+
+
+def _strength(sound: np.ndarray, pitch: int, start: float, seconds=0.4) -> float:
+    """How loud a pitch is at a moment."""
+    part = sound[round(start * SOUND_RATE) :][: round(seconds * SOUND_RATE)]
+    time = np.arange(len(part)) / SOUND_RATE
+    return float(abs((part * np.exp(-2j * np.pi * pitch * time)).mean()))
+
+
+async def _video(add, TestSessionLocal, content: bytes) -> models.Asset:
+    asset = await add(content, "clip.mp4")
+    async with TestSessionLocal() as db:
+        (await db.get(models.Asset, asset.id)).format = "MP4"
+        await db.commit()
+    return asset
+
+
+async def _upload(client, content: bytes, name="Our song.flac") -> dict:
+    answer = await client.post(SOUNDS, params={"name": name}, content=content)
+    assert answer.status_code == 201, answer.text
+    return answer.json()
+
+
+def _film(*pages: list[dict], music: dict | None = None, **film) -> dict:
+    draft = _draft(*pages, size=(320, 240, "px"))
+    draft["kind"] = "film"
+    draft["document"]["film"] = {
+        "seconds": 1,
+        "transition": "none",
+        "motion": False,
+        "music": music,
+        **film,
+    }
+    return draft
+
+
+PLACE = {"width": 320, "height": 240}
+
+
+@pytest.mark.asyncio
+async def test_a_video_plays_in_a_film(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    video = await _video(add_photo, TestSessionLocal, _clip())
+    photo = await add_photo(_jpeg())
+    draft = _film(
+        [_photo(video.id, start=0.5, **PLACE), _photo(photo.id, width=40, height=40)],
+        [_photo(photo.id, **PLACE)],
+    )
+    draft["document"]["pages"][0]["seconds"] = 3
+    made = await _create(client, draft)
+    assert {p["video"] for p in made["photos"]} == {True, False}
+    _, film = await _export(client, draft, "MP4")
+    frames = _frames(BytesIO(film))
+    assert len(frames) == 120
+    assert np.abs(_middle(frames[13]) - RED).max() < 12
+    assert np.abs(_middle(frames[17]) - BLUE).max() < 12
+    # The video ends after 1.5 seconds, and its last picture stays.
+    assert np.abs(_middle(frames[88]) - BLUE).max() < 12
+    # The photo lies on it all the time.
+    assert np.abs(frames[2][20, 20].astype(int) - RED).max() > 40
+    sound = _heard(film)
+    assert abs(len(sound) / SOUND_RATE - 4) < 0.1
+    assert _strength(sound, 1500, 0.5) > 0.05
+    assert _strength(sound, 1500, 2) < 0.001
+
+
+@pytest.mark.asyncio
+async def test_texts_on_a_video_look_as_on_a_photo(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    video = await _video(add_photo, TestSessionLocal, _clip(None))
+    text = _text("Hello", color="#ffffff", size=80, width=320, height=100)
+    red = BytesIO()
+    Image.new("RGB", (320, 240), RED).save(red, "JPEG", quality=95)
+    photo = await add_photo(red.getvalue(), "red.jpg")
+    seen = []
+    for below in (video, photo):
+        draft = _film([_photo(below.id, **PLACE), text])
+        _, film = await _export(client, draft, "MP4")
+        seen.append(_frames(BytesIO(film))[5].astype(int))
+    assert seen[0][:100].min(axis=2).max() > 235
+    # Also at the edges of the letters.
+    assert np.percentile(np.abs(seen[0] - seen[1]), 99.9) < 15
+
+
+@pytest.mark.asyncio
+async def test_a_video_on_its_side(client, add_photo, TestSessionLocal):  # noqa: F811
+    video = await _video(add_photo, TestSessionLocal, _clip(None, turned=90))
+    place = {**PLACE, "fill": False}
+    _, film = await _export(client, _film([_photo(video.id, **place)]), "MP4")
+    frame = _frames(BytesIO(film))[5].astype(int)
+    assert np.abs(frame[120, 160] - RED).max() < 12
+    assert frame[120, 40].min() > 240 and frame[120, 280].min() > 240
+
+
+@pytest.mark.asyncio
+async def test_music_is_quieter_behind_a_video(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    video = await _video(add_photo, TestSessionLocal, _clip())
+    photo = await add_photo(_jpeg())
+    song = await _upload(client, _song(title="Summer rain"))
+    assert (song["title"], song["seconds"]) == ("Summer rain", 2)
+    draft = _film(
+        [_photo(photo.id, **PLACE)],
+        [_photo(video.id, volume=0.5, **PLACE)],
+        [_photo(photo.id, **PLACE)],
+        music={"sound_id": song["id"], "volume": 1},
+        seconds=2,
+    )
+    draft["document"]["pages"][2]["seconds"] = 4
+    _, film = await _export(client, draft, "MP4")
+    sound = _heard(film)
+    alone = _strength(sound, 440, 1)
+    assert alone > 0.1
+    assert _strength(sound, 1500, 1) < 0.001
+    behind = _strength(sound, 440, 3)
+    assert 0.1 < behind / alone < 0.3
+    assert _strength(sound, 1500, 3) > 0.05
+    # The song has begun again, and becomes quiet at the end.
+    assert _strength(sound, 440, 5) == pytest.approx(alone, rel=0.1)
+    assert _strength(sound, 440, 7.8, 0.15) < alone * 0.15
+
+
+@pytest.mark.asyncio
+async def test_a_silent_film_has_no_sound(client, add_photo):  # noqa: F811
+    photo = await add_photo(_jpeg())
+    _, film = await _export(client, _film([_photo(photo.id)]), "MP4")
+    with av.open(BytesIO(film)) as file:
+        assert not file.streams.audio
+
+
+@pytest.mark.asyncio
+async def test_what_a_film_cannot_have(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    video = await _video(add_photo, TestSessionLocal, _clip(None))
+
+    async def refused(draft: dict) -> str:
+        made = await _create(client, draft)
+        answer = await client.post(
+            f"{URL}/{made['id']}/exports", json={"format": "MP4"}
+        )
+        assert answer.status_code == 409
+        return answer.json()["detail"]
+
+    assert "Page 2" in await refused(_film([_photo(video.id)], [_photo(video.id)] * 2))
+    song = await _upload(client, _song())
+    draft = _film([_photo(video.id)], music={"sound_id": song["id"]})
+    assert (await client.delete(f"{SOUNDS}/{song['id']}")).status_code == 204
+    assert "music was deleted" in await refused(draft)
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_video_is_named(
+    client, add_photo, TestSessionLocal  # noqa: F811
+):
+    video = await _video(add_photo, TestSessionLocal, b"no video")
+    made = await _create(client, _film([_photo(video.id)]))
+    answer = await client.post(f"{URL}/{made['id']}/exports", json={"format": "MP4"})
+    job = (await client.get(f"/v1/export-jobs/{answer.json()['job_id']}")).json()
+    assert job["status"] == "failed"
+    assert "page 1 could not be read" in job["error_message"]
+
+
+@pytest.mark.asyncio
+async def test_music_of_an_account(  # noqa: F811
+    client, add_photo, as_other_user, TestSessionLocal  # noqa: F811
+):
+    content = _song()
+    song = await _upload(client, content, "Folder\\Our song.flac")
+    assert song["title"] == "Our song"
+    # The same file is not kept twice.
+    assert (await _upload(client, content))["id"] == song["id"]
+    played = await client.get(
+        f"{SOUNDS}/{song['id']}/file", headers={"Range": "bytes=0-9"}
+    )
+    assert (played.status_code, played.content) == (206, content[:10])
+    folder = Path(get_settings().fs_root) / "sounds"
+    assert len(list(folder.rglob(f"{song['id']}*"))) == 1
+    assert not list(folder.rglob("*.part"))
+
+    other = as_other_user()
+    assert (await client.get(SOUNDS)).json() == []
+    assert (await client.get(f"{SOUNDS}/{song['id']}/file")).status_code == 404
+    assert (await client.delete(f"{SOUNDS}/{song['id']}")).status_code == 404
+    # Nor can it be used in a film of this account.
+    photo = await add_photo(_jpeg())
+    async with TestSessionLocal() as db:
+        (await db.get(models.Asset, photo.id)).user_id = other
+        await db.commit()
+    draft = _film([_photo(photo.id)], music={"sound_id": song["id"]})
+    made = await _create(client, draft)
+    refused = await client.post(f"{URL}/{made['id']}/exports", json={"format": "MP4"})
+    assert refused.status_code == 409 and "music" in refused.json()["detail"]
+    assert (await _upload(client, content))["id"] != song["id"]
+
+
+@pytest.mark.asyncio
+async def test_only_music_is_kept(client):
+    async def answer(name: str, content: bytes) -> int:
+        sent = await client.post(SOUNDS, params={"name": name}, content=content)
+        return sent.status_code
+
+    before = (await client.get(SOUNDS)).json()
+    assert await answer("song.exe", _song()) == 415
+    assert await answer("song.mp3", b"not a song") == 422
+    assert (await client.get(SOUNDS)).json() == before
+    assert (await client.get(f"{SOUNDS}/{uuid4()}/file")).status_code == 404
+
+
+def test_reading_can_stop_in_the_middle(tmp_path: Path):
+    path = tmp_path / "song.flac"
+    path.write_bytes(_song(seconds=20))
+    request = {"operation": "sound", "start": 0, "seconds": 20}
+    for _ in range(pool._MOST_PROCESSES + 1):
+        parts = pool.stream("sounds", path, request)
+        next(parts)
+        parts.close()
+    whole = b"".join(data for _, data in pool.stream("sounds", path, request))
+    assert len(whole) == 20 * SOUND_RATE * 4
+    later = {**request, "start": 5.25, "seconds": 1}
+    part = b"".join(data for _, data in pool.stream("sounds", path, later))
+    begin = round(5.25 * SOUND_RATE) * 4
+    assert part == whole[begin : begin + SOUND_RATE * 4]

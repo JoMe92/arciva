@@ -138,20 +138,23 @@ A book can have 100 pages. Ask your print shop for the exact size of its pages, 
 
 ### Films
 
-A film shows your photos one after another, as a video for phones, televisions and social media.
+A film shows your photos and videos one after another, as a video for phones, televisions and social media.
 
-1. Select photos, and choose **New collage, book or film**, in a project under **Share**.
+1. Select photos and videos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
-3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
+3. Every photo and every video becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.
 5. Choose **Export**, then **Film (MP4)**.
 
 - **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
 - **Transition** lets the pages fade into each other, or changes them at once.
 - **Slow movement** makes the pages a little larger or smaller while they are shown.
-- **Add photos** makes a new page for each photo.
+- **Add photos or videos** makes a new page for each of them.
+- **Add music** chooses a song from a file: MP3, M4A, AAC, FLAC, OGG, Opus or WAV, up to 100 MB. You can choose where it begins and how loud it is. It is played again if the film is longer, and gets quieter at the end. Arciva keeps your music for other films. Use only music that you may use, above all if you publish the film.
 
-The film has Full HD, 30 pictures a second and no sound. Add music in the app where you post it. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
+**Videos:** a page takes as long as its video, up to 60 seconds. Choose the video on the page to set where it **begins** and its **volume**. **Another time for this page** ends it earlier. If the page is longer than the video, its last picture stays. Music gets quieter while a video can be heard. A page can have one video.
+
+The film has Full HD and 30 pictures a second. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
 
 ## Download all originals
 

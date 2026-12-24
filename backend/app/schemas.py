@@ -1192,6 +1192,9 @@ class CreationPhoto(_CreationPlace):
     focus_x: float = Field(default=0.5, ge=0, le=1)
     focus_y: float = Field(default=0.5, ge=0, le=1)
     zoom: float = Field(default=1, ge=1, le=8)
+    # Only for a video in a film: the second it begins with, and how loud it is.
+    start: float = Field(default=0, ge=0, le=86_400)
+    volume: float = Field(default=1, ge=0, le=1)
 
 
 class CreationText(_CreationPlace):
@@ -1216,6 +1219,15 @@ class CreationPage(BaseModel):
     seconds: Optional[float] = Field(default=None, ge=1, le=60)
 
 
+class CreationMusic(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    sound_id: UUID
+    # The second it begins with.
+    start: float = Field(default=0, ge=0, le=86_400)
+    volume: float = Field(default=0.8, ge=0, le=1)
+
+
 class CreationFilm(BaseModel):
     """How the pages follow each other in a film."""
 
@@ -1226,6 +1238,8 @@ class CreationFilm(BaseModel):
     transition: Literal["none", "fade"] = "fade"
     # The pages become slowly larger or smaller.
     motion: bool = True
+    # Is played again if the film is longer.
+    music: Optional[CreationMusic] = None
 
 
 class CreationSize(BaseModel):
@@ -1379,6 +1393,7 @@ class CreationAsset(BaseModel):
     id: UUID
     name: str
     raw: bool
+    video: bool
     width: Optional[int]
     height: Optional[int]
     thumb_url: Optional[str]
@@ -1386,6 +1401,19 @@ class CreationAsset(BaseModel):
     grid_url: Optional[str]
     preview_url: Optional[str]
     edits: Optional[dict[str, Any]]
+
+
+class SoundOut(BaseModel):
+    """Music that a user has uploaded for films."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    artist: Optional[str]
+    seconds: float
+    size_bytes: int
+    created_at: UtcDatetime
 
 
 class _CreationInfo(BaseModel):

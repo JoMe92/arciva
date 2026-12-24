@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   creationFontUrl,
   type CreationPage,
@@ -7,6 +7,7 @@ import {
   type CreationSize,
 } from '../../shared/api/creations'
 import { LINE_HEIGHT } from './document'
+import { videoUrl } from './videoLength'
 
 const FONT = 'Arciva page'
 let fontAdded = false
@@ -41,6 +42,56 @@ export function filledPart(photo: CreationPhoto, ratio: number) {
   return { width, height, left: (1 - width) * photo.focus_x, top: (1 - height) * photo.focus_y }
 }
 
+const partStyle = (part: ReturnType<typeof filledPart> | null) =>
+  part
+    ? {
+        width: percent(part.width),
+        height: percent(part.height),
+        left: percent(part.left),
+        top: percent(part.top),
+      }
+    : undefined
+
+const partClass = (photo: CreationPhoto, part: unknown) =>
+  `absolute max-w-none ${
+    part ? '' : `inset-0 h-full w-full ${photo.fill ? 'object-cover' : 'object-contain'}`
+  }`
+
+/** Plays from the chosen second on. After its end, the last picture stays. */
+function VideoView({ photo, playing }: { photo: CreationPhoto; playing: boolean }) {
+  const [ratio, setRatio] = useState<number | null>(null)
+  const ref = useRef<HTMLVideoElement>(null)
+  const { start = 0, volume = 1 } = photo
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    video.volume = volume
+    if (!playing) return video.pause()
+    // Some browsers only play without sound until the page was touched.
+    video.play().catch((error: DOMException) => {
+      if (error.name !== 'NotAllowedError') return
+      video.muted = true
+      video.play().catch(() => {})
+    })
+  }, [playing, volume])
+  const part = photo.fill && ratio ? filledPart(photo, ratio) : null
+  return (
+    <video
+      ref={ref}
+      src={videoUrl(photo.asset_id)}
+      playsInline
+      muted={volume === 0}
+      preload="auto"
+      onLoadedMetadata={({ currentTarget: video }) => {
+        if (start) video.currentTime = start
+        if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight)
+      }}
+      className={partClass(photo, part)}
+      style={partStyle(part)}
+    />
+  )
+}
+
 function PhotoView({ photo, src }: { photo: CreationPhoto; src: string }) {
   const [ratio, setRatio] = useState<number | null>(null)
   const part = photo.fill && ratio ? filledPart(photo, ratio) : null
@@ -52,19 +103,8 @@ function PhotoView({ photo, src }: { photo: CreationPhoto; src: string }) {
       onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
         if (naturalWidth && naturalHeight) setRatio(naturalWidth / naturalHeight)
       }}
-      className={`absolute max-w-none ${
-        part ? '' : `inset-0 h-full w-full ${photo.fill ? 'object-cover' : 'object-contain'}`
-      }`}
-      style={
-        part
-          ? {
-              width: percent(part.width),
-              height: percent(part.height),
-              left: percent(part.left),
-              top: percent(part.top),
-            }
-          : undefined
-      }
+      className={partClass(photo, part)}
+      style={partStyle(part)}
     />
   )
 }
@@ -75,12 +115,17 @@ export default function PageView({
   page,
   pictures,
   missing = [],
+  videos,
+  playing = false,
 }: {
   size: CreationSize
   page: CreationPage
   /** The address of the picture of each photo. */
   pictures: Record<string, string | null | undefined>
   missing?: string[]
+  /** Videos that are played. Without it, a picture stands for them. */
+  videos?: ReadonlySet<string>
+  playing?: boolean
 }) {
   useEffect(addFont, [])
   return (
@@ -125,7 +170,9 @@ export default function PageView({
         const src = pictures[item.asset_id]
         return (
           <div key={index} className="absolute overflow-hidden" style={style}>
-            {src ? (
+            {videos?.has(item.asset_id) ? (
+              <VideoView photo={item} playing={playing} />
+            ) : src ? (
               <PhotoView photo={item} src={src} />
             ) : (
               <div className="flex h-full w-full items-center justify-center border border-dashed border-border-strong bg-surface-muted text-center text-caption text-text-muted">

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import NewCreationDialog from '../../features/creations/NewCreationDialog'
 import * as api from '../../shared/api/creations'
+import * as soundsApi from '../../shared/api/sounds'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import CreationEditor from '../CreationEditor'
 
@@ -13,6 +14,16 @@ vi.mock('../../shared/api/creations', async (original) => ({
   saveCreation: vi.fn(),
   createCreation: vi.fn(),
   exportCreation: vi.fn(),
+}))
+vi.mock('../../shared/api/sounds', async (original) => ({
+  ...(await original<typeof soundsApi>()),
+  fetchSounds: vi.fn(),
+  sendSound: vi.fn(),
+  deleteSound: vi.fn(),
+}))
+vi.mock('../../features/creations/videoLength', () => ({
+  pageSeconds: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, 7.5]))),
+  videoUrl: (id: string) => `/video/${id}`,
 }))
 vi.mock('../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 vi.mock('../../features/agent/Agent', () => ({ AgentButton: () => null }))
@@ -56,6 +67,10 @@ const FILM: api.Creation = {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.fetchCreation).mockResolvedValue(FILM)
+  vi.mocked(soundsApi.fetchSounds).mockResolvedValue([])
+  // Not part of the test environment.
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
   vi.mocked(api.saveCreation).mockImplementation(async (_, change) => ({ ...FILM, ...change }))
 })
 afterEach(() => vi.useRealTimers())
@@ -145,4 +160,115 @@ it('exports one file and tells how far it is', async () => {
   finish()
   await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('/film', 'Summer.mp4'))
   expect(vi.mocked(api.exportCreation).mock.calls[0][1]).toEqual({ format: 'MP4' })
+})
+
+const lastDocument = () => vi.mocked(api.saveCreation).mock.calls.at(-1)![1].document
+const asset = (id: string, video = false): api.CreationAsset => ({
+  id,
+  name: `${id}.mp4`,
+  raw: false,
+  video,
+  width: 1920,
+  height: 1080,
+  thumb_url: null,
+  medium_url: null,
+  grid_url: null,
+  preview_url: null,
+  edits: null,
+})
+
+it('gives each video a page as long as the video', async () => {
+  vi.mocked(api.createCreation).mockResolvedValue(FILM)
+  const photos = [{ id: 'a' }, { id: 'v', video: true }, { id: 'b' }, { id: 'c' }]
+  show(<NewCreationDialog photos={photos} projectId={null} title="" onClose={vi.fn()} />, '/new')
+  expect(screen.getByText(/Only a film can show videos/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('radio', { name: 'Film' }))
+  fireEvent.change(screen.getByLabelText(/Photos on a page/), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  await waitFor(() => expect(api.createCreation).toHaveBeenCalled())
+  const { pages } = vi.mocked(api.createCreation).mock.calls[0][0].document
+  const ids = pages.map(({ items }) => items.map((item) => 'asset_id' in item && item.asset_id))
+  expect(ids).toEqual([['a'], ['v'], ['b', 'c']])
+  expect(pages.map(({ seconds }) => seconds)).toEqual([undefined, 7.5, undefined])
+})
+
+it('starts with a film if only videos were chosen', () => {
+  const photos = [{ id: 'v', video: true }]
+  show(<NewCreationDialog photos={photos} projectId={null} title="" onClose={vi.fn()} />, '/new')
+  expect(screen.getByRole('radio', { name: 'Film' })).toBeChecked()
+})
+
+it('plays videos from the chosen moment, and only while their page is shown', async () => {
+  const pages = [structuredClone(FILM.document.pages[0]), scene('b')]
+  Object.assign(pages[0].items[0], { start: 3, volume: 0.5 })
+  vi.mocked(api.fetchCreation).mockResolvedValue({
+    ...FILM,
+    document: { ...FILM.document, pages },
+    photos: [asset('a', true), asset('b')],
+  })
+  show(null)
+  fireEvent.click(await screen.findByRole('button', { name: 'Play' }))
+  const video = document.querySelector('video')!
+  expect(video).toHaveAttribute('src', '/video/a')
+  fireEvent.loadedMetadata(video)
+  expect([video.currentTime, video.volume]).toEqual([3, 0.5])
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+  // It has a movement of its own.
+  expect(document.querySelectorAll('.film-motion')).toHaveLength(0)
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
+  expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+  expect(document.querySelectorAll('.film-motion')).toHaveLength(1)
+})
+
+const SONG: soundsApi.Sound = {
+  id: 'song',
+  title: 'Summer rain',
+  artist: 'Somebody',
+  seconds: 95,
+  size_bytes: 5,
+  created_at: '2026-12-24T12:00:00Z',
+}
+
+it('adds music from a file and changes it', async () => {
+  vi.mocked(soundsApi.sendSound).mockImplementation(async () => {
+    vi.mocked(soundsApi.fetchSounds).mockResolvedValue([SONG])
+    return SONG
+  })
+  show(null)
+  fireEvent.click(await screen.findByRole('button', { name: 'Add music' }))
+  const file = new File(['x'], 'rain.mp3')
+  fireEvent.change(screen.getByLabelText('Music file'), { target: { files: [file] } })
+  expect(await screen.findByRole('radio', { name: /Summer rain/ })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Use' }))
+  expect(await screen.findByText('Summer rain')).toBeInTheDocument()
+  fireEvent.change(await screen.findByLabelText('The music begins at (seconds)'), {
+    target: { value: '12.5' },
+  })
+  fireEvent.change(screen.getByRole('slider', { name: /Volume of the music/ }), {
+    target: { value: '40' },
+  })
+  await waitFor(() => expect(api.saveCreation).toHaveBeenCalled(), { timeout: 5000 })
+  expect(lastDocument().film?.music).toEqual({ sound_id: 'song', start: 12.5, volume: 0.4 })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove the music' }))
+  expect(screen.getByRole('button', { name: 'Add music' })).toBeInTheDocument()
+})
+
+it('says that the music was deleted', async () => {
+  const film = { ...FILM.document.film!, music: { sound_id: 'song', start: 0, volume: 1 } }
+  vi.mocked(api.fetchCreation).mockResolvedValue({
+    ...FILM,
+    document: { ...FILM.document, film },
+  })
+  vi.mocked(soundsApi.fetchSounds).mockResolvedValue([SONG])
+  vi.mocked(soundsApi.deleteSound).mockImplementation(async () => {
+    vi.mocked(soundsApi.fetchSounds).mockResolvedValue([])
+  })
+  show(null)
+  expect(await screen.findByText('Summer rain')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Music' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete Summer rain' }))
+  expect(soundsApi.deleteSound).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete the music' }))
+  expect(await screen.findByText('This music was deleted.')).toBeInTheDocument()
 })

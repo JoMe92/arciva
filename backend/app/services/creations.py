@@ -11,8 +11,9 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..constants import VIDEO_FORMATS
 from ..storage import PosixStorage
-from . import creation_film, creation_pages, videos
+from . import creation_film, creation_pages, sounds
 from .derivatives import derivative_urls
 from .export_jobs import load_edits_of
 from .watermark import missing_letters
@@ -127,6 +128,7 @@ async def details(
                 id=id_,
                 name=photos[id_].original_filename,
                 raw=photos[id_].format == "RAW",
+                video=photos[id_].format in VIDEO_FORMATS,
                 width=photos[id_].width,
                 height=photos[id_].height,
                 edits=edits.get(id_),
@@ -177,6 +179,10 @@ async def save(
     return bool(result.rowcount)
 
 
+def _shows(item: schemas.CreationPhoto | schemas.CreationText, ids: set[UUID]) -> bool:
+    return isinstance(item, schemas.CreationPhoto) and item.asset_id in ids
+
+
 async def new_export(
     db: AsyncSession,
     creation: models.Creation,
@@ -207,9 +213,22 @@ async def new_export(
             f"{lost} photo{' is' if lost == 1 else 's are'} no longer in the library. "
             "Replace or remove the empty places first."
         )
-    if await videos.are_among(db, ids):
-        raise CreationError("Videos cannot be on a page. Take them out first.")
+    clips = {id_ for id_, photo in photos.items() if photo.format in VIDEO_FORMATS}
+    if clips and output_format != "MP4":
+        raise CreationError(
+            "Videos can only be in films. Take them out, or export a film."
+        )
     if output_format == "MP4":
+        for number, shown in enumerate(document.pages, start=1):
+            if sum(_shows(item, clips) for item in shown.items) > 1:
+                raise CreationError(
+                    f"Page {number} has more than one video. Put each on its own page."
+                )
+        music = document.film.music if document.film else None
+        if music and not await sounds.find(db, music.sound_id, creation.user_id):
+            raise CreationError(
+                "The music was deleted. Choose another, or make the film without."
+            )
         minutes = creation_film.seconds_of(document) / 60
         if minutes > creation_film.MAX_MINUTES:
             raise CreationError(

@@ -61,6 +61,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `known_files` | Checksums of all files an account has or had, so that they are not sent again |
 | `uploads` | Files that are still arriving |
 | `creations` | Drafts: collages, books and films, with the position of every photo and text |
+| `sounds` | Music for films, with title and length |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text
@@ -71,6 +72,7 @@ media/
   moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
+  sounds/<account>/              music for films
   exports/                       finished exports
   galleries/<gallery id>/        copies of photos that visitors of a link see
 ```

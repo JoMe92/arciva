@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -115,6 +116,18 @@ class _Process:
             if turn_taken:
                 _developing.release()
 
+    def parts(
+        self, source: Path | bytes, request: dict[str, Any]
+    ) -> Iterator[tuple[dict[str, Any], bytes]]:
+        """The last one has no `more`."""
+        self.photos += 1
+        self._send(source, request)
+        while True:
+            info, data = self._receive(_ANSWER_SECONDS)
+            yield info, data
+            if "more" not in info:
+                return
+
     def _send(self, source: Path | bytes, request: dict[str, Any]) -> None:
         if isinstance(source, bytes):
             self._target.write(protocol.WITHOUT_FILE)
@@ -171,11 +184,7 @@ class _Pool:
         self, kind: str, source: Path | bytes, request: dict[str, Any]
     ) -> tuple[dict[str, Any], bytes]:
         key = (kind, getattr(_background, "active", False))
-        with self._lock:
-            places = self._places.setdefault(
-                key, threading.BoundedSemaphore(_MOST_PROCESSES)
-            )
-        with places:
+        with self._places_for(key):
             process = self._take(key) or _Process(*key)
             try:
                 answer = process.ask(source, request)
@@ -194,6 +203,40 @@ class _Pool:
         if "error" in answer[0]:
             raise DecodingError(str(answer[0].get("text")), str(answer[0]["error"]))
         return answer
+
+    def stream(
+        self, kind: str, source: Path | bytes, request: dict[str, Any]
+    ) -> Iterator[tuple[dict[str, Any], bytes]]:
+        """A long answer in parts. The process is taken until it ends or is closed.
+
+        Whoever reads two of the same kind at once can wait for itself.
+        """
+        key = (kind, getattr(_background, "active", False))
+        with self._places_for(key):
+            process = self._take(key) or _Process(*key)
+            complete = False
+            info: dict[str, Any] = {}
+            try:
+                for info, data in process.parts(source, request):
+                    if "more" in info:
+                        yield info, data
+                complete = True
+            except (EOFError, OSError) as exc:
+                logger.warning("the process that reads %s has ended", kind)
+                raise DecodingError("the file cannot be read") from exc
+            finally:
+                if complete:
+                    self._give_back(key, process)
+                else:
+                    process.end()
+        if "error" in info:
+            raise DecodingError(str(info.get("text")), str(info["error"]))
+
+    def _places_for(self, key: tuple[str, bool]) -> threading.BoundedSemaphore:
+        with self._lock:
+            return self._places.setdefault(
+                key, threading.BoundedSemaphore(_MOST_PROCESSES)
+            )
 
     def _take(self, key: tuple[str, bool]) -> _Process | None:
         with self._lock:
@@ -240,6 +283,7 @@ class _Pool:
 
 _pool = _Pool()
 ask = _pool.ask
+stream = _pool.stream
 end_all = _pool.end_all
 
 

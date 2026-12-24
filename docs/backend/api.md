@@ -191,6 +191,9 @@ Collages, posts, photo books and films made of photos. `/docs` on a development 
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
 | `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
+| `GET`, `POST /v1/sounds` | List the music for films, add one. The file is the body of the request, its name is `name`. The same file again gives the music that is already there. |
+| `GET /v1/sounds/{id}/file` | The file, also in parts |
+| `DELETE /v1/sounds/{id}` | Delete the music. Films that use it cannot be exported until other music is chosen, or none. |
 | `GET /v1/creations/font.ttf` | The font of the texts, without a login |
 
 ## Export

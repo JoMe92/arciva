@@ -5,6 +5,8 @@ export type OriginalsState = 'connected' | 'not_prepared' | 'not_connected' | 'n
 export type ProcessingState = {
   /** False while imported photos wait without anybody working on them. */
   running: boolean
+  /** Uploaded photos that are not ready yet. */
+  waiting: number
   /** Anything but "connected" lets imports wait, although the worker runs. */
   originals: OriginalsState
 }

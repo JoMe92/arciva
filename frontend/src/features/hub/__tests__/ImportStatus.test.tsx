@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { completeUpload, initUpload, putUpload } from '../../../shared/api/uploads'
+import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import { forgetImport, startImport } from '../importPhotos'
 
@@ -11,6 +12,7 @@ vi.mock('../../../shared/api/uploads', () => ({
   putUpload: vi.fn(),
   completeUpload: vi.fn(),
 }))
+vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
 vi.mock('../importStatus', () => ({ refreshWhenProcessed: vi.fn() }))
 
 const client = new QueryClient()
@@ -24,6 +26,10 @@ const show = () =>
 const start = (names: string[]) => act(async () => startImport(names.map(file), client, 'project'))
 
 beforeEach(() => {
+  client.clear()
+  vi.mocked(fetchProcessingState)
+    .mockReset()
+    .mockResolvedValue({ running: true, waiting: 0, originals: 'connected' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(initUpload)
     .mockReset()
@@ -81,4 +87,66 @@ it('adds photos to an import that is running, at most three at a time', async ()
     await act(async () => ready.forEach((resolve) => resolve()))
   }
   expect(await screen.findByText('4 photos imported')).toBeInTheDocument()
+})
+
+it('goes on after the upload until the server has prepared all photos', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 4,
+    originals: 'connected',
+  })
+  show()
+  await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg'])
+  expect(await screen.findByText('Preparing photos, 4 left')).toBeInTheDocument()
+
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 1,
+    originals: 'connected',
+  })
+  await act(async () => void (await client.refetchQueries()))
+  expect(await screen.findByText('Preparing photos, 1 left')).toBeInTheDocument()
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+
+  await act(async () => forgetImport())
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 0,
+    originals: 'connected',
+  })
+  await act(async () => void (await client.refetchQueries()))
+  expect(await screen.findByText('All photos are ready')).toBeInTheDocument()
+})
+
+it('shows photos that still wait after the page was loaded again', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: false,
+    waiting: 7,
+    originals: 'connected',
+  })
+  show()
+  expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+})
+
+it('says that photos wait for the drive with the originals', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 7,
+    originals: 'not_connected',
+  })
+  show()
+  expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
+  expect(screen.getByText(/storage with the originals is not connected/)).toBeInTheDocument()
+})
+
+it('shows the next import although the one before was hidden', async () => {
+  vi.mocked(putUpload).mockReturnValue(new Promise(() => {}))
+  show()
+  await start(['1.jpg'])
+  fireEvent.click(screen.getByRole('button', { name: 'Hide import' }))
+  expect(screen.queryByRole('status')).toBeNull()
+  await act(async () => forgetImport())
+  await start(['2.jpg'])
+  expect(screen.getByText('Importing 1 of 1')).toBeInTheDocument()
 })

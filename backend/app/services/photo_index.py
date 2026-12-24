@@ -224,11 +224,12 @@ def search_condition(
     text: str,
     photo_date: ColumnElement[Any],
     projects: Sequence[tuple[UUID, str, list[str] | None]],
+    folders: Sequence[str] = (),
 ) -> list[ColumnElement[bool]]:
     """Every word must match something: a name, a word of the metadata or the date.
 
-    The projects are those of the user, with title and tags. Words may match
-    different projects of a photo.
+    The projects are those of the user, with title and tags, and the folders those the
+    photos came from. Words may match different projects of a photo.
     """
     names = [
         (id_, _normalize("\n".join([title, *(tags or [])])))
@@ -250,6 +251,16 @@ def search_condition(
                     select(models.ProjectAsset.asset_id).where(
                         models.ProjectAsset.project_id.in_(found),
                         models.ProjectAsset.removed_at.is_(None),
+                    )
+                )
+            )
+        if within := [path for path in folders if word in _normalize(path)]:
+            matches.append(
+                models.Asset.id.in_(
+                    select(models.AssetFolder.asset_id).where(
+                        # The names alone could be those of another account.
+                        models.AssetFolder.user_id == models.Asset.user_id,
+                        models.AssetFolder.path.in_(within),
                     )
                 )
             )

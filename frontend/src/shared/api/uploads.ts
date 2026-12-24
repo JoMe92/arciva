@@ -5,6 +5,8 @@ export type InitUploadPayload = {
   filename: string
   sizeBytes: number
   mimeType: string
+  /** Where the file was, from the folder that was chosen. */
+  folder?: string
 }
 
 export type InitUploadResponse = {
@@ -35,6 +37,7 @@ export async function initUpload(
       filename: payload.filename,
       size_bytes: payload.sizeBytes,
       mime: payload.mimeType,
+      folder: payload.folder,
     }),
   })
 
@@ -48,9 +51,7 @@ export async function initUpload(
   }
 }
 
-export async function initDirectUpload(
-  payload: InitUploadPayload
-): Promise<InitUploadResponse> {
+export async function initDirectUpload(payload: InitUploadPayload): Promise<InitUploadResponse> {
   const res = await fetch(requireBase(`/v1/uploads/init`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -59,6 +60,7 @@ export async function initDirectUpload(
       filename: payload.filename,
       size_bytes: payload.sizeBytes,
       mime: payload.mimeType,
+      folder: payload.folder,
     }),
   })
 

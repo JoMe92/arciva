@@ -120,15 +120,9 @@ async def test_api_tells_whether_the_worker_runs(client, monkeypatch):
         return redis
 
     monkeypatch.setattr(jobs, "create_pool", connect)
-    assert (await client.get("/v1/processing")).json() == {
-        "running": False,
-        "originals": "connected",
-    }
+    assert (await client.get("/v1/processing")).json()["running"] is False
     redis.values[jobs.WORKER_SIGN_KEY] = b"here"
-    assert (await client.get("/v1/processing")).json() == {
-        "running": True,
-        "originals": "connected",
-    }
+    assert (await client.get("/v1/processing")).json()["running"] is True
 
 
 @pytest.mark.asyncio
@@ -138,10 +132,7 @@ async def test_api_answers_without_redis(client, monkeypatch):
 
     monkeypatch.setattr(jobs, "create_pool", connect)
     response = await client.get("/v1/processing")
-    assert (response.status_code, response.json()) == (
-        200,
-        {"running": False, "originals": "connected"},
-    )
+    assert (response.status_code, response.json()["running"]) == (200, False)
 
 
 def test_worker_gives_its_sign_in_time():

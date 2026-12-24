@@ -1,11 +1,21 @@
 import { withBase } from './base'
-import { errorFrom } from './request'
+import { errorFrom, request } from './request'
 
 export type MetadataInheritanceMode = 'always' | 'ask' | 'never'
 
 export type ImageHubSettings = {
   metadata_inheritance: MetadataInheritanceMode
 }
+
+/** Whether RAW and JPEG of a shot are one photo, in the library and in projects. */
+export type PairSettings = { stack_pairs: boolean }
+
+export const PAIR_SETTINGS_KEY = ['pair-settings']
+
+export const fetchPairSettings = () => request<PairSettings>('/v1/settings/pairs')
+
+export const changePairSettings = (settings: PairSettings) =>
+  request<PairSettings>('/v1/settings/pairs', { method: 'PUT', body: JSON.stringify(settings) })
 
 export type DatabasePathStatus = 'ready' | 'invalid' | 'not_accessible' | 'not_writable'
 

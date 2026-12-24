@@ -170,7 +170,7 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **THEN** the server renders no further photos beyond those already begun
 
 ### Requirement: Social media images of several photos
-With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable.
+With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable. Videos are left out.
 
 #### Scenario: Series
 - **WHEN** a user makes an image for each of 3 selected photos

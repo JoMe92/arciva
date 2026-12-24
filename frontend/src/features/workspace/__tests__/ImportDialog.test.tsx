@@ -54,16 +54,42 @@ it('leaves out files of a folder that are no photos', () => {
   const { choose, onFiles } = setup()
   const raw = file('DSC_1.NEF', '')
   choose([raw, file('.DS_Store', ''), file('notes.txt', 'text/plain')], 'Folder to import')
-  expect(screen.getByText('2 files are no photos and were left out.')).toBeInTheDocument()
+  expect(screen.getByText('2 files are no photos or videos and were left out.')).toBeInTheDocument()
   fireEvent.click(button('Import 1 photo'))
   expect(onFiles).toHaveBeenCalledExactlyOnceWith([raw])
+})
+
+it('shows a year by its folders, and imports photos, RAW files and videos', () => {
+  const { choose, onFiles } = setup()
+  const inside = (path: string, type = '') => {
+    const chosen = file(path.split('/').pop()!, type)
+    Object.defineProperty(chosen, 'webkitRelativePath', { value: path })
+    return chosen
+  }
+  const raw = inside('2026/05/Original/1.CR3')
+  const video = inside('2026/05/Videos/1.MP4', 'video/mp4')
+  const jpeg = inside('2026/05/Export/1.jpg', 'image/jpeg')
+  const other = inside('2026/06/1.jpg', 'image/jpeg')
+  choose([raw, video, jpeg, other, inside('2026/06/._1.jpg', 'image/jpeg')], 'Folder to import')
+  expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+    '2026/05/Export',
+    '2026/05/Original',
+    '2026/05/Videos',
+    '2026/06',
+  ])
+  expect(button('Import 3 photos and 1 video')).toBeEnabled()
+  fireEvent.click(screen.getByLabelText('2026/05/Export'))
+  fireEvent.click(button('Photos in 2026/06'))
+  fireEvent.click(button('1.jpg'))
+  fireEvent.click(button('Import 1 photo and 1 video'))
+  expect(onFiles).toHaveBeenCalledExactlyOnceWith([raw, video])
 })
 
 it('does not offer folders on phones', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   try {
     setup()
-    expect(screen.queryByText('choose a folder')).toBeNull()
+    expect(screen.queryByText('A whole folder')).toBeNull()
   } finally {
     vi.unstubAllGlobals()
   }

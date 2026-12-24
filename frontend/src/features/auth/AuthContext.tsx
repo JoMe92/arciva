@@ -9,9 +9,11 @@ import { forgetVisits } from '../workspace/lastVisit'
 export type AuthContextValue = {
   user: authApi.AuthUser | null
   initializing: boolean
-  login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, code?: string) => Promise<void>
+  signup: (email: string, password: string, setupCode?: string) => Promise<void>
   logout: () => Promise<void>
+  /** Shows a change of the own account at once. */
+  noteChange: (change: Partial<authApi.AuthUser>) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -64,8 +66,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [queryClient])
 
   const handleLogin = useCallback(
-    async (email: string, password: string) => {
-      const nextUser = await authApi.login({ email: normalizeEmail(email), password })
+    async (email: string, password: string, code?: string) => {
+      const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       queryClient.clear()
       setUser(nextUser)
     },
@@ -73,8 +75,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleSignup = useCallback(
-    async (email: string, password: string) => {
-      const nextUser = await authApi.signup({ email: normalizeEmail(email), password })
+    async (email: string, password: string, setupCode?: string) => {
+      const nextUser = await authApi.signup({
+        email: normalizeEmail(email),
+        password,
+        setup_code: setupCode,
+      })
       queryClient.clear()
       setUser(nextUser)
     },
@@ -94,6 +100,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null)
   }, [queryClient])
 
+  const noteChange = useCallback(
+    (change: Partial<authApi.AuthUser>) =>
+      setUser((current) => current && { ...current, ...change }),
+    []
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -101,8 +113,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login: handleLogin,
       signup: handleSignup,
       logout: handleLogout,
+      noteChange,
     }),
-    [user, initializing, handleLogin, handleSignup, handleLogout]
+    [user, initializing, handleLogin, handleSignup, handleLogout, noteChange]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

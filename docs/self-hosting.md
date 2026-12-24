@@ -5,10 +5,10 @@ How to look after a running Arciva server. To set one up, see [Installation](ins
 `arciva` stands for the short command from the [installation](installation.md#3-choose-where-the-data-goes):
 
 ```bash
-alias arciva='docker compose -f deploy/docker-compose.arciva.yml -f deploy/docker-compose.local.yml --env-file deploy/.env.arciva'
+alias arciva='docker compose -f deploy/docker-compose.arciva.yml --env-file deploy/.env.arciva'
 ```
 
-Run everything in the repository folder. On Windows, use a WSL terminal: PowerShell damages the backup files when it redirects them.
+If you have a `docker-compose.local.yml`, it also contains `-f deploy/docker-compose.local.yml`. Run everything in the repository folder. On Windows, use a WSL terminal: PowerShell damages the backup files when it redirects them.
 
 ## Daily commands
 
@@ -31,6 +31,30 @@ Run everything in the repository folder. On Windows, use a WSL terminal: PowerSh
 
 The database is adapted automatically at the start. Set `ARCIVA_IMAGE` to a fixed version instead of `latest` if you want to decide yourself when to update.
 
+Updates also close security holes, for example in the libraries that read photos. **Settings → Updates** tells the owner about new versions. It is off at first, because it asks GitHub once a day.
+
+### From version 0.49 or older
+
+The supplied Compose file is stricter now. Before the restart in step 5:
+
+- **Your data:** if you used the paths of the old file, or folders in `docker-compose.local.yml`, set the same folders as `ARCIVA_MEDIA`, `ARCIVA_LOGS` and `ARCIVA_DB` in `deploy/.env.arciva`, for example `ARCIVA_MEDIA=/media/jome/data/arciva/media`. Otherwise Arciva starts empty. The old data stays where it is. Check with `arciva config | grep -A1 "type: bind"`.
+- **Owner of the files:** they belonged to root and now get the user `PUID`. With many photos, the first start takes some minutes.
+- **Other devices:** port 8000 is only open for this computer. Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer), or set `APP_BIND=0.0.0.0`.
+- **Secrets:** Arciva refuses to start with a `SECRET_KEY` that is short or from the template. A new one logs everyone out.
+- **Password of the database:** if it is still `arciva`, Arciva does not start either. [Change it](#change-the-password-of-the-database).
+- **Tracing:** Jaeger only starts with `--profile tracing`. Remove a `jaeger` part from `docker-compose.local.yml`.
+
+The first account is the owner from now on, and only the owner can add accounts. Existing passwords stay valid. If yours has fewer than 12 characters, change it. The links of galleries still work, and are stored encrypted from now on.
+
+### Check a download
+
+The images and the desktop packages carry a signature that says which commit of this repository they were built from. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify oci://ghcr.io/jome92/arciva:latest --repo JoMe92/arciva
+gh attestation verify arciva-linux-x64.tar.gz --repo JoMe92/arciva
+```
+
 ## Backup
 
 A complete backup has three parts: the database, the photos, and your settings. Make it while nobody imports or edits.
@@ -38,10 +62,20 @@ A complete backup has three parts: the database, the photos, and your settings. 
 ```bash
 arciva exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > arciva.sql
 arciva run --rm --no-deps -T --entrypoint tar app czf - -C /data media > arciva-media.tar.gz
-cp deploy/.env.arciva deploy/docker-compose.local.yml /path/to/backup/
+cp deploy/.env.arciva /path/to/backup/      # and docker-compose.local.yml, if you have one
 ```
 
-Move `arciva.sql` and `arciva-media.tar.gz` to another disk or machine as well. The settings contain passwords, so keep them private.
+These files contain everything: photos, accounts, and in the settings the key for all logins. Encrypt them before they leave the computer, for example with [age](https://age-encryption.org/), which asks for a passphrase:
+
+```bash
+for file in arciva.sql arciva-media.tar.gz deploy/.env.arciva; do
+  age -p -o "/path/to/backup/$(basename "$file").age" "$file"
+done
+```
+
+For regular backups, [restic](https://restic.net/) is better: it encrypts everything and only saves what is new. Keep one copy in another place, and one that the server itself cannot delete. Somebody who breaks in, or a program that encrypts your files for a ransom, would otherwise destroy the backups too. Write the passphrase down on paper: without it, a backup is worthless.
+
+If the originals are on a [drive of their own](network-storage.md), `arciva-media.tar.gz` does not contain them. Back up that drive separately.
 
 With SQLite, stop Arciva first (`arciva down`) and save the database folder in place of the first command:
 
@@ -66,15 +100,46 @@ With SQLite, unpack `arciva-db.tar.gz` the same way and skip the first two comma
 
 ## Accounts and passwords
 
-- **Add an account:** in the app under **Settings → Add account**.
-- **Change your password:** **Settings → Change password**.
-- **Forgotten password:** set a new one on the server. It asks for the password twice and logs the account out everywhere.
+Whoever created the first account is the **owner**. Only the owner sees **Settings → Accounts of this server**, can add accounts there, lock and delete them, and set a new password for somebody who forgot it.
+
+- **Lock:** logs the account out everywhere and keeps its photos.
+- **Delete:** deletes the account and all of its photos for good, also those in shared galleries.
+- **Change your password:** **Settings → Account**. All other devices are logged out.
+- **Forgotten password of the owner:** set a new one on the server. It asks for the password twice and logs the account out everywhere.
 
   ```bash
   arciva exec app python -m backend.tools.set_password me@example.com
   ```
 
-After 10 wrong passwords within a minute, an address is blocked for a short time.
+  With `--remove-second-factor` after the email address, the account also gets rid of its second factor.
+
+Passwords need at least 12 characters and must not be common ones. A few words in a row are easy to remember and hard to guess. After 10 wrong passwords within a minute, an account is blocked for a short time, but not on devices on which it was used before.
+
+### Second factor
+
+**Settings → Account → Second factor** asks for a code from your phone at each login. A stolen password is then not enough. You need an app for such codes, for example Aegis, 2FAS, or a password manager. Keep the recovery codes outside of Arciva: each of them replaces the phone once.
+
+### Devices and activity
+
+**Settings → Account** lists the devices that are logged in. **Log out** ends the login of one of them, for example of a lost phone. **Recent activity** shows logins, wrong passwords and changes of the last 180 days. If you see something that you did not do, change your password.
+
+## Change the password of the database
+
+Installations up to version 0.49 often have the password `arciva`, with which Arciva does not start any more. The database itself runs, so you can change it. Create a new one with `openssl rand -hex 24`, then:
+
+```bash
+arciva exec postgres sh -c 'psql -U "$POSTGRES_USER" -c "\password" "$POSTGRES_DB"'
+```
+
+Enter the new one twice, put it into `POSTGRES_PASSWORD` and `DATABASE_URL` in `deploy/.env.arciva`, and run `arciva up -d --no-build`.
+
+## Encrypt the disk
+
+Arciva keeps photos and the database as normal files. The login does not protect them from somebody who takes the disk, or the whole Raspberry Pi. Encryption by the system does:
+
+- **Windows:** [BitLocker or device encryption](https://support.microsoft.com/windows/device-encryption-in-windows-cf7e2b6f-3e70-4882-9532-18633605b7df)
+- **macOS:** FileVault, in **System Settings → Privacy & Security**
+- **Linux and Raspberry Pi:** a partition with LUKS for the data. `sudo cryptsetup luksFormat /dev/sdX1` **deletes everything on it**, so begin with an empty disk. After each restart, somebody has to enter the passphrase before Arciva can start.
 
 ## What Arciva cleans up itself
 
@@ -87,26 +152,43 @@ After 10 wrong passwords within a minute, an address is blocked for a short time
 - `arciva logs app` shows requests and exports, `arciva logs worker` the processing of photos.
 - `/data/logs/backend.log` holds the same for longer: up to five older files of 5 MB each.
 - `http://localhost:8000/health` answers while the app is running.
-- Jaeger at `http://localhost:16686` shows how long each step takes, see [Tracing](learning/jaeger.md). It has no login, so do not make it public.
+- [Tracing](learning/jaeger.md) shows how long each step takes. It is off, and has no login if you turn it on.
+- The logs name photos and accounts by their ID, not by their names.
 
 ## Security
 
-- Use [HTTPS](configuration.md#https) as soon as other devices connect.
-- Set your own `SECRET_KEY` and `POSTGRES_PASSWORD`.
-- The supplied Compose file opens the Jaeger ports 16686, 4317 and 4318 to the network. The `docker-compose.local.yml` from the installation limits this.
-- All accounts can add further accounts. There are no roles. Accounts do not see each other's photos.
+The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0011-isolated-decoding.md), because prepared photos are the usual way to attack them.
+
+Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer) as soon as other devices connect, install updates of the system and of Arciva, and make [backups](#backup) that the server cannot delete.
+
+### On the internet
+
+A server with a public address is found within hours, and passwords are tried all the time. If only your own devices need it, use Tailscale instead. Otherwise:
+
+1. Only the proxy with [HTTPS](configuration.md#https) is reachable. Leave `APP_BIND` alone and `APP_ENV=prod`.
+2. `ALLOWED_HOSTS` has your name, and `FORWARDED_ALLOW_IPS=*` is set, so that the limits count for each visitor and not for all together.
+3. Every account has a long password of its own and a [second factor](#second-factor).
+4. If people use it who do not know each other well, set `MAX_STORAGE_GB_PER_ACCOUNT` and `MAX_REQUESTS_PER_MINUTE`.
+5. Let the system install its updates itself, for example with `unattended-upgrades`, and log in to the server with SSH keys only.
+6. Look at **Activity of all accounts** from time to time.
+
+Do not offer Arciva to the public, where anybody can get an account. It is not made for that, and nobody independent has examined its security.
 
 ## Problems
 
 | Problem | What to do |
 | --- | --- |
-| A container restarts again and again | `arciva logs app`. Often a setting is wrong: paths must be absolute, and `ALLOWED_ORIGINS` must be a JSON list. |
+| A container restarts again and again | `arciva logs app`. Often a setting is wrong: `SECRET_KEY` is missing, a path is not absolute, or `ALLOWED_ORIGINS` is no JSON list. |
+| `Unknown host.` | The name in the address is missing in `ALLOWED_HOSTS`. |
+| "This request came from another website" | The proxy changes the header `Host`. It must pass it on as it is. |
+| "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, see [Configuration](configuration.md#docker). |
 | Uploaded photos never become ready | `arciva ps`, then `arciva logs worker`. Restart with `arciva restart worker`. Check the free disk space with `df -h`. |
 | Uploads failed after a restart | Expected: a restart ends running uploads. Import the files again, finished ones are recognised. |
+| "The storage with the originals is not connected" | Check the drive, for example with `ls /mnt/photos`, then `arciva restart app worker`. See [Originals on a NAS](network-storage.md#when-the-drive-is-gone). |
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |
 | The machine runs out of memory during an import | Lower `WORKER_CONCURRENCY` to 1. |
-| All photos are missing after a change | The app started with other volumes or without `--env-file`. Stop it, and compare the command and `docker-compose.local.yml`. The old data is still in the old place. |
+| All photos are missing after a change | The app started with other folders. Stop it, and compare `ARCIVA_MEDIA`, `ARCIVA_DB` and `docker-compose.local.yml`. The old data is still in the old place, see [From version 0.49 or older](#from-version-049-or-older). |
 
 If this does not help, open an [issue](https://github.com/JoMe92/arciva/issues) with the version, the relevant log lines and what you did. Remove passwords and email addresses first.

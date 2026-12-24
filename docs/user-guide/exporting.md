@@ -59,7 +59,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
 2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
-3. Give the gallery a title. Choose how long the link works, and whether visitors get a download button.
+3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -67,10 +67,11 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
+- With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
 
-**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title or the end, or delete a gallery. A deleted link stops working at once.
+**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
-A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, first let [other devices](../desktop.md) open Arciva.
+A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can open it, so export the photos and send them instead.
 
 If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
 
@@ -84,6 +85,30 @@ If several photos are selected, choose between:
 - **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
+
+## Collages and posts
+
+A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
+
+1. Select photos in a project or in the library.
+2. Choose **New collage or post** from the menu. On a phone in the library, it is under **More**.
+3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
+4. Arrange the page, and choose **Export**.
+
+**Library → Collages** lists all your drafts. There you can also start with an empty page.
+
+- **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
+- **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.
+- **Place freely:** drag a photo or a text. It snaps to the edges and middles of the page and of the others; hold `Alt` to prevent this. Pull a corner to change the size. For exact positions, enter the numbers in millimetres or pixels. Photos may overlap, and go beyond the page.
+- **Part of the photo:** **Fill** cuts the photo to its place. Zoom, and move it left, right, up or down. **Whole photo** shows all of it.
+- **Text:** lines break only where you press Enter. There is one font, with Latin, Greek and Cyrillic letters. Emoji are not possible.
+- **Show what the apps cover** marks the areas of a 9:16 page where Instagram and TikTok put their own buttons. They are approximate, and change with the apps.
+
+The draft saves itself. If you changed it on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
+
+**Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
+
+If a photo of a draft is moved to the trash, its place stays empty until you restore the photo or remove the place.
 
 ## Download all originals
 

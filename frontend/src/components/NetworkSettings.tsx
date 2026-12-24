@@ -1,52 +1,77 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { changeNetworkAccess, fetchNetworkAccess } from '../shared/api/network'
+import { useAuth } from '../features/auth/AuthContext'
+import { changeNetworkAccess, fetchNetworkAccess, type NetworkScope } from '../shared/api/network'
 
 const KEY = ['network-access']
+
+const CHOICES: { scope: NetworkScope | null; name: string; hint: string }[] = [
+  { scope: null, name: 'Only this computer', hint: 'Other devices cannot open Arciva.' },
+  {
+    scope: 'tailscale',
+    name: 'My devices with Tailscale',
+    hint: 'Encrypted, also on the way. Needs the free app Tailscale on both devices.',
+  },
+  {
+    scope: 'home',
+    name: 'This home network',
+    hint: 'Not encrypted: others in this network can read your password and your photos. Arciva closes as soon as this computer is in another network.',
+  },
+]
 
 /** Opens the desktop application to phones and other computers. */
 export default function NetworkSettings() {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
   const { data } = useQuery({ queryKey: KEY, queryFn: fetchNetworkAccess })
   const change = useMutation({
     mutationFn: changeNetworkAccess,
     onSuccess: (state) => queryClient.setQueryData(KEY, state),
   })
-  if (!data?.available) return null
+  if (!data?.available || !user?.is_owner) return null
+  const chosen = data.enabled ? data.scope : null
   return (
-    <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
+    <section className="space-y-3 border-t border-border pt-5">
       <h3 className="text-[15px] font-semibold">Phone and other devices</h3>
-      <label className="flex min-h-11 items-center gap-3 text-[14px]">
-        <input
-          type="checkbox"
-          role="switch"
-          className="h-5 w-5 accent-[var(--primary,#A56A4A)]"
-          checked={data.enabled}
-          disabled={change.isPending}
-          onChange={(event) => change.mutate(event.target.checked)}
-        />
-        Reachable in this network
-      </label>
+      <fieldset disabled={change.isPending} className="space-y-1">
+        <legend className="field-hint mb-2">Who can open Arciva while it runs here</legend>
+        {CHOICES.map(({ scope, name, hint }) => (
+          <label key={name} className="flex min-h-control items-start gap-3 py-1.5 text-body">
+            <input
+              type="radio"
+              name="network-scope"
+              checked={chosen === scope}
+              onChange={() => change.mutate(scope)}
+              className="mt-1 h-4 w-4 shrink-0 accent-primary"
+            />
+            <span>
+              {name}
+              <span className="field-hint block">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {data.enabled ? (
-        <div className="space-y-1 text-[13px] text-[var(--text-muted,#6B645B)]">
-          <p>Open this address in the browser of the other device, and log in:</p>
-          {data.urls.map((url) => (
-            <p key={url} className="select-all font-mono text-[14px] text-[var(--text,#1F1E1B)]">
-              {url}
+        data.urls.length ? (
+          <div className="space-y-1">
+            <p className="field-hint">
+              Open this address in the browser of the other device, and log in:
             </p>
-          ))}
-          {data.urls.length ? null : <p>This computer is in no network at the moment.</p>}
-          <p>
-            Only while Arciva is open. The connection is not encrypted, so use it only in a network
-            you trust.
+            {data.urls.map((url) => (
+              <p key={url} className="select-all break-all font-mono text-body">
+                {url}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="message message--warning">
+            {data.scope === 'tailscale'
+              ? 'Tailscale does not run on this computer at the moment.'
+              : 'This computer is not in the home network that you chose. To use another one, choose it again there.'}
           </p>
-        </div>
-      ) : (
-        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-          Only this computer can open Arciva.
-        </p>
-      )}
+        )
+      ) : null}
       {change.error ? (
-        <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+        <p role="alert" className="field-error">
           {change.error.message}
         </p>
       ) : null}

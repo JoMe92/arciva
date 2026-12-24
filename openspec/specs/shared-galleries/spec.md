@@ -6,7 +6,7 @@ Show chosen photos to people without an account by passing on a link, and keep e
 ## Requirements
 
 ### Requirement: Gallery from chosen photos
-A user SHALL be able to share up to 500 photos of a project or of the library as a gallery, with a title, an end and the choice whether downloads are offered. Without other choices, the link SHALL end after 30 days and SHALL offer no downloads.
+A user SHALL be able to share up to 500 photos of a project or of the library as a gallery, with a title, an end a password if wanted, and the choice whether downloads are offered. Without other choices, the link SHALL end after 30 days and SHALL offer no downloads.
 
 #### Scenario: Share selected photos
 - **WHEN** a user selects three photos and creates a gallery
@@ -39,7 +39,7 @@ A gallery SHALL contain its own copies of the photos, with the edits they had wh
 - **THEN** the gallery still shows the photo as it was
 
 ### Requirement: The owner stays in control
-The owner SHALL see all own galleries with their links, and SHALL be able to change title, end and downloads, and to delete a gallery. The link SHALL stop working at once when the gallery is deleted or has ended, also for single photos.
+The owner SHALL see all own galleries with their links, and SHALL be able to change title, end, password and downloads, and to delete a gallery. The owner SHALL see how often a gallery was opened and when last. The link SHALL stop working at once when the gallery is deleted or has ended, also for single photos.
 
 #### Scenario: Delete
 - **WHEN** the owner deletes a gallery
@@ -53,13 +53,40 @@ The owner SHALL see all own galleries with their links, and SHALL be able to cha
 - **WHEN** somebody opens a link that has ended, was deleted or never existed
 - **THEN** the answer is the same for all three
 
+#### Scenario: Passed on
+- **WHEN** a gallery was opened more often than the owner expects
+- **THEN** the list of galleries shows the number, and the owner can set a password or delete it
+
 #### Scenario: Another account
 - **WHEN** a second account asks for, changes or deletes this gallery
 - **THEN** the gallery is not found
 
 ### Requirement: Links stay secret
-The secret part of a link SHALL NOT appear in the logs of the application. Pages and photos of a gallery SHALL ask search engines not to list them, and SHALL NOT pass their address on to other websites.
+The secret part of a link SHALL NOT appear in the logs of the application, and the database SHALL only hold it encrypted. Pages and photos of a gallery SHALL ask search engines not to list them, and SHALL NOT pass their address on to other websites.
 
 #### Scenario: Log
 - **WHEN** a visitor opens a gallery
 - **THEN** the log shows the request without the secret part
+
+#### Scenario: Copy of the database
+- **WHEN** somebody has a copy of the database, but not the secret key of the server
+- **THEN** no link of a gallery can be read from it
+
+#### Scenario: Earlier version
+- **WHEN** a server with galleries from an earlier version is updated
+- **THEN** their links still work, and the database no longer shows them
+
+### Requirement: Gallery with a password
+If a gallery has a password, visitors SHALL see nothing of it, not even the title, before they have entered it. Wrong passwords SHALL be limited. A new password SHALL end all earlier visits.
+
+#### Scenario: Link without the password
+- **WHEN** somebody has only the link of a gallery with a password
+- **THEN** neither the title nor any photo can be loaded
+
+#### Scenario: Right password
+- **WHEN** a visitor enters the password
+- **THEN** the gallery opens on this device for a day, without asking again
+
+#### Scenario: Changed
+- **WHEN** the owner changes the password
+- **THEN** visitors who were in the gallery have to enter the new one

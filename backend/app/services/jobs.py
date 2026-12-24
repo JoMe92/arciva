@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from arq import create_pool
@@ -25,6 +26,26 @@ WORKER_SIGN_KEY = default_queue_name + health_check_key_suffix
 WORKER_SIGN_SECONDS = 20
 
 
+def pack(job: dict[str, Any]) -> bytes:
+    """Jobs as text. arq would use `pickle`, and whoever can write to Redis could then
+    run code in the worker."""
+    return json.dumps(job, default=str).encode()
+
+
+def unpack(data: bytes) -> dict[str, Any]:
+    """Raises ValueError for jobs of earlier versions. Their photos are queued again,
+    see `enqueue_lost`."""
+    return json.loads(data)
+
+
+async def connect(settings: RedisSettings | None = None) -> ArqRedis:
+    return await create_pool(
+        settings or RedisSettings.from_dsn(get_settings().redis_url),
+        job_serializer=pack,
+        job_deserializer=unpack,
+    )
+
+
 class JobQueue(Protocol):
     async def enqueue_job(self, function: str, *args: str) -> object: ...
 
@@ -42,7 +63,7 @@ async def enqueue(function: str, *args: str) -> None:
     if _local is not None:
         await _local.enqueue_job(function, *args)
         return
-    redis = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
+    redis = await connect()
     try:
         await redis.enqueue_job(function, *args)
     finally:
@@ -56,7 +77,7 @@ async def worker_is_running() -> bool:
     settings = RedisSettings.from_dsn(get_settings().redis_url)
     settings.conn_retries = 0
     try:
-        redis = await create_pool(settings)
+        redis = await connect(settings)
     except (RedisError, OSError, TimeoutError):
         logger.warning("Redis does not answer, photos are not processed")
         return False
@@ -76,7 +97,7 @@ async def _queued_photos(redis: ArqRedis) -> set[str]:
         if stored is None:
             continue
         try:
-            job = deserialize_job(stored)
+            job = deserialize_job(stored, deserializer=unpack)
         except DeserializationError:
             continue
         if job.function == "ingest_asset":

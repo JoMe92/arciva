@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from backend.app.adapters import raw_colors, raw_py
+from backend.app.decoding.raw import RawDecoder
 
 from raw_files import dng
 from test_raw_profiles import _scene, raw_photo  # noqa: F401
@@ -117,7 +118,12 @@ async def test_editor_learns_of_borrowed_colors(
     from backend.app.routers import assets
     from backend.app.services.developing import Developer
 
-    monkeypatch.setattr(raw_py, "_knows_colors", lambda *_: False)
+    small = RawDecoder.small
+    monkeypatch.setattr(
+        RawDecoder,
+        "small",
+        lambda *args: small(*args)._replace(colors_known=False),
+    )
     monkeypatch.setattr(assets, "developer", Developer())
     found = (await client.get(url)).json()
     assert found["colors_known"] is False and found["available"] is True

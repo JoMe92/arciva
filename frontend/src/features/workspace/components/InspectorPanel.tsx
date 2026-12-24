@@ -12,6 +12,8 @@ import {
 import { InspectorRailButton, RailDivider } from './Buttons'
 import { withChanges } from './ChangeableFacts'
 import KeyDataGrid from './KeyDataGrid'
+import SegmentedChoice from '../../../components/SegmentedChoice'
+import FilmIcon from '../../../shared/icons/FilmIcon'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
@@ -32,7 +34,7 @@ const RIGHT_METADATA_SECTION_ID = `${RIGHT_PANEL_ID}-metadata`
 
 type RightPanelTarget = 'keyData' | 'projects' | 'metadata'
 
-export type InspectorTab = 'details' | 'quick-fix'
+export type InspectorTab = 'details' | 'film' | 'quick-fix'
 
 type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
@@ -106,6 +108,7 @@ export function InspectorPanel({
   metadataError,
   mode = 'sidebar',
   quickFixControls,
+  filmPanel,
   activeTab: activeTabProp,
   onActiveTabChange,
   onLiveQuickFixChange,
@@ -134,6 +137,8 @@ export function InspectorPanel({
   metadataError: string | null
   mode?: 'sidebar' | 'mobile'
   quickFixControls?: QuickFixControlsProps | null
+  /** The tools of the film studio, while it is open. */
+  filmPanel?: React.ReactNode
   activeTab?: InspectorTab
   onActiveTabChange?: (tab: InspectorTab) => void
   onLiveQuickFixChange?: (state: QuickFixState | null) => void
@@ -271,6 +276,7 @@ export function InspectorPanel({
 
   const handleRailSelect = useCallback(
     (target: RightPanelTarget) => {
+      setActiveTab('details')
       ensureSectionOpen(target)
       if (collapsed) {
         pendingTargetRef.current = target
@@ -279,7 +285,7 @@ export function InspectorPanel({
       }
       scrollToTarget(target)
     },
-    [collapsed, ensureSectionOpen, onExpand, scrollToTarget]
+    [collapsed, ensureSectionOpen, onExpand, scrollToTarget, setActiveTab]
   )
 
   return (
@@ -313,7 +319,7 @@ export function InspectorPanel({
               </div>
               <div
                 role="tablist"
-                className="grid grid-cols-2 rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
+                className="grid auto-cols-fr grid-flow-col rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
               >
                 <button
                   type="button"
@@ -331,6 +337,24 @@ export function InspectorPanel({
                 >
                   Info
                 </button>
+                {filmPanel ? (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'film'}
+                    aria-controls={RIGHT_PANEL_CONTENT_ID}
+                    id="tab-film"
+                    tabIndex={activeTab === 'film' ? 0 : -1}
+                    onClick={() => setActiveTab('film')}
+                    className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
+                      activeTab === 'film'
+                        ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
+                        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
+                    }`}
+                  >
+                    Film
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   role="tab"
@@ -351,6 +375,20 @@ export function InspectorPanel({
             </header>
           ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
+            {isMobilePanel && filmPanel && activeTab !== 'details' ? (
+              <div className={`shrink-0 pb-2 ${activeTab === 'film' ? 'px-3 pt-3' : ''}`}>
+                <SegmentedChoice
+                  label="Tools"
+                  name="film-studio-tools"
+                  options={[
+                    { value: 'film', label: 'Film' },
+                    { value: 'quick-fix', label: 'Fine-tune' },
+                  ]}
+                  value={activeTab}
+                  onChange={setActiveTab}
+                />
+              </div>
+            ) : null}
             {activeTab === 'details' ? (
               <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
                 <PanelSection
@@ -434,6 +472,8 @@ export function InspectorPanel({
               <p className="p-3 text-body text-text-muted">
                 Videos can be watched, rated and exported, but not edited.
               </p>
+            ) : activeTab === 'film' ? (
+              filmPanel
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}
@@ -475,6 +515,14 @@ export function InspectorPanel({
           {collapsed ? (
             <InspectorRail
               onExpand={onExpand}
+              onFilm={
+                filmPanel
+                  ? () => {
+                      setActiveTab('film')
+                      onExpand()
+                    }
+                  : undefined
+              }
               onKeyData={() => handleRailSelect('keyData')}
               onProjects={otherProjects.length ? () => handleRailSelect('projects') : undefined}
               onMetadata={() => handleRailSelect('metadata')}
@@ -501,11 +549,13 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
 
 function InspectorRail({
   onExpand,
+  onFilm,
   onKeyData,
   onProjects,
   onMetadata,
 }: {
   onExpand: () => void
+  onFilm?: () => void
   onKeyData: () => void
   onProjects?: () => void
   onMetadata: () => void
@@ -525,6 +575,13 @@ function InspectorRail({
         <RailDivider />
       </div>
       <div className="mt-3 flex flex-1 flex-col items-center gap-2">
+        {onFilm ? (
+          <InspectorRailButton
+            icon={<FilmIcon className="h-4 w-4" />}
+            label="Film"
+            onClick={onFilm}
+          />
+        ) : null}
         <InspectorRailButton
           icon={<InfoIcon className="h-4 w-4" />}
           label="Key data"

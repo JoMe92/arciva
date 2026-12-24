@@ -131,6 +131,7 @@ struct Photo<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     metadata_state: Option<Edits<'a>>,
     exported: bool,
+    turn: u8,
 }
 
 /// SQLite keeps ids without dashes.
@@ -294,6 +295,7 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         metadata_source_project_id: row.source_project_id.as_deref().map(uuid),
         metadata_state: row.edits.as_deref().and_then(edits),
         exported: row.exported == Some(1),
+        turn: row.turn.unwrap_or(0),
         id,
     }
 }

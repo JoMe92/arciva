@@ -49,3 +49,79 @@ async def test_processes_can_update_the_schema_at_the_same_time(tmp_path):
     finally:
         for engine in engines:
             await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_first_account_of_an_earlier_version_becomes_the_owner(tmp_path):
+    from backend.app.schema_utils import ADDED_COLUMNS
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP INDEX ix_users_originals_folder"))
+            for name in ADDED_COLUMNS["users"]:
+                await conn.execute(text(f"ALTER TABLE users DROP COLUMN {name}"))
+            await conn.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, created_at) VALUES "
+                    "('b', 'second@example.com', 'x', '2026-02-01 00:00:00'), "
+                    "('c', 'first@example.com', 'x', '2026-01-01 00:00:00')"
+                )
+            )
+        await ensure_base_schema(engine)
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            rows = await conn.execute(text("SELECT email, is_owner FROM users"))
+            assert dict(map(tuple, rows)) == {
+                "first@example.com": 1,
+                "second@example.com": 0,
+            }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_links_of_an_earlier_version_are_encrypted_and_still_work(tmp_path):
+    from backend.app.services import sealed
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    columns = "id, user_id, title, token, downloads, total, photos"
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            await conn.execute(text("ALTER TABLE galleries DROP COLUMN sealed_token"))
+            await conn.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash) "
+                    "VALUES ('u', 'me@example.com', 'x')"
+                )
+            )
+            await conn.execute(
+                text(
+                    f"INSERT INTO galleries ({columns}) VALUES "
+                    "('a', 'u', 'Trip', 'the-secret-link', 0, 0, '[]')"
+                )
+            )
+        await ensure_base_schema(engine)
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            row = (await conn.execute(text("SELECT * FROM galleries"))).mappings().one()
+        assert "the-secret-link" not in str(dict(row))
+        assert row["token"] == sealed.fingerprint("the-secret-link")
+        assert sealed.unseal(row["sealed_token"]) == "the-secret-link"
+    finally:
+        await engine.dispose()
+
+
+def test_sealed_secrets_need_the_same_key(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.services import sealed
+
+    box = sealed.seal("secret")
+    assert "secret" not in box and sealed.unseal(box) == "secret"
+    other = SimpleNamespace(secret_key="another key")
+    monkeypatch.setattr(sealed, "get_settings", lambda: other)
+    assert sealed.unseal(box) is None
+    assert sealed.unseal(None) is None

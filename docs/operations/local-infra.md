@@ -17,7 +17,8 @@ PostgreSQL is optional. Without it, Arciva uses SQLite.
 ```bash
 python3.11 -m venv .venv
 . .venv/bin/activate
-pip install -r backend/requirements.txt ./native
+pip install -r backend/requirements.txt
+pip install ./native
 cp backend/.env.example .env
 mkdir -p ~/arciva-data/db ~/arciva-data/media
 ```

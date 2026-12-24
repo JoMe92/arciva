@@ -209,3 +209,29 @@ describe('TopBar layout', () => {
     expect(onUndo).toHaveBeenCalledOnce()
   })
 })
+
+it('switches the film studio on and off', () => {
+  mockMatchMedia()
+  const onToggleFilmStudio = vi.fn()
+  const bar = (layout: 'desktop' | 'mobile', filmStudio: boolean) => (
+    <ThemeProvider>
+      <TopBar
+        {...baseProps}
+        view="grid"
+        layout={layout}
+        filmStudio={filmStudio}
+        onToggleFilmStudio={onToggleFilmStudio}
+      />
+    </ThemeProvider>
+  )
+  const { rerender } = render(bar('desktop', false))
+  const button = screen.getByRole('button', { name: 'Film studio' })
+  expect(button).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(button)
+  expect(onToggleFilmStudio).toHaveBeenCalledTimes(1)
+
+  rerender(bar('mobile', true))
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Film studio' }))
+  expect(onToggleFilmStudio).toHaveBeenCalledTimes(2)
+})

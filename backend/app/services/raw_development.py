@@ -20,6 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
+from ..decoding import pool
+from ..originals import LocationState, OriginalsUnavailable
 from ..storage import PosixStorage
 from .dedup import adopt_duplicate_asset
 from .derivatives import (
@@ -39,9 +41,7 @@ POLL_SECONDS = 2
 DEVELOPED_QUALITY = 92
 
 # One thread, which gives way to imports and requests.
-_thread = ThreadPoolExecutor(
-    1, "develop", initializer=arciva_imaging.work_in_background
-)
+_thread = ThreadPoolExecutor(1, "develop", initializer=pool.work_in_background)
 
 
 class _Developed(NamedTuple):
@@ -52,13 +52,17 @@ class _Developed(NamedTuple):
     smaller: list[tuple[bytes, int, int]]
 
 
-def _develop(source: Path, picture: Path | None, turn: int) -> _Developed:
+def _develop(
+    source: Path, picture: Path | None, turn: int, storage: PosixStorage
+) -> _Developed:
     sizes = list(DERIVATIVE_SIZES.values())
     if developed := RawReaderService().develop(source):
         *photo, (whole, *smaller) = arciva_imaging.process_photo(
             developed, sizes, turn, DEVELOPED_QUALITY
         )
         return _Developed(*photo, whole, smaller)
+    # A drive that is gone looks like a file that cannot be read.
+    storage.location.check_now()
     if picture is None:
         raise ValueError("cannot be developed and has no picture")
     # Nothing better will come than what the camera made.
@@ -158,6 +162,8 @@ async def _store(asset_id: UUID, turn: int, photo: _Developed) -> None:
 async def develop_next(failed: set[UUID]) -> bool:
     """Develop the photo that waits longest. Returns whether there was one."""
     storage = PosixStorage.from_env()
+    if await asyncio.to_thread(storage.location.state) != LocationState.CONNECTED:
+        return False
     async with SessionLocal() as db:
         asset = await db.scalar(
             select(models.Asset)
@@ -181,8 +187,12 @@ async def develop_next(failed: set[UUID]) -> bool:
             storage.path_from_key(asset.storage_uri or ""),
             find_whole(asset, storage),
             turn,
+            storage,
         )
         await _store(asset.id, turn, photo)
+    except OriginalsUnavailable:
+        logger.info("develop_next: asset=%s waits for the originals", asset.id)
+        return False
     except Exception:
         # It stays the way it is, until the next start.
         logger.exception("develop_next: asset=%s failed", asset.id)

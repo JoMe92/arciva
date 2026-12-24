@@ -22,7 +22,7 @@ def merged_edits(
     edits = dict(saved or {})
     payload = adjustments.model_dump(mode="json", exclude_none=True)
     # A page from before an update does not know these and must not delete them.
-    for name in ("layers", "retouch"):
+    for name in ("film", "layers", "retouch"):
         if name not in adjustments.model_fields_set:
             payload[name] = (edits.get("quick_fix") or {}).get(name)
         if not payload.get(name):

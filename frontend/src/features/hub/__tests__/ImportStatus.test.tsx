@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { completeUpload, initUpload, putUpload } from '../../../shared/api/uploads'
+import { completeUpload, initUpload, putUpload, receivedBytes } from '../../../shared/api/uploads'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import { forgetImport, startImport } from '../importPhotos'
@@ -10,6 +10,7 @@ vi.mock('../../../shared/api/uploads', () => ({
   initDirectUpload: vi.fn(),
   initUpload: vi.fn(),
   putUpload: vi.fn(),
+  receivedBytes: vi.fn(),
   completeUpload: vi.fn(),
 }))
 vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
@@ -26,7 +27,9 @@ const start = (names: string[]) => act(async () => startImport(names.map(file), 
 
 beforeEach(() => {
   client.clear()
-  vi.mocked(fetchProcessingState).mockReset().mockResolvedValue({ running: true, waiting: 0 })
+  vi.mocked(fetchProcessingState)
+    .mockReset()
+    .mockResolvedValue({ running: true, waiting: 0, originals: 'connected' })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(initUpload)
     .mockReset()
@@ -34,14 +37,17 @@ beforeEach(() => {
       assetId: filename,
       uploadToken: 't',
       maxBytes: 1,
+      known: false,
     }))
   vi.mocked(putUpload).mockReset().mockResolvedValue({ ok: true, bytes: 1 })
+  vi.mocked(receivedBytes).mockReset().mockResolvedValue(0)
   vi.mocked(completeUpload).mockReset().mockResolvedValue({ status: 'QUEUED' })
 })
 afterEach(() => act(async () => forgetImport()))
 
 it('imports the other photos when one fails, and goes on with it afterwards', async () => {
   vi.mocked(putUpload).mockRejectedValueOnce(new Error('Network error'))
+  vi.mocked(receivedBytes).mockResolvedValue(3)
   show()
   await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'])
 
@@ -54,6 +60,36 @@ it('imports the other photos when one fails, and goes on with it afterwards', as
   expect(completeUpload).toHaveBeenLastCalledWith('1.jpg', 't')
   // No second, empty photo in the project.
   expect(initUpload).toHaveBeenCalledTimes(5)
+  // Only the rest is sent.
+  expect(vi.mocked(putUpload).mock.lastCall?.[4]).toBe(3)
+})
+
+it('begins again when the server does not know the upload any more', async () => {
+  vi.mocked(putUpload).mockRejectedValueOnce(new Error('Network error'))
+  vi.mocked(receivedBytes).mockRejectedValue(Object.assign(new Error('gone'), { status: 403 }))
+  show()
+  await start(['1.jpg'])
+  await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Try again' })))
+  expect(await screen.findByText('1 photo imported')).toBeInTheDocument()
+  expect(initUpload).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(putUpload).mock.lastCall?.[4]).toBe(0)
+})
+
+it('does not send a file that the account already has', async () => {
+  vi.mocked(initUpload).mockResolvedValueOnce({
+    assetId: 'a',
+    uploadToken: 't',
+    maxBytes: 5,
+    known: true,
+  })
+  vi.mocked(completeUpload).mockResolvedValueOnce({ status: 'DUPLICATE', assetId: 'old' })
+  show()
+  const photo = file('1.jpg')
+  photo.arrayBuffer = async () => new TextEncoder().encode('1.jpg').buffer as ArrayBuffer
+  await act(async () => startImport([photo], client, 'project'))
+  expect(await screen.findByText('1 photo imported')).toBeInTheDocument()
+  expect(putUpload).not.toHaveBeenCalled()
+  expect(vi.mocked(initUpload).mock.lastCall?.[1].sha256).toMatch(/^[0-9a-f]{64}$/)
 })
 
 it('sends JPEGs before RAW files, which show the same photos', async () => {
@@ -101,27 +137,54 @@ it('adds photos to an import that is running, at most three at a time', async ()
 })
 
 it('goes on after the upload until the server has prepared all photos', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 4 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 4,
+    originals: 'connected',
+  })
   show()
   await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg'])
   expect(await screen.findByText('Preparing photos, 4 left')).toBeInTheDocument()
 
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 1 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 1,
+    originals: 'connected',
+  })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('Preparing photos, 1 left')).toBeInTheDocument()
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
 
   await act(async () => forgetImport())
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: true, waiting: 0 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 0,
+    originals: 'connected',
+  })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('All photos are ready')).toBeInTheDocument()
 })
 
 it('shows photos that still wait after the page was loaded again', async () => {
-  vi.mocked(fetchProcessingState).mockResolvedValue({ running: false, waiting: 7 })
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: false,
+    waiting: 7,
+    originals: 'connected',
+  })
   show()
   expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).toBeNull()
+})
+
+it('says that photos wait for the drive with the originals', async () => {
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 7,
+    originals: 'not_connected',
+  })
+  show()
+  expect(await screen.findByText('7 photos waiting')).toBeInTheDocument()
+  expect(screen.getByText(/storage with the originals is not connected/)).toBeInTheDocument()
 })
 
 it('shows the next import although the one before was hidden', async () => {

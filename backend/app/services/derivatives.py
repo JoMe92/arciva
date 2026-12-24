@@ -108,7 +108,7 @@ class ListedImages(NamedTuple):
 
 
 def listed_images(storage: PosixStorage) -> ListedImages:
-    return ListedImages(storage.derivative_roots)
+    return ListedImages([storage.derivatives])
 
 
 def find_file(
@@ -269,6 +269,5 @@ async def use_existing_derivatives(
 
 def remove_camera_images(sha256: str, storage: PosixStorage) -> None:
     """Delete what was shown until the photo was developed."""
-    for root in storage.derivative_roots:
-        for path in (root / sha256).glob(f"*{CAMERA_MARK}*"):
-            path.unlink(missing_ok=True)
+    for path in (storage.derivatives / sha256).glob(f"*{CAMERA_MARK}*"):
+        path.unlink(missing_ok=True)

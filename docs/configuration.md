@@ -16,25 +16,43 @@ arciva up -d --no-build
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP. Use it only in a trusted network. |
-| `SECRET_KEY` | `changeme` | Signs the logins. Set a long random value. Changing it logs everyone out. |
+| `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP and shows the description of the API at `/docs`. Use it only in a trusted network. |
+| `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts the links of galleries and the secrets of second factors in the database. Changing it logs everyone out, hides existing links, and makes second factors work only with a recovery code, so keep it with your backups. |
+| `ALLOWED_HOSTS` | – (all) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a name. |
+| `SETUP_CODE` | a random one, in the log | What the first account needs. Set it if you cannot read the log. |
 | `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. It decides on which day a photo without a capture date was imported. |
 | `MAX_UPLOAD_MB` | `200` (template: `1000`) | Largest file that can be uploaded, in MB. |
+| `MAX_MEGAPIXELS` | `210` | Photos with more pixels are refused. Each million needs up to 20 MB of memory while a photo is developed. |
+| `MAX_STORAGE_GB_PER_ACCOUNT` | `0` (no limit) | How much space the originals of an account may take. |
+| `MAX_REQUESTS_PER_MINUTE` | `0` (no limit) | For servers whose users do not know each other. A project with many photos needs several hundred. |
 | `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `2` | How many photos are processed at the same time. More is faster, but needs more memory. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
-| `TRASH_RETENTION_DAYS` | `30` | After how many days photos in the trash are deleted for good. |
-| `APP_PORT` | `8000` | Leave this at 8000, see [Another port](#another-port). |
+| `TRASH_RETENTION_DAYS` | `30` | After how many days photos and drafts in the trash are deleted for good. |
 | `ARCIVA_IMAGE` | – | The image to run: `ghcr.io/jome92/arciva:latest`, a fixed version, or your own `arciva:local`. Always set it. |
+
+### Docker
+
+Only for the supplied Compose file.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `APP_PORT` | `8000` | The port on this computer. |
+| `APP_BIND` | `127.0.0.1` | Who reaches it: only this computer. `0.0.0.0` opens it to the network **without encryption**. [HTTPS](#https) does not need it. |
+| `ARCIVA_MEDIA`, `ARCIVA_LOGS`, `ARCIVA_DB` | Docker volumes | Folders for photos, logs and the SQLite file, see [Where data is stored](#where-data-is-stored). |
+| `PUID`, `PGID` | `1000` | The user and the group that own these files. Arciva runs as this user, without the rights of root. At the first start, existing files get this owner. |
+| `ARCIVA_MEMORY` | `6g` | The most memory for each of `app` and `worker`. If less than 4 GB, photos with many megapixels can fail. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. Otherwise, all visitors share one limit for wrong passwords. |
 
 ### Database and queue
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | – | PostgreSQL address. If it is empty, Arciva uses SQLite. |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | template: `arciva` | Used once, when the database container first starts. They must match `DATABASE_URL`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | template: `arciva` | Used once, when the database container first starts. They must match `DATABASE_URL`. To change the password later, see [Operations](self-hosting.md#change-the-password-of-the-database). |
 | `APP_DB_PATH` | template: `/data/db/app.db` | The SQLite file. An absolute path that ends in `.db` and is not inside the media folder. |
-| `REDIS_URL` | template: `redis://redis:6379/0` | Address of the job queue. |
+| `REDIS_URL` | template: `redis://redis:6379/0` | Address of the job queue. Only the containers of Arciva reach it. |
+| `REDIS_PASSWORD` | – | An additional password for the queue. Put it into `REDIS_URL` as well: `redis://:PASSWORD@redis:6379/0`. |
 
 ### Files
 
@@ -43,6 +61,7 @@ These are paths inside the container. To change where data is on your disk, chan
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
+| `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 
@@ -79,16 +98,16 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | `ALLOWED_ORIGINS` | local addresses | Only if the web app is served from another address than the API. A JSON list: `ALLOWED_ORIGINS=["https://photos.example.com"]`. A plain or comma-separated value stops the server from starting. The numbered form `ALLOWED_ORIGINS__0` from the templates has no effect. |
 | `ALLOW_LAN_FRONTEND_ORIGINS` | `true` | With `APP_ENV=dev`, also accept the development server on local network addresses. |
 | `DEV_FRONTEND_PORT` | `5173` | Port of that development server. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | – (Compose sets Jaeger) | Where traces are sent. Without it, tracing is off. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | – | Where traces are sent. Without it, tracing is off. |
 | `FRONTEND_DIST_DIR` | set in the image | Folder with the built web app. |
 
 ## Where data is stored
 
-The volumes in `deploy/docker-compose.local.yml` decide this. Create that file as described in the [installation](installation.md#3-choose-where-the-data-goes).
+`ARCIVA_MEDIA`, `ARCIVA_LOGS` and `ARCIVA_DB` decide this, see the [installation](installation.md#3-choose-where-the-data-goes). Other users of the computer cannot open these folders. To also protect them if the disk is stolen, [encrypt it](self-hosting.md#encrypt-the-disk).
 
 | In the container | Content | Back up? |
 | --- | --- | --- |
-| `/data/media/originals` | Your photos, named after their checksum. A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
+| `/data/media/originals` | Your photos, in [folders by year and month](network-storage.md#folders-and-names). A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
 | `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
@@ -98,9 +117,9 @@ The volumes in `deploy/docker-compose.local.yml` decide this. Create that file a
 
 You need both the photos and the database. File names, projects and edits are only in the database. Do not rename or move files in the media folder.
 
-To move data to another folder later: stop Arciva with `arciva down`, copy the old content to the new place, change the volumes of **both** `app` and `worker`, and start again.
+To move data to another folder later: stop Arciva with `arciva down`, copy the old content to the new place, change the three settings, and start again.
 
-To keep PostgreSQL in a folder too, add this to `docker-compose.local.yml`:
+To keep PostgreSQL in a folder too, add this to [`docker-compose.local.yml`](installation.md#3-choose-where-the-data-goes):
 
 ```yaml
 services:
@@ -115,18 +134,11 @@ For a single user, SQLite is enough. Set `DATABASE_URL=` (empty) and keep `APP_D
 
 ## Another port
 
-The supplied Compose file cannot change the port with `APP_PORT` alone. Use this in `docker-compose.local.yml` instead, here for port 9000:
-
-```yaml
-services:
-  app:
-    ports: !override
-      - "9000:8000"
-```
+Set `APP_PORT`, for example `APP_PORT=9000`, and open <http://localhost:9000>.
 
 ## HTTPS
 
-HTTPS is needed to log in from other devices, to install Arciva as an app, and to share photos into it. This example uses [Caddy](https://caddyserver.com/), which gets the certificates itself. Replace `photos.example.com` with your own name, which must point to the server.
+HTTPS is needed to log in from other devices, to install Arciva as an app, and to share photos into it. If only your own devices need Arciva, [Tailscale](installation.md#use-it-from-a-phone-or-another-computer) is easier and safer, because nothing is open to the internet. This example uses [Caddy](https://caddyserver.com/), which gets the certificates itself. Replace `photos.example.com` with your own name, which must point to the server. Use a name for Arciva alone, not a folder of another website: programs under the same name can interfere with each other's logins.
 
 Create `deploy/Caddyfile`:
 
@@ -136,13 +148,10 @@ https://photos.example.com {
 }
 ```
 
-Extend `deploy/docker-compose.local.yml`:
+Create or extend [`deploy/docker-compose.local.yml`](installation.md#3-choose-where-the-data-goes), and add it to the short command:
 
 ```yaml
 services:
-  app:
-    ports: !reset []        # only Caddy is reachable from outside
-    # keep the volumes from the installation here
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -156,7 +165,14 @@ volumes:
   caddy_data:
 ```
 
-Merge these entries into the existing `services` and `volumes` sections; each may appear only once. Start it with `arciva up -d --no-build` and open `https://photos.example.com`.
+Add to `deploy/.env.arciva`:
+
+```bash
+ALLOWED_HOSTS=photos.example.com
+FORWARDED_ALLOW_IPS=*
+```
+
+Start it with `arciva up -d --no-build` and open `https://photos.example.com`. Before you open a server to the internet, go through the [list for servers on the internet](self-hosting.md#on-the-internet).
 
 - **Public certificate:** ports 80 and 443 must be reachable from the internet while the certificate is issued.
 - **Home network only:** add the line `tls internal` to the block. Caddy then creates its own certificate authority, which you must install on each device as trusted.

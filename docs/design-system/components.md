@@ -239,6 +239,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
+- `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.
 - `Slideshow.tsx`: photos on the whole screen. Its controls disappear when nothing is touched.
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.

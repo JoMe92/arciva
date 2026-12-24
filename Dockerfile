@@ -5,13 +5,13 @@ FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS frontend-builder
 WORKDIR /workspace
 RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-ARG GITHUB_TOKEN
-
-RUN pnpm config set @JoMe92:registry https://npm.pkg.github.com
-RUN pnpm config set //npm.pkg.github.com/:_authToken ${GITHUB_TOKEN}
-
 COPY frontend/package.json frontend/
-RUN pnpm install --frozen-lockfile --filter ./frontend
+# The token is only there while this line runs, and in no layer of the image.
+RUN --mount=type=secret,id=github_token,required=true \
+    pnpm config set @JoMe92:registry https://npm.pkg.github.com \
+    && pnpm config set //npm.pkg.github.com/:_authToken "$(cat /run/secrets/github_token)" \
+    && { pnpm install --frozen-lockfile --filter ./frontend; result=$?; \
+         pnpm config delete //npm.pkg.github.com/:_authToken; exit $result; }
 COPY frontend ./frontend
 RUN pnpm --filter ./frontend build
 
@@ -38,26 +38,21 @@ FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-ARG DEBIAN_FRONTEND=noninteractive
+# Without compilers: all packages come as wheels, with the libraries they need.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    build-essential \
-    libraw-dev \
-    libjpeg-dev \
-    libpng-dev \
-    libtiff5-dev \
-    libglib2.0-0 \
-    libgl1 \
-    exiftool \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends exiftool \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes \
+    -r backend/requirements.txt
 
 COPY --from=native-builder /wheels /tmp/wheels
-RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -r /tmp/wheels
+RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl \
+    && rm -r /tmp/wheels
 
 # Finds photos that lie on their side. MIT license, see backend/app/services/upright.py.
 ADD --chmod=644 --checksum=sha256:cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba \
@@ -74,6 +69,7 @@ ENV FRONTEND_DIST_DIR=/app/frontend_dist \
     APP_DB_PATH=/data/db/app.db \
     APP_MEDIA_ROOT=/data/media \
     LOGS_DIR=/data/logs \
+    HOME=/tmp \
     PORT=8000
 
 EXPOSE 8000

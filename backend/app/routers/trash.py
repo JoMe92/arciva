@@ -20,7 +20,7 @@ router = APIRouter(prefix="/v1", tags=["trash"])
 async def list_trash(
     cursor: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.TrashPage:
     trashed = (models.Asset.user_id == user.id, models.Asset.trashed_at.is_not(None))
@@ -50,7 +50,7 @@ async def list_trash(
 @router.post("/trash", response_model=schemas.PhotosChanged)
 async def move_to_trash(
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     return schemas.PhotosChanged(
@@ -61,7 +61,7 @@ async def move_to_trash(
 @router.post("/trash/restore", response_model=schemas.PhotosChanged)
 async def restore_from_trash(
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     return schemas.PhotosChanged(
@@ -72,7 +72,7 @@ async def restore_from_trash(
 @router.post("/trash/delete", response_model=schemas.PhotosChanged)
 async def delete_for_good(
     body: schemas.TrashDelete,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     if body.all == bool(body.asset_ids):
@@ -93,7 +93,7 @@ async def delete_for_good(
 async def remove_from_project(
     project_id: UUID,
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     return await _set_removed(db, project_id, body, user, removed=True)
@@ -105,7 +105,7 @@ async def remove_from_project(
 async def restore_to_project(
     project_id: UUID,
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     return await _set_removed(db, project_id, body, user, removed=False)

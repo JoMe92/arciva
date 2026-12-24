@@ -13,6 +13,7 @@ from .. import models, schemas
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
 from ..exiftool import OWN_TAGS, ExifTool, ExifToolError
 from ..imaging import _get_exiftool_cmd
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.annotations")
@@ -29,6 +30,9 @@ def _resolve_asset_path(asset: models.Asset, storage: PosixStorage) -> Path | No
             path = storage.path_from_key(asset.storage_uri)
         except ValueError:
             path = None
+        except OriginalsUnavailable:
+            # The database has the rating. The file gets it with the next change.
+            return None
         if path and path.exists():
             return path
     if asset.sha256:

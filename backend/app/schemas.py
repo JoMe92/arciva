@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    StringConstraints,
     field_validator,
     model_validator,
 )
@@ -1024,6 +1025,112 @@ class ExportPrint(BaseModel):
     caption: Literal["none", "name", "title"] = "none"
 
 
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class _CreationPlace(BaseModel):
+    """A place on a page, in its unit. Parts of it can lie outside of the page."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    x: float = Field(ge=-20_000, le=20_000)
+    y: float = Field(ge=-20_000, le=20_000)
+    width: float = Field(ge=1, le=20_000)
+    height: float = Field(ge=1, le=20_000)
+
+
+class CreationPhoto(_CreationPlace):
+    type: Literal["photo"] = "photo"
+    asset_id: UUID
+    # The place is filled and the photo cut off, instead of shown as a whole.
+    fill: bool = True
+    # Which part is shown if the place is filled: 0 is left or top, 1 right or bottom.
+    focus_x: float = Field(default=0.5, ge=0, le=1)
+    focus_y: float = Field(default=0.5, ge=0, le=1)
+    zoom: float = Field(default=1, ge=1, le=8)
+
+
+class CreationText(_CreationPlace):
+    type: Literal["text"] = "text"
+    # Lines only break where the user breaks them, so they are the same everywhere.
+    text: str = Field(max_length=2000)
+    # Height of the letters, in the unit of the page.
+    size: float = Field(ge=1, le=2000)
+    color: HexColor = "#1f1e1b"
+    align: Literal["left", "center", "right"] = "left"
+
+
+class CreationPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    background: HexColor = "#ffffff"
+    # The last one is on top.
+    items: list[
+        Annotated[Union[CreationPhoto, CreationText], Field(discriminator="type")]
+    ] = Field(default_factory=list, max_length=60)
+
+
+class CreationSize(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    width: float
+    height: float
+    unit: Literal["mm", "px"]
+
+    @model_validator(mode="after")
+    def _possible(self) -> "CreationSize":
+        least, most = (20, 1200) if self.unit == "mm" else (100, 7100)
+        if not all(least <= edge <= most for edge in (self.width, self.height)):
+            raise ValueError(f"A page needs {least} to {most} {self.unit}")
+        return self
+
+
+class CreationDocument(BaseModel):
+    """What a draft looks like. All positions are final, so every device draws the same."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[1] = 1
+    size: CreationSize
+    pages: list[CreationPage] = Field(min_length=1, max_length=100)
+
+
+CreationFormat = Literal["JPEG", "PNG", "PDF"]
+CreationTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+
+
+class CreationIn(BaseModel):
+    kind: Literal["collage", "post"]
+    title: CreationTitle
+    project_id: Optional[UUID] = None
+    document: CreationDocument
+
+
+class CreationChange(BaseModel):
+    # That of the draft which was changed.
+    revision: int
+    title: CreationTitle
+    document: CreationDocument
+
+
+class CreationExportIn(BaseModel):
+    format: CreationFormat = "JPEG"
+    # Only this page, counted from 1. For devices that can do little with an archive.
+    page: Optional[int] = Field(default=None, ge=1)
+
+
+class CreationExport(BaseModel):
+    title: str
+    format: CreationFormat
+    document: CreationDocument
+
+
+class CreationJob(BaseModel):
+    job_id: UUID
+
+
 # What {…} in the name of an exported file can stand for.
 EXPORT_NAME_PARTS = ("name", "number", "date", "time", "project", "camera")
 
@@ -1049,6 +1156,8 @@ class ExportJobSettings(BaseModel):
     max_file_kb: Optional[int] = Field(default=None, ge=50, le=100_000)
     # One PDF with pages to print, instead of the photos. Their format and size follow.
     print_pages: Optional[ExportPrint] = None
+    # The pages of a draft instead of the photos. Only set by the server.
+    creation: Optional[CreationExport] = None
 
     @field_validator("name_pattern")
     @classmethod
@@ -1098,6 +1207,47 @@ class ExportJobOut(BaseModel):
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
     settings: ExportJobSettings
+
+
+class CreationAsset(BaseModel):
+    """A photo in a draft, with the edits that it has there."""
+
+    id: UUID
+    name: str
+    raw: bool
+    width: Optional[int]
+    height: Optional[int]
+    thumb_url: Optional[str]
+    medium_url: Optional[str]
+    grid_url: Optional[str]
+    preview_url: Optional[str]
+    edits: Optional[dict[str, Any]]
+
+
+class _CreationInfo(BaseModel):
+    id: UUID
+    kind: str
+    title: str
+    project_id: Optional[UUID]
+    revision: int
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class CreationSummary(_CreationInfo):
+    size: CreationSize
+    page_count: int
+    photo_count: int
+    first_page: CreationPage
+    # Small pictures for the first page.
+    thumbs: dict[UUID, Optional[str]]
+
+
+class CreationOut(_CreationInfo):
+    document: CreationDocument
+    photos: list[CreationAsset]
+    # Photos that are in the trash or deleted.
+    missing: list[UUID]
 
 
 class StorageSpace(BaseModel):

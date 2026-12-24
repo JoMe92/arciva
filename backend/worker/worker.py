@@ -30,6 +30,7 @@ from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
     annotations,
+    creations,
     edit_images,
     galleries,
     jobs,
@@ -742,6 +743,7 @@ async def delete_expired_photos(ctx):
         await edit_images.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
+        await creations.delete_expired(db, get_settings().trash_retention_days)
     for asset_id in arrived:
         await ctx["redis"].enqueue_job("ingest_asset", asset_id)
 

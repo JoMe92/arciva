@@ -5,8 +5,8 @@
 - [x] 1.4 The import in the browser skips files that are already there (over HTTPS, up to 100 MB)
 
 ## 2. Drafts, collages and posts in the web app
-- [ ] 2.1 Rust packages for rendering and layout without Python
-- [ ] 2.2 Format, table and API for drafts
+- [x] 2.1 Format, table and API for drafts, with final positions so that no device has to calculate a layout
+- [x] 2.2 Export of drafts as image and PDF
 - [ ] 2.3 Collage with white space and exact positions
 - [ ] 2.4 Posts with the formats of the networks
 
@@ -16,6 +16,7 @@
 - [ ] 3.3 Backup in the background
 
 ## 4. Android: offline
+- [ ] 4.0 Rust packages for rendering without Python
 - [ ] 4.1 Memory cards and drives
 - [ ] 4.2 Log of changes on the server, synchronisation
 - [ ] 4.3 Edit and export without a connection

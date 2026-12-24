@@ -26,9 +26,9 @@ Every step is of use without the ones after it.
 
 ## Impact
 
-- New capability: mobile-app
+- New capabilities: mobile-app, creations
 - Changed capabilities: photo-import, photo-trash
-- New tables: known_files, uploads
+- New tables: known_files, uploads, creations
 - Affected code: uploads, merging of duplicates, trash, worker
 
 ## Limits

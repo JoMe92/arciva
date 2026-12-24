@@ -56,6 +56,9 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
 | `export_jobs` | Exports and their progress |
+| `known_files` | Checksums of all files an account has or had, so that they are not sent again |
+| `uploads` | Files that are still arriving |
+| `creations` | Drafts: collages and posts, with the position of every photo and text |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text

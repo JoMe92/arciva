@@ -73,6 +73,8 @@ async def start_export_job(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    if body.settings.creation:
+        raise HTTPException(422, "Drafts are exported with /v1/creations.")
     photo_ids = list(dict.fromkeys(body.photo_ids))
     if body.project_id:
         await ensure_project_access(

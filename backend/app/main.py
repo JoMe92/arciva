@@ -1,27 +1,46 @@
 import logging
+import mimetypes
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .deps import get_settings
 from .routers import (
+    project_backups,
     projects,
     uploads,
     assets,
     settings,
     hub,
+    edit_versions,
+    photo_merges,
+    photo_stacks,
+    smart_albums,
+    looks,
+    moves,
+    trash,
+    edit_tools,
     export_jobs,
-    bulk_image_exports,
+    galleries,
     auth,
+    ai,
+    agent,
+    network,
+    processing,
+    storage_space,
 )
+from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
+from .services import jobs
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -49,17 +68,35 @@ except ModuleNotFoundError:  # pragma: no cover - optional dependency
 api_logger = logging.getLogger("arciva.api")
 startup_logger = logging.getLogger("arciva.startup")
 
+# Windows takes these from its registry, where other programs change them. Browsers run
+# no script that is sent as text.
+for _type, _suffix in (
+    ("text/javascript", ".js"),
+    ("text/css", ".css"),
+    ("application/wasm", ".wasm"),
+    ("image/svg+xml", ".svg"),
+    ("application/manifest+json", ".webmanifest"),
+    ("application/zip", ".zip"),
+):
+    mimetypes.add_type(_type, _suffix)
+
 
 class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):  # type: ignore[override]
+        file = path
+        # Starlette uses the separator of the system.
+        path = path.replace(os.sep, "/")
         try:
-            response = await super().get_response(path, scope)
+            response = await super().get_response(file, scope)
         except HTTPException as exc:
             accept = Headers(scope=scope).get("accept", "")
             is_page = "text/html" in accept and not path.startswith("v1/")
             if exc.status_code != 404 or not is_page:
                 raise
             response = await super().get_response("index.html", scope)
+        if path.startswith("g/"):
+            # The address of a shared gallery is a secret.
+            response.headers.update(PRIVATE_PAGE)
         if path.startswith("assets/") and response.status_code == 200:
             # Vite puts a content hash into these file names.
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
@@ -68,14 +105,61 @@ class SPAStaticFiles(StaticFiles):
         return response
 
 
+def without_token(path: str) -> str:
+    """The path for the log. Whoever knows the token of a gallery can open it."""
+    return re.sub(r"^/(g|v1/shared)/[^/]+", r"/\1/…", path)
+
+
+class RequestLogMiddleware:
+    """Logs every request once and answers unexpected errors.
+
+    Plain ASGI, because the middleware of Starlette that wraps responses takes longer
+    than sending a thumbnail.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start = time.perf_counter()
+        status: int | None = None
+
+        async def send_and_note(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        request = f"{scope['method']} {without_token(scope['path'])}"
+        try:
+            await self.app(scope, receive, send_and_note)
+        except Exception:
+            duration_ms = (time.perf_counter() - start) * 1000
+            api_logger.exception(
+                "Unhandled error in %s (%.2f ms)", request, duration_ms
+            )
+            if status is not None:
+                raise
+            response = JSONResponse(
+                {"detail": "Internal server error. See logs."}, status_code=500
+            )
+            await response(scope, receive, send)
+            return
+        duration_ms = (time.perf_counter() - start) * 1000
+        api_logger.info("%s -> %s (%.2f ms)", request, status, duration_ms)
+
+
 class TextGZipMiddleware(GZipMiddleware):
     """Compress everything except photos and archives."""
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if path.endswith(("/preview", "/download", "/thumbs/256")) or (
-            "/derivatives/" in path
-        ):
+        if path.endswith(
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+        ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
@@ -111,9 +195,21 @@ def create_app() -> FastAPI:
         startup_logger.info("Ensuring base schema on %s", db_label)
         await ensure_base_schema()
         startup_logger.info("Base schema ready on %s", db_label)
-        yield
+        if s.redis_url:
+            yield
+            return
+        from backend.worker.local import LocalJobs
 
-    app = FastAPI(title="Arciva API", version="0.3.0", lifespan=lifespan)
+        local_jobs = LocalJobs(s.worker_concurrency)
+        jobs.use_local_queue(local_jobs)
+        await local_jobs.start()
+        try:
+            yield
+        finally:
+            jobs.use_local_queue(None)
+            await local_jobs.stop()
+
+    app = FastAPI(title="Arciva API", version="0.49.0", lifespan=lifespan)
     if _OTEL_AVAILABLE and tracer_provider:
         FastAPIInstrumentor.instrument_app(app, tracer_provider=tracer_provider)
 
@@ -126,45 +222,37 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.add_middleware(RequestLogMiddleware)
+
     app.include_router(auth.router)
+    app.include_router(project_backups.router)
     app.include_router(projects.router)
     app.include_router(uploads.router)
     app.include_router(assets.router)
+    app.include_router(edit_tools.router)
     app.include_router(settings.router)
     app.include_router(hub.router)
+    app.include_router(looks.router)
+    app.include_router(edit_versions.router)
+    app.include_router(smart_albums.router)
+    app.include_router(photo_merges.router)
+    app.include_router(photo_stacks.router)
+    app.include_router(moves.router)
+    app.include_router(trash.router)
+    app.include_router(galleries.router)
+    app.include_router(galleries.public_router)
     app.include_router(export_jobs.router)
-    app.include_router(bulk_image_exports.router)
-
-    @app.middleware("http")
-    async def log_requests(request: Request, call_next):
-        start = time.perf_counter()
-        try:
-            response = await call_next(request)
-        except Exception:
-            duration_ms = (time.perf_counter() - start) * 1000
-            api_logger.exception(
-                "Unhandled error during %s %s (%.2f ms) db=%s media_root=%s",
-                request.method,
-                request.url.path,
-                duration_ms,
-                s.app_db_path,
-                s.fs_root,
-            )
-            return JSONResponse(
-                {"detail": "Internal server error. See logs."}, status_code=500
-            )
-        duration_ms = (time.perf_counter() - start) * 1000
-        api_logger.info(
-            "%s %s -> %s (%.2f ms)",
-            request.method,
-            request.url.path,
-            getattr(response, "status_code", "unknown"),
-            duration_ms,
-        )
-        return response
+    app.include_router(ai.router)
+    app.include_router(agent.router)
+    app.include_router(network.router)
+    app.include_router(processing.router)
+    app.include_router(storage_space.router)
 
     @app.get("/health")
     async def health():
+        # Lets a second start of the desktop application find the first one.
+        if s.app_env == "desktop":
+            return {"ok": True, "app": "arciva-desktop"}
         return {"ok": True}
 
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))

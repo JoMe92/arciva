@@ -1,32 +1,45 @@
-# Frontend setup (Vite + React + Tailwind v4)
+# Frontend setup
 
-Quick onboarding for frontend contributors. The SPA talks to the FastAPI backend on `http://localhost:8000` by default.
+React 19, TypeScript, Vite, Tailwind 4 and TanStack Query. The web app needs a running API, see [Development setup](../backend/dev-guide.md).
 
-## Prerequisites
-- Pixi installed (`curl -fsSL https://pixi.sh/install.sh | bash`)
-- Backend/API available (run `pixi run dev-stack` or your own backend)
+## Install the packages
 
-## 1) Install & configure
+The renderer package `@JoMe92/quickfix-renderer` comes from the GitHub registry, which asks for a token even for public packages. Create a [classic token](https://github.com/settings/tokens) with `read:packages`, and store it once:
+
 ```bash
-pixi install
-cp frontend/.env.example frontend/.env.local   # optional; override API target if needed
-```
-`frontend/.env.local` can set `VITE_API_BASE_URL` to point at a remote backend. For local HTTPS dev, see `docs/frontend/dev-https.md`.
-
-## 2) Run & scripts
-```bash
-pixi run dev-frontend   # http://localhost:5173
-pixi run build-frontend
-pixi run lint-frontend
+pnpm config set @JoMe92:registry https://npm.pkg.github.com
+pnpm config set //npm.pkg.github.com/:_authToken YOUR_TOKEN
+pnpm install --frozen-lockfile
 ```
 
-## 3) Tooling & patterns
-- Vite + React + TypeScript; Tailwind v4 via `@tailwindcss/postcss` (see `frontend/postcss.config.js`).
-- Data fetching with TanStack Query (see `src/features` for patterns).
-- Assets served by the backend in production; during dev the Vite server proxies to the API.
+**Use pnpm 12 and Node 24**, like CI and the Docker image. The Pixi environment still contains pnpm 9, which refuses the lockfile. Without `--frozen-lockfile` it rewrites the file. Do not commit such a change.
 
-## 4) Troubleshooting
-- Tailwind not applied → ensure `src/index.css` imports `@import "tailwindcss";` and PostCSS config includes `@tailwindcss/postcss`.
-- Missing deps → rerun `pixi install` (installs pnpm + JS deps) or `pnpm install` inside `frontend/`.
-- Port 5173 busy → `pixi run dev-frontend -- --port 5174`.
-- API base wrong → set `VITE_API_BASE_URL` in `frontend/.env.local` (include protocol + port).
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `pnpm --filter ./frontend dev` | Development server on <http://localhost:5173> |
+| `pnpm --filter ./frontend test --run` | Tests |
+| `pnpm --filter ./frontend lint` | ESLint |
+| `pnpm --filter ./frontend build` | Type check and build into `frontend/dist` |
+
+## Address of the API
+
+With the Vite server, the web app calls port 8000 of the host it was opened from. A build calls the server that delivered it. This also works from a phone in the same network. For another address, set `VITE_API_BASE_URL` in `frontend/.env.local`, with protocol and port (or only `VITE_API_PORT` for another port), and restart Vite.
+
+## Conventions
+
+- [Frontend structure](../learning/frontend-structure.md) explains the folders.
+- Server data goes through TanStack Query, with the requests in `src/shared/api/`.
+- The interface follows the [design system](../design-system/README.md). Its values are in `src/index.css` and `src/design-system/`; there is no `tailwind.config.js`. The development server shows all elements on <http://localhost:5173/design-system.html>.
+- Edits are previewed by the WASM renderer in a web worker, in `src/features/workspace/worker/`.
+- Every change must work on a phone and on a desktop.
+
+## Problems
+
+| Problem | Solution |
+| --- | --- |
+| 401 while installing | The token is missing, expired, or lacks `read:packages`. |
+| `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` | An older pnpm is in use. Install version 12. |
+| Port 5173 is in use | Stop the other program. The port is fixed, because the API allows only this one. |
+| The page shows no data | The API does not run on port 8000, or `VITE_API_BASE_URL` is wrong. |

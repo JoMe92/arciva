@@ -1,62 +1,52 @@
-# Learning: FastAPI Backend
+# FastAPI
 
-**FastAPI** is the modern Python web framework powering Arciva's backend. It is designed for high performance (using async/await) and developer productivity (automatic docs, type safety).
+[FastAPI](https://fastapi.tiangolo.com/) turns Python functions into an HTTP API. It checks the input and creates the documentation at `/docs` from the type hints.
 
-## Core Concepts
+## A route
 
-### 1. Asynchronous by Default
-
-Arciva is an **async** application. This means it can handle thousands of concurrent connections (like file uploads or long-polling) without blocking the main thread.
-
-**Example (`backend/app/routers/projects.py`):**
+Simplified from `backend/app/routers/projects.py`:
 
 ```python
-@router.get("/")
-async def list_projects(
+@router.get("/{project_id}", response_model=schemas.ProjectOut)
+async def get_project(
+    project_id: UUID,
     db: AsyncSession = Depends(get_db),
-    skip: int = 0,
-    limit: int = 100
+    current_user: models.User = Depends(get_current_user),
 ):
-    # 'await' yields control while the DB query runs
-    result = await db.execute(select(models.Project).offset(skip).limit(limit))
-    return result.scalars().all()
+    project = (
+        await db.execute(
+            select(models.Project).where(
+                models.Project.id == project_id,
+                models.Project.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
 ```
 
-### 2. Dependency Injection (`Depends`)
+Four things happen here:
 
-We use FastAPI's dependency injection system to manage resources like database sessions and settings. This makes testing easier because we can override these dependencies.
+- **Checking:** if `project_id` is not a UUID, FastAPI answers with 422 before the function runs.
+- **Dependencies:** `Depends` provides a database session and the logged-in user. Without a login, the answer is 401. Tests can replace dependencies.
+- **Ownership:** the query contains `user_id`. A project of somebody else looks like one that does not exist.
+- **Output:** `response_model` limits the answer to the fields of the schema.
 
-**Key Dependencies (`backend/app/deps.py`):**
+## async
 
-* `get_settings()`: Returns the cached application configuration (loaded from `.env`).
-* `get_db()`: Yields an async SQLAlchemy session.
-
-**Usage:**
+`await` gives other requests a turn while this one waits for the database. The opposite is also true: a long calculation without `await` stops **all** requests. Move it to a thread:
 
 ```python
-from backend.app.deps import get_settings, Settings
-
-@router.get("/info")
-async def info(settings: Settings = Depends(get_settings)):
-    return {"app_env": settings.app_env}
+result = await asyncio.to_thread(slow_function, argument)
 ```
 
-### 3. Pydantic Models (Schemas)
+## Settings
 
-Data validation is handled by **Pydantic**. We define "Schemas" in `backend/app/schemas.py` to strictly type the data coming in (Requests) and going out (Responses).
+`get_settings()` in `backend/app/deps.py` reads the environment variables and `.env` once, and checks them. All settings are explained in [Configuration](../configuration.md).
 
-* **Request Schema**: Validates what the user sends (e.g., `ProjectCreate`).
-* **Response Schema**: Filters what we send back (e.g., `ProjectRead` hides internal IDs or passwords).
+## Further reading
 
-### 4. Project Structure
-
-* `app/main.py`: The entry point. Configures middleware (CORS) and mounts routers.
-* `app/routers/`: API endpoints grouped by feature (e.g., `auth.py`, `assets.py`).
-* `app/models.py`: SQLAlchemy database models (the "Truth" of the data).
-* `app/schemas.py`: Pydantic data transfer objects (the "Interface").
-* `app/services/`: Complex business logic that doesn't belong in a router.
-
-## Further Reading
-
-* [FastAPI Documentation](https://fastapi.tiangolo.com/)
-* [Pydantic Documentation](https://docs.pydantic.dev/)
+- [FastAPI tutorial](https://fastapi.tiangolo.com/tutorial/)
+- [Pydantic](https://docs.pydantic.dev/)
+- [Backend folder structure](backend-structure.md)

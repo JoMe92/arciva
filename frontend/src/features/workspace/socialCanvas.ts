@@ -1,106 +1,137 @@
-
 export interface AspectRatioTemplate {
-    id: string;
-    label: string;
-    ratio: number; // width / height
-    description?: string;
+  id: string
+  label: string
+  /** Width / height. */
+  ratio: number
+  description: string
 }
 
 export const SOCIAL_TEMPLATES: AspectRatioTemplate[] = [
-    { id: 'ig_portrait', label: 'Instagram Portrait', ratio: 4 / 5, description: '4:5' },
-    { id: 'square', label: 'Square', ratio: 1 / 1, description: '1:1' },
-    { id: 'landscape', label: 'Landscape', ratio: 1.91 / 1, description: '1.91:1' },
-    { id: 'story', label: 'Story', ratio: 9 / 16, description: '9:16' },
-];
+  { id: 'ig_portrait', label: 'Portrait', ratio: 4 / 5, description: '4:5' },
+  { id: 'square', label: 'Square', ratio: 1 / 1, description: '1:1' },
+  { id: 'landscape', label: 'Landscape', ratio: 1.91 / 1, description: '1.91:1' },
+  { id: 'story', label: 'Story', ratio: 9 / 16, description: '9:16' },
+]
 
 export interface Dimensions {
-    width: number;
-    height: number;
+  width: number
+  height: number
+}
+export interface Place extends Dimensions {
+  x: number
+  y: number
 }
 
+/** More photos in one image are too small on a phone. */
+export const MAX_COLLAGE = 9
+/** Twice what the platforms show. */
+const COLLAGE_WIDTH = 2160
+
+export const collageSize = (ratio: number): Dimensions => ({
+  width: COLLAGE_WIDTH,
+  height: Math.round(COLLAGE_WIDTH / ratio),
+})
+
 /**
- * Calculates the target dimensions for the canvas based on the original image dimensions
- * and the desired aspect ratio. The strategy is to fit the image entirely within the 
- * canvas (object-fit: contain), so we increase the dimension that is deficient 
- * to meet the target ratio.
+ * The smallest image of this ratio that shows the whole photo without shrinking it.
+ * `border` is a fraction of the short side of the image.
  */
 export function calculateCanvasDimensions(
-    original: Dimensions,
-    ratio: number
+  photo: Dimensions,
+  ratio: number,
+  border = 0
 ): Dimensions {
-    const originalRatio = original.width / original.height;
+  const both = 2 * border * Math.min(ratio, 1)
+  const height = Math.max(photo.width / (ratio - both), photo.height / (1 - both))
+  return { width: Math.round(height * ratio), height: Math.round(height) }
+}
 
-    // Use a small epsilon for floating point comparison if needed, 
-    // but for simple ratio logic > or < is usually sufficient logic delimiter.
+/** Where one photo is, inside of the border. */
+export function framedPlace({ width, height }: Dimensions, border: number): Place {
+  const edge = Math.min(width, height) * border
+  return { x: edge, y: edge, width: width - 2 * edge, height: height - 2 * edge }
+}
 
-    if (originalRatio > ratio) {
-        // Original is "wider" than target. 
-        // Example: Orig 100x50 (2:1), Target 1:1.
-        // We must increase Height to matches width/ratio. 
-        // 100 / 1 = 100. New size 100x100.
-        return {
-            width: original.width,
-            height: Math.round(original.width / ratio)
-        };
-    } else {
-        // Original is "taller" or equal aspect to target.
-        // Example: Orig 50x100 (1:2), Target 1:1.
-        // We must increase Width.
-        // 100 * 1 = 100. New size 100x100.
-        return {
-            width: Math.round(original.height * ratio),
-            height: original.height
-        };
-    }
+/** The part of a place that a photo of this ratio covers, if all of it is shown. */
+const shown = (place: Dimensions, ratio: number) => {
+  const width = Math.min(place.width, place.height * ratio)
+  return { width, height: width / ratio }
 }
 
 /**
- * Renders the source image onto a canvas with the target dimensions,
- * applying the specified background color and centering the image (object-fit: contain).
+ * Places for photos with these ratios, in rows of the same height. It uses the number
+ * of rows that leaves the photos largest. The upper rows have one photo more if needed.
  */
-export function renderToCanvas(
-    source: CanvasImageSource,
-    canvas: HTMLCanvasElement,
-    targetDimensions: Dimensions,
-    backgroundColor: string = '#ffffff'
-): void {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Could not get canvas context');
-
-    // Set canvas size
-    canvas.width = targetDimensions.width;
-    canvas.height = targetDimensions.height;
-
-    // Fill background
-    ctx.fillStyle = backgroundColor;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Calculate draw position (Center image)
-    let srcWidth = 0;
-    let srcHeight = 0;
-
-    if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
-        srcWidth = source.width;
-        srcHeight = source.height;
-    } else if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
-        srcWidth = source.naturalWidth;
-        srcHeight = source.naturalHeight;
-    } else if (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) {
-        srcWidth = source.width;
-        srcHeight = source.height;
-    } else if (typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement) {
-        srcWidth = source.videoWidth;
-        srcHeight = source.videoHeight;
-    } else {
-        // Fallback
-        if ('width' in source) srcWidth = (source as any).width;
-        if ('height' in source) srcHeight = (source as any).height;
+export function collagePlaces(ratios: number[], size: Dimensions, border: number): Place[] {
+  const inner = framedPlace(size, border)
+  const gap = inner.x / 2
+  let best: Place[] = []
+  let largest = -1
+  for (let rows = 1; rows <= ratios.length; rows += 1) {
+    const height = (inner.height - (rows - 1) * gap) / rows
+    const places: Place[] = []
+    for (let row = 0; row < rows; row += 1) {
+      const count = Math.floor(ratios.length / rows) + (row < ratios.length % rows ? 1 : 0)
+      const width = (inner.width - (count - 1) * gap) / count
+      for (let column = 0; column < count; column += 1) {
+        places.push({
+          x: inner.x + column * (width + gap),
+          y: inner.y + row * (height + gap),
+          width,
+          height,
+        })
+      }
     }
-
-    // Draw centered
-    const dstX = (targetDimensions.width - srcWidth) / 2;
-    const dstY = (targetDimensions.height - srcHeight) / 2;
-
-    ctx.drawImage(source, dstX, dstY, srcWidth, srcHeight);
+    const area = places.reduce((sum, place, index) => {
+      const photo = shown(place, ratios[index])
+      return sum + photo.width * photo.height
+    }, 0)
+    if (area > largest) {
+      largest = area
+      best = places
+    }
+  }
+  return best
 }
 
+/** Draws each photo in the middle of its place. */
+export function drawPhotos(
+  canvas: HTMLCanvasElement,
+  size: Dimensions,
+  background: string,
+  photos: { source: ImageBitmap; place: Place }[],
+  fill = false
+): void {
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Could not get canvas context')
+  canvas.width = size.width
+  canvas.height = size.height
+  context.fillStyle = background
+  context.fillRect(0, 0, size.width, size.height)
+  context.imageSmoothingQuality = 'high'
+  for (const { source, place } of photos) {
+    if (fill) {
+      const part = shown(source, place.width / place.height)
+      context.drawImage(
+        source,
+        (source.width - part.width) / 2,
+        (source.height - part.height) / 2,
+        part.width,
+        part.height,
+        place.x,
+        place.y,
+        place.width,
+        place.height
+      )
+    } else {
+      const { width, height } = shown(place, source.width / source.height)
+      context.drawImage(
+        source,
+        place.x + (place.width - width) / 2,
+        place.y + (place.height - height) / 2,
+        width,
+        height
+      )
+    }
+  }
+}

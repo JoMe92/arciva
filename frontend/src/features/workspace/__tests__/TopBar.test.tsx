@@ -1,8 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { vi } from 'vitest'
 import { TopBar } from '../components/TopBar'
 import { type WorkspaceFilterControls } from '../types'
 import { ThemeProvider } from '../../../shared/theme'
+
+const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+const render = (node: ReactElement) =>
+  renderPlain(node, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
 
 const createFilterControls = (): WorkspaceFilterControls => ({
   minStars: 0,
@@ -20,6 +30,8 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   dateFilterActive: false,
   selectedDayLabel: null,
   clearDateFilter: vi.fn(),
+  finder: {} as WorkspaceFilterControls['finder'],
+  resultCount: 0,
 })
 
 const mockMatchMedia = () => {
@@ -88,21 +100,86 @@ describe('TopBar layout', () => {
           onQuickFix={vi.fn()}
           onOpenSocialExport={onOpenSocialExport}
           onLogout={vi.fn()}
+          onCopyEdits={vi.fn()}
+          onPasteEdits={vi.fn()}
+          onTurn={vi.fn()}
+          onUpright={vi.fn()}
+          onChangeDate={vi.fn()}
+          onChangeTexts={vi.fn()}
+          onRemove={vi.fn()}
         />
       </ThemeProvider>
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map((item) => item.textContent)
+    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
+      (item) => item.textContent
+    )
     expect(names).toEqual([
       'Auto enhance',
-      'Social media canvas',
-      'Stack JPEG + RAW',
+      'Social media image',
+      'Copy edits',
+      'Paste edits to 3 photos',
+      'Turn left',
+      'Turn right',
+      'Turn upright',
+      'Change capture date',
+      'Title and keywords',
+      'Remove from project',
+      'Move to trash',
+      'Stack RAW pairs',
       'Dark theme',
       'Settings',
       'Log out',
     ])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media canvas' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('leaves out what needs a photo while none is selected', () => {
+    render(
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          selectedCount={0}
+          view="grid"
+          layout="mobile"
+          onQuickFix={vi.fn()}
+          onOpenSocialExport={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
+      (item) => item.textContent
+    )
+    expect(names).toEqual(['Stack RAW pairs', 'Dark theme', 'Settings'])
+  })
+
+  it('starts one automatic correction', () => {
+    const onQuickFix = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="detail" onQuickFix={onQuickFix} />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'White balance' }))
+    expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
+  })
+
+  it('offers undo in the mobile menu once there is something to undo', () => {
+    const onUndo = vi.fn()
+    const bar = (undo?: () => void) => (
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout="mobile" onUndo={undo} />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar())
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: 'Undo last edit' })).not.toBeInTheDocument()
+    rerender(bar(onUndo))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo last edit' }))
+    expect(onUndo).toHaveBeenCalledOnce()
   })
 })

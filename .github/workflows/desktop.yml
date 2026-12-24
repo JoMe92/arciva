@@ -1,0 +1,181 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'native/**'
+      - 'packaging/**'
+      - '.github/workflows/desktop.yml'
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm config set @JoMe92:registry https://npm.pkg.github.com
+          pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
+          pnpm install --frozen-lockfile --filter ./frontend
+          pnpm --filter ./frontend build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend
+          path: frontend/dist
+          retention-days: 1
+
+  package:
+    name: ${{ matrix.name }}
+    needs: frontend
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, runner: ubuntu-24.04 }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm }
+          - { name: windows-x64, runner: windows-latest }
+          - { name: macos-arm64, runner: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            packaging/requirements.txt
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/target
+          key: desktop-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend
+          path: frontend/dist
+
+      # PyInstaller packs those that Qt needs and most desktops do not have.
+      - name: Libraries of a Linux desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libasound2t64 libxkbfile1 \
+            libminizip1t64 libopus0 libsnappy1v5 libwayland-cursor0
+
+      - name: Install
+        run: |
+          pip install -r backend/requirements.txt -r packaging/requirements.txt ./native
+          python packaging/fetch_tools.py
+
+      - name: Test the backend on this system
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export EXIFTOOL_PATH="$(cygpath -w "$PWD/packaging/tools/exiftool/exiftool.exe")"
+          else
+            export EXIFTOOL_PATH="perl $PWD/packaging/tools/exiftool/exiftool"
+          fi
+          python -m pytest -q backend
+
+      - name: Build the application
+        run: pyinstaller --noconfirm packaging/arciva.spec
+
+      - name: Use the built application
+        run: |
+          case "$RUNNER_OS" in
+            Windows) export ARCIVA_PROGRAM='["dist/arciva/arciva-server.exe"]' ;;
+            *) export ARCIVA_PROGRAM='["dist/arciva/arciva"]' ;;
+          esac
+          python -m pytest -q backend/tests/test_desktop.py
+
+      - name: Open its window
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              xvfb-run -a dist/arciva/arciva --check-window --data-dir "$RUNNER_TEMP/window"
+              dist/arciva/arciva menu
+              sudo apt-get install -y desktop-file-utils
+              desktop-file-validate ~/.local/share/applications/arciva.desktop ;;
+            Windows) dist/arciva/arciva-server.exe --check-window --data-dir "$RUNNER_TEMP/window" ;;
+            macOS) dist/arciva/arciva --check-window --data-dir "$RUNNER_TEMP/window" ;;
+          esac
+
+      - name: Pack
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tar -C dist -czf "arciva-${{ matrix.name }}.tar.gz" arciva ;;
+            Windows) (cd dist && 7z a -bso0 "../arciva-${{ matrix.name }}.zip" arciva) ;;
+            macOS) ditto -c -k --keepParent dist/Arciva.app "arciva-${{ matrix.name }}.zip" ;;
+          esac
+      - name: Build and try the installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path native/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $compiler /Qp "/DVersion=$version" packaging/arciva.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Start-Process -Wait -PassThru ./arciva-windows-x64-setup.exe '/VERYSILENT', '/SUPPRESSMSGBOXES'
+          if ($setup.ExitCode) { throw "The installer ended with $($setup.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\Arciva"
+          & "$folder\arciva-server.exe" --check-window --data-dir "$env:RUNNER_TEMP\installed"
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Arciva.lnk")) {
+            throw 'No entry in the start menu'
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arciva-${{ matrix.name }}
+          path: |
+            arciva-${{ matrix.name }}.*
+            arciva-${{ matrix.name }}-setup.exe
+          retention-days: 7
+
+  release:
+    name: Attach to the release
+    # GitHub sometimes has no free Mac. The other packages are attached anyway, and running
+    # the failed jobs again adds the missing one.
+    if: always() && github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: arciva-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" arciva-* --repo "$GITHUB_REPOSITORY" --clobber

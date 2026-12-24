@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
-from typing import Dict, List, Tuple
+import os
+from typing import Dict, List, NamedTuple, Tuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import String, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -14,42 +14,74 @@ from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
 logger = logging.getLogger("arciva.pairing")
 
 
-def _normalize_basename(filename: str | None) -> str | None:
-    if not filename:
-        return None
-    stem = Path(filename).stem
-    return stem.strip() or None
+def _split(filename: str | None) -> tuple[str | None, str | None]:
+    """The name without folder and extension, and whether it is a JPEG or a RAW file."""
+    stem, extension = os.path.splitext(os.path.basename(filename or ""))
+    extension = extension.lower()
+    kind = None
+    if extension in JPEG_EXTENSIONS:
+        kind = "jpeg"
+    elif extension in RAW_EXTENSIONS:
+        kind = "raw"
+    return stem.strip() or None, kind
 
 
-def _extension_kind(filename: str | None) -> str | None:
-    if not filename:
-        return None
-    ext = Path(filename).suffix.lower()
-    if ext in JPEG_EXTENSIONS:
-        return "jpeg"
-    if ext in RAW_EXTENSIONS:
-        return "raw"
-    return None
+class _Link(NamedTuple):
+    id: UUID
+    pair_id: UUID | None
+
+
+class _Photo(NamedTuple):
+    id: UUID
+    original_filename: str
+
+
+# A project can have thousands of photos and this runs whenever it is opened, so ids
+# stay the text that SQLite has until they are needed.
+_COLUMNS = (
+    type_coerce(models.ProjectAsset.id, String).label("link_id"),
+    type_coerce(models.ProjectAsset.pair_id, String).label("pair_id"),
+    type_coerce(models.Asset.id, String).label("photo_id"),
+    models.Asset.original_filename,
+)
+
+
+async def _set_pairs(db: AsyncSession, pairs: Dict[UUID, UUID | None]) -> None:
+    if pairs:
+        await db.execute(
+            update(models.ProjectAsset),
+            [{"id": link_id, "pair_id": pair_id} for link_id, pair_id in pairs.items()],
+        )
 
 
 async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
-    rows = (
+    raw_rows = (
         await db.execute(
-            select(models.ProjectAsset, models.Asset)
+            select(*_COLUMNS)
+            .select_from(models.ProjectAsset)
             .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
             .where(models.ProjectAsset.project_id == project_id)
         )
     ).all()
 
-    buckets: Dict[str, Dict[str, List[Tuple[models.ProjectAsset, models.Asset]]]] = {}
+    files = [_split(row.original_filename) for row in raw_rows]
+    # Without a RAW file there are no pairs, only links to pairs that were.
+    has_raw = any(kind == "raw" for _, kind in files)
+    rows = [
+        (
+            _Link(UUID(row.link_id), UUID(row.pair_id) if row.pair_id else None),
+            _Photo(UUID(row.photo_id), row.original_filename),
+            *file,
+        )
+        for row, file in zip(raw_rows, files)
+        if has_raw or row.pair_id
+    ]
+
+    buckets: Dict[str, Dict[str, List[Tuple[_Link, _Photo]]]] = {}
     display_names: Dict[str, str] = {}
 
-    for link, asset in rows:
-        kind = _extension_kind(asset.original_filename)
-        if not kind:
-            continue
-        base = _normalize_basename(asset.original_filename)
-        if not base:
+    for link, asset, base, kind in rows:
+        if not kind or not base:
             continue
         key = base.lower()
         bucket = buckets.setdefault(key, {"jpeg": [], "raw": []})
@@ -59,8 +91,8 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
     targets: Dict[
         str,
         Tuple[
-            Tuple[models.ProjectAsset, models.Asset],
-            Tuple[models.ProjectAsset, models.Asset],
+            Tuple[_Link, _Photo],
+            Tuple[_Link, _Photo],
         ],
     ] = {}
     for key, bucket in buckets.items():
@@ -92,10 +124,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         )
         if not existing_pairs:
             return
-        for pair in existing_pairs:
-            for link, _ in rows:
-                if link.pair_id == pair.id:
-                    link.pair_id = None
+        await _set_pairs(db, {link.id: None for link, *_ in rows if link.pair_id})
         for pair in existing_pairs:
             await db.delete(pair)
         await db.commit()
@@ -121,6 +150,7 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
     asset_pair_map: Dict[UUID, UUID] = {}
     seen_pair_ids: set[UUID] = set()
     changed = False
+    links: Dict[UUID, UUID | None] = {}
 
     for key, (
         (jpeg_link, jpeg_asset),
@@ -176,16 +206,17 @@ async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
         seen_pair_ids.add(pair.id)
 
         if jpeg_link.pair_id != pair.id:
-            jpeg_link.pair_id = pair.id
-            changed = True
+            links[jpeg_link.id] = pair.id
         if raw_link.pair_id != pair.id:
-            raw_link.pair_id = pair.id
-            changed = True
+            links[raw_link.id] = pair.id
 
-    for link, _ in rows:
-        if link.asset_id not in asset_pair_map and link.pair_id is not None:
-            link.pair_id = None
-            changed = True
+    for link, asset, *_ in rows:
+        if asset.id not in asset_pair_map and link.pair_id is not None:
+            links[link.id] = None
+
+    if links:
+        await _set_pairs(db, links)
+        changed = True
 
     for pair in existing_pairs:
         if pair.id not in seen_pair_ids:

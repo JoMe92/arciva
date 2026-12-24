@@ -1,0 +1,100 @@
+"""Where the desktop application keeps its files, and the settings that follow."""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import shlex
+import sys
+from pathlib import Path
+from typing import Any
+
+
+def resources_dir() -> Path:
+    """The files that came with the program."""
+    bundled = getattr(sys, "_MEIPASS", None)
+    return Path(bundled) if bundled else Path(__file__).resolve().parents[2]
+
+
+def default_data_dir() -> Path:
+    home = Path.home()
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+        return base / "Arciva"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "Arciva"
+    return Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "arciva"
+
+
+class Preferences:
+    """Choices that outlast the program, in a small JSON file."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self._data: dict[str, Any] = data if isinstance(data, dict) else {}
+
+    def get(self, name: str, default: Any = None) -> Any:
+        return self._data.get(name, default)
+
+    def set(self, name: str, value: Any) -> None:
+        self._data[name] = value
+        partial = self._path.with_suffix(".tmp")
+        partial.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
+        os.replace(partial, self._path)
+
+
+def _secret_key(path: Path) -> str:
+    """Kept, because all devices would have to log in again with another one."""
+    try:
+        key = path.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+    except FileNotFoundError:
+        pass
+    key = secrets.token_urlsafe(48)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        file.write(key)
+    return key
+
+
+def _exiftool(resources: Path) -> str | None:
+    windows = resources / "exiftool" / "exiftool.exe"
+    if windows.is_file():
+        return str(windows)
+    script = resources / "exiftool" / "exiftool"
+    # Linux and macOS come with Perl. The file may have lost its permission to run.
+    return f"perl {shlex.quote(str(script))}" if script.is_file() else None
+
+
+def prepare(data_dir: Path) -> None:
+    """Has to run before anything of ``backend.app`` is imported."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    resources = resources_dir()
+    values = {
+        # Not "prod", whose cookies need HTTPS.
+        "APP_ENV": "desktop",
+        "SECRET_KEY": _secret_key(data_dir / "secret.key"),
+        "APP_DB_PATH": str(data_dir / "db" / "arciva.db"),
+        "APP_MEDIA_ROOT": str(data_dir / "media"),
+        "LOGS_DIR": str(data_dir / "logs"),
+        # A setting of another installation must not lead to its data.
+        "DATABASE_URL": "",
+        "REDIS_URL": "",
+        "ALLOWED_ORIGINS": "[]",
+        "ALLOW_LAN_FRONTEND_ORIGINS": "false",
+    }
+    os.environ.update(values)
+    os.environ.setdefault("MAX_UPLOAD_MB", "1000")
+    frontend = resources / "frontend_dist"
+    if not frontend.is_dir():
+        frontend = resources / "frontend" / "dist"
+    os.environ.setdefault("FRONTEND_DIST_DIR", str(frontend))
+    exiftool = _exiftool(resources)
+    if exiftool:
+        os.environ.setdefault("EXIFTOOL_PATH", exiftool)

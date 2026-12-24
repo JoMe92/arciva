@@ -1,0 +1,95 @@
+import asyncio
+import base64
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models, schemas
+from ..db import get_db
+from ..security import get_current_user
+from ..services import derivatives, edit_models, object_tools
+from ..storage import PosixStorage
+
+router = APIRouter(
+    prefix="/v1", tags=["edit-tools"], dependencies=[Depends(get_current_user)]
+)
+
+_NOT_LOADED = "The model could not be loaded. The server needs the internet once."
+
+
+@router.get("/edit-models/{name}", response_class=FileResponse)
+async def get_edit_model(name: str):
+    """A model for devices that find and remove objects on their own."""
+    if name not in edit_models.FILES:
+        raise HTTPException(404, "This model does not exist.")
+    try:
+        path = await asyncio.to_thread(edit_models.path_of, name)
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "private, no-cache"},
+    )
+
+
+@router.post("/assets/{asset_id}/objects", response_model=schemas.FoundObjectOut)
+async def find_object(
+    asset_id: UUID,
+    body: schemas.FindObjectIn,
+    db: AsyncSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    """The object at some points of a photo, for devices that cannot find it."""
+    asset = await db.scalar(
+        select(models.Asset).where(
+            models.Asset.id == asset_id, models.Asset.user_id == user.id
+        )
+    )
+    file = (
+        asset
+        and asset.sha256
+        and derivatives.find_preview(asset, PosixStorage.from_env())
+    )
+    if not asset or not file:
+        raise HTTPException(404, "The photo is not available.")
+    key = f"{asset.sha256}/{file[0]}"
+    # This takes a while and needs no connection to the database.
+    await db.close()
+    points = [(point.x, point.y, point.keep) for point in body.points]
+    try:
+        scores, masks = await object_tools.find_object(key, file[1], points)
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
+    return schemas.FoundObjectOut(
+        scores=scores, masks=[base64.b64encode(mask).decode() for mask in masks]
+    )
+
+
+@router.post(
+    "/edit-tools/fill",
+    response_class=Response,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"image/png": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def fill(request: Request):
+    """Fills the transparent places of a PNG, for devices that cannot do it."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > object_tools.MAX_FILL_BYTES:
+            raise HTTPException(413, "The image is too large.")
+    try:
+        png = await object_tools.fill(bytes(data))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
+    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})

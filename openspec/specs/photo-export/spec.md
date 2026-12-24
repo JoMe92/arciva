@@ -20,6 +20,10 @@ An exported photo SHALL contain the edits saved for it in the exported project.
 - **WHEN** a long edge of 1600 px is chosen
 - **THEN** the long edge of the finished, cropped photo is 1600 px
 
+#### Scenario: Social media image
+- **WHEN** a user creates a social media image from an edited photo
+- **THEN** the image shows the edited photo
+
 ### Requirement: Valid export files
 An exported file SHALL match its file type. A photo that cannot be rendered SHALL fail the job and name the photo.
 
@@ -37,3 +41,275 @@ Saving edits SHALL keep every adjustment the editor offers, including flips.
 #### Scenario: Flip
 - **WHEN** a user flips a photo and reloads the project
 - **THEN** the photo is still flipped
+
+### Requirement: Exports keep capture data
+An exported photo SHALL contain the capture time, camera, lens and exposure values, and the copyright, title, description and keywords of its original.
+
+#### Scenario: Edited photo
+- **WHEN** a rotated photo with capture time and copyright is exported as JPEG
+- **THEN** the file contains both, and is shown upright
+
+### Requirement: Location only on request
+An exported photo SHALL contain the place where it was taken only if the user chose this for the export. A place that the user chose for the photo SHALL replace the one in the file.
+
+#### Scenario: Default
+- **WHEN** a photo with GPS data is exported without further choices
+- **THEN** the file contains no GPS data
+
+#### Scenario: Copied file
+- **WHEN** an unedited TIFF with GPS data is exported as TIFF without choosing the location
+- **THEN** the file contains no GPS data
+
+#### Scenario: Chosen
+- **WHEN** a user chooses "Include location"
+- **THEN** the file contains the GPS data of the original
+
+### Requirement: One photo is delivered as an image
+An export of one photo without a contact sheet SHALL be delivered as the image file. On touch devices that can share files, up to ten photos without a contact sheet SHALL be delivered as image files too. Every other export SHALL be delivered as a ZIP archive.
+
+#### Scenario: One photo
+- **WHEN** one photo is exported as JPEG without a contact sheet
+- **THEN** the download is a JPEG file with the media type of a JPEG
+
+#### Scenario: One photo with contact sheet
+- **WHEN** one photo is exported with a contact sheet
+- **THEN** the download is a ZIP archive with both files
+
+#### Scenario: Three photos on a phone
+- **WHEN** three photos are exported on a phone whose browser can share files
+- **THEN** the share sheet gets three images
+
+### Requirement: Share an exported photo
+After an export as image files, the dialog SHALL offer the share sheet of the device if the device can share these files. On touch devices, nothing SHALL be downloaded until the user chooses the download.
+
+#### Scenario: Phone
+- **WHEN** one JPEG has been exported on a phone whose browser can share files
+- **THEN** the dialog offers "Share or save to photos" and has not downloaded the file yet
+
+#### Scenario: Desktop
+- **WHEN** one JPEG has been exported on a computer with a mouse
+- **THEN** the file is downloaded at once
+
+#### Scenario: Not supported
+- **WHEN** the browser cannot share the file
+- **THEN** the file is downloaded at once and only the download is offered
+
+### Requirement: Fast exports
+Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
+
+#### Scenario: Large PNG
+- **WHEN** a 24 MP photo is exported as PNG on a Raspberry Pi 5
+- **THEN** the file is written in less than 2 seconds
+
+#### Scenario: Transparent photo as JPEG
+- **WHEN** a transparent PNG is exported as JPEG
+- **THEN** the transparent areas are white
+
+### Requirement: AVIF
+Photos SHALL be exportable as AVIF, with the quality that the user chooses, and with their metadata and colour profile like in other formats. The place SHALL be left out in the same way.
+
+#### Scenario: Smaller than JPEG
+- **WHEN** the same photo is exported as JPEG and as AVIF with the same quality
+- **THEN** the AVIF file is smaller
+
+### Requirement: Export by purpose
+The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last export. All single settings SHALL be available in a section that is closed at first.
+
+#### Scenario: Small phone
+- **WHEN** a user opens the export on a phone with 360×640
+- **THEN** all purposes and the export button are visible without scrolling
+
+#### Scenario: Next export
+- **WHEN** a user has exported "To share" and opens the export again
+- **THEN** "To share" is chosen
+
+#### Scenario: Location is not remembered
+- **WHEN** a user has exported with location and opens the export again
+- **THEN** the location is not included
+
+#### Scenario: Single setting
+- **WHEN** a user changes the JPEG quality
+- **THEN** the export uses it and shows "Own settings" as the choice
+
+#### Scenario: Own preset
+- **WHEN** a user saves the settings as a preset
+- **THEN** the preset is offered next to the purposes and can be deleted
+
+### Requirement: Download all originals
+The application SHALL offer all originals of the library, except those in the trash, as one ZIP archive with a folder for each day the photos were taken. The archive SHALL be written while it is sent, without a copy on the server or in the memory of the browser, and its size SHALL be known from the start. An interrupted download SHALL continue where it stopped, as long as the photos are the same.
+
+#### Scenario: Photo without a project
+- **WHEN** a user downloads all originals and one photo is in no project
+- **THEN** the archive contains this photo
+
+#### Scenario: Same name twice
+- **WHEN** two photos of a day have the same file name
+- **THEN** the archive contains both under different names
+
+#### Scenario: Missing original
+- **WHEN** the file of an original is missing on the server
+- **THEN** the archive contains the others and a list of the missing ones
+
+#### Scenario: Progress
+- **WHEN** a user downloads all originals
+- **THEN** the browser shows how much of the archive has arrived
+
+#### Scenario: Interrupted download
+- **WHEN** the connection breaks after half of the archive and the user continues the download
+- **THEN** the server sends only the other half, and the archive is complete and valid
+
+#### Scenario: Photos changed in the meantime
+- **WHEN** a photo was imported or deleted before the download continues
+- **THEN** the server sends the new archive from its start
+
+### Requirement: Cancelled exports stop
+Cancelling an export SHALL stop its work on the server and remove its files.
+
+#### Scenario: Cancel
+- **WHEN** a user cancels an export of 100 photos after the third
+- **THEN** the server renders no further photos beyond those already begun
+
+### Requirement: Social media images of several photos
+With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable.
+
+#### Scenario: Series
+- **WHEN** a user makes an image for each of 3 selected photos
+- **THEN** 3 files with the same aspect ratio are made, numbered in the order of the photos
+
+#### Scenario: Collage
+- **WHEN** a user makes a collage of 5 photos
+- **THEN** the photos are complete, in rows that leave them as large as possible, and do not overlap
+
+#### Scenario: Collage without gaps
+- **WHEN** a user chooses to fill the space
+- **THEN** each photo fills its place, and its edges may be cut off
+
+### Requirement: Social media image on phones
+On phones, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
+
+#### Scenario: Small phone
+- **WHEN** a user opens the social media image on a phone with 360×640
+- **THEN** the preview, the formats, the background and "Share or save" are visible
+
+### Requirement: Corrected dates in exports
+Exported photos SHALL carry the corrected capture date.
+
+#### Scenario: Scan with a date
+- **WHEN** a photo whose date was set to 12 July 1998 is exported
+- **THEN** other programs show 12 July 1998 as its capture date
+
+### Requirement: Texts in exports
+Exported photos SHALL carry the title, caption, keywords and copyright that the user wrote, in the tags of XMP, IPTC and EXIF that other programs read. A text the user removed MUST NOT be exported.
+
+#### Scenario: Removed caption
+- **WHEN** a photo whose caption was emptied is exported
+- **THEN** the exported file has no caption, although the original has one
+
+### Requirement: Export from the library
+Photos of the library SHALL be exported like those of a project, whether or not they belong to one. They SHALL have the edits of the project they were added to last, unless the user leaves the edits out.
+
+#### Scenario: Photo without a project
+- **WHEN** a user exports a photo of the library that is in no project
+- **THEN** the photo is exported as it was taken
+
+#### Scenario: Edited photo
+- **WHEN** a photo has edits in the project it was added to last
+- **THEN** the dialog says that it is exported with these edits
+- **AND** the user can export it as it was taken instead
+
+#### Scenario: Several photos
+- **WHEN** several photos of the library are exported as an archive
+- **THEN** the name of the archive starts with "library"
+
+#### Scenario: Photo of another user
+- **WHEN** a client asks for the export of a photo that belongs to somebody else
+- **THEN** the export is refused
+
+#### Scenario: Database of an earlier version
+- **WHEN** Arciva starts with a database in which exports need a project
+- **THEN** the database is changed and keeps its exports
+
+### Requirement: Exports without waiting
+The time of an export SHALL be spent on the photo. The metadata tool SHALL stay open between exports, and the server SHALL report a finished photo or export as soon as it is finished.
+
+#### Scenario: Several photos on a phone
+- **WHEN** three photos are exported as single images one after the other
+- **THEN** the metadata tool is started at most once
+
+#### Scenario: Finished export
+- **WHEN** a client asks for the state of an export and names the number of files it knows
+- **THEN** the answer comes when another file is finished or the export has ended, and after 10 seconds at the latest
+
+#### Scenario: Metadata tool fails
+- **WHEN** the place cannot be removed from a copied original
+- **THEN** the export fails
+
+### Requirement: Exported files keep their names
+Unless the user chooses a pattern, an exported file SHALL have the name of its original with the ending of its new type. Only characters that a common system does not allow SHALL be replaced. Files with the same name SHALL get a number, without regard to upper and lower case.
+
+#### Scenario: Name of a camera
+- **WHEN** the photo "IMG_1234.HEIC" is exported as JPEG
+- **THEN** the file is called "IMG_1234.jpg"
+
+#### Scenario: Same name twice
+- **WHEN** two photos called "IMG_1.jpg" are exported together, as an archive or as single images
+- **THEN** the files are called "IMG_1.jpg" and "IMG_1-1.jpg"
+
+### Requirement: File names from a pattern
+Users SHALL be able to build file names from the name of the original, a number, the capture date and time, the project and the camera. Numbers SHALL follow the order of the photos, also when a device exports them one by one. A pattern with unknown parts MUST be refused.
+
+#### Scenario: Date and number
+- **WHEN** two photos of 17 May 2024 are exported with the pattern "{date}_{number}"
+- **THEN** the files are called "2024-05-17_001.jpg" and "2024-05-17_002.jpg"
+
+#### Scenario: Photo without a date
+- **WHEN** a photo without a capture date is exported with "{date}"
+- **THEN** its name contains "undated"
+
+#### Scenario: Unknown part
+- **WHEN** the pattern contains "{place}"
+- **THEN** the export is refused, and the message names the possible parts
+
+### Requirement: Watermark
+Users SHALL be able to put a text on exported photos, with its place, width, opacity and a light or dark colour. The original and the photos in Arciva MUST NOT change. Characters that cannot be drawn MUST be refused instead of being drawn as boxes.
+
+#### Scenario: Name of the photographer
+- **WHEN** a photo is exported with the watermark "© Jörg Müller" at the bottom right
+- **THEN** the text is readable there and covers no other part of the photo
+
+#### Scenario: Unchanged PNG
+- **WHEN** a PNG without edits is exported as PNG with a watermark
+- **THEN** the file has the watermark
+
+### Requirement: Sharpening for the output
+Users SHALL be able to sharpen exported photos in three strengths, after they have their final size. Even areas SHALL stay as they are.
+
+#### Scenario: Off
+- **WHEN** a user does not choose a strength
+- **THEN** the photo is exported with the sharpness of its edits
+
+### Requirement: Largest file size
+Users SHALL be able to limit the size of exported JPEG files, including their metadata. The quality SHALL be as high as the limit allows. If a photo does not fit even with a low quality, the export SHALL fail and name the photo.
+
+#### Scenario: Limit of a website
+- **WHEN** a photo that would have 1 MB is exported with at most 200 KB
+- **THEN** the file has at most 200 KB
+
+### Requirement: Pages for printing
+Users SHALL be able to arrange photos of a project on pages, and get them as one PDF with 300 dpi. They SHALL choose the paper, its direction, 1 to 20 photos per page, the margin, the space between the photos, and whether the file name or title is below each photo. The photos SHALL have their edits, and be shown as a whole unless the user chooses to fill the space. The size on paper SHALL be the chosen one. A layout without room for the photos MUST be refused.
+
+#### Scenario: Two photos per page
+- **WHEN** a user prints three photos on paper of 10 × 15 cm with two per page
+- **THEN** the PDF has two pages of 10 × 15 cm
+
+#### Scenario: Wide photo on upright paper
+- **WHEN** a wide photo is printed alone on upright paper, and photos may be turned
+- **THEN** it is turned and uses the length of the paper
+
+#### Scenario: Photo with a wide colour space
+- **WHEN** a photo with the profile Display P3 is printed
+- **THEN** its colours are converted to those of the page
+
+#### Scenario: Photo of another user
+- **WHEN** a client asks for pages with a photo that belongs to somebody else
+- **THEN** the request is refused

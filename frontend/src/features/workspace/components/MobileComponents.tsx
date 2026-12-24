@@ -1,9 +1,12 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
-import { MobileWorkspacePanel, Photo } from '../types'
+import { SparkIcon } from '../../ai/SparkIcon'
+import { suggestionLabel } from '../../ai/suggestions'
+import type { AiSuggestion } from '../../../shared/api/ai'
+import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
 
-function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
+export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -121,11 +124,18 @@ export function MobileGridToolbar({
   selecting,
   selectedCount,
   onToggleSelecting,
+  onSelectAll,
+  onCompare,
+  onImport,
 }: {
   count: number
   selecting: boolean
   selectedCount: number
   onToggleSelecting: () => void
+  onSelectAll: () => void
+  /** Undefined unless the selected photos can be compared. */
+  onCompare?: () => void
+  onImport: () => void
 }) {
   const label = selecting
     ? selectedCount
@@ -137,59 +147,154 @@ export function MobileGridToolbar({
       <span className="font-medium text-[var(--text-muted,#6B645B)]" aria-live="polite">
         {label}
       </span>
-      <button
-        type="button"
-        onClick={onToggleSelecting}
-        aria-pressed={selecting}
-        disabled={!count}
-        className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
-      >
-        {selecting ? 'Done' : 'Select'}
-      </button>
+      <div className="flex items-center">
+        {onCompare ? (
+          <button
+            type="button"
+            onClick={onCompare}
+            className="h-11 rounded-full px-3 font-semibold text-[var(--primary-strong,#8A5237)] max-[380px]:px-2"
+          >
+            Compare
+          </button>
+        ) : null}
+        {selecting ? (
+          <button
+            type="button"
+            onClick={onSelectAll}
+            disabled={selectedCount >= count}
+            className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+          >
+            Select all
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onImport}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)]"
+          >
+            <ImportIcon className="h-4 w-4" aria-hidden="true" />
+            Import
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggleSelecting}
+          aria-pressed={selecting}
+          disabled={!count}
+          className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+        >
+          {selecting ? 'Done' : 'Select'}
+        </button>
+      </div>
     </div>
   )
 }
 
-const emit = (name: 'rate' | 'pick' | 'reject' | 'color', detail: Record<string, unknown>) =>
-  window.dispatchEvent(new CustomEvent(name, { detail }))
+type Culling = Pick<Photo, 'rating' | 'picked' | 'rejected' | 'tag'>
 
-/** Rating, pick, reject and color label for the open photo, sized for thumbs. */
-export function CullingBar({ photo }: { photo: Photo }) {
+/** What the photos have in common. */
+export function commonCulling(photos: Photo[]): Culling {
+  const [first] = photos
+  const same = (key: keyof Culling) => photos.every((photo) => photo[key] === first[key])
+  return {
+    rating: first && same('rating') ? first.rating : 0,
+    tag: first && same('tag') ? first.tag : 'None',
+    picked: photos.length > 0 && photos.every((photo) => photo.picked),
+    rejected: photos.length > 0 && photos.every((photo) => photo.rejected),
+  }
+}
+
+/** Rating, pick, reject and color label for the open or the selected photos, sized for thumbs. */
+export function CullingBar({
+  value: photo,
+  disabled,
+  suggestion,
+  suggested = 0,
+  onUseSuggestion,
+  onChange,
+}: {
+  value: Culling
+  disabled?: boolean
+  /** What the AI suggests for the open photo. */
+  suggestion?: AiSuggestion | null
+  /** How many of the photos have a suggestion the user has not decided about. */
+  suggested?: number
+  onUseSuggestion?: () => void
+  onChange: (patch: InteractionPatch) => void
+}) {
   const flagClass = (active: boolean, tone: string) =>
     `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
       active
         ? `${tone} border-transparent text-white`
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
+  const photos = `${suggested} photo${suggested === 1 ? '' : 's'}`
+  const useButton = (className: string) => (
+    <button
+      type="button"
+      onClick={onUseSuggestion}
+      aria-label={
+        suggestion ? `${suggestionLabel(suggestion)}. Use it` : `Use AI ratings for ${photos}`
+      }
+      title={suggestion ? suggestionLabel(suggestion) : 'Your own ratings stay'}
+      className={`inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[var(--ai,#2C5B58)] px-2.5 text-[13px] font-semibold text-[var(--ai,#2C5B58)] hover:bg-[var(--surface-hover,#F4EBDD)] pointer-coarse:h-11 ${className}`}
+    >
+      <SparkIcon className="h-3.5 w-3.5" />
+      {suggestion ? (
+        <>Use{suggestion.pick ? <span className="max-sm:hidden">, with pick</span> : null}</>
+      ) : (
+        `Use AI ratings for ${photos}`
+      )}
+    </button>
+  )
   return (
-    <div className="flex flex-shrink-0 items-center justify-between gap-1 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1">
-      <div className="flex" role="group" aria-label="Rating">
+    <fieldset
+      disabled={disabled}
+      aria-label="Cull"
+      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
+    >
+      {/* Beside the stars, a phone only has room for one word. */}
+      {suggested && !suggestion ? useButton('w-full sm:hidden') : null}
+      <div className="flex min-w-0 items-center" role="group" aria-label="Rating">
         {([1, 2, 3, 4, 5] as const).map((value) => (
           <button
             key={value}
             type="button"
-            onClick={() => emit('rate', { id: photo.id, r: value })}
+            // The current rating again removes it.
+            onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
             aria-pressed={photo.rating >= value}
-            className={`inline-flex h-11 w-10 items-center justify-center ${
+            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-10' : 'w-10'} ${
               photo.rating >= value
                 ? 'text-[var(--primary,#A56A4A)]'
-                : 'text-[var(--border-strong,#C8BFAF)]'
+                : suggestion && suggestion.rating >= value
+                  ? 'text-[var(--ai,#2C5B58)]'
+                  : 'text-[var(--border-strong,#C8BFAF)]'
             }`}
           >
             <StarIcon filled={photo.rating >= value} className="h-6 w-6" />
           </button>
         ))}
+        {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
       </div>
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           aria-label="Pick"
           aria-pressed={photo.picked}
-          onClick={() => emit('pick', { id: photo.id })}
+          onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-[var(--success,#34B37A)]')}
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="m5 12.500 4.500 4.500L19 7.500" />
           </svg>
         </button>
@@ -197,19 +302,23 @@ export function CullingBar({ photo }: { photo: Photo }) {
           type="button"
           aria-label="Reject"
           aria-pressed={photo.rejected}
-          onClick={() => emit('reject', { id: photo.id })}
-          className={flagClass(photo.rejected, 'bg-[var(--danger,#C73A37)]')}
+          onClick={() => onChange({ rejected: !photo.rejected })}
+          className={flagClass(photo.rejected, 'bg-[var(--danger-fill,#B42318)]')}
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
         </button>
-        <ColorSwatch
-          large
-          value={photo.tag}
-          onPick={(tag) => emit('color', { id: photo.id, t: tag })}
-        />
+        <ColorSwatch large value={photo.tag} onPick={(tag) => onChange({ tag })} />
       </div>
-    </div>
+    </fieldset>
   )
 }

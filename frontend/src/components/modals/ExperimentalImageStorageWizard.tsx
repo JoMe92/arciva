@@ -187,7 +187,7 @@ const ExperimentalImageStorageWizard: React.FC<ExperimentalImageStorageWizardPro
         <span>
           Step {step} of 3 · {STEP_META[step].title}
         </span>
-        <span className="text-[11px] text-red-600">Experimental use only</span>
+        <span className="text-[11px] text-[var(--danger,#C73A37)]">Experimental use only</span>
       </div>
     )
   }
@@ -227,14 +227,18 @@ const ExperimentalImageStorageWizard: React.FC<ExperimentalImageStorageWizardPro
             <p className="text-[12px] text-[var(--text-muted,#6B645B)]">Validating path…</p>
           ) : null}
           {validation ? (
-            <p className={`text-[12px] ${validation.valid ? 'text-emerald-600' : 'text-red-600'}`}>
+            <p
+              className={`text-[12px] ${validation.valid ? 'text-[var(--success-text,#047857)]' : 'text-[var(--danger,#C73A37)]'}`}
+            >
               {validation.valid
                 ? 'Path looks good.'
                 : (validation.message ??
                   'Selected folder is not writable. Please choose another path.')}
             </p>
           ) : null}
-          {validationError ? <p className="text-[12px] text-red-600">{validationError}</p> : null}
+          {validationError ? (
+            <p className="text-[12px] text-[var(--danger,#C73A37)]">{validationError}</p>
+          ) : null}
         </div>
       )
     }
@@ -265,7 +269,7 @@ const ExperimentalImageStorageWizard: React.FC<ExperimentalImageStorageWizardPro
                     </p>
                     {MODE_DESCRIPTIONS[option].note ? (
                       <p
-                        className={`mt-2 rounded-2xl border px-3 py-2 text-[11px] ${option === 'fresh' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}
+                        className={`mt-2 rounded-2xl border px-3 py-2 text-[11px] ${option === 'fresh' ? 'border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] text-[var(--danger,#C73A37)]' : 'border-[var(--success-border,#A7F3D0)] bg-[var(--success-surface,#ECFDF5)] text-[var(--success-text,#047857)]'}`}
                       >
                         {MODE_DESCRIPTIONS[option].note}
                       </p>
@@ -307,7 +311,7 @@ const ExperimentalImageStorageWizard: React.FC<ExperimentalImageStorageWizardPro
             </div>
           </dl>
         </div>
-        <div className="rounded-3xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] text-red-800">
+        <div className="rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[12px] text-[var(--danger,#C73A37)]">
           {mode === 'fresh'
             ? '⚠ Starting fresh creates a brand-new, empty database at this path. Existing projects will disappear from the app, though their files remain on disk if you ever need to revert.'
             : '⚠ Loading an existing PhotoStore will keep any projects already stored in arciva.db inside the selected folder.'}
@@ -321,7 +325,7 @@ const ExperimentalImageStorageWizard: React.FC<ExperimentalImageStorageWizardPro
           I understand that this is an experimental developer feature and that behavior may change.
         </label>
         {applyError ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+          <div className="rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
             {applyError}
           </div>
         ) : null}

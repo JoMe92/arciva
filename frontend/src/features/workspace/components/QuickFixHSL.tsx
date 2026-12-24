@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { QuickFixHslState } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
-import { SliderControl, SliderControlProps } from './QuickFixSlider'
+import { formatSigned, SliderControl, SliderControlProps } from './QuickFixSlider'
 
 type HSLChannel = keyof QuickFixHslState
 
@@ -50,7 +50,7 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                                 onClick={() => setActiveChannel(key)}
                                 disabled={disabled}
                                 title={label}
-                                className={`touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-gray-300 transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
+                                className={`touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-[var(--border-strong,#C8BFAF)] transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
                                 style={{ backgroundColor: color }}
                                 aria-label={label}
                                 aria-pressed={isActive}
@@ -65,9 +65,10 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                     <SliderControl
                         label="Hue"
                         value={current.hue}
-                        min={-30}
-                        max={30} // Assuming standard shift range, user can verify
-                        step={1}
+                        min={-1}
+                        max={1}
+                        steps={60}
+                        format={(value) => `${formatSigned(value * 30)}°`}
                         disabled={disabled}
                         onChange={(v) => updateChannel('hue', v)}
                         {...sliderEvents}
@@ -77,7 +78,6 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                         value={current.saturation}
                         min={-1}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => updateChannel('saturation', v)}
                         {...sliderEvents}
@@ -87,7 +87,6 @@ export function QuickFixHSL({ state, onChange, disabled, onReset, sliderEvents }
                         value={current.luminance}
                         min={-1}
                         max={1}
-                        step={0.05}
                         disabled={disabled}
                         onChange={(v) => updateChannel('luminance', v)}
                         {...sliderEvents}

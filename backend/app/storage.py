@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from uuid import UUID
 import logging
+import os
 import shutil
 
 from .deps import get_settings
@@ -123,12 +124,40 @@ class PosixStorage:
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 
+    @property
+    def derivative_roots(self) -> list[Path]:
+        return [self.derivatives, *self._extra_derivative_roots]
+
     def find_derivative(self, sha256_hex: str, variant: str, fmt: str) -> Path | None:
-        for root in [self.derivatives, *self._extra_derivative_roots]:
+        for root in self.derivative_roots:
             candidate = root / sha256_hex / f"{variant}.{fmt}"
             if candidate.exists():
                 return candidate
         return None
+
+    def derivative_names(self, sha256_hex: str) -> set[str]:
+        """File names of all derivatives, much faster than asking for each one."""
+        names: set[str] = set()
+        for root in self.derivative_roots:
+            try:
+                names.update(os.listdir(f"{root}/{sha256_hex}"))
+            except OSError:
+                continue
+        return names
+
+    def edit_images(self, asset_id: UUID) -> Path:
+        """The folder with the images that the edits of a photo refer to."""
+        return self.root / "edits" / str(asset_id)
+
+    def remove_edit_images(self, asset_id: UUID) -> None:
+        shutil.rmtree(self.edit_images(asset_id), ignore_errors=True)
+
+    def has_original(self, storage_key: str | None) -> bool:
+        try:
+            path = self.path_from_key(storage_key)
+        except ValueError:
+            return False
+        return path is not None and path.is_file()
 
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:
@@ -155,5 +184,5 @@ class PosixStorage:
     def remove_derivatives(self, sha256_hex: str | None) -> None:
         if not sha256_hex:
             return
-        for root in [self.derivatives, *self._extra_derivative_roots]:
+        for root in self.derivative_roots:
             shutil.rmtree(root / sha256_hex, ignore_errors=True)

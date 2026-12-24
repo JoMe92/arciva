@@ -1,19 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import AskBar from '../features/agent/AskBar'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
-import ProjectCard from '../components/ProjectCard'
+import NoticeBar from '../components/NoticeBar'
+import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import { Project } from '../features/projects/types'
 import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
-import ProjectGrid from '../components/ProjectGrid'
-import ProjectGridSkeleton from '../components/ProjectGridSkeleton'
+import EmptyState from '../components/EmptyState'
+import SwitchHint from '../features/moving/SwitchHint'
+import { useWelcome } from '../features/moving/welcome'
+import { useAuth } from '../features/auth/AuthContext'
 import StateHint from '../components/StateHint'
+import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import { startImport } from '../features/hub/importPhotos'
+import { isPhotoFile, photoFiles } from '../shared/photoFiles'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
-import GeneralSettingsDialog from '../components/modals/GeneralSettingsDialog'
 import {
   createProject,
   deleteProject,
@@ -23,12 +29,8 @@ import {
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
-import ProjectSettingsButton from '../components/ProjectSettingsButton'
-import SettingsIcon from '../shared/icons/SettingsIcon'
-import { FilterIcon, PlusIcon } from '../features/workspace/components/icons'
+import { FilterIcon, FolderIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { useGeneralSettings } from '../shared/settings/general'
-import type { GeneralSettings } from '../shared/settings/general'
 
 const MONTHS = [
   'January',
@@ -368,34 +370,8 @@ const FilterBar: React.FC<{
   )
 }
 
-const MobileProjectFeed: React.FC<{
-  projects: Project[]
-  onOpen: (id: string) => void
-  onArchive: (id: string) => void
-  onUnarchive: (id: string) => void
-  archiveMode: boolean
-  onEdit: (p: Project) => void
-  onSelectPrimary?: (projectId: string, assetId: string) => Promise<void>
-}> = ({ projects, onOpen, onArchive, onUnarchive, archiveMode, onEdit, onSelectPrimary }) => {
-  if (!projects.length) return null
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-      {projects.map((project) => (
-        <ProjectCard
-          key={project.id}
-          p={project}
-          onOpen={onOpen}
-          onArchive={onArchive}
-          onUnarchive={onUnarchive}
-          archiveMode={archiveMode}
-          onEdit={onEdit}
-          onSelectPrimary={onSelectPrimary}
-          variant="feed"
-        />
-      ))}
-    </div>
-  )
-}
+const TILE_GRID =
+  'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
 
 type ArchiveChange = { projectId: string; archived: boolean }
 type Notice = { message: string; undo?: ArchiveChange }
@@ -403,6 +379,7 @@ type Notice = { message: string; undo?: ArchiveChange }
 /** The start page with all current projects, or the archive. */
 export default function ProjectIndex({ archiveMode = false }: { archiveMode?: boolean }) {
   const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const { update } = useLastOpened()
   const queryClient = useQueryClient()
 
@@ -419,23 +396,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const [notice, setNotice] = useState<Notice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
-  const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
-  const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
-  const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
-  const handleGeneralSettingsSave = useCallback(
-    (nextSettings: GeneralSettings) => {
-      setGeneralSettings(nextSettings)
-    },
-    [setGeneralSettings]
-  )
   const isMobileLayout = useCompactLayout().compact
 
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 6000)
-    return () => clearTimeout(timer)
-  }, [notice])
+  const closeNotice = useCallback(() => setNotice(null), [])
 
   const {
     data: apiProjects,
@@ -446,6 +409,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     queryKey: ['projects'],
     queryFn: listProjects,
   })
+
+  const { user } = useAuth()
+  const { checking, welcome } = useWelcome(user?.id, !archiveMode && apiProjects?.length === 0)
 
   useEffect(() => {
     if (!apiProjects) return
@@ -610,18 +576,19 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     setModalOpen(true)
   }, [])
 
+  const openNewProject = ({ id }: ProjectApiResponse) => {
+    setCreateError(null)
+    closeCreateModal()
+    queryClient.invalidateQueries({ queryKey: ['projects'] })
+    update(id)
+    navigate(`/projects/${id}`)
+  }
+
   const createMutation = useMutation({
     mutationFn: createProject,
-    onSuccess: (proj) => {
-      setCreateError(null)
-      closeCreateModal()
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      const newId = proj.id
-      update(newId)
-      navigate(`/projects/${newId}`)
-    },
+    onSuccess: openNewProject,
     onError: (err: unknown) => {
-      setCreateError(err instanceof Error ? err.message : 'Failed to create project')
+      setCreateError(err instanceof Error ? err.message : '')
     },
   })
 
@@ -632,6 +599,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       note: desc || undefined,
       tags: tgs,
     }
+    setCreateError(null)
     createMutation.mutate(payload)
   }
 
@@ -728,7 +696,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const title = archiveMode ? 'Archive' : 'Projects'
   const headerCopy = archiveMode
     ? 'Archived projects are hidden from the start page. Their photos stay in the library.'
-    : 'Archive organized once, find forever.'
+    : `${filtered.length} ${filtered.length === 1 ? 'project' : 'projects'}`
   const stateBlocks = (
     <>
       {projectsError && (
@@ -736,14 +704,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           message={`Could not load projects from server: ${projectsErrorObj?.message ?? 'Unknown error'}`}
         />
       )}
-      {createError && (
-        <StateHint
-          message={`Project could not be created: ${createError}`}
-          actionLabel="Try again"
-          onAction={openCreateModal}
-        />
-      )}
-      {apiProjects && !filtered.length ? (
+      {apiProjects && !filtered.length && !checking ? (
         hasAnyFilters ? (
           <StateHint
             message="No projects match your current filters."
@@ -751,36 +712,36 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             onAction={clearFilters}
           />
         ) : archiveMode ? (
-          <StateHint message="The archive is empty. To archive a project, open its settings on the start page and choose Archive." />
+          <EmptyState icon={<ArchiveIcon />} title="The archive is empty">
+            Archive projects that are done. They leave the start page and keep their photos. Open
+            the settings of a project on the start page and choose Archive.
+          </EmptyState>
         ) : (
-          <StateHint
-            message={
+          <EmptyState
+            icon={<FolderIcon />}
+            title={baseProjects.length ? 'All projects are in the archive' : 'No projects yet'}
+            action={{ label: 'Create project', onSelect: openCreateModal }}
+            secondAction={
               baseProjects.length
-                ? 'All projects are in the archive.'
-                : 'No projects yet — create one to get started.'
+                ? undefined
+                : { label: 'Import photos', onSelect: () => fileInputRef.current?.click() }
             }
-            actionLabel="Create project"
-            onAction={openCreateModal}
-          />
+            extra={baseProjects.length ? undefined : <SwitchHint />}
+          >
+            {baseProjects.length
+              ? null
+              : 'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'}
+          </EmptyState>
         )
       ) : null}
     </>
   )
 
   const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const nothingToFilter = Boolean(apiProjects) && !filtered.length && !hasAnyFilters
   const header = (
-    <AppHeader
-      title={title}
-      menuItems={[
-        {
-          key: 'settings',
-          label: 'Settings',
-          icon: <SettingsIcon className="h-4 w-4" />,
-          onSelect: openGeneralSettings,
-        },
-      ]}
-    >
-      {isMobileLayout ? (
+    <AppHeader title={title}>
+      {nothingToFilter ? null : isMobileLayout ? (
         <button
           type="button"
           onClick={toggleFilters}
@@ -831,16 +792,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           {isMobileLayout ? null : 'New project'}
         </button>
       )}
-      {isMobileLayout ? null : (
-        <ProjectSettingsButton onClick={openGeneralSettings} title="Application settings" />
-      )}
     </AppHeader>
   )
+
+  if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
-      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-7xl px-6 py-8 lg:px-8'}>
+      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-[1800px] px-6 py-6'}>
+        <AskBar className="mb-5" />
         {filtersOpen ? (
           <FilterBar
             id={FILTER_PANEL_ID}
@@ -864,62 +825,54 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         {isMobileLayout ? null : (
           <header className="mb-4">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
+            {apiProjects ? (
+              <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
+            ) : null}
           </header>
         )}
         {stateBlocks}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={photoFiles()}
+          aria-label="Photos to import"
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []).filter(isPhotoFile)
+            event.target.value = ''
+            if (!files.length) return
+            startImport(files, queryClient)
+            navigate('/library')
+          }}
+        />
         {showLoadingSkeleton ? (
-          <ProjectGridSkeleton />
-        ) : isMobileLayout ? (
-          <MobileProjectFeed
-            projects={filtered}
-            onOpen={onOpen}
-            onArchive={onArchive}
-            onUnarchive={onUnarchive}
-            archiveMode={archiveMode}
-            onEdit={openEditor}
-            onSelectPrimary={handleSelectPrimary}
-          />
+          <div className={TILE_GRID}>
+            {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
+              <ProjectTileSkeleton key={index} />
+            ))}
+          </div>
         ) : (
-          <ProjectGrid
-            items={filtered}
-            onOpen={onOpen}
-            onArchive={onArchive}
-            onUnarchive={onUnarchive}
-            onCreate={openCreateModal}
-            archiveMode={archiveMode}
-            onEdit={openEditor}
-            onSelectPrimary={handleSelectPrimary}
-          />
+          <div className={TILE_GRID}>
+            {filtered.map((project) => (
+              <ProjectTile key={project.id} project={project} onOpen={onOpen} onEdit={openEditor} />
+            ))}
+          </div>
         )}
       </main>
       {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
       {notice ? (
-        <div
-          role="status"
-          className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
-        >
-          <span className="flex-1 py-2">{notice.message}</span>
-          {notice.undo ? (
-            <button
-              type="button"
-              onClick={() => notice.undo && void setArchived(notice.undo)}
-              className="h-11 px-2 font-semibold underline"
-            >
-              Undo
-            </button>
-          ) : null}
-        </div>
+        <NoticeBar
+          notice={notice}
+          onClose={closeNotice}
+          onUndo={notice.undo ? () => void setArchived(notice.undo!) : undefined}
+        />
       ) : null}
       <ProjectSettingsDialog
         open={editOpen}
         project={editProject}
         onClose={closeEditor}
         onSave={handleSave}
-        onOpen={(id) => {
-          update(id)
-          navigate(`/projects/${id}`)
-        }}
         archived={archiveMode}
         onArchive={(id) => {
           closeEditor()
@@ -930,14 +883,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           onUnarchive(id)
         }}
         existingTags={allTags}
+        onSelectCover={handleSelectPrimary}
         onRequestDelete={handleRequestDelete}
       />
       <CreateModal
         open={modalOpen}
         onClose={closeCreateModal}
         onCreate={createProjectHandler}
+        onRestored={openNewProject}
         existingTags={allTags}
         busy={createMutation.isPending}
+        error={createError}
       />
       <DeleteModal
         open={Boolean(deleteTarget)}
@@ -946,12 +902,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         onConfirm={handleDeleteConfirm}
         busy={deleteMutation.isPending}
         error={deleteError}
-      />
-      <GeneralSettingsDialog
-        open={generalSettingsOpen}
-        settings={generalSettings}
-        onClose={closeGeneralSettings}
-        onSave={handleGeneralSettingsSave}
       />
     </div>
   )

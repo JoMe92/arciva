@@ -23,6 +23,26 @@ _base_schema_lock = asyncio.Lock()
 _SCHEMA_LOCK_ID = 727_482
 
 
+# Columns that tables from earlier versions may lack.
+ADDED_COLUMNS = {
+    "projects": ("tags", "archived_at", "moved_from"),
+    "assets": (
+        "trashed_at",
+        "camera",
+        "lens",
+        "search_terms",
+        "keywords",
+        "texts",
+        "place",
+        "turn",
+        "date_chosen",
+        "latitude",
+        "longitude",
+    ),
+    "project_assets": ("removed_at", "stack_id"),
+}
+
+
 def _lock_schema(conn: Connection) -> None:
     """Let one process at a time update the schema, until the transaction ends.
 
@@ -36,21 +56,85 @@ def _lock_schema(conn: Connection) -> None:
 
 def _add_missing_columns(conn: Connection) -> None:
     """Bring tables from earlier versions up to date."""
-    from .models import Project
+    for table, names in ADDED_COLUMNS.items():
+        present = {column["name"] for column in inspect(conn).get_columns(table)}
+        for name in names:
+            if name in present:
+                continue
+            column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
+            logger.info("ensure_base_schema: added %s.%s", table, name)
+            if (table, name) == ("assets", "latitude"):
+                # The worker then reads the known metadata of all photos again.
+                conn.execute(text("UPDATE assets SET search_terms = NULL"))
 
-    present = {column["name"] for column in inspect(conn).get_columns("projects")}
-    for name in ("tags", "archived_at"):
-        if name not in present:
-            column_type = Project.__table__.c[name].type.compile(conn.dialect)
-            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {name} {column_type}"))
-            logger.info("ensure_base_schema: added projects.%s", name)
+
+def _allow_exports_without_project(conn: Connection) -> None:
+    """Exports of library photos have no project, which earlier versions required."""
+    table = Base.metadata.tables["export_jobs"]
+    columns = {
+        column["name"]: column for column in inspect(conn).get_columns(table.name)
+    }
+    if columns["project_id"]["nullable"]:
+        return
+    if conn.dialect.name == "sqlite":
+        # SQLite cannot change a column. Nothing refers to this table.
+        for index in inspect(conn).get_indexes(table.name):
+            conn.execute(text(f"DROP INDEX {index['name']}"))
+        conn.execute(text("ALTER TABLE export_jobs RENAME TO export_jobs_old"))
+        table.create(conn)
+        names = ", ".join(column.name for column in table.c if column.name in columns)
+        conn.execute(
+            text(
+                f"INSERT INTO export_jobs ({names}) SELECT {names} FROM export_jobs_old"
+            )
+        )
+        conn.execute(text("DROP TABLE export_jobs_old"))
+    else:
+        conn.execute(text("ALTER TABLE export_jobs ALTER project_id DROP NOT NULL"))
+    logger.info("ensure_base_schema: exports no longer need a project")
+
+
+def _add_missing_indexes(conn: Connection) -> None:
+    """`create_all` skips the indexes of tables that already exist."""
+    for table in Base.metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(conn, checkfirst=True)
+
+
+def _repair_references(conn: Connection) -> None:
+    """Apply deletions that SQLite did not pass on while it ignored references."""
+    if conn.dialect.name != "sqlite":
+        return
+    for table in Base.metadata.sorted_tables:
+        for key in table.foreign_keys:
+            lost = key.parent.is_not(None) & key.parent.not_in(select(key.column))
+            if key.ondelete == "CASCADE":
+                result = conn.execute(table.delete().where(lost))
+            elif key.ondelete == "SET NULL":
+                result = conn.execute(
+                    table.update().where(lost).values({key.parent: None})
+                )
+            else:
+                continue
+            if result.rowcount:
+                logger.info(
+                    "ensure_base_schema: repaired %s rows of %s",
+                    result.rowcount,
+                    key.parent,
+                )
 
 
 async def _create_base_schema(engine: AsyncEngine) -> None:
+    from . import models  # noqa: F401  registers the tables
+
     async with engine.begin() as conn:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_allow_exports_without_project)
+        await conn.run_sync(_add_missing_indexes)
+        await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 
 

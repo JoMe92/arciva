@@ -1,94 +1,42 @@
-# Learning: Frontend Structure Explained
-
-This document breaks down the `frontend/` directory, explaining our Feature-Based Architecture.
-
-## Top-Level Structure
+# Frontend folder structure
 
 ```text
 frontend/
-├── src/                 # The source code
-├── public/              # Static assets (favicon, robots.txt)
-├── index.html           # The HTML entry point
-├── package.json         # Dependencies and scripts
-├── vite.config.ts       # Vite configuration
-└── tailwind.config.js   # TailwindCSS configuration
+├── index.html
+├── vite.config.ts       Build, development server, PWA
+├── vitest.config.ts     Tests
+├── postcss.config.js    Loads Tailwind 4 (there is no tailwind.config.js)
+├── public/              Icons and other fixed files
+└── src/
+    ├── main.tsx         Start, service worker
+    ├── index.css        Colours, theme, global styles
+    ├── app/             App.tsx with the routes, pages.ts loads the pages
+    ├── pages/           Projects, Library, Similar, Trash, Share
+    ├── features/
+    │   ├── auth/        Login, accounts
+    │   ├── hub/         Library: grid, filters, viewer, import
+    │   ├── projects/    Helpers for the list of projects
+    │   └── workspace/   A project: grid, detail, editing, export
+    ├── design-system/  Tokens, classes for controls, page that shows all elements
+    ├── components/      Parts used in several places, and dialogs in modals/
+    └── shared/          Requests in api/, hooks, icons, theme
 ```
 
-## The `src/` Directory
+## Where does it belong?
 
-This is where 99% of your work happens.
+- Used by **one** area: in its folder under `features/`.
+- Used by **several** areas and visible: in `components/`.
+- A request to the server: in `shared/api/`.
+- Other shared code: in `shared/`.
 
-```text
-src/
-├── features/            # Domain-specific code (The Core)
-├── components/          # Global UI components (Buttons, Inputs)
-├── shared/              # Shared utilities, hooks, and types
-├── pages/               # Route definitions (Pages)
-├── App.tsx              # Main App component (Providers, Router)
-└── main.tsx             # Entry point (Mounts React to DOM)
-```
+Tests are next to the file they test, as `Name.test.tsx`.
 
-### 1. `features/` (The Domain Logic)
+## The workspace
 
-We organize code by **what it does**, not **what it is**.
+`features/workspace/ProjectWorkspace.tsx` holds the state of an open project. The visible parts are in `components/`. `quickFixState.ts` describes all edits. The folder `worker/` runs the renderer in a web worker, so that the page stays responsive.
 
-* **`auth/`**: Everything related to logging in.
-* **`projects/`**: Everything related to viewing/editing projects.
-* **`workspace/`**: The photo editor interface.
+## Add a page
 
-**Inside a Feature Folder:**
-
-```text
-features/projects/
-├── components/          # Components used ONLY in Projects (e.g., ProjectCard)
-├── api/                 # API calls (e.g., fetchProjects)
-├── hooks/               # React hooks (e.g., useProjects)
-└── types.ts             # TypeScript interfaces (e.g., Project)
-```
-
-### 2. `components/` (Global UI)
-
-These are "dumb" UI components that are reusable across the entire app. They don't know about "Projects" or "Users".
-
-* `Button.tsx`
-* `Modal.tsx`
-* `Spinner.tsx`
-
-### 3. `shared/` (Utilities)
-
-Helper functions and hooks that are used everywhere.
-
-* `utils/`: Date formatting, string manipulation.
-* `hooks/`: `useDebounce`, `useLocalStorage`.
-
-### 4. `pages/` (Routing)
-
-These components act as the "glue". They correspond to a URL route (e.g., `/projects`) and assemble components from `features/`.
-
-**Example (`pages/ProjectsPage.tsx`):**
-
-```tsx
-import { ProjectList } from '../features/projects/components/ProjectList';
-
-export const ProjectsPage = () => {
-  return (
-    <Layout>
-      <h1>My Projects</h1>
-      <ProjectList />
-    </Layout>
-  );
-};
-```
-
-## Common Workflows
-
-### Creating a New Feature
-
-1. Create a new folder in `src/features/` (e.g., `settings/`).
-2. Add `components/`, `api/`, `hooks/` subfolders.
-3. Build your logic there.
-
-### Adding a New Page
-
-1. Create the page component in `src/pages/`.
-2. Add the route in `src/App.tsx` (or your router configuration).
+1. Create the component in `src/pages/`.
+2. Add it to `src/app/pages.ts` and the route to `src/app/App.tsx`.
+3. Check it on a phone, on a desktop, and in the dark theme.

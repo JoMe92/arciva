@@ -1,0 +1,4 @@
+- [x] 1. Show the original while the button or key is held
+- [x] 2. Copy and paste edits with undo
+- [x] 3. Menu entries, keys and list of shortcuts
+- [x] 4. Tests and walkthrough on phone and desktop

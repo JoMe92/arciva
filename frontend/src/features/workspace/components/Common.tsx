@@ -4,6 +4,7 @@ import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
@@ -24,6 +25,8 @@ type OverlayDialogProps = {
   onClose: () => void
   headerAction?: React.ReactNode
   children: React.ReactNode
+  /** Stays below the content while that scrolls. */
+  footer?: React.ReactNode
   maxWidthClass?: string
   anchorRect?: DOMRect | null
 }
@@ -34,6 +37,7 @@ export function OverlayDialog({
   onClose,
   headerAction,
   children,
+  footer,
   maxWidthClass = 'max-w-md',
   anchorRect,
 }: OverlayDialogProps) {
@@ -90,6 +94,7 @@ export function OverlayDialog({
         aria-label={title}
         className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl ${panelClass}`}
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => trapTab(event, panelRef.current)}
       >
         <DialogHeader
           title={title}
@@ -99,8 +104,15 @@ export function OverlayDialog({
         />
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
           {children}
-          {compact ? <div className="safe-bottom" /> : null}
+          {compact && !footer ? <div className="safe-bottom" /> : null}
         </div>
+        {footer ? (
+          <div className="flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-4 pt-3 sm:px-6 short:hidden">
+            {footer}
+            <div className="h-3" />
+            {compact ? <div className="safe-bottom" /> : null}
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body
@@ -120,31 +132,6 @@ export function StarIcon({ filled, className = '' }: { filled: boolean; classNam
     >
       <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z" />
     </svg>
-  )
-}
-
-export function StarRow({
-  value,
-  onChange,
-}: {
-  value: number
-  onChange: (v: 0 | 1 | 2 | 3 | 4 | 5) => void
-}) {
-  const stars = [1, 2, 3, 4, 5] as const
-  return (
-    <div className="inline-flex items-center gap-0">
-      {stars.map((s) => (
-        <button
-          key={s}
-          type="button"
-          className={`rounded p-0.5 ${value >= s ? 'text-[var(--primary,#A56A4A)]' : 'text-[var(--border-strong,#C8BFAF)] hover:text-[var(--text-muted,#6B645B)]'}`}
-          onClick={() => onChange(s)}
-          aria-label={`Rate ${s} stars`}
-        >
-          <StarIcon filled={value >= s} className="h-4 w-4" />
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -207,7 +194,7 @@ export type BadgeConfig = { label: string; tone: BadgeTone; icon?: React.ReactNo
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
   success: 'bg-[var(--success,#34B37A)] text-white',
   warning: 'bg-[var(--warning,#E4AD07)] text-[var(--text,#1F1E1B)]',
-  danger: 'bg-[var(--danger,#C73A37)] text-white',
+  danger: 'bg-[var(--danger-fill,#B42318)] text-white',
   muted: 'bg-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]',
   accent: 'bg-[var(--accent,#D7C5A6)] text-[var(--on-accent,#3A2F23)]',
 }
@@ -231,26 +218,6 @@ export function Badge({
       {icon ? <span aria-hidden>{icon}</span> : null}
       <span className="leading-none">{label}</span>
     </span>
-  )
-}
-
-export function EmptyState() {
-  return (
-    <div className="grid place-items-center h-[60vh] text-center">
-      <div className="inline-flex flex-col items-center gap-4 p-6 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-        <RawPlaceholderFrame
-          ratio="3x2"
-          className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
-          title="Placeholder image"
-        />
-        <div className="text-base font-semibold">Start your project</div>
-        <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
-          Use the Import side panel to add your first photos. That is now the single entry point for
-          importing, and it will auto-organize files by date (YYYY/MM/DD) unless you switch to a
-          custom folder name inside the Import flow.
-        </div>
-      </div>
-    </div>
   )
 }
 

@@ -37,3 +37,60 @@ Derivatives SHALL keep the colour profile of the source and SHALL be upright.
 #### Scenario: Rotated phone photo
 - **WHEN** a photo carries an EXIF orientation and a Display P3 profile
 - **THEN** its derivatives are upright and contain the profile
+
+### Requirement: Fitting grid images
+The system SHALL provide grid images with a long edge of 256, 512 and 1024 px for every photo, and grids and project covers SHALL load the smallest one that looks sharp on the screen.
+
+#### Scenario: Phone
+- **WHEN** a project is opened on a phone with three pixels per CSS pixel
+- **THEN** its tiles load the 512 px images
+
+#### Scenario: Photo imported before this change
+- **WHEN** a photo has no 512 px image
+- **THEN** the other sizes are offered and the missing one is created in the background from the existing preview
+
+#### Scenario: Cover of a project
+- **WHEN** a cover is shown 435 px wide on a screen with one pixel per CSS pixel
+- **THEN** the 512 px image is loaded instead of enlarging the 256 px one
+
+### Requirement: The opened photo comes first
+When a photo is opened, nothing else SHALL compete with loading it.
+
+#### Scenario: From the grid
+- **WHEN** a photo is opened from the grid
+- **THEN** its placeholder and the strip show the images already loaded for the grid without new requests
+
+#### Scenario: Neighbours
+- **WHEN** the opened photo is still loading
+- **THEN** its neighbours are not requested yet, and are loaded ahead afterwards
+
+#### Scenario: Edited photos
+- **WHEN** a project with edited photos is open
+- **THEN** the renderer is started before one of them is opened
+
+#### Scenario: Details arrive later
+- **WHEN** an edited photo is opened and its details are still loading
+- **THEN** it is drawn with the edits known from the list, never without them
+
+#### Scenario: Photo without a capture date
+- **WHEN** such a photo is opened again
+- **THEN** its original file is not read again
+
+### Requirement: Real pixels while zoomed in
+While a photo is magnified beyond its preview, the detail view SHALL show the visible part from the original in the resolution of the screen, with the adjustments that are shown. Until it has arrived, and if it cannot be loaded, the preview SHALL stay visible. RAW photos use the full preview of the camera.
+
+#### Scenario: Check the focus
+- **WHEN** a user magnifies a photo with 24 megapixels four times
+- **THEN** the visible part shows details that the preview with 2048 pixels does not have
+
+#### Scenario: Adjusted photo
+- **WHEN** the photo has a crop and adjustments, or has been turned
+- **THEN** the visible part has them as well and lies exactly on the preview
+
+#### Scenario: Move around
+- **WHEN** a user moves a magnified photo on a Raspberry Pi 5 whose first part has been shown
+- **THEN** the server needs less than 100 milliseconds for the next part
+
+#### Scenario: Photo of somebody else
+- **WHEN** a part of a photo of another account is requested
+- **THEN** the server answers that there is no such photo

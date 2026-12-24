@@ -7,8 +7,8 @@ vi.mock('@JoMe92/quickfix-renderer/client.js', () => ({
   QuickFixClient: class {
     init = async () => undefined
     dispose = () => undefined
-    setImage = async (bitmap: { url: string }) => {
-      worker.source = bitmap.url
+    setImage = async (bitmap: { url?: string }) => {
+      worker.source = bitmap.url ?? 'blank'
     }
     render = async () => ({
       imageBitmap: new Uint8ClampedArray([worker.source.charCodeAt(0), 0, 0, 255]).buffer,
@@ -18,7 +18,7 @@ vi.mock('@JoMe92/quickfix-renderer/client.js', () => ({
   },
 }))
 
-import { renderPhoto } from '../client'
+import { renderPhoto, warmUpRenderer } from '../client'
 
 describe('renderPhoto', () => {
   let finishFetch: Record<string, () => void>
@@ -47,8 +47,8 @@ describe('renderPhoto', () => {
 
   it('never renders a photo that was left while it was loading', async () => {
     const left = new AbortController()
-    const a = renderPhoto('A', {}, left.signal)
-    const b = renderPhoto('B', {}, new AbortController().signal)
+    const a = renderPhoto({ url: 'A', assetId: 'photo' }, {}, left.signal)
+    const b = renderPhoto({ url: 'B', assetId: 'photo' }, {}, new AbortController().signal)
     const aResult = expect(a).rejects.toThrow()
     await vi.waitFor(() => expect(finishFetch.A).toBeDefined())
     left.abort()
@@ -62,10 +62,31 @@ describe('renderPhoto', () => {
     const signal = new AbortController().signal
     for (const url of ['C', 'D', 'C']) {
       delete finishFetch[url]
-      const render = renderPhoto(url, {}, signal)
+      const render = renderPhoto({ url, assetId: 'photo' }, {}, signal)
       await vi.waitFor(() => expect(finishFetch[url]).toBeDefined())
       finishFetch[url]()
       expect((await render).data[0]).toBe(url.charCodeAt(0))
     }
+  })
+
+  it('starts ahead without getting in the way of the first photo', async () => {
+    vi.resetModules()
+    const fresh = await import('../client')
+    vi.useFakeTimers()
+    fresh.warmUpRenderer()
+    vi.advanceTimersByTime(1000)
+    vi.useRealTimers()
+    const photo = fresh.renderPhoto({ url: 'C', assetId: 'photo' }, {}, new AbortController().signal)
+    await vi.waitFor(() => expect(finishFetch.C).toBeDefined())
+    expect(worker.source).toBe('blank')
+    finishFetch.C()
+    expect((await photo).data[0]).toBe('C'.charCodeAt(0))
+  })
+
+  it('does not start if the project is left at once', () => {
+    vi.useFakeTimers()
+    warmUpRenderer()()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
   })
 })

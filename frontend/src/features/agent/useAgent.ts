@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  askAgent,
+  followTurn,
+  forgetTurns,
+  getTurns,
+  undoTurn,
+  type AgentAnswer,
+  type AgentContext,
+  type AgentPlace,
+  type AgentTurn,
+} from '../../shared/api/agent'
+import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { useTheme } from '../../shared/theme'
+import {
+  agentChangedSomething,
+  isAgentOpen,
+  setAgentNews,
+  setAgentSettings,
+  setPointAt,
+} from './agentStore'
+
+const KEY = ['agent-turns']
+type Chat = { turns: AgentTurn[] }
+
+/** Everything a page shows about photos and projects. */
+const SHOWN = /^(agent-photo|ai-suggestions|asset-|imagehub-|looks$|project|trash$)/
+
+const PATHS = {
+  projects: '/',
+  library: '/library',
+  archive: '/archive',
+  trash: '/trash',
+  similar: '/similar',
+}
+
+/** Leads the user to a page and highlights there what to press. */
+export function useOpenPlace() {
+  const navigate = useNavigate()
+  const { setPreference } = useTheme()
+  return useCallback(
+    ({ page, project_id, photo_id, point_at, theme }: AgentPlace) => {
+      if (theme) setPreference(theme)
+      setAgentSettings(page === 'settings')
+      if (project_id) {
+        const workspace = { panel: 'photos', photoOpen: Boolean(photo_id) }
+        const state = { workspace, photo: photo_id ?? undefined }
+        void navigate(`/projects/${project_id}`, { state })
+      } else if (photo_id) void navigate('/library', { state: { photo: photo_id } })
+      else if (page && page !== 'settings') void navigate(PATHS[page])
+      setPointAt(point_at.length ? point_at : null)
+    },
+    [navigate, setPreference]
+  )
+}
+
+const useChat = (enabled: boolean) => {
+  const client = useQueryClient()
+  const query = useQuery({ queryKey: KEY, queryFn: getTurns, staleTime: Infinity, enabled })
+  const put = useCallback(
+    (id: string, next: Partial<AgentTurn>) =>
+      client.setQueryData<Chat>(
+        KEY,
+        (old) =>
+          old && { turns: old.turns.map((turn) => (turn.id === id ? { ...turn, ...next } : turn)) }
+      ),
+    [client]
+  )
+  const refreshPages = useCallback(() => {
+    void client.invalidateQueries({ predicate: ({ queryKey }) => SHOWN.test(String(queryKey[0])) })
+    agentChangedSomething()
+  }, [client])
+  const turns = query.data?.turns
+  const working = turns?.find((turn) => turn.state === 'working')?.id
+  return { client, turns, working, loadError: query.error, put, refreshPages }
+}
+
+/** Follows the answer, also while the chat is closed. */
+export function useFollowAgent(open: boolean) {
+  const { client, working, put, refreshPages } = useChat(open)
+  const openPlace = useOpenPlace()
+  const { compact } = useCompactLayout()
+  const latest = useRef({ openPlace, compact })
+  useEffect(() => {
+    latest.current = { openPlace, compact }
+  }, [openPlace, compact])
+  useEffect(() => {
+    if (!working) return
+    let seen = 0
+    setAgentNews('working')
+    const onAnswer = (answer: AgentAnswer) => {
+      put(working, answer)
+      if (answer.changes > seen) {
+        seen = answer.changes
+        refreshPages()
+      }
+      if (answer.state === 'working') return
+      setAgentNews(isAgentOpen() ? null : 'finished')
+      const place = answer.state === 'done' && isAgentOpen() && answer.open
+      // Not before the end, so nobody loses the page they are on while it works. On a phone
+      // the chat covers what is highlighted, so there the user decides when to go.
+      if (place && !(latest.current.compact && isGuide(place))) latest.current.openPlace(place)
+    }
+    const end = followTurn(
+      working,
+      onAnswer,
+      () => void client.invalidateQueries({ queryKey: KEY })
+    )
+    return () => {
+      end()
+      if (!client.getQueryData<Chat>(KEY)?.turns.some(({ state }) => state === 'working')) return
+      setAgentNews(null)
+    }
+  }, [client, put, refreshPages, working])
+}
+
+/** Something to look at, rather than what the answer was about. */
+export const isGuide = ({ page, point_at }: AgentPlace) => Boolean(page || point_at.length)
+
+export function useAgent() {
+  const { client, turns, working, loadError, put, refreshPages } = useChat(true)
+
+  const ask = useMutation({
+    mutationFn: ({
+      text,
+      context,
+      pictures,
+    }: {
+      text: string
+      context: AgentContext
+      pictures: string[]
+    }) => askAgent(text, context, pictures),
+    onSuccess: (turn) =>
+      client.setQueryData<Chat>(KEY, (old) => ({ turns: [...(old?.turns ?? []), turn] })),
+  })
+  const undo = useMutation({
+    mutationFn: undoTurn,
+    onSuccess: (turn) => {
+      put(turn.id, turn)
+      refreshPages()
+    },
+  })
+  const forget = useMutation({
+    mutationFn: forgetTurns,
+    onSuccess: () => client.setQueryData<Chat>(KEY, { turns: [] }),
+  })
+  return { turns, loadError, working, ask, undo, forget }
+}

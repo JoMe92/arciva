@@ -1,55 +1,104 @@
-# Backend Dev Guide (FastAPI + worker)
+# Development setup
 
-Up-to-date instructions for hacking on the backend with the Pixi toolchain and the dev helper script (`dev.sh`).
+How to run Arciva from source and change the backend. To only use Arciva, see [Installation](../installation.md).
 
-## Prerequisites
-- Pixi installed (`curl -fsSL https://pixi.sh/install.sh | bash`)
-- Docker (optional) — `pixi run dev-stack` will spin up Postgres/Redis containers when needed
-- Media + DB paths in `.env` must be absolute
+## What you need
 
-## 1) Setup
+- Linux or macOS on an Intel or AMD processor for the Pixi setup. On arm64 (Raspberry Pi, Apple Silicon) follow [Running without containers](../operations/local-infra.md).
+- [Pixi](https://pixi.sh/), which installs Python, Node and exiftool.
+- [Rust](https://rustup.rs/) for the image pipeline in `native/`.
+- Docker, for Redis and PostgreSQL. Not needed if both run locally.
+- pnpm 12, and a GitHub token with `read:packages`, see [Frontend setup](../frontend/setup.md#install-the-packages).
+
+## Set up
+
 ```bash
-pixi install                              # Python, Node, pnpm, deps
-cp backend/.env.example .env             # backend settings
+pixi install
+cp backend/.env.example .env
 cp frontend/.env.example frontend/.env.local
-pixi run setup                            # create DB schema + media folders in .dev/app-data
+pixi run setup
 ```
-Key env vars (see backend/.env.example):
-- `APP_DB_PATH`, `APP_MEDIA_ROOT`: absolute paths; defaults live under `.dev/app-data`
-- `REDIS_URL`: defaults to local Redis (dev stack injects `redis://127.0.0.1:<port>/0`)
-- `ALLOWED_ORIGINS__*`: CORS for Vite (`5173`) plus optional LAN auto-detection
 
-## 2) Run
-- Full stack (API + worker + Vite + Redis/Postgres if missing):
-  ```bash
-  pixi run dev-stack   # Ctrl+C to stop, pixi run down to clean up
-  ```
-- Backend only:
-  ```bash
-  pixi run dev-backend
-  ```
-- Worker only:
-  ```bash
-  PYTHONPATH=. pixi run python -m arq backend.worker.worker.WorkerSettings
-  ```
-- Tests: `pixi run test-backend`
+`backend/.env.example` stores the data in `~/arciva-data`. Without a `.env` file it goes to `.dev/app-data`. Both paths in the file must be absolute.
 
-API: http://localhost:8000 (OpenAPI at `/docs`)  
-Media/logs: `.dev/app-data` and `.dev/logs`
+## Run
 
-## 3) Dev loop
-1. Edit code under `backend/app` or worker under `backend/worker`.
-2. `uvicorn --reload` auto-restarts; restart the worker after worker code changes.
-3. Re-run the ingest flow: create project → `uploads/init` → PUT bytes with `X-Upload-Token` → `uploads/complete` → fetch thumb `/v1/assets/{id}/thumbs/256`.
+```bash
+pixi run dev-stack
+```
 
-## 4) Common tweaks
-- Bigger uploads: `MAX_UPLOAD_MB=...`
-- Derivative sizes are fixed in `app/services/derivatives.py`
-- Postgres instead of SQLite: set `DATABASE_URL` and keep `APP_MEDIA_ROOT` on a writable volume.
-- LAN testing: keep `ALLOW_LAN_FRONTEND_ORIGINS=true` and use phones/tablets on the same network.
+This starts Redis and PostgreSQL if needed, the API on port 8000, the worker, and the web app on <http://localhost:5173>. The database is SQLite unless `DATABASE_URL` is set.
 
-## 5) Troubleshooting
-- Config aborts on startup → check absolute paths for `APP_DB_PATH`/`APP_MEDIA_ROOT` and permissions.
-- Worker not processing → verify Redis (`redis-cli -u $REDIS_URL ping`) and check `.dev/logs/worker.err.log`.
-- CORS in browser → add your frontend origin as `ALLOWED_ORIGINS__N=...`.
-- Introduce Alembic and first real migration.
+| Command | Effect |
+| --- | --- |
+| `pixi run dev-stack` | Everything |
+| `pixi run dev-stack-pwa` | Everything, with the service worker in development mode |
+| `pixi run dev-backend` | Only the API |
+| `pixi run dev-frontend` | Only the web app |
+| `pixi run test-backend` | Backend tests |
+| `pixi run build-native` | Build the Rust module again |
+| `pixi run lint-frontend`, `pixi run build-frontend` | Check and build the web app |
+| `pixi run down` | Stop everything. **Also deletes the PostgreSQL data of the development stack.** |
+| `./dev.sh ps`, `logs`, `doctor` | State, logs, and a check of the setup |
+
+Logs are in `.dev/logs`, as `backend`, `worker` and `frontend`, each with `.out.log` and `.err.log`. The API is documented at <http://localhost:8000/docs>.
+
+The API reloads after a change. **The worker does not:** restart the stack after changes that it uses.
+
+## Structure
+
+[Backend structure](../learning/backend-structure.md) explains the folders. In short: routes in `backend/app/routers/`, logic in `backend/app/services/`, tables in `models.py`, request and response types in `schemas.py`, and background jobs in `backend/worker/worker.py`.
+
+## Change the database
+
+There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.py` runs whenever the API or the worker starts. It creates missing tables, columns and indexes.
+
+- **New table:** add it to `models.py`.
+- **New column:** add it to `models.py` **and** to `ADDED_COLUMNS` in `schema_utils.py`. Otherwise it only exists in new databases.
+- **Other changes:** write a repair step in `schema_utils.py` that can run repeatedly and works with both PostgreSQL and SQLite.
+
+The SQL files in `backend/migrations/` are history and are not run.
+
+## Test
+
+```bash
+pixi run test-backend
+```
+
+The tests need neither Redis nor PostgreSQL. To test with your own photos, see [the fixtures](../../backend/tests/fixtures/README.md), and never commit them. The checks that run in CI are listed in [Contributing](../contributing/conventions.md#checks).
+
+### RAW files
+
+The tests with real RAW files are skipped if the files are missing. `python tools/raw_tests/download_samples.py` downloads free (CC0) samples of 35 cameras, or only some with a part of their name, for example `Fujifilm`. Git ignores them.
+
+`tools/camera_profiles` makes the camera profiles again from further samples. Only run it if you want to change the profiles.
+
+## Try the import by hand
+
+1. `POST /v1/uploads/init` returns an asset ID and an upload token.
+2. `PUT /v1/uploads/{asset_id}` sends the file, with the token in `X-Upload-Token`.
+3. `POST /v1/uploads/complete` starts the processing.
+4. `GET /v1/image-hub/asset-status` shows the progress until `READY`.
+
+You must be logged in for this. See the [HTTP API](api.md).
+
+## Build the desktop application
+
+```bash
+pnpm --filter ./frontend build
+pip install -r backend/requirements.txt -r packaging/requirements.txt ./native
+python packaging/fetch_tools.py
+pyinstaller --noconfirm packaging/arciva.spec   # dist/arciva
+python -m backend.desktop                       # or run it from the source
+```
+
+PyInstaller builds only for the system it runs on. The workflow uses one computer for each.
+
+## Problems
+
+| Problem | Solution |
+| --- | --- |
+| The API stops at the start | `APP_DB_PATH` and `APP_MEDIA_ROOT` must be absolute and writable, and the database must not be inside the media folder. |
+| Photos stay in `QUEUED` | Redis or the worker is not running. See `.dev/logs/worker.err.log`. |
+| CORS error in the browser | With `APP_ENV=dev`, local network addresses are allowed. Others need `ALLOWED_ORIGINS` as a [JSON list](../configuration.md#rarely-needed). `dev.sh` removes this variable. |
+| `arciva_imaging` is missing, or the start stops because it was not built from the sources in `native/` | `pixi run build-native` |

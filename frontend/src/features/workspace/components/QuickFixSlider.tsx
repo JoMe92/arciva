@@ -1,80 +1,124 @@
 import React from 'react'
 
-export type SliderControlProps = {
-    label: string
-    value: number
-    min: number
-    max: number
-    step: number
-    disabled: boolean
-    onChange: (value: number) => void
-    format?: (value: number) => string
-    onPointerDown?: (event: React.PointerEvent<HTMLInputElement>) => void
-    onPointerUp?: (event: React.PointerEvent<HTMLInputElement>) => void
-    onPointerCancel?: (event: React.PointerEvent<HTMLInputElement>) => void
-    onBlur?: () => void
-    ['data-testid']?: string
+export type SliderEvents = Pick<
+  React.DOMAttributes<HTMLElement>,
+  'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
+>
+
+export type SliderControlProps = SliderEvents & {
+  label: string
+  value: number
+  min: number
+  max: number
+  /** The value in the middle of the slider. Without it, the slider starts at the left. */
+  center?: number
+  /** The value of a photo without edits. */
+  initial?: number
+  /** Number of steps from the left to the right end. */
+  steps?: number
+  disabled: boolean
+  onChange: (value: number) => void
+  /** By default 0 to 100, or -100 to 100 around the center. */
+  format?: (value: number) => string
+  ['data-testid']?: string
 }
 
-const isZeroCenteredRange = (min: number, max: number) => min < 0 && max > 0
-
-const getSliderTrackBackground = (value: number, min: number, max: number) => {
-    if (!isZeroCenteredRange(min, max)) return undefined
-    const zeroPercent = ((0 - min) / (max - min)) * 100
-    const currentPercent = ((value - min) / (max - min)) * 100
-    const neutral = 'var(--border,#EDE1C6)'
-    const emphasis = 'var(--focus-ring,#1A73E8)'
-    if (value >= 0) {
-        return `linear-gradient(90deg, ${neutral} 0%, ${neutral} ${zeroPercent}%, ${emphasis} ${zeroPercent}%, ${emphasis} ${currentPercent}%, ${neutral} ${currentPercent}%, ${neutral} 100%)`
-    }
-    return `linear-gradient(90deg, ${neutral} 0%, ${neutral} ${currentPercent}%, ${emphasis} ${currentPercent}%, ${emphasis} ${zeroPercent}%, ${neutral} ${zeroPercent}%, ${neutral} 100%)`
+export const formatSigned = (value: number, digits = 0) => {
+  const text = Math.abs(value).toFixed(digits)
+  if (Number(text) === 0) return text
+  return `${value > 0 ? '+' : '−'}${text}`
 }
 
 export function SliderControl({
-    label,
-    value,
-    min,
-    max,
-    step,
-    disabled,
-    onChange,
-    format,
-    onPointerDown,
-    onPointerUp,
-    onPointerCancel,
-    onBlur,
-    'data-testid': testId,
+  label,
+  value,
+  min,
+  max,
+  center = min < 0 ? 0 : undefined,
+  initial = center ?? min,
+  steps,
+  disabled,
+  onChange,
+  format,
+  'data-testid': testId,
+  ...events
 }: SliderControlProps) {
-    const displayValue = format ? format(value) : value.toFixed(2)
-    const zeroCentered = isZeroCenteredRange(min, max)
-    const trackBackground = getSliderTrackBackground(value, min, max)
-    return (
-        <div className="space-y-2">
-            <div className="flex justify-between text-xs">
-                <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
-                <span className="text-[var(--text-muted,#6B645B)]">{displayValue}</span>
-            </div>
-            <div className="relative">
-                {zeroCentered ? (
-                    <span className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-[var(--border,#EDE1C6)]" aria-hidden="true" />
-                ) : null}
-                <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={value}
-                    disabled={disabled}
-                    onChange={(event) => onChange(Number(event.target.value))}
-                    onPointerDown={onPointerDown}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={onPointerCancel}
-                    onBlur={onBlur}
-                    data-testid={testId}
-                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring,#1A73E8)] focus-visible:ring-offset-2"
-                    style={trackBackground ? { backgroundImage: trackBackground } : undefined}
-                />
-            </div>
-        </div>
-    )
+  const centered = center !== undefined
+  const zero = center ?? min
+  // Both halves may cover ranges of different size, so the slider has a scale of its own.
+  const position =
+    value < zero ? (100 * (value - zero)) / (zero - min) : (100 * (value - zero)) / (max - zero)
+  const valueAt = (at: number) =>
+    Number((zero + (at / 100) * (at < 0 ? zero - min : max - zero)).toFixed(4))
+  const low = centered ? -100 : 0
+  const text = format ? format(value) : centered ? formatSigned(position) : position.toFixed(0)
+  const changed = Math.abs(value - initial) > 1e-3
+
+  const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
+  const from = percent(Math.min(position, 0))
+  const to = percent(Math.max(position, 0))
+  const rest = 'var(--border,#EDE1C6)'
+  const filled = 'var(--focus-ring,#1A73E8)'
+
+  return (
+    <div>
+      <div className="flex h-8 items-center justify-between text-xs">
+        <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
+        <button
+          type="button"
+          onClick={() => onChange(initial)}
+          disabled={disabled || !changed}
+          aria-label={`Reset ${label}`}
+          title={changed ? 'Reset' : undefined}
+          className={`touch-compact -mr-2 flex h-full items-center gap-1.5 rounded-full px-2 tabular-nums ${
+            changed
+              ? 'font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-muted,#F3EBDD)]'
+              : 'text-[var(--text-muted,#6B645B)]'
+          }`}
+        >
+          {changed ? (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-3.5 w-3.5 text-[var(--text-muted,#6B645B)]"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+            </svg>
+          ) : null}
+          {text}
+        </button>
+      </div>
+      <div className="relative">
+        {centered ? (
+          <span
+            className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-[var(--border-strong,#C8BFAF)]"
+            aria-hidden="true"
+          />
+        ) : null}
+        <input
+          type="range"
+          min={low}
+          max={100}
+          step={(100 - low) / (steps ?? 100 - low)}
+          value={position}
+          disabled={disabled}
+          onChange={(event) => onChange(valueAt(Number(event.target.value)))}
+          onDoubleClick={() => onChange(initial)}
+          aria-label={label}
+          aria-valuetext={text}
+          data-testid={testId}
+          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring,#1A73E8)] focus-visible:ring-offset-2"
+          style={{
+            backgroundImage: `linear-gradient(90deg, ${rest} ${from}, ${filled} ${from}, ${filled} ${to}, ${rest} ${to})`,
+          }}
+          {...events}
+        />
+      </div>
+    </div>
+  )
 }

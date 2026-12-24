@@ -1,0 +1,111 @@
+# Suggestions and AI
+
+Arciva helps with the decisions that take the most time: how to correct a photo, which of ten similar shots to keep, and how good a photo is. These are always suggestions. You decide, and you can undo everything.
+
+| Function | Where it runs |
+| --- | --- |
+| [Automatic corrections](#automatic-corrections) | On your server |
+| [Best of similar photos](#best-of-similar-photos) | On your server |
+| [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
+| [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
+| [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
+| [Assistant](#assistant) | Claude or ChatGPT |
+
+The first three need nothing else, and no photo leaves your server. The others are off until you [switch them on](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
+
+## Automatic corrections
+
+Arciva measures the brightness, the colours and the lines of a photo and suggests values that suit it. Two photos therefore get different corrections.
+
+![The menu Auto with exposure, white balance, straighten and all corrections](images/auto.webp "Auto works on the open photo or on all selected ones.")
+
+1. Open a photo, or select several.
+2. Choose **Auto**, then **Exposure**, **White balance**, **Straighten** or **All corrections**.
+3. A message tells you what was corrected. **Undo** takes it back.
+
+![A dark photo before the correction](images/auto-before.webp "Before") ![The same photo after the correction](images/auto-after.webp "After All corrections: exposure and white balance")
+
+![A lighthouse with a tilted horizon](images/straight-before.webp "Before") ![The lighthouse with a level horizon](images/straight-after.webp "After Straighten")
+
+The result is ordinary slider values in the **Edit** tab. Change them as you like. If Arciva finds nothing to improve, it leaves the photo alone.
+
+Automatic corrections do not know what you intended. A silhouette or a foggy morning may become too bright. Use **Undo** in that case.
+
+## Best of similar photos
+
+**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
+
+![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
+
+Open a photo to look closely. **Keep only the best** moves the others of a group to the trash, where you can restore them.
+
+## Photos that lie on their side
+
+Some files lost the note about how the camera was held. During the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
+
+For photos you already have, select them and choose **Turn upright**. Only those that need it are turned, and **Undo** takes it back.
+
+## Switch on the AI
+
+The following functions use your own subscription to Claude or ChatGPT, through the program Claude Code or Codex.
+
+> The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
+
+[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on** in **Settings → AI**.
+
+![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
+
+**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
+
+If the limit of your plan is reached, photos wait and are analyzed later. The import does not wait for it.
+
+The pictures below show example values.
+
+### Descriptions and suggested ratings
+
+The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
+
+![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and a ✦. Your own stars look different.")
+
+![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
+
+- **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
+- Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
+- The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
+- A description that exists stays as it is. This also counts for shorter ones from earlier versions.
+
+### Search by meaning
+
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. It takes a few seconds. **Search for words** takes you back.
+
+![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
+
+### Assistant
+
+**Assistant** (✦) opens a chat beside every page. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
+
+![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
+
+| You want to… | For example |
+| --- | --- |
+| Edit | "Make this photo a bit warmer." |
+| Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |
+| Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
+| Try the style of a photographer | "Develop this photo in the style of Saul Leiter." There are 22 to choose from. For others, attach an example. |
+| Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
+| Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
+
+You can close the chat during a long task. A dot on its button shows when it is done.
+
+In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+
+![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
+
+**You stay in control:**
+
+![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. No answer counts as no.")
+
+- You see each step, can stop at any time, and undo everything an answer changed at once.
+- It asks before it moves photos to the trash, removes them from a project, or changes more than 50.
+- It cannot delete anything for good, import from your device, change accounts or passwords, or reach the internet or your other files.
+- It only uses the normal editing tools. It never generates pictures or changes the original image.

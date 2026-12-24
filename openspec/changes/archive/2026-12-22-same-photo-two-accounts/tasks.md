@@ -1,0 +1,2 @@
+- [x] 1. Key per account in upload and worker
+- [x] 2. Test with two accounts, including a repeated import

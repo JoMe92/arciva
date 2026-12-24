@@ -1,0 +1,230 @@
+# photo-adjustments Specification
+
+## Purpose
+Feedback while a photo is adjusted, so that it follows the controls without a noticeable delay.
+
+## Requirements
+
+### Requirement: Immediate feedback
+While a slider moves, the photo SHALL follow with a smaller render. The full render SHALL replace it when the slider rests or is released.
+
+#### Scenario: Drag a slider
+- **WHEN** a user drags a slider of a large photo
+- **THEN** the photo is rendered with at most 960 px on the long edge
+
+#### Scenario: Release
+- **WHEN** the user releases the slider
+- **THEN** the photo is shown in full preview size at the same position and size
+
+### Requirement: Compare with the original
+While a user holds the compare button on an edited photo or the key B, the photo SHALL be shown without its edits but with its crop and geometry. Releasing SHALL show the edits again. Nothing is saved.
+
+#### Scenario: Hold on a phone
+- **WHEN** a user holds the compare button of a photo with raised exposure
+- **THEN** the photo is shown with its original exposure and marked as "Original" until the finger is lifted
+
+#### Scenario: No edits
+- **WHEN** a photo has no edits other than crop and geometry
+- **THEN** the button is not shown
+
+### Requirement: Before and after side by side
+Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
+
+#### Scenario: Move the line
+- **WHEN** a user drags the line to the right
+- **THEN** more of the photo is shown without its edits, and the photo does not move
+
+#### Scenario: Zoomed photo
+- **WHEN** a user zooms in while both sides are shown
+- **THEN** the line is still on the screen, and both sides show the same place
+
+#### Scenario: Change a value
+- **WHEN** a user moves a slider while both sides are shown
+- **THEN** only the edited side changes
+
+### Requirement: Histogram and lost details
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+
+#### Scenario: Raise the exposure
+- **WHEN** a user raises the exposure while the histogram is shown
+- **THEN** the curves move to the right and the part of white grows
+
+#### Scenario: One channel is full
+- **WHEN** only the red channel of a place has reached its end
+- **THEN** the place counts as lost highlights
+
+#### Scenario: Dark but coloured
+- **WHEN** a deep blue place has no red and no green
+- **THEN** it does not count as lost shadows
+
+### Requirement: Transfer edits
+A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred.
+
+#### Scenario: Paste to a selection
+- **WHEN** a user copies the edits of one photo, selects three others and chooses "Paste edits"
+- **THEN** the three photos have the same exposure, color and effects, and keep their own crop
+
+#### Scenario: Only some edits
+- **WHEN** a user copies a photo with changed exposure and colour and pastes only the colour
+- **THEN** the selected photos have this colour and keep their exposure
+
+#### Scenario: Crop of another shape
+- **WHEN** a user pastes the crop of a landscape photo to an upright one
+- **THEN** the frame is fitted into the upright photo
+
+#### Scenario: Undo
+- **WHEN** the user then undoes the last step
+- **THEN** all three photos have their earlier edits again
+
+#### Scenario: Undo in the grid of a phone
+- **WHEN** a user has pasted edits in the grid of a phone and opens the menu
+- **THEN** "Undo last edit" is offered there
+
+### Requirement: Looks
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop and geometry are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+
+#### Scenario: Save
+- **WHEN** a user saves the edits of a cropped photo as "Evening"
+- **THEN** "Evening" is offered for the photos of all projects of this user, and does not contain the crop
+
+#### Scenario: Same name
+- **WHEN** a user saves a look under a name that one of their looks has
+- **THEN** that look is replaced
+
+#### Scenario: Apply
+- **WHEN** a user taps a look
+- **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
+
+#### Scenario: Apply to a selection
+- **WHEN** several photos are selected, "Batch" is on and a look is tapped
+- **THEN** all selected photos have the look, and one undo takes it back for all of them
+
+#### Scenario: Nothing to save
+- **WHEN** the photo has no edits other than crop and geometry
+- **THEN** saving is not offered
+
+### Requirement: Versions
+A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
+
+#### Scenario: Bring back
+- **WHEN** a user taps a version
+- **THEN** the open photo has exactly the edits of the version, other selected photos stay as they are, and one undo brings the earlier edits back
+
+#### Scenario: Same name
+- **WHEN** a user saves a version under a name that a version of this photo has
+- **THEN** that version is replaced
+
+#### Scenario: Photo without edits
+- **WHEN** a user saves a version of a photo without edits
+- **THEN** the version is kept, and choosing it removes all edits
+
+#### Scenario: Turned photo
+- **WHEN** a photo is turned after a version was saved
+- **THEN** crop, masks and repairs of the version are turned as well
+
+#### Scenario: Images of masks
+- **WHEN** only a version still uses the image of a mask or a repair
+- **THEN** the cleanup keeps this image
+
+#### Scenario: Too many
+- **WHEN** a photo has 50 versions and another one is saved
+- **THEN** it is refused with a message
+
+### Requirement: Readable sliders
+A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.
+
+#### Scenario: Unedited photo
+- **WHEN** a user opens the exposure tool for a photo without edits
+- **THEN** exposure, contrast, highlights and shadows rest in the middle and show 0
+
+#### Scenario: Unequal range
+- **WHEN** a user moves the contrast to its left or right end
+- **THEN** it shows −100 or +100
+
+### Requirement: Reset a single value
+A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
+
+#### Scenario: Reset with a finger
+- **WHEN** a user has changed exposure and contrast and taps the value of the contrast
+- **THEN** the contrast is 0 again and the exposure stays
+
+### Requirement: Saturation of the whole photo
+A user SHALL be able to change the saturation and the vibrance of a whole photo. Vibrance changes pale colors more than strong ones. Preview and export MUST show the same result.
+
+#### Scenario: Black and white
+- **WHEN** a user moves the saturation to −100 and exports the photo
+- **THEN** the exported photo contains only gray
+
+#### Scenario: Gray areas
+- **WHEN** a user raises saturation and vibrance
+- **THEN** gray areas stay gray
+
+### Requirement: Hue of a color range
+The hue of a color range SHALL be shifted by at most 30 degrees to both sides.
+
+#### Scenario: Value of an earlier version
+- **WHEN** a photo with a saved hue beyond the range is opened
+- **THEN** the shift is 30 degrees
+
+### Requirement: Automatic corrections that suit the photo
+The app SHALL derive automatic corrections of exposure, white balance and horizon from the photo itself, and SHALL leave parts alone that need no correction or that offer nothing to go by. Other edits and a crop that somebody chose SHALL stay.
+
+#### Scenario: Dark photo
+- **WHEN** a user corrects the exposure of a photo that is too dark
+- **THEN** it becomes brighter, and a photo with good brightness keeps it
+
+#### Scenario: Tilted photo
+- **WHEN** a user straightens a photo with clear lines that are slightly tilted
+- **THEN** the lines are level or upright, and the photo has no empty corners
+
+#### Scenario: Photo with a crop
+- **WHEN** a user applies all corrections to a photo that is already cropped
+- **THEN** its crop stays as it is
+
+### Requirement: Automatic corrections within reach
+The tools for exposure and color SHALL offer "Auto", and the crop tool "Straighten", on every device.
+
+#### Scenario: Phone
+- **WHEN** a user opens the exposure tool on a phone
+- **THEN** "Auto" is there without opening a menu
+
+### Requirement: Result of an automatic correction
+The app SHALL say what was corrected or that there is nothing to correct, and SHALL undo the correction of all photos in one step.
+
+#### Scenario: Selection
+- **WHEN** a user corrects several photos at once
+- **THEN** a message says how many were corrected and offers to undo it
+
+#### Scenario: Nothing to correct
+- **WHEN** a photo needs no correction
+- **THEN** a message says so, and the photo stays as it is
+
+#### Scenario: No connection
+- **WHEN** the photos cannot be analysed
+- **THEN** a message says so
+
+### Requirement: Tones and colors
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+
+#### Scenario: Color wheel
+- **WHEN** a user drags the mark on the color wheel
+- **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
+
+#### Scenario: Levels
+- **WHEN** a user moves the black point beyond the white point
+- **THEN** the black point stays below it
+
+#### Scenario: Switch off black and white
+- **WHEN** a user switches black and white off and on again
+- **THEN** the photo has its colors in between, and the mix is the same as before
+
+### Requirement: Point colors
+Users SHALL be able to take up to eight colors from a photo and change only colors similar to them: hue, saturation, brightness and how alike they are. The range of similar colors SHALL be adjustable.
+
+#### Scenario: Take a color
+- **WHEN** a user chooses "Take a color" and taps a place in the photo
+- **THEN** the color of this place, after the edits that come earlier, is added and chosen, and the photo does not change yet
+
+#### Scenario: On a layer
+- **WHEN** a layer is chosen while a color is taken
+- **THEN** the color belongs to the layer, and the rest of the photo stays as it is

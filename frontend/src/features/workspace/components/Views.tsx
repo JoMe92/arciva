@@ -1,74 +1,111 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from 'react'
-import {
-  Photo,
-  GridSelectOptions,
-  InspectorViewportRect,
-  InspectorPreviewPanCommand,
-} from '../types'
+import React, {
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+} from 'react'
+import { Photo, GridSelectOptions } from '../types'
 import {
   createDefaultQuickFixState,
   QuickFixState,
-  quickFixStateToPayload,
+  renderedPayload,
+  withoutLook,
 } from '../quickFixState'
 import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
-import { computeCols, COLOR_MAP } from '../utils'
+import { COLOR_MAP, developedPreview } from '../utils'
 import type { CropDraft } from '../cropUtils'
 import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
-import { StarIcon, StarRow, ColorSwatch, Badge, BadgeConfig } from './Common'
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
+import { StarIcon, Badge, BadgeConfig } from './Common'
+import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
+import { SplitView } from './SplitView'
+import type { PhotoAids } from '../usePhotoAids'
+import { createPhotoMap } from '../layers/photoMap'
+import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
+import type { LocalEdits } from '../layers/useLocalEdits'
+import { PhotoGridLayout } from './PhotoGridLayout'
+import type { GridPlace } from '../../../shared/gridPlace'
+import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
+import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
+import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
+import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
+import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
+import {
+  openSuggestion,
+  PhotoSuggestion,
+  SuggestionBadge,
+  SuggestionsContext,
+} from '../../ai/suggestions'
 
 export function GridView({
   items,
   size,
   gap = 12,
-  containerWidth,
   onOpen,
   onSelect,
+  onToggleStack,
   selectedIds,
   compact = false,
   selecting = false,
+  dateLabel,
+  place,
+  listKey,
 }: {
   items: Photo[]
   size: number
   gap?: number
-  containerWidth: number
   onOpen: (idx: number) => void
   onSelect?: (idx: number, options?: GridSelectOptions) => void
+  onToggleStack?: (photo: Photo) => void
   selectedIds?: Set<string>
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
   compact?: boolean
   selecting?: boolean
+  /** Only for photos sorted by date. */
+  dateLabel?: (photo: Photo) => string
+  place?: React.RefObject<GridPlace>
+  listKey?: string
 }) {
+  const thumbSize = useThumbSize()
   if (compact) {
     return (
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(108px,1fr))] gap-1 px-1 pb-4">
-        {items.map((p, idx) => {
+      <PhotoGridLayout
+        items={items}
+        minTileWidth={thumbSize}
+        minColumns={MIN_COLUMNS}
+        gap={4}
+        padding={4}
+        dateLabel={dateLabel}
+        place={place}
+        listKey={listKey}
+        pinch
+      >
+        {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
-          return (
+          const tile = (
             <button
               key={p.id}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
-              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}`}
+              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${isBroken(p) ? ', could not be processed' : ''}`}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
-              {p.thumbSrc ? (
-                <img
-                  {...gridImage(p, '(min-width: 640px) 160px, 33vw')}
+              {passing ? null : (
+                <Thumb
+                  photo={p}
+                  {...gridImage(p, `${Math.round(tileWidth)}px`)}
                   alt=""
-                  loading="lazy"
-                  decoding="async"
                   className="h-full w-full object-cover"
                 />
-              ) : (
-                <RawPlaceholder
-                  ratio={p.placeholderRatio}
-                  title={p.name || 'Placeholder image'}
-                  fit="contain"
-                />
               )}
+              {isBroken(p) ? <BrokenBadge /> : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
                 <span
@@ -80,22 +117,37 @@ export function GridView({
               ) : null}
             </button>
           )
-        })}
-      </div>
+          return p.stack ? (
+            <div key={p.id} className="relative grid">
+              {tile}
+              <StackButton photo={p} onToggle={onToggleStack} className="left-0" />
+            </div>
+          ) : (
+            tile
+          )
+        }}
+      </PhotoGridLayout>
     )
   }
-  const cols = computeCols(containerWidth, size, gap)
-  const twoLine = cols >= 4
-  const template = `repeat(auto-fill, minmax(${size}px, 1fr))`
   return (
-    <div className="p-3 grid" style={{ gridTemplateColumns: template, gap }}>
-      {items.map((p, idx) => (
+    <PhotoGridLayout
+      items={items}
+      minTileWidth={size}
+      gap={gap}
+      padding={12}
+      captionHeight={30}
+      dateLabel={dateLabel}
+      place={place}
+      listKey={listKey}
+    >
+      {(p, idx, passing) => (
         <div
           key={p.id}
-          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${selectedIds?.has(p.id)
-            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-            : 'border-[var(--border,#E1D3B9)]'
-            }`}
+          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
+            selectedIds?.has(p.id)
+              ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
+              : 'border-[var(--border,#E1D3B9)]'
+          }`}
         >
           <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
             <button
@@ -111,42 +163,134 @@ export function GridView({
               onDoubleClick={() => onOpen(idx)}
               aria-label={`Open ${p.name || 'photo'}`}
             >
-              {p.thumbSrc ? (
-                <img
+              {passing ? null : (
+                <Thumb
+                  photo={p}
                   {...gridImage(p, `${Math.round(size * 1.25)}px`)}
                   alt={p.name}
-                  loading="lazy"
-                  decoding="async"
                   className="h-full w-full object-contain"
-                />
-              ) : (
-                <RawPlaceholder
-                  ratio={p.placeholderRatio}
-                  title={p.name || 'Placeholder image'}
-                  fit="contain"
                 />
               )}
             </button>
             <ThumbContent p={p} />
+            <StackButton photo={p} onToggle={onToggleStack} className="right-0" />
           </div>
-          <ThumbOverlay p={p} twoLine={twoLine} />
+          <ThumbCaption p={p} />
         </div>
-      ))}
-    </div>
+      )}
+    </PhotoGridLayout>
   )
+}
+
+const isBroken = ({ status }: Photo) => status === 'ERROR' || status === 'MISSING_SOURCE'
+
+/** On small pictures without a caption, which has a word for it. */
+function BrokenBadge() {
+  return (
+    <span className="pointer-events-none absolute left-1 top-1 flex">
+      <Badge label="Error" tone="danger" icon="!" ariaLabel="Could not be processed" />
+    </span>
+  )
+}
+
+/** The small picture of a photo, or the placeholder if there is none or it is gone. */
+function Thumb({
+  photo,
+  src,
+  ...image
+}: { photo: Photo } & React.ImgHTMLAttributes<HTMLImageElement>) {
+  // A new address is a new chance, for example after the photo was processed again.
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!src || failed === src)
+    return (
+      <RawPlaceholder
+        ratio={photo.placeholderRatio}
+        title={photo.name || 'Placeholder image'}
+        fit="contain"
+      />
+    )
+  return (
+    <img
+      {...image}
+      src={src}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        loadedGridImages.delete(photo.id)
+        setFailed(src)
+      }}
+    />
+  )
+}
+
+/** How many photos are in the stack. Opens and closes it. */
+function StackButton({
+  photo,
+  onToggle,
+  className,
+}: {
+  photo: Photo
+  onToggle?: (photo: Photo) => void
+  className: string
+}) {
+  const { stack } = photo
+  if (!stack) return null
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle?.(photo)}
+      aria-expanded={stack.open}
+      aria-label={`Stack of ${stack.count} photos`}
+      title={stack.open ? 'Close the stack (Shift + S)' : 'Open the stack (Shift + S)'}
+      className={`absolute top-0 flex h-control min-w-control items-start p-1 ${className === 'right-0' ? 'justify-end' : ''} ${className}`}
+    >
+      <StackBadge stack={stack} />
+    </button>
+  )
+}
+
+function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full bg-photo-control px-2 py-0.5 text-[11px] font-semibold text-on-photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}
+    >
+      <StackIcon className="h-4 w-4" aria-hidden="true" />
+      {stack.top ? stack.count : null}
+    </span>
+  )
+}
+
+/** What the grid has loaded per photo. Other views show it without a request. */
+const loadedGridImages = new Map<string, string>()
+const cachedThumb = (photo: Photo) => loadedGridImages.get(photo.id) ?? photo.thumbSrc ?? undefined
+
+/** Only the small picture shows the adjustments of a photo without rendering them. */
+const swipeNeighbour = (photo: Photo | undefined) => {
+  if (!photo) return null
+  const placeholder = cachedThumb(photo)
+  return {
+    id: photo.id,
+    src: (photo.hasEdits ? placeholder : photo.previewSrc) ?? placeholder,
+    placeholder,
+  }
 }
 
 /** Lets the browser choose the sharper file only where the tile needs it. */
 function gridImage(photo: Photo, sizes: string) {
   return {
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+      loadedGridImages.set(photo.id, event.currentTarget.currentSrc)
+    },
     src: photo.thumbSrc ?? undefined,
-    srcSet: photo.gridSrc ? `${photo.thumbSrc} 256w, ${photo.gridSrc} 1024w` : undefined,
+    srcSet: photo.gridSrcSet ?? undefined,
     sizes,
   }
 }
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
-  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits) return null
+  const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
+  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits && !suggestion)
+    return null
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-semibold text-white">
       {photo.rating ? (
@@ -155,6 +299,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
           {photo.rating}
         </span>
       ) : null}
+      <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label="Picked" /> : null}
       {photo.hasEdits ? <span title="Has adjustments">±</span> : null}
       {photo.tag !== 'None' ? (
@@ -187,6 +332,8 @@ function RenderedImage({ image, alt }: { image: ImageData; alt: string }) {
   )
 }
 
+type Point = { x: number; y: number }
+
 export function DetailView({
   items,
   index,
@@ -197,19 +344,24 @@ export function DetailView({
   paginatorRef,
   zoom = 1,
   minZoom = 1,
-  maxZoom = 4,
+  maxZoom: usualMaxZoom = 4,
   zoomStep = 1.2,
-  onViewportChange,
-  viewportResetKey,
   assetDimensions,
   onZoomChange,
-  previewPanRequest,
   showFilmstrip = true,
   enableSwipeNavigation = false,
   cropDraft,
   onCropDraftChange,
+  local,
+  photoRatio,
   quickFixState,
+  adjusting = false,
   compact = false,
+  photoOnly = false,
+  onPhotoOnlyChange,
+  split = false,
+  aids,
+  onToggleAid,
 }: {
   items: Photo[]
   index: number
@@ -222,24 +374,37 @@ export function DetailView({
   minZoom?: number
   maxZoom?: number
   zoomStep?: number
-  onViewportChange?: (rect: InspectorViewportRect | null) => void
-  viewportResetKey?: number
   assetDimensions?: { width: number; height: number } | null
   onZoomChange?: React.Dispatch<React.SetStateAction<number>>
-  previewPanRequest?: InspectorPreviewPanCommand | null
   showFilmstrip?: boolean
   enableSwipeNavigation?: boolean
   /** Shows the whole photo with this frame on it. */
   cropDraft?: CropDraft | null
   onCropDraftChange?: (draft: CropDraft) => void
+  /** The mask or repair that is being worked on. */
+  local?: LocalEdits | null
+  /** Width by height of the photo without its crop. */
+  photoRatio?: number | null
   quickFixState?: QuickFixState | null
+  /** A slider is moving, so speed matters more than detail. */
+  adjusting?: boolean
   compact?: boolean
+  /** Everything but the photo is hidden. A tap changes that. */
+  photoOnly?: boolean
+  onPhotoOnlyChange?: (photoOnly: boolean) => void
+  /** Shows the photo without edits beside the edited one. */
+  split?: boolean
+  aids?: PhotoAids
+  onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
+  const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const cur = items[index]
   const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
   const canNext = index < items.length - 1
   const THUMB = compact ? 56 : 88
+  const stripPadding = compact ? 4 : 12
+  const stripStride = THUMB + stripPadding
   const itemsLength = items.length
   const indexRef = useRef(index)
   const itemsLengthRef = useRef(itemsLength)
@@ -259,37 +424,50 @@ export function DetailView({
     setStripEl(node)
   }, [])
 
+  const strip = useVisibleRange(stripEl, {
+    count: itemsLength,
+    stride: stripStride,
+    offset: stripPadding,
+    horizontal: true,
+  })
+
   const rootClass = ['grid', 'h-full', 'w-full', 'min-h-0', 'min-w-0', className]
     .filter(Boolean)
     .join(' ')
-  const ensureThumbVisible = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    const container = stripNodeRef.current
-    const total = itemsLengthRef.current
-    if (!container || !total) return
-    const targetIndex = indexRef.current
-    const target = container.querySelector<HTMLElement>(`[data-thumb-index="${targetIndex}"]`)
-    if (!target) return
-    const padding = 12
-    const containerRect = container.getBoundingClientRect()
-    const targetRect = target.getBoundingClientRect()
-    const overflowLeft = targetRect.left - containerRect.left - padding
-    const overflowRight = targetRect.right - containerRect.right + padding
-    if (overflowLeft < 0) {
-      container.scrollTo({ left: container.scrollLeft + overflowLeft, behavior })
-    } else if (overflowRight > 0) {
-      container.scrollTo({ left: container.scrollLeft + overflowRight, behavior })
-    }
-  }, [])
+  const ensureThumbVisible = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      const container = stripNodeRef.current
+      const total = itemsLengthRef.current
+      if (!container || !total) return
+      const targetIndex = indexRef.current
+      // The image itself may not exist yet, but its place is known.
+      const left = targetIndex * stripStride - container.scrollLeft
+      const right = left + THUMB + 2 * stripPadding - container.clientWidth
+      const distance = left < 0 ? left : right > 0 ? right : 0
+      if (!distance) return
+      container.scrollTo({
+        left: container.scrollLeft + distance,
+        behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
+      })
+    },
+    [THUMB, stripPadding, stripStride]
+  )
   const viewerRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{ pointerId: number | null; lastX: number; lastY: number } | null>(
-    null
-  )
-  const swipeStateRef = useRef<{ pointerId: number; startX: number; startTime: number } | null>(
     null
   )
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
+  // Far enough to see the real pixels of the photo.
+  const realZoom =
+    assetDimensions?.width && assetDimensions.height && containerSize.width && containerSize.height
+      ? Math.max(
+          assetDimensions.width / containerSize.width,
+          assetDimensions.height / containerSize.height
+        ) / window.devicePixelRatio
+      : 1
+  const maxZoom = Math.max(usualMaxZoom, realZoom)
   const clampZoomValue = useCallback(
     (value: number) => {
       if (!Number.isFinite(value)) return minZoom
@@ -301,64 +479,18 @@ export function DetailView({
   const zoomValue = useMemo(() => {
     return cropModeActive ? 1 : clampZoomValue(zoom)
   }, [zoom, clampZoomValue, cropModeActive])
-  const SWIPE_DISTANCE = 40
-  const SWIPE_MAX_DURATION = 800
-
-  const handleSwipePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!enableSwipeNavigation || zoomValue > 1 || cropModeActive) return
-      swipeStateRef.current = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startTime: event.timeStamp,
-      }
-    },
-    [cropModeActive, enableSwipeNavigation, zoomValue]
-  )
-
-  const cancelSwipeTracking = useCallback((pointerId?: number) => {
-    if (pointerId === undefined) {
-      swipeStateRef.current = null
-      return
-    }
-    if (swipeStateRef.current && swipeStateRef.current.pointerId === pointerId) {
-      swipeStateRef.current = null
-    }
-  }, [])
-
-  const triggerSwipeNavigation = useCallback(
-    (direction: 'prev' | 'next') => {
-      const currentIndex = indexRef.current
-      if (direction === 'prev' && currentIndex > 0) {
-        setIndex(Math.max(0, currentIndex - 1))
-      } else if (direction === 'next' && currentIndex < itemsLengthRef.current - 1) {
-        setIndex(Math.min(itemsLengthRef.current - 1, currentIndex + 1))
-      }
-    },
-    [setIndex]
-  )
-
-  const handleSwipePointerUp = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!enableSwipeNavigation || zoomValue > 1 || cropModeActive) return
-      const state = swipeStateRef.current
-      if (!state || state.pointerId !== event.pointerId) return
-      const deltaX = event.clientX - state.startX
-      const deltaTime = event.timeStamp - state.startTime
-      if (Math.abs(deltaX) >= SWIPE_DISTANCE && deltaTime <= SWIPE_MAX_DURATION) {
-        if (deltaX < 0) triggerSwipeNavigation('next')
-        else triggerSwipeNavigation('prev')
-      }
-      swipeStateRef.current = null
-    },
-    [cropModeActive, enableSwipeNavigation, triggerSwipeNavigation, zoomValue]
-  )
-  const handleSwipePointerCancel = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      cancelSwipeTracking(event.pointerId)
-    },
-    [cancelSwipeTracking]
-  )
+  const trackRef = useRef<HTMLDivElement>(null)
+  const { swiping, ...swipe } = useSwipeTrack({
+    trackRef,
+    photoId: cur?.id,
+    hasPrevious: canPrev,
+    hasNext: canNext,
+    onStep: (delta) =>
+      setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
+  })
+  /** A finger works on the photo instead of moving it. */
+  const working = Boolean(local?.tool) && !cropModeActive
+  const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
   useEffect(() => {
     const node = viewerRef.current
@@ -394,7 +526,11 @@ export function DetailView({
   }, [cur?.placeholderRatio])
 
   // The decoded image knows its real ratio; the placeholder ratio is only a guess.
-  const [loadedRatio, setLoadedRatio] = useState<{ id: string; ratio: number } | null>(null)
+  const [loadedRatio, setLoadedRatio] = useState<{
+    id: string
+    ratio: number
+    width: number
+  } | null>(null)
 
   const cropPhotoRatio = cropDraft?.photoRatio
   const detailAspectRatio = useMemo(() => {
@@ -450,60 +586,52 @@ export function DetailView({
     [clampPanValue]
   )
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPan((prev) => clampPanState(prev))
-  }, [clampPanState])
+  // `pan` is a dependency because zooming may move the photo too far. The state stays the
+  // same object if there is nothing to correct.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- before the screen shows it
+    setPan((prev) => {
+      const next = clampPanState(prev)
+      return next.x === prev.x && next.y === prev.y ? prev : next
+    })
+  }, [clampPanState, pan])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPan({ x: 0, y: 0 })
     dragStateRef.current = null
     setIsDragging(false)
-  }, [cur?.id, viewportResetKey])
+  }, [cur?.id])
 
-  useEffect(() => {
-    if (!previewPanRequest) return
-    if (!containerSize.width || !containerSize.height || !scaledWidth || !scaledHeight) return
-    const viewWidth = Math.min(containerSize.width, scaledWidth)
-    const viewHeight = Math.min(containerSize.height, scaledHeight)
-    const normalizedWidth = Math.min(1, scaledWidth ? viewWidth / scaledWidth : 1)
-    const normalizedHeight = Math.min(1, scaledHeight ? viewHeight / scaledHeight : 1)
-    const clampCoord = (value: number, size: number) => {
-      const max = Math.max(0, 1 - size)
-      if (!Number.isFinite(value)) return 0
-      return Math.min(max, Math.max(0, value))
-    }
-    const targetX = clampCoord(previewPanRequest.x, normalizedWidth)
-    const targetY = clampCoord(previewPanRequest.y, normalizedHeight)
-
-    const computePanFromNormalized = (target: number, axis: 'x' | 'y') => {
-      const scaled = axis === 'x' ? scaledWidth : scaledHeight
-      const container = axis === 'x' ? containerSize.width : containerSize.height
-      if (!scaled || !container) return 0
-      if (scaled <= container) return 0
-      const desiredImageOffset = -target * scaled
-      const centeredOffset = (container - scaled) / 2
-      return clampPanValue(desiredImageOffset - centeredOffset, axis)
-    }
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPan({
-      x: computePanFromNormalized(targetX, 'x'),
-      y: computePanFromNormalized(targetY, 'y'),
-    })
-  }, [
-    // clampPanValue, // Removed to avoid loop
-    containerSize.height,
-    containerSize.width,
-    previewPanRequest,
-    scaledHeight,
-    scaledWidth,
-  ])
+  // Several events can arrive before the next render.
+  const zoomRef = useRef(zoomValue)
+  useLayoutEffect(() => {
+    zoomRef.current = zoomValue
+  }, [zoomValue])
+  /** Zooms and moves the photo so that what was at `from` is at `to`, on the screen. */
+  const zoomTo = useCallback(
+    (value: number, from?: Point, to: Point | undefined = from) => {
+      const box = viewerRef.current?.getBoundingClientRect()
+      if (!onZoomChange || !box) return
+      const next = clampZoomValue(value)
+      const factor = next / zoomRef.current
+      zoomRef.current = next
+      const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      const start = from ?? middle
+      const end = to ?? middle
+      // Kept inside of the photo once its new size is known.
+      setPan((prev) => ({
+        x: end.x - middle.x - (start.x - middle.x - prev.x) * factor,
+        y: end.y - middle.y - (start.y - middle.y - prev.y) * factor,
+      }))
+      onZoomChange(next)
+    },
+    [clampZoomValue, onZoomChange]
+  )
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (cropModeActive || zoomValue <= 1) return
+      if (cropModeActive || working || zoomValue <= 1) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       dragStateRef.current = {
@@ -513,7 +641,7 @@ export function DetailView({
       }
       setIsDragging(true)
     },
-    [cropModeActive, zoomValue]
+    [cropModeActive, working, zoomValue]
   )
 
   const handlePointerMove = useCallback(
@@ -543,18 +671,26 @@ export function DetailView({
 
   // Pinch to zoom and double tap, for touch only.
   const pinchPointersRef = useRef(new Map<number, { x: number; y: number }>())
-  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null)
-  const lastTapRef = useRef(0)
-  const pinchDistance = () => {
+  const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
+  const [pinching, setPinching] = useState(false)
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
+  const touchStartRef = useRef<Point>({ x: 0, y: 0 })
+  const fingers = () => {
     const [a, b] = Array.from(pinchPointersRef.current.values())
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    }
   }
   const handleTouchDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch' || !onZoomChange || cropModeActive) return
-    pinchPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    singleTap.cancel()
+    touchStartRef.current = { x: event.clientX, y: event.clientY }
+    pinchPointersRef.current.set(event.pointerId, touchStartRef.current)
     if (pinchPointersRef.current.size === 2) {
-      pinchRef.current = { distance: pinchDistance(), zoom: zoomValue }
-      cancelSwipeTracking()
+      pinchRef.current = { ...fingers(), zoom: zoomValue }
+      setPinching(true)
+      swipe.cancel()
       dragStateRef.current = null
     }
   }
@@ -562,51 +698,65 @@ export function DetailView({
     if (!pinchPointersRef.current.has(event.pointerId)) return
     pinchPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const pinch = pinchRef.current
-    if (!pinch || !pinch.distance || !onZoomChange) return
-    onZoomChange(clampZoomValue((pinch.zoom * pinchDistance()) / pinch.distance))
+    if (!pinch || !pinch.distance || pinchPointersRef.current.size !== 2) return
+    const { distance, middle } = fingers()
+    zoomTo((pinch.zoom * distance) / pinch.distance, pinch.middle, middle)
+    pinch.middle = middle
   }
   const handleTouchEnd = (event: React.PointerEvent<HTMLDivElement>, released: boolean) => {
-    const start = pinchPointersRef.current.get(event.pointerId)
-    if (!start) return
-    pinchPointersRef.current.delete(event.pointerId)
+    if (!pinchPointersRef.current.delete(event.pointerId)) return
     if (pinchRef.current) {
-      if (!pinchPointersRef.current.size) pinchRef.current = null
+      if (!pinchPointersRef.current.size) {
+        pinchRef.current = null
+        setPinching(false)
+      }
       return
     }
-    const swipe = swipeStateRef.current
-    const moved = swipe ? Math.abs(event.clientX - swipe.startX) > 10 : isDragging && zoomValue <= 1
-    if (!released || moved || !onZoomChange) return
-    if (event.timeStamp - lastTapRef.current < 300) {
-      lastTapRef.current = 0
-      onZoomChange(zoomValue > minZoom ? minZoom : Math.min(maxZoom, 2.5))
+    const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
+    const distance = (from: Point) => Math.hypot(tap.x - from.x, tap.y - from.y)
+    // Moving the photo is no tap.
+    if (!released || working || !onZoomChange || distance(touchStartRef.current) > 10) return
+    const last = lastTapRef.current
+    if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
+      lastTapRef.current = { time: 0, x: 0, y: 0 }
+      zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
     } else {
-      lastTapRef.current = event.timeStamp
+      lastTapRef.current = tap
+      singleTap.tapped()
     }
   }
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
-  const handleWheelZoom = useCallback(
-    (event: React.WheelEvent<HTMLDivElement>) => {
-      if (!onZoomChange || !cur || cropModeActive) return
+  // Not `onWheel`, which cannot keep the browser from zooming the whole page.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !onZoomChange || cropModeActive) return
+    const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      const direction = event.deltaY < 0 ? zoomStep : 1 / zoomStep
-      const nextZoom = clampZoomValue(zoomValue * direction)
-      if (nextZoom === zoomValue) return
-      onZoomChange(() => nextZoom)
-    },
-    [clampZoomValue, cropModeActive, cur, onZoomChange, zoomStep, zoomValue]
-  )
+      const step = event.deltaY < 0 ? zoomStep : 1 / zoomStep
+      // Two fingers on a trackpad send many small steps.
+      const small = event.ctrlKey && Math.abs(event.deltaY) < 20
+      const next = zoomRef.current * (small ? Math.exp(-event.deltaY / 100) : step)
+      if (clampZoomValue(next) !== zoomRef.current)
+        zoomTo(next, { x: event.clientX, y: event.clientY })
+    }
+    viewer.addEventListener('wheel', handleWheel, { passive: false })
+    return () => viewer.removeEventListener('wheel', handleWheel)
+  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
+
+  // The server applies the camera profile, everything else happens here.
+  const developedSrc = cur ? developedPreview(cur, quickFixState) : null
 
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
     if (!cur) return null
     return {
       id: cur.id,
-      preview_url: cur.previewSrc,
+      preview_url: developedSrc,
       thumb_url: cur.thumbSrc,
     }
-  }, [cur])
+  }, [cur, developedSrc])
 
   // Use the renderer hook
   // Convert state to payload format expected by the worker
@@ -614,18 +764,52 @@ export function DetailView({
     if (!quickFixState) return null
     // While cropping, the frame shows on the whole photo.
     const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
-    return quickFixStateToPayload({ ...quickFixState, crop })
+    return renderedPayload({ ...quickFixState, crop })
   }, [cropModeActive, quickFixState])
 
-  const { rendered: newest } = useQuickFixRenderer(workerAsset, cur ? quickFixPayload : null)
+  const crop = quickFixState?.crop
+  const geometry = quickFixState?.geometry
+  const photoMap = useMemo(
+    () =>
+      photoRatio && crop && geometry && !cropModeActive
+        ? createPhotoMap(crop, geometry, photoRatio)
+        : null,
+    [crop, cropModeActive, geometry, photoRatio]
+  )
+
+  const { rendered: newest } = useQuickFixRenderer(
+    workerAsset,
+    cur ? quickFixPayload : null,
+    adjusting
+  )
   const rendered = cropModeActive && newest?.cropped ? null : newest
+
+  // Sliders make a new state all the time, but rarely change what the original needs.
+  const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
+  const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
+  const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
+  const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
+  const originalAsset = useMemo(
+    () => (cur?.id && originalSrc ? { id: cur.id, preview_url: originalSrc } : null),
+    [cur?.id, originalSrc]
+  )
+  const { rendered: original } = useQuickFixRenderer(originalAsset, originalPayload)
+
+  const aidsShown = Boolean(aids && cur) && !cropModeActive && !photoOnly
+  const shownPixels = useShownPixels(
+    rendered?.image ?? null,
+    // Until the first render is there, the pixels would be those of the original.
+    quickFixPayload ? null : developedSrc,
+    aidsShown && Boolean(aids?.histogram)
+  )
 
   const detailImage = useMemo(() => {
     if (!cur) return null
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
-    const displaySrc = cur.previewSrc || cur.thumbSrc
+    const displaySrc = developedSrc || cur.thumbSrc
     if (displaySrc) {
       return (
         <img
@@ -638,11 +822,15 @@ export function DetailView({
           onLoad={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget
             if (naturalWidth && naturalHeight) {
-              setLoadedRatio({ id: cur.id, ratio: naturalWidth / naturalHeight })
+              setLoadedRatio({
+                id: cur.id,
+                ratio: naturalWidth / naturalHeight,
+                width: naturalWidth,
+              })
             }
           }}
-          // The small thumbnail is already cached and holds the place meanwhile.
-          style={{ backgroundImage: cur.thumbSrc ? `url("${cur.thumbSrc}")` : undefined }}
+          // The image of the grid is already cached and holds the place meanwhile.
+          style={{ backgroundImage: cur.thumbSrc ? `url("${cachedThumb(cur)}")` : undefined }}
           className="pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat object-contain"
         />
       )
@@ -657,69 +845,66 @@ export function DetailView({
         />
       </div>
     )
-  }, [cur, rendered])
+  }, [cur, developedSrc, rendered])
 
-  // Neighbours are loaded ahead, so moving to the next photo is instant.
+  // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
+  // itself comes first.
+  const currentLoaded = Boolean(cur) && loadedRatio?.id === cur?.id
   const nextSrc = items[index + 1]?.previewSrc
   const previousSrc = items[index - 1]?.previewSrc
   useEffect(() => {
-    if (!cur) return
+    if (!currentLoaded) return
     for (const src of [nextSrc, previousSrc]) {
       if (src) new Image().src = src
     }
-  }, [cur, nextSrc, previousSrc])
+  }, [currentLoaded, nextSrc, previousSrc])
 
   useEffect(() => {
     if (!rendered) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoadedRatio({
-      id: rendered.assetId,
-      ratio: rendered.image.width / rendered.image.height,
+    setLoadedRatio((prev) => {
+      const ratio = rendered.image.width / rendered.image.height
+      // Rounded sizes of a draft must not make the photo jump.
+      if (prev?.id === rendered.assetId && Math.abs(prev.ratio / ratio - 1) < 0.004) return prev
+      return { id: rendered.assetId, ratio, width: rendered.image.width }
     })
   }, [rendered])
-  useEffect(() => {
-    if (!onViewportChange) return
-    if (!cur) {
-      onViewportChange(null)
-      return
-    }
-    if (!containerSize.width || !containerSize.height || !scaledWidth || !scaledHeight) {
-      onViewportChange({ x: 0, y: 0, width: 1, height: 1 })
-      return
-    }
-    const containerWidth = containerSize.width
-    const containerHeight = containerSize.height
-    const viewWidth = Math.min(containerWidth, scaledWidth)
-    const viewHeight = Math.min(containerHeight, scaledHeight)
-    const normalizedWidth = Math.min(1, scaledWidth ? viewWidth / scaledWidth : 1)
-    const normalizedHeight = Math.min(1, scaledHeight ? viewHeight / scaledHeight : 1)
-    const imageLeft = (containerWidth - scaledWidth) / 2 + pan.x
-    const imageTop = (containerHeight - scaledHeight) / 2 + pan.y
-    const visibleLeft = Math.max(0, -imageLeft)
-    const visibleTop = Math.max(0, -imageTop)
-    const rawX = scaledWidth ? visibleLeft / scaledWidth : 0
-    const rawY = scaledHeight ? visibleTop / scaledHeight : 0
-    const clampCoord = (value: number, size: number) => {
-      const max = Math.max(0, 1 - size)
-      if (!Number.isFinite(value)) return 0
-      return Math.min(max, Math.max(0, value))
-    }
-    onViewportChange({
-      x: clampCoord(rawX, normalizedWidth),
-      y: clampCoord(rawY, normalizedHeight),
-      width: normalizedWidth,
-      height: normalizedHeight,
-    })
-  }, [
-    containerSize.height,
-    containerSize.width,
-    cur,
-    onViewportChange,
-    pan.x,
-    pan.y,
-    scaledHeight,
-    scaledWidth,
-  ])
+  // The part of the photo that is on the screen, as fractions of the photo.
+  const shownWidth = scaledWidth ? Math.min(1, containerSize.width / scaledWidth) : 1
+  const shownHeight = scaledHeight ? Math.min(1, containerSize.height / scaledHeight) : 1
+  const visiblePart = {
+    x: scaledWidth ? (1 - shownWidth) / 2 - pan.x / scaledWidth : 0,
+    y: scaledHeight ? (1 - shownHeight) / 2 - pan.y / scaledHeight : 0,
+    width: shownWidth,
+    height: shownHeight,
+  }
+
+  /** Where the photo is in the viewer, for what lies on it without being scaled. */
+  const photoBox = {
+    left: containerSize.width / 2 + pan.x - scaledWidth / 2,
+    top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+    width: scaledWidth,
+    height: scaledHeight,
+  }
+
+  const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
+  const sharpAdjustments = useMemo(
+    () => (profile ? { ...quickFixPayload, profile } : quickFixPayload),
+    [profile, quickFixPayload]
+  )
+  const sharp = useSharpPart({
+    assetId: cur?.id,
+    previewUrl: developedSrc,
+    previewWidth: rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0),
+    adjustments: sharpAdjustments,
+    visible: visiblePart,
+    photoWidth: scaledWidth * window.devicePixelRatio,
+    enabled:
+      !cropModeActive &&
+      !adjusting &&
+      zoomValue > 1 &&
+      Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
+  })
 
   useEffect(() => {
     ensureThumbVisible('smooth')
@@ -755,7 +940,7 @@ export function DetailView({
         {cur ? (
           <>
             <div
-              className={`absolute inset-0 bg-[var(--placeholder-bg-beige,#F3EBDD)] ${cropModeActive ? 'p-6' : compact ? '' : 'p-4'}`}
+              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
             >
               <div
                 ref={viewerRef}
@@ -767,69 +952,175 @@ export function DetailView({
                   style={{
                     cursor: interactionCursor,
                     touchAction:
-                      compact || cropModeActive || zoomValue > 1 || enableSwipeNavigation
-                        ? 'none' : 'auto',
+                      compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
+                        ? 'none'
+                        : 'auto',
                   }}
                   onPointerDown={(event) => {
                     handleTouchDown(event)
                     if (pinchRef.current) return
                     handlePointerDown(event)
-                    handleSwipePointerDown(event)
+                    if (swipeable)
+                      swipe.start({ x: event.clientX, y: event.clientY }, event.timeStamp)
                   }}
                   onPointerMove={(event) => {
                     handleTouchMove(event)
-                    if (!pinchRef.current) handlePointerMove(event)
+                    if (pinchRef.current) return
+                    handlePointerMove(event)
+                    if (swipeable)
+                      swipe.move({ x: event.clientX, y: event.clientY }, event.timeStamp)
                   }}
                   onPointerUp={(event) => {
                     handleTouchEnd(event, true)
+                    swipe.end({ x: event.clientX, y: event.clientY }, event.timeStamp)
                     endPointerInteraction(event)
-                    handleSwipePointerUp(event)
                   }}
                   onPointerLeave={(event) => {
                     handleTouchEnd(event, false)
                     endPointerInteraction(event)
-                    handleSwipePointerCancel(event)
+                    swipe.cancel()
                   }}
                   onPointerCancel={(event) => {
                     handleTouchEnd(event, false)
                     endPointerInteraction(event)
-                    handleSwipePointerCancel(event)
+                    swipe.cancel()
                   }}
-                  onWheel={handleWheelZoom}
                 >
-                  <div
-                    className="absolute left-1/2 top-1/2"
-                    style={{
-                      width: baseSize.width || undefined,
-                      height: baseSize.height || undefined,
-                      transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
-                      transition: isDragging ? 'none' : 'transform 120ms ease-out',
-                    }}
-                  >
-                    <div className="relative h-full w-full">
-                      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                        <div
-                          className="h-full w-full"
-                          style={
-                            cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
-                          }
-                        >
-                          {detailImage}
+                  <div ref={trackRef} className="absolute inset-0">
+                    <div
+                      key={cur.id}
+                      className="absolute left-1/2 top-1/2"
+                      style={{
+                        width: baseSize.width || undefined,
+                        height: baseSize.height || undefined,
+                        transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
+                        transition: isDragging || pinching ? 'none' : 'transform 120ms ease-out',
+                      }}
+                    >
+                      <div className="relative h-full w-full">
+                        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                          <div
+                            className="h-full w-full"
+                            style={
+                              cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
+                            }
+                          >
+                            {detailImage}
+                          </div>
                         </div>
+                        {cropDraft && onCropDraftChange && baseSize.width && baseSize.height ? (
+                          <CropFrame
+                            width={baseSize.width}
+                            height={baseSize.height}
+                            draft={cropDraft}
+                            onChange={(frame) => onCropDraftChange({ ...cropDraft, frame })}
+                          />
+                        ) : null}
                       </div>
-                      {cropDraft && onCropDraftChange && baseSize.width && baseSize.height ? (
-                        <CropFrame
-                          width={baseSize.width}
-                          height={baseSize.height}
-                          draft={cropDraft}
-                          onChange={(frame) => onCropDraftChange({ ...cropDraft, frame })}
-                        />
-                      ) : null}
                     </div>
+                    {sharp ? (
+                      // Not inside of the scaled element, where some browsers blur it.
+                      <img
+                        src={sharp.url}
+                        alt=""
+                        draggable={false}
+                        data-testid="sharp-part"
+                        className="pointer-events-none absolute max-w-none select-none"
+                        style={{
+                          left: containerSize.width / 2 + pan.x + (sharp.x - 0.5) * scaledWidth,
+                          top: containerSize.height / 2 + pan.y + (sharp.y - 0.5) * scaledHeight,
+                          width: sharp.width * scaledWidth,
+                          height: sharp.height * scaledHeight,
+                          transition:
+                            isDragging || pinching
+                              ? 'none'
+                              : ['left', 'top', 'width', 'height']
+                                  .map((name) => `${name} 120ms ease-out`)
+                                  .join(', '),
+                        }}
+                      />
+                    ) : null}
+                    {shownPixels && aids?.clipping && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <ClippingShade image={shownPixels} />
+                      </div>
+                    ) : null}
+                    {splitShown &&
+                    scaledWidth &&
+                    (original || (originalSrc && !originalPayload)) ? (
+                      <SplitView
+                        key={`split-${cur.id}`}
+                        photo={photoBox}
+                        viewerWidth={containerSize.width}
+                      >
+                        {original ? (
+                          <RenderedImage image={original.image} alt="Without edits" />
+                        ) : (
+                          <img
+                            src={originalSrc!}
+                            alt="Without edits"
+                            draggable={false}
+                            className="h-full w-full select-none"
+                          />
+                        )}
+                      </SplitView>
+                    ) : null}
+                    {local &&
+                    photoMap &&
+                    quickFixState &&
+                    scaledWidth &&
+                    workerAsset?.preview_url ? (
+                      // Not scaled, so that handles keep their size.
+                      <div className="absolute" style={photoBox}>
+                        <PhotoToolOverlay
+                          key={cur.id}
+                          width={scaledWidth}
+                          height={scaledHeight}
+                          map={photoMap}
+                          state={quickFixState}
+                          adjustments={quickFixPayload}
+                          source={{ url: workerAsset.preview_url, assetId: cur.id }}
+                          local={local}
+                          adjusting={adjusting && !working}
+                        />
+                      </div>
+                    ) : null}
+                    {swiping ? (
+                      <SwipeNeighbours
+                        previous={swipeNeighbour(items[index - 1])}
+                        next={swipeNeighbour(items[index + 1])}
+                      />
+                    ) : null}
                   </div>
                 </div>
               </div>
             </div>
+            {aidsShown && aids && onToggleAid ? (
+              <PhotoTonesPanel
+                image={shownPixels}
+                aids={aids}
+                onToggle={onToggleAid}
+                compact={compact}
+              />
+            ) : null}
+            {compact || cropModeActive || !onZoomChange ? null : (
+              <ZoomControls
+                zoom={zoomValue}
+                minZoom={minZoom}
+                maxZoom={maxZoom}
+                step={zoomStep}
+                onZoom={(next) => zoomTo(next)}
+                visible={visiblePart}
+                onMove={(x, y) =>
+                  setPan(clampPanState({ x: (0.5 - x) * scaledWidth, y: (0.5 - y) * scaledHeight }))
+                }
+                ratio={detailAspectRatio}
+                photoOnly={photoOnly}
+                onPhotoOnlyChange={onPhotoOnlyChange}
+              >
+                {detailImage}
+              </ZoomControls>
+            )}
           </>
         ) : (
           <div className="absolute inset-0 grid place-items-center">
@@ -885,76 +1176,93 @@ export function DetailView({
                 />
               </div>
             ) : (
-              <div className={`flex w-max items-end ${compact ? 'gap-1' : 'gap-3 pr-6'}`}>
-                {items.map((p, i) => (
-                  <div
-                    key={p.id}
-                    className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
-                    style={{ width: THUMB }}
-                  >
-                    <button
-                      data-thumb-index={i}
-                      onClick={(event) => {
-                        if (onSelect) {
-                          onSelect(i, {
-                            shiftKey: event.shiftKey,
-                            metaKey: event.metaKey,
-                            ctrlKey: event.ctrlKey,
-                          })
-                        } else {
-                          setIndex(i)
-                        }
-                      }}
-                      className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${selectedIds?.has(p.id)
-                        ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-                        : i === index
-                          ? 'border-[var(--text,#1F1E1B)]'
-                          : 'border-[var(--border,#E1D3B9)]'
-                        }`}
-                      style={{ width: THUMB, height: THUMB }}
-                      aria-label={`View ${p.name}`}
+              <div
+                className={`flex items-end ${compact ? 'gap-1' : 'gap-3'}`}
+                style={{
+                  width: itemsLength * stripStride + (compact ? 0 : 12),
+                  paddingLeft: strip.start * stripStride,
+                }}
+              >
+                {items.slice(strip.start, strip.end).map((p, offset) => {
+                  const i = strip.start + offset
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
+                      style={{ width: THUMB }}
                     >
-                      <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                        {p.thumbSrc ? (
-                          <img
-                            src={p.thumbSrc}
+                      <button
+                        data-thumb-index={i}
+                        onClick={(event) => {
+                          if (onSelect) {
+                            onSelect(i, {
+                              shiftKey: event.shiftKey,
+                              metaKey: event.metaKey,
+                              ctrlKey: event.ctrlKey,
+                            })
+                          } else {
+                            setIndex(i)
+                          }
+                        }}
+                        className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${
+                          selectedIds?.has(p.id)
+                            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
+                            : i === index
+                              ? 'border-[var(--text,#1F1E1B)]'
+                              : 'border-[var(--border,#E1D3B9)]'
+                        }`}
+                        style={{ width: THUMB, height: THUMB }}
+                        aria-label={[
+                          `View ${p.name}`,
+                          p.stack && `stack of ${p.stack.count} photos`,
+                          isBroken(p) && 'could not be processed',
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                      >
+                        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+                          <Thumb
+                            photo={p}
+                            src={cachedThumb(p)}
                             alt={p.name}
-                            loading="lazy"
-                            decoding="async"
                             className="h-full w-full object-cover"
                           />
-                        ) : (
-                          <RawPlaceholder
-                            ratio={p.placeholderRatio}
-                            title={p.name || 'Placeholder image'}
-                            fit="contain"
-                          />
-                        )}
-                      </div>
-                    </button>
-                    {compact ? null : (
-                      <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
-                        {p.rating ? (
-                          <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
-                            <StarIcon filled className="h-3 w-3" />
-                            {p.rating}
+                        </div>
+                        {isBroken(p) ? <BrokenBadge /> : null}
+                        {/* Too small for a button of its own: the menu and Shift + S open it. */}
+                        {p.stack ? (
+                          <span className="absolute right-1 top-1 flex">
+                            <StackBadge stack={p.stack} />
                           </span>
                         ) : null}
-                        {p.tag !== 'None' ? (
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: COLOR_MAP[p.tag] }}
-                            title={p.tag}
-                          />
-                        ) : null}
-                        {p.picked ? <span className="text-[var(--success,#34B37A)]">Pick</span> : null}
-                        {p.rejected ? (
-                          <span className="text-[var(--danger,#C73A37)]">Reject</span>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      </button>
+                      {compact ? null : (
+                        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
+                          {p.rating ? (
+                            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
+                              <StarIcon filled className="h-3 w-3" />
+                              {p.rating}
+                            </span>
+                          ) : null}
+                          <PhotoSuggestion photo={p} />
+                          {p.tag !== 'None' ? (
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: COLOR_MAP[p.tag] }}
+                              title={p.tag}
+                            />
+                          ) : null}
+                          {p.picked ? (
+                            <span className="text-[var(--success,#34B37A)]">Pick</span>
+                          ) : null}
+                          {p.rejected ? (
+                            <span className="text-[var(--danger,#C73A37)]">Reject</span>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
@@ -970,11 +1278,6 @@ export function ThumbContent({ p }: { p: Photo }) {
       <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
         {p.displayType ?? p.type}
       </span>
-      <span
-        className="w-2.5 h-2.5 rounded-full border border-[var(--border,#E1D3B9)]"
-        style={{ backgroundColor: COLOR_MAP[p.tag] }}
-        aria-hidden
-      />
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
@@ -987,18 +1290,8 @@ export function ThumbContent({ p }: { p: Photo }) {
   )
 }
 
-export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
-  // Handled by window listeners in ProjectWorkspace.
-  const emit = (name: 'rate' | 'pick' | 'reject' | 'color', detail: any) => {
-    const ev = new CustomEvent(name, { detail })
-    window.dispatchEvent(ev)
-  }
-  const pickBadge: BadgeConfig = p.picked
-    ? { label: 'Picked', tone: 'success', icon: <CheckIcon className="h-3 w-3" />, ariaLabel: 'Picked asset' }
-    : p.rejected
-      ? { label: 'Rejected', tone: 'danger', icon: '×', ariaLabel: 'Rejected asset' }
-      : { label: 'Pending', tone: 'muted', icon: null, ariaLabel: 'Pick or reject pending' }
-
+/** Name and rating of a photo. The bar below the grid changes them. */
+export function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
     switch (p.status) {
       case 'READY':
@@ -1010,7 +1303,7 @@ export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
       case 'ERROR':
         return { label: 'Error', tone: 'danger', icon: '!', ariaLabel: 'Processing error' }
       case 'MISSING_SOURCE':
-        return { label: 'Missing source', tone: 'danger', icon: '!', ariaLabel: 'Missing source' }
+        return { label: 'Missing', tone: 'danger', icon: '!', ariaLabel: 'Missing source' }
       case 'DUPLICATE':
         return { label: 'Duplicate', tone: 'muted', icon: null, ariaLabel: 'Duplicate asset' }
       default:
@@ -1024,63 +1317,48 @@ export function ThumbOverlay({ p, twoLine }: { p: Photo; twoLine?: boolean }) {
   })()
 
   return (
-    <div className="border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 text-[11px]">
-      <div className="flex items-start justify-between gap-3">
-        <span className="min-w-0 text-[12px] font-semibold text-[var(--text,#1F1E1B)] truncate">
-          {p.name}
-        </span>
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          <Badge {...pickBadge} />
-          {statusBadge ? <Badge {...statusBadge} /> : null}
-        </div>
-      </div>
-      {twoLine ? (
-        <div className="mt-2 flex flex-col gap-1">
-          <div className="flex items-center justify-end gap-2">
-            <StarRow value={p.rating} onChange={(r) => emit('rate', { id: p.id, r })} />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.picked ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('pick', { id: p.id })}
-              title="Pick (P)"
-            >
-              P
-            </button>
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.rejected ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('reject', { id: p.id })}
-              title="Reject (X)"
-            >
-              X
-            </button>
-            <ColorSwatch value={p.tag} onPick={(t) => emit('color', { id: p.id, t })} />
-          </div>
-        </div>
-      ) : (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <StarRow value={p.rating} onChange={(r) => emit('rate', { id: p.id, r })} />
-            <ColorSwatch value={p.tag} onPick={(t) => emit('color', { id: p.id, t })} />
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.picked ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('pick', { id: p.id })}
-              title="Pick (P)"
-            >
-              P
-            </button>
-            <button
-              className={`inline-flex h-6 w-6 items-center justify-center rounded border ${p.rejected ? 'border-[var(--text,#1F1E1B)]' : 'border-[var(--border,#E1D3B9)]'}`}
-              onClick={() => emit('reject', { id: p.id })}
-              title="Reject (X)"
-            >
-              X
-            </button>
-          </div>
-        </div>
-      )}
+    // The grid relies on all captions having the same height.
+    <div className="flex h-7 items-center justify-between gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-[12px]">
+      <span className="min-w-0 truncate font-semibold text-[var(--text,#1F1E1B)]">{p.name}</span>
+      <span className="flex flex-none items-center gap-1.5">
+        {p.rating ? (
+          <span
+            role="img"
+            aria-label={`${p.rating} star${p.rating === 1 ? '' : 's'}`}
+            className="inline-flex items-center gap-0.5 font-semibold text-[var(--primary,#A56A4A)]"
+          >
+            <StarIcon filled className="h-3.5 w-3.5" />
+            {p.rating}
+          </span>
+        ) : null}
+        <PhotoSuggestion photo={p} />
+        {p.tag !== 'None' ? (
+          <span
+            role="img"
+            aria-label={p.tag}
+            title={p.tag}
+            className="h-3 w-3 rounded-full"
+            style={{ backgroundColor: COLOR_MAP[p.tag] }}
+          />
+        ) : null}
+        {p.picked ? (
+          <CheckIcon
+            role="img"
+            aria-label="Picked"
+            className="h-4 w-4 text-[var(--success,#34B37A)]"
+          />
+        ) : null}
+        {p.rejected ? (
+          <span
+            role="img"
+            aria-label="Rejected"
+            className="text-base leading-none text-[var(--danger,#C73A37)]"
+          >
+            ×
+          </span>
+        ) : null}
+        {statusBadge ? <Badge {...statusBadge} /> : null}
+      </span>
     </div>
   )
 }

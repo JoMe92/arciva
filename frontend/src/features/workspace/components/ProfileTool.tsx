@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  fetchPhotoProfiles,
+  profilePreviewUrl,
+  type CameraProfile,
+} from '../../../shared/api/profiles'
+
+const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
+const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
+
+/** Reading a RAW file is work, so not for photos that are only passed by. */
+const SETTLED_MS = 300
+
+/** A name for the closed tool, which has not asked the server. */
+export const profileTitle = (id: string | null) =>
+  id
+    ? id
+        .split('-')
+        .slice(1)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ')
+    : 'Arciva Standard'
+
+export type ProfilePhoto = { id: string; type: 'JPEG' | 'RAW'; previewSrc?: string | null }
+
+/** Chooses how the RAW file becomes a picture. All other edits come after it. */
+export function ProfileTool({
+  photo,
+  value,
+  disabled,
+  onChange,
+}: {
+  photo: ProfilePhoto
+  /** Null for the standard profile. */
+  value: string | null
+  disabled: boolean
+  onChange: (profile: string | null) => void
+}) {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), SETTLED_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  const { data, isError } = useQuery({
+    enabled: settled,
+    queryKey: ['photo-profiles', photo.id],
+    queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
+    staleTime: Infinity,
+  })
+  const [allShown, setAllShown] = useState(false)
+
+  if (isError) {
+    return (
+      <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
+        The profiles could not be loaded.
+      </p>
+    )
+  }
+  if (!data) return <p className={noteClasses}>Loading profiles…</p>
+  if (!data.available) {
+    return (
+      <p className={noteClasses}>
+        This RAW file cannot be developed. You see and edit the picture the camera made.
+      </p>
+    )
+  }
+
+  const [standard, ...others] = data.profiles
+  const own = others.filter((profile) => profile.in_camera)
+  const newer = others.filter((profile) => !profile.in_camera)
+  const current = data.profiles.find((profile) => profile.id === value)
+  // Also after the profile was copied from a photo of another camera.
+  const newerShown = allShown || newer.some((profile) => profile.id === value)
+
+  const option = (profile: CameraProfile) => {
+    const id = profile === standard ? null : profile.id
+    const active = value === id || (id === null && !current)
+    const used = profile.id === data.used
+    return (
+      <button
+        key={profile.id}
+        type="button"
+        role="radio"
+        aria-checked={active}
+        aria-label={[profile.name, used && 'set in the camera', !profile.measured && 'approximated']
+          .filter(Boolean)
+          .join(', ')}
+        title={profile.description}
+        disabled={disabled}
+        onClick={() => onChange(id)}
+        className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
+          active
+            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
+            : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+        }`}
+      >
+        <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+          <img
+            src={profilePreviewUrl(photo.previewSrc, profile.id, 'thumb') ?? undefined}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          {used ? (
+            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              In camera
+            </span>
+          ) : null}
+        </span>
+        <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">
+          {profile.name}
+          {profile.measured ? null : (
+            <span aria-hidden="true" className="font-normal text-[var(--text-muted,#6B645B)]">
+              {' '}
+              ≈
+            </span>
+          )}
+        </span>
+      </button>
+    )
+  }
+
+  const shown = current ?? standard
+  return (
+    <div role="radiogroup" aria-label="Camera profile" className="space-y-4">
+      {data.colors_known ? null : (
+        <p role="note" className={noteClasses}>
+          Arciva does not know {data.camera ? `the ${data.camera}` : 'this camera'} yet. The colors
+          are those of a similar camera and may be a little off.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">{[standard, ...own].map(option)}</div>
+      {newer.length ? (
+        newerShown ? (
+          <div>
+            <h4 className={headingClasses}>From other cameras of this maker</h4>
+            <div className="grid grid-cols-2 gap-2">{newer.map(option)}</div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAllShown(true)}
+            className="h-11 w-full rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[13px] font-semibold text-[var(--text,#1F1E1B)]"
+          >
+            {`Show ${newer.length} from other cameras`}
+          </button>
+        )
+      ) : null}
+      <p className={noteClasses}>
+        <span className="font-semibold">{shown.name}:</span> {shown.description}.
+        {data.profiles.some((profile) => !profile.measured)
+          ? ' ≈ is an approximation from the description of the maker, the others were measured from photos.'
+          : null}
+      </p>
+    </div>
+  )
+}

@@ -1,16 +1,43 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
-import { fetchImageHubAssets, fetchImageHubProjects } from '../../shared/api/hub'
+import ImportStatus from '../../features/hub/components/ImportStatus'
+import {
+  fetchImageHubAssets,
+  fetchImageHubFacets,
+  fetchImageHubProjects,
+  turnLibraryPhotos,
+} from '../../shared/api/hub'
+import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
+import { createProject, listProjects } from '../../shared/api/projects'
+import { getImageHubSettings } from '../../shared/api/settings'
+import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 
 vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
+  fetchImageHubFacets: vi.fn(),
+  turnLibraryPhotos: vi.fn(),
+}))
+
+vi.mock('../../shared/api/uploads', () => ({
+  initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
+  putUpload: vi.fn(),
+  completeUpload: vi.fn(),
+}))
+vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
+vi.mock('../../shared/api/assets', () => ({
+  getAsset: vi.fn(),
+  linkAssetsToProject: vi.fn(async () => ({ items: [] })),
+}))
+vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
+vi.mock('../../shared/api/settings', () => ({
+  getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
 }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
@@ -37,8 +64,16 @@ function renderLibrary() {
         <MemoryRouter initialEntries={['/library']}>
           <Routes>
             <Route path="/library" element={<Library />} />
-            <Route path="/projects/:id" element={<p>Workspace</p>} />
+            <Route
+              path="/projects/:id"
+              element={
+                <p>
+                  Workspace <Link to="/library">Library</Link>
+                </p>
+              }
+            />
           </Routes>
+          <ImportStatus />
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
@@ -72,6 +107,15 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
   })
 
+  it('offers the import instead of a search while there are no photos', async () => {
+    fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
+    renderLibrary()
+    expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeInTheDocument()
+    const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!)
+    expect(click).toHaveBeenCalledOnce()
+  })
+
   it('narrows down to a project', async () => {
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Projects' }))
@@ -95,6 +139,140 @@ describe('Library', () => {
     expect(await tile('one')).toBeInTheDocument()
   })
 
+  it('keeps the photos and stops asking when older ones cannot be loaded', async () => {
+    const page = { assets: [photo('one')], total: 2, next_cursor: 'next', buckets: [] }
+    let broken = true
+    fetchAssets.mockImplementation(async ({ cursor }) => {
+      if (!cursor) return page
+      if (broken) throw new Error('offline')
+      return { ...page, assets: [photo('two')], next_cursor: null }
+    })
+    renderLibrary()
+    expect(await screen.findByText('Older photos could not be loaded.')).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(fetchAssets).toHaveBeenCalledTimes(2)
+
+    broken = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await tile('two')).toBeInTheDocument()
+    expect(screen.queryByText('Older photos could not be loaded.')).toBeNull()
+  })
+
+  it('filters by camera, without a choice of lenses if there are none', async () => {
+    vi.mocked(fetchImageHubFacets).mockResolvedValue({
+      cameras: [{ name: 'Canon EOS R5', asset_count: 2 }],
+      lenses: [],
+    })
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    fireEvent.change(await screen.findByLabelText('Camera'), { target: { value: 'Canon EOS R5' } })
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: { cameras: ['Canon EOS R5'] } })
+      )
+    )
+    expect(screen.queryByLabelText('Lens')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
+  })
+
+  it('adds selected photos to a project and offers to open it', async () => {
+    const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
+    vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    const open = screen.getByRole('button', { name: 'Add to project' })
+    open.focus()
+    fireEvent.click(open)
+
+    const dialog = await screen.findByRole('dialog', { name: 'Add to project' })
+    expect(dialog).toHaveFocus()
+    expect(await screen.findByRole('button', { name: /Alps.*Already added/ })).toBeDisabled()
+    // Tab goes round inside the dialog.
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(screen.getByLabelText('Keep ratings and edits from other projects')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    expect(screen.getByRole('button', { name: 'Close Add to project' })).toHaveFocus()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(open).toHaveFocus()
+
+    fireEvent.click(open)
+    const calls = fetchAssets.mock.calls.length
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(await screen.findByText('1 photo added to Coast.')).toBeInTheDocument()
+    expect(linkAssetsToProject).toHaveBeenCalledWith('Coast', {
+      assetIds: ['one'],
+      inheritLatest: true,
+    })
+    expect(fetchAssets).toHaveBeenCalledTimes(calls)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+  })
+
+  it('shows a new pair at once, also while its photo is open', async () => {
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    vi.mocked(linkAssetsToProject).mockResolvedValueOnce({
+      items: [{ id: 'one', pair_id: 'x' }],
+    } as never)
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fetchAssets.mockResolvedValue({
+      assets: ['one', 'two'].map((id) => ({ ...photo(id), is_paired: true, pair_id: 'x' })),
+      total: 2,
+      next_cursor: null,
+      buckets: [],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(await screen.findByText('1 / 1')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
+  })
+
+  it('waits for the setting before it takes over edits', async () => {
+    let answer = (_: { metadata_inheritance: 'never' }) => {}
+    vi.mocked(getImageHubSettings).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'Coast', title: 'Coast', preview_images: [] } as never,
+    ])
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    expect(linkAssetsToProject).not.toHaveBeenCalled()
+    answer({ metadata_inheritance: 'never' })
+    await waitFor(() =>
+      expect(linkAssetsToProject).toHaveBeenCalledWith('Coast', {
+        assetIds: ['one'],
+        inheritLatest: false,
+      })
+    )
+  })
+
+  it('creates a project once, even if adding the open photo fails at first', async () => {
+    vi.mocked(listProjects).mockResolvedValue([])
+    vi.mocked(createProject).mockResolvedValue({ id: 'new', title: 'New' } as never)
+    vi.mocked(linkAssetsToProject).mockRejectedValueOnce(new Error('offline'))
+    renderLibrary()
+    fireEvent.click(await tile('two'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
+    for (const result of [/Could not add the photos. offline/, '1 photo added to New.']) {
+      fireEvent.change(await screen.findByLabelText('Name of a new project'), {
+        target: { value: 'New' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+      expect(await screen.findByText(result)).toBeInTheDocument()
+    }
+    expect(createProject).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('link', { name: 'New' })).toHaveAttribute(
+      'href',
+      '/projects/new'
+    )
+  })
+
   it('opens a photo, steps on and closes it by going back', async () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
@@ -104,7 +282,8 @@ describe('Library', () => {
 
     fireEvent.keyDown(viewer, { key: 'ArrowRight' })
     expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
-    expect(screen.getByText(/Not in a project yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Alps' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add to project' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to the library' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -115,6 +294,121 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
-    expect(await screen.findByText('Workspace')).toBeInTheDocument()
+    expect(await screen.findByText(/Workspace/)).toBeInTheDocument()
+  })
+
+  it('shows only the photo until F is pressed again', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    const viewer = await screen.findByRole('dialog')
+    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    fireEvent.keyDown(viewer, { key: 'f' })
+    expect(header).toHaveClass('hidden')
+    fireEvent.keyDown(viewer, { key: 'f' })
+    expect(header).not.toHaveClass('hidden')
+  })
+
+  it('shows an imported photo as soon as the server has processed it', async () => {
+    const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
+    vi.mocked(getAsset)
+      .mockResolvedValueOnce(status('PROCESSING'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }))
+      .mockResolvedValue(status('READY'))
+    renderLibrary()
+    await tile('one')
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    vi.useFakeTimers()
+    try {
+      const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+      fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(fetchAssets).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(fetchAssets).toHaveBeenCalledTimes(2)
+      expect(getAsset).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows an import that was processed while another page was open', async () => {
+    vi.mocked(getAsset).mockReset()
+    // The server answers only once the other page is open, however slow the machine is.
+    let finish: (asset: AssetDetail) => void = () => {}
+    vi.mocked(getAsset).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    renderLibrary()
+    await tile('one')
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+    await screen.findByText('1 photo imported')
+    fireEvent.click(await tile('one'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
+    await screen.findByText(/Workspace/)
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    await act(async () => finish({ status: 'READY' } as AssetDetail))
+    expect(fetchAssets).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('link', { name: 'Library' }))
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+  })
+
+  it('moves selected photos to the trash and brings them back', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('two'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fetchAssets.mockResolvedValue({ assets: [photo('one')], total: 239, buckets: [] })
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two']))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^two.jpg/ })).toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+  })
+
+  it('turns all photos, keeps them selected and turns them back', async () => {
+    vi.mocked(turnLibraryPhotos).mockImplementation(async (ids, quarters) =>
+      ids.map((id) => ({ asset_id: id, thumb_url: `/thumb/${id}.r${quarters}.jpg` }))
+    )
+    renderLibrary()
+    await tile('one')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    const calls = fetchAssets.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+    expect(await screen.findByText('2 photos turned.')).toBeInTheDocument()
+    expect(turnLibraryPhotos).toHaveBeenCalledWith(['one', 'two'], 1)
+    expect((await tile('one')).querySelector('img')!.src).toContain('/thumb/one.r1.jpg')
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('2 photos turned back.')).toBeInTheDocument()
+    expect(turnLibraryPhotos).toHaveBeenLastCalledWith(['one', 'two'], 3)
+    expect(fetchAssets).toHaveBeenCalledTimes(calls)
+  })
+
+  it('selects a range with shift', async () => {
+    fetchAssets.mockResolvedValue({ assets: ['a', 'b', 'c', 'd'].map((id) => photo(id)), total: 4 })
+    renderLibrary()
+    await tile('a')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('a'))
+    fireEvent.click(await tile('c'), { shiftKey: true })
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+  })
+
+  it('shows the photos again if the server refuses', async () => {
+    vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
+    renderLibrary()
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByText(/No connection/)).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    // The next photo is open.
+    expect(screen.getByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
   })
 })

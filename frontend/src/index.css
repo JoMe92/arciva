@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import './design-system/tokens.css';
+@import './design-system/components.css';
 
 html,
 body,
@@ -29,23 +31,40 @@ body {
   --surface: #ffffff;
   --surface-subtle: #fbf7ef;
   --surface-hover: #f4ebdd;
+  --surface-muted: #f3ebdd;
+  --surface-placeholder: #f3ebdd;
   --surface-frosted: rgba(255, 255, 255, 0.85);
   --surface-frosted-strong: rgba(255, 255, 255, 0.93);
   --border: #e3dbcf;
   --border-strong: #c8bfaf;
-  --primary: #a56a4a;
+  --primary: #9d6343;
+  --primary-strong: #8d5336;
   --primary-contrast: #ffffff;
   --accent: #d7c5a6;
   --success: #34b37a;
   --warning: #e4ad07;
   --danger: #c73a37;
+  --danger-fill: #b42318;
+  --danger-surface: #fdf2f2;
+  --danger-border: #f7c9c9;
+  --warning-text: #92400e;
+  --warning-surface: #fff7ed;
+  --warning-border: #f1c27d;
+  --success-text: #047857;
+  --success-surface: #ecfdf5;
+  --success-border: #a7f3d0;
   --ink: #4a463f;
   --focus: #a56a4a;
   --focus-ring: #c78772;
   --on-accent: #1f1e1b;
   --basalt-700: #332f2b;
   --charcoal-800: #1f1e1b;
-  --river-500: #6b7c7a;
+  --river-50: #f0f7f6;
+  --river-100: #dcedec;
+  --river-200: #c5dedc;
+  --river-500: #5a6b69;
+  --river-700: #2c5b58;
+  --river-900: #10302e;
   --sand-50: #fbf7ef;
   --sand-100: #f6eedd;
   --sand-200: #ede1c6;
@@ -70,6 +89,8 @@ body {
   --placeholder-motif-dot-small: #4a463f;
   --r-lg: 20px;
   --s-3: 0.75rem;
+  /* Suggestions of the AI, never the ratings of the user. */
+  --ai: #2c5b58;
 }
 
 :root[data-theme='dark'] {
@@ -79,23 +100,40 @@ body {
   --surface: #181613;
   --surface-subtle: #262320;
   --surface-hover: #2f2a26;
+  --surface-muted: #2d2823;
+  --surface-placeholder: #211e1b;
   --surface-frosted: rgba(24, 22, 19, 0.88);
   --surface-frosted-strong: rgba(20, 18, 16, 0.94);
   --border: #3e3934;
   --border-strong: #6b645b;
   --primary: #c78772;
+  --primary-strong: #d99b87;
   --primary-contrast: #0f0e0c;
   --accent: #e3d4b1;
   --success: #34b37a;
   --warning: #e4ad07;
-  --danger: #c73a37;
+  --danger: #f0837c;
+  --danger-fill: #b42318;
+  --danger-surface: #3a201e;
+  --danger-border: #6b3532;
+  --warning-text: #f2c879;
+  --warning-surface: #35290f;
+  --warning-border: #6b5220;
+  --success-text: #6fd6a6;
+  --success-surface: #14302a;
+  --success-border: #2c5a4b;
   --ink: #1f1e1b;
   --focus: #c78772;
   --focus-ring: #e6b396;
   --on-accent: #0f0e0c;
   --basalt-700: #f7f3ec;
   --charcoal-800: #f4e7d3;
+  --river-50: #1a2827;
+  --river-100: #213735;
+  --river-200: #2f4d4a;
   --river-500: #8fb8ab;
+  --river-700: #a5d3c8;
+  --river-900: #e0f0ec;
   --sand-50: #241f1a;
   --sand-100: #2d2721;
   --sand-200: #362f27;
@@ -116,6 +154,16 @@ body {
   --placeholder-motif-dot-large: #f4c49f;
   --placeholder-motif-dot-medium: #d7c5a6;
   --placeholder-motif-dot-small: #f4e7d3;
+  --ai: #8fb8ab;
+}
+
+/* Until the theme is known, the empty page has the color of the device. */
+:root:not([data-theme]) {
+  color-scheme: light dark;
+}
+
+:root:not([data-theme]) body {
+  background-color: transparent;
 }
 
 .stone-trail-logo {
@@ -223,6 +271,16 @@ body {
   pointer-events: none;
 }
 
+:root[data-theme='dark'] .auth-visual {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(199, 135, 114, 0.16), transparent 32%),
+    radial-gradient(circle at 82% 70%, rgba(143, 184, 171, 0.1), transparent 38%);
+}
+
+:root[data-theme='dark'] .auth-visual-veil {
+  background: linear-gradient(180deg, rgba(24, 22, 19, 0.6) 0%, rgba(24, 22, 19, 0.3) 100%);
+}
+
 .install-hint {
   position: fixed;
   right: 1.25rem;
@@ -232,6 +290,13 @@ body {
   gap: 0.75rem;
   max-width: 320px;
   z-index: 60;
+}
+
+/* Leaves the navigation at the bottom free. */
+@media (max-width: 1023px), (max-height: 499px) {
+  .install-hint {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 .install-hint__card {
@@ -296,6 +361,9 @@ body {
   color: var(--text-muted, #6b645b);
 }
 
+/* Phones in landscape: the same height as in useCompactLayout. */
+@custom-variant short (@media (max-height: 499px));
+
 @media (max-width: 600px) {
   .install-hint {
     left: 1rem;
@@ -350,6 +418,124 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* Main navigation at the left edge of low screens. */
+.nav-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  width: calc(4rem + env(safe-area-inset-left, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  overflow-y: auto;
+}
+
+body:has(.nav-rail) #root {
+  padding-left: calc(4rem + env(safe-area-inset-left, 0px));
+}
+
+body:has(.nav-rail) #root .safe-x {
+  padding-left: 0;
+}
+
+:root {
+  /* What the AI suggests, apart from everything the user decided. */
+}
+
+/* The chat covers a part of small screens. Others have room for both. */
+.agent-panel {
+  left: 0;
+  right: 0;
+  height: 60dvh;
+  max-height: calc(100dvh - 1rem);
+  border-top-width: 1px;
+  border-radius: 1.5rem 1.5rem 0 0;
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .agent-panel {
+    top: 0;
+    left: auto;
+    width: 380px;
+    height: auto;
+    max-height: none;
+    border-top-width: 0;
+    border-left-width: 1px;
+    border-radius: 0;
+  }
+}
+
+@media (max-height: 499px) {
+  .agent-panel {
+    left: auto;
+    width: min(420px, 60vw);
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 500px) {
+  body[data-agent='open'] #root {
+    padding-right: 380px;
+  }
+
+  body[data-agent='open'] .agent-panel {
+    box-shadow: none;
+  }
+}
+
+.agent-thinking {
+  animation: agent-thinking 1.6s ease-in-out infinite;
+}
+
+.agent-pointer {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  border: 3px solid var(--ai, #2c5b58);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px var(--surface, #ffffff),
+    0 0 0 9px color-mix(in srgb, var(--ai, #2c5b58) 35%, transparent);
+  animation: agent-thinking 1.6s ease-in-out infinite;
+}
+
+@keyframes agent-thinking {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-thinking,
+  .agent-pointer {
+    animation: none;
+  }
+}
+
+.ai-progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-muted, #f3ebdd);
+}
+
+.ai-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.ai-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--primary, #a56a4a);
+  transition: width 300ms ease-out;
+}
+
+.ai-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--primary, #a56a4a);
+}
+
 /* iOS zooms the page when a focused field uses less than 16px. */
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
@@ -365,6 +551,17 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A start that takes less than this shows no loading screen at all. */
+.splash {
+  animation: appear 0.3s 0.3s backwards;
 }
 
 @keyframes sheet-in {
@@ -436,6 +633,22 @@ body {
 @media (pointer: coarse) {
   .touch-panel button:not(.touch-compact),
   .touch-panel select {
+    min-height: 2.75rem;
+  }
+
+  input[type='radio'],
+  input[type='checkbox']:not(.switch) {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+
+  /* Wide shadows are cut off at the edge of a full-width panel. */
+  .touch-panel section {
+    box-shadow: none;
+  }
+
+  .touch-panel .touch-row {
     min-height: 2.75rem;
   }
 

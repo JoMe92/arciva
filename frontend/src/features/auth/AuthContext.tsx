@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
+import { forgetImport } from '../hub/importPhotos'
+import { SESSION_ENDED } from '../../shared/api/request'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -45,6 +47,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
+  // The session expired, or another device changed the password.
+  useEffect(() => {
+    const end = () => {
+      setUser(null)
+      queryClient.clear()
+    }
+    window.addEventListener(SESSION_ENDED, end)
+    return () => window.removeEventListener(SESSION_ENDED, end)
+  }, [queryClient])
+
   const handleLogin = useCallback(
     async (email: string, password: string) => {
       const nextUser = await authApi.login({ email: normalizeEmail(email), password })
@@ -64,7 +76,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleLogout = useCallback(async () => {
-    await authApi.logout()
+    await authApi.logout().catch((error: { status?: number }) => {
+      // Without a session, this device is logged out already.
+      if (error.status !== 401) throw error
+    })
+    forgetImport()
     queryClient.clear()
     setUser(null)
   }, [queryClient])

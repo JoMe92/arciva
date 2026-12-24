@@ -1,15 +1,34 @@
+import re
+
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
+    BeforeValidator,
+    ConfigDict,
     EmailStr,
     Field,
+    PlainSerializer,
     field_validator,
     model_validator,
 )
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
-from datetime import datetime
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union
+from datetime import date, datetime, timezone
 from enum import Enum
 from uuid import UUID
+
+
+def _with_time_zone(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+# SQLite returns times without a time zone, which browsers take for local time.
+UtcDatetime = Annotated[
+    datetime,
+    PlainSerializer(_with_time_zone, return_type=str, when_used="json"),
+]
 
 
 class UserOut(BaseModel):
@@ -25,6 +44,192 @@ class AuthSignupRequest(BaseModel):
 class AuthLoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8)
+
+
+class SignupState(BaseModel):
+    open: bool
+
+
+class AiState(BaseModel):
+    # "Claude Code" or "Codex", and who receives the photos.
+    program: str
+    company: str
+    installed: bool
+    signed_in: bool
+    # Receives questions and descriptions for the search, if it is not the company.
+    search_service: Optional[str]
+    sign_in_command: Optional[str]
+    enabled: bool
+    # Why the photos wait.
+    problem: Optional[str]
+    # Photos nobody asked about, and those by the state of their analysis.
+    new: int
+    waiting: int
+    done: int
+    failed: int
+
+
+class AiSwitch(BaseModel):
+    enabled: bool
+
+
+class AiQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    project_id: Optional[UUID] = None
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _tidy(cls, value: Any) -> Any:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class AiAnswer(BaseModel):
+    # The best first.
+    photos: List[UUID]
+    # Photos with a description. Others cannot be found.
+    searched: int
+
+
+class AiSuggestion(BaseModel):
+    rating: int
+    pick: bool
+
+
+class AiNote(BaseModel):
+    words: List[str]
+    # From 0 to 100.
+    score: Optional[int]
+
+
+class AiRatingsAccept(BaseModel):
+    asset_ids: List[UUID] = Field(min_length=1, max_length=20_000)
+    # Only in this project instead of all.
+    project_id: Optional[UUID] = None
+
+
+class AiRatingsAccepted(BaseModel):
+    # Photos in projects that have the suggested rating now, for taking it back.
+    links: List[UUID]
+    photos: int
+    kept: int
+    without_project: int
+
+
+class AiRatingsTakeBack(BaseModel):
+    links: List[UUID] = Field(min_length=1, max_length=20_000)
+
+
+class AgentStep(BaseModel):
+    label: str
+    state: Literal["working", "done", "failed", "declined"]
+
+
+class AgentPhoto(BaseModel):
+    id: UUID
+    # Whose edits are meant.
+    project_id: Optional[UUID] = None
+
+
+class AgentQuestion(BaseModel):
+    """Something only the user decides."""
+
+    id: str
+    text: str
+    button: str
+    photos: List[AgentPhoto]
+
+
+class AgentPlace(BaseModel):
+    """Where to lead the user. A project or a photo has a page of its own."""
+
+    page: Optional[
+        Literal["projects", "library", "archive", "trash", "similar", "settings"]
+    ] = None
+    project_id: Optional[UUID] = None
+    photo_id: Optional[UUID] = None
+    # What to press there, one after the other. Each entry has the names a control has
+    # on large and on small screens.
+    point_at: List[List[str]] = Field(default_factory=list)
+    theme: Optional[Literal["light", "dark", "system"]] = None
+
+
+class AgentFile(BaseModel):
+    url: str
+    name: str
+
+
+class AgentSource(BaseModel):
+    """A page that knowledge of the assistant was checked against."""
+
+    title: str
+    urls: List[str]
+
+
+class AgentAnswer(BaseModel):
+    state: Literal["working", "done", "stopped", "failed"] = "working"
+    text: str = ""
+    # Why there is no answer.
+    problem: Optional[str] = None
+    steps: List[AgentStep] = Field(default_factory=list)
+    photos: List[AgentPhoto] = Field(default_factory=list)
+    # With those that are not in the list.
+    photo_count: int = 0
+    question: Optional[AgentQuestion] = None
+    open: Optional[AgentPlace] = None
+    files: List[AgentFile] = Field(default_factory=list)
+    sources: List[AgentSource] = Field(default_factory=list)
+    # Example pictures the user attached to the request.
+    pictures: List[UUID] = Field(default_factory=list)
+    # The page has to load its photos again when this number changes.
+    changes: int = 0
+    undo: Literal["none", "possible", "done"] = "none"
+    # Taking it back removes these new projects.
+    new_projects: List[str] = Field(default_factory=list)
+    # After it was taken back: changes that somebody has changed again since.
+    kept: int = 0
+
+
+class AgentTurnOut(AgentAnswer):
+    id: UUID
+    request: str
+    created_at: UtcDatetime
+
+
+class AgentChat(BaseModel):
+    turns: List[AgentTurnOut]
+
+
+class AgentContext(BaseModel):
+    """What the user sees while asking."""
+
+    project_id: Optional[UUID] = None
+    photo_id: Optional[UUID] = None
+    selected: List[UUID] = Field(default_factory=list, max_length=20_000)
+
+
+class AgentRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    context: AgentContext = Field(default_factory=AgentContext)
+    pictures: List[UUID] = Field(default_factory=list, max_length=4)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _strip_text(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class AgentPicture(BaseModel):
+    id: UUID
+
+
+class AgentDecision(BaseModel):
+    question_id: str
+    agreed: bool
 
 
 class AssetStatus(str, Enum):
@@ -138,6 +343,8 @@ class ProjectCreate(BaseModel):
 class ProjectPreviewImage(BaseModel):
     asset_id: UUID
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
+    grid_url: Optional[str] = None
     order: int = 0
     width: Optional[int] = None
     height: Optional[int] = None
@@ -148,8 +355,8 @@ class ProjectOut(BaseModel):
     title: str
     client: Optional[str]
     note: Optional[str]
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
     asset_count: int = 0
     preview_images: List[ProjectPreviewImage] = Field(default_factory=list)
     stack_pairs_enabled: bool = False
@@ -188,6 +395,70 @@ class UploadCompleteIn(BaseModel):
     asset_id: UUID
 
 
+class MoveFolder(BaseModel):
+    path: str
+    photos: int
+
+
+class MoveSummary(BaseModel):
+    """What a catalog of another program has."""
+
+    photos: int = 0
+    albums: int = 0
+    # Photos with a rating, and so on.
+    rated: int = 0
+    labelled: int = 0
+    flagged: int = 0
+    with_keywords: int = 0
+    edited: int = 0
+    copies: int = 0
+    # Where the photos are, those with the most photos first.
+    folders: List[MoveFolder] = Field(default_factory=list)
+    # What cannot be brought over, and in how many photos.
+    left: Dict[str, int] = Field(default_factory=dict)
+
+
+class MoveOut(BaseModel):
+    id: UUID
+    name: str
+    app: Optional[str]
+    state: Literal["reading", "ready", "failed"]
+    problem: Optional[str]
+    summary: Optional[MoveSummary]
+    # Photos of the catalog that are in the library.
+    arrived: int
+    created_at: UtcDatetime
+
+
+class MovePaths(BaseModel):
+    paths: List[Annotated[str, Field(max_length=4096)]] = Field(max_length=1000)
+
+
+class MoveMatch(BaseModel):
+    # None if the catalog does not have the photo.
+    photo_id: Optional[UUID] = None
+    # Several photos have this name, and the folders do not tell them apart.
+    unclear: bool = False
+    # The photo has arrived before.
+    arrived: bool = False
+
+
+class MoveSidecar(BaseModel):
+    name: str = Field(max_length=1024)
+    text: str = Field(max_length=5_000_000)
+
+
+class MovedUpload(BaseModel):
+    """What belongs to a photo that is being uploaded."""
+
+    app: str = Field(pattern=r"^[a-z][a-z-]{0,31}$")
+    # Of a catalog.
+    photo_id: Optional[UUID] = None
+    # Its photos become a project.
+    folder: Optional[str] = Field(default=None, max_length=400)
+    sidecars: List[MoveSidecar] = Field(default_factory=list, max_length=4)
+
+
 class MetadataStateOut(BaseModel):
     id: UUID
     link_id: UUID
@@ -198,25 +469,26 @@ class MetadataStateOut(BaseModel):
     rejected: bool
     edits: Optional[Dict[str, Any]] = None
     source_project_id: Optional[UUID] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class PhotoEdits(BaseModel):
+    edits: dict[str, Any]
 
 
 class AssetListItem(BaseModel):
     id: UUID
-    link_id: UUID
     status: AssetStatus
-    taken_at: Optional[datetime] = None
+    taken_at: Optional[UtcDatetime] = None
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
     grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     original_filename: Optional[str] = None
-    size_bytes: Optional[int] = None
-    last_error: Optional[str] = None
     metadata_warnings: List[str] = Field(default_factory=list)
-    queued_at: Optional[datetime] = None
-    processing_started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
+    # Counts for the order if there is no capture date.
+    created_at: Optional[UtcDatetime] = None
     width: Optional[int] = None
     height: Optional[int] = None
     is_preview: bool = False
@@ -231,9 +503,59 @@ class AssetListItem(BaseModel):
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
     rejected: bool = False
-    metadata_state_id: Optional[UUID] = None
     metadata_source_project_id: Optional[UUID] = None
-    metadata_state: Optional[MetadataStateOut] = None
+    metadata_state: Optional[PhotoEdits] = None
+
+
+class StackedPhotos(BaseModel):
+    asset_ids: list[UUID] = Field(min_length=1, max_length=5000)
+
+
+class PhotoStack(BaseModel):
+    """Photos of a project that lie on each other."""
+
+    # The one on top.
+    cover_id: UUID
+    asset_ids: list[UUID]
+
+
+class PhotoStackIn(PhotoStack):
+    asset_ids: list[UUID] = Field(min_length=2, max_length=1000)
+
+    @model_validator(mode="after")
+    def cover_is_part_of_it(self):
+        if self.cover_id not in self.asset_ids:
+            raise ValueError("The photo on top must be one of the stack")
+        if len(set(self.asset_ids)) < 2:
+            raise ValueError("A stack needs two photos")
+        return self
+
+
+class MergeKind(str, Enum):
+    HDR = "hdr"
+    PANORAMA = "panorama"
+
+
+class PanoramaShape(str, Enum):
+    FLAT = "flat"
+    CYLINDER = "cylinder"
+    SPHERE = "sphere"
+
+
+class PhotoMergeIn(BaseModel):
+    kind: MergeKind
+    asset_ids: list[UUID] = Field(min_length=2, max_length=40)
+    #: Only for panoramas. The one that suits the photos if empty.
+    shape: Optional[PanoramaShape] = None
+
+
+class PhotoMergeCreate(PhotoMergeIn):
+    #: Puts the photos on a stack, with the result on top.
+    stack: bool = False
+
+
+class PhotoMergeOut(BaseModel):
+    asset_id: UUID
 
 
 class AssetDerivativeOut(BaseModel):
@@ -251,19 +573,28 @@ class AssetDetail(BaseModel):
     size_bytes: int
     width: Optional[int]
     height: Optional[int]
-    taken_at: Optional[datetime]
+    taken_at: Optional[UtcDatetime]
     storage_uri: Optional[str]
     sha256: Optional[str]
     reference_count: int
-    queued_at: Optional[datetime]
-    processing_started_at: Optional[datetime]
-    completed_at: Optional[datetime]
+    queued_at: Optional[UtcDatetime]
+    processing_started_at: Optional[UtcDatetime]
+    completed_at: Optional[UtcDatetime]
     last_error: Optional[str]
     metadata_warnings: List[str] = Field(default_factory=list)
     thumb_url: Optional[str]
     preview_url: Optional[str]
     derivatives: List[AssetDerivativeOut] = Field(default_factory=list)
     metadata: Optional[Dict[str, Any]] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    keywords: List[str] = Field(default_factory=list)
+    copyright: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    # Suggested, which the user has not decided yet.
+    ai_rating: Optional[int] = None
+    ai_pick: bool = False
     rating: int = 0
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
@@ -278,13 +609,15 @@ class AssetProjectUsage(BaseModel):
     project_id: UUID
     name: str
     cover_thumb: Optional[str] = None
-    last_modified: Optional[datetime] = None
+    last_modified: Optional[UtcDatetime] = None
 
 
 # Project-asset linking
 class ProjectAssetsLinkIn(BaseModel):
     asset_ids: List[UUID]
     inheritance: Dict[UUID, Optional[UUID]] = Field(default_factory=dict)
+    # Take over rating and edits of the project the photo was added to last.
+    inherit_latest: bool = False
 
 
 class ProjectAssetsLinkOut(BaseModel):
@@ -306,6 +639,215 @@ class AssetInteractionUpdate(BaseModel):
     rejected: Optional[bool] = None
 
 
+class PhotosTurn(BaseModel):
+    asset_ids: List[UUID] = Field(min_length=1, max_length=50)
+    # Quarters of a full turn, clockwise.
+    quarters: int = Field(ge=1, le=3)
+
+
+class ProcessingState(BaseModel):
+    # False while imported photos wait without anybody working on them.
+    running: bool
+
+
+class NetworkAccess(BaseModel):
+    # False if whoever set up the server decides about it.
+    available: bool
+    enabled: bool
+    urls: List[str]
+
+
+class NetworkAccessChange(BaseModel):
+    enabled: bool
+
+
+class PhotosToCheck(BaseModel):
+    # Each one takes up to a few seconds.
+    asset_ids: List[UUID] = Field(min_length=1, max_length=8)
+
+
+class PhotoToTurn(BaseModel):
+    asset_id: UUID
+    # Quarters of a full turn, clockwise, that make the photo upright.
+    quarters: int
+
+
+class TurnedPhoto(BaseModel):
+    asset_id: UUID
+    width: Optional[int]
+    height: Optional[int]
+    thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
+    grid_url: Optional[str] = None
+    preview_url: Optional[str] = None
+
+
+CameraTime = Annotated[
+    datetime, Field(ge=datetime(1000, 1, 1), lt=datetime(9999, 1, 1))
+]
+
+
+class PhotoDateIn(BaseModel):
+    asset_id: UUID
+    taken_at: Optional[UtcDatetime] = None
+    #: False if the date in the file may replace this one.
+    chosen: bool = True
+
+
+class PhotoDate(PhotoDateIn):
+    previous: Optional[UtcDatetime] = None
+    previous_chosen: bool = False
+
+
+class PhotoDatesChange(BaseModel):
+    """One of the four ways to change capture dates."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    #: The same date for all, as the clock of the camera should have shown it.
+    taken_at: Optional[CameraTime] = None
+    shift_seconds: Optional[int] = Field(None, ge=-(10**11), le=10**11)
+    from_file: bool = False
+    #: A date for each photo, to undo a change.
+    dates: Optional[List[PhotoDateIn]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoDatesChange":
+        ways = [
+            self.taken_at is not None,
+            self.shift_seconds is not None,
+            self.from_file,
+            self.dates is not None,
+        ]
+        if sum(ways) != 1 or (self.dates is None) == (self.asset_ids is None):
+            raise ValueError("Give either photos and one change, or dates.")
+        return self
+
+
+MAX_KEYWORD = 200
+MAX_KEYWORDS = 1000
+
+
+def _one_line(value: Any) -> Any:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+def _keyword_list(value: Any) -> Any:
+    """Without empty and repeated ones, whatever their case is."""
+    if not isinstance(value, list):
+        return value
+    words: dict[str, str] = {}
+    for word in map(_one_line, value):
+        if not isinstance(word, str):
+            return value
+        if word:
+            words.setdefault(word.casefold(), word)
+    return list(words.values())
+
+
+# Title, caption and copyright have the lengths that IPTC, the oldest of the standards
+# in the files, allows.
+OneLine = Annotated[str, BeforeValidator(_one_line)]
+Keyword = Annotated[str, Field(max_length=MAX_KEYWORD)]
+Keywords = Annotated[
+    List[Keyword], BeforeValidator(_keyword_list), Field(max_length=MAX_KEYWORDS)
+]
+
+
+class PhotoTexts(BaseModel):
+    """What is missing stays as it is. Empty texts replace those in the file, too."""
+
+    title: Optional[OneLine] = Field(None, max_length=64)
+    caption: Optional[OneLine] = Field(None, max_length=2000)
+    keywords: Optional[Keywords] = None
+    copyright: Optional[OneLine] = Field(None, max_length=128)
+
+
+class PhotoTextsOf(BaseModel):
+    asset_id: UUID
+    texts: PhotoTexts
+
+
+class PhotoTextsChanged(PhotoTextsOf):
+    previous: PhotoTexts
+
+
+class PhotoTextsChange(PhotoTexts):
+    """Either the same change for all photos, or what each photo had, to undo one."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    add_keywords: Optional[Keywords] = None
+    remove_keywords: Optional[Keywords] = None
+    photos: Optional[List[PhotoTextsOf]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoTextsChange":
+        changes = self.model_dump(exclude={"asset_ids", "photos"}, exclude_none=True)
+        if (self.photos is None) == (self.asset_ids is None) or bool(changes) == bool(
+            self.photos
+        ):
+            raise ValueError("Give either photos and changes, or the texts of photos.")
+        return self
+
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class ChosenPlace(BaseModel):
+    """Where the user says a photo was taken. Without values: nowhere."""
+
+    latitude: Optional[Latitude] = None
+    longitude: Optional[Longitude] = None
+
+    @model_validator(mode="after")
+    def _both(self) -> "ChosenPlace":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("A place needs latitude and longitude.")
+        return self
+
+
+class PlaceOfPhoto(BaseModel):
+    asset_id: UUID
+    #: Null for the place in the file.
+    place: Optional[ChosenPlace] = None
+
+
+class PhotoPlaceChanged(PlaceOfPhoto):
+    previous: Optional[ChosenPlace] = None
+
+
+class GpsTrack(BaseModel):
+    #: Seconds since 1970 (UTC), latitude and longitude.
+    points: List[Tuple[float, Latitude, Longitude]] = Field(
+        min_length=1, max_length=200_000
+    )
+    #: How far the clock of the camera was ahead of UTC.
+    utc_offset_minutes: int = Field(0, ge=-24 * 60, le=24 * 60)
+    #: Also photos that have a place already.
+    replace: bool = False
+
+
+class PhotoPlacesChange(BaseModel):
+    """One of the four ways to change where photos were taken."""
+
+    asset_ids: Optional[List[UUID]] = Field(None, min_length=1, max_length=20000)
+    #: The same place for all.
+    place: Optional[ChosenPlace] = None
+    track: Optional[GpsTrack] = None
+    from_file: bool = False
+    #: A place for each photo, to undo a change.
+    photos: Optional[List[PlaceOfPhoto]] = Field(None, min_length=1, max_length=40000)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "PhotoPlacesChange":
+        ways = [self.place, self.track, self.from_file or None, self.photos]
+        if sum(way is not None for way in ways) != 1 or (self.photos is None) == (
+            self.asset_ids is None
+        ):
+            raise ValueError("Give either photos and one change, or places.")
+        return self
+
+
 class AssetInteractionUpdateOut(BaseModel):
     items: List[AssetListItem]
 
@@ -321,6 +863,7 @@ class ExportOutputFormat(str, Enum):
     JPEG = "JPEG"
     TIFF = "TIFF"
     PNG = "PNG"
+    AVIF = "AVIF"
 
 
 class ExportRawStrategy(str, Enum):
@@ -347,6 +890,51 @@ class ExportJobStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class ExportSharpening(str, Enum):
+    NONE = "none"
+    LOW = "low"
+    STANDARD = "standard"
+    HIGH = "high"
+
+
+class ExportWatermark(BaseModel):
+    text: str = Field(min_length=1, max_length=100)
+    place: Literal["top-left", "top-right", "center", "bottom-left", "bottom-right"] = (
+        "bottom-right"
+    )
+    # Width as a part of the photo.
+    size: float = Field(default=0.25, ge=0.05, le=1)
+    opacity: float = Field(default=0.6, ge=0.1, le=1)
+    tone: Literal["light", "dark"] = "light"
+
+    @field_validator("text")
+    @classmethod
+    def one_line(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("The watermark needs a text")
+        return value
+
+
+class ExportPrint(BaseModel):
+    """Pages with photos, in millimetres."""
+
+    paper: Literal["A3", "A4", "A5", "letter", "10x15", "13x18"] = "A4"
+    landscape: bool = False
+    per_page: Literal[1, 2, 4, 6, 9, 12, 20] = 1
+    margin: float = Field(default=10, ge=0, le=30)
+    gap: float = Field(default=5, ge=0, le=20)
+    # The place is filled and the photo cut off, instead of shown as a whole.
+    fill: bool = False
+    # Photos are turned if they use the place better that way.
+    turn: bool = True
+    caption: Literal["none", "name", "title"] = "none"
+
+
+# What {…} in the name of an exported file can stand for.
+EXPORT_NAME_PARTS = ("name", "number", "date", "time", "project", "camera")
+
+
 class ExportJobSettings(BaseModel):
     output_format: ExportOutputFormat = ExportOutputFormat.JPEG
     raw_handling: ExportRawStrategy = ExportRawStrategy.DEVELOPED
@@ -355,6 +943,31 @@ class ExportJobSettings(BaseModel):
     jpeg_quality: Optional[int] = Field(default=90, ge=10, le=100)
     contact_sheet_enabled: bool = False
     contact_sheet_format: ExportContactSheetFormat = ExportContactSheetFormat.PDF
+    include_location: bool = False
+    # Otherwise the photos are exported as they were taken.
+    include_edits: bool = True
+    # Like "{date}-{number}". Without it, files keep the names of the originals.
+    name_pattern: Optional[str] = Field(default=None, max_length=120)
+    # The first {number}, for clients that export photos one by one.
+    first_number: int = Field(default=1, ge=1, le=1_000_000)
+    sharpening: ExportSharpening = ExportSharpening.NONE
+    watermark: Optional[ExportWatermark] = None
+    # The largest JPEG in KB. The quality is lowered as far as necessary.
+    max_file_kb: Optional[int] = Field(default=None, ge=50, le=100_000)
+    # One PDF with pages to print, instead of the photos. Their format and size follow.
+    print_pages: Optional[ExportPrint] = None
+
+    @field_validator("name_pattern")
+    @classmethod
+    def known_name_parts(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        for part in re.findall(r"\{([^{}]*)\}", value):
+            if part not in EXPORT_NAME_PARTS:
+                raise ValueError(
+                    f"{{{part}}} is unknown. Possible: "
+                    + ", ".join(f"{{{name}}}" for name in EXPORT_NAME_PARTS)
+                )
+        return value or None
 
     @model_validator(mode="after")
     def validate_resize(self):
@@ -371,14 +984,16 @@ class ExportJobSettings(BaseModel):
 
 
 class ExportJobCreate(BaseModel):
-    project_id: UUID
+    # Without a project, any photos of the user, with the edits they have in the
+    # project they were added to last.
+    project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(default_factory=list, min_length=1)
     settings: ExportJobSettings
 
 
 class ExportJobOut(BaseModel):
     id: UUID
-    project_id: UUID
+    project_id: Optional[UUID] = None
     status: ExportJobStatus
     progress: int
     total_photos: int
@@ -386,40 +1001,34 @@ class ExportJobOut(BaseModel):
     download_url: Optional[str] = None
     artifact_filename: Optional[str] = None
     error_message: Optional[str] = None
-    created_at: datetime
-    started_at: Optional[datetime]
-    finished_at: Optional[datetime]
+    created_at: UtcDatetime
+    started_at: Optional[UtcDatetime]
+    finished_at: Optional[UtcDatetime]
     settings: ExportJobSettings
 
 
-class BulkImageExportOut(BaseModel):
-    id: UUID
-    status: ExportJobStatus
-    progress: int
-    processed_files: int
-    total_files: int
-    download_url: Optional[str] = None
-    artifact_filename: Optional[str] = None
-    artifact_size: Optional[int] = None
-    date_basis: str
-    folder_template: str
-    error_message: Optional[str] = None
-    created_at: datetime
-    started_at: Optional[datetime]
-    finished_at: Optional[datetime]
+class StorageSpace(BaseModel):
+    """The disk with the photos. All accounts share it."""
 
-
-class BulkImageExportEstimate(BaseModel):
-    total_files: int
     total_bytes: int
-    date_basis: str
-    folder_template: str
+    used_bytes: int
+    free_bytes: int
+    # What one of the latest photos of the user takes on average, with its previews.
+    # None without photos.
+    photo_bytes: Optional[int]
+    # About how many more photos of this size fit.
+    photos_left: Optional[int]
+
+
+class OriginalsSize(BaseModel):
+    photos: int
+    bytes: int
 
 
 class HubAssetProjectRef(BaseModel):
     project_id: UUID
     title: str
-    linked_at: datetime
+    linked_at: UtcDatetime
     metadata_state: Optional[MetadataStateOut] = None
 
 
@@ -430,13 +1039,16 @@ class HubAsset(BaseModel):
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None
-    created_at: datetime
-    taken_at: Optional[datetime] = None
+    created_at: UtcDatetime
+    taken_at: Optional[UtcDatetime] = None
     thumb_url: Optional[str] = None
+    medium_url: Optional[str] = None
     grid_url: Optional[str] = None
     preview_url: Optional[str] = None
     is_paired: bool = False
     pair_id: Optional[str] = None
+    ai_rating: Optional[int] = None
+    ai_pick: bool = False
     rating: int = 0
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
@@ -447,7 +1059,7 @@ class HubProjectSummary(BaseModel):
     project_id: UUID
     title: str
     asset_count: int
-    last_linked_at: Optional[datetime] = None
+    last_linked_at: Optional[UtcDatetime] = None
 
 
 class HubDateSummary(BaseModel):
@@ -469,7 +1081,7 @@ class ImageHubProject(BaseModel):
     name: str
     cover_thumb: Optional[str] = None
     asset_count: int
-    updated_at: Optional[datetime] = None
+    updated_at: Optional[UtcDatetime] = None
 
 
 class ImageHubProjectListResponse(BaseModel):
@@ -477,11 +1089,76 @@ class ImageHubProjectListResponse(BaseModel):
     next_cursor: Optional[str] = None
 
 
+class SimilarShot(BaseModel):
+    asset: HubAsset
+    #: The RAW and the JPEG file, if there are both.
+    asset_ids: List[UUID]
+
+
+class SimilarPhotosGroup(BaseModel):
+    shots: List[SimilarShot]
+    #: The photo that is probably worth keeping.
+    best_asset_id: UUID
+
+
+class SimilarPhotos(BaseModel):
+    groups: List[SimilarPhotosGroup]
+    #: Including the groups that are not in this answer.
+    total: int
+
+
+class ImageHubFacet(BaseModel):
+    name: str
+    asset_count: int
+
+
+class ImageHubFacets(BaseModel):
+    cameras: List[ImageHubFacet]
+    lenses: List[ImageHubFacet]
+
+
+class PhotoPlace(BaseModel):
+    latitude: float
+    longitude: float
+    asset_count: int
+
+
+class MapTiles(BaseModel):
+    url: str
+    attribution: str
+
+
+class PhotoPlaces(BaseModel):
+    places: List[PhotoPlace]
+    #: The map in detail, if the server has one.
+    tiles: Optional[MapTiles] = None
+
+
 class ImageHubAssetsPage(BaseModel):
     assets: List[HubAsset]
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
+
+
+class PhotoIds(BaseModel):
+    asset_ids: List[UUID] = Field(..., min_length=1)
+
+
+class TrashDelete(BaseModel):
+    asset_ids: List[UUID] = Field(default_factory=list)
+    all: bool = False
+
+
+class PhotosChanged(BaseModel):
+    changed: int
+
+
+class TrashPage(BaseModel):
+    assets: List[HubAsset]
+    total: int
+    next_cursor: Optional[str] = None
+    retention_days: int
 
 
 class ImageHubAssetStatus(BaseModel):
@@ -526,16 +1203,29 @@ class CropSettings(BaseModel):
             return 0.0
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+#: From -1 to 1, where 0 changes nothing.
+Change = Annotated[float, Field(ge=-1, le=1)]
+Degrees = Annotated[float, Field(ge=0, le=360)]
+
+
 class ExposureSettings(BaseModel):
     exposure: float = 0.0
     contrast: float = 1.0
     highlights: float = 0.0
     shadows: float = 0.0
+    #: The brightest and the darkest tones.
+    whites: Change = 0.0
+    blacks: Change = 0.0
+    #: The middle. Black and white stay.
+    brightness: Change = 0.0
 
 
 class ColorSettings(BaseModel):
     temperature: float = 0.0
     tint: float = 0.0
+    saturation: float = 0.0
+    vibrance: float = 0.0
 
 
 class GrainSettings(BaseModel):
@@ -565,6 +1255,26 @@ class CurvesSettings(BaseModel):
     red: Optional[ChannelCurve] = None
     green: Optional[ChannelCurve] = None
     blue: Optional[ChannelCurve] = None
+    #: Changes the brightness and keeps the color.
+    luminance: Optional[ChannelCurve] = None
+
+
+class LevelRange(BaseModel):
+    """Spreads the tones from `black` to `white` over `outBlack` to `outWhite`."""
+
+    black: Share = 0.0
+    white: Share = 1.0
+    #: More than 1 makes the middle brighter.
+    gamma: Annotated[float, Field(ge=0.1, le=10)] = 1.0
+    outBlack: Share = 0.0
+    outWhite: Share = 1.0
+
+
+class LevelsSettings(BaseModel):
+    master: Optional[LevelRange] = None
+    red: Optional[LevelRange] = None
+    green: Optional[LevelRange] = None
+    blue: Optional[LevelRange] = None
 
 
 class HslRangeSettings(BaseModel):
@@ -582,6 +1292,57 @@ class HslSettings(BaseModel):
     blue: Optional[HslRangeSettings] = None
     purple: Optional[HslRangeSettings] = None
     magenta: Optional[HslRangeSettings] = None
+
+
+class PointColor(BaseModel):
+    """Changes the colors that are similar to one from the photo."""
+
+    hue: Degrees
+    saturation: Share
+    luminance: Share
+    #: How different a color may be, in degrees and as shares.
+    hueRange: Annotated[float, Field(ge=1, le=180)] = 30.0
+    saturationRange: Annotated[float, Field(ge=0, le=2)] = 0.5
+    luminanceRange: Annotated[float, Field(ge=0, le=2)] = 0.5
+    hueShift: Change = 0.0
+    saturationShift: Change = 0.0
+    luminanceShift: Change = 0.0
+    #: How much similar colors become the chosen one.
+    uniformity: Share = 0.0
+
+
+class BlackWhiteSettings(BaseModel):
+    """Shades of gray, in which every color can be darker or brighter."""
+
+    enabled: bool = True
+    red: Change = 0.0
+    orange: Change = 0.0
+    yellow: Change = 0.0
+    green: Change = 0.0
+    aqua: Change = 0.0
+    blue: Change = 0.0
+    purple: Change = 0.0
+    magenta: Change = 0.0
+
+
+class GradingWheel(BaseModel):
+    hue: Degrees = 0.0
+    saturation: Share = 0.0
+    luminance: Change = 0.0
+
+
+class ColorGradingSettings(BaseModel):
+    shadows: Optional[GradingWheel] = None
+    midtones: Optional[GradingWheel] = None
+    highlights: Optional[GradingWheel] = None
+    #: All tones.
+    global_: Optional[GradingWheel] = Field(default=None, alias="global")
+    #: How much the parts overlap.
+    blending: Share = 0.5
+    balance: Change = 0.0
+
+    # `global` is a keyword of Python.
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
 
 class SplitToningSettings(BaseModel):
@@ -603,6 +1364,19 @@ class SharpenSettings(BaseModel):
     amount: float = 0.0
     radius: float = 1.0
     threshold: float = 0.0
+    #: From 0 (everything) to 1 (only strong edges).
+    masking: Share = 0.0
+
+
+class TextureSettings(BaseModel):
+    amount: Change = 0.0
+
+
+class DefringeSettings(BaseModel):
+    """Takes the color from purple and green fringes at edges."""
+
+    purple: Share = 0.0
+    green: Share = 0.0
 
 
 class ClaritySettings(BaseModel):
@@ -623,25 +1397,433 @@ class LensDistortionSettings(BaseModel):
     k2: float = 0.0
 
 
+#: A place in a photo before geometry and crop, as fractions of its width and height.
+#: A mask may begin or end outside of the photo.
+Coordinate = Annotated[float, Field(ge=-10, le=10, allow_inf_nan=False)]
+Position = Tuple[Coordinate, Coordinate]
+#: A length, as a fraction of the long edge of the photo.
+Length = Annotated[float, Field(ge=0, le=10)]
+Quarters = Annotated[int, Field(ge=0, le=3)]
+#: Name of a file from services/edit_images.py.
+EditImageName = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class BrushStroke(BaseModel):
+    """A line drawn with a round brush."""
+
+    #: x, y, x, y, …
+    points: List[Coordinate] = Field(min_length=2, max_length=8000)
+    radius: Length
+    #: From 0 (soft) to 1 (sharp).
+    hardness: Share = 0.0
+    opacity: Share = 1.0
+    #: Takes away what earlier strokes painted.
+    erase: bool = False
+
+    @field_validator("points")
+    @classmethod
+    def _in_pairs(cls, value: List[float]) -> List[float]:
+        if len(value) % 2:
+            raise ValueError("A point needs two numbers")
+        return value
+
+
+Strokes = Annotated[List[BrushStroke], Field(min_length=1, max_length=500)]
+
+
+class _MaskPart(BaseModel):
+    #: How the part changes the mask of the parts before it.
+    op: Literal["add", "subtract", "intersect"] = "add"
+    invert: bool = False
+
+
+class LinearMask(_MaskPart):
+    """Everything before `start`, nothing after `end`."""
+
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    type: Literal["linear"]
+    start: Position = Field(alias="from")
+    end: Position = Field(alias="to")
+
+
+class RadialMask(_MaskPart):
+    """The inside of an ellipse."""
+
+    type: Literal["radial"]
+    center: Position
+    radius: Tuple[Length, Length]
+    angle: Annotated[float, Field(ge=-360, le=360)] = 0.0
+    feather: Share = 0.5
+
+
+class BrushMask(_MaskPart):
+    type: Literal["brush"]
+    #: Without any, it masks nothing.
+    strokes: List[BrushStroke] = Field(max_length=500)
+
+
+class ImageMask(_MaskPart):
+    """The brightness of an image of the whole photo, for example of a found object."""
+
+    type: Literal["image"]
+    image: EditImageName
+    #: Quarters of a full turn, clockwise, since the image was made.
+    quarters: Quarters = 0
+    feather: Share = 0.0
+
+
+class LumaMask(_MaskPart):
+    """By brightness before all color adjustments."""
+
+    type: Literal["luma"]
+    min: Share = 0.0
+    max: Share = 1.0
+    feather: Share = 0.1
+
+
+class ColorMask(_MaskPart):
+    """By color before all color adjustments."""
+
+    type: Literal["color"]
+    color: Tuple[Share, Share, Share]
+    tolerance: Share = 0.1
+    feather: Share = 0.1
+
+
+MaskPart = Annotated[
+    Union[LinearMask, RadialMask, BrushMask, ImageMask, LumaMask, ColorMask],
+    Field(discriminator="type"),
+]
+
+
+#: As many as the interface offers.
+PointColors = Annotated[List[PointColor], Field(max_length=8)]
+
+
+class LayerAdjustments(BaseModel):
+    """The adjustments that make sense for a part of a photo."""
+
+    exposure: Optional[ExposureSettings] = None
+    color: Optional[ColorSettings] = None
+    levels: Optional[LevelsSettings] = None
+    curves: Optional[CurvesSettings] = None
+    hsl: Optional[HslSettings] = None
+    pointColors: Optional[PointColors] = None
+    blackWhite: Optional[BlackWhiteSettings] = None
+    colorGrading: Optional[ColorGradingSettings] = None
+    splitToning: Optional[SplitToningSettings] = None
+    sharpen: Optional[SharpenSettings] = None
+    texture: Optional[TextureSettings] = None
+    clarity: Optional[ClaritySettings] = None
+    dehaze: Optional[DehazeSettings] = None
+
+
+#: The renderer has the same limit.
+MAX_LAYERS = 16
+
+
+class Layer(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=60)
+    enabled: bool = True
+    opacity: Share = 1.0
+    adjustments: LayerAdjustments = Field(default_factory=LayerAdjustments)
+    #: Without any part, the layer changes the whole photo.
+    mask: List[MaskPart] = Field(default_factory=list, max_length=20)
+
+
+def is_drawn(layer: Dict[str, Any]) -> bool:
+    """Whether the mask was painted or found in one photo and fits no other."""
+    return any(part.get("type") in ("brush", "image") for part in layer.get("mask", []))
+
+
+class Repair(BaseModel):
+    """Copies from another place, as it is or fitted to the surroundings."""
+
+    type: Literal["clone", "heal"]
+    strokes: Strokes
+    #: From the place to its source.
+    offset: Position
+    opacity: Share = 1.0
+
+
+class Patch(BaseModel):
+    """An image instead of a part of the photo, for example without an object."""
+
+    type: Literal["patch"]
+    image: EditImageName
+    #: x, y, width, height
+    rect: Tuple[Share, Share, Share, Share]
+    quarters: Quarters = 0
+    opacity: Share = 1.0
+
+
+RetouchStep = Annotated[Union[Repair, Patch], Field(discriminator="type")]
+
+
 class QuickFixAdjustments(BaseModel):
+    #: Camera profile of a RAW photo, see services/camera_profiles.py.
+    profile: Optional[str] = Field(default=None, max_length=80)
     crop: Optional[CropSettings] = None
     exposure: Optional[ExposureSettings] = None
     color: Optional[ColorSettings] = None
     grain: Optional[GrainSettings] = None
     geometry: Optional[GeometrySettings] = None
+    levels: Optional[LevelsSettings] = None
     curves: Optional[CurvesSettings] = None
     hsl: Optional[HslSettings] = None
+    pointColors: Optional[PointColors] = None
+    blackWhite: Optional[BlackWhiteSettings] = None
+    colorGrading: Optional[ColorGradingSettings] = None
     splitToning: Optional[SplitToningSettings] = None
     vignette: Optional[VignetteSettings] = None
     sharpen: Optional[SharpenSettings] = None
+    texture: Optional[TextureSettings] = None
     clarity: Optional[ClaritySettings] = None
     dehaze: Optional[DehazeSettings] = None
     denoise: Optional[DenoiseSettings] = None
+    defringe: Optional[DefringeSettings] = None
     distortion: Optional[LensDistortionSettings] = None
+    #: Repairs of single places, applied before everything else.
+    retouch: Optional[List[RetouchStep]] = Field(default=None, max_length=500)
+    #: Adjustments of parts of the photo, the lowest layer first.
+    layers: Optional[List[Layer]] = Field(default=None, max_length=MAX_LAYERS)
+
+    def image_names(self) -> set[str]:
+        """Files from services/edit_images.py that are needed to show the photo."""
+        parts = [part for layer in self.layers or [] for part in layer.mask]
+        steps = [*parts, *(self.retouch or [])]
+        return {step.image for step in steps if isinstance(step, (ImageMask, Patch))}
 
 
-class QuickFixBatchApply(BaseModel):
-    asset_ids: List[UUID] = Field(..., min_length=1)
-    auto_exposure: bool = False
-    auto_white_balance: bool = False
-    auto_crop: bool = False
+class EditImageOut(BaseModel):
+    name: str
+
+
+class ObjectPoint(BaseModel):
+    """A place in the upright photo, as fractions of its width and height."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    #: If the place belongs to the object.
+    keep: bool = True
+
+
+class FindObjectIn(BaseModel):
+    points: list[ObjectPoint] = Field(min_length=1, max_length=40)
+
+
+class FoundObjectOut(BaseModel):
+    """Three answers: a part of the object, more of it, and the whole."""
+
+    scores: list[float]
+    #: Base64 of 256 x 256 values for the whole photo. The edge is at 127.5.
+    masks: list[str]
+
+
+class CameraProfileOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    #: Made from photos of such cameras, not from what the maker says about the look.
+    measured: bool
+    #: Whether the camera of the photo has this look itself.
+    in_camera: bool
+
+
+class PhotoProfilesOut(BaseModel):
+    #: Not for RAW files whose compression cannot be read, and not for other photos.
+    available: bool
+    #: False if the camera is so new that the colors of a similar one are used.
+    colors_known: bool = True
+    camera: Optional[str] = None
+    #: The look the camera was set to.
+    used: Optional[str] = None
+    #: The standard comes first.
+    profiles: List[CameraProfileOut]
+
+
+class PhotoRegionIn(BaseModel):
+    """A part of a photo, as fractions of the finished photo."""
+
+    adjustments: Optional[QuickFixAdjustments] = None
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+    #: How wide the whole photo is on the screen, in pixels of the screen.
+    photo_width: int = Field(ge=1, le=65_535)
+
+
+class LookAdjustments(QuickFixAdjustments):
+    """Crop, geometry, distortion and repairs depend on the single photo, and so do
+    layers whose mask was painted or found in it."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_framing(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        framing = {"crop", "geometry", "distortion", "retouch"}
+        return {key: item for key, item in value.items() if key not in framing}
+
+    @field_validator("layers")
+    @classmethod
+    def _drop_drawn_layers(cls, value: Optional[List[Layer]]) -> Optional[List[Layer]]:
+        return [x for x in value or [] if not is_drawn(x.model_dump())] or None
+
+
+class LookIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    adjustments: LookAdjustments
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("adjustments")
+    @classmethod
+    def _not_empty(cls, value: LookAdjustments) -> LookAdjustments:
+        if not value.model_dump(exclude_none=True):
+            raise ValueError("A look needs at least one adjustment")
+        return value
+
+
+class LookOut(BaseModel):
+    id: UUID
+    name: str
+    adjustments: dict[str, Any]
+
+
+Names = Annotated[
+    List[Annotated[str, Field(max_length=255)]], Field(min_length=1, max_length=50)
+]
+
+
+class MapArea(BaseModel):
+    """A part of the map. West is greater than east if it crosses the date line."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    south: float = Field(..., ge=-90, le=90)
+    west: float = Field(..., ge=-180, le=180)
+    north: float = Field(..., ge=-90, le=90)
+    east: float = Field(..., ge=-180, le=180)
+
+
+class AlbumFilters(BaseModel):
+    """The filters of `GET /v1/image-hub/assets` that make sense for later photos."""
+
+    # Whatever is unknown would be lost, and the album would show too much.
+    model_config = ConfigDict(extra="forbid")
+
+    search: Optional[str] = Field(None, min_length=1, max_length=200)
+    types: Optional[
+        Annotated[List[Literal["JPEG", "RAW"]], Field(min_length=1, max_length=2)]
+    ] = None
+    ratings: Optional[
+        Annotated[
+            List[Annotated[int, Field(ge=1, le=5)]], Field(min_length=1, max_length=5)
+        ]
+    ] = None
+    labels: Optional[Annotated[List[ColorLabel], Field(min_length=1, max_length=6)]] = (
+        None
+    )
+    cameras: Optional[Names] = None
+    lenses: Optional[Names] = None
+    dateFrom: Optional[date] = None
+    dateTo: Optional[date] = None
+    aiPicks: Optional[Literal[True]] = None
+    area: Optional[MapArea] = None
+
+
+class SmartAlbumIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    filters: AlbumFilters
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("filters")
+    @classmethod
+    def _not_empty(cls, value: AlbumFilters) -> AlbumFilters:
+        if not value.model_dump(exclude_none=True):
+            raise ValueError("An album needs a search or a filter")
+        return value
+
+
+class SmartAlbumOut(BaseModel):
+    id: UUID
+    name: str
+    filters: dict[str, Any]
+
+
+class GalleryIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    downloads: bool = False
+    #: Without it, the link works until the gallery is deleted.
+    expires_at: Optional[AwareDatetime] = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class GalleryCreate(GalleryIn):
+    # Without a project, photos have the edits of the project they were added to last.
+    project_id: Optional[UUID] = None
+    photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+
+
+class GalleryOut(BaseModel):
+    id: UUID
+    title: str
+    downloads: bool
+    expires_at: Optional[UtcDatetime]
+    created_at: UtcDatetime
+    token: str
+    total: int
+    finished: int
+    status: Literal["rendering", "ready", "failed"]
+    error_message: Optional[str]
+
+
+class SharedPhoto(BaseModel):
+    number: int
+    width: int
+    height: int
+
+
+class SharedGalleryOut(BaseModel):
+    """What visitors see. Nothing here tells who shared the photos."""
+
+    title: str
+    downloads: bool
+    complete: bool
+    photos: List[SharedPhoto]
+
+
+class EditVersionIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    #: Empty for the photo without edits.
+    adjustments: QuickFixAdjustments
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+
+class EditVersionOut(BaseModel):
+    id: UUID
+    name: str
+    adjustments: dict[str, Any]
+
+
+class SuggestedAdjustmentsRequest(BaseModel):
+    asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)

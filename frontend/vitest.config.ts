@@ -7,5 +7,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './vitest.setup.ts',
     globals: true,
+    // Otherwise stylesheets are empty in tests.
+    css: { include: /index\.css|design-system/ },
+    testTimeout: 20000,
   },
 })

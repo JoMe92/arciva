@@ -1,4 +1,5 @@
 import { requireBase } from './base'
+import { errorFrom } from './request'
 
 export type InitUploadPayload = {
   filename: string
@@ -17,36 +18,9 @@ export type PutUploadResponse = {
   bytes: number
 }
 
-export type CompleteUploadOptions = {
-  ignoreDuplicates?: boolean
-}
-
 export type CompleteUploadResponse = {
   status: string
   assetId?: string
-}
-
-async function parseJsonSafe<T>(res: Response): Promise<T | null> {
-  const text = await res.text().catch(() => '')
-  if (!text) return null
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    return null
-  }
-}
-
-function extractErrorMessage(
-  status: number,
-  payload: Record<string, unknown> | null,
-  fallback: string
-): string {
-  if (payload) {
-    if (typeof payload.message === 'string' && payload.message.trim()) return payload.message
-    if (typeof payload.detail === 'string' && payload.detail.trim()) return payload.detail
-    if (typeof payload.error === 'string' && payload.error.trim()) return payload.error
-  }
-  return `${fallback} (status ${status})`
 }
 
 export async function initUpload(
@@ -64,10 +38,7 @@ export async function initUpload(
     }),
   })
 
-  if (!res.ok) {
-    const body = await parseJsonSafe<Record<string, unknown>>(res)
-    throw new Error(extractErrorMessage(res.status, body, 'Failed to prepare upload'))
-  }
+  if (!res.ok) throw await errorFrom(res)
 
   const data = (await res.json()) as { asset_id: string; upload_token: string; max_bytes: number }
   return {
@@ -91,10 +62,7 @@ export async function initDirectUpload(
     }),
   })
 
-  if (!res.ok) {
-    const body = await parseJsonSafe<Record<string, unknown>>(res)
-    throw new Error(extractErrorMessage(res.status, body, 'Failed to prepare upload'))
-  }
+  if (!res.ok) throw await errorFrom(res)
 
   const data = (await res.json()) as { asset_id: string; upload_token: string; max_bytes: number }
   return {
@@ -127,13 +95,7 @@ export function putUpload(
     xhr.onload = async () => {
       const status = xhr.status
       if (status < 200 || status >= 300) {
-        let payload: Record<string, unknown> | null = null
-        try {
-          payload = JSON.parse(xhr.responseText)
-        } catch {
-          payload = null
-        }
-        reject(new Error(extractErrorMessage(status, payload, 'Upload failed')))
+        reject(await errorFrom(new Response(xhr.responseText, { status })))
         return
       }
 
@@ -151,8 +113,7 @@ export function putUpload(
 
 export async function completeUpload(
   assetId: string,
-  token: string,
-  options: CompleteUploadOptions
+  token: string
 ): Promise<CompleteUploadResponse> {
   const res = await fetch(requireBase('/v1/uploads/complete'), {
     method: 'POST',
@@ -161,16 +122,10 @@ export async function completeUpload(
       'X-Upload-Token': token,
     },
     credentials: 'include',
-    body: JSON.stringify({
-      asset_id: assetId,
-      ignore_duplicates: options.ignoreDuplicates ?? false,
-    }),
+    body: JSON.stringify({ asset_id: assetId }),
   })
 
-  if (!res.ok) {
-    const body = await parseJsonSafe<Record<string, unknown>>(res)
-    throw new Error(extractErrorMessage(res.status, body, 'Failed to finalize upload'))
-  }
+  if (!res.ok) throw await errorFrom(res)
 
   const data = (await res.json()) as { status: string; asset_id?: string }
   return { status: data.status, assetId: data.asset_id }

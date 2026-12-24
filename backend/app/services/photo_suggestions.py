@@ -1,0 +1,157 @@
+"""Ratings and picks the AI suggests. They only count once the user takes them over."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from typing import NamedTuple
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from .metadata_states import ensure_states_for_links
+
+_STARS_FROM = ((85, 5), (70, 4), (50, 3), (30, 2))
+#: A pick belongs into a portfolio, and among the best photos of the whole library.
+PICK_FROM = 85
+PICK_SHARE = 0.01
+#: So that a small library can have picks as well.
+MIN_PICKS = 3
+
+
+class Suggestion(NamedTuple):
+    rating: int
+    pick: bool
+
+
+def stars(score: int) -> int:
+    return next((stars for limit, stars in _STARS_FROM if score >= limit), 1)
+
+
+async def pick_limit(db: AsyncSession, user_id: UUID) -> int:
+    """The score from which photos are picks. More good photos raise it."""
+    analysis = models.PhotoAnalysis
+    rows = await db.execute(
+        select(analysis.score, func.count())
+        .join(models.Asset, models.Asset.id == analysis.asset_id)
+        .where(
+            analysis.user_id == user_id,
+            analysis.score.is_not(None),
+            models.Asset.status == models.AssetStatus.READY,
+        )
+        .group_by(analysis.score)
+        .order_by(analysis.score.desc())
+    )
+    counts = [tuple(row) for row in rows]
+    allowed = max(MIN_PICKS, math.ceil(sum(n for _, n in counts) * PICK_SHARE))
+    limit, better = 101, 0
+    for score, count in counts:
+        better += count
+        # The very best stay picks, even if more of them are equal than allowed.
+        if score < PICK_FROM or (better > allowed and limit <= 100):
+            break
+        limit = score
+    return limit
+
+
+async def load_suggestions(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID] | Select
+) -> dict[UUID, Suggestion]:
+    analysis = models.PhotoAnalysis
+    rows = await db.execute(
+        select(analysis.asset_id, analysis.score).where(
+            analysis.user_id == user_id,
+            analysis.score.is_not(None),
+            analysis.asset_id.in_(asset_ids),
+        )
+    )
+    scores = {asset_id: score for asset_id, score in rows}
+    if not scores:
+        return {}
+    limit = await pick_limit(db, user_id)
+    return {id_: Suggestion(stars(s), s >= limit) for id_, s in scores.items()}
+
+
+async def pick_condition(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
+    limit = await pick_limit(db, user_id)
+    analysis = models.PhotoAnalysis
+    return models.Asset.id.in_(
+        select(analysis.asset_id).where(
+            analysis.user_id == user_id, analysis.score >= limit
+        )
+    )
+
+
+def is_rated(state: models.MetadataState) -> bool:
+    return bool(state.rating or state.picked or state.rejected)
+
+
+class Accepted(NamedTuple):
+    changed: list[tuple[models.Asset, models.MetadataState]]
+    #: Photos the user has rated already. They keep that.
+    kept: int
+    #: A rating belongs to a photo in a project.
+    without_project: int
+
+
+async def _links(
+    db: AsyncSession, user_id: UUID, condition: ColumnElement[bool]
+) -> list[tuple[models.Asset, models.ProjectAsset]]:
+    rows = await db.execute(
+        select(models.Asset, models.ProjectAsset)
+        .join(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
+        .where(
+            models.Asset.user_id == user_id,
+            models.ProjectAsset.user_id == user_id,
+            models.ProjectAsset.removed_at.is_(None),
+            condition,
+        )
+    )
+    return [tuple(row) for row in rows]
+
+
+async def accept(
+    db: AsyncSession,
+    user_id: UUID,
+    asset_ids: Sequence[UUID],
+    project_id: UUID | None = None,
+) -> Accepted:
+    """Take over the suggestions for photos without a rating of the user."""
+    suggestions = await load_suggestions(db, user_id, asset_ids)
+    if not suggestions:
+        return Accepted([], 0, 0)
+    chosen = models.ProjectAsset.asset_id.in_(suggestions)
+    if project_id:
+        chosen &= models.ProjectAsset.project_id == project_id
+    links = await _links(db, user_id, chosen)
+    # RAW and JPEG of one photo always have the same rating.
+    pairs = {link.pair_id: suggestions[a.id] for a, link in links if link.pair_id}
+    if pairs:
+        known = {link.id for _, link in links}
+        partners = await _links(db, user_id, models.ProjectAsset.pair_id.in_(pairs))
+        links += [(a, link) for a, link in partners if link.id not in known]
+    states = await ensure_states_for_links(db, [link for _, link in links])
+    changed, kept = [], set()
+    for asset, link in links:
+        state = states[link.id]
+        if is_rated(state):
+            kept.add(asset.id)
+            continue
+        suggestion = pairs.get(link.pair_id) or suggestions[asset.id]
+        state.rating, state.picked = suggestion.rating, suggestion.pick
+        changed.append((asset, state))
+    linked = {asset.id for asset, _ in links}
+    return Accepted(changed, len(kept), len(suggestions.keys() - linked))
+
+
+async def take_back(
+    db: AsyncSession, user_id: UUID, link_ids: Sequence[UUID]
+) -> list[tuple[models.Asset, models.MetadataState]]:
+    """Undo ``accept``. Photos without a rating were the only ones it changed."""
+    links = await _links(db, user_id, models.ProjectAsset.id.in_(link_ids))
+    states = await ensure_states_for_links(db, [link for _, link in links])
+    for state in states.values():
+        state.rating, state.picked = 0, False
+    return [(asset, states[link.id]) for asset, link in links]

@@ -1,56 +1,28 @@
-import { requireBase } from './base'
+import { read } from './early'
+import { errorFrom, request } from './request'
 
 export type AuthUser = {
   id: string
   email: string
 }
 
-async function parseAuthResponse(res: Response): Promise<AuthUser> {
-  if (!res.ok) {
-    const message = (await res.text().catch(() => '')) || 'Authentication failed'
-    throw new Error(message)
-  }
-  return (await res.json()) as AuthUser
-}
+export type Credentials = { email: string; password: string }
 
-export async function signup(payload: { email: string; password: string }): Promise<AuthUser> {
-  const res = await fetch(requireBase('/auth/signup'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  })
-  return parseAuthResponse(res)
-}
+const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
-export async function login(payload: { email: string; password: string }): Promise<AuthUser> {
-  const res = await fetch(requireBase('/auth/login'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  })
-  return parseAuthResponse(res)
-}
-
-export async function logout(): Promise<void> {
-  const res = await fetch(requireBase('/auth/logout'), {
-    method: 'POST',
-    credentials: 'include',
-  })
-  if (!res.ok && res.status !== 204) {
-    const message = (await res.text().catch(() => '')) || 'Failed to log out'
-    throw new Error(message)
-  }
-}
+export const signup = (payload: Credentials) => post<AuthUser>('/auth/signup', payload)
+export const login = (payload: Credentials) => post<AuthUser>('/auth/login', payload)
+export const logout = () => post<void>('/auth/logout')
+/** Creates an account for somebody else. */
+export const addAccount = (payload: Credentials) => post<AuthUser>('/auth/accounts', payload)
+export const changePassword = (payload: { current_password: string; new_password: string }) =>
+  post<void>('/auth/password', payload)
+/** Whether the server still waits for its first account. */
+export const signupOpen = () => request<{ open: boolean }>('/auth/signup').then(({ open }) => open)
 
 export async function me(): Promise<AuthUser> {
-  const res = await fetch(requireBase('/auth/me'), {
-    credentials: 'include',
-  })
-  if (!res.ok) {
-    const message = (await res.text().catch(() => '')) || 'Not authenticated'
-    throw new Error(message)
-  }
+  const res = await read('/auth/me')
+  if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as AuthUser
 }

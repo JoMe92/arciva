@@ -24,7 +24,10 @@ class _FakeRedisSettings:
         return cls()
 
 
-sys.modules.setdefault("arq", types.SimpleNamespace(create_pool=_fake_create_pool))
+sys.modules.setdefault(
+    "arq",
+    types.SimpleNamespace(create_pool=_fake_create_pool, cron=lambda *a, **k: None),
+)
 sys.modules.setdefault(
     "arq.connections", types.SimpleNamespace(RedisSettings=_FakeRedisSettings)
 )
@@ -294,7 +297,10 @@ async def test_delete_project_keep_assets(client, TestSessionLocal):
         )
         asset_row = result.scalar_one_or_none()
         assert asset_row is not None
-        assert asset_row.reference_count == 0
+        links = await session.scalars(
+            select(models.ProjectAsset).where(models.ProjectAsset.asset_id == asset_id)
+        )
+        assert links.all() == []
 
     # files remain on disk
     assert original_path.exists()
@@ -358,5 +364,6 @@ async def test_delete_project_remove_assets(client, TestSessionLocal):
         )
         assert result.scalar_one_or_none() is None
 
-    assert not original_path.exists()
-    assert not thumb_path.exists()
+    # The photo is in the trash, so its files are still there.
+    assert original_path.exists()
+    assert thumb_path.exists()

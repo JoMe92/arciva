@@ -12,10 +12,11 @@ type QuickFixCurvesProps = {
     sliderEvents: Pick<SliderControlProps, 'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'>
 }
 
-type Channel = 'master' | 'red' | 'green' | 'blue'
+type Channel = 'master' | 'luminance' | 'red' | 'green' | 'blue'
 
 const CHANNELS: { id: Channel; label: string; color: string }[] = [
     { id: 'master', label: 'RGB', color: 'var(--text,#1F1E1B)' },
+    { id: 'luminance', label: 'Light', color: 'var(--text,#1F1E1B)' },
     { id: 'red', label: 'Red', color: '#EF4444' }, // red-500
     { id: 'green', label: 'Green', color: '#22C55E' }, // green-500
     { id: 'blue', label: 'Blue', color: '#3B82F6' }, // blue-500
@@ -44,7 +45,7 @@ export function QuickFixCurves({ state, onChange, disabled, onReset, sliderEvent
         <QuickFixGroup title="Curves">
             <div className="space-y-4">
                 {/* Channel Select */}
-                <div className="grid grid-cols-4 gap-1 p-1 bg-[var(--surface-muted,#F3EBDD)] rounded-lg border border-[var(--border,#EDE1C6)]">
+                <div className="grid grid-cols-5 gap-1 p-1 bg-[var(--surface-muted,#F3EBDD)] rounded-lg border border-[var(--border,#EDE1C6)]">
                     {CHANNELS.map((channel) => {
                         const isActive = activeChannel === channel.id
                         return (
@@ -83,7 +84,7 @@ export function QuickFixCurves({ state, onChange, disabled, onReset, sliderEvent
                     value={state.intensity}
                     min={0}
                     max={1}
-                    step={0.05}
+                    initial={1}
                     disabled={disabled}
                     onChange={(value) =>
                         onChange((prev) => ({ ...prev, intensity: value }))

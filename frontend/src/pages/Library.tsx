@@ -1,58 +1,36 @@
 import React, { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
+import { startImport } from '../features/hub/importPhotos'
 import { ImportIcon } from '../features/workspace/components/icons'
-import { initDirectUpload, putUpload, completeUpload } from '../shared/api/uploads'
+import LinkIcon from '../shared/icons/LinkIcon'
+import MapIcon from '../shared/icons/MapIcon'
+import SimilarIcon from '../shared/icons/SimilarIcon'
+import TrashIcon from '../shared/icons/TrashIcon'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { droppedFiles } from '../shared/droppedFiles'
+import { isPhotoFile, photoFiles } from '../shared/photoFiles'
 
-/** Thumbnails of new photos appear a little later, so the list is read again. */
-const REFRESH_DELAYS_MS = [0, 3000, 10000]
-
-type Upload = { done: number; total: number; failed: string[] }
+/** Pages that belong to the library. */
+const LINKS = [
+  { to: '/map', label: 'Map', Icon: MapIcon },
+  { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
+  { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
+  { to: '/trash', label: 'Trash', Icon: TrashIcon },
+]
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const { compact } = useCompactLayout()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [upload, setUpload] = useState<Upload | null>(null)
+  const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
-  const uploading = upload !== null && upload.done < upload.total
 
-  const processFiles = async (files: File[]) => {
-    if (!files.length || uploading) return
-    let progress: Upload = { done: 0, total: files.length, failed: [] }
-    setUpload(progress)
-    for (const [index, file] of files.entries()) {
-      try {
-        const init = await initDirectUpload({
-          filename: file.name,
-          sizeBytes: file.size,
-          mimeType: file.type || 'application/octet-stream',
-        })
-        await putUpload(init.assetId, file, init.uploadToken)
-        await completeUpload(init.assetId, init.uploadToken, {})
-      } catch (err) {
-        console.error(`Failed to upload ${file.name}:`, err)
-        progress = { ...progress, failed: [...progress.failed, file.name] }
-      }
-      progress = { ...progress, done: index + 1 }
-      setUpload(progress)
-    }
-
-    for (const delay of REFRESH_DELAYS_MS) {
-      setTimeout(() => {
-        void queryClient.invalidateQueries({
-          predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
-        })
-      }, delay)
-    }
-    if (!progress.failed.length) {
-      // By then another import may be running, which keeps its own progress.
-      setTimeout(() => setUpload((current) => (current === progress ? null : current)), 1500)
-    }
-  }
+  const importFiles = (files: File[]) => startImport(files.filter(isPhotoFile), queryClient)
 
   return (
     <div
@@ -68,20 +46,42 @@ export default function Library() {
       onDrop={(event) => {
         event.preventDefault()
         setDragActive(false)
-        void processFiles(Array.from(event.dataTransfer.files))
+        void droppedFiles(event.dataTransfer).then(importFiles)
       }}
     >
-      <AppHeader title="Library">
+      <AppHeader
+        title="Library"
+        menuItems={LINKS.map(({ to, label, Icon }) => ({
+          key: to,
+          label,
+          icon: <Icon className="h-5 w-5" />,
+          onSelect: () => navigate(to),
+        }))}
+      >
+        {compact
+          ? null
+          : LINKS.map(({ to, label, Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-label={label}
+                title={label}
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted xl:px-4"
+              >
+                <Icon className="h-4 w-4" />
+                {/* Narrower windows have no room for the names. */}
+                <span className="max-xl:hidden">{label}</span>
+              </Link>
+            ))}
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
           aria-label="Import photos"
           title="Import photos"
           className={
             compact
               ? 'icon-button'
-              : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)] disabled:opacity-50'
+              : 'inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
           }
         >
           <ImportIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
@@ -91,7 +91,11 @@ export default function Library() {
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
-          <ImageHubBrowser mode="page" />
+          <ImageHubBrowser
+            mode="page"
+            onPickingChanged={setPicking}
+            onImport={() => fileInputRef.current?.click()}
+          />
         </div>
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
@@ -100,54 +104,17 @@ export default function Library() {
           </div>
         ) : null}
       </main>
-      {compact ? <BottomNav /> : null}
-
-      {upload ? (
-        <div
-          role="status"
-          className="fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-80"
-        >
-          <div className="mb-2 flex items-center justify-between font-semibold">
-            <span>{uploading ? 'Importing photos…' : 'Import finished'}</span>
-            <span className="text-xs text-[var(--text-muted,#6B645B)]">
-              {upload.done} / {upload.total}
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
-            <div
-              className="h-full bg-[var(--primary,#A56A4A)] transition-all"
-              style={{ width: `${(upload.done / upload.total) * 100}%` }}
-            />
-          </div>
-          {upload.failed.length ? (
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <p className="min-w-0 break-words text-xs">
-                Not imported: {upload.failed.slice(0, 3).join(', ')}
-                {upload.failed.length > 3 ? ` and ${upload.failed.length - 3} more` : ''}
-              </p>
-              {uploading ? null : (
-                <button
-                  type="button"
-                  onClick={() => setUpload(null)}
-                  className="h-11 flex-shrink-0 px-2 font-semibold underline"
-                >
-                  Close
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {compact && !picking ? <BottomNav /> : null}
 
       <input
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept={photoFiles()}
         aria-label="Photos to import"
         className="hidden"
         onChange={(event) => {
-          void processFiles(Array.from(event.target.files ?? []))
+          importFiles(Array.from(event.target.files ?? []))
           event.target.value = ''
         }}
       />

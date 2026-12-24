@@ -1,0 +1,61 @@
+import React from 'react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import Trash from '../Trash'
+import { deleteForGood, fetchTrash, restoreFromTrash } from '../../shared/api/trash'
+import { ThemeProvider } from '../../shared/theme'
+
+vi.mock('../../shared/api/trash', () => ({
+  fetchTrash: vi.fn(),
+  moveToTrash: vi.fn(),
+  restoreFromTrash: vi.fn(),
+  deleteForGood: vi.fn(),
+}))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const photo = (id: string) => ({
+  asset_id: id,
+  original_filename: `${id}.jpg`,
+  type: 'JPEG' as const,
+})
+
+describe('Trash', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(fetchTrash).mockResolvedValue({
+      assets: [photo('one'), photo('two')],
+      total: 2,
+      next_cursor: null,
+      retention_days: 30,
+    })
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/trash']}>
+            <Trash />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    )
+  })
+
+  it('restores the selected photos', async () => {
+    expect(await screen.findByText(/2 photos\. Deleted for good after 30 days/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^two.jpg/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+    expect(await screen.findByText('1 photo restored.')).toBeInTheDocument()
+  })
+
+  it('empties the trash only after a confirmation', async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Empty trash' }))
+    const dialog = screen.getByRole('dialog', { name: 'Empty trash' })
+    expect(deleteForGood).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete for good' }))
+    await waitFor(() => expect(deleteForGood).toHaveBeenCalledWith('all'))
+  })
+})

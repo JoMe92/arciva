@@ -16,6 +16,10 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo is imported directly into the library
 - **THEN** it appears in the library
 
+#### Scenario: Slow processing
+- **WHEN** the server needs a long time to process an imported photo
+- **THEN** the open library shows the photo as soon as it is ready
+
 #### Scenario: Photo in several projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once
@@ -43,6 +47,67 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Smart albums
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+
+#### Scenario: New photo
+- **WHEN** a photo that matches an album is imported after the album was saved
+- **THEN** the album shows it
+
+#### Scenario: Same name
+- **WHEN** a user saves filters under a name that one of their albums has
+- **THEN** the filters of that album are replaced
+
+#### Scenario: Delete
+- **WHEN** a user deletes an album
+- **THEN** its photos stay in the library
+
+#### Scenario: Nothing to save
+- **WHEN** no search and no filter is set, or the photos were searched by their meaning
+- **THEN** saving is not offered
+
+### Requirement: Map
+The library SHALL show on a map where photos were taken, from the metadata of the files or as the user chose, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
+
+#### Scenario: Photos close to each other
+- **WHEN** several photos are so close that their markers would cover each other
+- **THEN** one marker shows their number, and choosing it goes closer
+
+#### Scenario: From the map to the library
+- **WHEN** a user chooses "Show in library"
+- **THEN** the library shows only the photos of the visible part, until the user removes this filter
+
+#### Scenario: No place in the file
+- **WHEN** a file has no place, or the camera wrote zeros because it had no signal
+- **THEN** the photo is not on the map
+
+#### Scenario: Photos of earlier versions
+- **WHEN** Arciva is updated from a version without the map
+- **THEN** the photos that are already there appear on it, without importing them again
+
+### Requirement: Choose the place
+A user SHALL be able to choose where one or many own photos were taken: on a map, by the name of a town, by coordinates, or from GPS tracks in GPX files. They SHALL be able to remove the place and to return to the one in the file. The original file MUST NOT change. Both files of a JPEG and RAW pair SHALL get the same place. Searching for a town MUST NOT ask other servers.
+
+#### Scenario: Photos without a place
+- **WHEN** a user selects 40 photos and chooses a town
+- **THEN** all of them are on the map there, and one undo restores the previous places
+
+#### Scenario: Track
+- **WHEN** a user chooses a GPX file and the time zone of the camera
+- **THEN** each photo gets the place between the two track points around its capture time, and the user is told how many photos stayed the same
+
+#### Scenario: No track point near
+- **WHEN** the nearest track point is more than 15 minutes away, and the device did not rest at one place
+- **THEN** the photo stays as it is
+
+#### Scenario: Photo with a place
+- **WHEN** a photo has a place already and the user did not choose to replace it
+- **THEN** the track does not change it
+
+#### Scenario: Photo of somebody else
+- **WHEN** a request contains a photo of another account
+- **THEN** this photo is not changed
+
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
 
@@ -64,3 +129,218 @@ When a user adds photos from the library to a project, the library SHALL offer e
 #### Scenario: Half of a pair is missing
 - **WHEN** the project contains only the RAW or only the JPEG file of a pair
 - **THEN** the pair can be selected and only the missing file is added
+
+### Requirement: Projects of any size
+A project SHALL show all of its photos, regardless of their number.
+
+#### Scenario: More than 1,000 photos
+- **WHEN** a user opens a project with 5,000 photos
+- **THEN** all 5,000 are in the grid, in the date filter and in the total
+
+### Requirement: Response time with many photos
+Listing photos SHALL use indexes and SHALL NOT read data that the list does not show.
+
+#### Scenario: Library with 5,000 photos on a Raspberry Pi 5
+- **WHEN** a client requests the first page of the library
+- **THEN** the server answers within 200 ms
+
+#### Scenario: Update of an existing installation
+- **WHEN** a version with a new index starts with an older database
+- **THEN** the index is created and no data changes
+
+### Requirement: Jump to a date
+When a list sorted by date is much longer than the screen, the library SHALL show the month of the photos while scrolling, and SHALL offer a handle that leads to any position in the list.
+
+#### Scenario: Old photo on a phone
+- **WHEN** a user drags the handle to the end of a library with 5,000 photos
+- **THEN** the oldest photos and their month are shown
+
+#### Scenario: Photos at the destination
+- **WHEN** a user drags the handle across half of the library within a second
+- **THEN** only the photos at the destination are loaded and shown
+
+#### Scenario: Few photos
+- **WHEN** the photos fill less than three screens
+- **THEN** there is no handle
+
+#### Scenario: Keyboard
+- **WHEN** the handle has the focus and a user presses End
+- **THEN** the oldest photos are shown
+
+#### Scenario: Older photos cannot be loaded
+- **WHEN** the connection fails while older photos load
+- **THEN** the loaded photos stay, a message offers to try again, and scrolling sends no more requests
+
+### Requirement: Import day
+Photos without a capture date SHALL be grouped and filtered by the day of their import in the time zone of the server.
+
+#### Scenario: Import after midnight
+- **WHEN** a photo without a capture date is imported at 00:10 local time
+- **THEN** the date list shows it under this day
+
+### Requirement: Search what is known about a photo
+The search SHALL cover file name, project name, project tags, camera, lens, keywords, title, description and date of a photo. With several words, a photo SHALL match each of them.
+
+#### Scenario: Camera and month
+- **WHEN** a user searches for "fujifilm may 2024"
+- **THEN** only photos taken with a Fujifilm camera in May 2024 are shown
+
+#### Scenario: Project and file name
+- **WHEN** a user searches for a word of a project name and a part of a file name
+- **THEN** the photos of that project with this file name are shown
+
+#### Scenario: Photos imported before
+- **WHEN** a version with this search starts with an older database
+- **THEN** the photos already imported can be found by camera and lens
+
+### Requirement: Filter by camera and lens
+The filters SHALL offer the cameras and lenses of the photos in the library with the number of photos, and SHALL leave out a choice that the library has no values for.
+
+#### Scenario: One camera
+- **WHEN** a user chooses a camera
+- **THEN** only photos taken with it are shown
+
+#### Scenario: No metadata
+- **WHEN** no photo in the library names a camera
+- **THEN** the filters have no choice of cameras
+
+#### Scenario: From the filters to the photos
+- **WHEN** a user has chosen filters on a phone, upright or sideways
+- **THEN** a button on the screen names the number of photos and closes the filters
+
+### Requirement: From the library to a project
+The library SHALL add selected photos, and an open photo, to an existing or a new project without leaving the library.
+
+#### Scenario: Selected photos
+- **WHEN** a user selects photos, chooses "Add to project" and picks a project
+- **THEN** the photos are in the project, and a message names it and leads to it
+
+#### Scenario: New project
+- **WHEN** a user enters the name of a new project instead
+- **THEN** the project is created with the photos
+
+#### Scenario: Open photo
+- **WHEN** a user adds the open photo to a project
+- **THEN** the project appears below the photo
+
+#### Scenario: Already in the project
+- **WHEN** a project contains all of the photos
+- **THEN** it cannot be picked and says so
+
+#### Scenario: Ratings and edits
+- **WHEN** a photo is in another project and the user keeps ratings and edits
+- **THEN** it has the rating and the edits of the project it was added to last
+
+#### Scenario: Many photos
+- **WHEN** 500 photos are added to a project on a Raspberry Pi 5
+- **THEN** the server needs less than one second
+
+### Requirement: Select photos of the library
+The library SHALL show which photos are selected and which can be, and SHALL offer to select all of them with one action.
+
+#### Scenario: Select all
+- **WHEN** a user starts to select, taps "Select all" and all photos of the source are loaded
+- **THEN** all photos that match the filters are selected
+
+#### Scenario: Keyboard
+- **WHEN** a user presses Ctrl + A in the library
+- **THEN** all photos are selected instead of the text of the page
+
+#### Scenario: Phone
+- **WHEN** photos are selected on a phone
+- **THEN** adding them to a project, turning them and moving them to the trash are at the bottom of the screen, each with a text
+
+### Requirement: Zoom in the library
+The photo viewer of the library SHALL magnify a photo with a pinch, a double tap or double click, the mouse wheel, and the keys "+" and "-", around the place where the fingers or the pointer are. The controls of the viewer SHALL keep their size. A magnified photo SHALL show the real pixels of the original as soon as they have arrived.
+
+#### Scenario: Double tap
+- **WHEN** a user double taps a place of the photo
+- **THEN** the photo is magnified and that place stays below the finger
+- **AND** another double tap shows the whole photo again
+
+#### Scenario: Look around
+- **WHEN** a user drags a magnified photo with one finger or the mouse
+- **THEN** the photo moves up to its edges, and no other photo is shown
+
+#### Scenario: Next photo
+- **WHEN** a user goes to another photo while one is magnified
+- **THEN** the other photo is shown as a whole
+
+#### Scenario: Keyboard
+- **WHEN** a user presses "+", "-" or "0" in the viewer
+- **THEN** the photo is magnified, reduced, or shown as a whole
+
+### Requirement: Export and share in the library
+The library SHALL offer to export the selected photos and the photo in the viewer, on phones including the share sheet of the device.
+
+#### Scenario: Selected photos
+- **WHEN** photos of the library are selected
+- **THEN** "Export" is among the actions, on a phone at the bottom of the screen
+
+#### Scenario: One photo
+- **WHEN** a user chooses "Export" or presses E in the viewer
+- **THEN** the export dialog opens for this photo
+
+### Requirement: Details in the library
+The viewer of the library SHALL show capture date, camera, lens and exposure of a photo on request, and all data of its file.
+
+#### Scenario: Open the details
+- **WHEN** a user chooses "Info" or presses I in the viewer
+- **THEN** capture date, camera, lens, exposure, dimensions, name and size of the file are shown as far as they are known
+
+#### Scenario: Wrong date
+- **WHEN** a user chooses the capture date in the details
+- **THEN** the date can be changed
+
+#### Scenario: Phone held upright
+- **WHEN** a photo is open on a phone that is 360 px wide
+- **THEN** its date and its position in the library are readable completely
+
+### Requirement: Texts of photos
+A user SHALL be able to change title, caption, keywords and copyright of one or many of their photos, in the library and in projects. The texts apply to the photo everywhere and to both files of a RAW and JPEG pair. The search SHALL find them, and no longer what they replace. The original file MUST NOT be changed.
+
+#### Scenario: Several photos
+- **WHEN** a user selects photos, fills in the copyright and adds a keyword
+- **THEN** all of them have this copyright, the keyword is added to those each photo had, and title and caption stay as they were
+
+#### Scenario: Remove a text of the file
+- **WHEN** a user empties the title of a photo whose file has one
+- **THEN** the photo has no title, and the search does not find the old one
+
+#### Scenario: Undo
+- **WHEN** a user takes the change back
+- **THEN** every photo has the texts it had before
+
+#### Scenario: Caption by the AI
+- **WHEN** a user wrote or emptied the caption and the AI describes the photo afterwards
+- **THEN** the caption of the user stays
+
+### Requirement: Similar photos
+The library SHALL lead to a page that shows groups of photos that show nearly the same, the newest first, and SHALL suggest one photo of each group. It SHALL NOT remove or mark photos on its own.
+
+#### Scenario: Several shots of a scene
+- **WHEN** the library has several shots of one scene
+- **THEN** they form one group, and photos of other scenes are not in it
+
+#### Scenario: RAW and JPEG
+- **WHEN** a shot has a RAW and a JPEG file
+- **THEN** both count as one photo, and go to the trash together
+
+#### Scenario: Keep the best
+- **WHEN** a user chooses "Keep only the best" and moves the marked photos to the trash
+- **THEN** only the suggested photo stays, and one step brings the others back
+
+#### Scenario: Nothing similar
+- **WHEN** no photos are similar
+- **THEN** the page says so and leads back to the library
+
+### Requirement: Look closely at similar photos
+A photo of a group SHALL open in a large view that steps through the shots of the group and keeps the magnified place.
+
+#### Scenario: Same detail
+- **WHEN** a user magnifies a detail and goes to the next shot
+- **THEN** the same place is shown at the same size
+
+#### Scenario: Back on a phone
+- **WHEN** a user uses the back gesture in the large view
+- **THEN** the groups are shown with the marks as they were

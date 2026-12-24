@@ -4,7 +4,7 @@
  * 
  * REWRITTEN LOCALLY TO FIX WASM LOADING PATH
  */
-import init, { QuickFixRenderer, init_panic_hook, RendererOptions, ProcessOptions } from '@JoMe92/quickfix-renderer/quickfix_renderer.js';
+import init, { QuickFixRenderer, init_panic_hook, RendererOptions, ProcessOptions, find_heal_source, refine_mask } from '@JoMe92/quickfix-renderer/quickfix_renderer.js';
 import wasmUrl from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url';
 
 const ctx = self as any;
@@ -18,6 +18,18 @@ let sourceImage: Uint8Array | null = null;
 let sourceWidth = 0;
 let sourceHeight = 0;
 
+// A smaller copy for renders while a slider moves
+const DRAFT_SOURCE = 'draft';
+const DRAFT_EDGE = 960;
+let draftImage: { data: Uint8Array; width: number; height: number } | null = null;
+
+function readPixels(image: ImageBitmap, width: number, height: number): Uint8Array {
+    const context = new OffscreenCanvas(width, height).getContext('2d');
+    if (!context) throw new Error("Could not get OffscreenCanvas context");
+    context.drawImage(image, 0, 0, width, height);
+    return new Uint8Array(context.getImageData(0, 0, width, height).data.buffer);
+}
+
 /**
  * Initializes the WASM module if not already initialized.
  */
@@ -30,6 +42,10 @@ async function initializeWasm() {
         }) as Promise<void>;
     }
     return wasmInitPromise;
+}
+
+function answer(requestId: number, value: unknown, transfer: Transferable[] = []) {
+    ctx.postMessage({ type: 'RESULT', payload: { requestId, value } }, transfer);
 }
 
 ctx.onmessage = async (e: MessageEvent) => {
@@ -73,14 +89,16 @@ ctx.onmessage = async (e: MessageEvent) => {
                 const w = payload.width;
                 const h = payload.height;
 
+                draftImage = null;
                 if (newImage instanceof ImageBitmap) {
-                    const osc = new OffscreenCanvas(w, h);
-                    const osCtx = osc.getContext('2d');
-                    if (!osCtx)
-                        throw new Error("Could not get OffscreenCanvas context");
-                    osCtx.drawImage(newImage, 0, 0);
-                    const id = osCtx.getImageData(0, 0, w, h);
-                    sourceImage = new Uint8Array(id.data.buffer);
+                    sourceImage = readPixels(newImage, w, h);
+                    const scale = DRAFT_EDGE / Math.max(w, h);
+                    if (scale < 1) {
+                        const width = Math.max(1, Math.round(w * scale));
+                        const height = Math.max(1, Math.round(h * scale));
+                        draftImage = { data: readPixels(newImage, width, height), width, height };
+                    }
+                    newImage.close();
                 }
                 else {
                     sourceImage = new Uint8Array(newImage);
@@ -95,8 +113,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 if (!renderer)
                     throw new Error("Renderer not initialized");
 
-                const { requestId, imageData, adjustments } = msg.payload;
-                console.log('[Worker] Received adjustments:', JSON.stringify(adjustments).substring(0, 500));
+                const { requestId, imageData, adjustments, sourceId } = msg.payload;
                 let { width, height } = msg.payload;
 
                 if (requestId < latestRequestId) {
@@ -136,6 +153,8 @@ ctx.onmessage = async (e: MessageEvent) => {
                     } else {
                         data = new Uint8Array(imageData);
                     }
+                } else if (sourceId === DRAFT_SOURCE && draftImage) {
+                    ({ data, width, height } = draftImage);
                 } else if (sourceImage) {
                     // Use locally cached source image
                     // Note: We are keeping the local cache for now to ensure stability 
@@ -198,6 +217,42 @@ ctx.onmessage = async (e: MessageEvent) => {
                 // Transfer the buffer
                 ctx.postMessage(frameResponse, [resultBuffer]);
                 finalResult.free();
+                break;
+            }
+
+            case 'SET_NAMED_IMAGE': {
+                const { name, data, width, height } = msg.payload;
+                renderer?.set_image(name, new Uint8Array(data), width, height);
+                break;
+            }
+
+            case 'REMOVE_NAMED_IMAGE':
+                renderer?.remove_image(msg.payload.name);
+                break;
+
+            case 'LAYER_MASK': {
+                const { requestId, adjustments, index, sourceId } = msg.payload;
+                if (!renderer || !sourceImage) throw new Error("No source image set");
+                const source = (sourceId === DRAFT_SOURCE && draftImage) ||
+                    { data: sourceImage, width: sourceWidth, height: sourceHeight };
+                const mask = renderer.layer_mask(source.data, source.width, source.height, adjustments, index);
+                const value = { data: mask.data, width: mask.width, height: mask.height };
+                mask.free();
+                answer(requestId, value, [value.data.buffer]);
+                break;
+            }
+
+            case 'HEAL_SOURCE': {
+                const { requestId, strokes } = msg.payload;
+                if (!sourceImage) throw new Error("No source image set");
+                answer(requestId, find_heal_source(sourceImage, sourceWidth, sourceHeight, strokes) ?? null);
+                break;
+            }
+
+            case 'REFINE_MASK': {
+                const { requestId, data, mask, width, height, radius } = msg.payload;
+                const value = refine_mask(new Uint8Array(data), new Uint8Array(mask), width, height, radius);
+                answer(requestId, value, [value.buffer]);
                 break;
             }
 

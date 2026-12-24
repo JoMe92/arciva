@@ -12,6 +12,7 @@ type RenderRequest = {
   asset: WorkerAsset
   url: string
   adjustments: QuickFixAdjustments
+  draft: boolean
 }
 
 export type RenderedPreview = {
@@ -29,7 +30,8 @@ export type RenderedPreview = {
  */
 export function useQuickFixRenderer(
   asset: WorkerAsset | null,
-  adjustments: QuickFixAdjustments | null
+  adjustments: QuickFixAdjustments | null,
+  draft = false
 ) {
   const [rendered, setRendered] = useState<RenderedPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +59,7 @@ export function useQuickFixRenderer(
       pendingRef.current = null
       return
     }
-    pendingRef.current = { asset, url, adjustments }
+    pendingRef.current = { asset, url, adjustments, draft }
 
     const signal = abortRef.current?.signal
     if (!signal) return
@@ -70,7 +72,12 @@ export function useQuickFixRenderer(
         const request = pendingRef.current
         pendingRef.current = null
         try {
-          const image = await renderPhoto(request.url, request.adjustments, signal)
+          const image = await renderPhoto(
+            { url: request.url, assetId: request.asset.id },
+            request.adjustments,
+            signal,
+            request.draft
+          )
           if (signal.aborted) return
           setRendered({
             assetId: request.asset.id,
@@ -90,7 +97,7 @@ export function useQuickFixRenderer(
     }
     void run()
     // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
-  }, [assetId, url, adjustments])
+  }, [assetId, url, adjustments, draft])
 
   // Never show a render that belongs to another photo or to removed adjustments.
   const current = rendered && adjustments && rendered.assetId === assetId ? rendered : null

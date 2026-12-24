@@ -1,0 +1,5 @@
+- [x] 1. Menu of the project: usable entries, groups
+- [x] 2. "Auto" with the shared menu
+- [x] 3. "Edit" and "Info" everywhere
+- [x] 4. Tests
+- [x] 5. Walk through at 390×844, 844×390 and 1440×900

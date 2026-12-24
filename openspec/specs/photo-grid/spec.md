@@ -1,0 +1,61 @@
+# photo-grid Specification
+
+## Purpose
+Define how grids of photos keep their place and how large their thumbnails are, in the library, the trash and projects.
+
+## Requirements
+
+### Requirement: Keep the place when the layout changes
+A grid of photos SHALL keep the photo at the top of the screen there when its columns or rows change. Returning to the previous layout without scrolling SHALL restore the previous view.
+
+#### Scenario: Turn the phone
+- **WHEN** a user has scrolled to a photo in a list of 5,000 photos and turns the phone
+- **THEN** this photo is on the screen, and turning back shows the same photos as before
+
+#### Scenario: Grid and list
+- **WHEN** a user changes the library from grid to list, or the size of the thumbnails
+- **THEN** the photo that was at the top is still on the screen
+
+### Requirement: Return to the last photo
+Leaving an open photo SHALL show this photo in the grid. The grid MUST NOT move if the photo is already completely visible.
+
+#### Scenario: Swipe through photos
+- **WHEN** a user opens a photo, swipes 30 photos further and goes back to the grid
+- **THEN** the grid shows the last photo
+
+### Requirement: Return to a list
+The library SHALL return with the source, search, filters and place that it had, and a project with its place, when the user comes back within five minutes. Logging out MUST forget them.
+
+#### Scenario: Project and back
+- **WHEN** a user filters the library, scrolls down, opens a project and goes back
+- **THEN** the library shows the same photos as before
+
+### Requirement: Thumbnail size on phones
+On compact screens, a pinch on a grid SHALL change the number of columns, at least two, and keep the photo between the fingers in its row on the screen. The settings SHALL offer small, medium and large thumbnails for everybody who cannot pinch. Library, trash and projects SHALL share the size, also after a restart.
+
+#### Scenario: Skim
+- **WHEN** a user pinches two fingers together on the library at 390 px width
+- **THEN** it shows more photos per row, and so does the next project
+
+#### Scenario: Without gestures
+- **WHEN** a user chooses large thumbnails in the settings at 390 px width
+- **THEN** library and projects show two photos per row
+
+### Requirement: Stacks
+A user SHALL be able to put photos of a project on a stack, choose the photo on top, and dissolve the stack. A closed stack SHALL show only the photo on top with the number of photos, and actions SHALL apply only to this photo. The files of a RAW and JPEG pair MUST stay in the same stack. Stacks SHALL be stored for each project, and MUST NOT be visible to other accounts.
+
+#### Scenario: Stack a series
+- **WHEN** a user selects three photos and stacks them
+- **THEN** the grid shows one of them with the number 3, also after a reload
+
+#### Scenario: Open a stack
+- **WHEN** a user clicks the number
+- **THEN** the other photos of the stack stand next to the photo on top
+
+#### Scenario: Photos from another stack
+- **WHEN** a user stacks a photo that is in another stack
+- **THEN** it leaves that stack, and the photos left there stay together if there are at least two
+
+#### Scenario: Photo on top is removed
+- **WHEN** the photo on top is removed from the project
+- **THEN** another photo of the stack is on top

@@ -20,7 +20,7 @@ The compact grid SHALL offer a select mode for choosing several photos and expor
 - **THEN** three photos are selected, the count is shown, and export applies to those three
 
 ### Requirement: Gesture navigation
-The compact detail view SHALL support swiping between photos, pinch to zoom, and double tap to toggle zoom.
+The compact detail view and the viewer of the library SHALL support swiping between photos, pinch to zoom, and double tap to toggle zoom. During a swipe the photo SHALL follow the finger, with the neighbouring photo beside it. Zooming SHALL keep the place below the fingers or the pointer where it is, and reach at least the real pixels of the photo.
 
 #### Scenario: Swipe
 - **WHEN** a user swipes left on an unzoomed photo
@@ -29,6 +29,26 @@ The compact detail view SHALL support swiping between photos, pinch to zoom, and
 #### Scenario: Zoomed photo
 - **WHEN** a photo is zoomed in and the user drags
 - **THEN** the photo is panned and the current photo does not change
+
+#### Scenario: Zoom to a face
+- **WHEN** a user double taps a face near the edge of the photo
+- **THEN** the magnified photo shows the face
+
+#### Scenario: Two fingers
+- **WHEN** a user moves both fingers during a pinch
+- **THEN** the photo follows them
+
+#### Scenario: Swipe that is too short
+- **WHEN** a user moves the photo slowly by a tenth of the screen and lifts the finger
+- **THEN** the photo slides back
+
+#### Scenario: Fast swipes
+- **WHEN** a user swipes again while the photo is still sliding into place
+- **THEN** the second swipe counts as well
+
+#### Scenario: Last photo
+- **WHEN** a user swipes to the left on the last photo
+- **THEN** the photo gives way a little, slides back and stays
 
 ### Requirement: Touch culling
 The compact detail view SHALL offer rating, pick, reject and color label with touch targets of at least 44 px height.
@@ -43,3 +63,178 @@ Quick Fix SHALL be reachable from the compact navigation with the edited photo v
 #### Scenario: Adjust exposure on a phone
 - **WHEN** a user opens Edit at 390x844 and moves a slider
 - **THEN** the photo above the controls shows the adjustment
+
+### Requirement: Adjustment tools within one tap
+On a phone every adjustment tool SHALL be reachable from a bar that stays visible in the Edit tab, and only the controls of the chosen tool SHALL be shown.
+
+#### Scenario: Open the Edit tab
+- **WHEN** a user opens the Edit tab on a 360×640 phone
+- **THEN** the photo, the tool bar and the first slider are visible without scrolling
+
+#### Scenario: Change the tool
+- **WHEN** a user taps another tool
+- **THEN** its controls replace the previous ones at the same place
+
+#### Scenario: Find changes
+- **WHEN** a tool changes the photo
+- **THEN** its entry in the bar is marked
+
+### Requirement: Export without a selection
+On compact screens, Export SHALL apply to all photos shown when none is selected, and the dialog SHALL name their number.
+
+#### Scenario: Nothing selected
+- **WHEN** a user taps Export in a project with 23 photos and no selection
+- **THEN** the dialog opens with the title "Export all photos" and names 23 photos
+
+#### Scenario: Filter active
+- **WHEN** a filter shows 4 of 23 photos and none is selected
+- **THEN** the export applies to those 4 photos
+
+### Requirement: Reachable export choices
+Every choice in the export dialog SHALL have a touch area at least 44 px high on touch screens.
+
+#### Scenario: Radio button
+- **WHEN** a user taps the text "Original size" on a phone
+- **THEN** the choice is made, and its row is at least 44 px high
+
+### Requirement: Project panel
+The project panel SHALL start with the date filter, followed by the data of the project, and SHALL NOT contain functions that do not exist.
+
+#### Scenario: Filter by day on a phone
+- **WHEN** a user opens "Project" on a 360×640 phone and chooses a day
+- **THEN** the filter was visible without scrolling, and the photos of that day are shown
+
+#### Scenario: Add a tag on a phone
+- **WHEN** a user adds a tag on a 360×640 phone
+- **THEN** the field and its button are on the same line
+
+### Requirement: Only visible photos are rendered
+Grid and filmstrip SHALL create elements only for photos on the screen and close to it, while the scroll bar reflects all photos.
+
+#### Scenario: Scroll through a large project
+- **WHEN** a user scrolls to the end of a project with 5,000 photos
+- **THEN** the last photo is shown and the page has elements for less than 200 photos
+
+#### Scenario: Back from a photo
+- **WHEN** a user opens a photo far down in the grid and goes back on a phone
+- **THEN** the grid is at the same position
+
+### Requirement: Incomplete photo lists are visible
+If the photos of a project cannot be loaded completely, the workspace SHALL say so, offer to try again, and keep trying on its own.
+
+#### Scenario: Connection lost while loading
+- **WHEN** the newest photos of a project are shown and loading the older ones fails
+- **THEN** a message says that older photos are missing, and it disappears once all photos are loaded
+
+### Requirement: Actions for a selection
+While photos are being selected on a compact screen, the main actions for them SHALL take the place of the navigation, with a text on each button and a touch area at least 44 px high.
+
+#### Scenario: Project
+- **WHEN** a user selects three photos of a project at 360×640
+- **THEN** edit, turn, export and remove are at the bottom of the screen and apply to those three photos
+
+#### Scenario: Low screen
+- **WHEN** a user selects photos at 844×390
+- **THEN** the same actions are at the left edge and all of them are visible
+
+#### Scenario: Nothing selected yet
+- **WHEN** the select mode starts
+- **THEN** the actions are shown but cannot be used
+
+#### Scenario: Done
+- **WHEN** the user taps "Done"
+- **THEN** the navigation is back
+
+### Requirement: Cull a selection
+On a compact screen a user SHALL be able to rate, pick, reject and label all selected photos at once.
+
+#### Scenario: Rate three photos
+- **WHEN** three photos are selected and the user taps the fourth star
+- **THEN** all three are rated four stars
+
+#### Scenario: Different states
+- **WHEN** one of two selected photos is picked and the user taps "Pick"
+- **THEN** both are picked
+
+#### Scenario: Remove a rating
+- **WHEN** the user taps the star that is the current rating
+- **THEN** the photos have no rating
+
+### Requirement: Compare photos
+With two to four photos selected in a project, the system SHALL offer to show them together on the whole screen, with their adjustments. Zoom and position SHALL be the same for all of them. Each photo SHALL be shown as large as the format of the screen allows, and have its own controls to rate, pick, reject, and take it out of the comparison.
+
+#### Scenario: Which one is sharp
+- **WHEN** a user compares two photos and double taps a face in one of them
+- **THEN** both photos are magnified at the same place and show their real pixels
+
+#### Scenario: Cropped photo
+- **WHEN** a photo of a comparison or a slideshow was cropped to a square
+- **THEN** it is shown as a square, and nothing in it is stretched
+
+#### Scenario: Reject one of them
+- **WHEN** a user rejects a photo in the comparison
+- **THEN** only this photo is rejected and can still be told apart from the others
+
+#### Scenario: Narrow it down
+- **WHEN** a user takes a photo out of a comparison of three
+- **THEN** the other two become larger, and nothing else changes about the photo
+
+#### Scenario: Leave on a phone
+- **WHEN** a user goes back with the gesture of the phone
+- **THEN** the photos are shown as before, and the same ones are selected
+
+### Requirement: Slideshow
+The system SHALL show the photos of a project one after the other on the whole screen, with their adjustments: the selected ones if there are several, otherwise all that the filters let through, from the current one on. After the last photo it SHALL start again. The user SHALL be able to pause, to go to the photo before and after, and to choose the time for each photo, which the device remembers. The controls SHALL disappear while it plays and nothing is touched. The slideshow SHALL wait while a photo is magnified. Where the browser allows it, it SHALL use the full screen and keep the screen on.
+
+#### Scenario: Show the selected photos
+- **WHEN** a user selects three photos and starts the slideshow
+- **THEN** only these three are shown, again and again
+
+#### Scenario: Look closer
+- **WHEN** a user magnifies a photo during the slideshow
+- **THEN** it stays until it is shown as a whole again
+
+#### Scenario: Leave the full screen
+- **WHEN** a user leaves the full screen with Escape, or goes back with the gesture of the phone
+- **THEN** the slideshow ends and the project is shown as before
+
+### Requirement: Photo on the whole screen
+A single tap on an open photo SHALL hide all controls, in projects and in the library, and the next one SHALL show them again. On computers, the key F and a button SHALL do the same. Swiping, pinching, double tap and the keys for ratings SHALL keep working.
+
+#### Scenario: Phone held sideways
+- **WHEN** a user taps an open photo at 844×390
+- **THEN** the photo uses the full height of the screen
+
+#### Scenario: Next photo
+- **WHEN** a user swipes while the controls are hidden
+- **THEN** the next photo is shown, also without controls
+
+#### Scenario: Double tap
+- **WHEN** a user double taps the photo
+- **THEN** it is magnified and the controls stay as they are
+
+#### Scenario: Back to the grid
+- **WHEN** a user goes back while the controls are hidden and opens another photo
+- **THEN** the controls are shown
+
+### Requirement: Position of the open photo
+On compact screens the header SHALL show which of how many photos is open.
+
+#### Scenario: Fourth photo
+- **WHEN** a user opens the fourth of 23 photos
+- **THEN** the header shows "4 of 23"
+
+### Requirement: The photo stays visible
+On compact screens, "Edit" and "Info" SHALL show the photo that they are about, in the same place, together with its position in the header.
+
+#### Scenario: Data of the next photo
+- **WHEN** a user swipes over the photo in "Info"
+- **THEN** the next photo and its data are shown
+
+#### Scenario: From Info to Edit
+- **WHEN** a user changes from "Info" to "Edit"
+- **THEN** the photo keeps its place and size
+
+#### Scenario: Header
+- **WHEN** "Edit" or "Info" is open for the fourth of 23 photos
+- **THEN** the header shows "4 of 23" and no filters

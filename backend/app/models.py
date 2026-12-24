@@ -3,26 +3,36 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import (
     String,
     Text,
     Enum as SAEnum,
+    Float,
     ForeignKey,
     BigInteger,
     Integer,
+    LargeBinary,
     DateTime,
     PrimaryKeyConstraint,
     Boolean,
     text,
     JSON,
+    Index,
     UniqueConstraint,
     TypeDecorator,
+    event,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import (
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    with_loader_criteria,
+)
 from sqlalchemy.sql import func
 
 from .db import Base
@@ -110,6 +120,10 @@ class UserSession(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    # Photos of one album arrive at the same time.
+    __table_args__ = (
+        Index("uq_projects_moved_from", "user_id", "moved_from", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -125,6 +139,8 @@ class Project(Base):
     archived_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The album of another program whose photos come here, like "lightroom:Norway".
+    moved_from: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -168,6 +184,8 @@ class Asset(Base):
     taken_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set by the user. The date in the file must not replace it.
+    date_chosen: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
 
     storage_uri: Mapped[Optional[str]] = mapped_column(
         Text, nullable=True
@@ -190,11 +208,33 @@ class Asset(Base):
         JSON().with_variant(JSONB, "postgresql"),
         nullable=True,
     )
+    # Taken from metadata_json for search and filters. The terms are NULL until then.
+    camera: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    lens: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    search_terms: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # From another program. Those in the file itself are in metadata_json.
+    keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # What the user wrote: title, caption, keywords and copyright. These replace those
+    # in the file, also if they are empty. What is missing here is as in the file.
+    texts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Where the user says the photo was taken: latitude and longitude, or both without a
+    # value for nowhere. NULL is the place in the file.
+    place: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Quarters of a full turn, clockwise, that the user or the import gave the photo
+    # after its orientation in the file was applied.
+    # Width and height are those of the turned photo.
+    turn: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     pixel_format: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     pixel_hash: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Set while the photo is in the trash.
+    trashed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -253,7 +293,7 @@ class ProjectAsset(Base):
         ForeignKey("projects.id", ondelete="CASCADE")
     )
     asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE")
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
     )
     added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -265,16 +305,41 @@ class ProjectAsset(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     preview_order: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Set while the photo is removed from the project. If it went to the trash with
+    # the photo, this is the same time as Asset.trashed_at.
+    removed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     pair_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("project_asset_pairs.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # The photo on top of the stack this one is in, see `services/photo_stacks.py`.
+    stack_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
             "project_id", "asset_id", name="uq_project_assets_project_asset"
         ),
     )
+
+
+class PhotoMerge(Base):
+    """A photo that is made from others. The worker needs this until it has a file."""
+
+    __tablename__ = "photo_merges"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # "hdr" or "panorama".
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    # That of a panorama, chosen by the photos if empty.
+    shape: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
 
 
 class Derivative(Base):
@@ -327,6 +392,69 @@ class MetadataState(Base):
     )
 
 
+class MoveState(str, enum.Enum):
+    READING = "reading"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Move(Base):
+    """A catalog of another program, whose photos are brought over."""
+
+    __tablename__ = "moves"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Known once the catalog is read.
+    app: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    problem: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # See schemas.MoveSummary.
+    summary: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class MovePhoto(Base):
+    """A photo in such a catalog. Its file may never arrive."""
+
+    __tablename__ = "move_photos"
+    __table_args__ = (Index("ix_move_photos_name", "move_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    move_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("moves.id", ondelete="CASCADE"), nullable=False
+    )
+    # Both in the form of services/moving/record.py, to find them again.
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # The photo in the library, once it arrived.
+    asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
+class ArrivingRecord(Base):
+    """What another program knew about a photo, until the photo is processed."""
+
+    __tablename__ = "arriving_records"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    move_photo_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("move_photos.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    app: Mapped[str] = mapped_column(String(32), nullable=False)
+    record: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 
@@ -338,6 +466,170 @@ class AppSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Look(Base):
+    """Edits a user saved under a name, without crop and geometry."""
+
+    __tablename__ = "looks"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_looks_user_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    adjustments: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class SmartAlbum(Base):
+    """Filters of the library under a name. Its photos are looked up each time."""
+
+    __tablename__ = "smart_albums"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_smart_albums_user_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+
+
+class Gallery(Base):
+    """Copies of photos that everybody with the link can see, without an account."""
+
+    __tablename__ = "galleries"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The finished copies in their order: asset_id, width, height.
+    photos: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class EditVersion(Base):
+    """All edits a photo had in a project, kept under a name."""
+
+    __tablename__ = "edit_versions"
+    __table_args__ = (
+        UniqueConstraint("link_id", "name", name="uq_edit_versions_link_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    link_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_assets.link_id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Same format as MetadataState.edits. Turning a photo changes both.
+    edits: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class AnalysisStatus(str, enum.Enum):
+    WAITING = "waiting"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class AgentTurn(Base):
+    """A request in the chat, and what the assistant did."""
+
+    __tablename__ = "agent_turns"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    request: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the page shows, see schemas.AgentAnswer.
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    # How each change is taken back, the first change first.
+    undo: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+
+
+class PhotoAnalysis(Base):
+    """What the AI found in a photo, or that it still has to look at it."""
+
+    __tablename__ = "photo_analyses"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SAEnum(
+            AnalysisStatus,
+            name="analysisstatus",
+            native_enum=False,
+            values_callable=lambda enum_cls: [entry.value for entry in enum_cls],
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AnalysisStatus.WAITING,
+        index=True,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # What somebody may search for, beside the words of the description.
+    search_words: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Technique, composition and subject, 0 to 100 each.
+    details: Mapped[Optional[dict[str, int]]] = mapped_column(JSON, nullable=True)
+    # Quarters of a full turn, clockwise.
+    turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    finished_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PhotoVector(Base):
+    """The meaning of a description, as numbers for the search."""
+
+    __tablename__ = "photo_vectors"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Tells whether the description has changed since.
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 16-bit floats, of length 1 together.
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class ExportJobStatus(str, enum.Enum):
@@ -355,8 +647,9 @@ class ExportJob(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    # NULL for photos of the library.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
     )
     photo_ids: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"),
@@ -442,3 +735,24 @@ class BulkImageExport(Base):
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_deleted(state: ORMExecuteState) -> None:
+    """Leave out photos in the trash and links of removed photos in every select.
+
+    Queries that need them set the execution option `include_deleted`.
+    """
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.execution_options.get("include_deleted")
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(
+                Asset, Asset.trashed_at.is_(None), include_aliases=True
+            ),
+            with_loader_criteria(
+                ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
+            ),
+        )

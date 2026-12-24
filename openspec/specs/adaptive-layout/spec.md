@@ -42,8 +42,128 @@ The project list SHALL provide preview images from the project's photos when non
 - **THEN** its card shows one of those photos
 
 ### Requirement: Main navigation
-Projects, library and archive SHALL be reachable from each other with one tap and SHALL mark the current page. Compact screens show this navigation at the bottom, wide screens in the header.
+Projects, library and archive SHALL be reachable from each other with one tap and SHALL mark the current page. Compact screens show this navigation at the bottom, or at the side if they are lower than 500 px. Wide screens show it in the header.
 
 #### Scenario: From the library to the archive on a phone
 - **WHEN** a user taps Archive in the library
 - **THEN** the archive opens and is marked as the current page
+
+#### Scenario: Phone in landscape
+- **WHEN** the library is opened at 844×390
+- **THEN** the navigation is at the left edge and photos use at least 60 % of the height
+
+### Requirement: Project tiles
+The start page and the archive SHALL show projects as tiles of equal cover height, with the number of photos and always in the same order and size, and with at least two tiles per row. A tap anywhere on a tile except its menu SHALL open the project.
+
+#### Scenario: Start page on a phone
+- **WHEN** a user with six projects opens the start page at 390×844
+- **THEN** at least four projects are visible without scrolling
+
+#### Scenario: Start page on a desktop
+- **WHEN** a user with twelve projects opens the start page at 1440×900
+- **THEN** at least ten projects are visible without scrolling
+
+#### Scenario: Come back
+- **WHEN** a user opens the start page again
+- **THEN** every project is where it was before
+
+#### Scenario: Project without photos
+- **WHEN** a project has no photos
+- **THEN** its tile is as high as the others and shows "0 photos"
+
+### Requirement: Controls leave room for content
+On screens lower than 500 px, controls above the content SHALL take one row, and the login form SHALL be fully visible. On higher phones, the controls of the library SHALL take at most two rows while nothing is searched or filtered.
+
+#### Scenario: Library in landscape
+- **WHEN** the library is opened at 844×390
+- **THEN** source, search and filters are in one row
+
+#### Scenario: Login in landscape
+- **WHEN** the login page is opened at 844×390
+- **THEN** both fields, "Log in" and "Create one" are visible without scrolling
+
+#### Scenario: Library on a small phone
+- **WHEN** the library is opened at 360×640
+- **THEN** the photos start within the upper 30 % of the screen
+
+#### Scenario: Select on a small phone
+- **WHEN** a user taps "Select" in the library at 360×640
+- **THEN** the photos stay where they are, and the number of selected photos, "Select all" and "Done" are in the first row
+
+### Requirement: Room for the photo on wide screens
+On wide screens, an open project SHALL give the photo at least half of the width at 1440 px with both side panels open. The side panels SHALL fill their columns without gaps around them. A width that the user has chosen SHALL be kept.
+
+#### Scenario: Both panels open
+- **WHEN** a project is opened at 1440×900 for the first time
+- **THEN** the area of the photo is at least 720 px wide
+
+#### Scenario: Chosen width
+- **WHEN** a user has made a panel wider and opens the project again
+- **THEN** the panel has the chosen width
+
+### Requirement: Zoom on the photo
+On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged.
+
+#### Scenario: Zoom in
+- **WHEN** a user zooms into a photo with the controls
+- **THEN** the overview appears and marks the visible part
+
+#### Scenario: Fit
+- **WHEN** a user chooses to fit the photo
+- **THEN** the whole photo is visible and the overview disappears
+
+#### Scenario: Move the visible part
+- **WHEN** a user clicks a corner of the overview
+- **THEN** the photo shows that corner
+
+### Requirement: Cull with the mouse
+On wide screens, stars, pick, reject and colour label SHALL be available below the photo and below the grid. They SHALL apply to the selected photos, and be disabled while no photo is selected. The tiles of the grid SHALL show these values, and nothing for photos without them.
+
+#### Scenario: Rate a photo in the detail view
+- **WHEN** a user clicks the fourth star below a photo
+- **THEN** the photo has four stars
+
+#### Scenario: Reject several photos in the grid
+- **WHEN** a user selects three photos in the grid and clicks reject
+- **THEN** all three are rejected
+
+### Requirement: Menus with usable entries
+The menu of a project SHALL only have entries that can be used at the moment, in groups that are set apart. Every menu SHALL be usable with the arrow keys and close with Escape.
+
+#### Scenario: Nothing selected
+- **WHEN** a user opens the menu in the list of photos on a phone and no photo is selected
+- **THEN** it has no entries for photos, such as turning or moving to the trash
+
+#### Scenario: Photo open
+- **WHEN** a user opens the menu while a photo is open
+- **THEN** the entries for this photo are there
+
+#### Scenario: Automatic corrections
+- **WHEN** a user chooses "Auto" in the header on a wide screen
+- **THEN** exposure, white balance and horizon can be corrected one by one or together
+
+### Requirement: Same names on every device
+Changing a photo SHALL be called "Edit" and its data "Info" on every device.
+
+#### Scenario: Computer
+- **WHEN** a photo is open on a wide screen
+- **THEN** the tabs beside it are "Info" and "Edit"
+
+### Requirement: Empty pages lead on
+A page without content SHALL say what it is for and offer the first step, if there is one. It SHALL NOT offer to search or filter.
+
+#### Scenario: New account
+- **WHEN** a user without projects opens the start page
+- **THEN** it explains what a project is and offers to create one or to import photos
+
+#### Scenario: Import without a project
+- **WHEN** a user chooses "Import photos" on the start page and selects files
+- **THEN** the import starts and the library is shown
+
+#### Scenario: Empty library
+- **WHEN** a user without photos opens the library
+- **THEN** the import is offered, and there are no search and filters
+
+#### Scenario: Last photos deleted
+- **WHEN** a user moves all photos to the trash
+- **THEN** the empty library is shown and the deletion can still be undone

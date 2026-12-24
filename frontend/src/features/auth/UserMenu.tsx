@@ -49,7 +49,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ variant = 'full', className 
         <span className="sr-only">Log out</span>
       </button>
       {error ? (
-        <div className="absolute right-0 top-[calc(100%+6px)] z-10 max-w-xs rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] leading-snug text-red-700 shadow-lg">
+        <div className="absolute right-0 top-[calc(100%+6px)] z-10 max-w-xs rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[11px] leading-snug text-[var(--danger,#C73A37)] shadow-lg">
           {error}
         </div>
       ) : null}

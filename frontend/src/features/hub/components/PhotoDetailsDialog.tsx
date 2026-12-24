@@ -1,0 +1,76 @@
+import { useQuery } from '@tanstack/react-query'
+import ModalShell from '../../../components/modals/ModalShell'
+import { getAsset } from '../../../shared/api/assets'
+import type { ImageHubAsset } from '../../../shared/api/hub'
+import { captureTime } from '../../../shared/captureTime'
+import { withChanges } from '../../workspace/components/ChangeableFacts'
+import KeyDataGrid from '../../workspace/components/KeyDataGrid'
+import { ChevronRightIcon } from '../../workspace/components/icons'
+import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../workspace/photoFacts'
+
+type PhotoDetailsDialogProps = {
+  photo: ImageHubAsset
+  onChangeDate: () => void
+  onChangePlace: () => void
+  onChangeTexts: () => void
+  onClose: () => void
+}
+
+/** Camera, lens, exposure and the data of the file of a photo in the library. */
+export default function PhotoDetailsDialog({
+  photo,
+  onChangeDate,
+  onChangePlace,
+  onChangeTexts,
+  onClose,
+}: PhotoDetailsDialogProps) {
+  const { data, error } = useQuery({
+    queryKey: ['asset-detail', photo.asset_id],
+    queryFn: () => getAsset(photo.asset_id),
+  })
+  const facts = buildPhotoFacts(data, {
+    name: photo.original_filename,
+    type: photo.type,
+    capturedAt: captureTime(photo.taken_at),
+    importedAt: photo.created_at,
+  })
+  const rows = buildMetadataRows(data?.metadata)
+
+  return (
+    <ModalShell title="Info" onClose={onClose}>
+      <div className="space-y-4">
+        {describeWarnings(data?.metadata_warnings ?? []).map((warning) => (
+          <p key={warning} className="text-[13px] text-[var(--text-muted,#6B645B)]">
+            {warning}
+          </p>
+        ))}
+        {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
+        <KeyDataGrid
+          rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
+        />
+        <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
+          Title and keywords
+        </button>
+        {error ? (
+          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+            The data of the file could not be loaded.
+          </p>
+        ) : null}
+        {rows.length ? (
+          <details className="group rounded-2xl border border-[var(--border,#E1D3B9)]">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
+              <ChevronRightIcon
+                className="h-4 w-4 transition-transform group-open:rotate-90"
+                aria-hidden="true"
+              />
+              All data of the file
+            </summary>
+            <div className="px-3 pb-3">
+              <KeyDataGrid rows={rows} />
+            </div>
+          </details>
+        ) : null}
+      </div>
+    </ModalShell>
+  )
+}

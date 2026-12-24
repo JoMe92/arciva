@@ -4,7 +4,15 @@ import {
     copyChangedGroups,
     cropEqual,
     createDefaultQuickFixState,
+    createLayerLook,
+    LAYER_GROUPS,
+    NEW_POINT_COLOR,
     quickFixStateToPayload,
+    hasLook,
+    renderedPayload,
+    resetQuickFixGroup,
+    withFraming,
+    withoutLook,
 } from '../quickFixState'
 
 describe('quickFixState', () => {
@@ -41,6 +49,43 @@ describe('quickFixState', () => {
             const state = quickFixStateFromApi(payload)
             expect(state?.crop.aspectRatio).toBeNull()
         })
+    })
+
+    it('keeps the tools for tones and colors through saving and loading, also on a layer', () => {
+        const state = createDefaultQuickFixState()
+        state.exposure = { ...state.exposure, whites: 0.2, blacks: -0.3, brightness: 0.4 }
+        state.levels.red = { black: 0.1, white: 0.9, gamma: 1.4, outBlack: 0.05, outWhite: 0.95 }
+        state.curves.luminance = [{ x: 0, y: 0.1 }, { x: 1, y: 1 }]
+        state.blackWhite = { ...state.blackWhite, enabled: true, blue: -0.6 }
+        state.colorGrading.midtones = { hue: 200, saturation: 0.3, luminance: 0.1 }
+        state.colorGrading.blending = 0.8
+        state.pointColors = [
+            { ...NEW_POINT_COLOR, hue: 20, saturation: 0.5, luminance: 0.6, range: 0.4, hueShift: 0.5 },
+        ]
+        state.detail = { ...state.detail, texture: -0.4, sharpenAmount: 0.5, sharpenMasking: 0.7 }
+        const layer = { id: 'a', name: '', enabled: true, opacity: 1, mask: [], look: createLayerLook() }
+        for (const group of LAYER_GROUPS) Object.assign(layer.look, { [group]: state[group] })
+        state.layers = [layer]
+        state.detail = { ...state.detail, defringePurple: 0.5 }
+        const payload = quickFixStateToPayload(state)
+        expect(quickFixStateFromApi(JSON.parse(JSON.stringify(payload)))).toEqual(state)
+        expect(payload.pointColors[0]).toMatchObject({ hueRange: 42, saturationRange: 0.68 })
+        expect(payload.layers[0].adjustments.defringe).toBeUndefined()
+    })
+
+    it('keeps a black and white mix that is switched off', () => {
+        const state = createDefaultQuickFixState()
+        expect(quickFixStateToPayload(state)).toBeNull()
+        state.blackWhite.green = 0.5
+        const payload = quickFixStateToPayload(state)
+        expect(payload.blackWhite).toMatchObject({ enabled: false, green: 0.5 })
+        expect(quickFixStateFromApi(payload)?.blackWhite).toEqual(state.blackWhite)
+    })
+
+    it('leaves out a brightness curve that changes nothing', () => {
+        const state = createDefaultQuickFixState()
+        state.curves.red = [{ x: 0, y: 0.1 }, { x: 1, y: 1 }]
+        expect(quickFixStateToPayload(state).curves).not.toHaveProperty('luminance')
     })
 
     it('keeps the crop frame through saving and loading', () => {
@@ -104,6 +149,39 @@ describe('quickFixState', () => {
             const a = { rotation: 0, aspectRatio: null, rect: null }
             const b = { rotation: 1, aspectRatio: null, rect: null }
             expect(cropEqual(a, b)).toBe(false)
+        })
+    })
+
+    describe('camera profile', () => {
+        const chrome = () => ({
+            ...createDefaultQuickFixState(),
+            profile: { id: 'fujifilm-classic-chrome' },
+        })
+
+        it('is saved, and loaded again', () => {
+            const payload = quickFixStateToPayload(chrome())
+            expect(payload).toEqual({ profile: 'fujifilm-classic-chrome' })
+            expect(quickFixStateFromApi(payload)).toEqual(chrome())
+            expect(quickFixStateToPayload(createDefaultQuickFixState())).toBeNull()
+        })
+
+        it('is nothing the browser renders', () => {
+            expect(renderedPayload(chrome())).toBeNull()
+            const brighter = chrome()
+            brighter.exposure.exposure = 1
+            expect(renderedPayload(brighter)).not.toHaveProperty('profile')
+        })
+
+        it('is an edit that can be compared with the original and reset', () => {
+            expect(hasLook(chrome())).toBe(true)
+            expect(withoutLook(chrome()).profile.id).toBeNull()
+            expect(resetQuickFixGroup(chrome(), 'profile').profile.id).toBeNull()
+        })
+
+        it('stays when a look without one is applied, and is part of others', () => {
+            const plain = createDefaultQuickFixState()
+            expect(withFraming(plain, chrome()).profile.id).toBe('fujifilm-classic-chrome')
+            expect(withFraming(chrome(), plain).profile.id).toBe('fujifilm-classic-chrome')
         })
     })
 })

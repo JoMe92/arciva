@@ -1,0 +1,33 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { ZoomControls } from '../components/ZoomControls'
+
+const props = {
+  minZoom: 1,
+  maxZoom: 4,
+  step: 1.25,
+  ratio: 1.5,
+  children: null,
+}
+
+it('shows the overview only while zoomed in', () => {
+  const onZoom = vi.fn()
+  const whole = { x: 0, y: 0, width: 1, height: 1 }
+  const { rerender } = render(
+    <ZoomControls {...props} zoom={1} visible={whole} onZoom={onZoom} onMove={vi.fn()} />
+  )
+  expect(screen.queryByTestId('zoom-overview')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  expect(onZoom).toHaveBeenLastCalledWith(1.25)
+
+  const onMove = vi.fn()
+  const part = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }
+  rerender(<ZoomControls {...props} zoom={2} visible={part} onZoom={onZoom} onMove={onMove} />)
+  const overview = screen.getByTestId('zoom-overview')
+  overview.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 }) as DOMRect
+  fireEvent.pointerDown(overview, { clientX: 60, clientY: 95 })
+  expect(onMove).toHaveBeenCalledWith(0.25, 0.75)
+  fireEvent.click(screen.getByRole('button', { name: 'Fit the photo' }))
+  expect(onZoom).toHaveBeenLastCalledWith(1)
+})

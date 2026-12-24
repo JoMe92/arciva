@@ -1,0 +1,5 @@
+- [x] 1. Reuse the images of the grid
+- [x] 2. Load neighbours after the photo
+- [x] 3. Start the renderer ahead
+- [x] 4. Keep known edits, and read metadata once
+- [x] 5. Tests, and measure before and after

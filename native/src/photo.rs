@@ -1,10 +1,15 @@
+use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
-use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
-use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
+use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
+use jpeg_encoder::SamplingFactor;
+use quickfix_renderer::masks::{named_image, Images};
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
+use std::path::Path;
 
 const DERIVATIVE_QUALITY: u8 = 85;
+/// Details are what these parts are for.
+const REGION_QUALITY: u8 = 90;
 /// Enough for 200 megapixels at 8 bit and 50 megapixels at 16 bit.
 const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
 
@@ -30,9 +35,22 @@ pub struct Rendered {
     pub icc: Option<Vec<u8>>,
 }
 
-struct Decoded {
-    image: DynamicImage,
+pub struct Decoded {
+    pub image: DynamicImage,
     icc: Option<Vec<u8>>,
+}
+
+impl Decoded {
+    /// The color profile of the pixels as they are.
+    pub fn icc(&self) -> Option<&[u8]> {
+        self.icc.as_deref()
+    }
+
+    /// The color profile once the pixels are 8-bit RGB. One for gray does not fit then.
+    fn into_rgb(self) -> (DynamicImage, Option<Vec<u8>>) {
+        let is_rgb = self.image.color().has_color();
+        (self.image, self.icc.filter(|_| is_rgb))
+    }
 }
 
 /// Decodes to an upright image.
@@ -46,21 +64,35 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let icc = decoder.icc_profile().ok().flatten();
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
-    let is_rgb = matches!(
-        decoder.color_type(),
-        image::ColorType::Rgb8 | image::ColorType::Rgba8 | image::ColorType::Rgb16
-    );
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
     image.apply_orientation(orientation);
-    Ok(Decoded {
-        image,
-        // A gray or CMYK profile does not describe the RGB pixels produced here.
-        icc: icc.filter(|_| is_rgb),
-    })
+    Ok(Decoded { image, icc })
+}
+
+/// Decodes to an upright image and turns it clockwise.
+pub fn open(bytes: &[u8], quarters: u8) -> Result<Decoded, String> {
+    let mut photo = decode(bytes)?;
+    photo.image = match quarters % 4 {
+        1 => photo.image.rotate90(),
+        2 => photo.image.rotate180(),
+        3 => photo.image.rotate270(),
+        _ => photo.image,
+    };
+    Ok(photo)
+}
+
+/// Turns by quarters of a full turn, clockwise.
+pub fn turned(image: RgbImage, quarters: u8) -> RgbImage {
+    match quarters % 4 {
+        1 => imageops::rotate90(&image),
+        2 => imageops::rotate180(&image),
+        3 => imageops::rotate270(&image),
+        _ => image,
+    }
 }
 
 /// Size after limiting the long edge, without enlarging.
-fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
+pub fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
     let longest = width.max(height);
     if longest <= long_edge {
         return (width, height);
@@ -71,7 +103,7 @@ fn fit(width: u32, height: u32, long_edge: u32) -> (u32, u32) {
 }
 
 /// Drops the alpha channel and shows transparent areas in white.
-fn flatten(image: DynamicImage) -> RgbImage {
+pub fn flatten(image: DynamicImage) -> RgbImage {
     if !image.color().has_alpha() {
         return image.into_rgb8();
     }
@@ -100,7 +132,7 @@ fn resize_pixels(
     Ok(target.into_vec())
 }
 
-fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
+pub fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String> {
     let pixels = resize_pixels(
         image.as_raw(),
         image.dimensions(),
@@ -111,24 +143,18 @@ fn resize(image: &RgbImage, width: u32, height: u32) -> Result<RgbImage, String>
 }
 
 fn encode(image: &RgbImage, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let side = |value: u32| u16::try_from(value).map_err(|_| "image too large for JPEG");
-    let (width, height) = (side(image.width())?, side(image.height())?);
-    let mut jpeg = Vec::new();
-    let mut encoder = Encoder::new(&mut jpeg, DERIVATIVE_QUALITY);
-    encoder.set_sampling_factor(SamplingFactor::F_2_2);
-    encoder.set_optimized_huffman_tables(true);
-    if let Some(icc) = icc {
-        encoder.add_icc_profile(icc).map_err(|e| e.to_string())?;
-    }
-    encoder
-        .encode(image.as_raw(), width, height, ColorType::Rgb)
-        .map_err(|e| e.to_string())?;
-    Ok(jpeg)
+    jpeg::encode(image, icc, DERIVATIVE_QUALITY, SamplingFactor::F_2_2)
 }
 
-pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {
-    let Decoded { image, icc } = decode(bytes)?;
-    let (width, height) = (image.width(), image.height());
+/// With a quality for it, the first derivative is the whole photo as the file has it.
+pub fn process(
+    bytes: &[u8],
+    sizes: &[u32],
+    quarters: u8,
+    whole: Option<u8>,
+) -> Result<Processed, String> {
+    let (image, icc) = decode(bytes)?.into_rgb();
+    let (mut width, mut height) = (image.width(), image.height());
 
     // Photos with equal fingerprints are treated as duplicates, so the hash covers
     // the pixels as stored in the file, including transparency and all 16 bits.
@@ -140,16 +166,35 @@ pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {
     }
     hasher.update_rayon(image.as_bytes());
     let image = flatten(image);
+    let whole = whole
+        .map(|quality| jpeg::encode(&image, icc.as_deref(), quality, SamplingFactor::F_2_2))
+        .transpose()?
+        .map(|jpeg| Derivative {
+            jpeg,
+            width,
+            height,
+        });
 
     // From large to small, so each size is made from the previous one.
     let mut order: Vec<usize> = (0..sizes.len()).collect();
     order.sort_by_key(|&index| std::cmp::Reverse(sizes[index]));
     let mut derivatives: Vec<Option<Derivative>> = sizes.iter().map(|_| None).collect();
     let mut current = image;
+    let mut quarters_left = quarters % 4;
     for index in order {
         let (w, h) = fit(width, height, sizes[index]);
         if (w, h) != current.dimensions() {
             current = resize(&current, w, h)?;
+        }
+        // Once, and only after the first resize, as there are far fewer pixels then.
+        let (mut w, mut h) = (w, h);
+        if quarters_left != 0 {
+            current = turned(current, quarters_left);
+            quarters_left = 0;
+            if quarters % 2 == 1 {
+                (width, height) = (height, width);
+                (w, h) = (h, w);
+            }
         }
         derivatives[index] = Some(Derivative {
             jpeg: encode(&current, icc.as_deref())?,
@@ -162,16 +207,44 @@ pub fn process(bytes: &[u8], sizes: &[u32]) -> Result<Processed, String> {
         width,
         height,
         fingerprint: hasher.finalize().to_hex().to_string(),
-        derivatives: derivatives.into_iter().flatten().collect(),
+        derivatives: whole
+            .into_iter()
+            .chain(derivatives.into_iter().flatten())
+            .collect(),
     })
 }
 
+/// The PNG files in `folder` that the adjustments refer to.
+fn named_images(
+    adjustments: &QuickFixAdjustments,
+    folder: Option<&Path>,
+) -> Result<Images, String> {
+    let names = adjustments.image_names();
+    let load = |name: &str| {
+        // Nothing but a name, so that it cannot lead out of the folder.
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err("invalid name of an image".to_string());
+        }
+        let path = folder
+            .ok_or("the images of the adjustments are missing")?
+            .join(format!("{name}.png"));
+        let bytes = std::fs::read(path).map_err(|e| format!("image {name}: {e}"))?;
+        let image = decode(&bytes)?.image.into_rgba8();
+        let (width, height) = image.dimensions();
+        let image = named_image(width, height, image.into_raw()).ok_or("unexpected image size")?;
+        Ok((name.to_string(), image))
+    };
+    names.into_iter().map(load).collect()
+}
+
+/// `images` is the folder with the images that the adjustments refer to.
 pub fn render(
-    bytes: &[u8],
+    photo: Decoded,
     adjustments: Option<&str>,
     long_edge: Option<u32>,
+    images: Option<&Path>,
 ) -> Result<Rendered, String> {
-    let Decoded { image, icc } = decode(bytes)?;
+    let (image, icc) = photo.into_rgb();
     let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
@@ -209,8 +282,15 @@ pub fn render(
             let rgb = RgbImage::from_raw(width, height, pixels).ok_or("unexpected image size")?;
             DynamicImage::ImageRgb8(rgb).into_rgba8().into_raw()
         };
-        (pixels, width, height) =
-            operations::final_render_tiled(&rgba, width, height, &adjustments, None)?;
+        let images = named_images(&adjustments, images)?;
+        (pixels, width, height) = operations::final_render_with_images(
+            &rgba,
+            width,
+            height,
+            &adjustments,
+            None,
+            &images,
+        )?;
         if !has_alpha {
             let rgba = RgbaImage::from_raw(width, height, pixels).ok_or("unexpected image size")?;
             pixels = DynamicImage::ImageRgba8(rgba).into_rgb8().into_raw();
@@ -223,6 +303,76 @@ pub fn render(
         height,
         icc,
     })
+}
+
+/// A finished photo of which parts are needed.
+pub struct Finished {
+    image: RgbImage,
+    icc: Option<Vec<u8>>,
+}
+
+impl Finished {
+    pub fn new(
+        photo: Decoded,
+        adjustments: Option<&str>,
+        images: Option<&Path>,
+    ) -> Result<Self, String> {
+        let photo = render(photo, adjustments, None, images)?;
+        let size = "unexpected image size";
+        let image = if photo.has_alpha {
+            let rgba = RgbaImage::from_raw(photo.width, photo.height, photo.pixels);
+            flatten(DynamicImage::ImageRgba8(rgba.ok_or(size)?))
+        } else {
+            RgbImage::from_raw(photo.width, photo.height, photo.pixels).ok_or(size)?
+        };
+        Ok(Self {
+            image,
+            icc: photo.icc,
+        })
+    }
+
+    pub fn dimensions(&self) -> (u32, u32) {
+        self.image.dimensions()
+    }
+
+    /// The part `[x, y, width, height]`, given as fractions of the photo, as a JPEG in
+    /// which the whole photo would be `photo_width` wide. It is never enlarged.
+    pub fn region(&self, part: [f64; 4], photo_width: u32) -> Result<Vec<u8>, String> {
+        let (width, height) = self.dimensions();
+        let [x, y, w, h] = part;
+        if !part.iter().all(|value| value.is_finite()) || w <= 0.0 || h <= 0.0 {
+            return Err("invalid part".into());
+        }
+        // Not rounded to pixels, so that the part lies exactly on the preview.
+        let clamp = |start: f64, length: f64, size: u32| {
+            let from = start.clamp(0.0, 1.0) * size as f64;
+            let to = (start + length).clamp(0.0, 1.0) * size as f64;
+            (from, to - from)
+        };
+        let (left, part_width) = clamp(x, w, width);
+        let (top, part_height) = clamp(y, h, height);
+        if part_width < 1.0 || part_height < 1.0 {
+            return Err("the part is outside of the photo".into());
+        }
+        let scale = (photo_width as f64 / width as f64).min(1.0);
+        let side = |value: f64| ((value * scale).round() as u32).max(1);
+        let (to_width, to_height) = (side(part_width), side(part_height));
+        let source = ImageRef::new(width, height, self.image.as_raw(), PixelType::U8x3)
+            .map_err(|e| e.to_string())?;
+        let mut target = Image::new(to_width, to_height, PixelType::U8x3);
+        let options = ResizeOptions::new().crop(left, top, part_width, part_height);
+        Resizer::new()
+            .resize(&source, &mut target, &options)
+            .map_err(|e| e.to_string())?;
+        let image = RgbImage::from_raw(to_width, to_height, target.into_vec())
+            .ok_or("unexpected image size")?;
+        jpeg::encode(
+            &image,
+            self.icc.as_deref(),
+            REGION_QUALITY,
+            SamplingFactor::F_2_2,
+        )
+    }
 }
 
 #[cfg(test)]
@@ -238,7 +388,7 @@ mod tests {
 
     #[test]
     fn derivatives_keep_order_profile_and_never_enlarge() {
-        let result = process(&jpeg(600, 400), &[100, 300, 2048]).unwrap();
+        let result = process(&jpeg(600, 400), &[100, 300, 2048], 0, None).unwrap();
         assert_eq!((result.width, result.height), (600, 400));
         let sizes: Vec<_> = result
             .derivatives
@@ -256,12 +406,18 @@ mod tests {
 
     #[test]
     fn fingerprint_depends_on_pixels_only() {
-        let plain = process(&jpeg(64, 64), &[]).unwrap().fingerprint;
+        let plain = process(&jpeg(64, 64), &[], 0, None).unwrap().fingerprint;
         let mut commented = jpeg(64, 64);
         // Insert a comment segment after the start marker.
         commented.splice(2..2, [0xFF, 0xFE, 0, 6, b't', b'e', b's', b't']);
-        assert_eq!(process(&commented, &[]).unwrap().fingerprint, plain);
-        assert_ne!(process(&jpeg(64, 65), &[]).unwrap().fingerprint, plain);
+        assert_eq!(
+            process(&commented, &[], 0, None).unwrap().fingerprint,
+            plain
+        );
+        assert_ne!(
+            process(&jpeg(64, 65), &[], 0, None).unwrap().fingerprint,
+            plain
+        );
     }
 
     #[test]
@@ -271,7 +427,9 @@ mod tests {
             RgbaImage::from_pixel(8, 8, image::Rgba(pixel))
                 .write_to(&mut png, image::ImageFormat::Png)
                 .unwrap();
-            process(&png.into_inner(), &[]).unwrap().fingerprint
+            process(&png.into_inner(), &[], 0, None)
+                .unwrap()
+                .fingerprint
         };
         // Both look white in a thumbnail.
         assert_ne!(fingerprint([0, 0, 0, 0]), fingerprint([255; 4]));
@@ -280,7 +438,13 @@ mod tests {
     #[test]
     fn long_edge_applies_to_the_cropped_photo() {
         let source = jpeg(600, 400);
-        let result = render(&source, Some(r#"{"crop":{"aspect_ratio":1.0}}"#), Some(200)).unwrap();
+        let result = render(
+            open(&source, 0).unwrap(),
+            Some(r#"{"crop":{"aspect_ratio":1.0}}"#),
+            Some(200),
+            None,
+        )
+        .unwrap();
         assert_eq!((result.width, result.height), (200, 200));
         assert_eq!(result.pixels.len(), 200 * 200 * 3);
     }
@@ -293,19 +457,110 @@ mod tests {
         let png = png.into_inner();
 
         for adjustments in [None, Some(r#"{"exposure":{"exposure":0.5}}"#)] {
-            let result = render(&png, adjustments, Some(32)).unwrap();
+            let result = render(open(&png, 0).unwrap(), adjustments, Some(32), None).unwrap();
             assert!(result.has_alpha);
             assert_eq!(result.pixels.len(), 32 * 16 * 4);
             assert!(result.pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0));
         }
-        let derivative = &process(&png, &[64]).unwrap().derivatives[0];
+        let derivative = &process(&png, &[64], 0, None).unwrap().derivatives[0];
         let thumb = decode(&derivative.jpeg).unwrap().image.into_rgb8();
         assert!(thumb.get_pixel(5, 5).0.iter().all(|value| *value > 250));
     }
 
     #[test]
+    fn photos_are_turned_clockwise() {
+        // Only the top left quarter is bright.
+        let image = RgbImage::from_fn(600, 400, |x, y| {
+            image::Rgb([if x < 300 && y < 200 { 250 } else { 5 }; 3])
+        });
+        let source = encode(&image, None).unwrap();
+        let plain = process(&source, &[], 0, None).unwrap().fingerprint;
+        for (quarters, size, small, bright) in [
+            (0, (600, 400), (300, 200), (50, 50)),
+            (1, (400, 600), (200, 300), (150, 50)),
+            (2, (600, 400), (300, 200), (250, 150)),
+            (3, (400, 600), (200, 300), (50, 250)),
+        ] {
+            let result = process(&source, &[100, 300], quarters, None).unwrap();
+            assert_eq!((result.width, result.height), size);
+            assert_eq!(result.fingerprint, plain);
+            let large = &result.derivatives[1];
+            assert_eq!((large.width, large.height), small);
+            let small_width = result.derivatives[0].width;
+            assert_eq!(small_width, if quarters % 2 == 1 { 67 } else { 100 });
+            let pixels = decode(&large.jpeg).unwrap().image.into_rgb8();
+            assert_eq!(pixels.dimensions(), small);
+            let (x, y) = bright;
+            assert!(pixels.get_pixel(x, y).0[0] > 200);
+            assert!(pixels.get_pixel(small.0 - x, small.1 - y).0[0] < 50);
+
+            let export = render(open(&source, quarters).unwrap(), None, None, None).unwrap();
+            assert_eq!((export.width, export.height), size);
+            assert!(export.pixels[((y * 2 * size.0 + x * 2) * 3) as usize] > 200);
+        }
+    }
+
+    #[test]
+    fn regions_show_their_part_of_the_photo() {
+        // Four quarters of different brightness.
+        let image = RgbImage::from_fn(1200, 800, |x, y| {
+            image::Rgb([(x / 600 * 60 + y / 400 * 120 + 30) as u8; 3])
+        });
+        let source = encode(&image, Some(b"profile")).unwrap();
+        let photo = Finished::new(open(&source, 0).unwrap(), None, None).unwrap();
+        assert_eq!(photo.dimensions(), (1200, 800));
+        let part = |part, width| {
+            let decoded = decode(&photo.region(part, width).unwrap()).unwrap();
+            assert_eq!(decoded.icc.as_deref(), Some(&b"profile"[..]));
+            decoded.image.into_rgb8()
+        };
+        for (at, value) in [([0.05, 0.1], 30), ([0.55, 0.1], 90), ([0.55, 0.6], 210)] {
+            let region = part([at[0], at[1], 0.4, 0.3], 600);
+            assert_eq!(region.dimensions(), (240, 120));
+            assert!(region.pixels().all(|px| px.0[0].abs_diff(value) < 5));
+        }
+        // Never enlarged, and only as far as there is a photo.
+        assert_eq!(part([0.5, 0.5, 0.25, 0.25], 9000).dimensions(), (300, 200));
+        assert_eq!(part([0.9, -0.1, 0.5, 0.2], 1200).dimensions(), (120, 80));
+        assert!(photo.region([1.2, 0.0, 0.1, 0.1], 600).is_err());
+        assert!(photo.region([0.0, 0.0, f64::NAN, 0.1], 600).is_err());
+
+        let turned = Finished::new(open(&source, 1).unwrap(), None, None).unwrap();
+        assert_eq!(turned.dimensions(), (800, 1200));
+        let cropped = r#"{"crop":{"aspect_ratio":1.0},"exposure":{"exposure":0.5}}"#;
+        let cropped = Finished::new(open(&source, 0).unwrap(), Some(cropped), None).unwrap();
+        assert_eq!(cropped.dimensions(), (800, 800));
+    }
+
+    #[test]
+    fn layers_use_their_images() {
+        let folder = std::env::temp_dir().join(format!("arciva-images-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mask = image::GrayImage::from_fn(40, 20, |x, _| image::Luma([(x < 20) as u8 * 255]));
+        mask.save(folder.join("ab12.png")).unwrap();
+        let source = jpeg(400, 200);
+        let result = |name: &str, images| {
+            let edits = format!(
+                r#"{{"layers":[{{"adjustments":{{"exposure":{{"exposure":0.8}}}},
+                "mask":[{{"type":"image","image":"{name}"}}]}}]}}"#
+            );
+            render(open(&source, 0).unwrap(), Some(&edits), None, images)
+        };
+        let plain = render(open(&source, 0).unwrap(), Some("{}"), None, None).unwrap();
+        let layered = result("ab12", Some(&folder)).unwrap();
+        let at = |photo: &Rendered, x: usize| photo.pixels[(100 * 400 + x) * 3 + 2] as i32;
+        assert_ne!(at(&layered, 100), at(&plain, 100));
+        assert_eq!(at(&layered, 300), at(&plain, 300));
+
+        assert!(result("ab12", None).is_err());
+        assert!(result("cd34", Some(&folder)).is_err());
+        assert!(result("../ab12", Some(&folder)).is_err());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn damaged_files_are_errors() {
-        assert!(process(b"not an image", &[64]).is_err());
-        assert!(render(&jpeg(8, 8), Some("{"), None).is_err());
+        assert!(process(b"not an image", &[64], 0, None).is_err());
+        assert!(render(open(&jpeg(8, 8), 0).unwrap(), Some("{"), None, None).is_err());
     }
 }

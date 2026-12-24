@@ -1,4 +1,12 @@
-import type { ImageHubAsset, ImageHubAssetFilters } from '../../shared/api/hub'
+import type { InfiniteData } from '@tanstack/react-query'
+import { captureTime } from '../../shared/captureTime'
+import type {
+  ImageHubAsset,
+  ImageHubAssetFilters,
+  ImageHubAssetsPage,
+  MapArea,
+  TurnedPhoto,
+} from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
 
 export function createDefaultFilters(): HubFilterState {
@@ -14,6 +22,8 @@ export function formatCount(count: number) {
   return String(count)
 }
 
+export const countLabel = (count: number) => `${count} ${count === 1 ? 'photo' : 'photos'}`
+
 export function buildFilters(
   filters: HubFilterState,
   searchTerm: string
@@ -28,10 +38,51 @@ export function buildFilters(
   if (filters.label !== 'Any') {
     payload.labels = [filters.label]
   }
+  if (filters.camera) payload.cameras = [filters.camera]
+  if (filters.lens) payload.lenses = [filters.lens]
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
+  if (filters.aiPicks) payload.aiPicks = true
+  if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
+}
+
+export const ALBUMS_KEY = ['smart-albums']
+
+/** The settings of the filters for an album, whose search is separate. */
+export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
+  return {
+    ...createDefaultFilters(),
+    types: new Set(album.types),
+    rating: album.ratings?.length ? Math.min(...album.ratings) : 0,
+    label: album.labels?.[0] ?? 'Any',
+    camera: album.cameras?.[0],
+    lens: album.lenses?.[0],
+    dateFrom: album.dateFrom,
+    dateTo: album.dateTo,
+    aiPicks: album.aiPicks,
+    area: album.area,
+  }
+}
+
+const AREA_SIDES = ['south', 'west', 'north', 'east'] as const
+
+export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
+  const text = (filters: ImageHubAssetFilters = {}) =>
+    JSON.stringify(
+      Object.entries(filters)
+        .map(([key, value]) => [
+          key,
+          Array.isArray(value)
+            ? [...value].sort()
+            : key === 'area'
+              ? AREA_SIDES.map((side) => (value as MapArea)[side])
+              : value,
+        ])
+        .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))
+    )
+  return text(a) === text(b)
 }
 
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
@@ -72,6 +123,72 @@ export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   return orderedTiles
 }
 
+/** Loaded pages of the library without the given photos. */
+export function withoutAssets(
+  data: InfiniteData<ImageHubAssetsPage>,
+  ids: Set<string>
+): InfiniteData<ImageHubAssetsPage> {
+  const pages = data.pages.map((page) => ({
+    ...page,
+    assets: page.assets.filter((asset) => !ids.has(asset.asset_id)),
+  }))
+  const removed = data.pages.reduce(
+    (count, page, index) => count + page.assets.length - pages[index].assets.length,
+    0
+  )
+  return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
+}
+
+/** Loaded pages of the library after photos were added to a project. */
+export function withProject(
+  data: InfiniteData<ImageHubAssetsPage>,
+  ids: Set<string>,
+  project: { id: string; title: string }
+): InfiniteData<ImageHubAssetsPage> {
+  const added = {
+    project_id: project.id,
+    title: project.title,
+    linked_at: new Date().toISOString(),
+  }
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) =>
+        ids.has(asset.asset_id) ? { ...asset, projects: [...(asset.projects ?? []), added] } : asset
+      ),
+    })),
+  }
+}
+
+/** Loaded pages of the library with the new pictures of photos that were turned. */
+export function withTurned(
+  data: InfiniteData<ImageHubAssetsPage>,
+  turned: TurnedPhoto[]
+): InfiniteData<ImageHubAssetsPage> {
+  const byId = new Map(turned.map((photo) => [photo.asset_id, photo]))
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) => {
+        const photo = byId.get(asset.asset_id)
+        return photo ? { ...asset, ...photo } : asset
+      }),
+    })),
+  }
+}
+
+/** Whether the photo has edits in the project it was added to last. */
+export function hasLatestEdits(asset: ImageHubAsset): boolean {
+  const latest = asset.projects?.reduce(
+    (last, project) =>
+      Date.parse(project.linked_at) > Date.parse(last.linked_at) ? project : last,
+    asset.projects[0]
+  )
+  return Object.values(latest?.metadata_state?.edits ?? {}).some(Boolean)
+}
+
 /** Photos of the tile that a project does not contain yet. */
 export function photosNotInProject(tile: HubTile, projectId?: string | null): ImageHubAsset[] {
   const photos = tile.secondary ? [tile.primary, tile.secondary] : [tile.primary]
@@ -87,8 +204,12 @@ export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
 })
 
+const MONTH_FORMAT = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
+
 /** Capture date, or the import date for photos without one. */
-export function photoDateLabel(asset: ImageHubAsset): string {
-  const date = asset.taken_at ?? asset.created_at
-  return date ? TILE_DATE_FORMAT.format(new Date(date)) : 'Unknown date'
+export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {
+  const date = captureTime(asset.taken_at) ?? asset.created_at
+  return date ? format.format(new Date(date)) : 'Unknown date'
 }
+
+export const photoMonthLabel = (asset: ImageHubAsset) => photoDateLabel(asset, MONTH_FORMAT)

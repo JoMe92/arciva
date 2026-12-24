@@ -1,22 +1,37 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import TurnIcon from '../../../components/TurnIcon'
+import UprightIcon from '../../../components/UprightIcon'
 import {
+  CalendarIcon,
+  LabelIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
   FrameIcon,
+  PlayIcon,
+  PrintIcon,
   SettingsIcon,
   ShortcutIcon,
+  MergeIcon,
+  PanoramaIcon,
   StackIcon,
 } from './icons'
+import { AgentButton } from '../../agent/Agent'
+import LinkIcon from '../../../shared/icons/LinkIcon'
+import MapIcon from '../../../shared/icons/MapIcon'
+import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
+import { countLabel } from '../../hub/utils'
 import { WorkspaceFilterControls, ColorTag } from '../types'
+import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
-import { QuickFixMenu, QuickFixAction } from './QuickFixMenu'
+import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
 const SHORTCUTS_LEGEND_ID = 'shortcuts-legend'
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
@@ -46,6 +61,23 @@ export function TopBar({
   backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
+  onCopyEdits,
+  onPasteEdits,
+  onPasteChosen,
+  onUndo,
+  onRemove,
+  onTurn,
+  onUpright,
+  onChangeDate,
+  onChangePlace,
+  onChangeTexts,
+  onCompare,
+  onSlideshow,
+  onPrint,
+  onShareGallery,
+  onMerge,
+  stack,
+  photoPosition,
 }: {
   projectName: string
   onBack: () => void
@@ -71,6 +103,39 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
+  /** Undefined while there is nothing to copy or paste. */
+  onCopyEdits?: () => void
+  onPasteEdits?: () => void
+  /** Asks which of the copied edits to paste. */
+  onPasteChosen?: () => void
+  /** Phones have no undo key; the Edit panel has its own buttons. */
+  onUndo?: () => void
+  /** Undefined while no photo is open or selected. */
+  onRemove?: (target: 'project' | 'trash') => void
+  /** Quarters of a full turn, clockwise. */
+  onTurn?: (quarters: 1 | 3) => void
+  onUpright?: () => void
+  onChangeDate?: () => void
+  onChangePlace?: () => void
+  onChangeTexts?: () => void
+  /** Undefined unless the selected photos can be compared. */
+  onCompare?: () => void
+  /** Undefined while there are no photos to show. */
+  onSlideshow?: () => void
+  onPrint?: () => void
+  onShareGallery?: () => void
+  /** Makes one photo out of the selected ones. */
+  onMerge?: (kind: MergeKind) => void
+  /** What can be done with stacks of the selected photos. */
+  stack?: {
+    onStack?: () => void
+    onUnstack?: () => void
+    onToggle?: () => void
+    onPutOnTop?: () => void
+    open: boolean
+  }
+  /** Which photo is open, on compact screens. */
+  photoPosition?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
@@ -79,7 +144,7 @@ export function TopBar({
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-  const { mode, toggle } = useTheme()
+  const { mode, setPreference } = useTheme()
 
   const syncFiltersAnchor = useCallback(() => {
     if (!filtersButtonRef.current) return
@@ -170,7 +235,17 @@ export function TopBar({
   const compact = layout === 'mobile'
   const canExport = selectedCount > 0
 
-  const menuItems: OverflowMenuItem[] = [
+  const allItems: OverflowMenuItem[] = [
+    ...(compact && onUndo
+      ? [
+          {
+            key: 'undo',
+            label: 'Undo last edit',
+            icon: <UndoIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: onUndo,
+          },
+        ]
+      : []),
     ...(compact && onQuickFix
       ? [
           {
@@ -186,7 +261,7 @@ export function TopBar({
       ? [
           {
             key: 'canvas',
-            label: 'Social media canvas',
+            label: 'Social media image',
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !canExport,
@@ -194,8 +269,150 @@ export function TopBar({
         ]
       : []),
     {
+      key: 'slideshow',
+      label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
+      icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onSlideshow?.(),
+      disabled: !onSlideshow,
+    },
+    {
+      key: 'print',
+      label: selectedCount > 1 ? `Print ${selectedCount} photos` : 'Print',
+      icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => onPrint?.(),
+      disabled: !onPrint,
+    },
+    {
+      key: 'share-gallery',
+      label: selectedCount > 1 ? `Share gallery of ${selectedCount} photos` : 'Share gallery',
+      icon: <LinkIcon className="h-5 w-5" />,
+      onSelect: () => onShareGallery?.(),
+      disabled: !onShareGallery,
+    },
+    {
+      key: 'copy-edits',
+      label: 'Copy edits',
+      icon: <CopyIcon className="h-5 w-5" />,
+      onSelect: () => onCopyEdits?.(),
+      disabled: !onCopyEdits,
+    },
+    {
+      key: 'paste-edits',
+      label:
+        onPasteEdits && selectedCount > 1
+          ? `Paste edits to ${selectedCount} photos`
+          : 'Paste edits',
+      icon: <PasteIcon className="h-5 w-5" />,
+      onSelect: () => onPasteEdits?.(),
+      disabled: !onPasteEdits,
+    },
+    {
+      key: 'paste-chosen',
+      label: 'Paste some edits…',
+      icon: <PasteIcon className="h-5 w-5" />,
+      onSelect: () => onPasteChosen?.(),
+      disabled: !onPasteChosen,
+    },
+    ...([3, 1] as const).map((quarters) => ({
+      key: `turn-${quarters}`,
+      separated: quarters === 3,
+      label: quarters === 1 ? 'Turn right' : 'Turn left',
+      icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
+      onSelect: () => onTurn?.(quarters),
+      disabled: !onTurn,
+    })),
+    {
+      key: 'upright',
+      label: 'Turn upright',
+      icon: <UprightIcon className="h-5 w-5" />,
+      onSelect: () => onUpright?.(),
+      disabled: !onUpright,
+    },
+    {
+      key: 'date',
+      label: 'Change capture date',
+      icon: <CalendarIcon className="h-5 w-5" />,
+      onSelect: () => onChangeDate?.(),
+      disabled: !onChangeDate,
+    },
+    {
+      key: 'place',
+      label: 'Change place',
+      icon: <MapIcon className="h-5 w-5" />,
+      onSelect: () => onChangePlace?.(),
+      disabled: !onChangePlace,
+    },
+    {
+      key: 'texts',
+      label: 'Title and keywords',
+      icon: <LabelIcon className="h-5 w-5" />,
+      onSelect: () => onChangeTexts?.(),
+      disabled: !onChangeTexts,
+    },
+    {
+      key: 'merge-hdr',
+      separated: true,
+      label: 'Merge to HDR',
+      icon: <MergeIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('hdr'),
+      disabled: !onMerge,
+    },
+    {
+      key: 'merge-panorama',
+      label: 'Merge to panorama',
+      icon: <PanoramaIcon className="h-5 w-5" />,
+      onSelect: () => onMerge?.('panorama'),
+      disabled: !onMerge,
+    },
+    {
+      key: 'make-stack',
+      separated: true,
+      label: `Stack ${selectedCount} photos`,
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onStack?.(),
+      disabled: !stack?.onStack,
+    },
+    {
+      key: 'open-stack',
+      separated: !stack?.onStack,
+      label: stack?.open ? 'Close stack' : 'Open stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onToggle?.(),
+      disabled: !stack?.onToggle,
+    },
+    {
+      key: 'stack-top',
+      label: 'Put on top of the stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onPutOnTop?.(),
+      disabled: !stack?.onPutOnTop,
+    },
+    {
+      key: 'unstack',
+      label: 'Dissolve stack',
+      icon: <StackIcon className="h-5 w-5" />,
+      onSelect: () => stack?.onUnstack?.(),
+      disabled: !stack?.onUnstack,
+    },
+    {
+      key: 'remove',
+      separated: true,
+      label: 'Remove from project',
+      icon: <FolderMinusIcon className="h-5 w-5" />,
+      onSelect: () => onRemove?.('project'),
+      disabled: !onRemove,
+    },
+    {
+      key: 'trash',
+      label: 'Move to trash',
+      icon: <TrashIcon className="h-5 w-5" />,
+      onSelect: () => onRemove?.('trash'),
+      disabled: !onRemove,
+    },
+    {
       key: 'stack',
-      label: 'Stack JPEG + RAW',
+      separated: true,
+      label: 'Stack RAW pairs',
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => onToggleStackPairs(!stackPairsEnabled),
       disabled: stackTogglePending,
@@ -205,7 +422,7 @@ export function TopBar({
       key: 'theme',
       label: 'Dark theme',
       icon: <MoonIcon className="h-5 w-5" />,
-      onSelect: toggle,
+      onSelect: () => setPreference(mode === 'dark' ? 'light' : 'dark'),
       checked: mode === 'dark',
     },
     ...(compact
@@ -235,6 +452,8 @@ export function TopBar({
         ]
       : []),
   ]
+  // What cannot be done at the moment would only hide the rest.
+  const menuItems = allItems.filter((item) => item.checked !== undefined || !item.disabled)
 
   const toggleFilters = () => {
     if (filtersOpen) {
@@ -260,7 +479,7 @@ export function TopBar({
       {renameError ? (
         <span
           role="alert"
-          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[#B42318] shadow"
+          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[var(--danger,#C73A37)] shadow"
         >
           {renameError}
         </span>
@@ -273,7 +492,16 @@ export function TopBar({
       title="Rename project"
       className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
     >
-      {projectName}
+      {compact && photoPosition ? (
+        <>
+          <span className="block truncate leading-5">{projectName}</span>
+          <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
+            {photoPosition}
+          </span>
+        </>
+      ) : (
+        projectName
+      )}
     </button>
   )
 
@@ -309,23 +537,27 @@ export function TopBar({
               <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {title}
-            <button
-              type="button"
-              ref={filtersButtonRef}
-              onClick={toggleFilters}
-              className="icon-button relative"
-              aria-haspopup="dialog"
-              aria-expanded={filtersOpen}
-              aria-label={filterLabel}
-              title={filterLabel}
-            >
-              <FilterIcon className="h-5 w-5" aria-hidden="true" />
-              {filterCount ? (
-                <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
-                  {filterCount}
-                </span>
-              ) : null}
-            </button>
+            {/* Filters belong to the list of the photos. */}
+            {photoPosition ? null : (
+              <button
+                type="button"
+                ref={filtersButtonRef}
+                onClick={toggleFilters}
+                className="icon-button relative"
+                aria-haspopup="dialog"
+                aria-expanded={filtersOpen}
+                aria-label={filterLabel}
+                title={filterLabel}
+              >
+                <FilterIcon className="h-5 w-5" aria-hidden="true" />
+                {filterCount ? (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)] px-1 text-[11px] font-semibold text-[var(--surface,#FFFFFF)]">
+                    {filterCount}
+                  </span>
+                ) : null}
+              </button>
+            )}
+            <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
         </div>
@@ -350,12 +582,7 @@ export function TopBar({
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"
         >
-          <StoneTrailLogo
-            className="shrink-0"
-            showLabel={false}
-            mode={mode}
-            onToggleTheme={toggle}
-          />
+          <StoneTrailLogo className="shrink-0" showLabel={false} />
           <button
             type="button"
             onClick={onBack}
@@ -422,10 +649,35 @@ export function TopBar({
           Filters
           {filterCount ? <CountBadge count={filterCount} /> : null}
         </button>
+        {onCompare ? (
+          <button
+            type="button"
+            onClick={onCompare}
+            className={pillClasses}
+            title="Compare the selected photos (Shift + C)"
+          >
+            Compare
+            <CountBadge count={selectedCount} />
+          </button>
+        ) : null}
         {onQuickFix ? (
-          <QuickFixMenu
-            selectedCount={selectedCount}
-            onAction={onQuickFix}
+          <OverflowMenu
+            label="Automatic corrections"
+            items={AUTO_ACTIONS.map(({ key, label }) => ({
+              key,
+              label,
+              separated: key === 'all',
+              onSelect: () => onQuickFix(key),
+            }))}
+            trigger={{
+              content: (
+                <>
+                  <WandIcon className="h-4 w-4" aria-hidden="true" />
+                  Auto
+                </>
+              ),
+              className: pillClasses,
+            }}
             disabled={!canExport}
           />
         ) : null}
@@ -445,6 +697,7 @@ export function TopBar({
           Export
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
+        <AgentButton />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}
@@ -452,18 +705,91 @@ export function TopBar({
   )
 }
 
+function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-4" />
+    </svg>
+  )
+}
+
+function CopyIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...props}>
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+      <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
+    </svg>
+  )
+}
+
+function PasteIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <rect x="5" y="5" width="14" height="15.5" rx="2" />
+      <path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9zM12 10v6.5m-2.5-2.5 2.5 2.5 2.5-2.5" />
+    </svg>
+  )
+}
+
+function FolderMinusIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.7l2 2.5h7.3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.5h6" />
+    </svg>
+  )
+}
+
 function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.500 5.500h3M19 14v3M17.500 15.500h3" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />
     </svg>
   )
 }
 
 function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" {...props}>
-      <path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </svg>
   )
 }
@@ -479,20 +805,34 @@ export function FiltersDialog({
   onClose: () => void
   anchorRect?: DOMRect | null
 }) {
+  const showButton = (className: string) => (
+    <button
+      type="button"
+      onClick={onClose}
+      className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
+    >
+      {controls.resultCount ? `Show ${countLabel(controls.resultCount)}` : 'No photos match'}
+    </button>
+  )
   return (
     <OverlayDialog
       id={FILTERS_DIALOG_ID}
       title="Filters"
       onClose={onClose}
       headerAction={
-        <button
-          type="button"
-          onClick={onReset}
-          className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
-        >
-          Reset
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={onReset}
+            className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
+          >
+            Reset
+          </button>
+          {/* A phone on its side has no height to spare for a footer. */}
+          {showButton('hidden short:block')}
+        </>
       }
+      footer={showButton('w-full lg:h-9')}
       anchorRect={anchorRect}
     >
       {controls.dateFilterActive ? (
@@ -513,7 +853,8 @@ export function FiltersDialog({
           </div>
         </div>
       ) : null}
-      <div className="space-y-3">
+      <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
+        <PhotoFinderFields finder={controls.finder} />
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
             Rating
@@ -579,6 +920,20 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
     keys: '6 / 7 / 8 / 9 / 0',
     description: 'Apply color labels (Red, Yellow, Green, Blue, Purple)',
   },
+  { keys: 'C / V', description: 'Copy edits and paste them to the selection' },
+  { keys: 'Shift + V', description: 'Choose which edits to paste' },
+  { keys: 'F', description: 'Show only the photo' },
+  { keys: 'Shift + C', description: 'Compare two to four selected photos' },
+  { keys: 'S', description: 'Slideshow' },
+  { keys: 'Ctrl + G', description: 'Stack the selected photos, with Shift dissolve the stack' },
+  { keys: 'Shift + S', description: 'Open or close the stack' },
+  { keys: 'Ctrl + A', description: 'Select all photos in the grid' },
+  { keys: 'R / Shift + R', description: 'Turn the selection to the right or left' },
+  { keys: 'Delete', description: 'Remove the selection from the project' },
+  { keys: 'Hold B', description: 'Show the photo without edits' },
+  { keys: 'Y', description: 'Show before and after side by side' },
+  { keys: 'H', description: 'Show the histogram' },
+  { keys: 'J', description: 'Mark lost highlights and shadows (with the histogram)' },
   { keys: 'Left / Right arrows', description: 'Move between photos' },
   { keys: 'Alt + [ / ]', description: 'Collapse or expand the date rail' },
 ]

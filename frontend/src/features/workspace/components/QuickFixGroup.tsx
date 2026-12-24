@@ -1,5 +1,8 @@
-import React, { useState } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { ChevronRightIcon } from './icons'
+
+/** The title of the only group to show, without a card. Null shows all groups. */
+export const ActiveGroupContext = createContext<string | null>(null)
 
 type QuickFixGroupProps = {
     title: string
@@ -17,10 +20,30 @@ export function QuickFixGroup({
     defaultOpen = true,
 }: QuickFixGroupProps) {
     const [open, setOpen] = useState(defaultOpen)
+    const activeGroup = useContext(ActiveGroupContext)
+
+    if (activeGroup !== null) {
+        if (activeGroup !== title) return null
+        return (
+            <section aria-label={title}>
+                {onAuto ? (
+                    <button
+                        type="button"
+                        onClick={onAuto}
+                        aria-label={`Auto ${title.toLowerCase()}`}
+                        className="mb-2 h-11 w-full rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[13px] font-semibold text-[var(--text,#1F1E1B)] active:bg-[var(--surface-muted,#F3EBDD)]"
+                    >
+                        Auto
+                    </button>
+                ) : null}
+                {children}
+            </section>
+        )
+    }
 
     return (
-        <section className="flex shrink-0 flex-col rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] shadow-[0_18px_40px_rgba(31,30,27,0.12)]">
-            <div className="flex items-center gap-3 px-4 py-3">
+        <section className="flex shrink-0 flex-col border-b border-[var(--border,#EDE1C6)]">
+            <div className="flex items-center gap-3 px-4 py-2">
                 <button
                     type="button"
                     onClick={() => setOpen(!open)}
@@ -41,13 +64,14 @@ export function QuickFixGroup({
                     <button
                         type="button"
                         onClick={onAuto}
+                        aria-label={`Auto ${title.toLowerCase()}`}
                         className="rounded-md bg-[var(--surface-muted,#F3EBDD)] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text,#1F1E1B)] hover:bg-[var(--border,#EDE1C6)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
                     >
                         Auto
                     </button>
                 )}
             </div>
-            {open && <div className="border-t border-[var(--border,#EDE1C6)] px-4 py-4">{children}</div>}
+            {open && <div className="px-4 pb-4 pt-1">{children}</div>}
         </section>
     )
 }

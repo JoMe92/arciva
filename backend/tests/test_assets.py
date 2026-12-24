@@ -1,10 +1,12 @@
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
 from backend.app import models
+from backend.app.services.assets import load_asset_items
 from backend.app.storage import PosixStorage
 
 
@@ -66,6 +68,66 @@ async def test_pair_detection_and_listing(client, TestSessionLocal):
     assert jpeg_item["paired_asset_id"] == str(raw_id)
     assert raw_item["paired_asset_id"] == str(jpeg_id)
     assert raw_item["stack_primary_asset_id"] == str(raw_id)
+
+
+@pytest.mark.asyncio
+async def test_native_list_equals_single_photos(client, TestSessionLocal):
+    """The list is written in Rust, answers about single photos in Python."""
+    r = await client.post("/v1/projects", json={"title": "Native list"})
+    proj_id = uuid.UUID(r.json()["id"])
+    storage = PosixStorage.from_env()
+    names = ["a/Été 1.JPG", "a/Été 1.RAF", "plain.jpg", "turned.dng", 'odd".jpg']
+    async with TestSessionLocal() as session:
+        ids = [await _seed_asset(session, proj_id, n, "image/jpeg") for n in names]
+        assets = {
+            asset.id: asset
+            for asset in await session.scalars(
+                select(models.Asset).where(models.Asset.id.in_(ids))
+            )
+        }
+        for asset_id, variants in {
+            ids[0]: ["thumb_256", "thumb_512", "thumb_1024", "preview_2048"],
+            ids[1]: ["thumb_256", "preview_raw"],
+            ids[2]: ["thumb_1024"],
+            ids[3]: ["thumb_256", "preview_raw", "thumb_1024.r3"],
+        }.items():
+            for variant in variants:
+                path = storage.derivative_path(assets[asset_id].sha256, variant, "jpg")
+                path.write_bytes(b"x")
+        assets[ids[3]].turn = 3
+        assets[ids[2]].width, assets[ids[2]].height = 640, 480
+        assets[ids[2]].taken_at = datetime(2024, 5, 1, 12, 30, 15, 250000)
+        assets[ids[0]].taken_at = datetime(2024, 5, 1, 12, 30)
+        assets[ids[0]].metadata_warnings = "EXIF_UNAVAILABLE\nOTHER"
+        states = {
+            asset_id: state
+            for asset_id, state in await session.execute(
+                select(models.ProjectAsset.asset_id, models.MetadataState).join(
+                    models.MetadataState,
+                    models.MetadataState.link_id == models.ProjectAsset.id,
+                )
+            )
+        }
+        state = states[ids[2]]
+        state.rating, state.picked = 4, True
+        state.color_label = models.ColorLabel.PURPLE
+        state.edits = {"quick_fix": {"exposure": {"exposure": 0.5}, "name": "Ä"}}
+        states[ids[4]].edits = {}
+        await session.commit()
+
+    listed = (await client.get(f"/v1/projects/{proj_id}/assets?sort=name")).json()
+    async with TestSessionLocal() as session:
+        items = await load_asset_items(
+            session,
+            proj_id,
+            user_id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
+            sort="name",
+        )
+    assert listed == [item.model_dump(mode="json", exclude_none=True) for item in items]
+    by_name = {item["original_filename"]: item for item in listed}
+    assert by_name["a/Été 1.JPG"]["paired_asset_id"] == str(ids[1])
+    assert "preview_url" in by_name["turned.dng"]
+    assert "thumb_url" not in by_name["turned.dng"]
 
 
 @pytest.mark.asyncio

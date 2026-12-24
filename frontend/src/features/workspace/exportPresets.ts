@@ -2,13 +2,15 @@ import { useCallback, useState } from 'react'
 import type {
   ContactSheetFormat,
   ExportFileFormat,
+  ExportFinish,
   RawHandlingStrategy,
   ExportSizeMode,
 } from '../../shared/api/exports'
 
 const STORAGE_KEY = 'workspace-export-presets'
+const LAST_KEY = 'workspace-export-last'
 
-export type ExportSettingsSnapshot = {
+export type ExportSettingsSnapshot = ExportFinish & {
   outputFormat: ExportFileFormat
   rawHandling: RawHandlingStrategy
   sizeMode: ExportSizeMode
@@ -16,12 +18,95 @@ export type ExportSettingsSnapshot = {
   jpegQuality: number
   contactSheetEnabled: boolean
   contactSheetFormat: ContactSheetFormat
+  includeLocation: boolean
 }
 
 export type ExportPreset = {
   id: string
   name: string
   settings: ExportSettingsSnapshot
+}
+
+export const FULL_SIZE: ExportSettingsSnapshot = {
+  outputFormat: 'JPEG',
+  rawHandling: 'developed',
+  sizeMode: 'original',
+  longEdge: 2048,
+  jpegQuality: 90,
+  contactSheetEnabled: false,
+  contactSheetFormat: 'PDF',
+  includeLocation: false,
+  namePattern: '',
+  sharpening: 'none',
+  watermark: { text: '', place: 'bottom-right', size: 0.25, opacity: 0.6, tone: 'light' },
+  maxFileKb: null,
+}
+
+export const EXPORT_PURPOSES: (ExportPreset & { hint: string })[] = [
+  {
+    id: 'share',
+    name: 'To share',
+    hint: 'JPEG, up to 2048 px. Small and quick to send.',
+    settings: { ...FULL_SIZE, sizeMode: 'resize', jpegQuality: 80 },
+  },
+  {
+    id: 'full',
+    name: 'Full size',
+    hint: 'JPEG with all pixels. For printing and keeping.',
+    settings: FULL_SIZE,
+  },
+  {
+    id: 'edit',
+    name: 'To edit further',
+    hint: 'TIFF without loss. Large files for other programs.',
+    settings: { ...FULL_SIZE, outputFormat: 'TIFF' },
+  },
+]
+
+/** JPEG and AVIF lose something, how much is up to the user. */
+export const hasQuality = (settings: ExportSettingsSnapshot) =>
+  settings.outputFormat === 'JPEG' ||
+  settings.outputFormat === 'AVIF' ||
+  (settings.contactSheetEnabled && settings.contactSheetFormat === 'JPEG')
+
+/** Settings that make a difference for the exported files, apart from the location. */
+const effective = (settings: ExportSettingsSnapshot) => {
+  const sheet = settings.contactSheetEnabled ? settings.contactSheetFormat : null
+  return JSON.stringify([
+    settings.outputFormat,
+    settings.rawHandling,
+    settings.sizeMode === 'resize' ? settings.longEdge : null,
+    hasQuality(settings) ? settings.jpegQuality : null,
+    sheet,
+    settings.namePattern.trim(),
+    settings.sharpening,
+    settings.watermark.text.trim() ? settings.watermark : null,
+    settings.outputFormat === 'JPEG' ? settings.maxFileKb : null,
+  ])
+}
+
+/** The purpose or preset that has these settings. */
+export function findPreset(presets: ExportPreset[], settings: ExportSettingsSnapshot) {
+  const wanted = effective(settings)
+  return [...EXPORT_PURPOSES, ...presets].find((item) => effective(item.settings) === wanted)
+}
+
+export function lastExportSettings(): ExportSettingsSnapshot {
+  try {
+    const last = JSON.parse(window.localStorage.getItem(LAST_KEY) ?? 'null')
+    // Where a photo was taken is decided anew for each export.
+    return { ...FULL_SIZE, ...last, includeLocation: false }
+  } catch {
+    return FULL_SIZE
+  }
+}
+
+export function rememberExportSettings(settings: ExportSettingsSnapshot) {
+  try {
+    window.localStorage.setItem(LAST_KEY, JSON.stringify(settings))
+  } catch {
+    // The next export starts with the full size again.
+  }
 }
 
 function readPresetsFromStorage(): ExportPreset[] {
@@ -33,13 +118,18 @@ function readPresetsFromStorage(): ExportPreset[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is ExportPreset => {
-      return (
-        typeof item?.id === 'string' &&
-        typeof item?.name === 'string' &&
-        typeof item?.settings === 'object'
-      )
-    })
+    return (
+      parsed
+        .filter((item): item is ExportPreset => {
+          return (
+            typeof item?.id === 'string' &&
+            typeof item?.name === 'string' &&
+            typeof item?.settings === 'object'
+          )
+        })
+        // Those of earlier versions have fewer settings.
+        .map((item) => ({ ...item, settings: { ...FULL_SIZE, ...item.settings } }))
+    )
   } catch {
     return []
   }
@@ -84,5 +174,13 @@ export function useExportPresets() {
     return preset
   }, [])
 
-  return { presets, addPreset }
+  const removePreset = useCallback((id: string) => {
+    setPresets((prev) => {
+      const next = prev.filter((item) => item.id !== id)
+      persistPresets(next)
+      return next
+    })
+  }, [])
+
+  return { presets, addPreset, removePreset }
 }

@@ -1,209 +1,68 @@
 # Arciva
 
-Arciva is a project-first archive for photo projects. It keeps project cards with people, notes, and assets together, featuring background ingest, deduplication, RAW/EXIF reading, and fast thumbnail generation.
-
-**Status: Alpha (v0.2.0)** — Expect schema/API changes between releases.
-
-## Features
-
-- **Project-Centric**: Organize assets, notes, and people metadata into projects.
-- **Smart Ingest**: Async processing with deduplication and metadata extraction.
-- **Modern Stack**: Bundled SPA + API in a single container.
-- **Flexible Storage**: Works with Postgres (Compose) or SQLite (single-node/dev).
-
-## Installation Guide (Linux)
-
-### Prerequisites
-
-- **Docker Engine** + **Docker Compose** plugin.
-- **Hardware**: At least 4GB RAM recommended.
-
-### Steps
-
-1. **Clone the repository**:
-
-    ```bash
-    git clone https://github.com/JoMe92/arciva.git
-    cd arciva
-    ```
-
-2. **Prepare the environment**:
-
-    ```bash
-    cp deploy/.env.arciva.example deploy/.env.arciva
-    ```
-
-    Edit `deploy/.env.arciva` (see [Configuration](#configuration) below).
-
-3. **Start the stack**:
-
-    ```bash
-    docker compose -f deploy/docker-compose.arciva.yml --env-file deploy/.env.arciva up -d --build
-    ```
-
-4. **Access**: Open [http://localhost:8000](http://localhost:8000).
-
-## Installation Guide (Windows)
-
-### Prerequisites
-
-- **Docker Desktop** (WSL2 backend recommended).
-- **Hardware**: At least 4GB RAM.
-
-### Steps
-
-1. **Clone the repository**:
-    Open a terminal (PowerShell or WSL2):
-
-    ```bash
-    git clone https://github.com/JoMe92/arciva.git
-    cd arciva
-    ```
-
-    *Note: If using WSL2, clone inside the WSL filesystem (e.g., `\\wsl$\Ubuntu\home\user\...`) for best performance.*
-
-2. **Prepare the environment**:
-
-    ```bash
-    cp deploy/.env.arciva.example deploy/.env.arciva
-    ```
-
-    Edit `deploy/.env.arciva` (see [Configuration](#configuration) below).
-
-3. **Start the stack**:
-
-    ```bash
-    docker compose -f deploy/docker-compose.arciva.yml --env-file deploy/.env.arciva up -d --build
-    ```
-
-4. **Access**: Open [http://localhost:8000](http://localhost:8000).
-
-### Troubleshooting (Windows)
-
-- **Volume Permissions**: Ensure Docker Desktop has access to the drive.
-- **Line Endings**: Clone with `git config core.autocrlf input` to avoid script errors.
-
-## Configuration
-
-### Environment Variables (`deploy/.env.arciva`)
-
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `APP_ENV` | `prod` | Runtime environment (`prod` or `dev`). |
-| `SECRET_KEY` | `change-me` | **Required**. Security key for sessions/auth. |
-| `APP_PORT` | `8000` | Host port for the application. |
-| `DATABASE_URL` | `postgresql+asyncpg://...` | Connection string for the database. |
-| `APP_DB_PATH` | `/data/db/app.db` | Path to SQLite DB (if used). |
-| `APP_MEDIA_ROOT` | `/data/media` | Internal path for media storage. |
-| `LOGS_DIR` | `/data/logs` | Internal path for logs. |
-| `MAX_UPLOAD_MB` | `1000` | Max upload size in MB. |
-| `WORKER_CONCURRENCY` | `2` | Number of concurrent worker tasks. |
-| `EXPORT_RETENTION_HOURS` | `24` | How long to keep exports. |
-| `REDIS_URL` | `redis://redis:6379/0` | Redis connection string. |
-| `ALLOWED_ORIGINS__0` | `http://localhost:8000` | CORS allowed origin. |
-| `POSTGRES_USER` | `arciva` | Postgres username. |
-| `POSTGRES_PASSWORD` | `arciva` | Postgres password. |
-| `POSTGRES_DB` | `arciva` | Postgres database name. |
-| `ARCIVA_IMAGE` | `ghcr.io/jome92/arciva:latest` | Docker image to use. |
-
-### Changing Data Storage Paths
-
-#### Media Files
-
-To store media on a specific host directory instead of a Docker volume:
-
-1. Open `deploy/docker-compose.arciva.yml`.
-2. Update the `volumes` for `app` and `worker`:
-
-    ```yaml
-    - /your/host/path/media:/data/media
-    ```
-
-#### Database
-
-**Postgres (Default)**:
-To store Postgres data on a host directory:
-
-1. Open `deploy/docker-compose.arciva.yml`.
-2. Update the `volumes` for the `postgres` service:
-
-    ```yaml
-    - /your/host/path/postgres:/var/lib/postgresql/data
-    ```
-
-**SQLite**:
-If you switch to SQLite (by unsetting `DATABASE_URL`):
-
-1. Update `volumes` for `app` and `worker`:
-
-    ```yaml
-    - /your/host/path/db:/data/db
-    ```
-
-## Development Guide (Pixi)
-
-We use [Pixi](https://pixi.sh/) for a reproducible development environment.
-
-### Setup
-
-1. **Install Pixi**:
-
-    ```bash
-    curl -fsSL https://pixi.sh/install.sh | bash
-    ```
-
-2. **Install Rust** with [rustup](https://rustup.rs/). The image pipeline in `native/` is written in Rust. Pixi builds it when you start the app, and `pixi run build-native` builds it on its own.
-
-3. **Install Dependencies**:
-
-    ```bash
-    pixi install
-    ```
-
-4. **Setup Environment**:
-
-    ```bash
-    cp backend/.env.example .env
-    cp frontend/.env.example frontend/.env.local
-    pixi run setup
-    ```
-
-### Running the App
-
-- **Full Stack (Recommended)**:
-
-    ```bash
-    pixi run dev-stack
-    ```
-
-    Starts API, Worker, Vite Dev Server, and database helpers.
-
-- **Individual Services**:
-  - Backend: `pixi run dev-backend`
-  - Frontend: `pixi run dev-frontend`
-  - Tests: `pixi run test-backend`
-
-- **Without Pixi**: `pip install -r backend/requirements.txt ./native` in a Python 3.11 virtual environment.
-
-## Release Automation
-
-Container publishing is handled by `.github/workflows/docker-release.yml`. The workflow authenticates to GHCR with either:
-
-- Repository secrets `GHCR_USERNAME` and `GHCR_TOKEN` (recommended). `GHCR_TOKEN` must be a PAT with `write:packages` + `repo` scopes and SSO enabled if required.
-- The default `GITHUB_TOKEN` when the explicit secrets are not present.
-
-Add the secrets in the repo settings so releases can always push the multi-architecture image list to `ghcr.io/jome92/arciva`.
-
-## Documentation
-
-- [Documentation Index](docs/README.md)
-- [Self-Hosting & Operations](docs/self-hosting.md)
-- [Backend Guide](docs/backend/dev-guide.md)
-- [Frontend Setup](docs/frontend/setup.md)
-- [Architecture](docs/architecture/arc42.md)
-- [Contributing](docs/contributing/conventions.md)
-- [Agents & Automation](docs/Agents.md)
+Arciva is a self-hosted photo archive and editor that is organised around projects. You import photos from a camera, computer or phone, choose the best ones, edit them, and export the result. Everything runs on your own machine, in the browser, on desktop and phone.
+
+![A project in Arciva](docs/user-guide/images/project-grid.webp)
+
+**[Read the user guide](https://jome92.github.io/arciva/)** with pictures of every function.
+
+**Status: alpha.** Releases can change the API and the database. Back up before you update.
+
+## What it does
+
+- **Projects and library.** Group photos into projects with client, description and tags. One photo can be in several projects without being stored twice. The library shows all photos of your account.
+- **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP and common RAW formats. Uploads run in the background, and exact duplicates are recognised.
+- **Choosing.** Stars, colour labels, pick and reject, filters, side-by-side comparison of up to four photos, and a view for similar photos.
+- **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon.
+- **Editing.** Crop, exposure, curves, colour, HSL, split toning, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
+- **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
+- **Export.** JPEG, TIFF or PNG, contact sheets, social media images, and a download of all originals.
+- **Phone.** Install it as an app, swipe through photos, and share photos from Android straight into Arciva.
+- **Accounts.** Each account has its own library.
+
+## Ways to run Arciva
+
+| Where | How |
+| :--- | :--- |
+| Windows, Linux or Mac you work at | [Desktop application](docs/desktop.md), in its own window |
+| Raspberry Pi or server without a screen | [Docker](docs/installation.md), or [`arciva serve`](docs/desktop.md#without-a-screen) |
+| WSL | [`arciva serve`](docs/desktop.md#wsl) or Docker |
+| Phone or tablet, also iPhone | Browser, with the address of one of the above |
+
+## Get started
+
+| I want to… | Read |
+| --- | --- |
+| Install Arciva on a server | [Installation](docs/installation.md) |
+| Use it on one computer | [Desktop application](docs/desktop.md) |
+| Set up Claude Code or Codex for the AI | [Set up the AI](docs/ai-setup.md) |
+| See everything it can do | [What Arciva can do](docs/user-guide/overview.md) |
+| Learn to use it | [User guide](docs/user-guide/README.md) |
+| Change settings of the server | [Configuration](docs/configuration.md) |
+| Update, back up or repair a server | [Operations](docs/self-hosting.md) |
+| Work on the code | [Development setup](docs/backend/dev-guide.md) |
+| Find everything else | [Documentation index](docs/README.md) |
+
+## How it is built
+
+A FastAPI backend serves the API and the built React app from one container. A second container of the same image processes photos in the background. PostgreSQL (or SQLite) holds the metadata, Redis the job queue, and a normal folder the photos. Image processing is written in Rust and shares its renderer with the browser preview. See the [architecture overview](docs/architecture/arc42.md).
+
+```text
+backend/    FastAPI app, background worker, tests
+frontend/   React app (installable PWA)
+native/     Rust image pipeline, used from Python
+packaging/  Desktop application for Windows, macOS and Linux
+deploy/     Docker Compose files and settings template
+openspec/   Specifications of the current behaviour, and past changes
+docs/       Documentation
+website/    Turns the user guide in docs/ into the website
+tools/      UX audit helper
+```
+
+## Contributing
+
+Read [Contributing](docs/contributing/conventions.md). The repository is public: never commit your own photos, or screenshots that show them.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,82 @@
+# ai-photos Specification
+
+## Purpose
+What an AI does with the photos of an account, and who decides about it.
+
+## Requirements
+
+### Requirement: Unlock with a subscription
+The settings SHALL offer the AI functions to each account. They SHALL need Claude Code or Codex on the server, as configured there, and a sign-in the user completes in that program itself. Arciva SHALL NOT ask for, receive or store the credentials, and SHALL notice the sign-in without a reload. Nothing SHALL be sent before the user has switched the functions on, next to a note on who receives what.
+
+#### Scenario: Not signed in
+- **WHEN** a user opens the settings and has not signed in
+- **THEN** the command for the sign-in is shown and can be copied
+
+#### Scenario: Signed in
+- **WHEN** the user has completed the sign-in while the settings are open
+- **THEN** the functions can be switched on
+
+#### Scenario: Two accounts
+- **WHEN** one of two accounts signed in
+- **THEN** the photos of the other account are not analyzed
+
+### Requirement: Analyze imported photos
+While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis.
+
+#### Scenario: Import
+- **WHEN** a sideways photo is imported
+- **THEN** it can be opened at once, and is upright and described a little later without a reload
+
+#### Scenario: Photos from before
+- **WHEN** a user switches the functions on
+- **THEN** older photos are only analyzed after the user asks for it
+
+### Requirement: Suggested ratings
+The AI SHALL only suggest ratings from 1 to 5 stars. A suggestion SHALL look different from a rating of the user, SHALL NOT be written to files and SHALL disappear once the user has rated, picked or rejected the photo. The user SHALL be able to take over the suggestions of one or many selected photos in one step, and to undo it. Existing ratings SHALL stay.
+
+#### Scenario: Several photos
+- **WHEN** a user selects three photos, one of them rated, and uses the AI ratings
+- **THEN** two photos get the suggested rating and the rated one keeps its own
+
+### Requirement: Suggested picks
+A pick SHALL only be suggested for photos fit for a portfolio: with a high score, and among the best of all analyzed photos of the account. An import without a pick is fine. The library SHALL be able to show only these photos.
+
+#### Scenario: Better photos arrive
+- **WHEN** better photos are imported into a large library
+- **THEN** photos that no longer belong to the best lose the suggestion, while picks of the user stay
+
+### Requirement: Search by meaning
+Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and a text service is configured. The user SHALL be able to return to the search for words.
+
+#### Scenario: Other language, other words
+- **WHEN** a user searches by meaning for "Schmiererei an der Wand"
+- **THEN** photos described as graffiti are found
+
+#### Scenario: Small detail
+- **WHEN** a photo has a long description and the user searches by meaning for something at its end
+- **THEN** that part of the description counts as well
+
+#### Scenario: Words
+- **WHEN** a user types "graffiti" and photos have that word
+- **THEN** they are shown at once, and the search by meaning is offered
+
+### Requirement: Text service for the search
+With a configured text service, only descriptions, dates, ratings and questions SHALL be sent there, never photos. Without it, or if it fails, the program of the user SHALL answer.
+
+#### Scenario: The service fails
+- **WHEN** the text service gives no answer to a search by meaning
+- **THEN** Claude Code or Codex answers it
+
+### Requirement: Work of the user stays
+The analysis SHALL NOT replace a description that exists, and SHALL NOT turn a photo the user has turned or edited.
+
+#### Scenario: Edited during the import
+- **WHEN** a user edits a sideways photo before the analysis is done
+- **THEN** the photo is not turned
+
+### Requirement: The program is not available
+Photos SHALL wait while the user is signed out, the limit of the plan is reached or the program gets no answer, and the settings SHALL say why. A photo that fails three times for another reason SHALL be given up until the user asks again.
+
+#### Scenario: Limit of the plan
+- **WHEN** the limit is reached during an import
+- **THEN** the photos are imported, and analyzed once there are answers again

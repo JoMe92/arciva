@@ -1,18 +1,29 @@
 import asyncio
 import json
 import logging
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 from uuid import UUID
 
-from sqlalchemy import select, desc
+import arciva_imaging
+from sqlalchemy import Integer, Select, String, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Bundle
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from ..imaging import read_exif
-from .derivatives import grid_url, preview_url, thumb_url
+from ..imaging import capture_date, read_exif
+from .photo_index import (
+    PHOTO_DATE,
+    index_photo,
+    keep_description,
+    photo_copyright,
+    photo_description,
+    photo_keywords,
+    photo_title,
+)
+from .photo_suggestions import load_suggestions
+from .derivatives import derivative_urls, listed_images
 
 logger = logging.getLogger("arciva.assets")
 
@@ -76,8 +87,7 @@ def serialize_asset_item(
     storage: PosixStorage,
     metadata: models.MetadataState | None,
 ) -> schemas.AssetListItem:
-    t_url = thumb_url(asset, storage)
-    p_url = preview_url(asset, storage)
+    urls = derivative_urls(asset, storage)
     pair_role: schemas.ImgType | None = None
     paired_asset_id: UUID | None = None
     paired_asset_type: schemas.ImgType | None = None
@@ -98,40 +108,17 @@ def serialize_asset_item(
     color_label = color_label_to_schema(metadata.color_label if metadata else None)
     picked = bool(metadata.picked) if metadata else False
     rejected = bool(metadata.rejected) if metadata else False
-    metadata_state_id = metadata.id if metadata else None
     metadata_source_project_id = metadata.source_project_id if metadata else None
-
-    metadata_state_out = None
-    if metadata and project_asset:
-        metadata_state_out = schemas.MetadataStateOut(
-            id=metadata.id,
-            link_id=project_asset.id,
-            project_id=project_asset.project_id,
-            rating=rating,
-            color_label=color_label,
-            picked=picked,
-            rejected=rejected,
-            edits=metadata.edits,
-            source_project_id=metadata.source_project_id,
-            created_at=metadata.created_at,
-            updated_at=metadata.updated_at,
-        )
+    edits = metadata.edits if metadata else None
 
     return schemas.AssetListItem(
         id=asset.id,
-        link_id=project_asset.id,
         status=schemas.AssetStatus(asset.status.value),
         taken_at=asset.taken_at,
-        thumb_url=t_url,
-        grid_url=grid_url(asset, storage),
-        preview_url=p_url,
+        **urls._asdict(),
         original_filename=asset.original_filename,
-        size_bytes=asset.size_bytes,
-        last_error=asset.last_error,
         metadata_warnings=warnings_from_text(asset.metadata_warnings),
-        queued_at=asset.queued_at,
-        processing_started_at=asset.processing_started_at,
-        completed_at=asset.completed_at,
+        created_at=asset.created_at,
         width=asset.width,
         height=asset.height,
         is_preview=bool(project_asset.is_preview),
@@ -146,30 +133,109 @@ def serialize_asset_item(
         color_label=color_label,
         picked=picked,
         rejected=rejected,
-        metadata_state_id=metadata_state_id,
         metadata_source_project_id=metadata_source_project_id,
-        metadata_state=metadata_state_out,
+        metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
     )
 
 
-async def load_asset_items(
+def _bundle(name: str, model: type, columns: str) -> Bundle:
+    return Bundle(name, *(getattr(model, column) for column in columns.split()))
+
+
+# Only what the list shows. The metadata of a photo alone can be larger than all of it.
+_LIST_COLUMNS = (
+    _bundle(
+        "asset",
+        models.Asset,
+        "id sha256 status taken_at original_filename metadata_warnings created_at"
+        " width height turn",
+    ),
+    _bundle(
+        "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
+    ),
+    _bundle("pair", models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    _bundle(
+        "state",
+        models.MetadataState,
+        "id rating color_label picked rejected edits source_project_id",
+    ),
+)
+
+
+PhotoOrder = Literal["newest", "oldest", "added", "name"]
+_ORDERS = {
+    # Photos of a burst have the same second, so their names decide.
+    "newest": (PHOTO_DATE.desc(), models.Asset.original_filename.desc()),
+    "oldest": (PHOTO_DATE, models.Asset.original_filename),
+    "added": (models.ProjectAsset.added_at.desc(),),
+    "name": (func.lower(models.Asset.original_filename), models.Asset.id),
+}
+
+
+async def photo_ids_in_order(
+    db: AsyncSession, project_id: UUID, *, user_id: UUID, sort: PhotoOrder
+) -> list[UUID]:
+    query = (
+        select(models.ProjectAsset.asset_id)
+        .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+        .where(
+            models.ProjectAsset.project_id == project_id,
+            models.ProjectAsset.user_id == user_id,
+        )
+        .order_by(*_ORDERS[sort])
+    )
+    return list((await db.scalars(query)).all())
+
+
+def _raw(model: type, columns: str) -> list:
+    """Columns as SQLite stores them, without a Python object for every value."""
+    raw = []
+    for name in columns.split():
+        column = getattr(model, name)
+        number = column.type.python_type in (int, bool)
+        stored = type_coerce(column, Integer if number else String)
+        raw.append(stored.label(f"{model.__tablename__}_{name}"))
+    return raw
+
+
+# The fields of `Row` in native/src/list.rs, in the same order.
+_RAW_COLUMNS = (
+    *_raw(
+        models.Asset,
+        "id sha256 status taken_at original_filename metadata_warnings created_at"
+        " width height turn",
+    ),
+    *_raw(models.ProjectAsset, "is_preview preview_order"),
+    *_raw(models.ProjectAssetPair, "id basename jpeg_asset_id raw_asset_id"),
+    *_raw(
+        models.MetadataState,
+        "rating color_label picked rejected edits source_project_id",
+    ),
+)
+
+
+async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
-    asset_ids: Sequence[UUID] | None = None,
     *,
     user_id: UUID,
-) -> list[schemas.AssetListItem]:
-    query = (
-        select(
-            models.Asset,
-            models.ProjectAsset,
-            models.ProjectAssetPair,
-            models.MetadataState,
-        )
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.asset_id == models.Asset.id,
-        )
+    limit: int | None,
+    sort: PhotoOrder,
+) -> bytes:
+    """What `load_asset_items` returns, as JSON and fast enough for thousands."""
+    query = _photos_query(_RAW_COLUMNS, project_id, user_id, sort).limit(limit)
+    rows = (await db.execute(query)).all()
+    images = listed_images(PosixStorage.from_env())
+    return await asyncio.to_thread(arciva_imaging.photo_list, rows, images)
+
+
+def _photos_query(
+    columns: Sequence, project_id: UUID, user_id: UUID, sort: PhotoOrder
+) -> Select:
+    return (
+        select(*columns)
+        .select_from(models.ProjectAsset)
+        .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
         .outerjoin(
             models.ProjectAssetPair,
             models.ProjectAssetPair.id == models.ProjectAsset.pair_id,
@@ -182,15 +248,32 @@ async def load_asset_items(
             models.ProjectAsset.project_id == project_id,
             models.ProjectAsset.user_id == user_id,
         )
-        .order_by(desc(models.ProjectAsset.added_at))
+        .order_by(*_ORDERS[sort])
     )
+
+
+async def load_asset_items(
+    db: AsyncSession,
+    project_id: UUID,
+    asset_ids: Sequence[UUID] | None = None,
+    *,
+    user_id: UUID,
+    sort: PhotoOrder = "added",
+) -> list[schemas.AssetListItem]:
+    query = _photos_query(_LIST_COLUMNS, project_id, user_id, sort)
     if asset_ids:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
     storage = PosixStorage.from_env()
     items = [
-        serialize_asset_item(asset, project_asset, pair, storage, metadata)
-        for asset, project_asset, pair, metadata in rows
+        serialize_asset_item(
+            asset,
+            link,
+            pair if pair.id else None,
+            storage,
+            state if state.id else None,
+        )
+        for asset, link, pair, state in rows
     ]
     if asset_ids:
         order_map = {asset_id: idx for idx, asset_id in enumerate(asset_ids)}
@@ -198,28 +281,26 @@ async def load_asset_items(
     return items
 
 
-async def load_metadata_template(
-    db: AsyncSession,
-    *,
-    asset_id: UUID,
-    project_id: UUID,
-    user_id: UUID,
-) -> models.MetadataState | None:
-    return (
-        await db.execute(
-            select(models.MetadataState)
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.id == models.MetadataState.link_id,
-            )
-            .where(
-                models.ProjectAsset.project_id == project_id,
-                models.ProjectAsset.user_id == user_id,
-                models.ProjectAsset.asset_id == asset_id,
-            )
-            .order_by(models.MetadataState.updated_at.desc())
-        )
-    ).scalar_one_or_none()
+# Where and how the file is stored is nobody's business outside the server.
+_INTERNAL_METADATA = {
+    "SourceFile",
+    "File:Directory",
+    "File:FileName",
+    "File:FilePermissions",
+    "File:FileAccessDate",
+    "File:FileInodeChangeDate",
+    "File:FileModifyDate",
+}
+
+
+def public_metadata(metadata: dict | None) -> dict | None:
+    if not isinstance(metadata, dict):
+        return metadata
+    return {
+        key: value
+        for key, value in metadata.items()
+        if key not in _INTERNAL_METADATA and not key.startswith("ExifTool:")
+    }
 
 
 async def asset_detail(
@@ -229,14 +310,14 @@ async def asset_detail(
     link: models.ProjectAsset | None = None,
     metadata: models.MetadataState | None = None,
 ) -> schemas.AssetDetail:
-    t_url = thumb_url(asset, storage)
-    p_url = preview_url(asset, storage)
+    urls = derivative_urls(asset, storage)
     derivatives = await collect_derivatives(asset, db)
     rating = int(metadata.rating) if metadata else 0
     color_label = color_label_to_schema(metadata.color_label if metadata else None)
     picked = bool(metadata.picked) if metadata else False
     rejected = bool(metadata.rejected) if metadata else False
 
+    suggestion = (await load_suggestions(db, asset.user_id, [asset.id])).get(asset.id)
     metadata_state_out: schemas.MetadataStateOut | None = None
     if metadata and link:
         metadata_state_out = schemas.MetadataStateOut(
@@ -269,10 +350,18 @@ async def asset_detail(
         completed_at=asset.completed_at,
         last_error=asset.last_error,
         metadata_warnings=warnings_from_text(asset.metadata_warnings),
-        thumb_url=t_url,
-        preview_url=p_url,
+        thumb_url=urls.thumb_url,
+        preview_url=urls.preview_url,
         derivatives=derivatives,
-        metadata=getattr(asset, "metadata_json", None),
+        metadata=public_metadata(asset.metadata_json),
+        title=photo_title(asset.metadata_json, asset.texts),
+        description=photo_description(asset.metadata_json, asset.texts),
+        keywords=photo_keywords(asset.metadata_json, asset.keywords, asset.texts),
+        copyright=photo_copyright(asset.metadata_json, asset.texts),
+        latitude=asset.latitude,
+        longitude=asset.longitude,
+        ai_rating=suggestion.rating if suggestion else None,
+        ai_pick=bool(suggestion and suggestion.pick),
         rating=rating,
         color_label=color_label,
         picked=picked,
@@ -331,22 +420,14 @@ async def ensure_asset_metadata_populated(
     storage: PosixStorage,
 ) -> None:
     cache_payload = load_metadata_cache(storage, asset)
-    cache_taken_at: datetime | None = None
-    if cache_payload:
-        taken_str = cache_payload.get("taken_at")
-        if isinstance(taken_str, str):
-            try:
-                cache_taken_at = datetime.fromisoformat(taken_str)
-            except ValueError:
-                cache_taken_at = None
     changed = False
     if cache_payload:
         cached_metadata = cache_payload.get("metadata")
         if cached_metadata and not asset.metadata_json:
             asset.metadata_json = cached_metadata
-            changed = True
-        if cache_taken_at and not asset.taken_at:
-            asset.taken_at = cache_taken_at
+            # Only now: later, a missing date may be the wish of the user.
+            asset.taken_at = asset.taken_at or capture_date(cached_metadata)
+            index_photo(asset)
             changed = True
         cached_width = cache_payload.get("width")
         cached_height = cache_payload.get("height")
@@ -364,16 +445,14 @@ async def ensure_asset_metadata_populated(
         await db.commit()
         await db.refresh(asset)
 
-    if asset.metadata_json and asset.taken_at and asset.width and asset.height:
+    # Many photos have no capture date, so a missing one is no reason to look again.
+    if asset.metadata_json and asset.width and asset.height:
         if not cache_payload:
             write_metadata_cache(
                 storage,
                 asset,
                 {
                     "metadata": asset.metadata_json,
-                    "taken_at": (
-                        asset.taken_at.isoformat() if asset.taken_at else None
-                    ),
                     "width": asset.width,
                     "height": asset.height,
                     "warnings": warnings_from_text(asset.metadata_warnings),
@@ -425,8 +504,10 @@ async def ensure_asset_metadata_populated(
     changed = False
     existing = warnings_from_text(asset.metadata_warnings)
 
+    metadata = keep_description(metadata, asset.metadata_json)
     if metadata and metadata != getattr(asset, "metadata_json", None):
         asset.metadata_json = metadata
+        index_photo(asset)
         changed = True
 
     if taken_at and not asset.taken_at:
@@ -463,7 +544,6 @@ async def ensure_asset_metadata_populated(
             asset,
             {
                 "metadata": asset.metadata_json,
-                "taken_at": (asset.taken_at.isoformat() if asset.taken_at else None),
                 "width": asset.width,
                 "height": asset.height,
                 "warnings": combined,

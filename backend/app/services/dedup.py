@@ -1,17 +1,50 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select, delete
+from sqlalchemy import func, select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_stacks
 from .links import link_asset_to_project
+from .moving.arrival import bring_over
 
 logger = logging.getLogger("arciva.dedup")
+
+
+async def find_content_key(
+    db: AsyncSession, asset: models.Asset, sha256: str
+) -> tuple[str, models.Asset | None]:
+    """The key for the files of an asset, and the same photo in its account, if any.
+
+    The key is the checksum. Only if another account already uses it, the account
+    becomes part of the key, so that no files are shared between accounts.
+    """
+    own_key = hashlib.sha256(f"{sha256}:{asset.user_id}".encode()).hexdigest()
+    keys = (sha256, own_key)
+    others = (
+        (
+            await db.execute(
+                select(models.Asset).where(
+                    models.Asset.sha256.in_(keys), models.Asset.id != asset.id
+                ),
+                execution_options={"include_deleted": True},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for other in others:
+        if other.user_id == asset.user_id:
+            return other.sha256, other
+    if asset.sha256 in keys:
+        return asset.sha256, None
+    return (own_key if others else sha256), None
 
 
 async def adopt_duplicate_asset(
@@ -38,6 +71,8 @@ async def adopt_duplicate_asset(
         return
 
     ts = timestamp or datetime.now(timezone.utc)
+    # Importing a photo again takes it out of the trash.
+    existing_asset.trashed_at = None
     link_rows = (
         await db.execute(
             select(models.ProjectAsset, models.MetadataState)
@@ -54,13 +89,14 @@ async def adopt_duplicate_asset(
 
     linked = 0
     for link, metadata in link_rows:
-        _, created = await link_asset_to_project(
+        new_link, created = await link_asset_to_project(
             db,
             project_id=link.project_id,
             asset=existing_asset,
             user_id=existing_asset.user_id,
             metadata_template=metadata,
         )
+        await photo_stacks.replace_photo(db, link, new_link)
         if created:
             linked += 1
 
@@ -68,6 +104,11 @@ async def adopt_duplicate_asset(
         delete(models.ProjectAsset).where(
             models.ProjectAsset.asset_id == duplicate_asset.id
         )
+    )
+    await db.execute(
+        update(models.ArrivingRecord)
+        .where(models.ArrivingRecord.asset_id == duplicate_asset.id)
+        .values(asset_id=existing_asset.id)
     )
     await db.execute(delete(models.Asset).where(models.Asset.id == duplicate_asset.id))
 
@@ -82,8 +123,10 @@ async def adopt_duplicate_asset(
         )
     ).scalar_one()
     existing_asset.reference_count = max(int(count), 1)
-    existing_asset.completed_at = existing_asset.completed_at or ts
-    existing_asset.status = models.AssetStatus.READY
+    # Without its file, the photo is still to be processed.
+    if storage.has_original(existing_asset.storage_uri):
+        existing_asset.completed_at = existing_asset.completed_at or ts
+        existing_asset.status = models.AssetStatus.READY
 
     if cleanup_temp and temp_path is not None:
         storage.remove_temp(duplicate_asset.id)
@@ -100,3 +143,5 @@ async def adopt_duplicate_asset(
         linked,
         existing_asset.reference_count,
     )
+    if existing_asset.status == models.AssetStatus.READY:
+        await bring_over(db, existing_asset, storage, is_new=False)

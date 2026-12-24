@@ -1,4 +1,6 @@
-import { withBase } from './base'
+import { requireBase, withBase } from './base'
+import { read } from './early'
+import { errorFrom } from './request'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -7,20 +9,17 @@ export type ColorLabelValue = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Pu
 
 export type AssetListItem = {
   id: string
-  link_id: string
   status: AssetStatus
   thumb_url?: string | null
   /** About 1024 px, for large tiles and high-density screens. */
+  medium_url?: string | null
   grid_url?: string | null
   preview_url?: string | null
   original_filename?: string | null
-  size_bytes?: number | null
   taken_at?: string | null
   metadata_warnings?: string[]
-  queued_at?: string | null
-  processing_started_at?: string | null
-  completed_at?: string | null
-  last_error?: string | null
+  /** The import, which counts for the order if there is no capture date. */
+  created_at?: string | null
   width?: number | null
   height?: number | null
   is_preview?: boolean
@@ -35,9 +34,8 @@ export type AssetListItem = {
   color_label?: ColorLabelValue
   picked?: boolean
   rejected?: boolean
-  metadata_state_id?: string | null
   metadata_source_project_id?: string | null
-  metadata_state?: MetadataState | null
+  metadata_state?: Pick<MetadataState, 'edits'> | null
 }
 
 export type AssetDerivative = {
@@ -68,6 +66,13 @@ export type AssetDetail = {
   preview_url?: string | null
   derivatives: AssetDerivative[]
   metadata?: Record<string, unknown> | null
+  /** What can be seen, from the file or from Claude. */
+  description?: string | null
+  title?: string | null
+  keywords?: string[]
+  copyright?: string | null
+  latitude?: number | null
+  longitude?: number | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean
@@ -117,30 +122,51 @@ export function assetThumbUrl(item: AssetListItem): string | null {
   return withBase(item.thumb_url ?? null)
 }
 
-export function assetGridUrl(item: AssetListItem): string | null {
-  return withBase(item.grid_url ?? null)
-}
-
 export function assetPreviewUrl(item: AssetListItem): string | null {
   const candidate = item.preview_url ?? item.thumb_url ?? null
   return withBase(candidate)
 }
 
-export async function listProjectAssets(projectId: string): Promise<AssetListItem[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets`)!, {
-    credentials: 'include',
-  })
+export type PhotoOrder = 'newest' | 'oldest' | 'added' | 'name'
+
+/** A large project takes a moment, its first photos do not. */
+export const FIRST_PHOTOS = 200
+
+export const projectAssetsPath = (projectId: string, sort: PhotoOrder, limit?: number) =>
+  `/v1/projects/${projectId}/assets?sort=${sort}${limit ? `&limit=${limit}` : ''}`
+
+/** All photos of a project, or only the first ones. */
+export async function listProjectAssets(
+  projectId: string,
+  sort: PhotoOrder,
+  limit?: number
+): Promise<AssetListItem[]> {
+  const res = await read(projectAssetsPath(projectId, sort, limit))
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetListItem[]
 }
 
+export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
+    credentials: 'include',
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as string[]
+}
+
 export async function linkAssetsToProject(
   projectId: string,
-  payload: { assetIds: string[]; inheritance?: Record<string, string | null | undefined> }
+  payload: {
+    assetIds: string[]
+    inheritance?: Record<string, string | null | undefined>
+    /** Take over rating and edits of the project a photo was added to last. */
+    inheritLatest?: boolean
+  }
 ): Promise<LinkResponse> {
   const body: Record<string, unknown> = { asset_ids: payload.assetIds }
+  if (payload.inheritLatest) body.inherit_latest = true
   if (payload.inheritance) {
     const entries = Object.entries(payload.inheritance).filter(
       ([, value]) => typeof value === 'string' && value
@@ -156,7 +182,7 @@ export async function linkAssetsToProject(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as LinkResponse
 }
@@ -170,7 +196,7 @@ export async function getAsset(
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetDetail
 }
@@ -188,9 +214,25 @@ export async function updateAssetPreview(
     body: JSON.stringify({ is_preview: isPreview, make_primary: Boolean(options.makePrimary) }),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetListItem
+}
+
+/** Turns photos clockwise. The answer lacks photos that cannot be turned. */
+export async function turnPhotos(
+  projectId: string,
+  assetIds: string[],
+  quarters: 1 | 2 | 3
+): Promise<AssetListItem[]> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ asset_ids: assetIds, quarters }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return ((await res.json()) as AssetInteractionUpdateResponse).items
 }
 
 export async function updateAssetInteractions(
@@ -221,7 +263,7 @@ export async function updateAssetInteractions(
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetInteractionUpdateResponse
 }
@@ -231,38 +273,9 @@ export async function listAssetProjects(assetId: string): Promise<AssetProjectUs
     credentials: 'include',
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetProjectUsage[]
-}
-
-export type LoadMetadataFromProjectPayload = {
-  assetId: string
-  sourceProjectId: string
-  targetProjectId: string
-}
-
-export type LoadMetadataFromProjectResponse = {
-  asset: AssetListItem
-  metadata_state: MetadataState
-}
-
-export async function loadMetadataFromProject(
-  payload: LoadMetadataFromProjectPayload
-): Promise<LoadMetadataFromProjectResponse> {
-  const res = await fetch(withBase(`/v1/imagehub/asset/${payload.assetId}/load-metadata`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({
-      source_project_id: payload.sourceProjectId,
-      target_project_id: payload.targetProjectId,
-    }),
-  })
-  if (!res.ok) {
-    throw new Error(await res.text())
-  }
-  return (await res.json()) as LoadMetadataFromProjectResponse
 }
 
 export type QuickFixCropSettingsPayload = {
@@ -293,6 +306,8 @@ export type QuickFixGeometrySettingsPayload = {
 }
 
 export type QuickFixAdjustmentsPayload = {
+  /** Camera profile of a RAW photo. */
+  profile?: string | null
   crop?: QuickFixCropSettingsPayload | null
   exposure?: QuickFixExposureSettingsPayload | null
   color?: QuickFixColorSettingsPayload | null
@@ -302,30 +317,20 @@ export type QuickFixAdjustmentsPayload = {
   curves?: any | null // Simplified for shared type, ideally strict
   hsl?: any | null
   splitToning?: any | null
+  levels?: any | null
+  pointColors?: any[] | null
+  blackWhite?: any | null
+  colorGrading?: any | null
+  texture?: any | null
+  defringe?: any | null
   vignette?: any | null
   sharpen?: any | null
   clarity?: any | null
   dehaze?: any | null
   denoise?: any | null
   distortion?: any | null
-}
-
-export async function previewQuickFix(
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload,
-  options: { signal?: AbortSignal } = {}
-): Promise<Blob> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/quick-fix/preview`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
-    signal: options.signal,
-  })
-  if (!res.ok) {
-    throw new Error(await res.text())
-  }
-  return await res.blob()
+  layers?: any[] | null
+  retouch?: any[] | null
 }
 
 export async function saveQuickFixAdjustments(
@@ -337,39 +342,63 @@ export async function saveQuickFixAdjustments(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
+    // The server keeps layers and repairs that are not mentioned.
+    body: JSON.stringify({ layers: [], retouch: [], ...payload }),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
   return (await res.json()) as AssetDetail
 }
 
-export type QuickFixBatchApplyPayload = {
-  assetIds: string[]
-  autoExposure?: boolean
-  autoWhiteBalance?: boolean
-  autoCrop?: boolean
+/** Values that suit a photo. A part is missing if there is nothing to go by. */
+export type SuggestedAdjustments = {
+  exposure?: { exposure: number; contrast: number; highlights: number; shadows: number }
+  color?: { temperature: number; tint: number }
+  /** Straightens the photo without empty corners. */
+  crop?: {
+    rotation: number
+    rect: { x: number; y: number; width: number; height: number }
+  }
 }
 
-export async function applyQuickFixBatch(
+/** Analyses up to 100 photos. Those that cannot be read are missing in the answer. */
+export async function suggestAdjustments(
   projectId: string,
-  payload: QuickFixBatchApplyPayload
-): Promise<AssetInteractionUpdateResponse> {
-  const body = {
-    asset_ids: payload.assetIds,
-    auto_exposure: payload.autoExposure,
-    auto_white_balance: payload.autoWhiteBalance,
-    auto_crop: payload.autoCrop,
-  }
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/quick-fix:apply`)!, {
+  assetIds: string[]
+): Promise<Record<string, SuggestedAdjustments>> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ asset_ids: assetIds }),
   })
   if (!res.ok) {
-    throw new Error(await res.text())
+    throw await errorFrom(res)
   }
-  return (await res.json()) as AssetInteractionUpdateResponse
+  return (await res.json()) as Record<string, SuggestedAdjustments>
+}
+
+/** A part of a photo in full size as a JPEG. All but `photo_width` are fractions. */
+export async function fetchPhotoPart(
+  assetId: string,
+  part: {
+    x: number
+    y: number
+    width: number
+    height: number
+    photo_width: number
+    adjustments: object | null
+  },
+  signal: AbortSignal
+): Promise<Blob> {
+  const res = await fetch(requireBase(`/v1/assets/${assetId}/region`), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(part),
+    signal,
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return res.blob()
 }

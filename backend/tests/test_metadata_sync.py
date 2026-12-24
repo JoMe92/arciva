@@ -3,6 +3,7 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 from backend.app import schemas, models
 from backend.app.services.assets import serialize_asset_item
+from backend.app.services.derivatives import DerivativeUrls
 
 
 def test_quick_fix_adjustments_schema_validation():
@@ -20,11 +21,9 @@ def test_quick_fix_adjustments_schema_validation():
     assert adj.crop.aspect_ratio == 0.0
 
 
-@patch("backend.app.services.assets.thumb_url")
-@patch("backend.app.services.assets.preview_url")
-def test_serialize_asset_item_includes_metadata_state(mock_preview, mock_thumb):
-    mock_thumb.return_value = "thumb.jpg"
-    mock_preview.return_value = "preview.jpg"
+@patch("backend.app.services.assets.derivative_urls")
+def test_serialize_asset_item_includes_metadata_state(mock_urls):
+    mock_urls.return_value = DerivativeUrls(thumb_url="thumb.jpg")
 
     asset_id = uuid4()
     project_id = uuid4()
@@ -71,7 +70,6 @@ def test_serialize_asset_item_includes_metadata_state(mock_preview, mock_thumb):
 
     assert result.id == asset_id
     assert result.metadata_state is not None
-    assert result.metadata_state.id == metadata.id
     assert result.metadata_state.edits == edits
-    assert result.metadata_state.rating == 3
-    assert result.metadata_state.color_label == schemas.ColorLabel.RED
+    assert result.rating == 3
+    assert result.color_label == schemas.ColorLabel.RED

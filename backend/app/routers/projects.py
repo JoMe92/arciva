@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services.derivatives import thumb_url
+from ..services.derivatives import derivative_urls
+from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns
 
@@ -46,9 +47,9 @@ async def load_preview_map(
     ).all()
 
     storage = PosixStorage.from_env()
-    preview_map: dict[
-        UUID, list[tuple[int, UUID, str | None, int | None, int | None]]
-    ] = {pid: [] for pid in project_ids}
+    preview_map: dict[UUID, list[tuple[int, models.Asset]]] = {
+        pid: [] for pid in project_ids
+    }
     seen_assets: dict[UUID, set[UUID]] = {pid: set() for pid in project_ids}
     for project_asset, asset in rows:
         order = (
@@ -57,15 +58,7 @@ async def load_preview_map(
             else 10_000
         )
         project_id = project_asset.project_id
-        preview_map.setdefault(project_id, []).append(
-            (
-                order,
-                asset.id,
-                thumb_url(asset, storage),
-                asset.width,
-                asset.height,
-            )
-        )
+        preview_map.setdefault(project_id, []).append((order, asset))
         seen_assets.setdefault(project_id, set()).add(asset.id)
 
     max_order_by_project: dict[UUID, int] = {
@@ -127,31 +120,27 @@ async def load_preview_map(
                 continue
             next_order = max_order_by_project.get(project_id, -1) + 1
             max_order_by_project[project_id] = next_order
-            preview_map.setdefault(project_id, []).append(
-                (
-                    next_order,
-                    asset.id,
-                    thumb_url(asset, storage),
-                    asset.width,
-                    asset.height,
-                )
-            )
+            preview_map.setdefault(project_id, []).append((next_order, asset))
             project_seen.add(asset.id)
             slots_remaining[project_id] -= 1
 
     normalized_map: dict[UUID, list[schemas.ProjectPreviewImage]] = {}
     for project_id, entries in preview_map.items():
         entries.sort(key=lambda item: item[0])
-        normalized_map[project_id] = [
-            schemas.ProjectPreviewImage(
-                asset_id=asset_id,
-                thumb_url=thumb_url,
-                order=index,
-                width=width,
-                height=height,
+        images = normalized_map[project_id] = []
+        for index, (_, asset) in enumerate(entries):
+            urls = derivative_urls(asset, storage)
+            images.append(
+                schemas.ProjectPreviewImage(
+                    asset_id=asset.id,
+                    thumb_url=urls.thumb_url,
+                    medium_url=urls.medium_url,
+                    grid_url=urls.grid_url,
+                    order=index,
+                    width=asset.width,
+                    height=asset.height,
+                )
             )
-            for index, (_, asset_id, thumb_url, width, height) in enumerate(entries)
-        ]
 
     return normalized_map
 
@@ -388,90 +377,23 @@ async def delete_project(
             status_code=400, detail="Project title confirmation mismatch"
         )
 
-    asset_ids = (
-        (
-            await db.execute(
-                select(models.ProjectAsset.asset_id).where(
-                    models.ProjectAsset.project_id == project_id,
-                    models.ProjectAsset.user_id == current_user.id,
-                )
+    if body.delete_assets:
+        used_elsewhere = select(models.ProjectAsset.asset_id).where(
+            models.ProjectAsset.project_id != project_id,
+            models.ProjectAsset.user_id == current_user.id,
+        )
+        only_here = await db.scalars(
+            select(models.ProjectAsset.asset_id).where(
+                models.ProjectAsset.project_id == project_id,
+                models.ProjectAsset.user_id == current_user.id,
+                models.ProjectAsset.asset_id.not_in(used_elsewhere),
             )
         )
-        .scalars()
-        .all()
-    )
+        await move_to_trash(db, only_here.all(), current_user.id)
 
-    assets: list[models.Asset] = []
-    if asset_ids:
-        assets = (
-            (
-                await db.execute(
-                    select(models.Asset).where(
-                        models.Asset.id.in_(asset_ids),
-                        models.Asset.user_id == current_user.id,
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-
-    remaining_counts: dict[UUID, int] = {}
-    if asset_ids:
-        other_rows = (
-            await db.execute(
-                select(
-                    models.ProjectAsset.asset_id,
-                    func.count(models.ProjectAsset.project_id),
-                )
-                .where(
-                    models.ProjectAsset.asset_id.in_(asset_ids),
-                    models.ProjectAsset.project_id != project_id,
-                    models.ProjectAsset.user_id == current_user.id,
-                )
-                .group_by(models.ProjectAsset.asset_id)
-            )
-        ).all()
-        remaining_counts = {asset_id: int(count) for asset_id, count in other_rows}
-
+    # The links go with the project.
     await db.delete(proj)
-    await db.flush()
-
-    storage = PosixStorage.from_env()
-    removed_assets = 0
-
-    for asset in assets:
-        remaining = int(remaining_counts.get(asset.id, 0))
-        if body.delete_assets and remaining == 0:
-            duplicates = 0
-            if asset.sha256:
-                duplicates = int(
-                    (
-                        await db.execute(
-                            select(func.count())
-                            .select_from(models.Asset)
-                            .where(
-                                models.Asset.sha256 == asset.sha256,
-                                models.Asset.id != asset.id,
-                                models.Asset.user_id == current_user.id,
-                            )
-                        )
-                    ).scalar_one()
-                )
-            if duplicates == 0:
-                storage.remove_original(asset.storage_uri)
-                storage.remove_derivatives(asset.sha256)
-            await db.delete(asset)
-            removed_assets += 1
-        else:
-            asset.reference_count = max(remaining, 0)
-
     await db.commit()
 
-    logger.info(
-        "delete_project: id=%s success removed_assets=%s " "remaining_assets=%s",
-        project_id,
-        removed_assets,
-        len(assets) - removed_assets,
-    )
+    logger.info("delete_project: id=%s success", project_id)
     return None

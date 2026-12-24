@@ -1,0 +1,5 @@
+- [x] 1. Deliver one photo as an image
+- [x] 2. Store compressed images without compressing them again
+- [x] 3. Export all photos shown when none is selected
+- [x] 4. Share sheet, 44 px rows and shorter text in the dialog
+- [x] 5. Tests and phone walkthrough

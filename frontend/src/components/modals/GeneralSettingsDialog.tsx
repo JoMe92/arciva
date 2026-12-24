@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import AiSettings from '../../features/ai/AiSettings'
 import ModalShell from './ModalShell'
 import ExperimentalImageStorageWizard from './ExperimentalImageStorageWizard'
-import type { GeneralSettings } from '../../shared/settings/general'
-import { LANGUAGE_OPTIONS } from '../../shared/settings/general'
-import { useBulkImageExport } from '../../shared/bulkExport/BulkImageExportContext'
+import { requireBase } from '../../shared/api/base'
+import { request } from '../../shared/api/request'
+import AppearanceSettings from '../AppearanceSettings'
+import NetworkSettings from '../NetworkSettings'
+import StorageSettings from '../StorageSettings'
+import AccountSettings from '../../features/auth/AccountSettings'
 import { formatBytes } from '../../shared/formatBytes'
 import type { ExperimentalStorageStatus } from '../../shared/api/settings'
 import {
@@ -14,28 +19,13 @@ import {
 
 type GeneralSettingsDialogProps = {
   open: boolean
-  settings: GeneralSettings
   onClose: () => void
-  onSave: (settings: GeneralSettings) => void
 }
 
-const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
-  open,
-  settings,
-  onClose,
-  onSave,
-}) => {
-  const [language, setLanguage] = useState<GeneralSettings['language']>(settings.language)
-  const [saving, setSaving] = useState(false)
+const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onClose }) => {
   const [storageWizardOpen, setStorageWizardOpen] = useState(false)
   const [storageSuccess, setStorageSuccess] = useState<string | null>(null)
-  const { state: bulkState, startExport, cancelExport, downloadResult } = useBulkImageExport()
   const queryClient = useQueryClient()
-  const bulkPhase = bulkState.phase
-  const bulkProgress = bulkState.progress
-  const bulkResult = bulkState.result
-  const bulkError = bulkState.phase === 'error' ? bulkState.error : null
-  const bulkEstimate = bulkState.estimate
   const invalidateExperimentalStorageSettings = useInvalidateExperimentalStorage()
   const experimentalUiEnabled = import.meta.env.DEV
   const {
@@ -76,20 +66,20 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   const storageStatusBadge = (status: ExperimentalStorageStatus) => {
     if (status === 'available') {
       return (
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
+        <span className="inline-flex items-center rounded-full bg-[var(--success-surface,#ECFDF5)] px-2 py-0.5 text-[11px] text-[var(--success-text,#047857)]">
           Available
         </span>
       )
     }
     if (status === 'missing') {
       return (
-        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">
+        <span className="inline-flex items-center rounded-full bg-[var(--danger-surface,#FDF2F2)] px-2 py-0.5 text-[11px] text-[var(--danger,#C73A37)]">
           Not available
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800">
+      <span className="inline-flex items-center rounded-full bg-[var(--warning-surface,#FFF7ED)] px-2 py-0.5 text-[11px] text-[var(--warning-text,#92400E)]">
         Not writable
       </span>
     )
@@ -105,7 +95,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         )
       }
       if (storageErrorMessage) {
-        return <p className="text-[12px] text-red-600">{storageErrorMessage}</p>
+        return <p className="text-[12px] text-[var(--danger,#C73A37)]">{storageErrorMessage}</p>
       }
       return (
         <p className="text-[12px] text-[var(--text-muted,#6B645B)]">
@@ -131,7 +121,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
             className={`flex items-center gap-2 rounded-2xl border px-3 py-2 text-[13px] ${
               location.status === 'available'
                 ? 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
-                : 'border-red-200 bg-red-50'
+                : 'border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)]'
             }`}
           >
             <span className="flex-1 truncate font-mono" title={location.path}>
@@ -152,7 +142,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
           <div className="flex items-center gap-2">
             {storageStatusBadge(location.status)}
             {location.message ? (
-              <span className="text-[11px] text-red-600">{location.message}</span>
+              <span className="text-[11px] text-[var(--danger,#C73A37)]">{location.message}</span>
             ) : null}
           </div>
         </div>
@@ -177,7 +167,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
                   {location.path}
                 </p>
                 {location.message ? (
-                  <p className="text-[11px] text-red-600">{location.message}</p>
+                  <p className="text-[11px] text-[var(--danger,#C73A37)]">{location.message}</p>
                 ) : null}
               </div>
               <div className="text-[11px] uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
@@ -196,12 +186,8 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   }
 
   useEffect(() => {
-    if (!open) return
-    setLanguage(settings.language)
-  }, [open, settings.language])
-
-  useEffect(() => {
     if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the dialog stays mounted
       setStorageWizardOpen(false)
       setStorageSuccess(null)
     }
@@ -213,204 +199,78 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
     return () => window.clearTimeout(timeout)
   }, [storageSuccess])
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (saving) return
-    setSaving(true)
-    try {
-      await Promise.resolve(onSave({ language }))
-    } catch (error) {
-      console.error(error)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleStartBulkExport = useCallback(() => {
-    void startExport()
-  }, [startExport])
-
-  const handleDownloadBulkResult = useCallback(() => {
-    downloadResult()
-  }, [downloadResult])
+  const { data: originals } = useQuery({
+    queryKey: ['originals-size'],
+    enabled: open,
+    queryFn: () => request<{ photos: number; bytes: number }>('/v1/image-hub/originals'),
+  })
 
   if (!open) return null
 
-  const disableSaveButton = saving
-
-  const basisDescription =
-    bulkResult?.dateBasis && bulkResult.dateBasis !== 'capture-date'
-      ? 'Capture date.'
-      : 'Capture date (falls back to upload time when metadata is missing).'
-  const folderTemplate = bulkResult?.folderTemplate ?? 'year/month/day'
-  const bulkButtonLabel =
-    bulkPhase === 'running'
-      ? 'Preparing archive…'
-      : bulkPhase === 'estimating'
-        ? 'Estimating size…'
-        : 'Download all images'
-  const bulkProgressLabel =
-    bulkPhase === 'running'
-      ? `Packaging ${bulkProgress.total ? `${bulkProgress.completed} of ${bulkProgress.total}` : `${bulkProgress.completed}`} images…`
-      : null
-  const bulkProgressPercent =
-    bulkPhase === 'running' && bulkProgress.total > 0
-      ? Math.min(100, Math.round((bulkProgress.completed / bulkProgress.total) * 100))
-      : null
-
   return (
-    <ModalShell
-      title="Application settings"
-      subtitle="These settings apply to the whole app, regardless of which project is open."
-      onClose={onClose}
-      footerRight={
-        <>
-          <button
-            type="button"
+    <ModalShell title="Settings" onClose={onClose}>
+      <div className="space-y-6">
+        <AppearanceSettings />
+        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
+          <AccountSettings />
+        </div>
+        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
+          <AiSettings />
+        </div>
+        <NetworkSettings />
+        <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
+          <h3 className="text-[15px] font-semibold">Switch from another app</h3>
+          <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+            Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others,
+            with ratings, keywords, albums and edits.
+          </p>
+          <Link
+            to="/switch"
             onClick={onClose}
-            className="h-9 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[13px]"
+            className="inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px] hover:border-[var(--text-muted,#6B645B)]"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form="general-settings-form"
-            disabled={disableSaveButton}
-            className={`h-9 rounded-full border px-4 text-[13px] ${disableSaveButton ? 'cursor-not-allowed border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text-muted,#6B645B)]' : 'border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'}`}
-          >
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </>
-      }
-    >
-      <form id="general-settings-form" onSubmit={handleSubmit} className="space-y-6">
-        <fieldset className="rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 py-4">
-          <legend className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            Language
-          </legend>
-          <p className="text-[12px] text-[var(--text-muted,#6B645B)] mb-3">
-            Choose the language used across menus and dialogs.
+            Choose the app
+          </Link>
+        </section>
+        <StorageSettings />
+        <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
+          <h3 className="text-[15px] font-semibold">Download all originals</h3>
+          <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+            One ZIP archive with every photo of the library as it was imported, in a folder for each
+            day. Your adjustments are not in it.
           </p>
-          <select
-            value={language}
-            onChange={(event) => setLanguage(event.target.value as GeneralSettings['language'])}
-            className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[var(--stone-trail-brand-focus,#4A463F)]"
-          >
-            {LANGUAGE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </fieldset>
-        <fieldset className="space-y-3 rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 py-4">
-          <legend className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            Image archive
-          </legend>
-          <p className="text-[12px] text-[var(--text-muted,#6B645B)]">
-            Download every project image as a ZIP archive organised in a {folderTemplate} folder
-            hierarchy. Images are grouped by capture date when available.
-          </p>
-          <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{basisDescription}</p>
-          <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-            This contains image files only—metadata/database exports live in their own workflow.
-          </p>
-          {bulkEstimate ? (
-            <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-              Estimated size: {bulkEstimate.totalFiles} images (~
-              {formatBytes(bulkEstimate.totalBytes)}).
-            </p>
-          ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleStartBulkExport}
-              disabled={bulkPhase === 'running' || bulkPhase === 'estimating'}
-              className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] ${bulkPhase === 'running' ? 'cursor-wait border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text-muted,#6B645B)]' : 'border border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'}`}
-            >
-              {bulkButtonLabel}
-            </button>
-            {bulkPhase === 'running' ? (
-              <button
-                type="button"
-                onClick={cancelExport}
-                className="text-[11px] text-[var(--text-muted,#6B645B)] underline hover:text-[var(--text,#1F1E1B)]"
+            {originals?.photos ? (
+              <a
+                href={requireBase('/v1/image-hub/originals.zip')}
+                download
+                className="inline-flex h-11 items-center rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[14px] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]"
               >
-                Cancel export
-              </button>
+                Download
+              </a>
             ) : null}
+            <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
+              {originals
+                ? originals.photos
+                  ? `${originals.photos.toLocaleString('en')} photo${originals.photos === 1 ? '' : 's'}, ${formatBytes(originals.bytes)}`
+                  : 'There are no photos yet.'
+                : null}
+            </span>
           </div>
-          {bulkPhase === 'running' ? (
-            <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-              You can close this dialog—the export keeps running in the background.
-            </p>
-          ) : bulkPhase === 'estimating' ? (
-            <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-              Gathering an estimate… hang tight.
-            </p>
-          ) : null}
-          {bulkProgressLabel ? (
-            <div className="space-y-1">
-              <p className="text-[12px] text-[var(--text-muted,#6B645B)]">{bulkProgressLabel}</p>
-              {typeof bulkProgressPercent === 'number' ? (
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--border,#E1D3B9)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-all"
-                    style={{ width: `${bulkProgressPercent}%` }}
-                    aria-valuenow={bulkProgressPercent}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {bulkError ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
-              {bulkError}
-            </div>
-          ) : null}
-          {bulkResult && bulkPhase === 'success' ? (
-            <div className="rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-3">
-              <p className="text-[13px] font-semibold text-[var(--text,#1F1E1B)]">
-                Archive ready to download
-              </p>
-              <p className="text-[12px] text-[var(--text-muted,#6B645B)]">
-                {bulkResult.totalFiles} images packaged as a ZIP archive.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={handleDownloadBulkResult}
-                  disabled={!bulkResult.downloadUrl}
-                  className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] ${
-                    bulkResult.downloadUrl
-                      ? 'border border-[var(--charcoal-900,#1F1E1B)] bg-[var(--charcoal-900,#1F1E1B)] text-white hover:bg-[var(--charcoal-800,#2A2926)]'
-                      : 'cursor-not-allowed border border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-                  }`}
-                >
-                  Download archive
-                </button>
-                <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                  Download starts automatically when ready.
-                </p>
-              </div>
-            </div>
-          ) : null}
-        </fieldset>
+        </section>
         {experimentalUiEnabled ? (
-          <section className="mt-8 space-y-4 border-t border-dashed border-red-200 pt-6">
+          <section className="mt-8 space-y-4 border-t border-dashed border-[var(--danger-border,#F7C9C9)] pt-6">
             <div className="flex items-center gap-2">
               <h3 className="text-[13px] font-semibold text-[var(--text,#1F1E1B)]">
                 Experimental (Developer Only)
               </h3>
-              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-700">
+              <span className="inline-flex items-center rounded-full bg-[var(--danger-surface,#FDF2F2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--danger,#C73A37)]">
                 Experimental
               </span>
             </div>
-            <div className="space-y-4 rounded-3xl border border-red-200 bg-red-50/40 p-4">
+            <div className="space-y-4 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] p-4">
               <div>
-                <p className="text-[13px] font-semibold text-red-700">
+                <p className="text-[13px] font-semibold text-[var(--danger,#C73A37)]">
                   ⚠ Experimental feature for local development only. Behavior may change or be
                   removed later.
                 </p>
@@ -420,12 +280,12 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
                 </p>
               </div>
               {storageSuccess ? (
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] text-emerald-700">
+                <div className="rounded-2xl border border-[var(--success-border,#A7F3D0)] bg-[var(--success-surface,#ECFDF5)] px-3 py-2 text-[12px] text-[var(--success-text,#047857)]">
                   {storageSuccess}
                 </div>
               ) : null}
               {experimentalStorage?.warning_active ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+                <div className="rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
                   Experimental storage configuration: one or more paths are not available. Some
                   images may be missing until all locations are connected.
                 </div>
@@ -457,7 +317,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
             </div>
           </section>
         ) : null}
-      </form>
+      </div>
       {experimentalUiEnabled ? (
         <ExperimentalImageStorageWizard
           open={storageWizardOpen}

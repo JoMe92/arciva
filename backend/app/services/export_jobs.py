@@ -6,14 +6,15 @@ import math
 import re
 import shutil
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import UUID
 
 import arciva_imaging
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -21,9 +22,30 @@ from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
+from .export_metadata import ExportedFile, text_bytes, write_metadata
+from .photo_dates import corrected_date
+from . import camera_profiles, modern_photos, print_pages, watermark
 from .raw_reader import RawReaderService
+from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
+
+# Decoding uses one core, everything after it all cores. More than two photos at once
+# are no faster and take 250 MB each.
+PARALLEL_PHOTOS = 2
+
+SHARPENING = {
+    schemas.ExportSharpening.NONE: 0.0,
+    schemas.ExportSharpening.LOW: 0.35,
+    schemas.ExportSharpening.STANDARD: 0.7,
+    schemas.ExportSharpening.HIGH: 1.1,
+}
+# Kept free in files of a limited size, because metadata is added after the encoding.
+METADATA_BYTES = 16 * 1024
+
+
+class ExportCancelled(Exception):
+    """The user no longer wants the export."""
 
 
 def _slugify(value: str) -> str:
@@ -31,11 +53,42 @@ def _slugify(value: str) -> str:
     return normalized or "export"
 
 
+def file_stem(name: str) -> str:
+    """The name of a photo without its ending, usable on every system."""
+    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
+    # File systems allow 255 bytes, including ending and number.
+    stem = stem.encode()[:200].decode(errors="ignore")
+    return stem.strip(" .") or "photo"
+
+
+def _file_name(
+    pattern: str | None, asset: models.Asset, number: int, project: str
+) -> str:
+    """The name of an exported file without its ending."""
+    name = file_stem(asset.original_filename or asset.id.hex)
+    if not pattern:
+        return name
+    parts = {
+        "name": name,
+        "number": f"{number:03}",
+        "date": f"{asset.taken_at:%Y-%m-%d}" if asset.taken_at else "undated",
+        "time": f"{asset.taken_at:%H%M%S}" if asset.taken_at else "",
+        "project": project,
+        "camera": asset.camera or "",
+    }
+    # In one step, so that braces in a title or a name are not taken for parts.
+    filled = re.sub(r"\{(\w+)\}", lambda found: parts[found[1]], pattern)
+    # A point in the pattern is no ending.
+    return file_stem(f"{filled}.x") if filled.strip(" .") else name
+
+
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
     if fmt == schemas.ExportOutputFormat.PNG:
         return ".png"
     if fmt == schemas.ExportOutputFormat.TIFF:
         return ".tiff"
+    if fmt == schemas.ExportOutputFormat.AVIF:
+        return ".avif"
     return ".jpg"
 
 
@@ -50,10 +103,11 @@ def _contact_sheet_extension(fmt: schemas.ExportContactSheetFormat) -> str:
 def _generate_file_name(base: str, ext: str, used: set[str]) -> str:
     candidate = f"{base}{ext}"
     counter = 1
-    while candidate in used:
+    # Windows and macOS do not tell upper from lower case.
+    while candidate.casefold() in used:
         candidate = f"{base}-{counter}{ext}"
         counter += 1
-    used.add(candidate)
+    used.add(candidate.casefold())
     return candidate
 
 
@@ -63,7 +117,9 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     if not quick_fix:
         return None
     adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
-    return adjustments.model_dump_json(exclude_none=True)
+    # The profile is part of the development, not of what follows.
+    changes = adjustments.model_dump_json(exclude={"profile"}, exclude_none=True)
+    return None if changes == "{}" else changes
 
 
 def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
@@ -76,66 +132,134 @@ def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
         return file.read(4) in signatures.get(fmt, ())
 
 
-def _render_image(
+def render_image(
     source_path: Path,
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
-) -> None:
+    turn: int = 0,
+    images: Path | None = None,
+    metadata_bytes: int = METADATA_BYTES,
+) -> bool:
+    """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     adjustments = _adjustments_json(edits)
-    source: str | bytes = str(source_path)
-    if RawReaderService().supports(source_path):
-        source = RawPyAdapter().develop(source_path)
-    elif (
+    sharpen = SHARPENING[settings.sharpening]
+    # Nothing is done to the pixels after the development.
+    untouched = (
         adjustments is None
         and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        and not sharpen
+        and not settings.watermark
+    )
+    source: str | bytes = str(source_path)
+    if RawReaderService().supports(source_path):
+        # More than 8 bits are only of use if nothing is changed afterwards.
+        deep = untouched and settings.output_format in {
+            schemas.ExportOutputFormat.PNG,
+            schemas.ExportOutputFormat.TIFF,
+        }
+        source = RawPyAdapter().develop(
+            source_path, deep, camera_profiles.chosen(edits)
+        )
+    elif modern_photos.supports(source_path):
+        source = modern_photos.to_tiff(source_path)
+    elif (
+        untouched
+        and not turn
         and _is_lossless_format(source_path, settings.output_format)
     ):
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
-        return
-    mode, pixels, width, height, icc_profile = arciva_imaging.render_photo(
+        return True
+    avif = settings.output_format == schemas.ExportOutputFormat.AVIF
+    # The native module does not write AVIF.
+    rendered = dest_path.with_name(f"{dest_path.name}.tiff") if avif else dest_path
+    arciva_imaging.export_photo(
         source,
-        adjustments,
+        str(rendered),
+        "TIFF" if avif else settings.output_format.value,
+        settings.jpeg_quality or 90,
+        # Without any adjustments, the TIFF could have 16 bits, which Pillow cannot read.
+        adjustments or ("{}" if avif else None),
         (
             settings.long_edge
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
             else None
         ),
+        turn,
+        images,
+        sharpen,
+        watermark.draw(settings.watermark) if settings.watermark else None,
+        (
+            max(settings.max_file_kb * 1024 - metadata_bytes, 1024)
+            if settings.max_file_kb
+            else None
+        ),
     )
-    image = Image.frombuffer(mode, (width, height), pixels, "raw", mode, 0, 1)
-    save_kwargs: dict[str, object] = {}
-    if settings.output_format == schemas.ExportOutputFormat.JPEG:
-        if mode == "RGBA":
-            background = Image.new("RGB", image.size, "white")
-            background.paste(image, mask=image.getchannel("A"))
-            image = background
-        save_kwargs["quality"] = settings.jpeg_quality or 90
-        save_kwargs["optimize"] = True
-        save_kwargs["subsampling"] = 0
-    elif settings.output_format == schemas.ExportOutputFormat.TIFF:
-        save_kwargs["compression"] = "tiff_deflate"
-    if icc_profile:
-        save_kwargs["icc_profile"] = icc_profile
-    image.save(dest_path, format=settings.output_format.value, **save_kwargs)
+    if avif:
+        try:
+            modern_photos.write_avif(rendered, dest_path, settings.jpeg_quality or 90)
+        finally:
+            rendered.unlink(missing_ok=True)
+    return False
 
 
-async def _load_edits(
+def edits_to_render(
+    photo_id: UUID,
+    asset_id: UUID,
+    asset_map: dict[UUID, models.Asset],
+    edits: dict[UUID, dict[str, Any]],
+) -> tuple[UUID, dict[str, Any] | None, int]:
+    """The photo whose edits count, these edits, and how far the photo is turned.
+
+    A RAW photo may be rendered from its paired JPEG, but the way the selected photo is
+    turned counts.
+    """
+    turn = asset_map[photo_id].turn or 0
+    edited_id = photo_id if edits.get(photo_id) else asset_id
+    turned = turn_edits(edits.get(edited_id), turn - (asset_map[edited_id].turn or 0))
+    return edited_id, turned, turn
+
+
+def _for_print(
+    settings: schemas.ExportJobSettings, layout: schemas.ExportPrint
+) -> schemas.ExportJobSettings:
+    """The photos are only needed for the pages, in the size they have there."""
+    return settings.model_copy(
+        update={
+            "output_format": schemas.ExportOutputFormat.JPEG,
+            "size_mode": schemas.ExportSizeMode.RESIZE,
+            "long_edge": print_pages.long_edge(layout),
+            "jpeg_quality": 95,
+            "max_file_kb": None,
+            "contact_sheet_enabled": False,
+        }
+    )
+
+
+async def load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
-    rows = await db.execute(
+    if not job.settings.get("include_edits", True):
+        return {}
+    query = (
         select(models.ProjectAsset.asset_id, models.MetadataState.edits)
         .join(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
         .where(
-            models.ProjectAsset.project_id == job.project_id,
+            models.ProjectAsset.user_id == job.user_id,
             models.ProjectAsset.asset_id.in_(asset_ids),
         )
+        # Of several projects, the one the photo was added to last counts.
+        .order_by(models.ProjectAsset.added_at)
     )
-    return {asset_id: edits for asset_id, edits in rows if edits}
+    if job.project_id:
+        query = query.where(models.ProjectAsset.project_id == job.project_id)
+    latest = {asset_id: edits for asset_id, edits in await db.execute(query)}
+    return {asset_id: edits for asset_id, edits in latest.items() if edits}
 
 
 def _build_contact_sheet(
@@ -180,7 +304,7 @@ def _build_contact_sheet(
         sheet.save(dest_path, format=fmt.value)
 
 
-async def _load_assets_for_job(
+async def load_assets_for_job(
     db: AsyncSession,
     job: models.ExportJob,
     settings: schemas.ExportJobSettings,
@@ -189,46 +313,32 @@ async def _load_assets_for_job(
     wanted_ids: set[UUID] = set(photo_ids)
     raw_to_jpeg: dict[UUID, UUID] = {}
     if settings.raw_handling == schemas.ExportRawStrategy.DEVELOPED and photo_ids:
-        pair_rows = (
-            (
-                await db.execute(
-                    select(models.ProjectAssetPair).where(
-                        models.ProjectAssetPair.project_id == job.project_id,
-                        models.ProjectAssetPair.raw_asset_id.in_(photo_ids),
-                    )
-                )
-            )
-            .scalars()
-            .all()
+        pairs = select(models.ProjectAssetPair).where(
+            models.ProjectAssetPair.raw_asset_id.in_(photo_ids)
         )
-        for pair in pair_rows:
+        if job.project_id:
+            pairs = pairs.where(models.ProjectAssetPair.project_id == job.project_id)
+        for pair in await db.scalars(pairs):
             raw_to_jpeg[pair.raw_asset_id] = pair.jpeg_asset_id
             wanted_ids.add(pair.jpeg_asset_id)
 
-    rows = (
-        (
-            await db.execute(
-                select(models.Asset)
-                .join(
-                    models.ProjectAsset,
-                    models.ProjectAsset.asset_id == models.Asset.id,
-                )
-                .where(
-                    models.ProjectAsset.project_id == job.project_id,
-                    models.Asset.id.in_(wanted_ids),
-                    models.ProjectAsset.user_id == job.user_id,
-                    models.Asset.user_id == job.user_id,
-                )
-            )
-        )
-        .scalars()
-        .all()
+    query = select(models.Asset).where(
+        models.Asset.id.in_(wanted_ids), models.Asset.user_id == job.user_id
     )
-    asset_map: dict[UUID, models.Asset] = {asset.id: asset for asset in rows}
+    if job.project_id:
+        query = query.join(
+            models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id
+        ).where(
+            models.ProjectAsset.project_id == job.project_id,
+            models.ProjectAsset.user_id == job.user_id,
+        )
+    asset_map = {asset.id: asset for asset in await db.scalars(query)}
 
-    missing = [asset_id for asset_id in wanted_ids if asset_id not in asset_map]
+    missing = [photo_id for photo_id in photo_ids if photo_id not in asset_map]
     if missing:
         raise RuntimeError(f"Missing assets for export job {job.id}: {missing}")
+    # The JPEG of a pair may have been deleted.
+    raw_to_jpeg = {raw: jpeg for raw, jpeg in raw_to_jpeg.items() if jpeg in asset_map}
 
     resolved_ids = [raw_to_jpeg.get(photo_id, photo_id) for photo_id in photo_ids]
     return asset_map, resolved_ids
@@ -254,12 +364,17 @@ async def process_export_job(job_id: UUID) -> None:
             return
 
         try:
-            project = await db.get(models.Project, job.project_id)
-            if not project or project.user_id != job.user_id:
-                raise RuntimeError("Project not found for export job")
+            title = "library"
+            if job.project_id:
+                project = await db.get(models.Project, job.project_id)
+                if not project or project.user_id != job.user_id:
+                    raise RuntimeError("Project not found for export job")
+                title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
-            asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
-            edits = await _load_edits(db, job, set(asset_map))
+            if settings.print_pages:
+                settings = _for_print(settings, settings.print_pages)
+            asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
+            edits = await load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
         except Exception as exc:
             job.status = models.ExportJobStatus.FAILED
@@ -269,7 +384,18 @@ async def process_export_job(job_id: UUID) -> None:
             logger.exception("process_export_job: failed to initialise job=%s", job_id)
             return
 
-        job.status = models.ExportJobStatus.RUNNING
+        started = await db.execute(
+            update(models.ExportJob)
+            .where(
+                models.ExportJob.id == job.id,
+                models.ExportJob.status != models.ExportJobStatus.CANCELLED,
+            )
+            .values(status=models.ExportJobStatus.RUNNING)
+        )
+        if not started.rowcount:
+            job.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+            return
         job.started_at = datetime.now(timezone.utc)
         job.error_message = None
         job.total_photos = len(resolved_ids)
@@ -280,13 +406,15 @@ async def process_export_job(job_id: UUID) -> None:
         shutil.rmtree(job_dir, ignore_errors=True)
         files_dir.mkdir(parents=True, exist_ok=True)
 
-        exported_paths: list[Path] = []
+        exported: list[ExportedFile] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
+        pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
 
         try:
-            for index, (photo_id, asset_id) in enumerate(
-                zip(photo_ids, resolved_ids), start=1
+            renderings = []
+            for number, (photo_id, asset_id) in enumerate(
+                zip(photo_ids, resolved_ids), start=settings.first_number
             ):
                 asset = asset_map.get(asset_id)
                 if not asset or not asset.storage_uri:
@@ -300,34 +428,57 @@ async def process_export_job(job_id: UUID) -> None:
                 if not source_path.exists():
                     raise RuntimeError(f"Asset source missing on disk: {source_path}")
 
-                base_name = (
-                    Path(asset.original_filename or str(asset.id)).stem or asset.id.hex
-                )
-                safe_base = _slugify(base_name)
-                dest_name = _generate_file_name(
-                    safe_base,
+                dest_path = files_dir / _generate_file_name(
+                    _file_name(settings.name_pattern, asset, number, title),
                     _output_extension(settings.output_format),
                     used_names,
                 )
-                dest_path = files_dir / dest_name
+                edited_id, photo_edits, turn = edits_to_render(
+                    photo_id, asset_id, asset_map, edits
+                )
+                rendering = asyncio.get_running_loop().run_in_executor(
+                    pool,
+                    render_image,
+                    source_path,
+                    dest_path,
+                    settings,
+                    photo_edits,
+                    turn,
+                    storage.edit_images(edited_id),
+                    METADATA_BYTES + text_bytes(asset.texts),
+                )
+                renderings.append((asset, source_path, dest_path, rendering))
+
+            for index, (asset, source_path, dest_path, rendering) in enumerate(
+                renderings, start=1
+            ):
                 try:
-                    await asyncio.to_thread(
-                        _render_image,
-                        source_path,
-                        dest_path,
-                        settings,
-                        # A RAW photo may be exported through its paired JPEG.
-                        edits.get(photo_id) or edits.get(asset_id),
-                    )
+                    copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
                     raise RuntimeError(
                         f"Could not render {asset.original_filename}: {exc}"
                     ) from exc
-                exported_paths.append(dest_path)
+                exported.append(
+                    ExportedFile(
+                        source_path,
+                        dest_path,
+                        copied,
+                        corrected_date(asset),
+                        asset.texts,
+                        asset.place,
+                    )
+                )
 
                 job.exported_files = index
                 job.progress = min(90, int((index / max(total, 1)) * 90))
                 await db.commit()
+                await _check_cancelled(db, job)
+
+            if not settings.print_pages:
+                await asyncio.to_thread(
+                    write_metadata, exported, settings.include_location
+                )
+            await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
                 sheet_ext = _contact_sheet_extension(settings.contact_sheet_format)
@@ -335,28 +486,56 @@ async def process_export_job(job_id: UUID) -> None:
                 sheet_path = files_dir / sheet_name
                 await asyncio.to_thread(
                     _build_contact_sheet,
-                    exported_paths,
+                    [file.path for file in exported],
                     sheet_path,
                     settings.contact_sheet_format,
                 )
-                if sheet_path.exists():
-                    exported_paths.append(sheet_path)
 
-            slug = _slugify(project.title or "project")
-            archive_name = f"{slug}-{job.id.hex[:8]}.zip"
-            archive_path = job_dir / archive_name
-            await asyncio.to_thread(_make_zip_archive, files_dir, archive_path)
+            await _check_cancelled(db, job)
+            if settings.print_pages:
+                artifact_name = f"{_slugify(title)}-print.pdf"
+                artifact_path = job_dir / artifact_name
+                captions = [
+                    print_pages.caption_of(asset_map[photo_id], settings.print_pages)
+                    for photo_id in photo_ids
+                ]
+                await asyncio.to_thread(
+                    print_pages.write_pdf,
+                    [(file.path, text) for file, text in zip(exported, captions)],
+                    artifact_path,
+                    settings.print_pages,
+                )
+            elif len(exported) == 1 and not settings.contact_sheet_enabled:
+                # A phone can use the image right away, but not an archive.
+                artifact_name = exported[0].path.name
+                artifact_path = job_dir / artifact_name
+                exported[0].path.replace(artifact_path)
+            else:
+                slug = _slugify(title)
+                artifact_name = f"{slug}-{job.id.hex[:8]}.zip"
+                artifact_path = job_dir / artifact_name
+                await asyncio.to_thread(_make_zip_archive, files_dir, artifact_path)
             shutil.rmtree(files_dir, ignore_errors=True)
 
-            try:
-                job.artifact_path = storage.storage_key_for(archive_path)
-            except ValueError:
-                job.artifact_path = str(archive_path)
-            job.artifact_filename = archive_name
-            job.artifact_size = (
-                archive_path.stat().st_size if archive_path.exists() else None
+            # In one step, so that a cancellation is never overwritten.
+            finished = await db.execute(
+                update(models.ExportJob)
+                .where(
+                    models.ExportJob.id == job.id,
+                    models.ExportJob.status == models.ExportJobStatus.RUNNING,
+                )
+                .values(status=models.ExportJobStatus.COMPLETED)
             )
-            job.status = models.ExportJobStatus.COMPLETED
+            if not finished.rowcount:
+                raise ExportCancelled
+            try:
+                job.artifact_path = storage.storage_key_for(artifact_path)
+            except ValueError:
+                job.artifact_path = str(artifact_path)
+            job.artifact_filename = artifact_name
+            job.artifact_size = (
+                artifact_path.stat().st_size if artifact_path.exists() else None
+            )
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -364,6 +543,12 @@ async def process_export_job(job_id: UUID) -> None:
             )
             await db.commit()
             logger.info("process_export_job: completed job=%s", job.id)
+        except ExportCancelled:
+            logger.info("process_export_job: cancelled job=%s", job.id)
+            job.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+            await _stop(pool)
+            shutil.rmtree(job_dir, ignore_errors=True)
         except Exception as exc:  # pragma: no cover - best effort
             logger.exception("process_export_job: failed job=%s", job.id)
             job.status = models.ExportJobStatus.FAILED
@@ -371,12 +556,27 @@ async def process_export_job(job_id: UUID) -> None:
             job.finished_at = datetime.now(timezone.utc)
             job.progress = min(job.progress, 95)
             await db.commit()
+            await _stop(pool)
             shutil.rmtree(job_dir, ignore_errors=True)
+        finally:
+            await _stop(pool)
+
+
+async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:
+    await db.refresh(job, ["status"])
+    if job.status == models.ExportJobStatus.CANCELLED:
+        raise ExportCancelled
+
+
+async def _stop(pool: ThreadPoolExecutor) -> None:
+    """Skips photos that have not been begun and waits for the others."""
+    await asyncio.to_thread(pool.shutdown, cancel_futures=True)
 
 
 def _make_zip_archive(source_dir: Path, archive_path: Path) -> None:
     archive_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    # The files are compressed images already; deflating them again only costs time.
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as zf:
         for path in source_dir.rglob("*"):
             if path.is_file():
                 zf.write(path, path.relative_to(source_dir))

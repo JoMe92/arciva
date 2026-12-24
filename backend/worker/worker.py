@@ -10,25 +10,51 @@ from typing import Any, Iterable, List, Optional, Tuple
 from uuid import UUID
 
 import arciva_imaging
+from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from backend.app import models
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
-from backend.app.imaging import read_exif, sha256_file
+from backend.app.imaging import (
+    CAPTURE_DATE_TAGS,
+    capture_date,
+    read_exif,
+    sha256_file,
+)
 from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
+from backend.app.services import (
+    edit_images,
+    galleries,
+    jobs,
+    modern_photos,
+    photo_merges,
+    project_backup,
+)
+from backend.app.services.moving.arrival import bring_over
+from backend.app.services.moving.catalogs import delete_old_moves
+from backend.app.services.photo_analysis import analyze_forever, queue_imported
+from backend.app.services.photo_vectors import store_forever
+from backend.app.services.photo_index import (
+    build_index,
+    index_photo,
+    keep_description,
+)
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
-from backend.app.services.dedup import adopt_duplicate_asset
+from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
-    LARGE_PREVIEW_VARIANT,
+    BACKFILLED_VARIANTS,
+    MEDIUM_VARIANT,
     RAW_PREVIEW_VARIANT,
-    create_missing_preview,
+    create_missing_derivatives,
     store_derivative,
 )
+from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
+from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
 
 # OpenTelemetry Imports
@@ -65,8 +91,11 @@ logger = logging.getLogger("arciva.worker.ingest")
 logger.info("worker process started")
 
 PREVIEW_BACKFILL_BATCH = 25
+INDEX_BATCH = 500
 
 RAW_READER = RawReaderService()
+# Seen when a photo is magnified, and the source for the smaller sizes.
+DEVELOPED_QUALITY = 92
 
 
 async def _sha256_async(path: Path) -> str:
@@ -84,12 +113,16 @@ async def _read_exif_async(
     return await asyncio.to_thread(read_exif, path)
 
 
-async def _process_photo_async(source: Path | bytes):
+async def _process_photo_async(
+    source: Path | bytes, turn: int = 0, whole: int | None = None
+):
     """Return (width, height, fingerprint, derivatives) from a single decode."""
     return await asyncio.to_thread(
         arciva_imaging.process_photo,
         source if isinstance(source, bytes) else str(source),
         list(DERIVATIVE_SIZES.values()),
+        turn,
+        whole,
     )
 
 
@@ -147,7 +180,11 @@ async def ingest_asset(ctx, asset_id: str):
 
     async with SessionLocal() as db:  # type: AsyncSession
         asset = (
-            await db.execute(select(models.Asset).where(models.Asset.id == asset_uuid))
+            await db.execute(
+                select(models.Asset).where(models.Asset.id == asset_uuid),
+                # Processing goes on in the trash, so that a restored photo is ready.
+                execution_options={"include_deleted": True},
+            )
         ).scalar_one_or_none()
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
@@ -178,6 +215,17 @@ async def ingest_asset(ctx, asset_id: str):
                 original_path = None
         if original_path and not original_path.exists():
             original_path = None
+
+        if not temp_exists and not original_path:
+            try:
+                temp_exists = await photo_merges.make_file(db, asset, temp_path)
+            except photo_merges.MergeError as exc:
+                logger.warning("ingest_asset: asset=%s not merged: %s", asset_id, exc)
+                asset.status = models.AssetStatus.ERROR
+                asset.last_error = str(exc)
+                asset.completed_at = datetime.now(timezone.utc)
+                await db.commit()
+                return {"error": str(exc)}
 
         if temp_exists:
             source_path = temp_path
@@ -212,15 +260,8 @@ async def ingest_asset(ctx, asset_id: str):
                 source_path,
             )
 
+            sha, duplicate = await find_content_key(db, asset, sha)
             if temp_exists:
-                duplicate = (
-                    await db.execute(
-                        select(models.Asset).where(
-                            models.Asset.sha256 == sha,
-                            models.Asset.id != asset.id,
-                        )
-                    )
-                ).scalar_one_or_none()
                 if duplicate:
                     logger.info(
                         "ingest_asset: asset=%s duplicate_of=%s",
@@ -284,9 +325,29 @@ async def ingest_asset(ctx, asset_id: str):
                             raw_result.preview_height,
                         )
 
+            is_modern = modern_photos.supports(asset.original_filename)
+
             async def _pixels():
+                nonlocal raw_preview_bytes
                 try:
-                    return await _process_photo_async(raw_preview_bytes or source_path)
+                    if is_raw_candidate:
+                        # Exports are developed the same way, so they look like this.
+                        developed = await asyncio.to_thread(
+                            RAW_READER.develop, source_path
+                        )
+                        if developed:
+                            *photo, (whole, *smaller) = await _process_photo_async(
+                                developed, asset.turn or 0, DEVELOPED_QUALITY
+                            )
+                            raw_preview_bytes = whole[0]
+                            return *photo, smaller
+                    if is_modern:
+                        raw_preview_bytes = await asyncio.to_thread(
+                            modern_photos.to_jpeg, source_path
+                        )
+                    return await _process_photo_async(
+                        raw_preview_bytes or source_path, asset.turn or 0
+                    )
                 except ValueError as exc:
                     logger.warning(
                         "ingest_asset: cannot decode asset=%s error=%s", asset_id, exc
@@ -329,8 +390,12 @@ async def ingest_asset(ctx, asset_id: str):
             derivatives: list[tuple[bytes, int, int]] = []
             if processed:
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
-                if width is None or height is None:
+                # What other programs find in RAW files is often the size of a thumbnail.
+                if width is None or height is None or is_raw_candidate:
                     width, height = pixel_width, pixel_height
+                elif (width > height) != (pixel_width > pixel_height):
+                    # A photo that is processed again stays the way it was turned.
+                    width, height = height, width
             else:
                 warnings.append("DERIVATIVES_FAILED")
 
@@ -345,7 +410,8 @@ async def ingest_asset(ctx, asset_id: str):
                                 models.Asset.pixel_hash == pixel_hash,
                                 models.Asset.id != asset.id,
                             )
-                            .limit(1)
+                            .limit(1),
+                            execution_options={"include_deleted": True},
                         )
                     )
                     .scalars()
@@ -367,6 +433,25 @@ async def ingest_asset(ctx, asset_id: str):
                         timestamp=now,
                     )
                     return {"duplicate_of": str(collision.id), "pixel": True}
+
+            # Only new photos: what the user turned later must stay that way.
+            if processed and temp_exists and asset.turn is None:
+                previews = dict(zip(DERIVATIVE_SIZES, derivatives))
+                quarters = await turn_for_import(
+                    previews[MEDIUM_VARIANT][0], processed[:2], metadata_payload
+                )
+                asset.turn = quarters
+                if quarters:
+                    width, height = height, width
+                    processed = await _process_photo_async(
+                        raw_preview_bytes or source_path, quarters
+                    )
+                    derivatives = processed[3]
+                    logger.info(
+                        "ingest_asset: asset=%s turned upright quarters=%s",
+                        asset_id,
+                        quarters,
+                    )
 
             for variant, (data, dw, dh) in zip(DERIVATIVE_SIZES, derivatives):
                 await store_derivative(
@@ -402,12 +487,18 @@ async def ingest_asset(ctx, asset_id: str):
             asset.storage_uri = storage.storage_key_for(final_path)
             asset.width = width
             asset.height = height
-            asset.taken_at = taken_at
+            # The user may have chosen a date, even while the photo was processed.
+            await db.refresh(asset, ["date_chosen", "taken_at"])
+            if not asset.date_chosen:
+                asset.taken_at = taken_at
             asset.status = models.AssetStatus.READY
             asset.completed_at = datetime.now(timezone.utc)
             asset.metadata_warnings = _warnings_to_text(warnings)
             if hasattr(asset, "metadata_json"):
-                asset.metadata_json = metadata_payload
+                asset.metadata_json = keep_description(
+                    metadata_payload, asset.metadata_json
+                )
+                index_photo(asset)
             asset.pixel_format = pixel_format
             asset.pixel_hash = pixel_hash
             asset.reference_count = max(asset.reference_count or 1, 1)
@@ -421,6 +512,14 @@ async def ingest_asset(ctx, asset_id: str):
                 height,
                 warnings,
             )
+            # Only photos that are new. Those processed again have what the user gave them.
+            await bring_over(db, asset, storage, is_new=temp_exists)
+            try:
+                await queue_imported(db, asset)
+            except Exception:
+                # The photo itself is imported.
+                logger.exception("ingest_asset: asset=%s not queued", asset_id)
+                await db.rollback()
             return {"ok": True, "sha256": sha}
 
         except Exception as exc:  # pragma: no cover - protection
@@ -433,20 +532,23 @@ async def ingest_asset(ctx, asset_id: str):
 
 
 async def create_missing_previews(ctx, after: str | None = None):
-    """Create large previews for older photos, one small batch per job."""
+    """Create newer sizes for older photos, one small batch per job."""
     storage = PosixStorage.from_env()
     async with SessionLocal() as db:
-        has_preview = (
-            select(models.Derivative.asset_id)
+        existing = (
+            select(func.count())
             .where(
                 models.Derivative.asset_id == models.Asset.id,
-                models.Derivative.variant == LARGE_PREVIEW_VARIANT,
+                models.Derivative.variant.in_(BACKFILLED_VARIANTS),
             )
-            .exists()
+            .scalar_subquery()
         )
         query = (
             select(models.Asset.id)
-            .where(models.Asset.status == models.AssetStatus.READY, ~has_preview)
+            .where(
+                models.Asset.status == models.AssetStatus.READY,
+                existing < len(BACKFILLED_VARIANTS),
+            )
             .order_by(models.Asset.id)
             .limit(PREVIEW_BACKFILL_BATCH)
         )
@@ -460,7 +562,7 @@ async def create_missing_previews(ctx, after: str | None = None):
             if asset is None:
                 continue
             try:
-                created += await create_missing_preview(db, asset, storage)
+                created += await create_missing_derivatives(db, asset, storage)
                 await db.commit()
             except (OSError, ValueError) as exc:
                 await db.rollback()
@@ -473,10 +575,98 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+async def correct_capture_dates(ctx):
+    """Photos imported before 0.15 may have the date of their last change."""
+    tags = [
+        models.Asset.metadata_json[tag].as_string().label(tag)
+        for tag in CAPTURE_DATE_TAGS
+    ]
+    corrected = 0
+    async with SessionLocal() as db:
+        rows = await db.execute(
+            select(models.Asset.id, models.Asset.taken_at, *tags).where(
+                models.Asset.date_chosen.is_not(True)
+            ),
+            execution_options={"include_deleted": True},
+        )
+        for row in rows.all():
+            noted = capture_date(row._mapping)
+            if noted is None:
+                continue
+            stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
+            if stored == noted:
+                continue
+            # The user may have chosen a date in the meantime.
+            result = await db.execute(
+                update(models.Asset)
+                .where(
+                    models.Asset.id == row.id,
+                    models.Asset.date_chosen.is_not(True),
+                )
+                .values(taken_at=noted)
+            )
+            corrected += result.rowcount
+        await db.commit()
+    if corrected:
+        logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
+async def index_photos(ctx):
+    """Make photos of earlier versions known to search and filters."""
+    indexed = 0
+    async with SessionLocal() as db:
+        while True:
+            query = (
+                select(
+                    models.Asset.id,
+                    models.Asset.original_filename,
+                    models.Asset.metadata_json,
+                    models.Asset.keywords,
+                    models.Asset.texts,
+                )
+                .where(
+                    models.Asset.search_terms.is_(None),
+                    models.Asset.status == models.AssetStatus.READY,
+                )
+                .limit(INDEX_BATCH)
+            )
+            rows = await db.execute(query, execution_options={"include_deleted": True})
+            updates = [
+                {"id": id_, **build_index(*known)._asdict()} for id_, *known in rows
+            ]
+            if not updates:
+                break
+            await db.execute(update(models.Asset), updates)
+            await db.commit()
+            indexed += len(updates)
+    if indexed:
+        logger.info("index_photos: indexed=%s", indexed)
+
+
+async def delete_expired_photos(ctx):
+    """Delete photos that were in the trash for too long or never arrived."""
+    storage = PosixStorage.from_env()
+    async with SessionLocal() as db:
+        await delete_expired(db, storage, get_settings().trash_retention_days)
+        arrived = await tidy_unfinished_uploads(db, storage)
+        await project_backup.delete_lost_files(db, storage)
+        await edit_images.delete_unused(db, storage)
+        await galleries.delete_unused(db, storage)
+        await delete_old_moves(db)
+    for asset_id in arrived:
+        await ctx["redis"].enqueue_job("ingest_asset", asset_id)
+
+
 async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
+    await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("index_photos")
+    # The computer may be off at the time of the daily job.
+    await ctx["redis"].enqueue_job("delete_expired_photos")
+    ctx["analysis"] = asyncio.create_task(analyze_forever())
+    ctx["vectors"] = asyncio.create_task(store_forever())
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -490,8 +680,54 @@ async def startup(ctx):
     logger.info("OpenTelemetry instrumented for worker")
 
 
+async def waiting_photos() -> list[UUID]:
+    """Photos that are not processed yet, the oldest first."""
+    query = (
+        select(models.Asset.id)
+        .where(
+            models.Asset.status.in_(
+                [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
+            )
+        )
+        .order_by(models.Asset.queued_at)
+    )
+    async with SessionLocal() as db:
+        rows = await db.scalars(query, execution_options={"include_deleted": True})
+        return list(rows)
+
+
+async def startup_with_redis(ctx):
+    await startup(ctx)
+    await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
+
+
+async def shutdown(ctx):
+    tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
 class WorkerSettings:
-    redis_settings = RedisSettings.from_dsn(SETTINGS.redis_url)
-    functions = [ingest_asset, create_missing_previews]
+    # Without Redis, backend/worker/local.py runs the jobs.
+    redis_settings = (
+        RedisSettings.from_dsn(SETTINGS.redis_url) if SETTINGS.redis_url else None
+    )
+    functions = [
+        ingest_asset,
+        create_missing_previews,
+        correct_capture_dates,
+        index_photos,
+        delete_expired_photos,
+    ]
     max_jobs = SETTINGS.worker_concurrency
-    on_startup = startup
+    # A panorama of many large photos takes minutes on a small computer.
+    job_timeout = 1800
+    # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
+    # processing takes.
+    poll_delay = 0.1
+    cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
+    # Tells the API that a worker is there.
+    health_check_interval = jobs.WORKER_SIGN_SECONDS
+    on_startup = startup_with_redis
+    on_shutdown = shutdown

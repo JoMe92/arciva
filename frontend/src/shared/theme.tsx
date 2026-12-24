@@ -1,91 +1,65 @@
 import React from 'react'
 
 export type ThemeMode = 'light' | 'dark'
+export type ThemePreference = ThemeMode | 'system'
 
 const STORAGE_KEY = 'arciva-theme-mode'
+const DARK_QUERY = '(prefers-color-scheme: dark)'
+/** Color of the browser bar, the same as `--surface`. */
+const BAR_COLOR: Record<ThemeMode, string> = { light: '#ffffff', dark: '#181613' }
 
 type ThemeContextValue = {
   mode: ThemeMode
-  setMode: (mode: ThemeMode) => void
-  toggle: () => void
+  preference: ThemePreference
+  setPreference: (preference: ThemePreference) => void
 }
 
 const ThemeContext = React.createContext<ThemeContextValue | null>(null)
 
-const isThemeMode = (value: string | null | undefined): value is ThemeMode =>
-  value === 'light' || value === 'dark'
-
-const readStoredMode = (): ThemeMode | null => {
-  if (typeof window === 'undefined') return null
+const readPreference = (): ThemePreference => {
   const stored = window.localStorage.getItem(STORAGE_KEY)
-  return isThemeMode(stored) ? stored : null
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
 }
 
-const systemPrefersDark = () => {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
+const systemQuery = () =>
+  typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null
+
+const systemPrefersDark = () => systemQuery()?.matches ?? false
+
+const subscribeToSystem = (onChange: () => void) => {
+  const query = systemQuery()
+  query?.addEventListener('change', onChange)
+  return () => query?.removeEventListener('change', onChange)
 }
 
-export const getPreferredTheme = (): ThemeMode => {
-  const stored = readStoredMode()
-  if (stored) return stored
-  return systemPrefersDark() ? 'dark' : 'light'
+const resolveMode = (preference: ThemePreference, systemDark: boolean): ThemeMode =>
+  preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
+
+const applyMode = (mode: ThemeMode) => {
+  document.documentElement.dataset.theme = mode
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[mode])
 }
 
-export const primeTheme = () => {
-  if (typeof document === 'undefined') return
-  const initial = getPreferredTheme()
-  document.documentElement.dataset.theme = initial
-}
-
-const getInitialMode = (): ThemeMode => {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.dataset.theme
-    if (isThemeMode(attr)) {
-      return attr
-    }
-  }
-  return getPreferredTheme()
-}
+/** Sets the theme before anything is drawn. */
+export const primeTheme = () => applyMode(resolveMode(readPreference(), systemPrefersDark()))
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [mode, setModeState] = React.useState<ThemeMode>(() => getInitialMode())
+  const [preference, setPreferenceState] = React.useState(readPreference)
+  const systemDark = React.useSyncExternalStore(subscribeToSystem, systemPrefersDark)
+  const mode = resolveMode(preference, systemDark)
 
-  const commitMode = React.useCallback((next: ThemeMode) => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.theme = next
-    }
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEY, next)
-    }
-    return next
+  React.useLayoutEffect(() => applyMode(mode), [mode])
+
+  const setPreference = React.useCallback((next: ThemePreference) => {
+    if (next === 'system') window.localStorage.removeItem(STORAGE_KEY)
+    else window.localStorage.setItem(STORAGE_KEY, next)
+    setPreferenceState(next)
   }, [])
 
-  const setMode = React.useCallback(
-    (next: ThemeMode) => {
-      setModeState(commitMode(next))
-    },
-    [commitMode]
+  const value = React.useMemo(
+    () => ({ mode, preference, setPreference }),
+    [mode, preference, setPreference]
   )
-
-  const toggle = React.useCallback(() => {
-    setModeState((prev) => commitMode(prev === 'light' ? 'dark' : 'light'))
-  }, [commitMode])
-
-  React.useEffect(() => {
-    const mediaQuery =
-      typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
-    if (!mediaQuery) return
-    const stored = readStoredMode()
-    if (stored) return
-    const handleChange = (event: MediaQueryListEvent) => {
-      setModeState(commitMode(event.matches ? 'dark' : 'light'))
-    }
-    mediaQuery.addEventListener('change', handleChange)
-    return () => mediaQuery.removeEventListener('change', handleChange)
-  }, [commitMode])
-
-  const value = React.useMemo(() => ({ mode, setMode, toggle }), [mode, setMode, toggle])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

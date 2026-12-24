@@ -1,0 +1,213 @@
+# Components
+
+Three kinds, in this order of preference:
+
+1. **React components** in `frontend/src/`, named like `ModalShell.tsx`.
+2. **Classes** in [components.css](../../frontend/src/design-system/components.css), named like `.btn`. Tailwind classes such as `w-full` can change them.
+3. **Recipes**: a few Tailwind classes, for what is used rarely.
+
+All of them have a visible focus, a pressed state and a disabled state. Keep these when you extend them.
+
+## Which one?
+
+| The user should … | Element |
+| --- | --- |
+| do something | [Button](#button) |
+| do one of many things | [Menu](#menu) |
+| do something with chosen photos | [Action bar](#action-bar) |
+| choose 1 of 2 to 4 | [Segments](#segments) |
+| choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
+| choose 1 of many | [Selection list](#fields) |
+| choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
+| turn on something that works at once | [Switch](#checkbox-and-switch) |
+| set a value on a scale | [Slider](#slider) |
+| write | [Field](#fields) |
+| go somewhere else | [Navigation](#navigation), or a link |
+| answer or fill in before it goes on | [Dialog](#dialog) |
+
+## Button
+
+`.btn` with exactly one role:
+
+| Class | For |
+| --- | --- |
+| `.btn--primary` | The main action, at most one per view |
+| `.btn--secondary` | Everything else, and "Cancel" |
+| `.btn--plain` | Quiet actions in a bar or list: "Select all", "Reset" |
+| `.btn--danger` | The last step of deleting for good, only in a dialog |
+| `.btn--danger-plain` | Deleting that can be undone, or that opens a dialog |
+| `.btn--ai` | Take over a suggestion of the AI |
+| `.btn--photo` | On top of a photo |
+
+`.btn--compact` makes it 36 px high for a mouse. On touch screens it stays 44 px.
+
+```html
+<button type="button" class="btn btn--primary">Create project</button>
+<button type="button" class="btn btn--secondary btn--compact">Filters</button>
+```
+
+- The style shows what is important, not the size. Buttons side by side are equally high.
+- Something destructive is never `.btn--primary`.
+- The label is a verb: "Create project", "Restore". Not "OK" or "Yes".
+- While it works, the button is disabled and says so: "Creating…".
+- A button that cannot be used says why in its `title`, or in a line beside it.
+- Always set `type="button"`, or it submits the form.
+
+**Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`.
+
+**Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
+
+## Fields
+
+`.field` for `input`, `select` and `textarea`, with `.field-label`, `.field-hint` and `.field-error`. `.field--search` is the pill for searching.
+
+```html
+<label class="field-label">
+  Long edge
+  <input class="field" aria-invalid="true" aria-describedby="edge-error" />
+</label>
+<p id="edge-error" class="field-error">Enter a number from 256 to 8000.</p>
+```
+
+- Every field has a visible label above it. The placeholder is only an example. A search field may have an `aria-label` instead.
+- The error is below the field and says what to do. The field has `aria-invalid`, and after submitting it gets the focus.
+- Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.
+- Use the `select` of the browser. On a phone it is better than anything of our own.
+
+## Segments
+
+`SegmentedChoice.tsx` for settings: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list.
+
+To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in `ImageHubBrowser.tsx`, where the chosen one has the ground `--surface-muted`.
+
+## Tabs
+
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. Recipe in `InspectorPanel.tsx`: `role="tablist"` on `--surface-muted`, the chosen tab on `--surface`. The arrow keys move between tabs.
+
+## Chip
+
+`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button.
+
+## Checkbox and switch
+
+- **Checkbox** (`accent-primary`) in forms: it counts when the form is sent.
+- **Switch** (`.switch` on `input` with `type="checkbox"` and `role="switch"`) in settings: it works at once. It is at the right end of its row.
+
+The whole row is the `label` and at least 44 px high. The label names what is on, not the state: "Reachable in this network", not "Network is off".
+
+## Option cards
+
+For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
+
+## Slider
+
+`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+
+- The photo changes while the slider moves, but only the end is one step for undo.
+- Give the value a unit where there is one, through `format`.
+- On touch screens the area is 44 px high; the panel has the class `.touch-panel`.
+
+## Color wheel and swatch
+
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+
+`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
+
+## Menu
+
+`OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
+
+- The most frequent entries come first, related ones form a group (`separated`), deleting is in the last group with actions on the photo.
+- An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
+- An entry that opens a dialog to enter more ends with "…".
+- Something that is on or off is an entry with `checked`.
+- No menus in menus. With more than about 12 entries, look for a better place.
+
+## Navigation
+
+`AppHeader` and `BottomNav` in `AppNav.tsx`; inside a project `MobileNav` in `MobileComponents.tsx`.
+
+- 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
+- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`.
+- Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
+
+## Header
+
+One line: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app.
+
+## Action bar
+
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
+
+## Dialog
+
+| Component | For |
+| --- | --- |
+| `ModalShell.tsx` | A task with buttons at the end: create, export, confirm |
+| `OverlayDialog` in `Common.tsx` | Something to look up or change without "Save": filters, shortcuts. Can be a popover at its button |
+
+Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#dialogs) is a pattern.
+
+- The header has the title and "×". The footer has "Cancel" on the left and the action on its right.
+- Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
+- Forms use `formId`, so that Enter sends them.
+- Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
+
+## Notice
+
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds. Therefore it never holds the only way to something important, and never an error that the user has to solve.
+
+## Message
+
+`.message` stays where it belongs: in a form, dialog or panel. `.message--danger`, `.message--warning` and `.message--success` change the colours. An error has `role="alert"`, news has `role="status"`. The text itself says what kind it is, not only the colour.
+
+## Progress
+
+- **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". Either `progress` with `.ai-progress`, or a `div` with `role="progressbar"` and its values.
+- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`.
+- **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx`.
+- There is no spinner.
+
+`ImportStatus.tsx` shows a long task on every page, so that the user can go on.
+
+## Empty page
+
+`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them.
+
+## Badge
+
+`.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
+
+## Cards and tiles
+
+- **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
+- **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
+
+## Lists and data
+
+- **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
+- **Name and value:** `KeyDataGrid.tsx`.
+- **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
+
+## Panel
+
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same. Use it for what is needed rarely.
+
+## Controls on photos
+
+- `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
+- `SplitView.tsx`: the line between before and after.
+- `Slideshow.tsx`: photos on the whole screen. Its controls disappear when nothing is touched.
+- `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
+- `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
+
+## Map
+
+`useMap.ts` draws a map, `PlacesMap.tsx` shows photos on it, and `PlacePicker.tsx` lets people choose a place, marked with `.photo-map-pin`. They use [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
+
+## Logo
+
+`StoneTrailLogo.tsx` and `StoneTrailIcon.tsx`: three pebbles in a ring. It is not a button, and keeps its colours.

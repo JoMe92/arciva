@@ -58,9 +58,9 @@ def setup_logging(
     if module_log_level is not None:
         logging.getLogger("arciva").setLevel(module_log_level)
 
-    # Capture uvicorn access logs as well so HTTP status codes appear in the
-    # file.
-    for name in ("uvicorn", "uvicorn.access", "uvicorn.error"):
+    # The application logs its requests itself, with their duration.
+    logging.getLogger("uvicorn.access").disabled = True
+    for name in ("uvicorn", "uvicorn.error"):
         logging.getLogger(name).addHandler(file_handler)
         logging.getLogger(name).addHandler(console_handler)
 

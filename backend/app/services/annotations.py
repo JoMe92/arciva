@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import subprocess
 import textwrap
 from pathlib import Path
 from typing import Sequence
@@ -9,6 +10,7 @@ from uuid import UUID
 
 from .. import models
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS
+from ..exiftool import FILE_NAME_OPTIONS, NO_CONSOLE
 from ..imaging import _get_exiftool_cmd
 from ..storage import PosixStorage
 
@@ -57,7 +59,7 @@ def _should_use_sidecar(path: Path) -> bool:
     return ext in RAW_EXTENSIONS
 
 
-def _sidecar_path(path: Path) -> Path:
+def sidecar_path(path: Path) -> Path:
     return path.with_suffix(f"{path.suffix}.xmp")
 
 
@@ -96,72 +98,78 @@ def _render_sidecar_xml(state: models.MetadataState) -> str:
     ).strip()
 
 
+def _state_arguments(state: models.MetadataState) -> list[str]:
+    return [
+        f"-XMP:Rating={max(0, min(int(state.rating or 0), 5))}",
+        f"-XMP:Label={_color_value(state) or ''}",
+        f"-XMP:PickLabel={_pick_label_value(state) or ''}",
+    ]
+
+
 def _write_with_exiftool(
-    path: Path, state: models.MetadataState, *, sidecar: Path | None
+    path: Path, arguments: list[str], *, sidecar: Path | None
 ) -> bool:
-    cmd = _get_exiftool_cmd() + ["-overwrite_original"]
-    if sidecar is not None:
-        cmd += ["-o", str(sidecar)]
-
-    rating_value = max(0, min(int(state.rating or 0), 5))
-    cmd.append(f"-XMP:Rating={rating_value}")
-
-    color_value = _color_value(state)
-    if color_value:
-        cmd.append(f"-XMP:Label={color_value}")
-    else:
-        cmd.append("-XMP:Label=")
-
-    pick_value = _pick_label_value(state)
-    if pick_value is not None:
-        cmd.append(f"-XMP:PickLabel={pick_value}")
-    else:
-        cmd.append("-XMP:PickLabel=")
-
-    cmd.append(str(path))
+    options = [*FILE_NAME_OPTIONS, "-overwrite_original"]
+    target = path
+    if sidecar is not None and sidecar.exists():
+        # Only the given values change. Others, like a description, stay.
+        target = sidecar
+    elif sidecar is not None:
+        options += ["-o", str(sidecar)]
+    lines = [*options, *arguments, str(target)]
+    # Every line is an argument, so a line break in one would start another.
+    if any("\n" in line or "\r" in line for line in lines):
+        logger.warning("annotations: line break in the arguments path=%s", path)
+        return False
     try:
-        from subprocess import run, CalledProcessError
-
-        run(cmd, check=True, capture_output=True)
+        # The arguments go in as UTF-8, whatever the encoding of the system is.
+        subprocess.run(
+            [*_get_exiftool_cmd(), "-@", "-"],
+            input="\n".join(lines).encode(),
+            check=True,
+            capture_output=True,
+            creationflags=NO_CONSOLE,
+        )
         return True
     except FileNotFoundError:
         logger.warning("annotations: exiftool missing path=%s", path)
         return False
-    except CalledProcessError as exc:  # pragma: no cover - best effort logging
+    except subprocess.CalledProcessError as exc:
         logger.warning("annotations: exiftool failed path=%s error=%s", path, exc)
         return False
 
 
-def _write_sidecar(
-    path: Path,
-    state: models.MetadataState,
-    *,
-    explicit_path: Path | None = None,
-) -> None:
-    target = explicit_path or _sidecar_path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    xml = _render_sidecar_xml(state)
-    target.write_text(xml, encoding="utf-8")
-
-
 def _write_annotations_sync(
-    path: Path, asset: models.Asset, state: models.MetadataState
+    path: Path,
+    state: models.MetadataState | None,
+    description: str | None = None,
 ) -> None:
-    prefer_sidecar = _should_use_sidecar(path)
-    sidecar_target = _sidecar_path(path) if prefer_sidecar else None
-
-    if not prefer_sidecar:
-        wrote = _write_with_exiftool(path, state, sidecar=None)
-        if wrote:
+    arguments = _state_arguments(state) if state else []
+    if description:
+        arguments.append(f"-XMP-dc:Description={' '.join(description.split())}")
+    if not arguments:
+        return
+    sidecar = sidecar_path(path)
+    if not _should_use_sidecar(path):
+        if _write_with_exiftool(path, arguments, sidecar=None):
             return
-        logger.info("annotations: falling back to sidecar for asset=%s", asset.id)
-        _write_sidecar(path, state, explicit_path=sidecar_target)
+        logger.info("annotations: falling back to sidecar for %s", path.name)
+    elif _write_with_exiftool(path, arguments, sidecar=sidecar):
         return
+    # Without exiftool. An existing file may say more than this one would.
+    if state and not sidecar.exists():
+        sidecar.write_text(_render_sidecar_xml(state), encoding="utf-8")
 
-    # sidecar preferred
-    if _write_with_exiftool(path, state, sidecar=sidecar_target):
-        return
-    _write_sidecar(path, state, explicit_path=sidecar_target)
+
+async def write_photo_metadata(
+    asset: models.Asset,
+    state: models.MetadataState | None,
+    description: str | None,
+) -> None:
+    """Write the rating and, if given, a description into the file of a photo."""
+    path = _resolve_asset_path(asset, PosixStorage.from_env())
+    if path:
+        await asyncio.to_thread(_write_annotations_sync, path, state, description)
 
 
 async def write_annotations_for_assets(
@@ -180,7 +188,7 @@ async def write_annotations_for_assets(
         if not path:
             logger.warning("annotations: missing source path for asset=%s", asset.id)
             continue
-        tasks.append(asyncio.to_thread(_write_annotations_sync, path, asset, state))
+        tasks.append(asyncio.to_thread(_write_annotations_sync, path, state))
 
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)

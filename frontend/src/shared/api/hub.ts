@@ -1,4 +1,5 @@
 import { requireBase } from './base'
+import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 
 export type ImageHubProject = {
@@ -26,17 +27,24 @@ export type ImageHubAsset = {
   created_at?: string | null
   taken_at?: string | null
   thumb_url?: string | null
+  medium_url?: string | null
   grid_url?: string | null
   preview_url?: string | null
   is_paired?: boolean
   pair_id?: string | null
   rating?: number | null
+  ai_rating?: number | null
+  ai_pick?: boolean
   label?: ColorLabelValue | null
   projects?: {
     project_id: string
     title: string
     linked_at: string
-    metadata_state?: unknown | null
+    metadata_state?: {
+      edits?: Record<string, unknown> | null
+      picked?: boolean
+      rejected?: boolean
+    } | null
   }[]
 }
 
@@ -57,13 +65,32 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
 }
 
+/** In degrees. West is greater than east if the area crosses the date line. */
+export type MapArea = { south: number; west: number; north: number; east: number }
+
+export type PhotoPlace = { latitude: number; longitude: number; asset_count: number }
+
+export type PhotoPlaces = {
+  places: PhotoPlace[]
+  /** The map in detail, if the server has one. */
+  tiles: { url: string; attribution: string } | null
+}
+
 export type ImageHubAssetFilters = {
   types?: ImageHubAssetType[]
   ratings?: number[]
   labels?: ColorLabelValue[]
   dateFrom?: string
   dateTo?: string
+  cameras?: string[]
+  lenses?: string[]
   search?: string
+  /** Only what the AI finds good enough for a portfolio. */
+  aiPicks?: boolean
+  /** Taken in this part of the map. */
+  area?: MapArea
+  /** Only these photos, in this order. */
+  ids?: string[]
 }
 
 export type FetchImageHubProjectParams = {
@@ -85,11 +112,6 @@ export type FetchImageHubAssetsParams = {
   filters?: ImageHubAssetFilters
 }
 
-export type ImageHubAssetStatus = {
-  already_linked: boolean
-  other_projects: string[]
-}
-
 function buildQueryString(params: Record<string, string | number | null | undefined>) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
@@ -105,19 +127,26 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.types && filters.types.length) payload.types = filters.types
   if (filters.ratings && filters.ratings.length) payload.ratings = filters.ratings
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
+  if (filters.cameras?.length) payload.cameras = filters.cameras
+  if (filters.lenses?.length) payload.lenses = filters.lenses
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
+  if (filters.aiPicks) payload.aiPicks = true
+  if (filters.area) payload.area = filters.area
+  if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
 }
+
+export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
 async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   const query = search.toString()
   const res = await fetch(requireBase(query ? `${path}?${query}` : path), {
     credentials: 'include',
   })
-  if (!res.ok) throw new Error((await res.text()) || `Request failed with status ${res.status}`)
+  if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
 
@@ -150,9 +179,121 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
   )
 }
 
-export function fetchImageHubAssetStatus(assetId: string, currentProjectId?: string | null) {
-  return get<ImageHubAssetStatus>(
-    '/v1/image-hub/asset-status',
-    buildQueryString({ asset_id: assetId, current_project_id: currentProjectId })
+/** Quarters of a full turn, clockwise. */
+export type Quarters = 1 | 2 | 3
+
+export type TurnedPhoto = Pick<
+  ImageHubAsset,
+  'asset_id' | 'width' | 'height' | 'thumb_url' | 'medium_url' | 'grid_url' | 'preview_url'
+>
+
+/** Finds photos that are not upright, without turning them. */
+export const findTurns = (assetIds: string[]) =>
+  request<{ asset_id: string; quarters: Quarters }[]>('/v1/image-hub/assets:find-turns', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds }),
+  })
+
+/** Turns photos clockwise. The answer lacks photos that cannot be turned. */
+export const turnLibraryPhotos = (assetIds: string[], quarters: Quarters) =>
+  request<TurnedPhoto[]>('/v1/image-hub/assets:turn', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds, quarters }),
+  })
+
+export type PhotoDatesChange = {
+  /** Time on the clock of the camera, without a zone. */
+  taken_at?: string
+  shift_seconds?: number
+  from_file?: true
+}
+type RestoredDate = {
+  asset_id: string
+  taken_at: string | null
+  /** False if the date in the file may replace this one. */
+  chosen: boolean
+}
+export type PhotoDate = RestoredDate & { previous: string | null; previous_chosen: boolean }
+
+/** Returns the photos that have another date now. */
+export const changePhotoDates = (assetIds: string[], change: PhotoDatesChange) =>
+  request<PhotoDate[]>('/v1/image-hub/assets:date', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds, ...change }),
+  })
+
+export const restorePhotoDates = (dates: RestoredDate[]) =>
+  request<PhotoDate[]>('/v1/image-hub/assets:date', {
+    method: 'POST',
+    body: JSON.stringify({ dates }),
+  })
+
+/** What is missing stays as it is, an empty text is removed. */
+export type PhotoTexts = {
+  title?: string | null
+  caption?: string | null
+  keywords?: string[] | null
+  copyright?: string | null
+}
+export type PhotoTextsChange = PhotoTexts & {
+  add_keywords?: string[]
+  remove_keywords?: string[]
+}
+type TextsOfPhoto = { asset_id: string; texts: PhotoTexts }
+export type ChangedTexts = TextsOfPhoto & { previous: PhotoTexts }
+
+const postTexts = (body: object) =>
+  request<ChangedTexts[]>('/v1/image-hub/assets:texts', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have other texts now. */
+export const changePhotoTexts = (assetIds: string[], change: PhotoTextsChange) =>
+  postTexts({ asset_ids: assetIds, ...change })
+
+export const restorePhotoTexts = (photos: TextsOfPhoto[]) => postTexts({ photos })
+
+export type Place = { latitude: number; longitude: number }
+/** Without values, the photo has no place. Null stands for the place in the file. */
+type ChosenPlace = Place | { latitude: null; longitude: null } | null
+export type PhotoPlacesChange = {
+  place?: ChosenPlace
+  track?: {
+    points: [number, number, number][]
+    /** How far the clock of the camera was ahead of UTC. */
+    utc_offset_minutes: number
+    replace: boolean
+  }
+  from_file?: true
+}
+type PlaceOfPhoto = { asset_id: string; place: ChosenPlace }
+export type ChangedPlace = PlaceOfPhoto & { previous: ChosenPlace }
+
+const postPlaces = (body: object) =>
+  request<ChangedPlace[]>('/v1/image-hub/assets:place', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have another place now. */
+export const changePhotoPlaces = (assetIds: string[], change: PhotoPlacesChange) =>
+  postPlaces({ asset_ids: assetIds, ...change })
+
+export const restorePhotoPlaces = (photos: PlaceOfPhoto[]) => postPlaces({ photos })
+
+export type ImageHubFacet = { name: string; asset_count: number }
+export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
+
+/** Cameras and lenses that occur in the library or in a project. */
+export function fetchImageHubFacets(projectId?: string) {
+  return get<ImageHubFacets>('/v1/image-hub/facets', buildQueryString({ project_id: projectId }))
+}
+
+/** Ids of the photos in a project that match. */
+export function fetchImageHubMatches(projectId: string, filters: ImageHubAssetFilters) {
+  return get<string[]>(
+    '/v1/image-hub/matches',
+    buildQueryString({ project_id: projectId, filters: serializeFilters(filters) })
   )
 }

@@ -1,5 +1,7 @@
 # ADR-0002 — Content-Addressed Global Asset Store (SHA-256)
 
+**Status**: Accepted, changed. Files are deleted through the [trash](../../user-guide/library.md#trash) and not when the last project link disappears. Accounts do not share files, even with the same content.
+
 **Context**: Avoid duplicates, enable cross-project reuse.
 
 **Decision**: Compute SHA-256 for each original; canonical key `originals/{sha256}.{ext}`; unique constraint on `assets.sha256`; projects reference assets via link table.

@@ -1,0 +1,73 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import Similar from '../Similar'
+import { fetchSimilarPhotos } from '../../shared/api/similar'
+import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { ThemeProvider } from '../../shared/theme'
+
+vi.mock('../../shared/api/similar', () => ({ fetchSimilarPhotos: vi.fn() }))
+vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
+}))
+
+const shot = (id: string, raw?: string) => ({
+  asset: { asset_id: id, original_filename: `${id}.jpg`, type: 'JPEG' as const },
+  asset_ids: raw ? [id, raw] : [id],
+})
+const GROUP = { shots: [shot('one'), shot('two', 'two-raw'), shot('three')], best_asset_id: 'one' }
+
+function show(groups = [GROUP]) {
+  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total: groups.length })
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/similar']}>
+          <Similar />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
+describe('Similar', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('keeps the best photo and brings the others back', async () => {
+    show()
+    const keep = await screen.findByRole('button', { name: 'Keep only the best' })
+    fireEvent.click(keep)
+    expect(keep).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('2 marked')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    // The RAW file goes with its JPEG.
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
+    expect(await screen.findByText('2 photos moved to the trash.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
+  })
+
+  it('marks photos in the large view', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
+    const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
+    expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: 'x' })
+    expect(within(dialog).getByRole('button', { name: 'Trash' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+    expect(within(dialog).getByText('1 of 3 · Suggested')).toBeInTheDocument()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('1 marked')).toBeInTheDocument()
+  })
+
+  it('says when there is nothing similar', async () => {
+    show([])
+    expect(await screen.findByText('No similar photos')).toBeInTheDocument()
+  })
+})

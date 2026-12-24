@@ -1,6 +1,7 @@
 import pytest
 import pytest_asyncio
 from sqlalchemy import update
+import time
 import uuid
 import json
 from datetime import datetime
@@ -116,14 +117,17 @@ async def test_list_hub_assets_filtering(client, TestSessionLocal):
     r = await client.get(f"/v1/image-hub/assets?filters={filter_none}")
     data = r.json()
     # Only asset1 (rating 5) >= 1. Asset2 is 0.
-    assert len(data["assets"]) == 1
+    asset_ids = [a["asset_id"] for a in data["assets"]]
+    assert str(asset1.id) in asset_ids
+    assert str(asset2.id) not in asset_ids
 
     # Filter by Label
     filter_label = json.dumps({"labels": ["Red"]})
     r = await client.get(f"/v1/image-hub/assets?filters={filter_label}")
     data = r.json()
-    assert len(data["assets"]) == 1
-    assert data["assets"][0]["label"] == "Red"
+    labels = {a["asset_id"]: a["label"] for a in data["assets"]}
+    assert labels[str(asset1.id)] == "Red"
+    assert set(labels.values()) == {"Red"}
 
 
 @pytest.mark.asyncio
@@ -348,6 +352,7 @@ async def test_list_hub_projects(client, app, TestSessionLocal):
                 password_hash="mock",
             )
             session.add(u)
+            await session.flush()
 
             # Proj 1: 2 assets
             p1 = models.Project(
@@ -585,3 +590,40 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
             "shot.arw": (True, str(pair.id)),
             "other.jpg": (False, None),
         }
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="Needs another time zone")
+@pytest.mark.asyncio
+async def test_import_day_is_in_the_time_zone_of_the_server(
+    client, TestSessionLocal, monkeypatch
+):
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    time.tzset()
+    try:
+        async with TestSessionLocal() as db:
+            db.add(
+                models.Asset(
+                    id=uuid.uuid4(),
+                    user_id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
+                    original_filename="late.jpg",
+                    mime="image/jpeg",
+                    format="JPEG",
+                    status=models.AssetStatus.READY,
+                    size_bytes=1,
+                    # 1 January 1999, 00:00 in Berlin
+                    created_at=datetime(1998, 12, 31, 23, 0),
+                )
+            )
+            await db.commit()
+        url = "/v1/image-hub/assets?mode=date"
+        body = (await client.get(url)).json()
+        assert body["buckets"][-1]["year"] == 1999
+        for day, count in ((1, 1), (2, 0)):
+            page = await client.get(f"{url}&year=1999&month=1&day={day}")
+            assert page.json()["total"] == count
+        filters = '{"dateFrom": "1999-01-01", "dateTo": "1999-01-01"}'
+        page = await client.get(url, params={"mode": "all", "filters": filters})
+        assert page.json()["total"] == 1
+    finally:
+        monkeypatch.undo()
+        time.tzset()

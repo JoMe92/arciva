@@ -1,37 +1,22 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import {
   ChevronRightIcon,
-  PlusIcon,
-  MinusIcon,
-  FolderIcon,
-  CalendarClockIcon,
-  CameraIcon,
-  PreviewIcon,
-  SettingsIcon,
   LayoutListIcon,
   ImportIcon,
   CalendarIcon,
   ChevronLeftIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
-import { DateTreeYearNode, DateTreeMonthNode, DateTreeDayNode, ProjectOverviewData } from '../types'
-import {
-  projectInitials,
-  localizedMonthLabel,
-  makeMonthKey,
-  makeDayKey,
-  PROJECT_DATE_FORMAT,
-} from '../utils'
-import { CountBadge } from './Common'
+import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types'
+import { PROJECT_DATE_FORMAT } from '../utils'
+import { PanelSection } from './PanelSection'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
 const LEFT_IMPORT_SECTION_ID = `${LEFT_PANEL_ID}-import`
 const LEFT_DATE_SECTION_ID = `${LEFT_PANEL_ID}-date`
-const LEFT_FOLDER_SECTION_ID = `${LEFT_PANEL_ID}-folder`
 
-type LeftPanelTarget = 'overview' | 'import' | 'date' | 'folder'
+type LeftPanelTarget = 'overview' | 'import' | 'date'
 
 export function Sidebar({
   dateTree,
@@ -79,12 +64,10 @@ export function Sidebar({
   const [overviewSectionOpen, setOverviewSectionOpen] = useState(true)
   const [importSectionOpen, setImportSectionOpen] = useState(true)
   const [dateSectionOpen, setDateSectionOpen] = useState(true)
-  const [folderSectionOpen, setFolderSectionOpen] = useState(true)
   const pendingTargetRef = useRef<LeftPanelTarget | null>(null)
   const overviewSectionRef = useRef<HTMLDivElement | null>(null)
   const importSectionRef = useRef<HTMLDivElement | null>(null)
   const dateSectionRef = useRef<HTMLDivElement | null>(null)
-  const folderSectionRef = useRef<HTMLDivElement | null>(null)
 
   const toggleYear = (id: string) => {
     const next = new Set(expandedYears)
@@ -104,7 +87,6 @@ export function Sidebar({
     if (target === 'overview') setOverviewSectionOpen(true)
     else if (target === 'import') setImportSectionOpen(true)
     else if (target === 'date') setDateSectionOpen(true)
-    else if (target === 'folder') setFolderSectionOpen(true)
   }, [])
 
   const scrollToTarget = useCallback((target: LeftPanelTarget) => {
@@ -112,7 +94,6 @@ export function Sidebar({
       overview: overviewSectionRef,
       import: importSectionRef,
       date: dateSectionRef,
-      folder: folderSectionRef,
     }
     const ref = refMap[target]?.current
     if (ref) {
@@ -148,11 +129,11 @@ export function Sidebar({
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
-    ? 'flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-1'
-    : 'flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--r-lg,20px)] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] p-4 shadow-[0_30px_80px_rgba(31,30,27,0.16)]'
+    ? 'flex h-full min-h-0 flex-col overflow-y-auto'
+    : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
   const panelContentClass = isMobilePanel
-    ? 'flex flex-1 min-h-0 flex-col gap-3 pb-4'
-    : 'flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-4'
+    ? 'flex flex-1 min-h-0 flex-col pb-4'
+    : 'flex flex-1 min-h-0 flex-col overflow-y-auto'
 
   const hasDateFilter = !!selectedDayKey
 
@@ -161,7 +142,7 @@ export function Sidebar({
       id={LEFT_PANEL_ID}
       role="complementary"
       aria-label="Sidebar"
-      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel px-3 py-3' : 'px-2 py-4'}`}
+      className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel' : ''}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
       <div
@@ -171,7 +152,7 @@ export function Sidebar({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] pb-3">
+            <header className="flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
               <button
                 type="button"
                 aria-label="Collapse sidebar"
@@ -184,71 +165,16 @@ export function Sidebar({
               <LayoutListIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
               <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">Project</span>
             </header>
-          ) : (
-            <div className="flex items-center gap-2 px-1 text-sm font-semibold text-[var(--text,#1F1E1B)]">
-              <LayoutListIcon className="h-4 w-4" aria-hidden="true" />
-              Project
-            </div>
-          )}
+          ) : null}
 
           <div id={LEFT_PANEL_CONTENT_ID} className={panelContentClass}>
-            <InspectorSection
-              id={LEFT_OVERVIEW_SECTION_ID}
-              ref={overviewSectionRef}
-              icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Overview"
-              open={overviewSectionOpen}
-              onToggle={() => setOverviewSectionOpen((open) => !open)}
-              data-testid="nav-overview"
-            >
-              {projectOverview ? (
-                <ProjectOverviewDetails
-                  data={projectOverview}
-                  onRename={onRenameProject}
-                  renamePending={renamePending}
-                  renameError={renameError}
-                  onUpdate={onProjectOverviewChange}
-                  updatePending={projectOverviewPending}
-                  updateError={projectOverviewError}
-                />
-              ) : (
-                <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
-              )}
-            </InspectorSection>
-
-            <InspectorSection
-              id={LEFT_IMPORT_SECTION_ID}
-              ref={importSectionRef}
-              icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Import"
-              open={importSectionOpen}
-              onToggle={() => setImportSectionOpen((open) => !open)}
-              data-testid="nav-import"
-            >
-              <div className="space-y-3">
-                <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                  Add photos to this project.
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenImport}
-                  data-testid="nav-import-action"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-                >
-                  <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                  Import Photos
-                </button>
-              </div>
-            </InspectorSection>
-
-            <InspectorSection
+            <PanelSection
               id={LEFT_DATE_SECTION_ID}
               ref={dateSectionRef}
               icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
               label="Date"
               open={dateSectionOpen}
               onToggle={() => setDateSectionOpen((open) => !open)}
-              data-testid="nav-date"
             >
               {dateTree.length ? (
                 <ul className="space-y-1">
@@ -329,19 +255,56 @@ export function Sidebar({
               ) : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">No dates available.</p>
               )}
-            </InspectorSection>
+            </PanelSection>
 
-            <InspectorSection
-              id={LEFT_FOLDER_SECTION_ID}
-              ref={folderSectionRef}
-              icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Folders"
-              open={folderSectionOpen}
-              onToggle={() => setFolderSectionOpen((open) => !open)}
-              data-testid="nav-folders"
+            <PanelSection
+              id={LEFT_OVERVIEW_SECTION_ID}
+              ref={overviewSectionRef}
+              icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
+              label="Overview"
+              open={overviewSectionOpen}
+              onToggle={() => setOverviewSectionOpen((open) => !open)}
             >
-              <p className="text-xs text-[var(--text-muted,#6B645B)]">Folder view coming soon.</p>
-            </InspectorSection>
+              {projectOverview ? (
+                <ProjectOverviewDetails
+                  data={projectOverview}
+                  onRename={onRenameProject}
+                  renamePending={renamePending}
+                  renameError={renameError}
+                  onUpdate={onProjectOverviewChange}
+                  updatePending={projectOverviewPending}
+                  updateError={projectOverviewError}
+                />
+              ) : (
+                <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
+              )}
+            </PanelSection>
+
+            {isMobilePanel ? null : (
+              <PanelSection
+                id={LEFT_IMPORT_SECTION_ID}
+                ref={importSectionRef}
+                icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
+                label="Import"
+                open={importSectionOpen}
+                onToggle={() => setImportSectionOpen((open) => !open)}
+              >
+                <div className="space-y-3">
+                  <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                    Add photos to this project.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenImport}
+                    data-testid="nav-import-action"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                  >
+                    <ImportIcon className="h-4 w-4" aria-hidden="true" />
+                    Import Photos
+                  </button>
+                </div>
+              </PanelSection>
+            )}
           </div>
         </div>
       </div>
@@ -350,13 +313,13 @@ export function Sidebar({
         <div
           data-panel="rail"
           aria-hidden={!collapsed}
-          className={`pointer-events-none absolute inset-0 flex items-center justify-center px-1 py-2 transition-opacity duration-150 ${collapsed ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-150 ${collapsed ? 'opacity-100' : 'opacity-0'}`}
         >
           {collapsed ? (
             <div
               role="toolbar"
               aria-label="Sidebar rail"
-              className="pointer-events-auto flex h-full w-full flex-col items-center rounded-[var(--r-lg,20px)] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-1 py-3 shadow-[0_20px_40px_rgba(31,30,27,0.18)]"
+              className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
             >
               <div className="flex flex-col items-center gap-2">
                 <InspectorRailButton
@@ -389,21 +352,6 @@ export function Sidebar({
                   ariaExpanded={dateSectionOpen}
                   isActive={hasDateFilter}
                 />
-                <InspectorRailButton
-                  icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Folders"
-                  onClick={() => handleRailSelect('folder')}
-                  ariaControls={LEFT_FOLDER_SECTION_ID}
-                  ariaExpanded={folderSectionOpen}
-                />
-              </div>
-              <div className="mt-auto flex flex-col items-center gap-2">
-                <RailDivider />
-                <InspectorRailButton
-                  icon={<SettingsIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Import settings"
-                  onClick={() => handleRailSelect('folder')} // Placeholder
-                />
               </div>
             </div>
           ) : null}
@@ -412,53 +360,6 @@ export function Sidebar({
     </aside>
   )
 }
-
-type InspectorSectionProps = {
-  id: string
-  icon: React.ReactNode
-  label: string
-  open: boolean
-  onToggle: () => void
-  children: React.ReactNode
-  grow?: boolean
-}
-
-const InspectorSection = React.forwardRef<HTMLDivElement | null, InspectorSectionProps>(
-  function InspectorSection({ id, icon, label, open, onToggle, children, grow = false }, ref) {
-    const growClasses = grow && open ? 'flex-1 min-h-0' : ''
-    return (
-      <section
-        id={id}
-        ref={ref}
-        tabIndex={-1}
-        className={`flex shrink-0 flex-col rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] shadow-[0_18px_40px_rgba(31,30,27,0.12)] ${growClasses}`}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-content`}
-          onClick={onToggle}
-          className="flex items-center gap-3 px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <span className="text-[var(--text-muted,#6B645B)]">{icon}</span>
-            {label}
-          </span>
-          <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            {open ? 'Hide' : 'Show'}
-          </span>
-        </button>
-        <div
-          id={`${id}-content`}
-          aria-hidden={!open}
-          className={`${open ? `${grow ? 'flex flex-col overflow-y-auto ' : ''}px-4 pb-4 pt-1` : 'hidden'} ${growClasses}`}
-        >
-          {children}
-        </div>
-      </section>
-    )
-  }
-)
 
 type ProjectOverviewDetailsProps = {
   data: ProjectOverviewData
@@ -591,7 +492,7 @@ function ProjectOverviewDetails({
           className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
         />
         {renameError ? (
-          <span className="mt-1 block text-[11px] text-[#B42318]">{renameError}</span>
+          <span className="mt-1 block text-[11px] text-[var(--danger,#C73A37)]">{renameError}</span>
         ) : null}
       </label>
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
@@ -636,7 +537,7 @@ function ProjectOverviewDetails({
             <span className="text-[12px] text-[var(--text-muted,#6B645B)]">No tags</span>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div className="mt-2 flex items-center gap-2">
           <input
             value={tagDraft}
             onChange={(event) => setTagDraft(event.target.value)}
@@ -648,7 +549,7 @@ function ProjectOverviewDetails({
             }}
             disabled={updatePending}
             placeholder="Add tag"
-            className="h-9 min-w-0 flex-auto basis-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)] sm:basis-[65%]"
+            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
           />
           <button
             type="button"
@@ -660,7 +561,7 @@ function ProjectOverviewDetails({
           </button>
         </div>
       </div>
-      <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] sm:grid-cols-2">
+      <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide">Total images</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
@@ -672,7 +573,7 @@ function ProjectOverviewDetails({
           <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
         </div>
       </div>
-      {updateError ? <p className="text-[11px] text-[#B42318]">{updateError}</p> : null}
+      {updateError ? <p className="text-[11px] text-[var(--danger,#C73A37)]">{updateError}</p> : null}
     </div>
   )
 }

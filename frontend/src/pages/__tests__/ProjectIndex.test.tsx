@@ -2,12 +2,20 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import ProjectIndex from '../ProjectIndex'
-import { listProjects, updateProject, type ProjectApiResponse } from '../../shared/api/projects'
+import {
+  createProject,
+  listProjects,
+  updateProject,
+  type ProjectApiResponse,
+} from '../../shared/api/projects'
+import { updateAssetPreview } from '../../shared/api/assets'
+import { restoreBackup } from '../../shared/api/backups'
+import { rememberWelcome } from '../../features/moving/welcome'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
+import { fetchImageHubAssets } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
-import { BulkExportProvider } from '../../shared/bulkExport/BulkImageExportContext'
 
 vi.mock('../../shared/api/projects', () => ({
   listProjects: vi.fn(),
@@ -15,6 +23,15 @@ vi.mock('../../shared/api/projects', () => ({
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
 }))
+
+vi.mock('../../shared/api/assets', () => ({ updateAssetPreview: vi.fn(async () => ({})) }))
+
+vi.mock('../../shared/api/backups', () => ({
+  backupUrl: (id: string) => `/v1/projects/${id}/backup.zip`,
+  restoreBackup: vi.fn(),
+}))
+
+vi.mock('../../shared/api/hub', () => ({ fetchImageHubAssets: vi.fn() }))
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -41,16 +58,19 @@ const project = (id: string, title: string, archived = false): ProjectApiRespons
   preview_images: [],
 })
 
+const SwitchPage = () => <p>Switch {JSON.stringify(useLocation().state)}</p>
+
 function renderPage(archiveMode = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
-        <BulkExportProvider>
-          <MemoryRouter>
-            <ProjectIndex archiveMode={archiveMode} />
-          </MemoryRouter>
-        </BulkExportProvider>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<ProjectIndex archiveMode={archiveMode} />} />
+            <Route path="/switch" element={<SwitchPage />} />
+          </Routes>
+        </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
   )
@@ -65,6 +85,7 @@ describe('ProjectIndex', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
+    vi.mocked(fetchImageHubAssets).mockResolvedValue({ assets: [], total: 0 })
     server = [project('p1', 'Alps'), project('p2', 'Baltic', true)]
     vi.mocked(listProjects).mockImplementation(async () => server.map((item) => ({ ...item })))
     vi.mocked(updateProject).mockImplementation(async (id, patch) => {
@@ -85,16 +106,116 @@ describe('ProjectIndex', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
   })
 
+  it('creates a project with only a name', async () => {
+    vi.mocked(createProject).mockResolvedValue(project('p3', 'Coast'))
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    expect(dialog.getAllByRole('textbox')).toHaveLength(1)
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    expect(await dialog.findByText('Project name is required.')).toBeInTheDocument()
+    fireEvent.change(dialog.getByLabelText('Project name'), { target: { value: ' Coast ' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p3'))
+    expect(vi.mocked(createProject).mock.calls[0][0]).toMatchObject({ title: 'Coast', tags: [] })
+  })
+
+  it('keeps what was typed if creating fails, also a tag that was not added', async () => {
+    vi.mocked(createProject).mockRejectedValue(new Error('No connection'))
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    fireEvent.change(dialog.getByLabelText('Project name'), { target: { value: 'Coast' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Description, client and tags' }))
+    fireEvent.change(dialog.getByLabelText('Client'), { target: { value: 'ACME' } })
+    fireEvent.change(dialog.getByLabelText('New tag'), { target: { value: 'sea' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Create project' }))
+    expect(await dialog.findByText(/No connection/)).toBeInTheDocument()
+    expect(dialog.getByDisplayValue('Coast')).toBeInTheDocument()
+    expect(vi.mocked(createProject).mock.calls[0][0]).toMatchObject({
+      client: 'ACME',
+      tags: ['sea'],
+    })
+  })
+
+  it('restores a backup as a new project and opens it', async () => {
+    let finish!: (made: ReturnType<typeof project>) => void
+    vi.mocked(restoreBackup).mockRejectedValueOnce(new Error('The backup is damaged.'))
+    vi.mocked(restoreBackup).mockImplementationOnce((_file, { onProgress }) => {
+      onProgress(0.5)
+      return new Promise((resolve) => (finish = resolve))
+    })
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    const file = new File(['zip'], 'Coast.arciva.zip')
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByRole('alert')).toHaveTextContent('The backup is damaged.')
+
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByText('Sending the backup: 50 %')).toBeInTheDocument()
+    expect(dialog.queryByRole('alert')).toBeNull()
+    finish(project('p9', 'Coast'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p9'))
+    expect(vi.mocked(restoreBackup).mock.calls[1][0]).toBe(file)
+  })
+
+  it('offers a backup in the settings of a project', async () => {
+    renderPage()
+    const dialog = await openSettings('p1')
+    expect(dialog.getByRole('link', { name: 'Download a backup' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/v1/projects/p1/backup.zip')
+    )
+  })
+
   it('shows archived projects only in the archive', async () => {
     renderPage(true)
     expect(await screen.findByText('Baltic')).toBeInTheDocument()
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
   })
 
+  it('asks a new account once which app it comes from', async () => {
+    server = []
+    renderPage()
+    expect(await screen.findByText('Switch {"welcome":true}')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['photos', () => vi.mocked(fetchImageHubAssets).mockResolvedValue({ assets: [], total: 3 })],
+    ['no answer', () => vi.mocked(fetchImageHubAssets).mockRejectedValue(new Error('Offline'))],
+  ])('does not ask with %s', async (_, prepare) => {
+    prepare()
+    server = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'No projects yet' })).toBeInTheDocument()
+  })
+
+  it('asks each account on a shared device', async () => {
+    rememberWelcome('somebody-else')
+    server = []
+    renderPage()
+    expect(await screen.findByText(/^Switch/)).toBeInTheDocument()
+  })
+
+  it('offers two ways to begin', async () => {
+    rememberWelcome('test-user')
+    server = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'No projects yet' })).toBeInTheDocument()
+    const picker = screen.getByLabelText('Photos to import') as HTMLInputElement
+    const click = vi.spyOn(picker, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos' }))
+    expect(click).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+    expect(await screen.findByRole('dialog', { name: 'New project' })).toBeInTheDocument()
+  })
+
   it('explains an empty archive without offering to create a project', async () => {
     server = [project('p1', 'Alps')]
     renderPage(true)
     expect(await screen.findByText(/The archive is empty/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
   })
 
@@ -119,6 +240,31 @@ describe('ProjectIndex', () => {
     expect(screen.getByText('Alps')).toBeInTheDocument()
   })
 
+  it('chooses another cover in the settings', async () => {
+    const preview = (id: string, order: number) => ({
+      asset_id: id,
+      thumb_url: `/thumb/${id}.jpg`,
+      order,
+      width: 600,
+      height: 400,
+    })
+    server[0].preview_images = [preview('a', 0), preview('b', 1)]
+    renderPage()
+    const dialog = await openSettings('p1')
+    fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
+    server[0].preview_images = [preview('b', 0), preview('a', 1)]
+    fireEvent.click(dialog.getByRole('button', { name: 'Preview image 2' }))
+    // Browsers drop the focus of a button that gets disabled.
+    ;(document.activeElement as HTMLElement).blur()
+    await waitFor(() =>
+      expect(screen.getByTestId('project-card-open-p1').querySelector('img')!.src).toContain('/b.')
+    )
+    expect(updateAssetPreview).toHaveBeenCalledWith('p1', 'b', true, { makePrimary: true })
+    // What was typed is still there.
+    expect(dialog.getByDisplayValue('Dolomites')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+  })
+
   it('saves project details', async () => {
     renderPage()
     const dialog = await openSettings('p1')
@@ -140,16 +286,18 @@ describe('ProjectIndex', () => {
     const dialog = await openSettings('p1')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: /save/i }))
-    expect(await dialog.findByText('Server is busy')).toBeInTheDocument()
+    expect(await dialog.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
     expect(screen.getByText('Alps')).toBeInTheDocument()
   })
 
   it('moves the archive of an earlier version to the server once', async () => {
-    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['p1', 'deleted']))
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['p1', 'of another account']))
     renderPage()
     await waitFor(() => expect(screen.queryByText('Alps')).not.toBeInTheDocument())
-    await waitFor(() => expect(localStorage.getItem(ARCHIVE_KEY)).toBeNull())
+    await waitFor(() =>
+      expect(localStorage.getItem(ARCHIVE_KEY)).toBe(JSON.stringify(['of another account']))
+    )
     expect(updateProject).toHaveBeenCalledTimes(1)
     expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
   })

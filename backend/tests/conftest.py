@@ -67,13 +67,27 @@ def test_settings(temp_fs_root):
         fs_derivatives_dir = str(temp_fs_root / "derivatives")
         fs_exports_dir = str(temp_fs_root / "exports")
         max_upload_mb = 5
+        max_catalog_mb = 5
         worker_concurrency = 1
         logs_dir = str(temp_fs_root / "logs")
+        edit_models_dir = str(temp_fs_root / "models")
         export_retention_hours = 24
+        trash_retention_days = 30
+        ai_program = "claude"
+        map_tiles_url = ""
+        map_tiles_attribution = ""
+        claude_path = "claude-of-the-tests"
+        claude_model = "test-model"
+        claude_chat_model = "test-chat-model"
+        codex_path = "codex-of-the-tests"
+        codex_model = ""
+        ai_config_root = str(temp_fs_root / "ai")
 
     # Ensure env var points to test DB before importing app modules
     os.environ["APP_DB_PATH"] = _S.app_db_path
     os.environ["APP_MEDIA_ROOT"] = _S.app_media_root
+    # Tests never ask a real service, even if the developer has a key.
+    os.environ["AI_SERVICE_KEY"] = ""
     return _S()
 
 
@@ -83,9 +97,10 @@ async def test_engine(test_settings):
         test_settings.database_url, echo=False, pool_pre_ping=True
     )
     # create schema (ensure models are imported so metadata is populated)
-    from backend.app.db import Base
+    from backend.app.db import Base, configure_sqlite
     import backend.app.models  # noqa: F401
 
+    configure_sqlite(engine)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     try:
@@ -141,12 +156,10 @@ def app(test_settings, TestSessionLocal, test_engine):
     schema_utils.async_engine = test_engine  # type: ignore[assignment]
 
     # Services that spin up their own sessions (e.g. background tasks)
-    from backend.app.services import bulk_image_exports, export_jobs
+    from backend.app.services import export_jobs, galleries
 
-    bulk_image_exports.SessionLocal = TestSessionLocal  # type: ignore[assignment]
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
-
-    db_module.get_db = _get_db_override  # type: ignore[assignment]
+    galleries.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     # override get_current_user
     from backend.app import security
@@ -167,6 +180,9 @@ def app(test_settings, TestSessionLocal, test_engine):
     from backend.app.main import create_app
 
     application = create_app()
+    # Not replaced in the module: what a test file imported before would keep the real
+    # one, and a request would get two sessions.
+    application.dependency_overrides[db_module.get_db] = _get_db_override
     return application
 
 
@@ -175,3 +191,17 @@ async def client(app):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
         yield ac
+
+
+@pytest_asyncio.fixture
+async def db_session(TestSessionLocal):
+    async with TestSessionLocal() as session:
+        yield session
+
+
+@pytest.fixture(autouse=True)
+def no_orientation_model(monkeypatch):
+    """A developer may have the model, which would turn the photos of other tests."""
+    from backend.app.services import upright
+
+    monkeypatch.setattr(upright, "is_available", lambda: False)

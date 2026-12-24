@@ -1,28 +1,23 @@
-import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
+/* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
+import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { developedPreview, TOKENS } from './utils'
 import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseMutationResult,
-} from '@tanstack/react-query'
-import { TOKENS } from './utils'
-import {
+  fetchPhotoOrder,
+  FIRST_PHOTOS,
   listProjectAssets,
   assetThumbUrl,
-  assetGridUrl,
   assetPreviewUrl,
   updateAssetInteractions,
   getAsset,
-  linkAssetsToProject,
   listAssetProjects,
-  loadMetadataFromProject,
   type AssetListItem,
   type AssetDetail,
   type AssetProjectUsage,
-  type LoadMetadataFromProjectResponse,
   saveQuickFixAdjustments,
-  applyQuickFixBatch,
+  suggestAdjustments,
+  turnPhotos,
   type AssetInteractionUpdateResponse,
 } from '../../shared/api/assets'
 import {
@@ -31,35 +26,40 @@ import {
   type ProjectApiResponse,
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
-import { initUpload, putUpload, completeUpload } from '../../shared/api/uploads'
+import { isRawFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
-import type {
-  Photo,
-  ImgType,
-  ColorTag,
-} from './types'
-import type { PendingItem } from './importTypes'
+import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
 import { TopBar } from './components/TopBar'
-import { QuickFixAction } from './components/QuickFixMenu'
+import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
+import { Slideshow } from './components/Slideshow'
+import type { QuickFixAction } from './autoActions'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
 import { GridView, DetailView } from './components/Views'
-import { CullingBar, MobileGridToolbar, MobileNav } from './components/MobileComponents'
-import { EmptyState, NoResults, StarRow } from './components/Common'
+import {
+  commonCulling,
+  CullingBar,
+  MobileGridToolbar,
+  MobileNav,
+  SlidersIcon,
+} from './components/MobileComponents'
+import { NoResults } from './components/Common'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
   type DateTreeMonthNode,
   type DateTreeDayNode,
   type GridSelectOptions,
-  CURRENT_CONFIG_SOURCE_ID,
-  type MetadataSourceId,
-  type InspectorViewportRect,
-  type InspectorPreviewPanCommand,
   type MobileWorkspacePanel,
 } from './types'
-import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
+import {
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -68,12 +68,20 @@ import {
   quickFixStateFromApi,
   quickFixStateToPayload,
   hasQuickFixAdjustments,
+  hasLook,
+  hasPortableLook,
+  copyGroups,
+  mirrorEdits,
+  groupsToCopy,
+  withFraming,
+  withoutLook,
   areQuickFixStatesEqual,
   copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
-import { useHistory } from '../../shared/hooks/useHistory'
+import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatBytes } from './photoFacts'
+import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 
 const COLOR_SHORTCUT_MAP = {
   '6': 'Red',
@@ -92,32 +100,79 @@ const isTextInputTarget = (target: EventTarget | null): boolean => {
   if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return true
   return target.isContentEditable
 }
-import ImageHubImportPane from './ImageHubImportPane'
+import ImportDialog from './components/ImportDialog'
+import ModalShell from '../../components/modals/ModalShell'
+import { startImport, useArrivedPhotos } from '../hub/importPhotos'
 import ErrorBoundary from '../../components/ErrorBoundary'
-import { fetchImageHubAssetStatus, type ImageHubAssetStatus } from '../../shared/api/hub'
-import { getImageHubSettings } from '../../shared/api/settings'
+import { photoMonth, usePhotoFinder } from './photoFinder'
+import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
+import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
+import { useKeptView } from '../../shared/hooks/useKeptView'
+import { newPlace, type GridPlace } from '../../shared/gridPlace'
+import { PasteEditsDialog } from './components/PasteEditsDialog'
+import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
+import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
+import { useAutoAdjust } from './useAutoAdjust'
+import { useLocalEdits } from './layers/useLocalEdits'
+import { useTurnPhotos } from './useTurnPhotos'
+import { useAgentChanges, useTellAgent } from '../agent/agentStore'
+import { useAnalyzedPhotos } from '../ai/useAi'
+import {
+  acceptedMessage,
+  openSuggestion,
+  SuggestionsContext,
+  type Suggestions,
+} from '../ai/suggestions'
+import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
+import { useOpenPhotoPlace } from './useOpenPhotoPlace'
+import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
-import DialogHeader from '../../components/DialogHeader'
+import { MergeDialog } from './MergeDialog'
+import { PrintDialog } from './PrintDialog'
+import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
+import { arrangeStacks, withStacked } from './photoStacks'
+import { usePhotoStacks } from './usePhotoStacks'
+import { warmUpRenderer } from './worker/client'
+import NoticeBar from '../../components/NoticeBar'
+import { captureTime } from '../../shared/captureTime'
+import { countLabel } from '../hub/utils'
+import {
+  moveToTrash,
+  removeFromProject,
+  restoreFromTrash,
+  restoreToProject,
+} from '../../shared/api/trash'
+import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
-import { useGeneralSettings } from '../../shared/settings/general'
 import { useExperimentalStorageSettings } from '../../shared/settings/experimentalImageStorage'
-import type { GeneralSettings } from '../../shared/settings/general'
+import type { MergeKind } from '../../shared/api/photoMerges'
+import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
-import { CheckIcon } from './components/icons'
+import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
+import ActionBar from '../../components/ActionBar'
+import EmptyState from '../../components/EmptyState'
+import TurnIcon from '../../components/TurnIcon'
+import UprightIcon from '../../components/UprightIcon'
+import TrashIcon from '../../shared/icons/TrashIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { ProcessingNotice } from './components/ProcessingNotice'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 
-const LEFT_MIN_WIDTH = 300
+const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
-const LEFT_DEFAULT_WIDTH = 360
+const LEFT_DEFAULT_WIDTH = 260
 const LEFT_COLLAPSED_WIDTH = 56
-const RIGHT_MIN_WIDTH = 300
+const RIGHT_MIN_WIDTH = 280
 const RIGHT_MAX_WIDTH = 560
-const RIGHT_DEFAULT_WIDTH = 360
+const RIGHT_DEFAULT_WIDTH = 320
 const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
+/** Imported photos are shown together instead of loading the list for each one. */
+const ARRIVED_REFRESH_MS = 3000
 const DETAIL_MIN_ZOOM = 1
 const DETAIL_MAX_ZOOM = 4
 const DETAIL_ZOOM_FACTOR = 1.2
@@ -133,13 +188,6 @@ function clampDetailZoom(value: number): number {
   if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
   return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
 }
-const IGNORED_METADATA_WARNINGS = new Set([
-  'EXIFTOOL_ERROR',
-  'EXIFTOOL_NOT_INSTALLED',
-  'EXIFTOOL_JSON_ERROR',
-  'ExifPill-Load failed',
-  'EXIF_PIL_LOAD_FAILED',
-])
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
@@ -148,7 +196,7 @@ function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return 'Unknown month'
   const monthNumber = Number(monthValue)
   if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) return 'Unknown month'
-  return MONTH_FORMATTER.format(new Date(Date.UTC(2000, monthNumber - 1, 1)))
+  return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
 }
 
 type DateParts = {
@@ -393,11 +441,11 @@ function detectAspect(
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
   const type = inferTypeFromName(name)
-  const capturedAt = item.taken_at ?? existing?.capturedAt ?? null
-  const uploadedAt = item.completed_at ?? existing?.uploadedAt ?? null
+  const capturedAt = captureTime(item.taken_at)
+  const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
-  const gridSrc = assetGridUrl(item) ?? existing?.gridSrc ?? null
+  const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -421,8 +469,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const pairedAssetId = item.paired_asset_id ?? existing?.pairedAssetId ?? null
   const pairedAssetType = item.paired_asset_type ?? existing?.pairedAssetType ?? null
   const basename = item.basename ?? existing?.basename ?? null
-  const metadataSourceProjectId =
-    item.metadata_source_project_id ?? existing?.metadataSourceProjectId ?? null
 
   return {
     id: item.id,
@@ -436,11 +482,12 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     rejected,
     tag: colorLabel,
     thumbSrc,
-    gridSrc,
+    gridSrcSet,
     previewSrc,
     placeholderRatio,
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
+    pixelWidth: item.width ?? existing?.pixelWidth ?? null,
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -455,7 +502,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     pairedAssetId,
     pairedAssetType,
     stackPrimaryAssetId,
-    metadataSourceProjectId,
     hasEdits: Boolean(
       item.metadata_state?.edits &&
       typeof item.metadata_state.edits === 'object' &&
@@ -466,19 +512,11 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
 
 function mergePhotosFromItems(current: Photo[], items: AssetListItem[]): Photo[] {
   if (!items.length) return current
-  const nextMap = new Map<string, Photo>()
-  items.forEach((item) => {
-    const existing = current.find((photo) => photo.id === item.id)
-    nextMap.set(item.id, mapAssetToPhoto(item, existing))
+  const changed = new Map(items.map((item) => [item.id, item]))
+  return current.map((photo) => {
+    const item = changed.get(photo.id)
+    return item ? mapAssetToPhoto(item, photo) : photo
   })
-  return current.map((photo) => nextMap.get(photo.id) ?? photo)
-}
-
-type InteractionPatch = {
-  rating?: Photo['rating']
-  tag?: ColorTag
-  picked?: boolean
-  rejected?: boolean
 }
 
 function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
@@ -544,15 +582,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return prev.map((proj) =>
           proj.id === updated.id
             ? {
-              ...proj,
-              title: updated.title,
-              updated_at: updated.updated_at,
-              stack_pairs_enabled: updated.stack_pairs_enabled,
-              client: updated.client,
-              note: updated.note,
-              tags: updated.tags ?? proj.tags,
-              asset_count: updated.asset_count ?? proj.asset_count,
-            }
+                ...proj,
+                title: updated.title,
+                updated_at: updated.updated_at,
+                stack_pairs_enabled: updated.stack_pairs_enabled,
+                client: updated.client,
+                note: updated.note,
+                tags: updated.tags ?? proj.tags,
+                asset_count: updated.asset_count ?? proj.asset_count,
+              }
             : proj
         )
       })
@@ -606,8 +644,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [photos, setPhotos] = useState<Photo[]>([])
+  const anyEdited = photos.some((photo) => photo.hasEdits)
+  useEffect(() => (anyEdited ? warmUpRenderer() : undefined), [anyEdited])
   const prevPhotosRef = useRef<Photo[]>([])
-  const currentIndexRef = useRef(0)
   const currentPhotoIdRef = useRef<string | null>(null)
   const [desktopView, setDesktopView] = useState<'grid' | 'detail'>('detail')
   const compactNav =
@@ -623,6 +662,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [location.pathname, location.search, navigate]
   )
+  // Hides everything but the open photo, until it is left.
+  const photoShown = view === 'detail' && (!isMobileLayout || activeMobilePanel === 'photos')
+  const [photoOnlyWanted, setPhotoOnly] = useState(false)
+  if (photoOnlyWanted && !photoShown) setPhotoOnly(false)
   const setView = useCallback(
     (next: 'grid' | 'detail') => {
       setDesktopView(next)
@@ -654,12 +697,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [selecting, setSelecting] = useState(false)
   // Select mode starts without a visible selection although one photo stays current.
   const [selectionEmpty, setSelectionEmpty] = useState(true)
-  const mobileGridScrollRef = useRef(0)
+  const [lastPlace, readPlaceRef] = useKeptView<GridPlace>(`project-${id}`)
+  const gridPlaceRef = useRef<GridPlace>(lastPlace ?? newPlace())
+  useEffect(() => {
+    readPlaceRef.current = () => gridPlaceRef.current
+  }, [readPlaceRef])
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
-  const [detailViewportRect, setDetailViewportRect] = useState<InspectorViewportRect | null>(null)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
-  const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>({})
+  const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>(
+    {}
+  )
+  const latestQuickFixRef = useRef(quickFixStateByPhoto)
+  useEffect(() => {
+    latestQuickFixRef.current = quickFixStateByPhoto
+  }, [quickFixStateByPhoto])
   const quickFixPersistedRef = useRef<Record<string, QuickFixState>>({})
   const quickFixSaveTimeoutRef = useRef<number | null>(null)
   const quickFixPendingRef = useRef(new Map<string, QuickFixState>())
@@ -680,27 +732,37 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setActiveInspectorTab(tab)
   }, [])
   const history = useHistory<void>()
+  const [notice, setNotice] = useState<{ message: string; step?: HistoryItem<void> } | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
 
   const [liveQuickFix, setLiveQuickFix] = useState<{
     assetId: string | null
     state: QuickFixState
   } | null>(null)
 
+  // While true, the open photo is shown without its edits.
+  const [comparing, setComparing] = useState(false)
+  /** Before and after side by side. Stays on for the next photos. */
+  const [split, setSplit] = useState(false)
+  const { aids, toggle: toggleAid } = usePhotoAids()
+  const [copiedEdits, setCopiedEdits] = useState<{
+    state: QuickFixState
+    ratio?: number | null
+  } | null>(null)
+
   const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
     setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
   }, [])
 
-  const [detailViewportResetKey, setDetailViewportResetKey] = useState(0)
-  const [previewPanRequest, setPreviewPanRequest] = useState<InspectorPreviewPanCommand | null>(
-    null
-  )
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set<string>())
   const lastSelectedPhotoIdRef = useRef<string | null>(null)
   const selectionAnchorRef = useRef<string | null>(null)
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
+  const [printing, setPrinting] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
-  const { settings: generalSettings, setSettings: setGeneralSettings } = useGeneralSettings()
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
     enabled: experimentalUiEnabled,
@@ -712,12 +774,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [generalSettingsOpen, setGeneralSettingsOpen] = useState(false)
   const openGeneralSettings = useCallback(() => setGeneralSettingsOpen(true), [])
   const closeGeneralSettings = useCallback(() => setGeneralSettingsOpen(false), [])
-  const handleGeneralSettingsSave = useCallback(
-    (nextSettings: GeneralSettings) => {
-      setGeneralSettings(nextSettings)
-    },
-    [setGeneralSettings]
-  )
   const resolveActionTargetIds = useCallback(
     (primaryId: string | null) => {
       if (primaryId && selectedPhotoIds.has(primaryId)) {
@@ -727,7 +783,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [selectedPhotoIds]
   )
-  const importInFlightRef = useRef(false)
   const handleRename = useCallback(
     async (nextTitle: string) => {
       if (!id) return
@@ -757,12 +812,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, projectInfoMutation]
   )
 
+  const finder = usePhotoFinder(id, photos)
+  const photoOrder = finder.order
+  const photoOrderRef = useRef(photoOrder)
+  useLayoutEffect(() => {
+    photoOrderRef.current = photoOrder
+  }, [photoOrder])
+  const shownOrderRef = useRef(photoOrder)
+  const [completeListOf, setCompleteListOf] = useState<string | null>(null)
+  const photosComplete = completeListOf === id
+  const photosCompleteRef = useRef(photosComplete)
+  useLayoutEffect(() => {
+    photosCompleteRef.current = photosComplete
+  }, [photosComplete])
+  const [photosMissing, setPhotosMissing] = useState(false)
+
   const refreshAssets = useCallback(
     async (focusNewest: boolean = false) => {
       if (!id) return
-      const requestedAt = performance.now()
-      try {
-        const items = await listProjectAssets(id)
+      let order = photoOrderRef.current
+      const showAll = (items: AssetListItem[]) => {
+        show(items)
+        setCompleteListOf(id)
+        setPhotosMissing(false)
+      }
+      let requestedAt = performance.now()
+      const show = (items: AssetListItem[]) => {
+        shownOrderRef.current = order
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
         const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
@@ -772,106 +848,72 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         prevPhotosRef.current = mapped
         setPhotos(mapped)
 
-        let nextIndex = currentIndexRef.current
-        if (focusNewest && newItems.length) {
-          const newestId = newItems[0].id
-          const idx = mapped.findIndex((p) => p.id === newestId)
-          nextIndex = idx >= 0 ? idx : 0
-        } else if (currentPhotoIdRef.current) {
-          const idx = mapped.findIndex((p) => p.id === currentPhotoIdRef.current)
-          if (idx >= 0) {
-            nextIndex = idx
-          } else if (mapped.length) {
-            nextIndex = Math.min(nextIndex, mapped.length - 1)
-          } else {
-            nextIndex = 0
-          }
-        } else if (mapped.length) {
-          nextIndex = 0
-        } else {
-          nextIndex = 0
-        }
-
-        if (mapped.length === 0) {
-          nextIndex = 0
-        } else {
-          nextIndex = Math.max(0, Math.min(nextIndex, mapped.length - 1))
-        }
+        // The open photo keeps its place, see useOpenPhotoPlace.
+        if (focusNewest && newItems.length) currentPhotoIdRef.current = newItems[0].id
 
         // Pre-populate quick fix states from the list response to prevent flickering
         const nextQuickFixStates: Record<string, QuickFixState> = {}
-        items.forEach(item => {
+        // States are never changed in place, and most photos have none of their own.
+        const untouched = createDefaultQuickFixState()
+        items.forEach((item) => {
           // The answer may be older than the adjustments made here.
           if (quickFixUnsavedRef.current.has(item.id)) return
           if ((quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt) return
           const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
-          nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
+          nextQuickFixStates[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
         })
 
-        setQuickFixStateByPhoto(prev => ({ ...prev, ...nextQuickFixStates }))
-
-        setCurrent(nextIndex)
+        setQuickFixStateByPhoto((prev) => ({ ...prev, ...nextQuickFixStates }))
+      }
+      try {
+        if (!prevPhotosRef.current.length) {
+          const newest = await listProjectAssets(id, order, FIRST_PHOTOS)
+          if (newest.length < FIRST_PHOTOS) {
+            showAll(newest)
+            return
+          }
+          show(newest)
+        }
+        let items: AssetListItem[]
+        do {
+          order = photoOrderRef.current
+          requestedAt = performance.now()
+          items = await listProjectAssets(id, order)
+          // Another order may have been chosen meanwhile.
+        } while (order !== photoOrderRef.current)
+        showAll(items)
       } catch (err) {
         console.error(err)
+        // Later requests only bring news about photos that are already shown.
+        if (!photosCompleteRef.current) setPhotosMissing(true)
       }
     },
     [id]
   )
 
-  const handleQuickFix = useCallback(
-    async (action: QuickFixAction) => {
-      if (!id || selectedPhotoIds.size === 0) return
-      const assetIds = Array.from(selectedPhotoIds)
-
-      // Capture state for undo
-      const undoStateMap: Record<string, QuickFixState> = {}
-      assetIds.forEach((assetId) => {
-        undoStateMap[assetId] = quickFixStateByPhoto[assetId] ?? createDefaultQuickFixState()
+  // The photos are known, so only their order is requested.
+  const { rejectOrder } = finder
+  useEffect(() => {
+    if (!id || !photosComplete || shownOrderRef.current === photoOrder) return
+    let outdated = false
+    fetchPhotoOrder(id, photoOrder)
+      .then((ids) => {
+        if (outdated) return
+        const place = new Map(ids.map((assetId, index) => [assetId, index]))
+        const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
+        shownOrderRef.current = photoOrder
+        setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
       })
-
-      const performAction = async () => {
-        try {
-          await applyQuickFixBatch(id, {
-            assetIds,
-            autoExposure: action === 'auto_exposure' || action === 'all',
-            autoWhiteBalance: action === 'auto_white_balance' || action === 'all',
-            autoCrop: action === 'auto_crop' || action === 'all',
-          })
-          await refreshAssets()
-          queryClient.invalidateQueries({ queryKey: ['asset-detail'] })
-        } catch (err) {
-          console.error('Failed to apply quick fix batch', err)
-        }
-      }
-
-      const restoreState = async () => {
-        try {
-          // Restore previous states
-          // We can use applyQuickFixBatch if we had a way to pass state, but we don't.
-          // We have to save individually or use a bulk update if available.
-          // For now, iterate and save.
-          for (const assetId of assetIds) {
-            const state = undoStateMap[assetId]
-            const payload = quickFixStateToPayload(state) ?? {}
-            await saveQuickFixAdjustments(id, assetId, payload)
-          }
-          await refreshAssets()
-          queryClient.invalidateQueries({ queryKey: ['asset-detail'] })
-        } catch (err) {
-          console.error('Failed to undo quick fix batch', err)
-        }
-      }
-
-      history.push({
-        description: `Auto Quick Fix: ${action}`,
-        undo: restoreState,
-        redo: performAction,
+      .catch((err) => {
+        console.error(err)
+        if (!outdated) rejectOrder(shownOrderRef.current)
       })
+    return () => {
+      outdated = true
+    }
+  }, [id, photoOrder, photosComplete, rejectOrder])
 
-      await performAction()
-    },
-    [id, selectedPhotoIds, refreshAssets, quickFixStateByPhoto, queryClient, history]
-  )
+  const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
 
   const interactionMutation = useMutation({
     mutationFn: async ({
@@ -899,38 +941,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onError: (error) => {
       console.error('Failed to update interactions', error)
       refreshAssets()
-    },
-  })
-
-  const metadataSyncMutation: UseMutationResult<
-    LoadMetadataFromProjectResponse,
-    Error,
-    { assetId: string; sourceProjectId: string },
-    unknown
-  > = useMutation<
-    LoadMetadataFromProjectResponse,
-    Error,
-    { assetId: string; sourceProjectId: string },
-    unknown
-  >({
-    mutationFn: async ({ assetId, sourceProjectId }) => {
-      if (!projectId) {
-        throw new Error('Missing project identifier')
-      }
-      return loadMetadataFromProject({ assetId, sourceProjectId, targetProjectId: projectId })
-    },
-    onSuccess: (response, variables) => {
-      if (response?.asset) {
-        setPhotos((prev) => mergePhotosFromItems(prev, [response.asset]))
-        prevPhotosRef.current = mergePhotosFromItems(prevPhotosRef.current, [response.asset])
-      } else {
-        refreshAssets()
-      }
-      queryClient.invalidateQueries({ queryKey: ['asset-detail', variables.assetId, projectId] })
-      queryClient.invalidateQueries({ queryKey: ['asset-projects', variables.assetId] })
-    },
-    onError: (error) => {
-      console.error('Failed to adopt metadata from source project', error)
     },
   })
 
@@ -969,11 +979,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [pairLookup, interactionMutation]
   )
 
-  const storageScope = useMemo(() => (id ? `workspace:${id}` : 'workspace'), [id])
-  const leftWidthKey = `${storageScope}:left-width`
-  const leftCollapsedKey = `${storageScope}:left-panel-collapsed`
-  const rightWidthKey = `${storageScope}:right-width`
-  const rightCollapsedKey = `${storageScope}:right-panel-collapsed`
+  const leftWidthKey = 'workspace:left-width'
+  const leftCollapsedKey = 'workspace:left-panel-collapsed'
+  const rightWidthKey = 'workspace:right-width'
+  const rightCollapsedKey = 'workspace:right-panel-collapsed'
   const [leftPanelWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
   const [rightPanelWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(
@@ -1181,9 +1190,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [rightPanelCollapsed]
   )
 
-  const [folderMode, setFolderMode] = useState<'date' | 'custom'>('date')
-  const [customFolder, setCustomFolder] = useState('My Folder')
-
   const {
     years: dateTree,
     dayNodeMap,
@@ -1243,7 +1249,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
+  const { reset: resetFinder } = finder
   const resetFilters = useCallback(() => {
+    resetFinder()
     setMinStars(0)
     setFilterColor('Any')
     setShowJPEG(true)
@@ -1251,7 +1259,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setOnlyPicked(false)
     setHideRejected(true)
     clearDateFilter()
-  }, [clearDateFilter])
+  }, [clearDateFilter, resetFinder])
 
   const displayPhotos: Photo[] = useMemo(() => {
     if (!stackPairsEnabled) return photos
@@ -1268,38 +1276,66 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }, [])
   }, [photos, stackPairsEnabled])
 
-  const visible: Photo[] = useMemo(
-    () =>
-      displayPhotos.filter((p) => {
-        const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
-        const typeOk =
-          stackPairsEnabled && p.pairId && p.pairedAssetId
-            ? showJPEG || showRAW
-            : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
-        const ratingOk = p.rating >= minStars
-        const pickOk = !onlyPicked || p.picked
-        const rejectOk = !hideRejected || !p.rejected
-        const colorOk = filterColor === 'Any' || p.tag === filterColor
-        return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk
-      }),
-    [
-      displayPhotos,
-      selectedDayKey,
-      photoKeyMap,
-      showJPEG,
-      showRAW,
-      minStars,
-      onlyPicked,
-      hideRejected,
-      filterColor,
-      stackPairsEnabled,
-    ]
+  const stacks = usePhotoStacks(id, {
+    photoCount: photos.length,
+    onError: (error) =>
+      setNotice({ message: `The stack could not be changed. ${error.message}`.trim() }),
+  })
+  const { matches, ranks } = finder
+  const filtered: Photo[] = useMemo(() => {
+    const shown = displayPhotos.filter((p) => {
+      if (
+        matches &&
+        !matches.has(p.id) &&
+        !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
+      )
+        return false
+      const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
+      const typeOk =
+        stackPairsEnabled && p.pairId && p.pairedAssetId
+          ? showJPEG || showRAW
+          : (p.type === 'JPEG' && showJPEG) || (p.type === 'RAW' && showRAW)
+      const ratingOk = p.rating >= minStars
+      const pickOk = !onlyPicked || p.picked
+      const rejectOk = !hideRejected || !p.rejected
+      const colorOk = filterColor === 'Any' || p.tag === filterColor
+      return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk
+    })
+    if (!ranks) return shown
+    const rank = (p: Photo) =>
+      Math.min(
+        ranks.get(p.id) ?? Infinity,
+        (p.isStacked && p.pairedAssetId && ranks.get(p.pairedAssetId)) || Infinity
+      )
+    return shown.sort((a, b) => rank(a) - rank(b))
+  }, [
+    displayPhotos,
+    matches,
+    ranks,
+    selectedDayKey,
+    photoKeyMap,
+    showJPEG,
+    showRAW,
+    minStars,
+    onlyPicked,
+    hideRejected,
+    filterColor,
+    stackPairsEnabled,
+  ])
+  const visible = useMemo(
+    () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
+    [filtered, stacks.byPhoto, stacks.open]
   )
 
   const selectedPhotos = useMemo(() => {
     if (!selectedPhotoIds.size) return []
     return visible.filter((photo) => selectedPhotoIds.has(photo.id))
   }, [visible, selectedPhotoIds])
+
+  useEffect(() => {
+    // Rejected photos may be hidden at once. Another photo must not take their place.
+    if (!selectedPhotos.length) setSelectionEmpty(true)
+  }, [selectedPhotos])
 
   const photoById = useMemo(() => {
     const map = new Map<string, Photo>()
@@ -1364,24 +1400,31 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
 
   useEffect(() => {
-    if (exportDialogOpen && selectedPhotos.length === 0) {
+    if (exportDialogOpen && visible.length === 0) {
       setExportDialogOpen(false)
     }
-  }, [exportDialogOpen, selectedPhotos.length])
+  }, [exportDialogOpen, visible.length])
 
+  useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
+  // Another page may ask for a photo of this project.
+  const wantedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const shownWantedRef = useRef<string | null>(null)
+  // It may lie below others.
+  const wantedStack = wantedPhotoId && stacks.byPhoto.get(wantedPhotoId)?.cover_id
+  const { setStackOpen } = stacks
   useEffect(() => {
-    currentIndexRef.current = current
-    currentPhotoIdRef.current = visible[current]?.id ?? null
-  }, [visible, current])
-
+    if (wantedStack) setStackOpen(wantedStack, true)
+  }, [location.key, setStackOpen, wantedStack])
   useEffect(() => {
-    const targetId = currentPhotoIdRef.current
-    if (!targetId) return
-    const idx = visible.findIndex((photo) => photo.id === targetId)
-    if (idx >= 0 && idx !== current) {
-      setCurrent(idx)
-    }
-  }, [visible, current])
+    if (!wantedPhotoId || shownWantedRef.current === location.key) return
+    const index = visible.findIndex((photo) => photo.id === wantedPhotoId)
+    if (index < 0) return
+    shownWantedRef.current = location.key
+    currentPhotoIdRef.current = wantedPhotoId
+    setCurrent(index)
+    setDesktopView('detail')
+    setSelectedPhotoIds(new Set([wantedPhotoId]))
+  }, [location.key, visible, wantedPhotoId])
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {
@@ -1422,7 +1465,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
   }, [visible, current])
 
+  const selectionSizeRef = useRef(0)
   useEffect(() => {
+    const previousSize = selectionSizeRef.current
+    selectionSizeRef.current = selectedPhotoIds.size
     if (!visible.length) {
       suppressSelectionSyncRef.current = false
       return
@@ -1439,6 +1485,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
       return
     }
+    // The others were rejected and are hidden now. The last one stays selected.
+    const left = visible.findIndex((item) => selectedPhotoIds.has(item.id))
+    if (previousSize > 1 && left >= 0) {
+      setCurrent(left)
+      return
+    }
     setSelectedPhotoIds((prev) => {
       if (prev.size === 1 && prev.has(photo.id)) return prev
       return new Set([photo.id])
@@ -1448,7 +1500,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [current, visible, view, selectedPhotoIds])
 
   const activeFilterCount = useMemo(() => {
-    let count = 0
+    let count = finder.activeCount
     if (minStars > 0) count += 1
     if (filterColor !== 'Any') count += 1
     if (!showJPEG) count += 1
@@ -1457,15 +1509,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!hideRejected) count += 1
     if (selectedDayKey) count += 1
     return count
-  }, [minStars, filterColor, showJPEG, showRAW, onlyPicked, hideRejected, selectedDayKey])
+  }, [
+    finder.activeCount,
+    minStars,
+    filterColor,
+    showJPEG,
+    showRAW,
+    onlyPicked,
+    hideRejected,
+    selectedDayKey,
+  ])
 
   const applyChanges = useCallback(() => {
     // Placeholder for future non-destructive edit syncing.
   }, [])
-
-  useEffect(() => {
-    if (current >= visible.length) setCurrent(Math.max(0, visible.length - 1))
-  }, [visible, current])
 
   const visibleCount = visible.length
 
@@ -1492,7 +1549,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
         } else if (view === 'grid' && event.shiftKey) {
-          handleQuickFix('all')
+          autoAdjustRef.current('all')
         }
         return
       }
@@ -1502,6 +1559,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       if (normalizedKey === 'd') {
         setView('detail')
+        return
+      }
+      if (normalizedKey === 'f') {
+        if (photoShown) setPhotoOnly((only) => !only)
+        return
+      }
+      if (event.key === 'Escape') {
+        setPhotoOnly(false)
         return
       }
       if (normalizedKey === 'p') {
@@ -1550,54 +1615,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     applyColorShortcut,
     setCurrent,
     visibleCount,
+    photoShown,
   ])
 
-  // Custom events vom Grid
-  useEffect(() => {
-    const onRate = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      const rating = e.detail.r as 1 | 2 | 3 | 4 | 5
-      applyInteraction(targets, { rating })
-    }
-    const onPick = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      targets.forEach((id) => {
-        const photo = photos.find((x) => x.id === id)
-        if (photo) {
-          applyInteraction(new Set([id]), { picked: !photo.picked })
-        }
-      })
-    }
-    const onReject = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      targets.forEach((id) => {
-        const photo = photos.find((x) => x.id === id)
-        if (photo) {
-          applyInteraction(new Set([id]), { rejected: !photo.rejected })
-        }
-      })
-    }
-    const onColor = (e: any) => {
-      const targets = resolveActionTargetIds(e.detail.id as string | null)
-      if (!targets.size) return
-      const color = e.detail.t as ColorTag
-      applyInteraction(targets, { tag: color })
-    }
-    window.addEventListener('rate', onRate as any)
-    window.addEventListener('pick', onPick as any)
-    window.addEventListener('reject', onReject as any)
-    window.addEventListener('color', onColor as any)
-    return () => {
-      window.removeEventListener('rate', onRate as any)
-      window.removeEventListener('pick', onPick as any)
-      window.removeEventListener('reject', onReject as any)
-      window.removeEventListener('color', onColor as any)
-    }
-  }, [photos, resolveActionTargetIds, applyInteraction])
+  const photosWait = useMemo(() => photos.some(isWaiting), [photos])
 
+  // Custom events vom Grid
   useEffect(() => {
     if (!id) return
     refreshAssets()
@@ -1605,110 +1628,37 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     if (!id) return
-    if (!photos.some((p) => !p.thumbSrc)) return
+    // Photos that failed stay without an image, asking again does not help.
+    if (!photosWait) return
     const timer = window.setInterval(() => {
       refreshAssets()
     }, 4000)
     return () => window.clearInterval(timer)
-  }, [id, photos, refreshAssets])
+  }, [id, photosWait, photos, refreshAssets])
+
+  useEffect(() => {
+    if (!photosMissing) return
+    const timer = window.setInterval(() => refreshAssets(), 10000)
+    return () => window.clearInterval(timer)
+  }, [photosMissing, refreshAssets])
 
   // Import Sheet
   const [importOpen, setImportOpen] = useState(false)
-  const [uploadBanner, setUploadBanner] = useState<UploadBannerState | null>(null)
-  const uploadBannerTimeoutRef = useRef<number | null>(null)
-  const [uploadInfo, setUploadInfo] = useState<string | null>(null)
-  const uploadInfoTimeoutRef = useRef<number | null>(null)
-
-  const handleUploadProgress = useCallback((snapshot: UploadProgressSnapshot) => {
-    if (uploadBannerTimeoutRef.current !== null) {
-      window.clearTimeout(uploadBannerTimeoutRef.current)
-      uploadBannerTimeoutRef.current = null
-    }
-
-    if (!snapshot.active && snapshot.total === 0) {
-      setUploadBanner(null)
-      return
-    }
-
-    if (snapshot.active) {
-      setUploadBanner({
-        ...snapshot,
-        status: 'running',
-      })
-      return
-    }
-
-    if (snapshot.error) {
-      setUploadBanner({
-        ...snapshot,
-        status: 'error',
-      })
-      uploadBannerTimeoutRef.current = window.setTimeout(() => {
-        setUploadBanner(null)
-        uploadBannerTimeoutRef.current = null
-      }, 6000)
-      return
-    }
-
-    setUploadBanner({
-      ...snapshot,
-      status: 'success',
-    })
-    uploadBannerTimeoutRef.current = window.setTimeout(() => {
-      setUploadBanner(null)
-      uploadBannerTimeoutRef.current = null
-    }, 4000)
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (uploadBannerTimeoutRef.current !== null) {
-        window.clearTimeout(uploadBannerTimeoutRef.current)
-      }
-    },
-    []
-  )
-
-  const dismissUploadInfo = useCallback(() => {
-    if (uploadInfoTimeoutRef.current !== null) {
-      window.clearTimeout(uploadInfoTimeoutRef.current)
-      uploadInfoTimeoutRef.current = null
-    }
-    setUploadInfo(null)
-  }, [])
-
-  const showUploadInfo = useCallback((message: string) => {
-    setUploadInfo(message)
-    if (uploadInfoTimeoutRef.current !== null) {
-      window.clearTimeout(uploadInfoTimeoutRef.current)
-    }
-    uploadInfoTimeoutRef.current = window.setTimeout(() => {
-      setUploadInfo(null)
-      uploadInfoTimeoutRef.current = null
-    }, 6000)
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (uploadInfoTimeoutRef.current !== null) {
-        window.clearTimeout(uploadInfoTimeoutRef.current)
-      }
-    },
-    []
-  )
-  const handleImport = useCallback(
-    async (_args: { count: number; types: ImgType[]; dest: string }) => {
-      if (importInFlightRef.current) return
-      importInFlightRef.current = true
-      try {
-        await refreshAssets(true)
-        setImportOpen(false)
-      } finally {
-        importInFlightRef.current = false
-      }
-    },
-    [refreshAssets]
-  )
+  // Photos appear while the others are still being sent.
+  const arrivedPhotos = useArrivedPhotos(id)
+  const shownArrivedRef = useRef({ photos: arrivedPhotos, at: 0 })
+  useEffect(() => {
+    if (shownArrivedRef.current.photos === arrivedPhotos) return
+    const wait = shownArrivedRef.current.at + ARRIVED_REFRESH_MS - Date.now()
+    const timer = window.setTimeout(
+      () => {
+        shownArrivedRef.current = { photos: arrivedPhotos, at: Date.now() }
+        void refreshAssets()
+      },
+      Math.max(0, wait)
+    )
+    return () => window.clearTimeout(timer)
+  }, [arrivedPhotos, refreshAssets])
 
   // Back to projects
   const compactAtRoot = compactNav.panel === 'photos' && !compactNav.photoOpen
@@ -1716,7 +1666,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (isMobileLayout && !compactAtRoot) navigate(-1)
     else navigate('/')
   }
-
 
   const baseCurrentPhoto = visible[current] ?? null
   const currentAssetId = baseCurrentPhoto?.id ?? null
@@ -1727,8 +1676,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveQuickFixState = useMemo(() => {
     if (!currentAssetId) return null
     if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
-    return quickFixStateByPhoto[currentAssetId] ?? null
-  }, [currentAssetId, liveQuickFix, quickFixStateByPhoto])
+    const saved = quickFixStateByPhoto[currentAssetId] ?? null
+    return comparing && saved ? withoutLook(saved) : saved
+  }, [comparing, currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -1739,16 +1689,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [currentPhoto?.id])
 
   useEffect(() => {
-    if (!currentAssetId) {
-      setDetailViewportRect(null)
-      setPreviewPanRequest(null)
-      setDetailViewportResetKey((key) => key + 1)
-    }
-  }, [currentAssetId])
-  useEffect(() => {
     quickFixAdjustingRef.current = false
     // A crop that was not confirmed belongs to the photo that was left.
     setCropDraft(null)
+    setComparing(false)
   }, [currentAssetId])
 
   const handlePhotoSelect = useCallback(
@@ -1806,6 +1750,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [visible, current]
   )
+  const selectAll = useCallback(() => {
+    if (!visible.length) return
+    setSelectedPhotoIds(new Set(visible.map((photo) => photo.id)))
+    setSelectionEmpty(false)
+  }, [visible])
+  useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
     if (selecting) handlePhotoSelect(current)
     setSelecting(!selecting)
@@ -1823,32 +1773,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handlePhotoSelect(idx, { ctrlKey: true })
     }
   }
-  const restoreMobileGridScroll = useCallback((node: HTMLDivElement | null) => {
-    if (node) node.scrollTop = mobileGridScrollRef.current
-  }, [])
+  // Back in the grid, the photo that was open is on the screen.
+  useEffect(() => {
+    if (view === 'detail') gridPlaceRef.current.opened = current
+  }, [current, view])
   useEffect(() => {
     setDetailZoom(1)
-    setDetailViewportResetKey((key) => key + 1)
-    setPreviewPanRequest(null)
-    if (!currentAssetId) {
-      setDetailViewportRect(null)
-    }
   }, [currentAssetId])
-  const handleDetailZoomIn = useCallback(() => {
-    setDetailZoom((prev) => clampDetailZoom(prev * DETAIL_ZOOM_FACTOR))
-  }, [])
-  const handleDetailZoomOut = useCallback(() => {
-    setDetailZoom((prev) => clampDetailZoom(prev / DETAIL_ZOOM_FACTOR))
-  }, [])
-  const handleDetailZoomReset = useCallback(() => {
-    setDetailZoom(1)
-    setDetailViewportResetKey((key) => key + 1)
-  }, [])
-  const handlePreviewPan = useCallback((position: { x: number; y: number }) => {
-    setDetailViewportRect((prev) => (prev ? { ...prev, x: position.x, y: position.y } : prev))
-    setPreviewPanRequest({ ...position, token: Date.now() })
-  }, [])
-
   /** Saves waiting adjustments one photo after the other, each with its newest state. */
   const flushQuickFixSaves = useCallback(async () => {
     if (quickFixSaveTimeoutRef.current !== null) {
@@ -1911,88 +1842,38 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     queryFn: () => getAsset(currentAssetId as string, { projectId }),
     enabled: Boolean(currentAssetId && projectId),
     staleTime: 1000 * 60 * 5,
+    // Size, dimensions and camera are only known afterwards.
+    refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
-  const {
-    data: assetProjects,
-    isFetching: assetProjectsLoading,
-    error: assetProjectsError,
-  } = useQuery<AssetProjectUsage[]>({
+  const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
     queryKey: ['asset-projects', currentAssetId],
     queryFn: () => listAssetProjects(currentAssetId as string),
     enabled: Boolean(currentAssetId),
     staleTime: 1000 * 60 * 5,
   })
-  const metadataSyncPending = metadataSyncMutation.isPending
-  const handleMetadataSourceChange = useCallback(
-    (nextId: MetadataSourceId) => {
-      if (!currentAssetId) return
-      if (nextId === CURRENT_CONFIG_SOURCE_ID) {
-        return
-      }
-      metadataSyncMutation.mutate({ assetId: currentAssetId, sourceProjectId: nextId })
-    },
-    [currentAssetId, metadataSyncMutation]
+  const photoFacts = useMemo(
+    () =>
+      currentPhoto
+        ? buildPhotoFacts(currentAssetDetail, {
+            name: currentPhoto.name,
+            type: currentPhoto.displayType ?? currentPhoto.type,
+            capturedAt: currentPhoto.capturedAt,
+            importedAt: currentPhoto.uploadedAt ?? currentPhoto.date,
+          })
+        : [],
+    [currentAssetDetail, currentPhoto]
   )
-  const metadataEntries = useMemo(() => {
-    if (!currentAssetDetail?.metadata) return []
-    return Object.entries(currentAssetDetail.metadata)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([key, value]) => ({
-        key,
-        normalizedKey: normalizeMetadataKey(key),
-        label: formatMetadataKeyLabel(key),
-        value,
-      }))
-  }, [currentAssetDetail?.metadata])
-  const metadataWarnings = useMemo(() => {
-    const warnings = currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
-    return warnings.filter((warning) => !IGNORED_METADATA_WARNINGS.has(warning))
-  }, [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings])
-  const generalInspectorFields = useMemo(() => {
-    if (!currentPhoto) return []
-    const sizeLabel =
-      assetDetailFetching && !currentAssetDetail
-        ? 'Loading…'
-        : currentAssetDetail
-          ? formatBytes(currentAssetDetail.size_bytes)
-          : '—'
-    return [
-      {
-        label: 'File Name',
-        value: currentAssetDetail?.original_filename ?? currentPhoto.name ?? '—',
-      },
-      { label: 'File Type', value: currentPhoto.displayType ?? currentPhoto.type },
-      {
-        label: 'Dimensions',
-        value: formatDimensions(currentAssetDetail?.width, currentAssetDetail?.height),
-      },
-      {
-        label: 'Capture Date',
-        value: formatCaptureDateLabel(
-          currentAssetDetail?.metadata,
-          currentAssetDetail?.taken_at ?? currentPhoto.capturedAt ?? null
-        ),
-      },
-      {
-        label: 'Import Date',
-        value: formatImportDateLabel(currentPhoto.uploadedAt ?? currentPhoto.date),
-      },
-      { label: 'File Size', value: sizeLabel },
-      { label: 'Storage Origin', value: formatStorageOriginLabel(currentAssetDetail?.storage_uri) },
-    ]
-  }, [assetDetailFetching, currentAssetDetail, currentPhoto])
-  const captureInspectorFields = useMemo(() => {
-    if (!currentPhoto) return []
-    const metadata = currentAssetDetail?.metadata ?? null
-    return [
-      { label: 'Camera', value: formatCameraModel(metadata) },
-      { label: 'Lens', value: formatLensModel(metadata) },
-      { label: 'Aperture', value: formatApertureValue(metadata) },
-      { label: 'Shutter', value: formatShutterValue(metadata) },
-      { label: 'ISO', value: formatIsoValue(metadata) },
-      { label: 'Focal Length', value: formatFocalLengthValue(metadata) },
-    ]
-  }, [currentPhoto, currentAssetDetail?.metadata])
+  const metadataRows = useMemo(
+    () => buildMetadataRows(currentAssetDetail?.metadata),
+    [currentAssetDetail?.metadata]
+  )
+  const metadataWarnings = useMemo(
+    () =>
+      describeWarnings(
+        currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
+      ),
+    [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings]
+  )
   const metadataSummary = useMemo(() => {
     if (!currentPhoto) return null
     const edits = currentAssetDetail?.metadata_state?.edits
@@ -2000,7 +1881,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return {
       rating: currentPhoto.rating,
       colorLabel: currentPhoto.tag,
-      pickRejectLabel: currentPhoto.picked ? 'Picked' : currentPhoto.rejected ? 'Rejected' : '—',
+      pickRejectLabel: currentPhoto.picked ? 'Picked' : currentPhoto.rejected ? 'Rejected' : null,
       picked: currentPhoto.picked,
       rejected: currentPhoto.rejected,
       hasEdits,
@@ -2037,17 +1918,91 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || quickFixUnsavedRef.current.has(currentAssetId)) return
-    const serverPayload = currentAssetDetail?.metadata_state?.edits?.quick_fix ?? null
+    // Until the details arrive, the adjustments from the list of photos count.
+    if (currentAssetDetail?.id !== currentAssetId) return
+    const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
     if (previous.assetId === currentAssetId && previous.hash === hash) return
     quickFixServerHashRef.current = { assetId: currentAssetId, hash }
     const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
     quickFixPersistedRef.current[currentAssetId] = cloneQuickFixState(serverState)
-    setQuickFixStateByPhoto((prev) => ({ ...prev, [currentAssetId]: serverState }))
+    setQuickFixStateByPhoto((prev) =>
+      // A new object would render the photo again.
+      prev[currentAssetId] && areQuickFixStatesEqual(prev[currentAssetId], serverState)
+        ? prev
+        : { ...prev, [currentAssetId]: serverState }
+    )
     setQuickFixError(null)
-  }, [currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
-  const currentQuickFixState = currentAssetId ? quickFixStateByPhoto[currentAssetId] ?? null : null
+  }, [currentAssetDetail?.id, currentAssetDetail?.metadata_state?.edits?.quick_fix, currentAssetId])
+  const saveEdits = useCallback(
+    async (ids: string[]) => {
+      await flushQuickFixSaves()
+      // An earlier save may still be on its way.
+      while (quickFixSavingRef.current) await new Promise((done) => setTimeout(done, 50))
+      return !ids.some((assetId) => quickFixUnsavedRef.current.has(assetId))
+    },
+    [flushQuickFixSaves]
+  )
+  const showTurned = useCallback((items: AssetListItem[]) => {
+    setPhotos((prev) => mergePhotosFromItems(prev, items))
+    const states: Record<string, QuickFixState> = {}
+    for (const item of items) {
+      // Steps that were undone in the meantime are newer.
+      if (quickFixUnsavedRef.current.has(item.id)) continue
+      const state =
+        quickFixStateFromApi(item.metadata_state?.edits?.quick_fix ?? null) ??
+        createDefaultQuickFixState()
+      states[item.id] = state
+      quickFixPersistedRef.current[item.id] = cloneQuickFixState(state)
+      quickFixSavedAtRef.current.set(item.id, performance.now())
+    }
+    setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+  }, [])
+  const turnBatch = useCallback(
+    async (ids: string[], quarters: 1 | 2 | 3) => {
+      const items = await turnPhotos(id!, ids, quarters)
+      for (const item of items) {
+        // The details would show the old picture until they are loaded again.
+        queryClient.setQueryData<AssetDetail>(
+          ['asset-detail', item.id, id],
+          (old) =>
+            old && {
+              ...old,
+              width: item.width,
+              height: item.height,
+              thumb_url: item.thumb_url,
+              preview_url: item.preview_url,
+              metadata_state: old.metadata_state && {
+                ...old.metadata_state,
+                edits: item.metadata_state?.edits ?? null,
+              },
+            }
+        )
+      }
+      showTurned(items)
+      return items.map((item) => item.id)
+    },
+    [id, queryClient, showTurned]
+  )
+  useAnalyzedPhotos(() => void refreshAssets())
+  useAgentChanges(() => void refreshAssets())
+  const refreshAfterTurn = useCallback(() => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|edit-versions|imagehub-|projects$)/.test(String(queryKey[0])),
+    })
+  }, [queryClient])
+  const { turn, turnUpright, turningRef, inOrder } = useTurnPhotos({
+    turnBatch,
+    onFinished: refreshAfterTurn,
+    saveEdits,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const currentQuickFixState = currentAssetId
+    ? (quickFixStateByPhoto[currentAssetId] ?? null)
+    : null
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
@@ -2058,18 +2013,25 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [scheduleQuickFixSaves]
   )
+  /** For undo and redo, which must not overtake a turn. */
+  const restoreQuickFixStates = useCallback(
+    (states: Record<string, QuickFixState>) => inOrder(() => setQuickFixStates(states)),
+    [inOrder, setQuickFixStates]
+  )
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
       description = 'Quick Fix Adjustment',
       scope: 'changed' | 'everything' = 'changed'
     ) => {
-      if (!currentAssetId) return
+      if (!currentAssetId || turningRef.current.has(currentAssetId)) return
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
       const after = updater(before)
       const others =
         applyToSelection && selectedPhotoIds.size > 1 && selectedPhotoIds.has(currentAssetId)
-          ? Array.from(selectedPhotoIds).filter((id) => id !== currentAssetId)
+          ? Array.from(selectedPhotoIds).filter(
+              (id) => id !== currentAssetId && !turningRef.current.has(id)
+            )
           : []
       const cropChanged = !cropEqual(before.crop, after.crop)
       const ratioOf = (id: string) => photos.find((photo) => photo.id === id)?.aspectRatio
@@ -2093,8 +2055,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
       history.push({
         description,
-        undo: () => setQuickFixStates(undoStates),
-        redo: () => setQuickFixStates(redoStates),
+        undo: () => restoreQuickFixStates(undoStates),
+        redo: () => restoreQuickFixStates(redoStates),
       })
       setQuickFixStates(redoStates)
     },
@@ -2104,8 +2066,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       history,
       photos,
       quickFixStateByPhoto,
+      restoreQuickFixStates,
       selectedPhotoIds,
       setQuickFixStates,
+      turningRef,
     ]
   )
   const handleQuickFixGroupReset = useCallback(
@@ -2117,6 +2081,286 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => applyQuickFixChange(createDefaultQuickFixState, 'Reset Quick Fix', 'everything'),
     [applyQuickFixChange]
   )
+  /** Changes the edits of photos as one step of the history. */
+  const transferEdits = useCallback(
+    (
+      ids: Iterable<string>,
+      description: string,
+      change: (own: QuickFixState, id: string) => QuickFixState
+    ) => {
+      const undoStates: Record<string, QuickFixState> = {}
+      const redoStates: Record<string, QuickFixState> = {}
+      for (const id of ids) {
+        if (turningRef.current.has(id)) continue
+        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const next = change(own, id)
+        if (areQuickFixStatesEqual(own, next)) continue
+        undoStates[id] = own
+        redoStates[id] = next
+      }
+      if (!Object.keys(redoStates).length) return
+      history.push({
+        description,
+        undo: () => restoreQuickFixStates(undoStates),
+        redo: () => restoreQuickFixStates(redoStates),
+      })
+      setQuickFixStates(redoStates)
+    },
+    [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
+  )
+  /** Each photo keeps its own crop and geometry. */
+  const mirrorOpenPhoto = useCallback(
+    (axis: MirrorAxis) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      transferEdits(
+        all ? selectedPhotoIds : [currentAssetId],
+        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        (own) => mirrorEdits(own, axis)
+      )
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+  )
+  /** Gives photos the edits of another one. Crop and geometry stay their own. */
+  const transferLook = useCallback(
+    (look: QuickFixState, ids: Iterable<string>, description: string) =>
+      transferEdits(ids, description, (own) => withFraming(look, own)),
+    [transferEdits]
+  )
+  const suggest = useCallback(
+    (ids: string[]) => suggestAdjustments(projectId as string, ids),
+    [projectId]
+  )
+  const autoAdjust = useAutoAdjust({
+    suggest,
+    statesRef: latestQuickFixRef,
+    apply: setQuickFixStates,
+    inOrder,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const autoAdjustSelection = (action: QuickFixAction) =>
+    autoAdjust(Array.from(selectedPhotoIds), action)
+  const autoAdjustOpenPhoto = useCallback(
+    (action: QuickFixAction) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      autoAdjust(all ? Array.from(selectedPhotoIds) : [currentAssetId], action, true)
+    },
+    [applyToSelection, autoAdjust, currentAssetId, selectedPhotoIds]
+  )
+  /** Takes over adjustments and crop of the same photo in another project. */
+  const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
+    if (!currentAssetId) return
+    const assetId = currentAssetId
+    try {
+      const detail = await getAsset(assetId, { projectId: source.id })
+      const next =
+        quickFixStateFromApi(detail.metadata_state?.edits?.quick_fix ?? null) ??
+        createDefaultQuickFixState()
+      // The photo may have been changed while the other adjustments were loading.
+      const before = latestQuickFixRef.current[assetId] ?? createDefaultQuickFixState()
+      if (areQuickFixStatesEqual(before, next)) {
+        setNotice({ message: `The adjustments in “${source.name}” are the same.` })
+        return
+      }
+      const step = {
+        description: 'Use adjustments',
+        undo: () => restoreQuickFixStates({ [assetId]: before }),
+        redo: () => restoreQuickFixStates({ [assetId]: next }),
+      }
+      history.push(step)
+      step.redo()
+      setNotice({ message: `Adjustments of “${source.name}” applied.`, step })
+    } catch {
+      setNotice({ message: `The adjustments of “${source.name}” could not be loaded.` })
+    }
+  }
+  const handleApplyLook = useCallback(
+    (look: QuickFixState) => {
+      if (!currentAssetId) return
+      const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
+      transferLook(look, new Set(ids), 'Apply look')
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
+  )
+  /** Brings back all edits of the open photo, with its crop. */
+  const applyVersion = useCallback(
+    (next: QuickFixState) => {
+      if (!currentAssetId || turningRef.current.has(currentAssetId)) return
+      const own = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      if (areQuickFixStatesEqual(own, next)) return
+      history.push({
+        description: 'Apply version',
+        undo: () => restoreQuickFixStates({ [currentAssetId]: own }),
+        redo: () => restoreQuickFixStates({ [currentAssetId]: next }),
+      })
+      setQuickFixStates({ [currentAssetId]: next })
+    },
+    [
+      currentAssetId,
+      history,
+      quickFixStateByPhoto,
+      restoreQuickFixStates,
+      setQuickFixStates,
+      turningRef,
+    ]
+  )
+  const versions = useMemo(
+    () =>
+      projectId && currentAssetId
+        ? { projectId, photoId: currentAssetId, onApply: applyVersion }
+        : undefined,
+    [applyVersion, currentAssetId, projectId]
+  )
+  /** A stacked photo stands for its RAW and its JPEG file. */
+  const fileIdsOf = useCallback(
+    (list: Photo[]) =>
+      Array.from(
+        new Set(
+          list.flatMap((photo) =>
+            stackPairsEnabled && photo.pairedAssetId ? [photo.id, photo.pairedAssetId] : [photo.id]
+          )
+        )
+      ),
+    [stackPairsEnabled]
+  )
+  const turnSelection = (quarters: 1 | 3) =>
+    turn(fileIdsOf(selectedPhotos), quarters, selectedPhotos.length)
+  const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
+  const turnOpenPhoto = useCallback(
+    (quarters: 1 | 3) => {
+      const open = visible.filter((photo) => photo.id === currentAssetId)
+      const list = applyToSelection && selectedPhotos.length ? selectedPhotos : open
+      turn(fileIdsOf(list), quarters, list.length)
+    },
+    [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
+  )
+  /** Takes the selected photos out of the project, or out of all of them. */
+  const handleRemovePhotos = (target: 'project' | 'trash') => {
+    if (!id) return
+    const ids = fileIdsOf(selectedPhotos)
+    if (!ids.length) return
+    const fail = async (error: unknown) => {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({ message: `The photos could not be changed. ${reason}`.trim() })
+      await refreshAssets()
+    }
+    const refreshOthers = () => {
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
+      })
+    }
+    const remove = async () => {
+      const gone = new Set(ids)
+      setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
+      setSelectionEmpty(true)
+      try {
+        // Edits that are not saved yet belong to the photos in case they come back.
+        await flushQuickFixSaves()
+        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(id, ids))
+        await refreshAssets()
+        refreshOthers()
+      } catch (error) {
+        await fail(error)
+      }
+    }
+    const restore = async () => {
+      try {
+        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(id, ids))
+        await refreshAssets()
+        refreshOthers()
+      } catch (error) {
+        await fail(error)
+      }
+    }
+    const step = { description: 'Remove photos', undo: restore, redo: remove }
+    history.push(step)
+    setNotice({
+      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash' : 'removed from the project'}.`,
+      step,
+    })
+    void remove()
+  }
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
+  const withSuggestion = (list: Photo[]) =>
+    list.filter((photo) => openSuggestion(photo, suggestions))
+  const acceptAiRatings = (list: Photo[]) => {
+    if (!id) return
+    const ids = withSuggestion(list).map((photo) => photo.id)
+    let links: string[] = []
+    const refresh = async () => {
+      await refreshAssets()
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => /^(asset-detail|imagehub-)/.test(String(queryKey[0])),
+      })
+    }
+    const fail = (error: unknown) =>
+      setNotice({
+        message:
+          `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`.trim(),
+      })
+    const accept = async () => {
+      const accepted = await acceptRatings(ids, id)
+      links = accepted.links
+      await refresh()
+      return accepted
+    }
+    const step = {
+      description: 'Use AI ratings',
+      undo: () => void takeBackRatings(links).then(refresh).catch(fail),
+      redo: () => void accept().catch(fail),
+    }
+    accept().then((accepted) => {
+      history.push(step)
+      setNotice({ message: acceptedMessage(accepted), step })
+    }, fail)
+  }
+  const refreshAfterDates = useCallback(async () => {
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        /^(asset-detail|imagehub-|project-matches|projects$)/.test(String(queryKey[0])),
+    })
+    await refreshAssets()
+  }, [queryClient, refreshAssets])
+  const changeDates = usePhotoDates({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [dating, setDating] = useState<Photo[] | null>(null)
+  const askForDate = (list: Photo[]) => {
+    // A message would cover the dialog.
+    setNotice(null)
+    setDating(list)
+  }
+  const changePlaces = usePhotoPlaces({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [placing, setPlacing] = useState<Photo[] | null>(null)
+  const askForPlace = (list: Photo[]) => {
+    setNotice(null)
+    setPlacing(list)
+  }
+  const changeTexts = usePhotoTexts({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [writing, setWriting] = useState<string[] | null>(null)
+  const askForTexts = (list: Photo[]) => {
+    setNotice(null)
+    setWriting(list.map((photo) => photo.id))
+  }
+  const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
+  const changeOpenPlace = currentPhoto ? () => askForPlace([currentPhoto]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -2131,9 +2375,44 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     view === 'detail' &&
     (!isMobileLayout || activeMobilePanel === 'edit')
   )
+  useEffect(() => {
+    autoAdjustRef.current = cropping ? () => {} : autoAdjustSelection
+  })
+  const localUrl = currentPhoto
+    ? developedPreview(currentPhoto, currentQuickFixState) || currentPhoto.thumbSrc
+    : null
+  const localSource = useMemo(
+    () => (currentAssetId && localUrl ? { url: localUrl, assetId: currentAssetId } : null),
+    [currentAssetId, localUrl]
+  )
+  const local = useLocalEdits({
+    source: localSource,
+    state: currentQuickFixState,
+    onChange: applyQuickFixChange,
+    onLive: handleLiveQuickFixChange,
+  })
+  const localTool = local.tool
+  const selectLocalTool = local.selectTool
+  // Handles and brushes need the photo itself.
+  useEffect(() => {
+    if (localTool) setView('detail')
+  }, [localTool, setView])
+  useEffect(() => {
+    if (!localTool || view !== 'detail') return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
+      selectLocalTool(null)
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [localTool, selectLocalTool, view])
+
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
-    if (cropDraft) applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
+    if (cropDraft)
+      applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
     setCropDraft(null)
   }, [applyQuickFixChange, cropDraft])
 
@@ -2157,12 +2436,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const quickFixControls = useMemo(
     () => ({
+      photo: currentPhoto,
       onStartCrop: handleStartCrop,
+      onTurn: turnOpenPhoto,
+      onMirror: mirrorOpenPhoto,
+      onAuto: autoAdjustOpenPhoto,
       cropping,
+      local,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
+      onApplyLook: handleApplyLook,
+      versions,
       previewBusy: false,
       saving: quickFixSaving,
       errorMessage: quickFixError,
@@ -2176,12 +2462,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }),
     [
       applyQuickFixChange,
+      autoAdjustOpenPhoto,
       cropping,
+      currentPhoto,
       currentQuickFixState,
+      handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
       handleStartCrop,
+      local,
+      versions,
+      turnOpenPhoto,
       quickFixError,
       quickFixSaving,
       applyToSelection,
@@ -2191,39 +2483,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       history.redo,
     ]
   )
-  const inspectorPreviewAsset = useMemo(() => {
-    if (!currentPhoto) return null
-    const detailPreviewUrl = withBase(currentAssetDetail?.preview_url ?? null)
-    const detailThumbUrl = withBase(currentAssetDetail?.thumb_url ?? null)
-
-    // Quick Fix preview handled by client-side worker in InspectorPanel
-    const primarySrc =
-      detailPreviewUrl ??
-      currentPhoto.previewSrc ??
-      currentPhoto.thumbSrc ??
-      detailThumbUrl
-    const fallback = currentPhoto.thumbSrc ?? detailThumbUrl ?? null
-    return {
-      src: primarySrc,
-      thumbSrc: fallback,
-      alt: currentPhoto.name || 'Selected photo preview',
-      placeholderRatio: currentPhoto.placeholderRatio,
-    }
-  }, [
-    currentPhoto?.id,
-    currentPhoto?.previewSrc,
-    currentPhoto?.thumbSrc,
-    currentPhoto?.name,
-    currentPhoto?.placeholderRatio,
-    currentAssetDetail?.preview_url,
-    currentAssetDetail?.thumb_url,
-    currentAssetId,
-  ])
-  const metadataSourceProjectId =
-    currentPhoto?.metadataSourceProjectId ??
-    currentAssetDetail?.metadata_state?.source_project_id ??
-    null
-  const metadataSourceId: MetadataSourceId = metadataSourceProjectId ?? CURRENT_CONFIG_SOURCE_ID
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
     return {
@@ -2231,52 +2490,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       description: projectDetail.note ?? '',
       client: projectDetail.client ?? '',
       tags: Array.isArray(projectDetail.tags) ? projectDetail.tags : [],
-      assetCount:
-        typeof projectDetail.asset_count === 'number' ? projectDetail.asset_count : photos.length,
+      // The project was loaded before photos were imported or removed.
+      assetCount: photosComplete ? photos.length : (projectDetail.asset_count ?? photos.length),
       createdAt: projectDetail.created_at ?? null,
     }
-  }, [projectDetail, projectName, photos.length])
-  const usedProjects = useMemo(() => {
-    const source = assetProjects ?? currentAssetDetail?.projects ?? []
-    if (!Array.isArray(source)) return []
-    const formatLabel = (label?: string | null, timestamp?: string | null) => {
-      if (label?.trim()) return label
-      if (!timestamp) return 'Last updated —'
-      const parsed = new Date(timestamp)
-      if (Number.isNaN(parsed.getTime())) return 'Last updated —'
-      return `Last updated ${parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
-    }
-    return source
-      .map((proj) => {
-        const lastModified = proj.last_modified ?? null
-        return {
-          id: proj.project_id,
-          name: proj.name,
-          previewImageUrl: proj.preview_image_url ?? proj.cover_thumb ?? null,
-          lastUpdatedLabel: formatLabel(proj.last_updated_label, lastModified),
-          isCurrentProject: Boolean(projectId && proj.project_id === projectId),
-          __sortValue: lastModified ? new Date(lastModified).getTime() : 0,
-        }
-      })
-      .sort((a, b) => {
-        if (a.isCurrentProject !== b.isCurrentProject) return a.isCurrentProject ? -1 : 1
-        return b.__sortValue - a.__sortValue
-      })
-      .map(({ __sortValue, ...project }) => project)
-  }, [assetProjects, currentAssetDetail?.projects, projectId])
-  const usedProjectsErrorMessage = useMemo(() => {
-    if (!assetProjectsError) return null
-    if (assetProjectsError instanceof Error) return assetProjectsError.message
-    if (typeof assetProjectsError === 'string') return assetProjectsError
-    return 'Unable to load project usage'
-  }, [assetProjectsError])
-  const metadataSyncError = (metadataSyncMutation as { error?: unknown }).error
-  const metadataSourceActionError = useMemo(() => {
-    if (!metadataSyncError) return null
-    if (metadataSyncError instanceof Error) return metadataSyncError.message
-    if (typeof metadataSyncError === 'string') return metadataSyncError
-    return 'Unable to replace metadata'
-  }, [metadataSyncError])
+  }, [projectDetail, projectName, photos.length, photosComplete])
+  const otherProjects = useMemo(
+    () =>
+      (assetProjects ?? [])
+        .filter((project) => project.project_id !== projectId)
+        .map((project) => ({ id: project.project_id, name: project.name })),
+    [assetProjects, projectId]
+  )
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -2291,31 +2516,189 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
+  useTellAgent({
+    project_id: id,
+    photo_id: view === 'detail' ? currentPhoto?.id : undefined,
+    selected: spokenOf.map((photo) => photo.id),
+    label:
+      spokenOf.length > 1
+        ? `${spokenOf.length} selected photos`
+        : (spokenOf[0]?.name ??
+          (view === 'detail' ? currentPhoto?.name : undefined) ??
+          projectName),
+  })
+  const comparable = view === 'detail' && !cropping && hasLook(currentQuickFixState)
+  const aidsOffered = view === 'detail' && !cropping && Boolean(currentPhoto)
+  // In the grid of a phone the photo to copy from is the selected one.
+  const copySourceId =
+    view === 'grid' && selectedPhotoIds.size === 1
+      ? Array.from(selectedPhotoIds)[0]
+      : currentAssetId
+  const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
+  const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
+  const copyEdits = () => {
+    if (!canCopyEdits || !copySource) return
+    const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
+    setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
+  }
+  // Part of the history, so that the back gesture leaves the comparison.
+  const comparedIds = (location.state as { compare?: string[] } | null)?.compare
+  const comparedPhotos = (comparedIds ?? []).flatMap((photoId) => photoById.get(photoId) ?? [])
+  const showComparison = (ids: string[], replace = false) =>
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { state: { workspace: compactNav, compare: ids }, replace }
+    )
+  const compareSelected =
+    actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
+      ? () => showComparison(selectedPhotos.map((photo) => photo.id))
+      : undefined
+  // Several selected photos, or all of them from the current one on. In the history as well.
+  const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
+  const slides = slideshow?.ids
+    ? slideshow.ids.flatMap((photoId) => photoById.get(photoId) ?? [])
+    : visible
+  const startSlideshow =
+    visible.length && !cropping
+      ? () =>
+          navigate(
+            { pathname: location.pathname, search: location.search },
+            {
+              state: {
+                workspace: compactNav,
+                slideshow: {
+                  ids: actionCount > 1 ? selectedPhotos.map((photo) => photo.id) : null,
+                },
+              },
+            }
+          )
+      : undefined
+  // A crop alone would take away all other edits of the photos.
+  const stackable = actionCount > 0 && !cropping ? selectedPhotos : []
+  const stacked = stackable.filter((photo) => photo.stack)
+  const onlyStacked = stackable.length === 1 ? stackable[0].stack : undefined
+  /** The photo on top stays when the others disappear below it. */
+  const stayWith = (photoId: string) => {
+    currentPhotoIdRef.current = photoId
+    setSelectedPhotoIds(new Set([photoId]))
+  }
+  const toggleStack = (photo: Photo) => {
+    if (!photo.stack) return
+    const { coverId, open } = photo.stack
+    const top = visible.find((other) => other.stack?.coverId === coverId && other.stack.top)
+    const inside = visible.find((other) => other.id === currentAssetId)?.stack?.coverId === coverId
+    if (open && inside && top) stayWith(top.id)
+    stacks.setStackOpen(coverId, !open)
+  }
+  const stackActions = {
+    onStack:
+      stackable.length > 1
+        ? () => {
+            const top = stackable.find((photo) => photo.id === currentAssetId) ?? stackable[0]
+            stacks.stack(withStacked(stackable, stacks.byPhoto), top.id)
+            stayWith(top.id)
+          }
+        : undefined,
+    onUnstack: stacked.length ? () => stacks.unstack(stacked.map((photo) => photo.id)) : undefined,
+    onToggle: onlyStacked ? () => toggleStack(stackable[0]) : undefined,
+    onPutOnTop:
+      onlyStacked && !onlyStacked.top
+        ? () =>
+            stacks.stack(
+              stacks.byPhoto.get(stackable[0].id)!.asset_ids,
+              stackable[0].id,
+              onlyStacked.open
+            )
+        : undefined,
+    open: onlyStacked?.open ?? false,
+  }
+  const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
+  const pasteEdits = () => {
+    if (canPasteEdits && copiedEdits)
+      transferLook(copiedEdits.state, selectedPhotoIds, 'Paste edits')
+  }
+  const [pasting, setPasting] = useState<string[] | null>(null)
+  const choosePaste =
+    actionCount > 0 && copiedEdits && !cropping
+      ? () => {
+          setNotice(null)
+          setPasting(Array.from(selectedPhotoIds))
+        }
+      : undefined
+  const pasteChosen = (groups: ReadonlySet<QuickFixGroupKey>) => {
+    if (!copiedEdits || !pasting) return
+    const { state, ratio } = copiedEdits
+    transferEdits(pasting, 'Paste edits', (own, id) => {
+      const next = copyGroups(state, own, groups)
+      if (groups.has('crop')) {
+        const ownRatio = photos.find((photo) => photo.id === id)?.aspectRatio
+        next.crop = cropForPhoto(state.crop, ratio, ownRatio)
+      }
+      return next
+    })
+  }
+  useEditShortcuts({
+    onCopy: copyEdits,
+    onPaste: pasteEdits,
+    onPasteChosen: choosePaste,
+    onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
+    onCompare: comparable ? setComparing : undefined,
+    onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
+    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
+    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
+    onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
+    onCompareSelected: compareSelected,
+    onSlideshow: startSlideshow,
+    onStack: stackActions.onStack,
+    onUnstack: stackActions.onUnstack,
+    onToggleStack: stackActions.onToggle,
+  })
+
+  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
+  const localShown =
+    !cropping &&
+    !comparing &&
+    !photoOnly &&
+    (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab === 'quick-fix')
   const renderDetailView = (showFilmstrip: boolean) => (
-    <DetailView
-      items={detailItems}
-      index={current}
-      setIndex={setCurrent}
-      className="h-full"
-      selectedIds={selectedPhotoIds}
-      onSelect={handlePhotoSelect}
-      paginatorRef={paginatorRef}
-      zoom={detailZoom}
-      minZoom={DETAIL_MIN_ZOOM}
-      maxZoom={DETAIL_MAX_ZOOM}
-      zoomStep={DETAIL_ZOOM_FACTOR}
-      onViewportChange={setDetailViewportRect}
-      viewportResetKey={detailViewportResetKey}
-      quickFixState={effectiveQuickFixState}
-      onZoomChange={setDetailZoom}
-      previewPanRequest={previewPanRequest}
-      enableSwipeNavigation={isMobileLayout}
-      compact={isMobileLayout}
-      showFilmstrip={showFilmstrip && !cropping}
-      assetDimensions={currentAssetDimensions}
-      cropDraft={cropping ? cropDraft : null}
-      onCropDraftChange={setCropDraft}
-    />
+    <div className="relative h-full">
+      <DetailView
+        items={detailItems}
+        index={current}
+        setIndex={setCurrent}
+        className="h-full"
+        selectedIds={selectedPhotoIds}
+        onSelect={handlePhotoSelect}
+        paginatorRef={paginatorRef}
+        zoom={detailZoom}
+        minZoom={DETAIL_MIN_ZOOM}
+        maxZoom={DETAIL_MAX_ZOOM}
+        zoomStep={DETAIL_ZOOM_FACTOR}
+        local={localShown ? local : null}
+        photoRatio={currentDetailAspectRatio}
+        quickFixState={effectiveQuickFixState}
+        adjusting={liveQuickFix?.assetId === currentAssetId}
+        onZoomChange={setDetailZoom}
+        enableSwipeNavigation={isMobileLayout}
+        compact={isMobileLayout}
+        showFilmstrip={showFilmstrip && !cropping && !photoOnly}
+        photoOnly={photoOnly}
+        onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
+        assetDimensions={currentAssetDimensions}
+        cropDraft={cropping ? cropDraft : null}
+        onCropDraftChange={setCropDraft}
+        split={split && comparable && !comparing && !photoOnly}
+        aids={aids}
+        onToggleAid={toggleAid}
+      />
+      {comparable && !photoOnly && !comparing ? (
+        <SplitButton active={split} onChange={setSplit} />
+      ) : null}
+      {comparable && !photoOnly ? (
+        <CompareButton active={comparing} onChange={setComparing} />
+      ) : null}
+    </div>
   )
   const cropControls =
     cropping && cropDraft ? (
@@ -2328,51 +2711,111 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
     ) : null
 
+  // Both show the photo, in the same place.
+  const photoPanel: InspectorTab | null =
+    !isMobileLayout || !currentPhoto
+      ? null
+      : activeMobilePanel === 'edit'
+        ? 'quick-fix'
+        : activeMobilePanel === 'details'
+          ? 'details'
+          : null
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
       collapsed={false}
-      onCollapse={() => { }}
-      onExpand={() => { }}
+      onCollapse={() => {}}
+      onExpand={() => {}}
       hasSelection={Boolean(currentPhoto)}
       selectionCount={selectedPhotoIds.size}
-      usedProjects={usedProjects}
-      usedProjectsLoading={assetProjectsLoading}
-      usedProjectsError={usedProjectsErrorMessage}
-      metadataSourceId={metadataSourceId}
-      onChangeMetadataSource={handleMetadataSourceChange}
-      metadataSourceBusy={metadataSyncPending}
-      metadataSourceError={metadataSourceActionError}
-      keyMetadataSections={{
-        general: generalInspectorFields,
-        capture: captureInspectorFields,
-      }}
+      otherProjects={otherProjects}
+      onUseAdjustments={applyAdjustmentsOf}
+      onChangeDate={changeOpenDate}
+      onChangePlace={changeOpenPlace}
+      facts={photoFacts}
+      description={currentAssetDetail?.description}
+      suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
       metadataSummary={metadataSummary}
-      metadataEntries={metadataEntries}
+      metadataRows={metadataRows}
       metadataWarnings={metadataWarnings}
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
-      previewAsset={inspectorPreviewAsset}
-      detailZoom={detailZoom}
-      detailMinZoom={DETAIL_MIN_ZOOM}
-      detailMaxZoom={DETAIL_MAX_ZOOM}
-      onDetailZoomIn={handleDetailZoomIn}
-      onDetailZoomOut={handleDetailZoomOut}
-      onDetailZoomReset={handleDetailZoomReset}
-      detailViewport={detailViewportRect}
-      onPreviewPan={handlePreviewPan}
       mode="mobile"
       quickFixControls={quickFixControls}
       activeTab={tab}
-      hidePreview
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
-  const mobileNav = (
+  const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
+  const cullingBar =
+    view === 'detail' && currentPhoto ? (
+      <CullingBar
+        value={currentPhoto}
+        suggestion={openSuggestion(currentPhoto, suggestions)}
+        suggested={withSuggestion([currentPhoto]).length}
+        onUseSuggestion={() => acceptAiRatings([currentPhoto])}
+        onChange={(patch) => applyInteraction(resolveActionTargetIds(currentPhoto.id), patch)}
+      />
+    ) : (
+      <CullingBar
+        value={commonCulling(actionCount ? selectedPhotos : [])}
+        disabled={!actionCount}
+        suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
+        onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
+        onChange={(patch) => applyInteraction(selectedPhotoIds, patch)}
+      />
+    )
+  const mobileNav = photoOnly ? null : selectionBarShown ? (
+    <ActionBar
+      rail={isShortLayout}
+      disabled={!actionCount}
+      actions={[
+        {
+          key: 'edit',
+          label: 'Edit',
+          icon: <SlidersIcon className="h-5 w-5" aria-hidden="true" />,
+          onSelect: () => selectMobilePanel('edit'),
+        },
+        {
+          key: 'left',
+          label: 'Turn left',
+          shortLabel: 'Left',
+          icon: <TurnIcon left className="h-5 w-5" />,
+          onSelect: () => turnSelection(3),
+        },
+        {
+          key: 'right',
+          label: 'Turn right',
+          shortLabel: 'Right',
+          icon: <TurnIcon className="h-5 w-5" />,
+          onSelect: () => turnSelection(1),
+        },
+        {
+          key: 'upright',
+          label: 'Turn upright',
+          shortLabel: 'Upright',
+          icon: <UprightIcon className="h-5 w-5" />,
+          onSelect: uprightSelection,
+        },
+        {
+          key: 'export',
+          label: 'Export',
+          icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
+          onSelect: () => setExportDialogOpen(true),
+        },
+        {
+          key: 'remove',
+          label: 'Remove',
+          icon: <TrashIcon className="h-5 w-5" />,
+          onSelect: () => handleRemovePhotos('project'),
+        },
+      ]}
+    />
+  ) : (
     <MobileNav
       activePanel={activeMobilePanel}
       onSelectPanel={selectMobilePanel}
       onOpenExport={() => setExportDialogOpen(true)}
-      canExport={actionCount > 0}
+      canExport={visible.length > 0}
       hasPhoto={Boolean(currentPhoto)}
       rail={isShortLayout}
     />
@@ -2380,176 +2823,175 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const photosWorkspaceContent = !hasAny ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState />
+      <EmptyState
+        icon={<ImportIcon />}
+        title="No photos in this project yet"
+        action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+      >
+        Import photos from this device, or add some from your library.
+      </EmptyState>
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
       <NoResults onReset={resetFilters} />
     </div>
   ) : view === 'grid' ? (
-    <div
-      ref={isMobileLayout ? restoreMobileGridScroll : undefined}
-      onScroll={
-        isMobileLayout
-          ? (event) => {
-              mobileGridScrollRef.current = event.currentTarget.scrollTop
-            }
-          : undefined
-      }
-      className="h-full overflow-auto"
-    >
-      <GridView
-        items={visible}
-        size={gridSize}
-        gap={GAP}
-        containerWidth={contentW}
-        compact={isMobileLayout}
-        selecting={isMobileLayout && selecting}
-        onOpen={(idx) => {
-          if (isMobileLayout) handlePhotoSelect(idx)
-          else setCurrent(idx)
-          setView('detail')
-        }}
-        onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
-        selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
-      />
+    <div className="relative h-full">
+      <div
+        key={finder.listKey}
+        className={`h-full overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
+      >
+        <GridView
+          items={visible}
+          place={gridPlaceRef}
+          listKey={finder.listKey}
+          size={gridSize}
+          gap={GAP}
+          compact={isMobileLayout}
+          selecting={isMobileLayout && selecting}
+          onOpen={(idx) => {
+            if (isMobileLayout) handlePhotoSelect(idx)
+            else setCurrent(idx)
+            setView('detail')
+          }}
+          onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+          selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+          onToggleStack={toggleStack}
+          dateLabel={
+            !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
+              ? photoMonth
+              : undefined
+          }
+        />
+      </div>
     </div>
   ) : (
     renderDetailView(!isShortLayout)
   )
   return (
-    <div className="app-screen flex flex-col overflow-hidden bg-[var(--surface-placeholder,#F3EBDD)] text-[var(--text,#1F1E1B)]">
-      <TopBar
-        projectName={projectName}
-        onBack={goBack}
-        onRename={handleRename}
-        renamePending={renameMutation.isPending}
-        renameError={renameErrorMessage}
-        view={view}
-        onChangeView={setView}
-        gridSize={gridSize}
-        minGridSize={minThumbForSix}
-        onGridSizeChange={setGridSize}
-        filters={{
-          minStars,
-          setMinStars,
-          filterColor,
-          setFilterColor,
-          showJPEG,
-          setShowJPEG,
-          showRAW,
-          setShowRAW,
-          onlyPicked,
-          setOnlyPicked,
-          hideRejected,
-          setHideRejected,
-          selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
-          dateFilterActive: Boolean(selectedDayKey),
-          clearDateFilter,
-        }}
-        filterCount={activeFilterCount}
-        onResetFilters={resetFilters}
-        stackPairsEnabled={stackPairsEnabled}
-        onToggleStackPairs={handleStackToggle}
-        stackTogglePending={stackToggleMutation.isPending}
-        selectedCount={actionCount}
-        onOpenExport={() => setExportDialogOpen(true)}
-        onOpenSocialExport={() => setSocialExportOpen(true)}
-        onOpenSettings={openGeneralSettings}
-        onQuickFix={handleQuickFix}
-        layout={isMobileLayout ? 'mobile' : 'desktop'}
-        backLabel={
-          !isMobileLayout || compactAtRoot
-            ? 'Back to projects'
-            : compactNav.panel === 'photos'
-              ? 'Back to all photos'
-              : 'Back to photos'
-        }
-        onLogout={() => {
-          void logout().catch((error) => console.error('Log out failed', error))
-        }}
-      />
-      {
-        experimentalStorageWarning ? (
-          <div className="mx-4 mt-3 rounded-3xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+    <SuggestionsContext.Provider value={suggestions}>
+      <div
+        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+      >
+        {photoOnly ? null : (
+          <TopBar
+            photoPosition={
+              photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
+                ? `${current + 1} of ${visible.length}`
+                : undefined
+            }
+            projectName={projectName}
+            onBack={goBack}
+            onRename={handleRename}
+            renamePending={renameMutation.isPending}
+            renameError={renameErrorMessage}
+            view={view}
+            onChangeView={setView}
+            gridSize={gridSize}
+            minGridSize={minThumbForSix}
+            onGridSizeChange={setGridSize}
+            filters={{
+              minStars,
+              setMinStars,
+              filterColor,
+              setFilterColor,
+              showJPEG,
+              setShowJPEG,
+              showRAW,
+              setShowRAW,
+              onlyPicked,
+              setOnlyPicked,
+              hideRejected,
+              setHideRejected,
+              selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
+              dateFilterActive: Boolean(selectedDayKey),
+              clearDateFilter,
+              finder,
+              resultCount: visible.length,
+            }}
+            filterCount={activeFilterCount}
+            onResetFilters={resetFilters}
+            stackPairsEnabled={stackPairsEnabled}
+            onToggleStackPairs={handleStackToggle}
+            stackTogglePending={stackToggleMutation.isPending}
+            selectedCount={actionCount}
+            onOpenExport={() => setExportDialogOpen(true)}
+            onOpenSocialExport={() => setSocialExportOpen(true)}
+            onOpenSettings={openGeneralSettings}
+            onQuickFix={cropping ? undefined : autoAdjustSelection}
+            onCopyEdits={canCopyEdits ? copyEdits : undefined}
+            onPasteEdits={canPasteEdits ? pasteEdits : undefined}
+            onPasteChosen={choosePaste}
+            onUndo={history.canUndo ? history.undo : undefined}
+            onRemove={actionCount > 0 && !cropping ? handleRemovePhotos : undefined}
+            onTurn={actionCount > 0 && !cropping ? turnSelection : undefined}
+            onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
+            onCompare={compareSelected}
+            onSlideshow={startSlideshow}
+            onMerge={
+              stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined
+            }
+            stack={stackActions}
+            onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
+            onShareGallery={visible.length && !cropping ? () => setSharing(true) : undefined}
+            onChangeDate={
+              actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
+            }
+            onChangePlace={
+              actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined
+            }
+            onChangeTexts={
+              actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined
+            }
+            layout={isMobileLayout ? 'mobile' : 'desktop'}
+            backLabel={
+              !isMobileLayout || compactAtRoot
+                ? 'Back to projects'
+                : compactNav.panel === 'photos'
+                  ? 'Back to all photos'
+                  : 'Back to photos'
+            }
+            onLogout={() => {
+              void logout().catch((error) => console.error('Log out failed', error))
+            }}
+          />
+        )}
+        {experimentalStorageWarning ? (
+          <div className="mx-4 mt-3 rounded-3xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-4 py-3 text-[13px] text-[var(--danger,#C73A37)]">
             Experimental storage configuration: one or more paths are not available. Some images may
             be missing until all configured drives are available.
           </div>
-        ) : null
-      }
-      {
-        uploadBanner && (
-          <div className={`pointer-events-none fixed right-3 z-50 ${isMobileLayout ? 'bottom-24' : 'bottom-6'}`}>
-            <div
-              className={`pointer-events-auto w-72 rounded-lg border px-4 py-3 shadow-lg ${uploadBanner.status === 'error'
-                ? 'border-[#F7C9C9] bg-[#FDF2F2]'
-                : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
-                }`}
+        ) : null}
+        {notice ? (
+          <NoticeBar
+            notice={notice}
+            onClose={closeNotice}
+            // Only while nothing else was done, which undo would take back instead.
+            onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
+          />
+        ) : null}
+        {photosWait ? <ProcessingNotice /> : null}
+        {photosMissing ? (
+          <div
+            role="alert"
+            className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
+          >
+            <span className="flex-1 py-2 pl-4">
+              {photos.length
+                ? 'Older photos could not be loaded.'
+                : 'The photos could not be loaded.'}
+            </span>
+            <button
+              type="button"
+              className="h-11 px-4 font-semibold underline"
+              onClick={() => refreshAssets()}
             >
-              {uploadBanner.status === 'running' && (
-                <>
-                  <div className="flex items-center justify-between text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                    Uploading assets
-                    <span className="text-xs text-[var(--text-muted,#6B645B)]">
-                      {uploadBanner.percent}%
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
-                    {uploadBanner.completed}/{uploadBanner.total} assets •{' '}
-                    {formatBytes(uploadBanner.bytesUploaded)} of{' '}
-                    {formatBytes(uploadBanner.bytesTotal)}
-                  </div>
-                  <div className="mt-3 h-1.5 rounded-full bg-[var(--sand-100,#F3EBDD)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--charcoal-800,#1F1E1B)]"
-                      style={{ width: `${uploadBanner.percent}%` }}
-                    />
-                  </div>
-                </>
-              )}
-              {uploadBanner.status === 'success' && (
-                <div>
-                  <div className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                    Upload complete
-                  </div>
-                  <div className="mt-1 text-[11px] text-[var(--text-muted,#6B645B)]">
-                    {uploadBanner.total} asset{uploadBanner.total === 1 ? '' : 's'} imported •{' '}
-                    {formatBytes(uploadBanner.bytesTotal)}
-                  </div>
-                </div>
-              )}
-              {uploadBanner.status === 'error' && (
-                <div>
-                  <div className="text-sm font-semibold text-[#B42318]">Upload interrupted</div>
-                  <div className="mt-1 text-[11px] text-[#B42318]">
-                    {uploadBanner.error ??
-                      'Something went wrong. Please reopen the import sheet to retry.'}
-                  </div>
-                </div>
-              )}
-            </div>
+              Try again
+            </button>
           </div>
-        )
-      }
-      {
-        uploadInfo && (
-          <div className={`fixed left-3 z-50 w-80 max-w-[calc(100vw-1.5rem)] ${isMobileLayout ? 'bottom-24' : 'bottom-6'} rounded-lg border border-[var(--river-200,#DCEDEC)] bg-[var(--river-50,#F0F7F6)] px-4 py-3 text-sm text-[var(--river-900,#10302E)] shadow-lg`}>
-            <div className="flex items-start gap-3">
-              <span>{uploadInfo}</span>
-              <button
-                type="button"
-                className="ml-auto text-xs text-[var(--river-700,#2C5B58)] hover:text-[var(--river-900,#10302E)]"
-                onClick={dismissUploadInfo}
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )
-      }
+        ) : null}
 
-      {
-        isMobileLayout ? (
+        {isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
             {isShortLayout && !cropping ? mobileNav : null}
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
@@ -2570,14 +3012,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     selectedDay={selectedDayNode}
                     onClearDateFilter={clearDateFilter}
                     collapsed={false}
-                    onCollapse={() => { }}
-                    onExpand={() => { }}
+                    onCollapse={() => {}}
+                    onExpand={() => {}}
                     mode="mobile"
                   />
                 </div>
-              ) : activeMobilePanel === 'details' && currentPhoto ? (
-                renderMobileInspector('details')
-              ) : activeMobilePanel === 'edit' && currentPhoto ? (
+              ) : photoPanel ? (
                 <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
                   <div
                     className={
@@ -2598,7 +3038,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                           : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
                       }
                     >
-                      {renderMobileInspector('quick-fix')}
+                      {renderMobileInspector(photoPanel)}
                     </div>
                   )}
                 </div>
@@ -2610,12 +3050,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                       selecting={selecting}
                       selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
                       onToggleSelecting={toggleSelecting}
+                      onSelectAll={selectAll}
+                      onCompare={selecting ? compareSelected : undefined}
+                      onImport={() => setImportOpen(true)}
                     />
                   ) : null}
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
                   </div>
-                  {view === 'detail' && currentPhoto ? <CullingBar photo={currentPhoto} /> : null}
+                  {(view === 'detail' && !photoOnly) || selectionBarShown ? cullingBar : null}
                 </div>
               )}
             </main>
@@ -2625,2432 +3068,268 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <div
             className="flex-1 min-h-0 grid overflow-hidden"
             style={{
-              gridTemplateColumns: `${effectiveLeftWidth}px ${HANDLE_WIDTH}px minmax(0,1fr) ${HANDLE_WIDTH}px ${effectiveRightWidth}px`,
+              gridTemplateColumns: photoOnly
+                ? 'minmax(0,1fr)'
+                : `${effectiveLeftWidth}px ${HANDLE_WIDTH}px minmax(0,1fr) ${HANDLE_WIDTH}px ${effectiveRightWidth}px`,
             }}
           >
-            <Sidebar
-              dateTree={dateTree}
-              projectOverview={projectOverview}
-              onRenameProject={handleRename}
-              renamePending={renameMutation.isPending}
-              renameError={renameErrorMessage}
-              onProjectOverviewChange={handleProjectInfoChange}
-              projectOverviewPending={projectInfoMutation.isPending}
-              projectOverviewError={projectInfoErrorMessage}
-              onOpenImport={() => setImportOpen(true)}
-              onSelectDay={handleDaySelect}
-              selectedDayKey={selectedDayKey}
-              selectedDay={selectedDayNode}
-              onClearDateFilter={clearDateFilter}
-              collapsed={leftPanelCollapsed}
-              onCollapse={() => setLeftPanelCollapsed(true)}
-              onExpand={() => setLeftPanelCollapsed(false)}
-            />
-
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-valuemin={LEFT_COLLAPSED_WIDTH}
-              aria-valuemax={LEFT_MAX_WIDTH}
-              aria-valuenow={leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth}
-              aria-valuetext={
-                leftPanelCollapsed ? 'Collapsed' : `${Math.round(leftPanelWidth)} pixels`
-              }
-              aria-label="Resize Project Overview panel"
-              tabIndex={0}
-              className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-              onPointerDown={handleLeftHandlePointerDown}
-              onKeyDown={handleLeftHandleKeyDown}
-              onDoubleClick={() => setLeftPanelCollapsed((prev) => !prev)}
-            >
-              <span
-                className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                aria-hidden="true"
+            {photoOnly ? null : (
+              <Sidebar
+                dateTree={dateTree}
+                projectOverview={projectOverview}
+                onRenameProject={handleRename}
+                renamePending={renameMutation.isPending}
+                renameError={renameErrorMessage}
+                onProjectOverviewChange={handleProjectInfoChange}
+                projectOverviewPending={projectInfoMutation.isPending}
+                projectOverviewError={projectInfoErrorMessage}
+                onOpenImport={() => setImportOpen(true)}
+                onSelectDay={handleDaySelect}
+                selectedDayKey={selectedDayKey}
+                selectedDay={selectedDayNode}
+                onClearDateFilter={clearDateFilter}
+                collapsed={leftPanelCollapsed}
+                onCollapse={() => setLeftPanelCollapsed(true)}
+                onExpand={() => setLeftPanelCollapsed(false)}
               />
-            </button>
+            )}
+
+            {photoOnly ? null : (
+              <button
+                type="button"
+                role="separator"
+                aria-orientation="vertical"
+                aria-valuemin={LEFT_COLLAPSED_WIDTH}
+                aria-valuemax={LEFT_MAX_WIDTH}
+                aria-valuenow={leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth}
+                aria-valuetext={
+                  leftPanelCollapsed ? 'Collapsed' : `${Math.round(leftPanelWidth)} pixels`
+                }
+                aria-label="Resize Project Overview panel"
+                tabIndex={0}
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                onPointerDown={handleLeftHandlePointerDown}
+                onKeyDown={handleLeftHandleKeyDown}
+                onDoubleClick={() => setLeftPanelCollapsed((prev) => !prev)}
+              >
+                <span
+                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
 
             <main
               ref={setContentRef}
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
-              {cropControls}
+              {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
             </main>
 
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-valuemin={RIGHT_COLLAPSED_WIDTH}
-              aria-valuemax={RIGHT_MAX_WIDTH}
-              aria-valuenow={rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth}
-              aria-valuetext={
-                rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
-              }
-              aria-label="Resize Image Details panel"
-              tabIndex={0}
-              className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
-              onPointerDown={handleRightHandlePointerDown}
-              onKeyDown={handleRightHandleKeyDown}
-              onDoubleClick={() => setRightPanelCollapsed((prev) => !prev)}
-            >
-              <span
-                className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                aria-hidden="true"
+            {photoOnly ? null : (
+              <button
+                type="button"
+                role="separator"
+                aria-orientation="vertical"
+                aria-valuemin={RIGHT_COLLAPSED_WIDTH}
+                aria-valuemax={RIGHT_MAX_WIDTH}
+                aria-valuenow={rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth}
+                aria-valuetext={
+                  rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
+                }
+                aria-label="Resize photo panel"
+                tabIndex={0}
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                onPointerDown={handleRightHandlePointerDown}
+                onKeyDown={handleRightHandleKeyDown}
+                onDoubleClick={() => setRightPanelCollapsed((prev) => !prev)}
+              >
+                <span
+                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+
+            {photoOnly ? null : (
+              <InspectorPanel
+                collapsed={rightPanelCollapsed}
+                onCollapse={() => setRightPanelCollapsed(true)}
+                onExpand={() => setRightPanelCollapsed(false)}
+                hasSelection={Boolean(currentPhoto)}
+                selectionCount={selectedPhotoIds.size}
+                otherProjects={otherProjects}
+                onUseAdjustments={applyAdjustmentsOf}
+                onChangeDate={changeOpenDate}
+                onChangePlace={changeOpenPlace}
+                facts={photoFacts}
+                description={currentAssetDetail?.description}
+                suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
+                metadataSummary={metadataSummary}
+                metadataRows={metadataRows}
+                metadataWarnings={metadataWarnings}
+                metadataLoading={metadataLoading}
+                metadataError={metadataErrorMessage}
+                quickFixControls={quickFixControls}
+                activeTab={activeInspectorTab}
+                onActiveTabChange={handleInspectorTabChange}
+                onLiveQuickFixChange={handleLiveQuickFixChange}
               />
-            </button>
-
-            <InspectorPanel
-              collapsed={rightPanelCollapsed}
-              onCollapse={() => setRightPanelCollapsed(true)}
-              onExpand={() => setRightPanelCollapsed(false)}
-              hasSelection={Boolean(currentPhoto)}
-              selectionCount={selectedPhotoIds.size}
-              usedProjects={usedProjects}
-              usedProjectsLoading={assetProjectsLoading}
-              usedProjectsError={usedProjectsErrorMessage}
-              metadataSourceId={metadataSourceId}
-              onChangeMetadataSource={handleMetadataSourceChange}
-              metadataSourceBusy={metadataSyncPending}
-              metadataSourceError={metadataSourceActionError}
-              keyMetadataSections={{
-                general: generalInspectorFields,
-                capture: captureInspectorFields,
-              }}
-              metadataSummary={metadataSummary}
-              metadataEntries={metadataEntries}
-              metadataWarnings={metadataWarnings}
-              metadataLoading={metadataLoading}
-              metadataError={metadataErrorMessage}
-              previewAsset={inspectorPreviewAsset}
-              detailZoom={detailZoom}
-              detailMinZoom={DETAIL_MIN_ZOOM}
-              detailMaxZoom={DETAIL_MAX_ZOOM}
-              onDetailZoomIn={handleDetailZoomIn}
-              onDetailZoomOut={handleDetailZoomOut}
-              onDetailZoomReset={handleDetailZoomReset}
-              detailViewport={detailViewportRect}
-              onPreviewPan={handlePreviewPan}
-              quickFixControls={quickFixControls}
-              activeTab={activeInspectorTab}
-              onActiveTabChange={handleInspectorTabChange}
-              onLiveQuickFixChange={handleLiveQuickFixChange}
-            />
+            )}
           </div>
-        )
-      }
+        )}
 
-      {
-        importOpen && (
+        {importOpen && id ? (
           <ErrorBoundary
             fallback={
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-                <div className="w-[min(95vw,640px)] rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 text-sm text-[var(--text,#1F1E1B)] shadow-2xl">
-                  <div className="text-base font-semibold">Import panel crashed</div>
-                  <p className="mt-2 text-[var(--text-muted,#6B645B)]">
-                    Something went wrong while loading the import sheet. Close it and try again.
-                  </p>
-                  <div className="mt-4 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setImportOpen(false)}
-                      className="rounded border border-[var(--border,#E1D3B9)] px-3 py-1.5"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ModalShell title="Import photos" onClose={() => setImportOpen(false)}>
+                <p className="text-sm">Something went wrong. Please close this and try again.</p>
+              </ModalShell>
             }
           >
-            <ImportSheet
+            <ImportDialog
               projectId={id}
               onClose={() => setImportOpen(false)}
-              onImport={handleImport}
-              onProgressSnapshot={handleUploadProgress}
-              folderMode={folderMode}
-              customFolder={customFolder}
-              onInfoMessage={showUploadInfo}
+              onFiles={(files) => {
+                startImport(files, queryClient, id)
+                setImportOpen(false)
+              }}
+              onAdded={() => {
+                setImportOpen(false)
+                void refreshAssets(true)
+                void queryClient.invalidateQueries({
+                  predicate: ({ queryKey }) => String(queryKey[0]).startsWith('imagehub-'),
+                })
+              }}
             />
           </ErrorBoundary>
-        )
-      }
-      <GeneralSettingsDialog
-        open={generalSettingsOpen}
-        settings={generalSettings}
-        onClose={closeGeneralSettings}
-        onSave={handleGeneralSettingsSave}
-      />
-      <ExportDialog
-        isOpen={exportDialogOpen}
-        photos={selectedPhotos}
-        projectId={projectId ?? null}
-        onClose={() => setExportDialogOpen(false)}
-      />
-      <SocialMediaExportModal
-        isOpen={socialExportOpen}
-        onClose={() => setSocialExportOpen(false)}
-        photo={visible[current] ?? null}
-      />
-    </div >
+        ) : null}
+        {pasting && copiedEdits ? (
+          <PasteEditsDialog
+            count={pasting.length}
+            groups={groupsToCopy(copiedEdits.state)}
+            onPaste={pasteChosen}
+            onClose={() => setPasting(null)}
+          />
+        ) : null}
+        {dating ? (
+          <PhotoDateDialog
+            count={dating.length}
+            takenAt={dating.find((photo) => photo.capturedAt)?.capturedAt}
+            onChange={(change) =>
+              changeDates(
+                dating.map((photo) => photo.id),
+                change
+              )
+            }
+            onClose={() => setDating(null)}
+          />
+        ) : null}
+        {placing ? (
+          <PhotoPlaceDialog
+            photoIds={placing.map((photo) => photo.id)}
+            takenAt={placing.find((photo) => photo.capturedAt)?.capturedAt}
+            onChange={(change) =>
+              changePlaces(
+                placing.map((photo) => photo.id),
+                change
+              )
+            }
+            onClose={() => setPlacing(null)}
+          />
+        ) : null}
+        {writing ? (
+          <PhotoTextsDialog
+            photoIds={writing}
+            onChange={(change) => changeTexts(writing, change)}
+            onClose={() => setWriting(null)}
+          />
+        ) : null}
+        {comparedPhotos.length > 1 ? (
+          <CompareDialog
+            photos={comparedPhotos}
+            adjustments={quickFixStateByPhoto}
+            onChange={(photoId, patch) => applyInteraction(new Set([photoId]), patch)}
+            onRemove={(photoId) => {
+              const others = comparedPhotos.flatMap((photo) =>
+                photo.id === photoId ? [] : photo.id
+              )
+              if (others.length > 1) showComparison(others, true)
+              else navigate(-1)
+            }}
+            onClose={() => navigate(-1)}
+          />
+        ) : null}
+        {slideshow && slides.length ? (
+          <Slideshow
+            photos={slides}
+            startId={slideshow.ids ? undefined : visible[current]?.id}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => navigate(-1)}
+          />
+        ) : null}
+        <GeneralSettingsDialog open={generalSettingsOpen} onClose={closeGeneralSettings} />
+        <ExportDialog
+          isOpen={exportDialogOpen}
+          photos={actionCount > 0 ? selectedPhotos : visible}
+          everything={actionCount === 0}
+          projectId={projectId ?? null}
+          onClose={() => setExportDialogOpen(false)}
+        />
+        {merging && projectId ? (
+          <MergeDialog
+            {...merging}
+            projectId={projectId}
+            onMerged={(photoId) => {
+              setMerging(null)
+              void queryClient.invalidateQueries({ queryKey: ['photo-stacks', projectId] })
+              void refreshAssets().then(() => stayWith(photoId))
+              setNotice({ message: 'The new photo is being made. It takes a moment.' })
+            }}
+            onClose={() => setMerging(null)}
+          />
+        ) : null}
+        {sharing ? (
+          <ShareGalleryDialog
+            // On a computer, one photo is always selected. A gallery is meant for several.
+            photoIds={(actionCount > 1 ? selectedPhotos : visible).map(({ id }) => id)}
+            projectId={projectId ?? null}
+            title={projectName}
+            onClose={() => setSharing(false)}
+          />
+        ) : null}
+        {printing ? (
+          <PrintDialog
+            photos={actionCount > 0 ? selectedPhotos : visible}
+            projectId={projectId ?? null}
+            onClose={() => setPrinting(false)}
+          />
+        ) : null}
+        {socialExportOpen && visible[current] ? (
+          <SocialMediaExportModal
+            photos={actionCount > 1 ? selectedPhotos : [visible[current]]}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => setSocialExportOpen(false)}
+          />
+        ) : null}
+      </div>
+    </SuggestionsContext.Provider>
   )
 }
 
-const RAW_LIKE_EXTENSIONS = new Set([
-  'arw',
-  'cr2',
-  'cr3',
-  'nef',
-  'raf',
-  'orf',
-  'rw2',
-  'dng',
-  'sr2',
-  'pef',
-])
+const NO_SUGGESTIONS: Suggestions = {}
 
-function inferTypeFromName(name: string): ImgType {
-  const ext = name.split('.').pop()?.toLowerCase()
-  if (!ext) return 'JPEG'
-  if (RAW_LIKE_EXTENSIONS.has(ext)) return 'RAW'
-  return 'JPEG'
-}
+const isInWork = (status?: string | null) =>
+  ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(status ?? '')
 
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) return '—'
-  if (size === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  let value = size
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  return `${value.toFixed(value >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`
-}
+const isWaiting = (photo: Photo) => !photo.thumbSrc && isInWork(photo.status)
 
-function formatDimensions(width?: number | null, height?: number | null): string {
-  if (!width || !height) return '—'
-  return `${width}×${height}`
-}
+const inferTypeFromName = (name: string): ImgType => (isRawFile(name) ? 'RAW' : 'JPEG')
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
   if (value < min) return min
   if (value > max) return max
   return value
-}
-
-function formatMetadataValue(input: unknown): string {
-  if (input === null || input === undefined) return '—'
-  if (Array.isArray(input)) {
-    if (input.length === 0) return '[]'
-    return input.map((item) => formatMetadataValue(item)).join(', ')
-  }
-  if (typeof input === 'object') {
-    try {
-      return JSON.stringify(input)
-    } catch {
-      return '[object]'
-    }
-  }
-  if (typeof input === 'boolean') {
-    return input ? 'true' : 'false'
-  }
-  if (typeof input === 'number') {
-    const magnitude = Math.abs(input)
-    const decimals = magnitude >= 100 ? 0 : magnitude >= 10 ? 1 : 2
-    return trimNumber(input, decimals)
-  }
-  if (typeof input === 'string') {
-    const trimmed = input.trim()
-    const decimalMatch = trimmed.match(/^-?\d+\.(\d{4,})/)
-    if (decimalMatch) {
-      const fraction = decimalMatch[1]
-      return `${trimmed.split('.')[0]}.${fraction.slice(0, 4)}`
-    }
-    return trimmed
-  }
-  return String(input)
-}
-
-function formatDateTimeLabel(source?: string | Date | null): string {
-  if (!source) return '—'
-  const parsed = source instanceof Date ? source : new Date(source)
-  if (Number.isNaN(parsed.getTime())) {
-    return typeof source === 'string' ? source : '—'
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(parsed)
-}
-
-function formatImportDateLabel(source?: string | null): string {
-  return formatDateTimeLabel(source)
-}
-
-function formatCaptureDateLabel(
-  metadata: Record<string, unknown> | null | undefined,
-  fallback?: string | null
-): string {
-  const cand =
-    pickMetadataValue(metadata, [
-      'exif:datetimeoriginal',
-      'datetimeoriginal',
-      'quicktime:createdate',
-      'xmp:createdate',
-      'iptc:datecreated',
-      'photoshop:datecreated',
-      'composite:datetimecreated',
-    ]) ?? fallback
-  return formatDateTimeLabel(typeof cand === 'string' ? cand : fallback)
-}
-
-function formatStorageOriginLabel(storageUri?: string | null): string {
-  if (!storageUri) return 'Unknown'
-  const lower = storageUri.toLowerCase()
-  if (lower.startsWith('imagehub')) return 'Library'
-  if (lower.startsWith('file://')) return 'Local import'
-  if (lower.startsWith('s3://')) return 'S3 bucket'
-  if (lower.startsWith('gs://')) return 'Cloud storage'
-  const scheme = storageUri.split('://')[0]?.trim()
-  if (scheme) {
-    return scheme.replace(/[_-]/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
-  }
-  return storageUri
-}
-
-function formatCameraModel(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, [
-    'camera_model_name',
-    'model',
-    'exif.image.model',
-    'exif:model',
-  ])
-  return formatMetadataText(raw)
-}
-
-function formatLensModel(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['lens_model', 'lens', 'lens_id', 'lens_type'])
-  return formatMetadataText(raw)
-}
-
-function formatApertureValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['fnumber', 'aperturevalue', 'aperture'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `f/${trimNumber(numeric, numeric >= 10 ? 0 : 1)}`
-  }
-  if (typeof raw === 'string') {
-    const cleaned = raw.toLowerCase().startsWith('f/') ? raw : `f/${raw}`
-    return cleaned
-  }
-  return '—'
-}
-
-function formatShutterValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['shutterspeedvalue', 'shutter_speed', 'exposuretime'])
-  if (typeof raw === 'string' && raw.includes('/')) {
-    return `${raw.trim()} s`
-  }
-  const numeric = parseNumericFromUnknown(raw)
-  if (!numeric || numeric <= 0) return '—'
-  if (numeric >= 1) {
-    return `${trimNumber(numeric)} s`
-  }
-  return `${formatFractionFromDecimal(numeric)} s`
-}
-
-function formatIsoValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['iso', 'isospeedratings'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `ISO ${Math.round(numeric)}`
-  }
-  if (typeof raw === 'string' && raw.trim()) {
-    return `ISO ${raw.trim()}`
-  }
-  return '—'
-}
-
-function formatFocalLengthValue(metadata: Record<string, unknown> | null | undefined): string {
-  const raw = pickMetadataValue(metadata, ['focallengthin35mmfilm', 'focallength'])
-  const numeric = parseNumericFromUnknown(raw)
-  if (numeric && numeric > 0) {
-    return `${Math.round(numeric)} mm`
-  }
-  if (typeof raw === 'string' && raw.trim()) {
-    return raw.trim().endsWith('mm') ? raw.trim() : `${raw.trim()} mm`
-  }
-  return '—'
-}
-
-function formatMetadataText(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  if (typeof value === 'number') return trimNumber(value)
-  return formatMetadataValue(value)
-}
-
-function pickMetadataValue(
-  metadata: Record<string, unknown> | null | undefined,
-  candidates: string[]
-): unknown {
-  if (!metadata) return null
-  const entries = Object.entries(metadata)
-  if (!entries.length) return null
-  const normalized = candidates.map((candidate) => candidate.toLowerCase())
-  for (const target of normalized) {
-    const hit = entries.find(([key]) => key.toLowerCase() === target)
-    if (hit) return hit[1]
-  }
-  for (const target of normalized) {
-    const hit = entries.find(([key]) => key.toLowerCase().includes(target))
-    if (hit) return hit[1]
-  }
-  return null
-}
-
-function parseNumericFromUnknown(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (!trimmed) return null
-    const fraction = trimmed.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/)
-    if (fraction) {
-      const numerator = Number(fraction[1])
-      const denominator = Number(fraction[2])
-      if (Number.isFinite(numerator) && Number.isFinite(denominator) && denominator !== 0) {
-        return numerator / denominator
-      }
-    }
-    const parsed = Number(trimmed)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return null
-}
-
-function trimNumber(value: number, decimals: number = 2): string {
-  const options = Math.max(0, Math.min(decimals, 4))
-  const fixed = value.toFixed(options)
-  return fixed.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
-}
-
-function formatFractionFromDecimal(value: number): string {
-  if (value <= 0) return String(value)
-  const denominator = Math.max(1, Math.round(1 / value))
-  return `1/${denominator}`
-}
-
-const METADATA_LABEL_OVERRIDES: Record<string, string> = {
-  'exif:lensid': 'Lens ID',
-  'composite:aperture': 'Aperture',
-  'composite:shutterspeed': 'Shutter Speed',
-  'makernotes:focusmode': 'Focus Mode',
-  'raf:version': 'Firmware Version',
-  'exif:fnumber': 'Aperture',
-  'exif:iso': 'ISO',
-  'iptc:keywords': 'Keywords',
-  'xmp:createdate': 'XMP Create Date',
-  'photoshop:datecreated': 'Photoshop Date Created',
-}
-
-function normalizeMetadataKey(key: string): string {
-  return key ? key.trim().toLowerCase() : ''
-}
-
-function formatMetadataKeyLabel(key: string): string {
-  const normalized = normalizeMetadataKey(key)
-  if (METADATA_LABEL_OVERRIDES[normalized]) {
-    return METADATA_LABEL_OVERRIDES[normalized]
-  }
-  const stripped = key.includes(':') ? key.split(':').slice(-1)[0] : key
-  const spaced = stripped
-    .replace(/_/g, ' ')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (!spaced) return key
-  return spaced.replace(/\b([a-z])/g, (char) => char.toUpperCase())
-}
-
-type LocalFileDescriptor = {
-  id: string
-  file: File
-  folder: string
-  relativePath?: string
-}
-
-type LocalQueueProgress = {
-  active: boolean
-  totalFiles: number
-  processedFiles: number
-  totalBytes: number
-  processedBytes: number
-}
-
-type ToggleOptions = {
-  shiftKey?: boolean
-}
-
-type InheritancePromptState = {
-  assetIds: string[]
-  assetsWithOptions: string[]
-  statuses: Record<string, ImageHubAssetStatus>
-  candidateProjects: { id: string; name: string }[]
-}
-
-function generateLocalDescriptorId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    try {
-      return crypto.randomUUID()
-    } catch {
-      // Fall through to fallback when randomUUID is not permitted.
-    }
-  }
-  return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function makeLocalPendingItems(files: LocalFileDescriptor[]): PendingItem[] {
-  if (!files.length) return []
-  return files.map(({ id, file, folder, relativePath }) => {
-    const previewUrl = typeof URL === 'undefined' ? null : URL.createObjectURL(file)
-    return {
-      id,
-      name: file.name,
-      type: inferTypeFromName(file.name),
-      previewUrl,
-      source: 'local' as const,
-      selected: true,
-      size: file.size,
-      file,
-      meta: { folder, relativePath },
-      ready: true,
-    }
-  })
-}
-
-function deriveFolderFromRelativePath(relativePath?: string | null): string {
-  if (!relativePath) return 'Loose selection'
-  const parts = relativePath.split('/').filter(Boolean)
-  if (parts.length <= 1) return 'Loose selection'
-  return parts.slice(0, -1).join('/')
-}
-
-function buildLocalDescriptorsFromFileList(fileList: FileList | File[]): LocalFileDescriptor[] {
-  const files = Array.isArray(fileList) ? fileList : Array.from(fileList)
-  return files.map((file) => {
-    const relativePath =
-      (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
-    const folder = deriveFolderFromRelativePath(relativePath)
-    return { id: generateLocalDescriptorId(), file, folder, relativePath }
-  })
-}
-
-async function collectFilesFromDataTransfer(
-  dataTransfer: DataTransfer
-): Promise<LocalFileDescriptor[]> {
-  const descriptors: LocalFileDescriptor[] = []
-  const items = dataTransfer.items ? Array.from(dataTransfer.items) : []
-  const processAsFiles = () => {
-    const fallback = buildLocalDescriptorsFromFileList(dataTransfer.files)
-    descriptors.push(...fallback)
-  }
-  if (!items.length) {
-    processAsFiles()
-    return descriptors
-  }
-  const traverseEntries = async (entry: any, parentPath: string) => {
-    if (!entry) return
-    if ((entry as any).isFile) {
-      const file: File = await new Promise((resolve, reject) => {
-        entry.file((f: File) => resolve(f), reject)
-      })
-      const relativePath = parentPath ? `${parentPath}/${file.name}` : file.name
-      descriptors.push({
-        id: generateLocalDescriptorId(),
-        file,
-        folder: deriveFolderFromRelativePath(relativePath),
-        relativePath,
-      })
-    } else if ((entry as any).isDirectory) {
-      const dirPath = parentPath ? `${parentPath}/${entry.name}` : entry.name
-      const reader = entry.createReader()
-      const readEntries = async (): Promise<any[]> =>
-        new Promise((resolve, reject) => {
-          const all: any[] = []
-          const readChunk = () => {
-            reader.readEntries((batch: any[]) => {
-              if (!batch.length) {
-                resolve(all)
-              } else {
-                all.push(...batch)
-                readChunk()
-              }
-            }, reject)
-          }
-          readChunk()
-        })
-      const children = await readEntries()
-      await Promise.all(children.map((child) => traverseEntries(child, dirPath)))
-    }
-  }
-
-  const entryPromises: Promise<void>[] = []
-  items.forEach((item) => {
-    const entry = (item as any).webkitGetAsEntry?.()
-    if (entry) {
-      entryPromises.push(traverseEntries(entry, ''))
-    } else if (item.kind === 'file') {
-      const file = item.getAsFile()
-      if (file) {
-        const relativePath = file.name
-        descriptors.push({
-          id: generateLocalDescriptorId(),
-          file,
-          folder: deriveFolderFromRelativePath(relativePath),
-          relativePath,
-        })
-      }
-    }
-  })
-
-  if (!entryPromises.length && !descriptors.length) {
-    processAsFiles()
-    return descriptors
-  }
-
-  try {
-    await Promise.all(entryPromises)
-  } catch {
-    // In case of failure, fall back to basic file list handling.
-    descriptors.splice(0, descriptors.length)
-    processAsFiles()
-  }
-  return descriptors
-}
-
-type UploadPhase =
-  | 'pending'
-  | 'initializing'
-  | 'uploading'
-  | 'finalizing'
-  | 'success'
-  | 'error'
-  | 'blocked'
-
-type UploadTaskState = {
-  id: string
-  name: string
-  type: ImgType
-  size: number
-  file: File
-  source: 'local' | 'hub'
-  mimeType: string
-  bytesUploaded: number
-  progress: number
-  status: UploadPhase
-  error: string | null
-  assetId?: string
-  uploadToken?: string
-  meta?: PendingItem['meta']
-}
-
-const BLOCKED_UPLOAD_MESSAGE = 'Blocked by earlier upload failure.'
-const MAX_CONCURRENT_UPLOADS = 3
-
-type UploadProgressSnapshot = {
-  active: boolean
-  percent: number
-  completed: number
-  total: number
-  bytesUploaded: number
-  bytesTotal: number
-  error: string | null
-}
-
-type UploadBannerState = UploadProgressSnapshot & { status: 'running' | 'success' | 'error' }
-
-function PendingMiniGrid({
-  items,
-  onToggle,
-  className,
-}: {
-  items: PendingItem[]
-  onToggle: (id: string, opts?: ToggleOptions) => void
-  className?: string
-}) {
-  const extra = className ? ` ${className}` : ''
-  if (!items.length) {
-    return (
-      <div
-        className={`rounded-md border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-center text-xs text-[var(--text-muted,#6B645B)]${extra}`}
-      >
-        Nothing selected yet.
-      </div>
-    )
-  }
-  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
-  const [containerWidth, setContainerWidth] = useState(0)
-  const [viewportHeight, setViewportHeight] = useState(0)
-  const [scrollTop, setScrollTop] = useState(0)
-  const setScrollRef = useCallback((node: HTMLDivElement | null) => {
-    setScrollEl(node)
-  }, [])
-
-  useEffect(() => {
-    if (!scrollEl) return
-    const handleScroll = () => setScrollTop(scrollEl.scrollTop)
-    handleScroll()
-    scrollEl.addEventListener('scroll', handleScroll)
-    return () => scrollEl.removeEventListener('scroll', handleScroll)
-  }, [scrollEl])
-
-  useEffect(() => {
-    if (!scrollEl) return
-    if (typeof ResizeObserver === 'undefined') {
-      setViewportHeight(scrollEl.clientHeight)
-      setContainerWidth(scrollEl.clientWidth)
-      return
-    }
-    const observer = new ResizeObserver((entries) => {
-      if (!entries.length) return
-      const rect = entries[0].contentRect
-      setViewportHeight(rect.height)
-      setContainerWidth(rect.width)
-    })
-    observer.observe(scrollEl)
-    return () => observer.disconnect()
-  }, [scrollEl])
-
-  const VIRTUAL_TILE_WIDTH = 96
-  const VIRTUAL_TILE_HEIGHT = 118
-  const GRID_GAP = 8
-  const rowStride = VIRTUAL_TILE_HEIGHT + GRID_GAP
-  const overscanRows = 2
-
-  const columns = useMemo(
-    () =>
-      containerWidth ? Math.max(1, computeCols(containerWidth, VIRTUAL_TILE_WIDTH, GRID_GAP)) : 1,
-    [containerWidth]
-  )
-
-  const { startIndex, endIndex, paddingTop, paddingBottom } = useMemo(() => {
-    if (!items.length) return { startIndex: 0, endIndex: 0, paddingTop: 0, paddingBottom: 0 }
-    const rowCount = Math.max(1, Math.ceil(items.length / columns))
-    const startRow = Math.max(0, Math.floor(scrollTop / rowStride) - overscanRows)
-    const effectiveViewport = viewportHeight || rowStride
-    const endRow = Math.min(
-      rowCount,
-      Math.ceil((scrollTop + effectiveViewport) / rowStride) + overscanRows
-    )
-    const clampedStart = Math.min(items.length, startRow * columns)
-    const clampedEnd = Math.min(items.length, endRow * columns)
-    const visibleRows = Math.max(0, endRow - startRow)
-    const totalHeight = rowCount * VIRTUAL_TILE_HEIGHT + Math.max(0, rowCount - 1) * GRID_GAP
-    const topPad = startRow * (VIRTUAL_TILE_HEIGHT + GRID_GAP)
-    const visibleHeight =
-      visibleRows * VIRTUAL_TILE_HEIGHT + Math.max(0, visibleRows - 1) * GRID_GAP
-    const bottomPad = Math.max(0, totalHeight - topPad - visibleHeight)
-    return {
-      startIndex: clampedStart,
-      endIndex: clampedEnd,
-      paddingTop: topPad,
-      paddingBottom: bottomPad,
-    }
-  }, [items, columns, scrollTop, viewportHeight])
-
-  const visibleItems = items.slice(startIndex, endIndex || items.length)
-
-  return (
-    <div
-      className={`rounded-md border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] p-2${extra}`}
-    >
-      <div className="h-full overflow-y-auto pr-1" ref={setScrollRef}>
-        <div style={{ height: `${paddingTop}px` }} />
-        <div
-          className="grid"
-          style={{
-            gridTemplateColumns: `repeat(${columns}, minmax(88px, 1fr))`,
-            gap: `${GRID_GAP}px`,
-          }}
-        >
-          {visibleItems.map((item) => (
-            <label
-              key={item.id}
-              className={`relative block overflow-hidden rounded-md border text-left ${item.selected ? 'border-[var(--charcoal-800,#1F1E1B)] bg-[var(--surface,#FFFFFF)]' : 'border-[var(--border,#E1D3B9)] bg-[var(--sand-100,#F3EBDD)] opacity-70'}`}
-              aria-busy={item.ready === false}
-            >
-              <input
-                type="checkbox"
-                checked={item.selected}
-                onChange={(event) => {
-                  const native = event.nativeEvent as MouseEvent | KeyboardEvent | PointerEvent
-                  onToggle(item.id, { shiftKey: Boolean(native.shiftKey) })
-                }}
-                className="absolute left-1 top-1 h-4 w-4 accent-[var(--charcoal-800,#1F1E1B)]"
-                aria-label={`Toggle ${item.name}`}
-              />
-              <div className="h-16 w-full bg-[var(--sand-100,#F3EBDD)]">
-                {item.previewUrl ? (
-                  <img src={item.previewUrl} alt={item.name} className="h-16 w-full object-cover" />
-                ) : (
-                  <div
-                    className={`flex h-16 w-full items-center justify-center text-[10px] font-medium text-[var(--text-muted,#6B645B)] ${item.ready === false ? 'animate-pulse' : ''
-                      }`}
-                  >
-                    {item.ready === false ? (
-                      <span className="inline-flex items-center gap-1 text-[var(--text-muted,#6B645B)]">
-                        <span
-                          className="inline-block h-3 w-3 animate-spin rounded-full border border-[var(--charcoal-800,#1F1E1B)] border-b-transparent"
-                          aria-hidden
-                        />
-                        Preparing…
-                      </span>
-                    ) : (
-                      item.type
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center justify-between px-2 py-1 text-[9px] font-medium uppercase tracking-wide">
-                <span className="text-[var(--charcoal-800,#1F1E1B)]">
-                  {item.ready === false ? 'Preparing' : 'Pending'}
-                </span>
-                <span className="text-[var(--text-muted,#6B645B)]">{formatBytes(item.size)}</span>
-              </div>
-              <div className="truncate px-2 pb-2 text-[10px] text-[var(--text-muted,#6B645B)]">
-                {item.name}
-              </div>
-            </label>
-          ))}
-        </div>
-        <div style={{ height: `${paddingBottom}px` }} />
-      </div>
-    </div>
-  )
-}
-
-export function ImportSheet({
-  projectId,
-  onClose,
-  onImport,
-  onProgressSnapshot,
-  folderMode,
-  customFolder,
-  onInfoMessage,
-}: {
-  projectId?: string
-  onClose: () => void
-  onImport: (args: { count: number; types: ImgType[]; dest: string }) => void
-  onProgressSnapshot?: (snapshot: UploadProgressSnapshot) => void
-  folderMode: 'date' | 'custom'
-  customFolder: string
-  onInfoMessage?: (message: string) => void
-}) {
-  const [mode, setMode] = useState<'choose' | 'local' | 'hub' | 'upload'>('choose')
-  const [localItems, setLocalItems] = useState<PendingItem[]>([])
-  const [hubSelection, setHubSelection] = useState<PendingItem[]>([])
-  const [hubStatusSnapshot, setHubStatusSnapshot] = useState<Record<string, ImageHubAssetStatus>>(
-    {}
-  )
-  const hubStatusRef = useRef<Record<string, ImageHubAssetStatus>>({})
-  const [hubProjectDirectory, setHubProjectDirectory] = useState<Record<string, string>>({})
-  const [hubResetSignal, setHubResetSignal] = useState(0)
-  const [hubImporting, setHubImporting] = useState(false)
-  const [hubImportError, setHubImportError] = useState<string | null>(null)
-  const [inheritancePrompt, setInheritancePrompt] = useState<InheritancePromptState | null>(null)
-  const [selectedInheritanceProject, setSelectedInheritanceProject] = useState('')
-  const [ignoreDup, setIgnoreDup] = useState(true)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const folderInputRef = useRef<HTMLInputElement | null>(null)
-  const lastLocalToggleIdRef = useRef<string | null>(null)
-  const localPreviewUrlsRef = useRef<string[]>([])
-  const dragDepthRef = useRef(0)
-  const [isDragging, setIsDragging] = useState(false)
-  const localDescriptorQueueRef = useRef<LocalFileDescriptor[]>([])
-  const localDescriptorProcessingRef = useRef(false)
-  const localDescriptorTaskRef = useRef<number | null>(null)
-  const localDescriptorRunTokenRef = useRef(0)
-  const [localPriming, setLocalPriming] = useState(false)
-  const [localQueueProgress, setLocalQueueProgress] = useState<LocalQueueProgress>({
-    active: false,
-    totalFiles: 0,
-    processedFiles: 0,
-    totalBytes: 0,
-    processedBytes: 0,
-  })
-
-  const { data: hubSettingsData } = useQuery({
-    queryKey: ['image-hub-settings'],
-    queryFn: getImageHubSettings,
-    staleTime: 5 * 60 * 1000,
-  })
-  const metadataInheritance = hubSettingsData?.metadata_inheritance ?? 'ask'
-
-  useEffect(() => {
-    hubStatusRef.current = hubStatusSnapshot
-  }, [hubStatusSnapshot])
-
-  useEffect(() => {
-    setHubImportError(null)
-  }, [hubSelection])
-
-  const handleProjectDirectoryChange = useCallback((directory: Record<string, string>) => {
-    setHubProjectDirectory((prev) => ({ ...prev, ...directory }))
-  }, [])
-
-  const derivedDest = folderMode === 'date' ? 'YYYY/MM/DD' : customFolder.trim() || 'Custom'
-  const [uploadDestination, setUploadDestination] = useState(derivedDest)
-  const [uploadTasks, setUploadTasks] = useState<UploadTaskState[]>([])
-  const [uploadRunning, setUploadRunning] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const uploadTypesRef = useRef<ImgType[]>([])
-  const uploadCompletionNotifiedRef = useRef(false)
-  const uploadProcessingRef = useRef(false)
-  const uploadTasksRef = useRef<UploadTaskState[]>([])
-
-  useEffect(() => {
-    if (mode !== 'upload') {
-      setUploadDestination(derivedDest)
-    }
-  }, [derivedDest, mode])
-
-  useEffect(() => {
-    uploadTasksRef.current = uploadTasks
-  }, [uploadTasks])
-
-  useEffect(() => {
-    ; (document.getElementById('import-sheet') as HTMLDivElement | null)?.focus()
-  }, [])
-
-  useEffect(() => {
-    if (!folderInputRef.current) return
-    folderInputRef.current.setAttribute('webkitdirectory', '')
-    folderInputRef.current.setAttribute('directory', '')
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (localDescriptorTaskRef.current !== null) {
-        window.clearTimeout(localDescriptorTaskRef.current)
-        localDescriptorTaskRef.current = null
-      }
-      localDescriptorQueueRef.current = []
-      localDescriptorProcessingRef.current = false
-      localDescriptorRunTokenRef.current += 1
-      localPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-      localPreviewUrlsRef.current = []
-    },
-    []
-  )
-
-  const isUploadMode = mode === 'upload'
-  const isHubMode = mode === 'hub'
-  const isLocalMode = mode === 'local'
-  const usesExpandedModal = mode !== 'choose'
-  const effectiveDest = isUploadMode ? uploadDestination : derivedDest
-
-  const localSelectedItems = useMemo(() => localItems.filter((item) => item.selected), [localItems])
-  const selectedItems = useMemo<PendingItem[]>(() => {
-    if (isUploadMode) {
-      return uploadTasks.map((task) => ({
-        id: task.id,
-        name: task.name,
-        type: task.type,
-        previewUrl: null,
-        source: task.source,
-        selected: true,
-        size: task.size,
-        file: task.file,
-        meta: task.meta,
-      }))
-    }
-    return isHubMode ? hubSelection : localSelectedItems
-  }, [isUploadMode, uploadTasks, isHubMode, hubSelection, localSelectedItems])
-  const selectedTypes = useMemo(
-    () => Array.from(new Set(selectedItems.map((item) => item.type))) as ImgType[],
-    [selectedItems]
-  )
-  const totalSelectedBytes = useMemo(
-    () => selectedItems.reduce((acc, item) => acc + (item.size || 0), 0),
-    [selectedItems]
-  )
-  const selectedFolders = useMemo(() => {
-    const folders = new Set<string>()
-    selectedItems.forEach((item) => folders.add(item.meta?.folder ?? 'Selection'))
-    return folders
-  }, [selectedItems])
-
-  const formatProjectName = useCallback(
-    (projectId: string) =>
-      hubProjectDirectory[projectId] || `Project ${projectId.slice(0, 8).toUpperCase()}`,
-    [hubProjectDirectory]
-  )
-
-  const ensureHubStatusEntries = useCallback(
-    async (assetIds: string[]) => {
-      if (!projectId) {
-        throw new Error('Missing project context.')
-      }
-      let snapshot = hubStatusRef.current
-      const missing = assetIds.filter((assetId) => !snapshot[assetId])
-      if (missing.length) {
-        const fetched = await Promise.all(
-          missing.map(async (assetId) => {
-            const status = await fetchImageHubAssetStatus(assetId, projectId)
-            return [assetId, status] as const
-          })
-        )
-        snapshot = { ...snapshot }
-        fetched.forEach(([assetId, status]) => {
-          snapshot[assetId] = status
-        })
-        hubStatusRef.current = snapshot
-        setHubStatusSnapshot(snapshot)
-      }
-      return snapshot
-    },
-    [projectId]
-  )
-
-  const buildAutomaticInheritance = useCallback(
-    (assetsWithOptions: string[], statuses: Record<string, ImageHubAssetStatus>) => {
-      const inheritance: Record<string, string> = {}
-      assetsWithOptions.forEach((assetId) => {
-        const source = statuses[assetId]?.other_projects?.[0]
-        if (source) {
-          inheritance[assetId] = source
-        }
-      })
-      return inheritance
-    },
-    []
-  )
-
-  const finalizeHubLink = useCallback(
-    async (assetIds: string[], inheritance: Record<string, string | null> = {}) => {
-      if (!projectId) {
-        throw new Error('Missing project context.')
-      }
-      await linkAssetsToProject(projectId, { assetIds, inheritance })
-      setHubSelection([])
-      setHubResetSignal((token) => token + 1)
-      const fallbackTypes = selectedTypes.length ? selectedTypes : (['JPEG'] as ImgType[])
-      onImport({ count: assetIds.length, types: fallbackTypes, dest: effectiveDest })
-    },
-    [projectId, onImport, selectedTypes, effectiveDest]
-  )
-
-  const handleHubImport = useCallback(async () => {
-    if (hubImporting) return
-    if (!projectId) {
-      setHubImportError('Missing project context. Close this dialog and reopen the project.')
-      return
-    }
-    if (!hubSelection.length) return
-    setHubImportError(null)
-    setHubImporting(true)
-    try {
-      const assetIds = Array.from(new Set(hubSelection.map((item) => item.id)))
-      const statuses = await ensureHubStatusEntries(assetIds)
-      const assetsWithOptions = assetIds.filter(
-        (assetId) => statuses[assetId]?.other_projects?.length
-      )
-      if (metadataInheritance === 'ask' && assetsWithOptions.length) {
-        const candidateIds = Array.from(
-          new Set(assetsWithOptions.flatMap((assetId) => statuses[assetId]?.other_projects ?? []))
-        )
-        if (candidateIds.length) {
-          const candidateProjects = candidateIds.map((id) => ({ id, name: formatProjectName(id) }))
-          setInheritancePrompt({ assetIds, assetsWithOptions, statuses, candidateProjects })
-          setSelectedInheritanceProject(candidateProjects[0]?.id ?? '')
-          setHubImporting(false)
-          return
-        }
-      }
-      let inheritance: Record<string, string | null> = {}
-      if (metadataInheritance === 'always' && assetsWithOptions.length) {
-        inheritance = buildAutomaticInheritance(assetsWithOptions, statuses)
-      }
-      await finalizeHubLink(assetIds, inheritance)
-    } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
-    } finally {
-      setHubImporting(false)
-    }
-  }, [
-    hubImporting,
-    projectId,
-    hubSelection,
-    ensureHubStatusEntries,
-    metadataInheritance,
-    formatProjectName,
-    buildAutomaticInheritance,
-    finalizeHubLink,
-  ])
-
-  const handleInheritanceConfirm = useCallback(async () => {
-    if (!inheritancePrompt || !selectedInheritanceProject) return
-    setInheritancePrompt(null)
-    setHubImportError(null)
-    setHubImporting(true)
-    try {
-      const inheritance: Record<string, string> = {}
-      inheritancePrompt.assetsWithOptions.forEach((assetId) => {
-        const options = inheritancePrompt.statuses[assetId]?.other_projects ?? []
-        if (options.includes(selectedInheritanceProject)) {
-          inheritance[assetId] = selectedInheritanceProject
-        }
-      })
-      await finalizeHubLink(inheritancePrompt.assetIds, inheritance)
-    } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
-    } finally {
-      setSelectedInheritanceProject('')
-      setHubImporting(false)
-    }
-  }, [inheritancePrompt, selectedInheritanceProject, finalizeHubLink])
-
-  const handleInheritanceSkip = useCallback(async () => {
-    if (!inheritancePrompt) return
-    setInheritancePrompt(null)
-    setSelectedInheritanceProject('')
-    setHubImportError(null)
-    setHubImporting(true)
-    try {
-      await finalizeHubLink(inheritancePrompt.assetIds, {})
-    } catch (err) {
-      setHubImportError(err instanceof Error ? err.message : 'Failed to import from the library')
-    } finally {
-      setHubImporting(false)
-    }
-  }, [inheritancePrompt, finalizeHubLink])
-
-  const uploadUploadedBytes = useMemo(
-    () => uploadTasks.reduce((acc, task) => acc + task.bytesUploaded, 0),
-    [uploadTasks]
-  )
-  const uploadTotalBytes = useMemo(
-    () => uploadTasks.reduce((acc, task) => acc + task.size, 0),
-    [uploadTasks]
-  )
-  const uploadCompletedCount = uploadTasks.filter((task) => task.status === 'success').length
-  const uploadOverallProgress =
-    uploadTotalBytes > 0
-      ? uploadUploadedBytes / uploadTotalBytes
-      : uploadTasks.length
-        ? uploadCompletedCount / uploadTasks.length
-        : 0
-  const uploadOverallPercent = Math.max(0, Math.min(100, Math.round(uploadOverallProgress * 100)))
-  const uploadIncludesHub = uploadTasks.some((item) => item.source === 'hub')
-
-  useEffect(() => {
-    if (!onProgressSnapshot) return
-    if (!isUploadMode) {
-      onProgressSnapshot({
-        active: false,
-        percent: 0,
-        completed: 0,
-        total: 0,
-        bytesUploaded: 0,
-        bytesTotal: 0,
-        error: null,
-      })
-      return
-    }
-    onProgressSnapshot({
-      active: uploadRunning,
-      percent: uploadOverallPercent,
-      completed: uploadCompletedCount,
-      total: uploadTasks.length,
-      bytesUploaded: uploadUploadedBytes,
-      bytesTotal: uploadTotalBytes,
-      error: uploadError,
-    })
-  }, [
-    isUploadMode,
-    onProgressSnapshot,
-    uploadRunning,
-    uploadOverallPercent,
-    uploadCompletedCount,
-    uploadTasks.length,
-    uploadUploadedBytes,
-    uploadTotalBytes,
-    uploadError,
-  ])
-
-  const selectionSummaryText = useMemo(() => {
-    if (!selectedItems.length) return 'Nothing selected yet'
-    const folderCount = Math.max(1, selectedFolders.size || 0)
-    const folderLabel = `folder${folderCount === 1 ? '' : 's'}`
-    if (isUploadMode) {
-      return `${selectedItems.length} item${selectedItems.length === 1 ? '' : 's'} across ${folderCount} ${folderLabel} • ${formatBytes(uploadUploadedBytes)} of ${formatBytes(totalSelectedBytes)} uploaded`
-    }
-    return `${selectedItems.length} item${selectedItems.length === 1 ? '' : 's'} across ${folderCount} ${folderLabel} • ${formatBytes(totalSelectedBytes)} pending`
-  }, [selectedItems, selectedFolders, isUploadMode, totalSelectedBytes, uploadUploadedBytes])
-
-  const localSelectedFolderCount = useMemo(
-    () =>
-      localSelectedItems.length
-        ? new Set(localSelectedItems.map((item) => item.meta?.folder ?? 'Selection')).size
-        : 0,
-    [localSelectedItems]
-  )
-  const hubSelectionList = useMemo(() => {
-    if (!hubSelection.length) return []
-    const folders = new Set<string>()
-    hubSelection.forEach((item) => folders.add(item.meta?.folder ?? 'Selection'))
-    return Array.from(folders)
-  }, [hubSelection])
-
-  const localQueuePercent = useMemo(() => {
-    if (localQueueProgress.totalBytes > 0) {
-      return Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round((localQueueProgress.processedBytes / localQueueProgress.totalBytes) * 100)
-        )
-      )
-    }
-    if (localQueueProgress.totalFiles > 0) {
-      return Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round((localQueueProgress.processedFiles / localQueueProgress.totalFiles) * 100)
-        )
-      )
-    }
-    return 0
-  }, [localQueueProgress])
-
-  const localQueueDetails = useMemo(() => {
-    const pieces: string[] = []
-    if (localQueueProgress.totalFiles > 0) {
-      pieces.push(`${localQueueProgress.processedFiles}/${localQueueProgress.totalFiles} files`)
-    }
-    if (localQueueProgress.totalBytes > 0) {
-      pieces.push(
-        `${formatBytes(localQueueProgress.processedBytes)} of ${formatBytes(localQueueProgress.totalBytes)}`
-      )
-    }
-    if (localQueuePercent > 0) {
-      pieces.push(`${localQueuePercent}%`)
-    }
-    return pieces.join(' • ')
-  }, [localQueuePercent, localQueueProgress])
-
-  const hasLocalItems = localItems.length > 0
-  const totalLocalItems = useMemo(
-    () => (hasLocalItems ? localItems.length : localQueueProgress.totalFiles),
-    [hasLocalItems, localItems.length, localQueueProgress.totalFiles]
-  )
-  const selectedLocalCount = useMemo(() => {
-    if (localSelectedItems.length) return localSelectedItems.length
-    if (localQueueProgress.active) {
-      return Math.min(localQueueProgress.processedFiles, localQueueProgress.totalFiles)
-    }
-    return 0
-  }, [
-    localQueueProgress.active,
-    localQueueProgress.processedFiles,
-    localQueueProgress.totalFiles,
-    localSelectedItems.length,
-  ])
-
-  const canSubmit =
-    !isUploadMode &&
-    selectedItems.length > 0 &&
-    !(isLocalMode && localQueueProgress.active) &&
-    !(isHubMode && (hubImporting || Boolean(inheritancePrompt)))
-  const primaryButtonLabel = isHubMode
-    ? hubImporting
-      ? 'Importing…'
-      : 'Import selected'
-    : 'Start upload'
-
-  const isPreparingLocalSelection =
-    mode !== 'upload' &&
-    !hasLocalItems &&
-    (localPriming || localQueueProgress.active || localQueueProgress.totalFiles > 0)
-
-  useEffect(() => {
-    if (mode === 'choose' && (localQueueProgress.totalFiles > 0 || hasLocalItems)) {
-      setMode('local')
-    }
-  }, [hasLocalItems, localQueueProgress.totalFiles, mode])
-
-  useEffect(() => {
-    if (hasLocalItems && !localQueueProgress.active) {
-      setLocalPriming(false)
-    }
-  }, [hasLocalItems, localQueueProgress.active])
-
-  useEffect(() => {
-    if (mode !== 'local') {
-      dragDepthRef.current = 0
-      setIsDragging(false)
-    }
-  }, [mode])
-
-  const localFolderGroups = useMemo(() => {
-    if (!localItems.length) return []
-    const map = new Map<
-      string,
-      { items: PendingItem[]; selected: number; totalBytes: number; selectedBytes: number }
-    >()
-    localItems.forEach((item) => {
-      const folder = item.meta?.folder ?? 'Loose selection'
-      if (!map.has(folder))
-        map.set(folder, { items: [], selected: 0, totalBytes: 0, selectedBytes: 0 })
-      const entry = map.get(folder)!
-      entry.items.push(item)
-      if (item.selected) entry.selected += 1
-      entry.totalBytes += item.size || 0
-      if (item.selected) entry.selectedBytes += item.size || 0
-    })
-    return Array.from(map.entries())
-      .map(([folder, value]) => ({
-        folder,
-        items: value.items,
-        selected: value.selected,
-        total: value.items.length,
-        bytes: value.totalBytes,
-        selectedBytes: value.selectedBytes,
-      }))
-      .sort((a, b) => a.folder.localeCompare(b.folder))
-  }, [localItems])
-
-  function processLocalDescriptorQueue() {
-    if (localDescriptorProcessingRef.current) return
-    localDescriptorProcessingRef.current = true
-    const runToken = localDescriptorRunTokenRef.current
-    const batchSize = 8
-
-    const runBatch = () => {
-      if (localDescriptorRunTokenRef.current !== runToken) {
-        localDescriptorProcessingRef.current = false
-        localDescriptorTaskRef.current = null
-        return
-      }
-
-      const chunk = localDescriptorQueueRef.current.splice(0, batchSize)
-      if (!chunk.length) {
-        localDescriptorProcessingRef.current = false
-        localDescriptorTaskRef.current = null
-        setLocalQueueProgress((prev) => {
-          if (!prev.active) return prev
-          return {
-            ...prev,
-            active: false,
-            processedFiles: prev.totalFiles,
-            processedBytes: prev.totalBytes,
-          }
-        })
-        setLocalPriming(false)
-        return
-      }
-
-      const preparedItems = makeLocalPendingItems(chunk)
-      const preparedMap = new Map(preparedItems.map((item) => [item.id, item]))
-      const newUrls = preparedItems
-        .map((item) => item.previewUrl)
-        .filter((url): url is string => Boolean(url))
-      if (newUrls.length) {
-        localPreviewUrlsRef.current = [...localPreviewUrlsRef.current, ...newUrls]
-      }
-      setLocalItems((prev) => {
-        let matched = false
-        const mapped = prev.map((item) => {
-          const hydrated = preparedMap.get(item.id)
-          if (!hydrated) return item
-          matched = true
-          return {
-            ...item,
-            previewUrl: hydrated.previewUrl,
-            file: hydrated.file,
-            ready: true,
-          }
-        })
-        if (!matched) {
-          return [...prev, ...preparedItems]
-        }
-        return mapped
-      })
-
-      const chunkBytes = chunk.reduce((acc, descriptor) => acc + descriptor.file.size, 0)
-      setLocalQueueProgress((prev) => {
-        if (!prev.active) return prev
-        const processedFiles = Math.min(prev.totalFiles, prev.processedFiles + chunk.length)
-        const processedBytes = Math.min(prev.totalBytes, prev.processedBytes + chunkBytes)
-        return {
-          ...prev,
-          processedFiles,
-          processedBytes,
-        }
-      })
-
-      if (localDescriptorQueueRef.current.length) {
-        localDescriptorTaskRef.current = window.setTimeout(runBatch, 0)
-      } else {
-        localDescriptorProcessingRef.current = false
-        localDescriptorTaskRef.current = null
-        setLocalQueueProgress((prev) => {
-          if (!prev.active) return prev
-          return {
-            ...prev,
-            active: false,
-            processedFiles: prev.totalFiles,
-            processedBytes: prev.totalBytes,
-          }
-        })
-        setLocalPriming(false)
-      }
-    }
-
-    runBatch()
-  }
-
-  function appendLocalDescriptors(descriptors: LocalFileDescriptor[]) {
-    if (!descriptors.length) return
-    const addedBytes = descriptors.reduce((acc, descriptor) => acc + descriptor.file.size, 0)
-    localDescriptorQueueRef.current.push(...descriptors)
-    setLocalQueueProgress((prev) => {
-      if (prev.active) {
-        return {
-          ...prev,
-          totalFiles: prev.totalFiles + descriptors.length,
-          totalBytes: prev.totalBytes + addedBytes,
-        }
-      }
-      return {
-        active: true,
-        totalFiles: descriptors.length,
-        processedFiles: 0,
-        totalBytes: addedBytes,
-        processedBytes: 0,
-      }
-    })
-    setLocalItems((prev) => {
-      if (!descriptors.length) return prev
-      const existingIds = new Set(prev.map((item) => item.id))
-      const placeholders = descriptors
-        .filter((descriptor) => !existingIds.has(descriptor.id))
-        .map((descriptor) => ({
-          id: descriptor.id,
-          name: descriptor.file.name,
-          type: inferTypeFromName(descriptor.file.name),
-          previewUrl: null,
-          source: 'local' as const,
-          selected: true,
-          size: descriptor.file.size,
-          file: descriptor.file,
-          meta: { folder: descriptor.folder, relativePath: descriptor.relativePath },
-          ready: false,
-        }))
-      if (!placeholders.length) return prev
-      return [...prev, ...placeholders]
-    })
-    processLocalDescriptorQueue()
-  }
-
-  function openLocalPicker(kind: 'files' | 'folder' = 'files') {
-    const inputRef = kind === 'folder' ? folderInputRef : fileInputRef
-    const input = inputRef.current
-    setMode('local')
-    if (input) {
-      input.click()
-    } else {
-      // Defer in the unlikely event the ref is not attached yet.
-      window.requestAnimationFrame(() => inputRef.current?.click())
-    }
-  }
-
-  async function handleLocalDrop(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (mode === 'upload') return
-    dragDepthRef.current = 0
-    setIsDragging(false)
-    setLocalPriming(true)
-    setMode((prev) => (prev === 'local' ? prev : 'local'))
-    const descriptors = await collectFilesFromDataTransfer(event.dataTransfer)
-    if (!descriptors.length) {
-      setLocalPriming(false)
-      return
-    }
-    appendLocalDescriptors(descriptors)
-    event.dataTransfer.clearData()
-  }
-
-  function handleDragEnter(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (mode === 'upload') return
-    if (mode === 'choose') setMode('local')
-    dragDepthRef.current += 1
-    setIsDragging(true)
-  }
-
-  function handleDragLeave(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (mode === 'upload') return
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
-    if (dragDepthRef.current === 0) setIsDragging(false)
-  }
-
-  function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (mode === 'upload') {
-      event.dataTransfer.dropEffect = 'none'
-      return
-    }
-    event.dataTransfer.dropEffect = 'copy'
-  }
-
-  function handleLocalFilesChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? [])
-    if (!files.length) {
-      setLocalPriming(false)
-      event.target.value = ''
-      return
-    }
-    if (mode === 'upload') {
-      setLocalPriming(false)
-      event.target.value = ''
-      return
-    }
-    setMode((prev) => (prev === 'local' ? prev : 'local'))
-    setLocalPriming(true)
-    const descriptors = buildLocalDescriptorsFromFileList(files)
-    appendLocalDescriptors(descriptors)
-    event.target.value = ''
-  }
-
-  function clearLocalSelection() {
-    if (localDescriptorTaskRef.current !== null) {
-      window.clearTimeout(localDescriptorTaskRef.current)
-      localDescriptorTaskRef.current = null
-    }
-    localDescriptorQueueRef.current = []
-    localDescriptorProcessingRef.current = false
-    localDescriptorRunTokenRef.current += 1
-    setLocalQueueProgress({
-      active: false,
-      totalFiles: 0,
-      processedFiles: 0,
-      totalBytes: 0,
-      processedBytes: 0,
-    })
-    localPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-    localPreviewUrlsRef.current = []
-    lastLocalToggleIdRef.current = null
-    setLocalItems([])
-  }
-
-  function toggleLocalItem(id: string, opts: ToggleOptions = {}) {
-    const anchorId = opts.shiftKey ? lastLocalToggleIdRef.current : null
-    setLocalItems((prev) => {
-      const targetIndex = prev.findIndex((item) => item.id === id)
-      if (targetIndex === -1) return prev
-      const nextSelected = !prev[targetIndex].selected
-      if (opts.shiftKey && anchorId) {
-        const anchorIndex = prev.findIndex((item) => item.id === anchorId)
-        if (anchorIndex !== -1 && anchorIndex !== targetIndex) {
-          const start = Math.min(anchorIndex, targetIndex)
-          const end = Math.max(anchorIndex, targetIndex)
-          let changed = false
-          const next = prev.map((item, index) => {
-            if (index >= start && index <= end) {
-              if (item.selected === nextSelected) return item
-              changed = true
-              return { ...item, selected: nextSelected }
-            }
-            return item
-          })
-          lastLocalToggleIdRef.current = id
-          return changed ? next : prev
-        }
-      }
-      lastLocalToggleIdRef.current = id
-      return prev.map((item, index) =>
-        index === targetIndex ? { ...item, selected: nextSelected } : item
-      )
-    })
-  }
-
-  const mutateTask = useCallback(
-    (taskId: string, updater: (task: UploadTaskState) => UploadTaskState) => {
-      setUploadTasks((tasks) => tasks.map((task) => (task.id === taskId ? updater(task) : task)))
-    },
-    []
-  )
-
-  const markBlockedAfter = useCallback((failedId: string) => {
-    setUploadTasks((tasks) => {
-      let seenFailed = false
-      return tasks.map((task) => {
-        if (task.id === failedId) {
-          seenFailed = true
-          return task
-        }
-        if (!seenFailed) return task
-        if (task.status !== 'pending') return task
-        return {
-          ...task,
-          status: 'blocked',
-          error: task.error ?? BLOCKED_UPLOAD_MESSAGE,
-        }
-      })
-    })
-  }, [])
-
-  function getStatusLabel(task: UploadTaskState): string {
-    switch (task.status) {
-      case 'pending':
-        return 'Queued'
-      case 'initializing':
-        return 'Preparing'
-      case 'uploading':
-        return 'Uploading'
-      case 'finalizing':
-        return 'Finalizing'
-      case 'success':
-        return 'Completed'
-      case 'error':
-        return 'Error'
-      case 'blocked':
-        return 'Blocked'
-      default:
-        return 'Pending'
-    }
-  }
-
-  function renderSummaryCard(
-    wrapperClass: string,
-    includeHubSelection: boolean,
-    destination: string
-  ) {
-    return (
-      <aside
-        className={`${wrapperClass} flex min-h-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2 text-[11px] leading-tight lg:h-full lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-3 lg:p-3`}
-      >
-        <div>
-          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
-            Destination
-          </div>
-          <div className="truncate text-sm lg:mt-1 font-medium text-[var(--text,#1F1E1B)]">
-            <span className="font-normal text-[var(--text-muted,#6B645B)] lg:hidden">To </span>
-            {destination}
-          </div>
-        </div>
-        <div>
-          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
-            Duplicates
-          </div>
-          <label className="flex min-h-9 items-center gap-2 text-[11px] lg:mt-1 lg:min-h-0">
-            <input
-              type="checkbox"
-              checked={ignoreDup}
-              onChange={(e) => setIgnoreDup(e.target.checked)}
-              className="h-4 w-4 accent-[var(--text,#1F1E1B)]"
-            />
-            Ignore duplicates
-          </label>
-        </div>
-        <div>
-          <div className="hidden font-semibold uppercase tracking-[0.08em] text-[10px] text-[var(--text-muted,#6B645B)] lg:block">
-            Selection
-          </div>
-          <div className="text-sm font-medium lg:mt-1 text-[var(--text,#1F1E1B)]">
-            {selectedItems.length
-              ? `${selectedItems.length} asset${selectedItems.length === 1 ? '' : 's'} selected`
-              : 'Nothing selected yet'}
-          </div>
-          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
-            {selectedTypes.length ? selectedTypes.join(' / ') : 'Waiting for selection'}
-          </div>
-          <div className="mt-1 hidden text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
-            {selectionSummaryText}
-          </div>
-          {includeHubSelection && hubSelectionList.length > 0 && (
-            <ul className="mt-2 hidden space-y-1 text-[11px] text-[var(--text-muted,#6B645B)] lg:block">
-              {hubSelectionList.slice(0, 4).map((name) => (
-                <li key={name} className="truncate">
-                  - {name}
-                </li>
-              ))}
-              {hubSelectionList.length > 4 && <li>- +{hubSelectionList.length - 4} more</li>}
-            </ul>
-          )}
-        </div>
-      </aside>
-    )
-  }
-
-  function submit() {
-    if (!canSubmit) {
-      if (mode === 'local') openLocalPicker('files')
-      return
-    }
-    if (isHubMode) {
-      void handleHubImport()
-      return
-    }
-    if (!selectedItems.length) return
-    const missingFiles = selectedItems.filter((item) => !item.file)
-    if (missingFiles.length) {
-      console.error(
-        'Upload aborted: missing File blobs for items',
-        missingFiles.map((item) => item.id)
-      )
-      setUploadError(
-        'Some selected items are missing file data. Please reselect the files and try again.'
-      )
-      return
-    }
-    const tasks: UploadTaskState[] = selectedItems.map((item) => {
-      const file = item.file as File
-      const mimeType = file.type && file.type.trim() ? file.type : 'application/octet-stream'
-      return {
-        id: item.id,
-        name: item.name,
-        type: item.type,
-        size: file.size,
-        file,
-        source: item.source,
-        mimeType,
-        bytesUploaded: 0,
-        progress: 0,
-        status: 'pending',
-        error: null,
-        meta: item.meta,
-      }
-    })
-    if (!tasks.length) return
-    const fallbackTypes = selectedTypes.length ? selectedTypes : (['JPEG'] as ImgType[])
-    uploadTypesRef.current = fallbackTypes
-    uploadCompletionNotifiedRef.current = false
-    uploadProcessingRef.current = false
-    uploadTasksRef.current = tasks
-    setUploadTasks(tasks)
-    setUploadError(null)
-    setUploadDestination(derivedDest)
-    setUploadRunning(true)
-    setMode('upload')
-  }
-
-  useEffect(() => {
-    if (!isUploadMode || !uploadRunning) return
-    if (uploadProcessingRef.current) return
-    if (!projectId) {
-      const message = 'Cannot start upload: missing project context.'
-      console.error(message)
-      setUploadError(`${message} Please reopen the project and try again.`)
-      setUploadTasks((tasks) =>
-        tasks.map((task) => ({
-          ...task,
-          status: 'error',
-          error: task.error ?? message,
-        }))
-      )
-      setUploadRunning(false)
-      return
-    }
-
-    let canceled = false
-    uploadProcessingRef.current = true
-
-    const processTask = async (task: UploadTaskState) => {
-      const taskId = task.id
-      const file = task.file
-      mutateTask(taskId, (prev) => ({
-        ...prev,
-        status: 'initializing',
-        error: null,
-        bytesUploaded: 0,
-        progress: 0,
-      }))
-
-      try {
-        const init = await initUpload(projectId, {
-          filename: file.name,
-          sizeBytes: file.size,
-          mimeType: task.mimeType,
-        })
-
-        mutateTask(taskId, (prev) => ({
-          ...prev,
-          assetId: init.assetId,
-          uploadToken: init.uploadToken,
-        }))
-
-        await putUpload(init.assetId, file, init.uploadToken, (event) => {
-          const total = event.lengthComputable && event.total ? event.total : file.size
-          const loaded = typeof event.loaded === 'number' ? event.loaded : 0
-          mutateTask(taskId, (prev) => {
-            const bytesUploaded = Math.min(total, loaded)
-            const progress = total > 0 ? Math.min(1, bytesUploaded / total) : prev.progress
-            return {
-              ...prev,
-              status: 'uploading',
-              bytesUploaded,
-              progress,
-            }
-          })
-        })
-
-        mutateTask(taskId, (prev) => ({
-          ...prev,
-          status: 'finalizing',
-          bytesUploaded: file.size,
-          progress: 1,
-        }))
-
-        const completion = await completeUpload(init.assetId, init.uploadToken, {
-          ignoreDuplicates: ignoreDup,
-        })
-
-        if (completion.status === 'DUPLICATE') {
-          onInfoMessage?.(
-            `${task.name} is already in your library, so the existing photo was added.`
-          )
-        }
-
-        mutateTask(taskId, (prev) => ({
-          ...prev,
-          status: 'success',
-          bytesUploaded: file.size,
-          progress: 1,
-          error: null,
-        }))
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Upload failed'
-        console.error(`Upload failed for ${task.name}`, err)
-        setUploadError(`${task.name}: ${message}. Please retry.`)
-        mutateTask(taskId, (prev) => ({
-          ...prev,
-          status: 'error',
-          error: message,
-        }))
-        markBlockedAfter(taskId)
-        throw err
-      }
-    }
-
-    const processQueue = async (): Promise<boolean> => {
-      const pendingIds = uploadTasksRef.current
-        .filter((task) => !['success', 'error', 'blocked'].includes(task.status))
-        .map((task) => task.id)
-
-      if (!pendingIds.length) {
-        return false
-      }
-
-      let encounteredError = false
-      let pointer = 0
-      let active = 0
-
-      await new Promise<void>((resolve) => {
-        let finished = false
-        const finish = () => {
-          if (finished) return
-          finished = true
-          resolve()
-        }
-
-        const startNext = () => {
-          if (finished) return
-          if (canceled) {
-            if (active === 0) finish()
-            return
-          }
-          if (encounteredError) {
-            if (active === 0) finish()
-            return
-          }
-
-          while (active < MAX_CONCURRENT_UPLOADS && pointer < pendingIds.length) {
-            const taskId = pendingIds[pointer++]
-            const currentTask = uploadTasksRef.current.find((candidate) => candidate.id === taskId)
-            if (!currentTask) continue
-            if (
-              currentTask.status === 'success' ||
-              currentTask.status === 'error' ||
-              currentTask.status === 'blocked'
-            ) {
-              continue
-            }
-
-            active += 1
-            processTask(currentTask)
-              .catch(() => {
-                encounteredError = true
-              })
-              .finally(() => {
-                active -= 1
-                if (finished) return
-                if (canceled) {
-                  if (active === 0) finish()
-                  return
-                }
-                if (encounteredError) {
-                  if (active === 0) finish()
-                  return
-                }
-                if (pointer >= pendingIds.length && active === 0) {
-                  finish()
-                  return
-                }
-                startNext()
-              })
-          }
-
-          if (pointer >= pendingIds.length && active === 0) {
-            finish()
-          }
-        }
-
-        startNext()
-      })
-
-      return encounteredError
-    }
-
-    processQueue()
-      .then((encounteredError) => {
-        if (canceled) return
-        setUploadRunning(false)
-        if (encounteredError) return
-
-        setUploadError(null)
-        if (!uploadCompletionNotifiedRef.current) {
-          uploadCompletionNotifiedRef.current = true
-          const successTypes = Array.from(
-            new Set(uploadTasksRef.current.map((task) => task.type))
-          ) as ImgType[]
-          const fallbackTypes = successTypes.length
-            ? successTypes
-            : uploadTypesRef.current.length
-              ? uploadTypesRef.current
-              : (['JPEG'] as ImgType[])
-          const count = uploadTasksRef.current.length
-          if (count > 0) {
-            onImport({ count, types: fallbackTypes, dest: uploadDestination })
-          }
-        }
-      })
-      .catch((err) => {
-        if (!canceled) {
-          console.error('Upload queue aborted', err)
-        }
-      })
-      .finally(() => {
-        uploadProcessingRef.current = false
-      })
-
-    return () => {
-      canceled = true
-    }
-  }, [
-    ignoreDup,
-    isUploadMode,
-    markBlockedAfter,
-    mutateTask,
-    onImport,
-    projectId,
-    uploadDestination,
-    uploadRunning,
-    onInfoMessage,
-  ])
-
-  return (
-    <div className="dialog-backdrop z-50">
-      <div
-        id="import-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import photos"
-        tabIndex={-1}
-        className={`dialog-panel ${usesExpandedModal ? 'h-[94dvh] w-full lg:h-[min(92vh,820px)] lg:w-[min(95vw,1240px)]' : 'w-full max-w-[760px]'} shadow-2xl outline-none`}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleLocalDrop}
-      >
-        <DialogHeader
-          title="Import photos"
-          onClose={onClose}
-          closeLabel="Close import flow"
-          className="flex-shrink-0"
-        />
-        <div className="relative min-h-0 flex-1 px-4 pb-4 pt-3 text-sm lg:px-5 text-[var(--text,#1F1E1B)]">
-          {isPreparingLocalSelection && (
-            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--surface,#FFFFFF)]/70 backdrop-blur-[1px]">
-              <div
-                className="flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] shadow-lg"
-                role="status"
-                aria-live="polite"
-              >
-                <span
-                  className="inline-block h-5 w-5 animate-spin rounded-full border border-[var(--charcoal-800,#1F1E1B)] border-b-transparent"
-                  aria-hidden
-                />
-                Preparing files…
-              </div>
-            </div>
-          )}
-          {mode === 'choose' && (
-            <div className="flex h-full flex-col justify-center gap-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setMode('local')}
-                  className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 text-left transition hover:border-[var(--charcoal-800,#1F1E1B)]"
-                >
-                  <div className="text-base font-semibold">Upload Photo</div>
-                  <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Choose individual images or entire folders from this device.
-                  </p>
-                  <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
-                    Choose files…
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('hub')}
-                  className="flex flex-col items-start gap-3 rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 text-left transition hover:border-[var(--charcoal-800,#1F1E1B)]"
-                >
-                  <div className="text-base font-semibold">Choose from the library</div>
-                  <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Add photos you have already imported, for example from another project.
-                  </p>
-                  <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
-                    Open library
-                  </span>
-                </button>
-              </div>
-              <p className="text-xs text-[var(--text-muted,#6B645B)] text-center md:text-left">
-                You can switch sources at any time before importing.
-              </p>
-            </div>
-          )}
-
-          {isLocalMode && (
-            <div className="relative flex h-full min-h-0 flex-col gap-4 overflow-y-auto lg:flex-row lg:gap-5 lg:overflow-hidden">
-              <div className="flex w-full flex-shrink-0 flex-col gap-4 overflow-hidden lg:w-72">
-                <div
-                  className={`rounded-lg border border-dashed p-6 text-center transition ${isDragging ? 'border-[var(--charcoal-800,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)]'}`}
-                  onDragEnter={handleDragEnter}
-                  onDragLeave={handleDragLeave}
-                  onDragOver={handleDragOver}
-                  onDrop={handleLocalDrop}
-                >
-                  <div className="text-sm font-medium">
-                    Select photos or folders from this device
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-                    We support JPEG and RAW formats. Picking a folder pulls in everything inside.
-                  </div>
-                  <div className="mt-4 flex justify-center gap-3 text-sm">
-                    <button
-                      type="button"
-                      onClick={() => openLocalPicker('files')}
-                      className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-4 font-medium text-[var(--primary-contrast,#FFFFFF)]"
-                    >
-                      Choose files…
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openLocalPicker('folder')}
-                      className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4"
-                    >
-                      Choose folder…
-                    </button>
-                  </div>
-                  <div className="mt-3 hidden text-xs text-[var(--text-muted,#6B645B)] lg:block">
-                    Or just drag & drop files and folders here.
-                  </div>
-                  {localQueueProgress.active && (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="mt-4 flex w-full max-w-[260px] flex-col items-center gap-2 rounded-md border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted-strong,#FBF7EF)] px-3 py-2 text-center text-[11px] text-[var(--text,#1F1E1B)]"
-                    >
-                      <div className="flex items-center justify-center gap-2 font-medium">
-                        <span
-                          className="inline-block h-3.5 w-3.5 animate-spin rounded-full border border-[var(--charcoal-800,#1F1E1B)] border-b-transparent"
-                          aria-hidden
-                        />
-                        Preparing files…
-                      </div>
-                      {localQueueDetails && (
-                        <div className="text-[10px] text-[var(--text-muted,#6B645B)]">
-                          {localQueueDetails}
-                        </div>
-                      )}
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--charcoal-800,#1F1E1B)] transition-[width]"
-                          style={{ width: `${localQueuePercent}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {isDragging && (
-                    <div className="mt-4 rounded-md border border-dashed border-[var(--charcoal-800,#1F1E1B)] bg-[var(--surface-frosted,#F8F0E4)] px-3 py-2 text-xs font-medium text-[var(--charcoal-800,#1F1E1B)]">
-                      Drop to add{' '}
-                      {mode === 'local' ? 'to your selection' : 'and review before importing'}.
-                    </div>
-                  )}
-                </div>
-                {localItems.length > 0 && (
-                  <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-                    <div className="flex items-center justify-between px-4 pt-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                        Selected files & folders
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                        {selectedLocalCount}/{totalLocalItems}
-                      </div>
-                    </div>
-                    <div className="mt-2 flex-1 overflow-y-auto px-4 pb-3">
-                      <ul className="space-y-3 text-[11px] text-[var(--text-muted,#6B645B)]">
-                        {localFolderGroups.map(
-                          ({ folder, items, selected, total, bytes, selectedBytes }) => (
-                            <li key={folder}>
-                              <div className="flex items-center justify-between text-[var(--text,#1F1E1B)]">
-                                <div className="flex flex-col">
-                                  <span className="text-xs font-medium">{folder}</span>
-                                  <span className="text-[10px] text-[var(--text-muted,#6B645B)]">
-                                    {formatBytes(selectedBytes)} of {formatBytes(bytes)}
-                                  </span>
-                                </div>
-                                <span className="text-[10px] font-medium text-[var(--text-muted,#6B645B)]">
-                                  {selected}/{total} pending
-                                </span>
-                              </div>
-                              <ul className="mt-1 space-y-1">
-                                {items.map((item) => (
-                                  <li key={item.id}>
-                                    <button
-                                      type="button"
-                                      onClick={(event) =>
-                                        toggleLocalItem(item.id, { shiftKey: event.shiftKey })
-                                      }
-                                      className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left transition ${item.selected ? 'bg-[var(--sand-50,#FBF7EF)] text-[var(--text,#1F1E1B)]' : 'text-[var(--text-muted,#6B645B)] hover:bg-[var(--sand-50,#FBF7EF)]/60'}`}
-                                    >
-                                      <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border border-[var(--border,#E1D3B9)] text-[10px]">
-                                        {item.selected ? <CheckIcon className="h-3 w-3" /> : null}
-                                      </span>
-                                      <span className="flex-1 truncate">
-                                        <span className="block truncate text-[11px] leading-snug">
-                                          {item.name}
-                                        </span>
-                                        <span className="block text-[9px] uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                                          Pending • {formatBytes(item.size)}
-                                        </span>
-                                      </span>
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </li>
-                          )
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm font-semibold">Ready to import</div>
-                  <div className="text-xs text-[var(--text-muted,#6B645B)]">
-                    {selectedLocalCount} selected / {totalLocalItems} total
-                  </div>
-                </div>
-                <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-                  {localQueueProgress.active
-                    ? localQueueDetails
-                      ? `Preparing ${localQueueDetails}`
-                      : `Preparing ${totalLocalItems} file${totalLocalItems === 1 ? '' : 's'}…`
-                    : localSelectedItems.length
-                      ? `${localSelectedItems.length} item${localSelectedItems.length === 1 ? '' : 's'} across ${Math.max(1, localSelectedFolderCount)} folder${Math.max(1, localSelectedFolderCount) === 1 ? '' : 's'} • ${formatBytes(totalSelectedBytes)} pending`
-                      : totalLocalItems
-                        ? `Ready to import ${totalLocalItems} file${totalLocalItems === 1 ? '' : 's'}`
-                        : localPriming
-                          ? 'Collecting files…'
-                          : 'No items selected yet. Check thumbnails to include them.'}
-                </div>
-                <div className="mt-3 flex-1 min-h-0">
-                  {localQueueProgress.active && (
-                    <div
-                      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-[11px] text-[var(--text,#1F1E1B)]"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <span className="inline-flex items-center gap-2 font-medium">
-                        <span
-                          className="inline-block h-4 w-4 animate-spin rounded-full border border-[var(--charcoal-800,#1F1E1B)] border-b-transparent"
-                          aria-hidden
-                        />
-                        Preparing files…
-                      </span>
-                      <span className="text-[var(--text-muted,#6B645B)]">
-                        {localQueueDetails ||
-                          `Preparing ${totalLocalItems} file${totalLocalItems === 1 ? '' : 's'}…`}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex-1 min-h-0">
-                    {localItems.length ? (
-                      <PendingMiniGrid
-                        items={localItems}
-                        onToggle={toggleLocalItem}
-                        className="h-full"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center rounded border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] text-xs text-[var(--text-muted,#6B645B)]">
-                        <div className="flex flex-col items-center gap-2 py-6">
-                          {localPriming || localQueueProgress.active ? (
-                            <>
-                              <span
-                                className="inline-block h-4 w-4 animate-spin rounded-full border border-[var(--charcoal-800,#1F1E1B)] border-b-transparent"
-                                aria-hidden
-                              />
-                              <span>{localQueueDetails || 'Preparing file list…'}</span>
-                            </>
-                          ) : (
-                            <span>No items selected yet. Check thumbnails to include them.</span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-3 flex-shrink-0 text-xs">
-                  <button
-                    type="button"
-                    onClick={clearLocalSelection}
-                    className="text-[var(--river-500,#6B7C7A)] underline"
-                  >
-                    Clear selection
-                  </button>
-                </div>
-              </div>
-              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', false, effectiveDest)}
-            </div>
-          )}
-
-          {isHubMode && (
-            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
-              <ImageHubImportPane
-                currentProjectId={projectId ?? null}
-                onSelectionChange={setHubSelection}
-                onProjectDirectoryChange={handleProjectDirectoryChange}
-                resetSignal={hubResetSignal}
-              />
-              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', true, effectiveDest)}
-            </div>
-          )}
-
-          {isUploadMode && (
-            <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-5">
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-                <div className="border-b border-[var(--border,#E1D3B9)] px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-                        Uploading {uploadCompletedCount}/{uploadTasks.length} assets
-                      </div>
-                      <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-                        {formatBytes(uploadUploadedBytes)} of {formatBytes(uploadTotalBytes)} •{' '}
-                        {uploadOverallPercent}%
-                      </div>
-                    </div>
-                    <span className="text-xs text-[var(--text-muted,#6B645B)]">
-                      {uploadRunning ? 'In progress…' : 'Queue stopped'}
-                    </span>
-                  </div>
-                  {uploadError && (
-                    <div className="mt-3 rounded border border-[#F7C9C9] bg-[#FDF2F2] px-3 py-2 text-xs text-[#B42318]">
-                      {uploadError} You can close this sheet and retry once the issue is resolved.
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">
-                  {uploadTasks.length ? (
-                    <ul className="space-y-3">
-                      {uploadTasks.map((task) => {
-                        const progressPercent = Math.max(
-                          0,
-                          Math.min(100, Math.round(task.progress * 100))
-                        )
-                        const statusLabel = getStatusLabel(task)
-                        const barColor =
-                          task.status === 'error'
-                            ? 'bg-[#B42318]'
-                            : task.status === 'blocked'
-                              ? 'bg-[var(--sand-300,#E1D3B9)]'
-                              : 'bg-[var(--charcoal-800,#1F1E1B)]'
-                        return (
-                          <li
-                            key={task.id}
-                            className="rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3 shadow-sm"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="inline-flex h-5 items-center justify-center rounded bg-[var(--sand-50,#FBF7EF)] px-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-                                    {task.type}
-                                  </span>
-                                  <span className="truncate text-sm font-medium text-[var(--text,#1F1E1B)]">
-                                    {task.name}
-                                  </span>
-                                </div>
-                                <div className="mt-1 text-xs text-[var(--text-muted,#6B645B)]">
-                                  {formatBytes(task.bytesUploaded)} / {formatBytes(task.size)} •{' '}
-                                  {statusLabel}
-                                </div>
-                                {task.error && (
-                                  <div className="mt-1 text-xs text-[#B42318]">{task.error}</div>
-                                )}
-                              </div>
-                              <span className="text-xs text-[var(--text-muted,#6B645B)]">
-                                {progressPercent}%
-                              </span>
-                            </div>
-                            <div className="mt-3 h-2 rounded bg-[var(--sand-100,#F3EBDD)]">
-                              <div
-                                className={`h-2 rounded ${barColor}`}
-                                style={{ width: `${progressPercent}%` }}
-                              />
-                            </div>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted,#6B645B)]">
-                      No uploads queued.
-                    </div>
-                  )}
-                </div>
-              </div>
-              {renderSummaryCard('w-full flex-shrink-0 lg:w-56', uploadIncludesHub, uploadDestination)}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-shrink-0 items-center justify-end gap-2 border-t border-[var(--border,#E1D3B9)] px-4 py-3 text-sm lg:px-5">
-          {(isLocalMode || isHubMode) && (
-            <button
-              onClick={() => setMode('choose')}
-              className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
-            >
-              Back
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5"
-          >
-            {isUploadMode ? 'Close' : 'Cancel'}
-          </button>
-          {(isLocalMode || isHubMode) && (
-            <button
-              onClick={submit}
-              disabled={!canSubmit}
-              className={`h-11 rounded-full px-5 font-semibold text-[var(--primary-contrast,#FFFFFF)] ${canSubmit ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
-            >
-              {primaryButtonLabel}
-            </button>
-          )}
-        </div>
-        {isHubMode && hubImportError && (
-          <div className="px-5 pb-4 text-xs text-[#B42318]" role="alert">
-            {hubImportError}
-          </div>
-        )}
-      </div>
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        onChange={handleLocalFilesChange}
-        className="hidden"
-        accept="image/*"
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        onChange={handleLocalFilesChange}
-        className="hidden"
-        accept="image/*"
-      />
-      {inheritancePrompt && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-4 py-8">
-          <div
-            className="w-full max-w-md rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-6 shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="text-base font-semibold text-[var(--text,#1F1E1B)]">
-              Load settings from another project?
-            </div>
-            <p className="mt-2 text-sm text-[var(--text-muted,#6B645B)]">
-              {inheritancePrompt.assetsWithOptions.length === 1
-                ? 'This asset already exists in another project. Choose where to inherit ratings, labels, and picks from.'
-                : `These ${inheritancePrompt.assetsWithOptions.length} assets already exist in other projects. Choose where to inherit ratings, labels, and picks from.`}
-            </p>
-            <label className="mt-4 flex flex-col gap-2 text-sm">
-              <span className="font-medium text-[var(--text,#1F1E1B)]">Project</span>
-              <select
-                value={selectedInheritanceProject}
-                onChange={(event) => setSelectedInheritanceProject(event.target.value)}
-                className="rounded border border-[var(--border,#E1D3B9)] px-3 py-2 text-sm"
-              >
-                {inheritancePrompt.candidateProjects.map((proj) => (
-                  <option key={proj.id} value={proj.id}>
-                    {proj.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="mt-2 text-[11px] text-[var(--text-muted,#6B645B)]">
-              Assets that are not part of the selected project will import without inheriting
-              metadata.
-            </div>
-            <div className="mt-6 flex flex-wrap justify-end gap-2 text-sm">
-              <button
-                type="button"
-                onClick={handleInheritanceSkip}
-                className="rounded border border-[var(--border,#E1D3B9)] px-3 py-1.5"
-              >
-                Don’t inherit
-              </button>
-              <button
-                type="button"
-                onClick={handleInheritanceConfirm}
-                disabled={!selectedInheritanceProject}
-                className={`rounded px-3 py-1.5 text-[var(--primary-contrast,#FFFFFF)] ${selectedInheritanceProject ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--sand-300,#E1D3B9)] cursor-not-allowed'}`}
-              >
-                Choose project to inherit from
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
 }

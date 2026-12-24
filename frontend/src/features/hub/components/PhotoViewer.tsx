@@ -1,12 +1,28 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { withBase } from '../../../shared/api/base'
-import { ChevronLeftIcon, ChevronRightIcon, FolderIcon } from '../../workspace/components/icons'
+import TurnIcon from '../../../components/TurnIcon'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import TrashIcon from '../../../shared/icons/TrashIcon'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExportIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  InfoIcon,
+} from '../../workspace/components/icons'
+import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 
-const SWIPE_DISTANCE = 48
+const neighbour = (tile: HubTile | undefined) => {
+  if (!tile) return null
+  const { asset_id: id, preview_url, grid_url, thumb_url } = tile.primary
+  const placeholder = withBase(grid_url ?? thumb_url)
+  return { id, src: withBase(preview_url) ?? placeholder, placeholder }
+}
 
 type PhotoViewerProps = {
   tiles: HubTile[]
@@ -14,6 +30,12 @@ type PhotoViewerProps = {
   /** Photos in the source, including those that are not loaded yet. */
   total: number
   onIndexChange: (index: number) => void
+  onAdd: () => void
+  onTurn: (quarters: 1 | 3) => void
+  onChangeDate: () => void
+  onExport: () => void
+  onShowDetails: () => void
+  onDelete: () => void
   onClose: () => void
 }
 
@@ -23,10 +45,18 @@ export default function PhotoViewer({
   index,
   total,
   onIndexChange,
+  onAdd,
+  onTurn,
+  onChangeDate,
+  onExport,
+  onShowDetails,
+  onDelete,
   onClose,
 }: PhotoViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const zoomRef = useRef<ZoomHandle>(null)
+  const { compact } = useCompactLayout()
+  const [photoOnly, setPhotoOnly] = useState(false)
   const photo = tiles[index].primary
   const hasPrevious = index > 0
   const hasNext = index < tiles.length - 1
@@ -54,6 +84,16 @@ export default function PhotoViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
+    else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
+      onTurn(event.shiftKey ? 3 : 1)
+    else if (event.key === 'Delete') onDelete()
+    else if (event.ctrlKey || event.metaKey) return
+    else if (event.key.toLowerCase() === 'f' && !event.altKey) setPhotoOnly(!photoOnly)
+    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
+    else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else if (event.key === 'Tab') {
       const targets = Array.from(
         dialogRef.current?.querySelectorAll<HTMLElement>('a, button:not(:disabled)') ?? []
@@ -66,21 +106,11 @@ export default function PhotoViewer({
     event.stopPropagation()
   }
 
-  const handleTouchEnd = (event: React.TouchEvent) => {
-    const start = touchStart.current
-    touchStart.current = null
-    // A zoomed page is panned, not swiped.
-    if (!start || (window.visualViewport?.scale ?? 1) > 1.01) return
-    const { clientX, clientY } = event.changedTouches[0]
-    const dx = clientX - start.x
-    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < 2 * Math.abs(clientY - start.y)) return
-    step(dx > 0 ? -1 : 1)
-  }
-
+  const position = `${index + 1} / ${total}`
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
-  const stepButton =
-    'absolute top-1/2 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 sm:flex'
+  // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
+  const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${compact || photoOnly ? 'hidden' : 'flex'}`
 
   return createPortal(
     <div
@@ -90,9 +120,11 @@ export default function PhotoViewer({
       aria-label={photo.original_filename}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className={`fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
     >
-      <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2">
+      <div
+        className={`h-14 flex-shrink-0 items-center px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -101,47 +133,68 @@ export default function PhotoViewer({
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onChangeDate}
+          title="Change capture date"
+          className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
+        >
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
-          <p className="truncate text-xs text-white/70">
-            {photoDateLabel(photo)}
-            {photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
+          <p className="truncate text-[11px] text-white/70 sm:text-xs">
+            <span className="underline decoration-dotted underline-offset-2">
+              {photoDateLabel(photo)}
+            </span>
+            {compact ? ` · ${index + 1}/${total}` : ''}
+            {!compact && photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
           </p>
-        </div>
-        <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">
-          {index + 1} / {total}
-        </span>
+        </button>
+        {compact ? null : (
+          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
+        )}
+        <button
+          type="button"
+          onClick={onShowDetails}
+          aria-label="Info"
+          title="Info (I)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <InfoIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onExport}
+          aria-label="Export"
+          title="Export (E)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <ExportIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label="Move to trash"
+          title="Move to trash (Delete)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+        >
+          <TrashIcon className="h-5 w-5" />
+        </button>
       </div>
 
-      <div
-        className="relative min-h-0 flex-1"
-        onTouchStart={(event) => {
-          const touch = event.touches[0]
-          touchStart.current =
-            event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
-        }}
-        onTouchEnd={handleTouchEnd}
-      >
-        {placeholder ? (
-          <img
-            key={`small-${photo.asset_id}`}
-            src={placeholder}
-            alt=""
-            className="absolute inset-0 h-full w-full object-contain"
-          />
-        ) : null}
-        {preview ? (
-          <img
-            key={photo.asset_id}
-            src={preview}
-            alt={photo.original_filename}
-            className="absolute inset-0 h-full w-full object-contain"
-          />
-        ) : (
-          <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
-            The preview is not ready yet.
-          </p>
-        )}
+      <div className="relative min-h-0 flex-1">
+        <ZoomablePhoto
+          ref={zoomRef}
+          assetId={photo.asset_id}
+          name={photo.original_filename}
+          placeholder={placeholder}
+          preview={preview}
+          width={photo.width}
+          height={photo.height}
+          previous={neighbour(tiles[index - 1])}
+          next={neighbour(tiles[index + 1])}
+          onSwipe={step}
+          photoOnly={photoOnly}
+          onPhotoOnlyChange={setPhotoOnly}
+        />
         <button
           type="button"
           onClick={() => step(-1)}
@@ -162,23 +215,45 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
-        {photo.projects?.length ? (
-          photo.projects.map((project) => (
-            <Link
-              key={project.project_id}
-              to={`/projects/${project.project_id}`}
-              className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
-            >
-              <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{project.title}</span>
-            </Link>
-          ))
-        ) : (
-          <p className="flex h-11 items-center px-1 text-sm text-white/70">
-            Not in a project yet. Open a project and import it from the library.
-          </p>
-        )}
+      <div
+        className={`flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
+      >
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
+        >
+          <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
+          Add to project
+        </button>
+        <button
+          type="button"
+          onClick={() => onTurn(3)}
+          aria-label="Turn left"
+          title="Turn left (Shift + R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+        >
+          <TurnIcon left className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onTurn(1)}
+          aria-label="Turn right"
+          title="Turn right (R)"
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+        >
+          <TurnIcon className="h-5 w-5" />
+        </button>
+        {photo.projects?.map((project) => (
+          <Link
+            key={project.project_id}
+            to={`/projects/${project.project_id}`}
+            className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
+          >
+            <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{project.title}</span>
+          </Link>
+        ))}
       </div>
     </div>,
     document.body

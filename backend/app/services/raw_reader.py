@@ -8,19 +8,23 @@ standard images.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
+from ..constants import RAW_EXTENSIONS
 from ..adapters.raw_py import (
     RawPyAdapter,
     RawPyAdapterError,
     RawPyReadResult,
     RawPyThumbnail,
 )
+
+logger = logging.getLogger("arciva.raw")
 
 
 class RawReaderProcessingError(RuntimeError):
@@ -66,29 +70,6 @@ class RawReaderService:
     metadata.
     """
 
-    RAW_EXTENSIONS: Set[str] = {
-        "3fr",
-        "arw",
-        "cr2",
-        "cr3",
-        "crw",
-        "dng",
-        "erf",
-        "iiq",
-        "kdc",
-        "mrw",
-        "nef",
-        "nrw",
-        "orf",
-        "pef",
-        "raf",
-        "raw",
-        "rw2",
-        "rwl",
-        "sr2",
-        "srw",
-    }
-
     def __init__(self, adapter: Optional[RawPyAdapter] = None) -> None:
         """
         Initialise the RAW reader.
@@ -116,8 +97,15 @@ class RawReaderService:
             ``True`` when the service should attempt rawpy decoding.
         """
 
-        suffix = path.suffix.lower().lstrip(".")
-        return suffix in self.RAW_EXTENSIONS
+        return path.suffix.lower() in RAW_EXTENSIONS
+
+    def develop(self, path: Path) -> Optional[bytes]:
+        """All pixels of the sensor, or None if LibRaw cannot read them."""
+        try:
+            return self._adapter.develop(path)
+        except RawPyAdapterError as exc:
+            logger.warning("raw_reader: cannot develop %s: %s", path, exc)
+            return None
 
     def read(self, path: Path) -> RawReadResult:
         """
@@ -167,16 +155,6 @@ class RawReaderService:
             except RawReaderProcessingError as exc:
                 warnings.append("RAW_THUMBNAIL_CONVERSION_FAILED")
                 metadata.setdefault("rawpy", {})["thumbnail_error"] = str(exc)
-                if raw_result.preview_jpeg:
-                    preview_bytes = raw_result.preview_jpeg
-                    preview_width = raw_result.preview_width
-                    preview_height = raw_result.preview_height
-                    preview_source = "rendered"
-        elif raw_result.preview_jpeg:
-            preview_bytes = raw_result.preview_jpeg
-            preview_width = raw_result.preview_width
-            preview_height = raw_result.preview_height
-            preview_source = "rendered"
         else:
             warnings.append("RAW_NO_THUMBNAIL")
 
@@ -214,7 +192,6 @@ class RawReaderService:
             "raw_height": raw_result.raw_height,
             "flip": raw_result.flip,
             "color_description": raw_result.color_description,
-            "raw_type": raw_result.raw_type,
         }
         return {key: value for key, value in candidates.items() if value is not None}
 

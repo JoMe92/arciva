@@ -1,24 +1,34 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import mimetypes
+import time
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
+from ..services import print_pages
+from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
 
 logger = logging.getLogger("arciva.export_jobs")
 
 router = APIRouter(prefix="/v1/export-jobs", tags=["exports"])
+
+_ACTIVE = {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}
+# Shorter than any proxy waits.
+WAIT_SECONDS = 10
+_LOOK_SECONDS = 0.03
 
 
 def _download_url(job: models.ExportJob) -> Optional[str]:
@@ -63,26 +73,39 @@ async def start_export_job(
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    await ensure_project_access(db, project_id=body.project_id, user_id=current_user.id)
     photo_ids = list(dict.fromkeys(body.photo_ids))
-    rows = (
-        (
-            await db.execute(
-                select(models.ProjectAsset.asset_id).where(
-                    models.ProjectAsset.project_id == body.project_id,
-                    models.ProjectAsset.asset_id.in_(photo_ids),
-                    models.ProjectAsset.user_id == current_user.id,
-                )
-            )
+    if body.project_id:
+        await ensure_project_access(
+            db, project_id=body.project_id, user_id=current_user.id
         )
-        .scalars()
-        .all()
-    )
-    found = set(rows)
+        known = select(models.ProjectAsset.asset_id).where(
+            models.ProjectAsset.project_id == body.project_id,
+            models.ProjectAsset.asset_id.in_(photo_ids),
+            models.ProjectAsset.user_id == current_user.id,
+        )
+    else:
+        known = select(models.Asset.id).where(
+            models.Asset.id.in_(photo_ids), models.Asset.user_id == current_user.id
+        )
+    found = set(await db.scalars(known))
     missing = [str(pid) for pid in photo_ids if pid not in found]
     if missing:
+        place = "project" if body.project_id else "library"
         raise HTTPException(
-            status_code=400, detail=f"Photo(s) not part of project: {missing}"
+            status_code=400, detail=f"Photo(s) not part of {place}: {missing}"
+        )
+    mark = body.settings.watermark
+    if mark and (missing := missing_letters(mark.text)):
+        raise HTTPException(
+            status_code=422,
+            detail=f"The watermark cannot show these characters: {missing}",
+        )
+    layout = body.settings.print_pages
+    if layout and not print_pages.has_room(layout):
+        raise HTTPException(
+            status_code=422,
+            detail="There is no room for the photos. Choose fewer photos per page, "
+            "a smaller margin or larger paper.",
         )
     job = models.ExportJob(
         user_id=current_user.id,
@@ -129,9 +152,47 @@ async def list_export_jobs(
 @router.get("/{job_id}", response_model=schemas.ExportJobOut)
 async def get_export_job(
     job_id: UUID,
+    known_files: Optional[int] = Query(
+        None,
+        ge=0,
+        description="Answer only when more files than these are finished, the job has "
+        "ended, or some seconds have passed.",
+    ),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    query = (
+        select(models.ExportJob)
+        .where(
+            models.ExportJob.id == job_id,
+            models.ExportJob.user_id == current_user.id,
+        )
+        .execution_options(populate_existing=True)
+    )
+    end = time.monotonic() + WAIT_SECONDS
+    while True:
+        job = (await db.execute(query)).scalar_one_or_none()
+        if not job:
+            raise HTTPException(status_code=404, detail="Export job not found")
+        if (
+            known_files is None
+            or job.status not in _ACTIVE
+            or job.exported_files > known_files
+            or time.monotonic() >= end
+        ):
+            return _serialize_job(job)
+        # Gives the connection back, and lets the next look see the changes.
+        await db.commit()
+        await asyncio.sleep(_LOOK_SECONDS)
+
+
+@router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)
+async def cancel_export_job(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Stops an export after the photos that are being rendered."""
     job = (
         await db.execute(
             select(models.ExportJob).where(
@@ -142,6 +203,18 @@ async def get_export_job(
     ).scalar_one_or_none()
     if not job:
         raise HTTPException(status_code=404, detail="Export job not found")
+    await db.execute(
+        update(models.ExportJob)
+        .where(
+            models.ExportJob.id == job_id,
+            models.ExportJob.status.in_(
+                [models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING]
+            ),
+        )
+        .values(status=models.ExportJobStatus.CANCELLED)
+    )
+    await db.commit()
+    await db.refresh(job)
     return _serialize_job(job)
 
 
@@ -175,6 +248,6 @@ async def download_export_job(
     filename = job.artifact_filename or f"arciva-export-{job.id.hex[:8]}.zip"
     return FileResponse(
         path,
-        media_type="application/zip",
+        media_type=mimetypes.guess_type(filename)[0] or "application/octet-stream",
         filename=filename,
     )

@@ -4,17 +4,25 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 import uuid
+from io import BytesIO
 from pathlib import Path
+from typing import Iterable, NamedTuple
 
 import arciva_imaging
+from PIL import Image
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import modern_photos
+from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
+MEDIUM_VARIANT = "thumb_512"
 GRID_VARIANT = "thumb_1024"
 RAW_PREVIEW_VARIANT = "preview_raw"
 LARGE_PREVIEW_VARIANT = "preview_2048"
@@ -22,11 +30,21 @@ LARGE_PREVIEW_VARIANT = "preview_2048"
 # Long edge per generated variant.
 DERIVATIVE_SIZES = {
     THUMB_VARIANT: 256,
+    MEDIUM_VARIANT: 512,
     GRID_VARIANT: 1024,
     LARGE_PREVIEW_VARIANT: 2048,
 }
+# Added after the first releases, so older photos may lack them.
+BACKFILLED_VARIANTS = (MEDIUM_VARIANT, LARGE_PREVIEW_VARIANT)
 # Best choice for the detail view first.
 PREVIEW_VARIANTS = (LARGE_PREVIEW_VARIANT, RAW_PREVIEW_VARIANT, GRID_VARIANT)
+
+
+def file_variant(variant: str, turn: int | None) -> str:
+    """Each orientation has its own files, so turning never changes one in use."""
+    if not turn or variant == RAW_PREVIEW_VARIANT:
+        return variant
+    return f"{variant}.r{turn}"
 
 
 def _versioned(url: str, sha256: str, variant: str) -> str:
@@ -34,46 +52,99 @@ def _versioned(url: str, sha256: str, variant: str) -> str:
     return f"{url}?v={sha256[:16]}-{variant}"
 
 
-def thumb_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    if asset.sha256 and storage.find_derivative(asset.sha256, THUMB_VARIANT, "jpg"):
-        return _versioned(
-            f"/v1/assets/{asset.id}/thumbs/256", asset.sha256, THUMB_VARIANT
-        )
-    return None
+def _previews(turn: int | None) -> Iterable[str]:
+    # The preview of a RAW file is kept as it is, so it only fits an unturned photo.
+    return (v for v in PREVIEW_VARIANTS if not turn or v != RAW_PREVIEW_VARIANT)
 
 
-def grid_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    """Sharp grid image for large tiles and high-density screens."""
-    if asset.sha256 and storage.find_derivative(asset.sha256, GRID_VARIANT, "jpg"):
-        return _versioned(
-            f"/v1/assets/{asset.id}/derivatives/{GRID_VARIANT}",
-            asset.sha256,
-            GRID_VARIANT,
-        )
-    return None
+REPLACE_ATTEMPTS = 40 if os.name == "nt" else 1
 
 
-def find_preview(sha256: str, storage: PosixStorage) -> tuple[str, Path] | None:
-    for variant in PREVIEW_VARIANTS:
-        path = storage.find_derivative(sha256, variant, "jpg")
-        if path:
-            return variant, path
-    return None
+class DerivativeUrls(NamedTuple):
+    # Smallest first: for lists, for phones, and for large tiles or sharp screens.
+    thumb_url: str | None = None
+    medium_url: str | None = None
+    grid_url: str | None = None
+    # The best image for the detail view.
+    preview_url: str | None = None
 
 
-def preview_url(asset: models.Asset, storage: PosixStorage) -> str | None:
-    preview = find_preview(asset.sha256, storage) if asset.sha256 else None
-    if not preview:
-        return None
-    return _versioned(f"/v1/assets/{asset.id}/preview", asset.sha256, preview[0])
+def derivative_urls(asset: models.Asset, storage: PosixStorage) -> DerivativeUrls:
+    if not asset.sha256:
+        return DerivativeUrls()
+    names = storage.derivative_names(asset.sha256)
+    base = f"/v1/assets/{asset.id}"
+
+    def url(path: str, variant: str) -> str | None:
+        name = file_variant(variant, asset.turn)
+        if f"{name}.jpg" not in names:
+            return None
+        return _versioned(f"{base}/{path}", asset.sha256, name)
+
+    return DerivativeUrls(
+        url("thumbs/256", THUMB_VARIANT),
+        url(f"derivatives/{MEDIUM_VARIANT}", MEDIUM_VARIANT),
+        url(f"derivatives/{GRID_VARIANT}", GRID_VARIANT),
+        next(filter(None, (url("preview", v) for v in _previews(asset.turn))), None),
+    )
 
 
-def _replace_file(path: Path, data: bytes) -> None:
+class ListedImages(NamedTuple):
+    """What `Images` in native/src/list.rs needs for the URLs of `derivative_urls`."""
+
+    roots: list[Path]
+    thumb: str = THUMB_VARIANT
+    medium: str = MEDIUM_VARIANT
+    grid: str = GRID_VARIANT
+    previews: tuple[str, ...] = PREVIEW_VARIANTS
+    raw_preview: str = RAW_PREVIEW_VARIANT
+
+
+def listed_images(storage: PosixStorage) -> ListedImages:
+    return ListedImages(storage.derivative_roots)
+
+
+def find_file(
+    asset: models.Asset, variant: str, storage: PosixStorage
+) -> tuple[str, Path] | None:
+    """The file for the orientation of a photo and its name in URLs."""
+    name = file_variant(variant, asset.turn)
+    path = storage.find_derivative(asset.sha256, name, "jpg")
+    return (name, path) if path else None
+
+
+def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path] | None:
+    files = (find_file(asset, v, storage) for v in _previews(asset.turn))
+    return next(filter(None, files), None)
+
+
+def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The file with all pixels, or a JPEG with them for formats that are slow to read.
+
+    For RAW photos, that is the preview of the camera.
+    """
+    preview = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    name = Path(asset.original_filename)
+    if preview or RawReaderService().supports(name) or modern_photos.supports(name):
+        return preview
+    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    return path if path and path.exists() else None
+
+
+def replace_file(path: Path, data: bytes) -> None:
     """Write a file so that readers never see it half-written."""
     partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     try:
         partial.write_bytes(data)
-        os.replace(partial, path)
+        for attempt in range(REPLACE_ATTEMPTS):
+            try:
+                os.replace(partial, path)
+                break
+            except PermissionError:
+                # Windows refuses while somebody reads or replaces the same file.
+                if attempt == REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(0.05)
     finally:
         partial.unlink(missing_ok=True)
 
@@ -88,8 +159,8 @@ async def store_derivative(
     data: bytes,
     size: tuple[int, int],
 ) -> None:
-    path = storage.derivative_path(sha256, variant, "jpg")
-    await asyncio.to_thread(_replace_file, path, data)
+    path = storage.derivative_path(sha256, file_variant(variant, asset.turn), "jpg")
+    await asyncio.to_thread(replace_file, path, data)
 
     # Two jobs may create the same derivative at once, so the row is upserted.
     insert = (
@@ -108,31 +179,75 @@ async def store_derivative(
     )
 
 
-async def create_missing_preview(
-    db: AsyncSession, asset: models.Asset, storage: PosixStorage
+async def create_missing_derivatives(
+    db: AsyncSession,
+    asset: models.Asset,
+    storage: PosixStorage,
+    variants: Iterable[str] = BACKFILLED_VARIANTS,
 ) -> bool:
-    """Create the large preview for a photo imported before it existed."""
-    if not asset.sha256 or storage.find_derivative(
-        asset.sha256, LARGE_PREVIEW_VARIANT, "jpg"
-    ):
+    """Create the sizes that do not exist yet for the orientation of a photo."""
+    if not asset.sha256:
         return False
-    source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
-    if source is None:
+    missing = [v for v in variants if not find_file(asset, v, storage)]
+    if not missing:
+        return False
+    turn = asset.turn or 0
+    # Much faster to read than the original.
+    large = find_file(asset, LARGE_PREVIEW_VARIANT, storage)
+    if large:
+        source, turn = large[1], 0
+    else:
+        source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    if source is None and asset.storage_uri:
         source = storage.path_from_key(asset.storage_uri)
     if source is None or not source.exists():
         return False
-    _, _, _, [(data, width, height)] = await asyncio.to_thread(
+    if modern_photos.supports(source):
+        # Imported by a version that could not read it.
+        data = await asyncio.to_thread(modern_photos.to_jpeg, source)
+        await store_derivative(
+            db,
+            asset,
+            storage,
+            sha256=asset.sha256,
+            variant=RAW_PREVIEW_VARIANT,
+            data=data,
+            size=Image.open(BytesIO(data)).size,
+        )
+        source = storage.derivative_path(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    _, _, _, images = await asyncio.to_thread(
         arciva_imaging.process_photo,
         str(source),
-        [DERIVATIVE_SIZES[LARGE_PREVIEW_VARIANT]],
+        [DERIVATIVE_SIZES[variant] for variant in missing],
+        turn,
     )
-    await store_derivative(
-        db,
-        asset,
-        storage,
-        sha256=asset.sha256,
-        variant=LARGE_PREVIEW_VARIANT,
-        data=data,
-        size=(width, height),
-    )
+    for variant, (data, width, height) in zip(missing, images):
+        await store_derivative(
+            db,
+            asset,
+            storage,
+            sha256=asset.sha256,
+            variant=variant,
+            data=data,
+            size=(width, height),
+        )
     return True
+
+
+async def use_existing_derivatives(
+    db: AsyncSession, asset: models.Asset, storage: PosixStorage, quarters: int
+) -> None:
+    """Let the records name the files of the orientation a photo was turned to."""
+    rows = await db.scalars(
+        select(models.Derivative)
+        .where(models.Derivative.asset_id == asset.id)
+        .execution_options(populate_existing=True)
+    )
+    for row in rows:
+        file = find_file(asset, row.variant, storage)
+        key = storage.storage_key_for(file[1]) if file else row.storage_key
+        if key == row.storage_key:
+            continue
+        row.storage_key = key
+        if quarters % 2:
+            row.width, row.height = row.height, row.width

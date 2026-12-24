@@ -1,5 +1,6 @@
 import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
+import type { PhotoFinder } from './photoFinder'
 
 export type ImgType = 'JPEG' | 'RAW'
 export type ColorTag = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
@@ -18,11 +19,13 @@ export type Photo = {
   tag: ColorTag
   status: AssetStatus
   thumbSrc?: string | null
-  gridSrc?: string | null
+  gridSrcSet?: string | null
   previewSrc?: string | null
   placeholderRatio: PlaceholderRatio
   /** Width / height of the original, if known. */
   aspectRatio?: number | null
+  /** Width of the original in pixels, if known. */
+  pixelWidth?: number | null
   isPreview: boolean
   previewOrder: number | null
   metadataWarnings: string[]
@@ -32,7 +35,14 @@ export type Photo = {
   stackPrimaryAssetId?: string | null
   displayType?: string
   isStacked?: boolean
-  metadataSourceProjectId?: string | null
+  /** The stack of the photo, if others of it are in the same list. */
+  stack?: {
+    coverId: string
+    count: number
+    open: boolean
+    /** This photo is the one on top. */
+    top: boolean
+  }
   hasEdits?: boolean
 }
 
@@ -71,22 +81,6 @@ export type GridSelectOptions = {
   ctrlKey?: boolean
 }
 
-export const CURRENT_CONFIG_SOURCE_ID = 'current-config' as const
-export type MetadataSourceId = typeof CURRENT_CONFIG_SOURCE_ID | string
-
-export type InspectorViewportRect = {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export type InspectorPreviewPanCommand = {
-  x: number
-  y: number
-  token: number
-}
-
 export type WorkspaceFilterControls = {
   minStars: 0 | 1 | 2 | 3 | 4 | 5
   setMinStars: (value: 0 | 1 | 2 | 3 | 4 | 5) => void
@@ -103,16 +97,16 @@ export type WorkspaceFilterControls = {
   dateFilterActive: boolean
   selectedDayLabel: string | null
   clearDateFilter: () => void
+  finder: PhotoFinder
+  /** Photos that match all filters. */
+  resultCount: number
 }
 
 export type MobileWorkspacePanel = 'project' | 'photos' | 'edit' | 'details'
 
-export type UsedProjectLink = {
+export type ProjectRef = {
   id: string
   name: string
-  lastUpdatedLabel: string
-  previewImageUrl: string | null
-  isCurrentProject: boolean
 }
 
 export type InspectorField = {
@@ -120,40 +114,14 @@ export type InspectorField = {
   value: string
 }
 
-export type KeyMetadataSections = {
-  general: InspectorField[]
-  capture: InspectorField[]
-}
-
 export type MetadataSummary = {
   rating: number
   colorLabel: ColorTag
-  pickRejectLabel: string
+  /** Null if the photo was neither picked nor rejected. */
+  pickRejectLabel: string | null
   picked: boolean
   rejected: boolean
   hasEdits: boolean
-}
-
-export type InspectorPreviewData = {
-  src: string | null
-  thumbSrc: string | null
-  alt: string
-  placeholderRatio: PlaceholderRatio
-}
-
-export type MetadataEntry = {
-  key: string
-  normalizedKey: string
-  label: string
-  value: unknown
-}
-
-export type MetadataCategory = 'camera' | 'lens' | 'exposure' | 'gps' | 'software' | 'custom'
-
-export type MetadataGroup = {
-  id: MetadataCategory
-  label: string
-  entries: MetadataEntry[]
 }
 
 export type ProjectOverviewData = {
@@ -165,12 +133,28 @@ export type ProjectOverviewData = {
   createdAt: string | null
 }
 
-export type CropAspectRatioId = 
-  'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1'
+export type CropAspectRatioId =
+  | 'free'
+  | 'original'
+  | '1:1'
+  | '5:4'
+  | '4:3'
+  | '3:2'
+  | '16:9'
+  | '2:1'
+  | 'own'
 
 export type CropRect = {
   x: number
   y: number
   width: number
   height: number
+}
+
+/** Changes to rating, color label, pick and reject. */
+export type InteractionPatch = {
+  rating?: Photo['rating']
+  tag?: ColorTag
+  picked?: boolean
+  rejected?: boolean
 }

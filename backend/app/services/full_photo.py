@@ -1,0 +1,104 @@
+"""Parts of finished photos in full size, for looking closely."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import OrderedDict
+from pathlib import Path
+from typing import NamedTuple
+
+import arciva_imaging
+
+from ..adapters.raw_py import RawPyAdapter, RawPyAdapterError
+
+#: Moving around in a photo takes a few seconds, reading it again half of one.
+KEEP_SECONDS = 60
+#: Four photos with 24 megapixels, as in a comparison, need 288 MB.
+MAX_PHOTOS = 4
+MAX_PIXELS = 100_000_000
+
+
+class PhotoKey(NamedTuple):
+    """Everything that decides what the finished photo looks like."""
+
+    source: Path
+    adjustments: str | None
+    turn: int
+    #: The camera profile if `source` is a RAW file.
+    profile: str | None = None
+    #: Where the images are that the adjustments refer to.
+    images: Path | None = None
+
+
+class FullPhotos:
+    """The photos that were looked at last."""
+
+    def __init__(self) -> None:
+        self._photos: OrderedDict[
+            PhotoKey, asyncio.Task[arciva_imaging.FinishedPhoto]
+        ] = OrderedDict()
+        self._timers: dict[PhotoKey, asyncio.TimerHandle] = {}
+        # Reading a photo needs one processor core and adjusting it all of them. On a
+        # Raspberry Pi 5, two at a time are fastest; more only need more memory.
+        self._rendering = asyncio.Semaphore(2)
+
+    async def region(
+        self,
+        key: PhotoKey,
+        part: tuple[float, float, float, float],
+        photo_width: int,
+    ) -> bytes:
+        """A JPEG. Raises ValueError if the photo or the part cannot be shown."""
+        photo = await self._photo(key)
+        return await asyncio.to_thread(photo.region, part, photo_width)
+
+    async def _photo(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
+        task = self._photos.get(key)
+        if task is None:
+            task = self._photos[key] = asyncio.create_task(self._render(key))
+        self._photos.move_to_end(key)
+        if timer := self._timers.pop(key, None):
+            timer.cancel()
+        self._timers[key] = asyncio.get_running_loop().call_later(
+            KEEP_SECONDS, self._forget, key
+        )
+        try:
+            # Others may wait for the same photo.
+            photo = await asyncio.shield(task)
+        except (RawPyAdapterError, ValueError, OSError):
+            self._forget(key)
+            raise
+        width, height = photo.size
+        self._make_room(key, width * height)
+        return photo
+
+    async def _render(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
+        async with self._rendering:
+            return await asyncio.to_thread(self._finish, key)
+
+    @staticmethod
+    def _finish(key: PhotoKey) -> arciva_imaging.FinishedPhoto:
+        source: str | bytes = str(key.source)
+        if key.profile:
+            source = RawPyAdapter().develop(key.source, profile=key.profile)
+        return arciva_imaging.FinishedPhoto(
+            source, key.adjustments, key.turn, key.images
+        )
+
+    def _forget(self, key: PhotoKey) -> None:
+        self._photos.pop(key, None)
+        if timer := self._timers.pop(key, None):
+            timer.cancel()
+
+    def _make_room(self, newest: PhotoKey, pixels: int) -> None:
+        """Forgets older photos. One that is still being read stays."""
+        count = 1
+        for key, task in reversed(list(self._photos.items())):
+            if key == newest or not task.done():
+                continue
+            if not task.exception():
+                width, height = task.result().size
+                pixels, count = pixels + width * height, count + 1
+                if count <= MAX_PHOTOS and pixels <= MAX_PIXELS:
+                    continue
+            self._forget(key)

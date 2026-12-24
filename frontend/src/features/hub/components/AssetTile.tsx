@@ -1,5 +1,8 @@
 import React from 'react'
+import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
+import type { ImageHubAsset } from '../../../shared/api/hub'
+import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import { CheckIcon } from '../../workspace/components/icons'
 import type { HubTile, HubViewMode } from '../types'
 import { photoDateLabel } from '../utils'
@@ -12,37 +15,80 @@ type AssetTileProps = {
   /** Undefined if tiles open a photo instead of selecting it. */
   selected?: boolean
   disabled?: boolean
-  onClick: () => void
+  /** Shows a placeholder instead of loading the photo. */
+  passing?: boolean
+  /** Width in the grid, to load a photo that is sharp enough. */
+  width?: number
+  onClick: (event: React.MouseEvent) => void
 }
 
-const Photo: React.FC<{ tile: HubTile; width: number; className: string }> = ({
-  tile,
-  width,
-  className,
-}) => {
+const Photo: React.FC<{
+  tile: HubTile
+  width: number
+  passing?: boolean
+  className: string
+}> = ({ tile, width, passing, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
-  const grid = withBase(tile.primary.grid_url)
   // New photos have no thumbnail until the server has processed them.
-  if (!thumb) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
+  if (!thumb || passing) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
   return (
     <img
       src={thumb}
       // The browser picks the smallest size that looks sharp on this screen.
-      srcSet={grid ? `${thumb} 256w, ${grid} 1024w` : undefined}
+      srcSet={gridSrcSet(tile.primary)}
       sizes={`${width}px`}
       alt=""
       loading="lazy"
       decoding="async"
-      className={`object-cover ${className}`}
+      className={`bg-[var(--sand-100,#F3EBDD)] object-cover ${className}`}
     />
   )
 }
 
-const SelectedMark = () => (
-  <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]">
-    <CheckIcon className="h-4 w-4" aria-hidden="true" />
+const SelectMark = ({ selected }: { selected: boolean }) => (
+  <span
+    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-white shadow ${
+      selected
+        ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
+        : 'bg-black/25'
+    }`}
+  >
+    {selected ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
   </span>
 )
+
+function TileRating({ asset, className }: { asset: ImageHubAsset; className: string }) {
+  const state = asset.projects?.[0]?.metadata_state
+  const suggestion = asset.ai_rating
+    ? openSuggestion(
+        {
+          id: asset.asset_id,
+          rating: asset.rating ?? 0,
+          picked: Boolean(state?.picked),
+          rejected: Boolean(state?.rejected),
+        },
+        { [asset.asset_id]: { rating: asset.ai_rating, pick: Boolean(asset.ai_pick) } }
+      )
+    : null
+  if (!asset.rating && !suggestion) return null
+  return (
+    <span
+      className={`absolute left-1.5 inline-flex rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
+    >
+      {asset.rating ? (
+        <span
+          role="img"
+          aria-label={`${asset.rating} star${asset.rating === 1 ? '' : 's'}`}
+          className="px-0.5"
+        >
+          ★ {asset.rating}
+        </span>
+      ) : (
+        <SuggestionBadge suggestion={suggestion} onPhoto />
+      )}
+    </span>
+  )
+}
 
 export default function AssetTile({
   tile,
@@ -50,11 +96,14 @@ export default function AssetTile({
   compact,
   selected,
   disabled,
+  passing,
+  width = compact ? 128 : 256,
   onClick,
 }: AssetTileProps) {
   const { primary } = tile
   const date = photoDateLabel(primary)
   const type = tile.isPaired && tile.secondary ? 'JPEG + RAW' : primary.type
+  const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
 
   const typeBadge =
@@ -91,6 +140,7 @@ export default function AssetTile({
         <>
           <Photo
             tile={tile}
+            passing={passing}
             width={64}
             className={`h-12 w-16 flex-shrink-0 rounded ${disabled ? 'opacity-40' : ''}`}
           />
@@ -105,17 +155,19 @@ export default function AssetTile({
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>
-          {selected ? <SelectedMark /> : null}
+          {selectable ? <SelectMark selected={selected} /> : null}
           {disabled ? addedBadge : null}
         </>
       ) : (
         <>
           <Photo
             tile={tile}
-            width={compact ? 128 : 256}
+            passing={passing}
+            width={width}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
           {typeBadge}
+          <TileRating asset={primary} className={compact ? 'bottom-1' : 'bottom-[3.75rem]'} />
           {disabled ? <span className="absolute right-1.5 top-1.5">{addedBadge}</span> : null}
           {compact ? null : (
             <span className="block w-full flex-shrink-0 px-3 py-2">
@@ -125,9 +177,9 @@ export default function AssetTile({
               <span className="block text-xs text-[var(--text-muted,#6B645B)]">{date}</span>
             </span>
           )}
-          {selected ? (
+          {selectable ? (
             <span className="absolute right-1.5 top-1.5">
-              <SelectedMark />
+              <SelectMark selected={selected} />
             </span>
           ) : null}
         </>

@@ -106,7 +106,7 @@ export function AppHeader({
   const pages = usePages()
 
   return (
-    <header className="safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div
         className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${narrow ? '' : 'lg:gap-6'}`}
       >

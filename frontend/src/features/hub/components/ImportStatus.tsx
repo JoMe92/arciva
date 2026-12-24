@@ -28,12 +28,15 @@ const readSeen = (): string[] => {
 function ProgressButton({
   percent,
   text,
+  unit,
   label,
   open,
   onClick,
 }: {
   percent: number
   text: string
+  /** Left out on phones, for the sake of the title. */
+  unit: string
   label: string
   open: boolean
   onClick: () => void
@@ -41,6 +44,7 @@ function ProgressButton({
   return (
     <button
       type="button"
+      data-progress
       onClick={onClick}
       aria-expanded={open}
       aria-label={label}
@@ -59,7 +63,10 @@ function ProgressButton({
           className="stroke-primary transition-[stroke-dasharray]"
         />
       </svg>
-      <span aria-hidden="true">{text}</span>
+      <span aria-hidden="true">
+        {text}
+        <span className="max-sm:hidden">{unit}</span>
+      </span>
     </button>
   )
 }
@@ -272,11 +279,8 @@ export default function ImportStatus() {
         ? createPortal(
             <ProgressButton
               percent={percent ?? 0}
-              text={
-                phase === 'sending'
-                  ? `${percent} %`
-                  : waiting.toLocaleString('en') + (stopped ? ' waiting' : ' left')
-              }
+              text={phase === 'sending' ? `${percent} %` : waiting.toLocaleString('en')}
+              unit={phase === 'sending' ? '' : stopped ? ' waiting' : ' left'}
               label={[title, percent !== null && timeLeft].filter(Boolean).join(', ')}
               open={open}
               onClick={() => setChosen({ view, open: !open })}

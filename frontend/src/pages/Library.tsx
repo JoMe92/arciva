@@ -87,11 +87,17 @@ export default function Library() {
                 to={to}
                 aria-label={label}
                 title={label}
-                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted xl:px-4"
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted min-[1440px]:px-4 max-[1560px]:group-has-[[data-progress]]/header:px-0"
               >
                 <Icon className="h-4 w-4" />
-                {/* Narrower windows have no room for the names. */}
-                <span className={room !== null && room < 1280 ? 'hidden' : 'max-xl:hidden'}>
+                {/* Narrower windows have no room for the names, least of all during an import. */}
+                <span
+                  className={
+                    room !== null && room < 1560
+                      ? 'hidden'
+                      : 'max-[1440px]:hidden max-[1560px]:group-has-[[data-progress]]/header:hidden'
+                  }
+                >
                   {label}
                 </span>
               </Link>

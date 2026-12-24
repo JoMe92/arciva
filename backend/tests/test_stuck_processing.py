@@ -1,11 +1,11 @@
 import shutil
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import arciva_imaging
 import pytest
 from arq.constants import default_queue_name, job_key_prefix
-from arq.jobs import serialize_job
+from arq.jobs import DeserializationError, deserialize_job, serialize_job
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from backend.app import models
@@ -29,7 +29,9 @@ class FakeRedis:
     def store(self, function: str, *args: str) -> str:
         job_id = uuid.uuid4().hex
         self.queue.append(job_id.encode())
-        self.values[job_key_prefix + job_id] = serialize_job(function, args, {}, 1, 0)
+        self.values[job_key_prefix + job_id] = serialize_job(
+            function, args, {}, 1, 0, serializer=jobs.pack
+        )
         return job_id
 
     async def zrange(self, name, _start, _end):
@@ -116,24 +118,105 @@ async def test_worker_start_queues_lost_photos(
 async def test_api_tells_whether_the_worker_runs(client, monkeypatch):
     redis = FakeRedis()
 
-    async def connect(_settings):
+    async def connect(_settings, **_serializers):
         return redis
 
     monkeypatch.setattr(jobs, "create_pool", connect)
-    assert (await client.get("/v1/processing")).json() == {"running": False}
+    assert (await client.get("/v1/processing")).json()["running"] is False
     redis.values[jobs.WORKER_SIGN_KEY] = b"here"
-    assert (await client.get("/v1/processing")).json() == {"running": True}
+    assert (await client.get("/v1/processing")).json()["running"] is True
 
 
 @pytest.mark.asyncio
 async def test_api_answers_without_redis(client, monkeypatch):
-    async def connect(_settings):
+    async def connect(_settings, **_serializers):
         raise RedisConnectionError("down")
 
     monkeypatch.setattr(jobs, "create_pool", connect)
     response = await client.get("/v1/processing")
-    assert (response.status_code, response.json()) == (200, {"running": False})
+    assert (response.status_code, response.json()["running"]) == (200, False)
+
+
+def test_jobs_are_no_code():
+    """A `pickle` could run anything when it is read."""
+    settings = worker.WorkerSettings.__dict__
+    assert (settings["job_serializer"], settings["job_deserializer"]) == (
+        jobs.pack,
+        jobs.unpack,
+    )
+    with pytest.raises(DeserializationError):
+        deserialize_job(
+            serialize_job("ingest_asset", ("1",), {}, 1, 0), deserializer=jobs.unpack
+        )
+
+
+@pytest.mark.asyncio
+async def test_photos_with_jobs_of_an_earlier_version_are_queued_again():
+    redis = FakeRedis()
+    photo = uuid.uuid4()
+    job_id = redis.store("ingest_asset", str(photo))
+    redis.values[job_key_prefix + job_id] = serialize_job(
+        "ingest_asset", (str(photo),), {}, 1, 0
+    )
+    assert await jobs.enqueue_lost(redis, [photo]) == 1
 
 
 def test_worker_gives_its_sign_in_time():
     assert worker.WorkerSettings.health_check_interval == jobs.WORKER_SIGN_SECONDS
+
+
+@pytest.mark.asyncio
+async def test_a_task_somebody_waits_for_is_queued_first(monkeypatch):
+    options = {}
+
+    class Redis:
+        async def enqueue_job(self, function, *args, **given):
+            options[args[0]] = given
+
+        async def close(self):
+            pass
+
+    async def connect():
+        return Redis()
+
+    monkeypatch.setattr(jobs, "connect", connect)
+    await jobs.enqueue("ingest_asset", "import")
+    await jobs.enqueue("ingest_asset", "merge", first=True)
+    assert options["import"] == {}
+    assert options["merge"]["_defer_until"] < datetime.now(timezone.utc)
+    # Without it, arq would drop the job as expired.
+    assert options["merge"]["_expires"] > timedelta(0)
+
+
+@pytest.mark.asyncio
+async def test_uploads_of_other_windows_are_reported(client, TestSessionLocal):
+    async def uploading() -> int:
+        return (await client.get("/v1/processing")).json()["uploading"]
+
+    def photo(user_id, age):
+        return models.Asset(
+            user_id=user_id,
+            original_filename="a.jpg",
+            mime="image/jpeg",
+            size_bytes=1,
+            status=models.AssetStatus.UPLOADING,
+            created_at=datetime.now(timezone.utc) - age,
+        )
+
+    me = uuid.UUID("12345678-1234-5678-1234-567812345678")
+    before = await uploading()
+    async with TestSessionLocal() as session:
+        other = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="mock"
+        )
+        session.add(other)
+        await session.flush()
+        session.add(photo(other.id, timedelta(0)))
+        # Broke off long ago.
+        session.add(photo(me, timedelta(hours=1)))
+        await session.commit()
+    assert await uploading() == before
+    async with TestSessionLocal() as session:
+        session.add(photo(me, timedelta(0)))
+        await session.commit()
+    assert await uploading() == before + 1

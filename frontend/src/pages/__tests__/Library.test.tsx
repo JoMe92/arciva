@@ -8,20 +8,26 @@ import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
   fetchImageHubAssets,
   fetchImageHubFacets,
+  fetchImageHubFolders,
   fetchImageHubProjects,
+  fetchLibraryChanges,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
-import { getAsset, linkAssetsToProject, type AssetDetail } from '../../shared/api/assets'
+import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
+import { LibraryUpdates } from '../../features/hub/libraryUpdates'
+import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
+  fetchLibraryChanges: vi.fn(),
+  fetchImageHubFolders: vi.fn(),
   turnLibraryPhotos: vi.fn(),
 }))
 
@@ -30,9 +36,11 @@ vi.mock('../../shared/api/uploads', () => ({
   putUpload: vi.fn(),
   completeUpload: vi.fn(),
 }))
+vi.mock('../../shared/api/processing', () => ({
+  fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
+}))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../shared/api/assets', () => ({
-  getAsset: vi.fn(),
   linkAssetsToProject: vi.fn(async () => ({ items: [] })),
 }))
 vi.mock('../../shared/api/projects', () => ({ listProjects: vi.fn(), createProject: vi.fn() }))
@@ -74,17 +82,21 @@ function renderLibrary() {
             />
           </Routes>
           <ImportStatus />
+          <LibraryUpdates />
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>
   )
 }
 
+const NO_CHANGES = { until: 'now', complete: true, processing: 0, developing: 0, ids: [] }
+
 const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
 
 describe('Library', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(fetchLibraryChanges).mockReset().mockResolvedValue(NO_CHANGES)
     vi.mocked(fetchImageHubProjects).mockResolvedValue({
       projects: [
         { project_id: 'p1', name: 'Alps', asset_count: 5 },
@@ -111,9 +123,62 @@ describe('Library', () => {
     fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
     renderLibrary()
     expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeInTheDocument()
+    const button = screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!
     const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    fireEvent.click(button)
+    vi.unstubAllGlobals()
+    // Phones open their gallery at once.
     expect(click).toHaveBeenCalledOnce()
+    fireEvent.click(button)
+    expect(await screen.findByRole('button', { name: /A whole folder/ })).toBeInTheDocument()
+    expect(screen.queryByText('From the library')).toBeNull()
+  })
+
+  it('shows the folders and the photos of one of them', async () => {
+    vi.mocked(fetchImageHubFolders).mockResolvedValue([
+      { path: '2026', asset_count: 9, exported: false },
+      { path: '2026/05', asset_count: 9, exported: false },
+      { path: '2026/05/Export', asset_count: 2, exported: true },
+      { path: '2026/06', asset_count: 4, exported: false },
+    ])
+    fetchAssets.mockResolvedValue({
+      assets: [
+        { ...photo('one'), exported: true },
+        { ...photo('two'), type: 'VIDEO' },
+      ],
+      total: 2,
+      buckets: [],
+    })
+    renderLibrary()
+    fireEvent.click(await screen.findByRole('button', { name: 'Folders' }))
+    // The year is open, as there is no other. Its months are not.
+    const may = await screen.findByRole('button', { name: 'Folders in 05' })
+    expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull()
+    fireEvent.click(may)
+    fireEvent.click(await screen.findByRole('button', { name: /^Export/ }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: 'folder', folder: '2026/05/Export' })
+      )
+    )
+    expect(await screen.findByRole('button', { name: /^one.jpg.*, export/ })).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /^two.jpg.*, video/ }))
+    const video = await screen.findByLabelText('two.jpg', { selector: 'video' })
+    expect(video).toHaveAttribute('src', expect.stringContaining('/v1/assets/two/video'))
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
+    fireEvent.error(video)
+    expect(screen.getByRole('link', { name: 'Download the video' })).toBeInTheDocument()
+  })
+
+  it('says when there are no photos among the chosen files', async () => {
+    renderLibrary()
+    const file = new File(['x'], 'notes.txt', { type: 'text/plain' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+    expect(
+      await screen.findByText('There are no photos or videos in what you chose.')
+    ).toBeInTheDocument()
   })
 
   it('narrows down to a project', async () => {
@@ -163,6 +228,7 @@ describe('Library', () => {
     vi.mocked(fetchImageHubFacets).mockResolvedValue({
       cameras: [{ name: 'Canon EOS R5', asset_count: 2 }],
       lenses: [],
+      things: [],
     })
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
@@ -174,6 +240,30 @@ describe('Library', () => {
     )
     expect(screen.queryByLabelText('Lens')).toBeNull()
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
+  })
+
+  it('names the filters while their panel is closed, and removes them', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'RAW' }))
+    fireEvent.change(screen.getByLabelText('Rating'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+
+    const bar = await screen.findByRole('group', { name: 'Active filters' })
+    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: { ratings: [3], search: 'alps' } })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    expect(screen.getByLabelText('Search photos')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
 
   it('adds selected photos to a project and offers to open it', async () => {
@@ -309,50 +399,41 @@ describe('Library', () => {
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {
-    const status = (value: AssetDetail['status']) => ({ status: value }) as AssetDetail
-    vi.mocked(getAsset)
-      .mockResolvedValueOnce(status('PROCESSING'))
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }))
-      .mockResolvedValue(status('READY'))
     renderLibrary()
     await tile('one')
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalledTimes(1))
     expect(fetchAssets).toHaveBeenCalledTimes(1)
 
-    vi.useFakeTimers()
-    try {
-      const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
-      fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
-      await vi.advanceTimersByTimeAsync(4000)
-      expect(fetchAssets).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(60000)
-      expect(fetchAssets).toHaveBeenCalledTimes(2)
-      expect(getAsset).toHaveBeenCalledTimes(4)
-    } finally {
-      vi.useRealTimers()
-    }
+    const fresh = { ...photo('new'), taken_at: '2024-05-02T10:00:00' }
+    fetchAssets.mockResolvedValue({ assets: [fresh], total: 1, next_cursor: null, buckets: [] })
+    vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
+
+    expect(await screen.findByRole('button', { name: /^new.jpg/ })).toBeInTheDocument()
+    expect(await tile('one')).toBeInTheDocument()
+    expect(screen.getByText('241 photos')).toBeInTheDocument()
+    // Only the new photo was loaded, not the whole library.
+    expect(fetchAssets).toHaveBeenCalledTimes(2)
+    expect(fetchAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: { ids: ['new'] } })
+    )
   })
 
   it('shows an import that was processed while another page was open', async () => {
-    vi.mocked(getAsset).mockReset()
-    // The server answers only once the other page is open, however slow the machine is.
-    let finish: (asset: AssetDetail) => void = () => {}
-    vi.mocked(getAsset).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     renderLibrary()
-    await tile('one')
-    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' })
-    fireEvent.change(screen.getByLabelText('Photos to import'), { target: { files: [file] } })
-    await screen.findByText('1 photo imported')
     fireEvent.click(await tile('one'))
     fireEvent.click(await screen.findByRole('link', { name: 'Alps' }))
     await screen.findByText(/Workspace/)
-    expect(fetchAssets).toHaveBeenCalledTimes(1)
+    const before = fetchAssets.mock.calls.length
 
-    await waitFor(() => expect(getAsset).toHaveBeenCalledTimes(1), { timeout: 5000 })
-    await act(async () => finish({ status: 'READY' } as AssetDetail))
-    expect(fetchAssets).toHaveBeenCalledTimes(1)
+    vi.mocked(fetchLibraryChanges).mockClear()
+    vi.mocked(fetchLibraryChanges).mockResolvedValueOnce({ ...NO_CHANGES, ids: ['new'] })
+    act(() => expectChanges())
+    await waitFor(() => expect(fetchLibraryChanges).toHaveBeenCalled())
+    expect(fetchAssets).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
-    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(before + 1))
   })
 
   it('moves selected photos to the trash and brings them back', async () => {
@@ -389,6 +470,57 @@ describe('Library', () => {
     expect(await screen.findByText('2 photos turned back.')).toBeInTheDocument()
     expect(turnLibraryPhotos).toHaveBeenLastCalledWith(['one', 'two'], 3)
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
+  })
+
+  it('has a menu for a photo, and one for all selected photos', async () => {
+    renderLibrary()
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Photo' })).toHaveTextContent('one.jpg')
+    expect(screen.getByRole('menuitem', { name: 'Go to Alps' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    // Not selected, so the menu is only for this one.
+    fireEvent.contextMenu(await tile('two'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu')).toHaveTextContent('2 photos')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }))
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['one', 'two']))
+  })
+
+  it('does not offer to turn a video', async () => {
+    const video: ImageHubAsset = { ...photo('two'), type: 'VIDEO' }
+    fetchAssets.mockResolvedValue({ assets: [photo('one'), video], total: 2 })
+    renderLibrary()
+    fireEvent.contextMenu(await tile('two'), { button: 2 })
+    expect(screen.getByRole('menuitem', { name: 'Export' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Turn/ })).toBeNull()
+  })
+
+  it('selects a photo that a finger holds', async () => {
+    renderLibrary()
+    const held = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    Object.defineProperty(held, 'pointerType', { value: 'touch' })
+    fireEvent(await tile('two'), held)
+    expect(held.defaultPrevented).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('has keys for the search and for ending the selection', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'l' })
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByText('2 selected')).toBeNull()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
   })
 
   it('selects a range with shift', async () => {

@@ -135,6 +135,15 @@ describe('ExportDialog', () => {
     expect(screen.queryByRole('radio', { name: /Web/ })).toBeNull()
   })
 
+  it('offers a quality for AVIF, but no largest size', () => {
+    open([photo('a')])
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'AVIF' } })
+    expect(screen.getByLabelText('Quality')).toBeTruthy()
+    expect(screen.queryByLabelText('Largest file in KB')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'TIFF' } })
+    expect(screen.queryByLabelText('Quality')).toBeNull()
+  })
+
   it('keeps running when more photos arrive', async () => {
     vi.mocked(exportAsImages).mockReturnValue(new Promise(() => {}))
     const view = open([photo('a')], true)
@@ -187,5 +196,17 @@ describe('ExportDialog', () => {
     open([photo('a')])
     fireEvent.click(purpose(/Old one/))
     expect(purpose(/Old one/).checked).toBe(true)
+  })
+
+  it('names photos that were left out', async () => {
+    vi.mocked(exportSelectedPhotos).mockImplementation(async (_, options) => {
+      options?.onSkipped?.(['broken.jpg'])
+      return { url: 'https://server/photos.zip', filename: 'photos.zip' }
+    })
+    open([photo('a'), photo('broken'), photo('c')])
+    start()
+    expect(await screen.findByText('broken.jpg')).toBeInTheDocument()
+    expect(screen.getByText(/1 photo could not be read and was left/)).toBeInTheDocument()
+    expect(screen.getByText('2 photos in a ZIP archive')).toBeInTheDocument()
   })
 })

@@ -1,6 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
+import type { PhotoChanges } from '../hooks/useChanges'
 
 export type ImageHubProject = {
   project_id: string
@@ -15,12 +16,16 @@ export type ImageHubProjectListResponse = {
   next_cursor?: string | null
 }
 
-export type ImageHubAssetType = 'JPEG' | 'RAW'
+export type ImageHubAssetType = 'JPEG' | 'RAW' | 'VIDEO'
 
 export type ImageHubAsset = {
   asset_id: string
   original_filename: string
   type: ImageHubAssetType
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
+  /** The file could not be read, so there is no picture of it. */
+  broken?: boolean
   width?: number | null
   height?: number | null
   camera_model?: string | null
@@ -65,6 +70,17 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
 }
 
+/** In degrees. West is greater than east if the area crosses the date line. */
+export type MapArea = { south: number; west: number; north: number; east: number }
+
+export type PhotoPlace = { latitude: number; longitude: number; asset_count: number }
+
+export type PhotoPlaces = {
+  places: PhotoPlace[]
+  /** The map in detail, if the server has one. */
+  tiles: { url: string; attribution: string } | null
+}
+
 export type ImageHubAssetFilters = {
   types?: ImageHubAssetType[]
   ratings?: number[]
@@ -73,9 +89,17 @@ export type ImageHubAssetFilters = {
   dateTo?: string
   cameras?: string[]
   lenses?: string[]
+  /** Kinds, such as "bicycle". All of them have to be in the photo. */
+  things?: string[]
+  /** Ids of people and things with a name, all in the photo. */
+  subjects?: string[]
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
+  /** Finished photos, or all others. */
+  origin?: 'original' | 'export'
+  /** Taken in this part of the map. */
+  area?: MapArea
   /** Only these photos, in this order. */
   ids?: string[]
 }
@@ -88,11 +112,13 @@ export type FetchImageHubProjectParams = {
 }
 
 export type FetchImageHubAssetsParams = {
-  mode: 'all' | 'project' | 'date'
+  mode: 'all' | 'project' | 'date' | 'folder'
   projectId?: string
   year?: number
   month?: number
   day?: number
+  /** With the folders below it. */
+  folder?: string
   cursor?: string | null
   view?: 'grid' | 'list'
   limit?: number
@@ -116,14 +142,20 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
   if (filters.cameras?.length) payload.cameras = filters.cameras
   if (filters.lenses?.length) payload.lenses = filters.lenses
+  if (filters.things?.length) payload.things = filters.things
+  if (filters.subjects?.length) payload.subjects = filters.subjects
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.origin) payload.origin = filters.origin
+  if (filters.area) payload.area = filters.area
   if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
 }
+
+export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
 async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   const query = search.toString()
@@ -155,6 +187,7 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
       year: params.year,
       month: params.month,
       day: params.day,
+      folder: params.folder,
       cursor: params.cursor,
       view: params.view,
       limit: params.limit,
@@ -162,6 +195,27 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
     })
   )
 }
+
+/** Also names photos that are deleted by now. */
+export type LibraryChanges = PhotoChanges & { ids: string[] }
+
+export const fetchLibraryChanges = (since?: string) =>
+  get<LibraryChanges>('/v1/image-hub/changes', buildQueryString({ since }))
+
+export type ImageHubFolder = {
+  path: string
+  /** Including the folders below. */
+  asset_count: number
+  /** Its name says that it has finished photos. */
+  exported: boolean
+}
+
+/** The folders the photos were imported from, each after the one it is in. */
+export const fetchImageHubFolders = (filters?: ImageHubAssetFilters) =>
+  get<ImageHubFolder[]>(
+    '/v1/image-hub/folders',
+    buildQueryString({ filters: serializeFilters(filters) })
+  )
 
 /** Quarters of a full turn, clockwise. */
 export type Quarters = 1 | 2 | 3
@@ -212,10 +266,109 @@ export const restorePhotoDates = (dates: RestoredDate[]) =>
     body: JSON.stringify({ dates }),
   })
 
-export type ImageHubFacet = { name: string; asset_count: number }
-export type ImageHubFacets = { cameras: ImageHubFacet[]; lenses: ImageHubFacet[] }
+/** What is missing stays as it is, an empty text is removed. */
+export type PhotoTexts = {
+  title?: string | null
+  caption?: string | null
+  keywords?: string[] | null
+  copyright?: string | null
+}
+export type PhotoTextsChange = PhotoTexts & {
+  add_keywords?: string[]
+  remove_keywords?: string[]
+}
+type TextsOfPhoto = { asset_id: string; texts: PhotoTexts }
+export type ChangedTexts = TextsOfPhoto & { previous: PhotoTexts }
 
-/** Cameras and lenses that occur in the library or in a project. */
+const postTexts = (body: object) =>
+  request<ChangedTexts[]>('/v1/image-hub/assets:texts', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have other texts now. */
+export const changePhotoTexts = (assetIds: string[], change: PhotoTextsChange) =>
+  postTexts({ asset_ids: assetIds, ...change })
+
+export const restorePhotoTexts = (photos: TextsOfPhoto[]) => postTexts({ photos })
+
+/** What a scan of film does not know about the photo. */
+export type FilmData = {
+  stock?: string | null
+  format?: string | null
+  iso?: number | null
+  camera?: string | null
+  lens?: string | null
+  aperture?: number | null
+  /** In seconds, such as 1/125. */
+  shutter?: string | null
+  roll?: string | null
+  frame?: number | null
+  process?: string | null
+  lab?: string | null
+  scanner?: string | null
+}
+/** What is missing stays as it is, empty values are removed. */
+export type FilmDataChange = {
+  film?: FilmData
+  /** Numbers the frames in the order of the photos. */
+  first_frame?: number
+}
+type FilmDataOfPhoto = { asset_id: string; film: FilmData }
+export type ChangedFilmData = FilmDataOfPhoto & { previous: FilmData }
+
+const postFilmData = (body: object) =>
+  request<ChangedFilmData[]>('/v1/image-hub/assets:film', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos for which something else is known now. */
+export const changeFilmData = (assetIds: string[], change: FilmDataChange) =>
+  postFilmData({ asset_ids: assetIds, ...change })
+
+export const restoreFilmData = (photos: FilmDataOfPhoto[]) => postFilmData({ photos })
+
+/** What was entered for other photos, the most frequent first. */
+export const listFilmData = () =>
+  request<Partial<Record<keyof FilmData, string[]>>>('/v1/image-hub/film-data')
+
+export type Place = { latitude: number; longitude: number }
+/** Without values, the photo has no place. Null stands for the place in the file. */
+type ChosenPlace = Place | { latitude: null; longitude: null } | null
+export type PhotoPlacesChange = {
+  place?: ChosenPlace
+  track?: {
+    points: [number, number, number][]
+    /** How far the clock of the camera was ahead of UTC. */
+    utc_offset_minutes: number
+    replace: boolean
+  }
+  from_file?: true
+}
+type PlaceOfPhoto = { asset_id: string; place: ChosenPlace }
+export type ChangedPlace = PlaceOfPhoto & { previous: ChosenPlace }
+
+const postPlaces = (body: object) =>
+  request<ChangedPlace[]>('/v1/image-hub/assets:place', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+/** Returns the photos that have another place now. */
+export const changePhotoPlaces = (assetIds: string[], change: PhotoPlacesChange) =>
+  postPlaces({ asset_ids: assetIds, ...change })
+
+export const restorePhotoPlaces = (photos: PlaceOfPhoto[]) => postPlaces({ photos })
+
+export type ImageHubFacet = { name: string; asset_count: number }
+export type ImageHubFacets = {
+  cameras: ImageHubFacet[]
+  lenses: ImageHubFacet[]
+  things: (ImageHubFacet & { key: string })[]
+}
+
+/** Cameras, lenses and kinds of things that occur in the library or in a project. */
 export function fetchImageHubFacets(projectId?: string) {
   return get<ImageHubFacets>('/v1/image-hub/facets', buildQueryString({ project_id: projectId }))
 }

@@ -11,15 +11,33 @@ import threading
 from pathlib import Path
 from typing import Any, Callable
 
+from .child_environment import without_secrets
+
 logger = logging.getLogger("arciva.exiftool")
 
 _READY = b"{ready}"
 _ANSWER_SECONDS = 60
 # The process needs about 30 MB, which a small computer can use otherwise.
 _IDLE_SECONDS = 60
+_MOST_MEMORY = 2 * 1024**3
 # Windows has its own encoding of names, and opens a console for each program.
 FILE_NAME_OPTIONS = ["-charset", "filename=utf8"] if sys.platform == "win32" else []
+#: Lets exiftool write the tags of Arciva. It has to be the first option.
+OWN_TAGS = ["-config", str(Path(__file__).with_name("exiftool.config"))]
+#: In every file that has them.
+OWN_NAMESPACE = b"https://github.com/JoMe92/arciva/ns/"
 NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _limit_memory(process: subprocess.Popen) -> None:
+    """A prepared file could ask for all of it. Only Linux limits a running program."""
+    if sys.platform == "linux":
+        import resource
+
+        try:
+            resource.prlimit(process.pid, resource.RLIMIT_AS, (_MOST_MEMORY,) * 2)
+        except (OSError, ValueError):
+            logger.warning("exiftool runs without a limit for its memory")
 
 
 class ExifToolError(RuntimeError):
@@ -89,7 +107,9 @@ class ExifTool:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT if self._messages else subprocess.DEVNULL,
                 creationflags=NO_CONSOLE,
+                env=without_secrets(),
             )
+            _limit_memory(process)
         assert process.stdin and process.stdout
         # Ends the reading below if a file makes exiftool hang.
         watchdog = threading.Timer(self._answer_seconds, process.kill)

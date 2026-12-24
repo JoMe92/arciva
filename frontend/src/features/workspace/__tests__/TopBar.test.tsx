@@ -23,6 +23,10 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   setShowJPEG: vi.fn(),
   showRAW: true,
   setShowRAW: vi.fn(),
+  showVideos: true,
+  setShowVideos: vi.fn(),
+  showExports: true,
+  setShowExports: vi.fn(),
   onlyPicked: false,
   setOnlyPicked: vi.fn(),
   hideRejected: false,
@@ -105,16 +109,17 @@ describe('TopBar layout', () => {
           onTurn={vi.fn()}
           onUpright={vi.fn()}
           onChangeDate={vi.fn()}
+          onChangeTexts={vi.fn()}
           onRemove={vi.fn()}
         />
       </ThemeProvider>
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
-      (item) => item.textContent
+      (item) => item.dataset.menuLabel
     )
     expect(names).toEqual([
-      'Auto enhance',
+      'Auto',
       'Social media image',
       'Copy edits',
       'Paste edits to 3 photos',
@@ -122,9 +127,11 @@ describe('TopBar layout', () => {
       'Turn right',
       'Turn upright',
       'Change capture date',
+      'Title and keywords',
       'Remove from project',
       'Move to trash',
       'Stack RAW pairs',
+      'Next photo after rating',
       'Dark theme',
       'Settings',
       'Log out',
@@ -132,6 +139,27 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('resets the filters from the header where there is no row for them', () => {
+    const onResetFilters = vi.fn()
+    const bar = (resetInHeader: boolean) => (
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="grid"
+          layout="mobile"
+          filterCount={2}
+          onResetFilters={onResetFilters}
+          resetInHeader={resetInHeader}
+        />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar(false))
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull()
+    rerender(bar(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    expect(onResetFilters).toHaveBeenCalledOnce()
   })
 
   it('leaves out what needs a photo while none is selected', () => {
@@ -151,7 +179,7 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW pairs', 'Dark theme', 'Settings'])
+    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Dark theme', 'Settings'])
   })
 
   it('starts one automatic correction', () => {
@@ -180,4 +208,30 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo last edit' }))
     expect(onUndo).toHaveBeenCalledOnce()
   })
+})
+
+it('switches the film studio on and off', () => {
+  mockMatchMedia()
+  const onToggleFilmStudio = vi.fn()
+  const bar = (layout: 'desktop' | 'mobile', filmStudio: boolean) => (
+    <ThemeProvider>
+      <TopBar
+        {...baseProps}
+        view="grid"
+        layout={layout}
+        filmStudio={filmStudio}
+        onToggleFilmStudio={onToggleFilmStudio}
+      />
+    </ThemeProvider>
+  )
+  const { rerender } = render(bar('desktop', false))
+  const button = screen.getByRole('button', { name: 'Film studio' })
+  expect(button).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(button)
+  expect(onToggleFilmStudio).toHaveBeenCalledTimes(1)
+
+  rerender(bar('mobile', true))
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Film studio' }))
+  expect(onToggleFilmStudio).toHaveBeenCalledTimes(2)
 })

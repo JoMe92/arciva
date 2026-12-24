@@ -9,7 +9,9 @@ updates:
 
   # Maintain Python dependencies
   - package-ecosystem: "pip"
-    directory: "/backend"
+    directories:
+      - "/backend"
+      - "/packaging"
     schedule:
       interval: "weekly"
     target-branch: "develop"
@@ -21,9 +23,30 @@ updates:
       interval: "weekly"
     target-branch: "develop"
 
+  # Maintain the app for Android
+  - package-ecosystem: "gradle"
+    directory: "/mobile/android"
+    schedule:
+      interval: "weekly"
+    target-branch: "develop"
+
   # Maintain the website of the user guide
   - package-ecosystem: "npm"
     directory: "/website"
+    schedule:
+      interval: "weekly"
+    target-branch: "develop"
+
+  # Maintain the native module
+  - package-ecosystem: "cargo"
+    directory: "/native"
+    schedule:
+      interval: "weekly"
+    target-branch: "develop"
+
+  # Maintain the base images
+  - package-ecosystem: "docker"
+    directory: "/"
     schedule:
       interval: "weekly"
     target-branch: "develop"

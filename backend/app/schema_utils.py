@@ -7,6 +7,7 @@ from typing import Iterable
 from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.schema import CreateIndex
 
 from .db import engine as async_engine, Base
 
@@ -25,6 +26,29 @@ _SCHEMA_LOCK_ID = 727_482
 
 # Columns that tables from earlier versions may lack.
 ADDED_COLUMNS = {
+    "users": (
+        "originals_folder",
+        "is_owner",
+        "locked_at",
+        "deleted_at",
+        "totp_secret",
+        "totp_enabled_at",
+        "totp_last_step",
+        "recovery_codes",
+        "devices_seen_at",
+    ),
+    "user_sessions": ("device", "ip_address", "new_device"),
+    "galleries": (
+        "password_hash",
+        "views",
+        "last_viewed_at",
+        "sealed_token",
+        "selection",
+        "selection_limit",
+        "selection_sent_at",
+        "selection_message",
+        "project_id",
+    ),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "trashed_at",
@@ -32,10 +56,19 @@ ADDED_COLUMNS = {
         "lens",
         "search_terms",
         "keywords",
+        "texts",
+        "film",
+        "place",
         "turn",
         "date_chosen",
+        "latitude",
+        "longitude",
+        "developed",
+        "changed_at",
     ),
-    "project_assets": ("removed_at",),
+    "project_assets": ("removed_at", "stack_id"),
+    "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
+    "export_jobs": ("skipped",),
 }
 
 
@@ -60,6 +93,37 @@ def _add_missing_columns(conn: Connection) -> None:
             column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
             logger.info("ensure_base_schema: added %s.%s", table, name)
+            if (table, name) == ("assets", "latitude"):
+                # The worker then reads the known metadata of all photos again.
+                conn.execute(text("UPDATE assets SET search_terms = NULL"))
+            if (table, name) == ("galleries", "sealed_token"):
+                _seal_gallery_links(conn)
+            if (table, name) == ("users", "is_owner"):
+                # Whoever set up the server created the first account.
+                conn.execute(
+                    text(
+                        "UPDATE users SET is_owner = (id = (SELECT id FROM users "
+                        "ORDER BY created_at, id LIMIT 1))"
+                    )
+                )
+
+
+def _seal_gallery_links(conn: Connection) -> None:
+    """Earlier versions stored the links so that everybody could read them."""
+    from .services import sealed
+
+    rows = conn.execute(text("SELECT id, token FROM galleries")).all()
+    for gallery_id, token in rows:
+        conn.execute(
+            text(
+                "UPDATE galleries SET token = :found, sealed_token = :box WHERE id = :id"
+            ),
+            {
+                "found": sealed.fingerprint(token),
+                "box": sealed.seal(token),
+                "id": gallery_id,
+            },
+        )
 
 
 def _allow_exports_without_project(conn: Connection) -> None:
@@ -92,7 +156,8 @@ def _add_missing_indexes(conn: Connection) -> None:
     """`create_all` skips the indexes of tables that already exist."""
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
-            index.create(conn, checkfirst=True)
+            # `checkfirst` does not see indexes of expressions in SQLite.
+            conn.execute(CreateIndex(index, if_not_exists=True))
 
 
 def _repair_references(conn: Connection) -> None:

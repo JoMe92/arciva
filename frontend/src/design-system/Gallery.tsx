@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
+import ActiveFilters from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu } from '../components/OverflowMenu'
@@ -133,7 +134,13 @@ function Buttons() {
         </button>
         <OverflowMenu
           items={[
-            { key: 'export', label: 'Export', icon: <ExportIcon />, onSelect: nothing },
+            {
+              key: 'export',
+              label: 'Export',
+              icon: <ExportIcon />,
+              shortcut: 'E',
+              onSelect: nothing,
+            },
             { key: 'stack', label: 'Stack RAW pairs', checked: true, onSelect: nothing },
             {
               key: 'settings',
@@ -223,6 +230,14 @@ function Choices() {
           </button>
         ))}
       </div>
+      <ActiveFilters
+        filters={tags.map((tag) => ({
+          label: tag,
+          onRemove: () => setTags(tags.filter((one) => one !== tag)),
+        }))}
+        summary="4 of 23 photos"
+        onClear={() => setTags([])}
+      />
       <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
         Reachable in this network
         <input

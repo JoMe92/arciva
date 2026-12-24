@@ -8,6 +8,7 @@ from pathlib import Path as _P
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
     async_sessionmaker,
@@ -32,6 +33,15 @@ def event_loop():
     loop = asyncio.new_event_loop()
     yield loop
     loop.close()
+
+
+@pytest.fixture(autouse=True)
+def own_lock_for_names(monkeypatch):
+    # Each test has its own event loop. A lock stays with the first one in which
+    # two photos wait for it, and fails in all others.
+    from backend.app.services import original_places
+
+    monkeypatch.setattr(original_places, "_choosing", asyncio.Lock())
 
 
 @pytest.fixture(scope="session")
@@ -63,6 +73,7 @@ def test_settings(temp_fs_root):
         redis_url = "redis://127.0.0.1:6379/0"
         fs_root = str(temp_fs_root)
         fs_uploads_dir = str(temp_fs_root / "uploads")
+        originals_dir = ""
         fs_originals_dir = str(temp_fs_root / "originals")
         fs_derivatives_dir = str(temp_fs_root / "derivatives")
         fs_exports_dir = str(temp_fs_root / "exports")
@@ -74,12 +85,20 @@ def test_settings(temp_fs_root):
         export_retention_hours = 24
         trash_retention_days = 30
         ai_program = "claude"
+        ai_photos_at_once = 2
+        map_tiles_url = ""
+        map_tiles_attribution = ""
         claude_path = "claude-of-the-tests"
         claude_model = "test-model"
         claude_chat_model = "test-chat-model"
         codex_path = "codex-of-the-tests"
         codex_model = ""
         ai_config_root = str(temp_fs_root / "ai")
+        setup_code = SecretStr("")
+        allowed_hosts = ""
+        max_requests_per_minute = 0
+        max_storage_gb_per_account = 0
+        max_megapixels = 250
 
     # Ensure env var points to test DB before importing app modules
     os.environ["APP_DB_PATH"] = _S.app_db_path
@@ -122,7 +141,10 @@ async def mock_user(TestSessionLocal):
         user = await session.get(models.User, user_id)
         if not user:
             user = models.User(
-                id=user_id, email="test@example.com", password_hash="mock"
+                id=user_id,
+                email="test@example.com",
+                password_hash="mock",
+                is_owner=True,
             )
             session.add(user)
             await session.commit()
@@ -154,9 +176,10 @@ def app(test_settings, TestSessionLocal, test_engine):
     schema_utils.async_engine = test_engine  # type: ignore[assignment]
 
     # Services that spin up their own sessions (e.g. background tasks)
-    from backend.app.services import export_jobs
+    from backend.app.services import export_jobs, galleries
 
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
+    galleries.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     # override get_current_user
     from backend.app import security
@@ -169,9 +192,12 @@ def app(test_settings, TestSessionLocal, test_engine):
             id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
             email="test@example.com",
             password_hash="mock",
+            is_owner=True,
         )
 
     security.get_current_user = _get_current_user_override
+    # Most tests do not log in.
+    security.has_signed_session = lambda _: True
 
     # Import here after overrides so modules see test settings
     from backend.app.main import create_app
@@ -202,3 +228,10 @@ def no_orientation_model(monkeypatch):
     from backend.app.services import upright
 
     monkeypatch.setattr(upright, "is_available", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def no_attempts_of_other_tests():
+    from backend.app.services import attempts
+
+    attempts.forget_all()

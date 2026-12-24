@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { getAi, type AiState } from '../../shared/api/ai'
 
 export const AI_KEY = ['ai']
@@ -22,31 +21,3 @@ export function useAi(checkEvery?: (state: AiState | undefined) => number | fals
   })
 }
 
-/** Calls back whenever the AI has finished more photos. */
-export function useAnalyzedPhotos(onAnalyzed: () => void) {
-  const done = useAi().data?.done
-  const known = useRef<number | undefined>(undefined)
-  const callback = useRef(onAnalyzed)
-  useEffect(() => {
-    callback.current = onAnalyzed
-  }, [onAnalyzed])
-  useEffect(() => {
-    if (done === undefined) return
-    if (known.current !== undefined && done > known.current) callback.current()
-    known.current = done
-  }, [done])
-}
-
-/** Brings descriptions, ratings and turned photos to all pages. */
-export function AnalysisUpdates() {
-  const queryClient = useQueryClient()
-  useAnalyzedPhotos(() => {
-    void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        /^(asset-detail|ai-suggestions|imagehub-|project-matches|projects$)/.test(
-          String(queryKey[0])
-        ),
-    })
-  })
-  return null
-}

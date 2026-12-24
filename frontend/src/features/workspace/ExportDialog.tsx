@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import { SkippedPhotos } from './SkippedPhotos'
 import {
   exportAsImages,
   exportSelectedPhotos,
@@ -67,6 +68,7 @@ function ExportContent({
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
   const [result, setResult] = useState<Result | null>(null)
+  const [skipped, setSkipped] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -93,6 +95,7 @@ function ExportContent({
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
+    setSkipped([])
     setProgress({ completed: 0, total: count })
     rememberExportSettings(settings)
     const payload: ExportPhotosPayload = {
@@ -101,7 +104,7 @@ function ExportContent({
       ...settings,
       includeEdits,
     }
-    const options = { signal: controller.signal, onProgress: setProgress }
+    const options = { signal: controller.signal, onProgress: setProgress, onSkipped: setSkipped }
     try {
       let next: Result
       if (asImages) {
@@ -141,7 +144,7 @@ function ExportContent({
     return (
       <ModalShell
         title="Export ready"
-        subtitle={`${countPhotos(result.count)}${result.images.length ? '' : ' in a ZIP archive'}`}
+        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length ? '' : ' in a ZIP archive'}`}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className={quiet}>
@@ -153,10 +156,11 @@ function ExportContent({
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-[var(--river-700,#2C5B58)] short:hidden">
             <CheckIcon className="h-7 w-7" aria-hidden="true" />
           </span>
+          <SkippedPhotos names={skipped} />
           <p className="text-[14px]">
             {downloaded
               ? 'The download has started.'
-              : `Send ${result.count === 1 ? 'it' : 'them'} to an app, or save ${result.count === 1 ? 'it' : 'them'} to the photos of this device.`}
+              : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (

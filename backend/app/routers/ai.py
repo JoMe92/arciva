@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
+from math import ceil
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +19,7 @@ from ..services import (
     photo_suggestions,
     text_service,
 )
-from ..services.annotations import write_annotations_for_assets
+from ..services.annotations import write_later
 from ..utils.projects import ensure_project_access
 
 #: The first words are those that matter most.
@@ -41,10 +43,12 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         sign_in_command=assistants.sign_in_command(user.id) if installed else None,
         enabled=settings.enabled,
         problem=settings.problem,
+        resets_at=settings.resets_at,
         new=counts.get(None, 0),
         waiting=counts.get(models.AnalysisStatus.WAITING, 0),
         done=counts.get(models.AnalysisStatus.DONE, 0),
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
+        unexplained=await photo_analysis.count_unexplained(db, user.id),
     )
 
 
@@ -55,7 +59,7 @@ async def _require_enabled(db: AsyncSession, user: models.User) -> None:
 
 @router.get("", response_model=schemas.AiState)
 async def get_state(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     return await _state(db, user)
@@ -64,7 +68,7 @@ async def get_state(
 @router.put("", response_model=schemas.AiState)
 async def switch(
     body: schemas.AiSwitch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     """Switches the AI functions on or off."""
@@ -81,20 +85,43 @@ async def switch(
 
 @router.post("/photos", response_model=schemas.AiState, status_code=202)
 async def analyze_library(
-    db: AsyncSession = Depends(get_db),
+    body: schemas.AiAnalyze | None = None,
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
-    """Has all photos looked at that were not yet."""
+    """Has photos looked at that were not yet, or again."""
     await _require_enabled(db, user)
-    await photo_analysis.queue_photos(db, user.id)
+    wanted = body or schemas.AiAnalyze()
+    if wanted.again:
+        await photo_analysis.judge_again(db, user.id, wanted.asset_ids)
+    if not wanted.again or wanted.asset_ids:
+        await photo_analysis.queue_photos(db, user.id, wanted.asset_ids)
     await db.commit()
     return await _state(db, user)
+
+
+@router.get("/photos/{asset_id}", response_model=schemas.AiOpinion)
+async def get_opinion(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiOpinion:
+    """What the suggested rating of a photo is based on."""
+    analysis = await db.get(models.PhotoAnalysis, asset_id)
+    opinion = (
+        photo_suggestions.opinion_of(analysis)
+        if analysis and analysis.user_id == user.id
+        else None
+    )
+    if opinion is None:
+        raise HTTPException(404, "This photo was not judged yet.")
+    return opinion
 
 
 @router.post("/search", response_model=schemas.AiAnswer)
 async def search(
     body: schemas.AiQuestion,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiAnswer:
     """Finds photos by what they show and what the question means."""
@@ -106,7 +133,11 @@ async def search(
             db, user.id, body.question, body.project_id
         )
     except assistants.NotReady as exc:
-        raise HTTPException(503, str(exc)) from exc
+        headers = {}
+        if resets_at := getattr(exc, "resets_at", None):
+            left = resets_at - datetime.now(timezone.utc)
+            headers["Retry-After"] = str(max(1, ceil(left.total_seconds())))
+        raise HTTPException(503, str(exc), headers) from exc
     except (OSError, ValueError, asyncio.TimeoutError) as exc:
         raise HTTPException(502, "The search did not work. Please try again.") from exc
     return schemas.AiAnswer(photos=found.asset_ids, searched=found.searched)
@@ -115,7 +146,7 @@ async def search(
 @router.post("/notes", response_model=dict[UUID, schemas.AiNote])
 async def list_notes(
     body: schemas.PhotoIds,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, schemas.AiNote]:
     """In a few words what analyzed photos show, and how good they are."""
@@ -136,7 +167,7 @@ async def list_notes(
 @router.get("/suggestions", response_model=dict[UUID, schemas.AiSuggestion])
 async def list_suggestions(
     project_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, dict]:
     """Suggested ratings and picks of the photos in a project."""
@@ -151,8 +182,7 @@ async def list_suggestions(
 @router.post("/ratings:accept", response_model=schemas.AiRatingsAccepted)
 async def accept_ratings(
     body: schemas.AiRatingsAccept,
-    tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiRatingsAccepted:
     """Takes over suggested ratings where the user has not rated."""
@@ -160,8 +190,7 @@ async def accept_ratings(
         await ensure_project_access(db, project_id=body.project_id, user_id=user.id)
     done = await photo_suggestions.accept(db, user.id, body.asset_ids, body.project_id)
     await db.commit()
-    # Writing thousands of files takes minutes.
-    tasks.add_task(write_annotations_for_assets, done.changed)
+    write_later(done.changed)
     return schemas.AiRatingsAccepted(
         links=[state.link_id for _, state in done.changed],
         photos=len({asset.id for asset, _ in done.changed}),
@@ -173,10 +202,9 @@ async def accept_ratings(
 @router.post("/ratings:take-back", status_code=204)
 async def take_back_ratings(
     body: schemas.AiRatingsTakeBack,
-    tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     changed = await photo_suggestions.take_back(db, user.id, body.links)
     await db.commit()
-    tasks.add_task(write_annotations_for_assets, changed)
+    write_later(changed)

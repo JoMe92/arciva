@@ -1,0 +1,86 @@
+"""Users learn which photos could not be read, before they erase the memory card."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from backend.app import models
+from backend.app.services.broken_photos import ends_too_early
+from backend.tests.test_image_pipeline import USER_ID
+
+
+def _asset(name: str, user_id: uuid.UUID = USER_ID, **values) -> models.Asset:
+    return models.Asset(
+        user_id=user_id,
+        original_filename=name,
+        format="JPEG",
+        mime="image/jpeg",
+        size_bytes=1,
+        **{
+            "status": models.AssetStatus.READY,
+            "completed_at": datetime.now(timezone.utc),
+            "metadata_warnings": "EXIF_UNAVAILABLE\nDERIVATIVES_FAILED",
+            **values,
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_only_own_photos_of_the_last_days(client, TestSessionLocal):
+    now = datetime.now(timezone.utc)
+    async with TestSessionLocal() as db:
+        stranger = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="x"
+        )
+        db.add(stranger)
+        await db.flush()
+        db.add_all(
+            [
+                _asset("no-picture.jpg"),
+                _asset(
+                    "failed.jpg",
+                    status=models.AssetStatus.ERROR,
+                    metadata_warnings=None,
+                ),
+                _asset("half.jpg", metadata_warnings="INCOMPLETE_FILE"),
+                _asset("good.jpg", metadata_warnings="EXIF_UNAVAILABLE"),
+                _asset("old.jpg", completed_at=now - timedelta(days=30)),
+                _asset("trashed.jpg", trashed_at=now),
+                _asset("somebody-else.jpg", stranger.id),
+            ]
+        )
+        await db.commit()
+    broken = (await client.get("/v1/processing")).json()["broken"]
+    names = {photo["name"] for photo in broken}
+    assert {"no-picture.jpg", "failed.jpg", "half.jpg"} <= names
+    assert not names & {"good.jpg", "old.jpg", "trashed.jpg", "somebody-else.jpg"}
+
+
+def _jpeg(**options) -> bytes:
+    noise = np.random.default_rng(1).integers(0, 255, (200, 300, 3), "uint8")
+    with BytesIO() as buffer:
+        Image.fromarray(noise).save(buffer, "JPEG", **options)
+        return buffer.getvalue()
+
+
+def test_files_that_end_too_early(tmp_path):
+    # A thumbnail in the metadata must not be taken for the end of the photo.
+    exif = b"Exif\x00\x00" + _jpeg()[-200:]
+    path = tmp_path / "photo.jpg"
+    for photo in (_jpeg(), _jpeg(exif=exif), _jpeg(progressive=True, exif=exif)):
+        for data, damaged in (
+            (photo, False),
+            (photo + b"more of the camera", False),
+            (photo[: len(photo) // 2], True),
+            (photo[:100], True),
+        ):
+            path.write_bytes(data)
+            assert ends_too_early(path) is damaged
+    path.write_bytes(b"no photo at all")
+    assert not ends_too_early(path)

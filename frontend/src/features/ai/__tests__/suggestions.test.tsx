@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CullingBar } from '../../workspace/components/MobileComponents'
 import MeaningSearchBar from '../MeaningSearchBar'
-import { acceptedMessage, openSuggestion } from '../suggestions'
+import { acceptedMessage, openSuggestion, shownStars } from '../suggestions'
 import { AI_KEY } from '../useAi'
 import { useMeaningSearch } from '../useMeaningSearch'
 
@@ -23,6 +23,14 @@ describe('suggestions', () => {
     expect(openSuggestion({ ...PHOTO, rating: 1 }, all)).toBeNull()
     expect(openSuggestion({ ...PHOTO, rejected: true }, all)).toBeNull()
     expect(openSuggestion({ ...PHOTO, id: 'two' }, all)).toBeNull()
+  })
+
+  it('count as stars until the user has decided', () => {
+    const all = { one: SUGGESTION }
+    expect(shownStars(PHOTO, all)).toBe(4)
+    expect(shownStars({ ...PHOTO, rating: 2 }, all)).toBe(2)
+    expect(shownStars({ ...PHOTO, picked: true }, all)).toBe(0)
+    expect(shownStars({ ...PHOTO, id: 'two' }, all)).toBe(0)
   })
 
   it('are only taken over when asked to', () => {
@@ -79,6 +87,28 @@ describe('suggestions', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Urlaub am Berg' } })
     expect(screen.getByRole('button', { name: 'Search by meaning' })).toBeTruthy()
     expect(bodies).toHaveLength(1)
+  })
+
+  it('says when a search at the limit is worth another try', async () => {
+    const client = new QueryClient()
+    client.setQueryData(AI_KEY, { enabled: true, done: 3 })
+    vi.stubGlobal('fetch', async (_: string, init?: RequestInit) =>
+      init?.body
+        ? Response.json(
+            { detail: 'The 5-hour limit is reached.' },
+            { status: 503, headers: { 'Retry-After': '60' } }
+          )
+        : Response.json({ enabled: true, done: 3 })
+    )
+    const Search = () => <MeaningSearchBar meaning={useMeaningSearch('Meer')} />
+    render(
+      <QueryClientProvider client={client}>
+        <Search />
+      </QueryClientProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Search by meaning' }))
+    expect(await screen.findByText(/^The 5-hour limit is reached\. It ends /)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
   it.each([

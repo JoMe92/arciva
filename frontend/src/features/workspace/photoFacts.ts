@@ -1,6 +1,15 @@
 import type { AssetDetail } from '../../shared/api/assets'
+import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
-import type { InspectorField } from './types'
+import type { InspectorField, Photo } from './types'
+
+/** What the badge of a photo says. */
+export const typeLabel = ({
+  type,
+  exported,
+  displayType,
+}: Pick<Photo, 'type' | 'exported' | 'displayType'>) =>
+  displayType ?? (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type)
 
 type Metadata = Record<string, unknown> | null | undefined
 
@@ -51,10 +60,16 @@ export function formatBytes(size: number): string {
   return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
 }
 
-function formatExposure(metadata: Metadata): string | null {
-  const aperture = toNumber(pick(metadata, ['fnumber', 'aperturevalue', 'aperture']))
-  const shutter = toNumber(pick(metadata, ['exposuretime', 'shutterspeedvalue', 'shutterspeed']))
-  const iso = toNumber(pick(metadata, ['iso', 'isospeedratings', 'photographicsensitivity']))
+function formatExposure(metadata: Metadata, film?: FilmData | null): string | null {
+  const aperture = toNumber(
+    film?.aperture ?? pick(metadata, ['fnumber', 'aperturevalue', 'aperture'])
+  )
+  const shutter = toNumber(
+    film?.shutter ?? pick(metadata, ['exposuretime', 'shutterspeedvalue', 'shutterspeed'])
+  )
+  const iso = toNumber(
+    film?.iso ?? pick(metadata, ['iso', 'isospeedratings', 'photographicsensitivity'])
+  )
   const focal = toNumber(pick(metadata, ['focallength']))
   const parts = [
     aperture && `f/${rounded(aperture, 1)}`,
@@ -72,7 +87,15 @@ const asText = (value: unknown) =>
 /** Elsewhere, only RAW files and all others are told apart. */
 function fileType(name: string, type: string) {
   const extension = /\.(\w+)$/.exec(name)?.[1].toUpperCase()
+  if (type === 'VIDEO') return `Video (${extension ?? 'unknown'})`
   return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
+}
+
+function formatPlace({ latitude, longitude }: AssetDetail): string {
+  if (latitude == null || longitude == null) return 'Unknown'
+  const part = (value: number, [positive, negative]: string) =>
+    `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
+  return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
 }
 
 /** What a photographer wants to know, followed by the data of the file. */
@@ -86,20 +109,40 @@ export function buildPhotoFacts(
   }
 ): InspectorField[] {
   const metadata = detail?.metadata
+  // The file only knows the scanner, or the camera that took a picture of the film.
+  const film = detail?.film
+  const roll = [
+    film?.roll && `Roll ${film.roll}`,
+    film?.frame != null && `Frame ${film.frame}`,
+  ].filter(Boolean)
   const facts: [string, string | null][] = [
+    ['Title', detail?.title || null],
     [
       'Capture Date',
       // Not the date in the file, which may be corrected.
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
-    ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
-    ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
-    ['Exposure', formatExposure(metadata)],
+    ['Place', detail ? formatPlace(detail) : null],
+    ['Camera', film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
+    [
+      'Lens',
+      // A lens of the camera that scanned the film did not take the photo.
+      film?.lens || (film?.camera ? null : asText(pick(metadata, ['lensmodel', 'lens']))),
+    ],
+    ['Exposure', formatExposure(film?.camera ? null : metadata, film)],
+    ['Film', [film?.stock, film?.format].filter(Boolean).join(' · ') || null],
+    ['Roll', roll.join(' · ') || null],
+    ['Development', film?.process || null],
+    ['Lab', film?.lab || null],
+    ['Scanner', film?.scanner || null],
     ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
     ['File Name', detail?.original_filename ?? photo.name],
     ['File Type', fileType(detail?.original_filename ?? photo.name, photo.type)],
+    ['Folder', detail?.folders?.join(', ') || null],
+    ['Origin', detail?.exported ? 'Export, not the original' : null],
     ['File Size', detail ? formatBytes(detail.size_bytes) : null],
     ['Keywords', detail?.keywords?.join(', ') || null],
+    ['Copyright', detail?.copyright || null],
     ['Import Date', formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))
@@ -134,9 +177,30 @@ export function buildMetadataRows(metadata: Metadata): InspectorField[] {
     .sort((a, b) => a.label.localeCompare(b.label))
 }
 
+/** Nothing can be shown of the photo, although the import has ended. */
+export const isBroken = ({
+  status,
+  metadataWarnings,
+}: Pick<Photo, 'status'> & Partial<Pick<Photo, 'metadataWarnings'>>) =>
+  status === 'ERROR' ||
+  status === 'MISSING_SOURCE' ||
+  Boolean(metadataWarnings?.includes('DERIVATIVES_FAILED'))
+
+/** What is wrong with the photo in a few words, or null. */
+export const problemOf = (photo: Parameters<typeof isBroken>[0]) =>
+  isBroken(photo)
+    ? 'could not be processed'
+    : photo.metadataWarnings?.includes('INCOMPLETE_FILE')
+      ? 'file is incomplete'
+      : null
+
 const WARNINGS: [RegExp, string][] = [
   [/^MISSING_ORIGINAL/, 'The original file is missing.'],
-  [/^DERIVATIVES_FAILED/, 'The preview of this photo could not be created.'],
+  [/^DERIVATIVES_FAILED/, 'This photo could not be read. The file may be damaged.'],
+  [
+    /^INCOMPLETE_FILE/,
+    'The file ends too early, so a part of the photo is missing. If you still have it on the memory card, import it again.',
+  ],
   [/^RAW_/, 'The RAW file could not be read completely, so the preview may be missing.'],
 ]
 

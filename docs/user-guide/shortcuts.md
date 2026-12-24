@@ -1,28 +1,71 @@
-# Keyboard shortcuts
+# Keyboard shortcuts and right-click
 
-On a Mac, use `Cmd` instead of `Ctrl`. Inside a project, **Keyboard shortcuts** in the menu shows the most important ones.
+Press `?` on any page to see its most important shortcuts. On a Mac, use `Cmd` instead of `Ctrl`.
+
+## Right-click
+
+A right-click shows what you can do, with the shortcut beside it:
+
+| Right-click on | Shows |
+| --- | --- |
+| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, remove |
+| A photo in the library | Open, go to its project, add to a project, turn, date, place, keywords, export, trash |
+| A photo in the trash | Restore, delete for good |
+| A project | Open, open in a new tab, settings, archive, delete |
+| A link | Open, open in a new tab, copy the link |
+| Anything else | What the page offers, the other pages, the shortcuts and the settings |
+
+- If you right-click one of several selected photos, the menu is for **all of them**. The top line says how many.
+- Videos can be neither turned nor edited, so their menu leaves these entries out.
+- **Without a mouse:** `Shift`+`F10` or the menu key opens the menu, the arrow keys move in it, `Enter` chooses and `Esc` closes it.
+- **On an Android phone or tablet**, hold a finger on a photo in the grid to select it. The actions are then at the bottom.
+- In text fields and on selected text, the menu of the browser appears, to copy and to correct the spelling. `Shift` with a right-click shows it everywhere.
+
+## Everywhere
+
+| Key | Effect |
+| --- | --- |
+| `?` | Show the shortcuts of this page |
+| `Shift`+`P` | Projects |
+| `Shift`+`L` | Library |
+| `Shift`+`A` | Archive |
+| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
 
 ## In a project
 
 | Key | Effect |
 | --- | --- |
 | `G` / `D` | Grid / detail view |
-| `←` `→`, `Home`, `End` | Move between photos |
+| `←` `→` | Move between photos |
+| `↑` `↓` | Photo above / below (grid) |
+| `Home` / `End` | First / last photo |
+| `Shift` with an arrow key, `Home` or `End` | Select all photos on the way (grid) |
+| `Enter` | Open the photo (grid) |
 | `F` | Show only the photo |
-| `1` to `5` | Stars |
-| `P` / `X` | Pick / reject |
-| `6` `7` `8` `9` `0` | Red, yellow, green, blue, purple label |
-| `Q` | Open the Edit tab (detail view) |
+| `I` | Info |
+| `1` to `5` | Stars. The same key again removes them |
+| `Shift`+`1` to `5` | Stars, and on to the next photo |
+| `0` | Remove the stars |
+| `P` / `X` | Pick / reject. The same key again takes it back |
+| `U` | Remove pick and reject |
+| `6` `7` `8` `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
+| `N` | Open or leave the [film studio](film.md) |
+| `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
 | `Y` | Before and after side by side |
 | `H` | Histogram |
 | `J` | Mark lost highlights and shadows, while the histogram is shown |
 | `C` / `V` | Copy / paste edits |
+| `Shift`+`V` | Choose which edits to paste |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Shift`+`C` | Compare two to four selected photos |
+| `S` | Slideshow of the selected photos, or of all |
 | `Ctrl`+`A` | Select all photos |
-| `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo |
+| `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
+| `Shift`+`S` | Open or close the stack |
+| `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo. Counts for edits, stars, labels, picks, rejects and stacks |
+| `E` | Export |
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
@@ -39,6 +82,26 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Close |
 
+## Slideshow
+
+| Key | Effect |
+| --- | --- |
+| `Space` | Pause / play |
+| `←` `→` | Photo before / after |
+| `Esc` | Close |
+
+## Library
+
+| Key | Effect |
+| --- | --- |
+| `/` | Search |
+| `Ctrl`+`A` | Select all photos |
+| `L` | Add the selected photos to a project |
+| `E` | Export the selected photos |
+| `R` / `Shift`+`R` | Turn the selected photos right / left |
+| `Delete` | **Move the selected photos to the trash** |
+| `Esc` | End the selection |
+
 ## Open photo in the library
 
 | Key | Effect |
@@ -47,10 +110,18 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `F` | Show only the photo |
 | `I` | Info |
+| `L` | Add to a project |
 | `E` | Export |
 | `R` / `Shift`+`R` | Turn right / left |
 | `Delete` | **Move to trash** |
 | `Esc` | Close |
+
+## Choosing photos in the library, or for a project
+
+| Key | Effect |
+| --- | --- |
+| `Ctrl`+`A` | Select all photos that are shown |
+| `Shift`+click | Select all photos from the last one you clicked |
 
 ## Similar photos
 
@@ -61,8 +132,21 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
 
+## Collages, books and films
+
+| Key | Effect |
+| --- | --- |
+| `Tab` | Go to the next photo or text |
+| `←` `→` `↑` `↓` | Move what is chosen by one millimetre or pixel, with `Shift` by ten |
+| `Delete` | Remove it from the page |
+| `Esc` | Choose nothing |
+| `Alt` + drag | Move without snapping to lines |
+| `Shift` + drag a corner | Keep the proportions |
+| `Ctrl`+`Z` | Undo, with `Shift` redo |
+
 ## Projects page
 
 | Key | Effect |
 | --- | --- |
-| `Ctrl`+`N` | New project (some browsers keep this key for a new window) |
+| `N` | New project |
+| `/` | Search |

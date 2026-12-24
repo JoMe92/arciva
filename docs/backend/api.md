@@ -1,12 +1,12 @@
 # HTTP API
 
-The web app uses this API, and you can use it in scripts. A running server describes every request and response at `/docs`, and as OpenAPI at `/openapi.json`. This page gives the overview.
+The web app uses this API, and you can use it in scripts. A server with `APP_ENV=dev` describes every request and response at `/docs`, and as OpenAPI at `/openapi.json`. This page gives the overview.
 
 > Arciva is in alpha: paths and fields can change with any release.
 
 ## Log in
 
-The API uses a session cookie, `arciva_session`, which is valid for 14 days without use, and for 90 days at most.
+The API uses a session cookie, `arciva_session` or, over HTTPS, `__Host-arciva_session`, which is valid for 14 days without use, and for 90 days at most.
 
 ```bash
 curl -c cookies.txt -H 'Content-Type: application/json' \
@@ -14,24 +14,41 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 curl -b cookies.txt http://localhost:8000/v1/projects
 ```
 
-Without a valid session, the answer is 401. After 10 wrong passwords per address and minute, it is 429. Everybody only sees their own data.
+Without a valid session, the answer is 401. After 10 wrong passwords for an account in a minute, or 30 from one address, it is 429. If the account has a second factor, the answer is 428, and the same request needs its `code` as well. Everybody only sees their own data.
+
+Changes with an `Origin` that is neither the server itself nor in `ALLOWED_ORIGINS` get 403. Scripts that send no `Origin` are not affected.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /auth/signup` | Is the first account still to be created? |
+| `GET /auth/signup` | Is the first account still to be created, and does it need the setup code? |
 | `POST /auth/signup` | Create the first account |
-| `POST /auth/accounts` | Add an account (logged in) |
 | `POST /auth/login`, `POST /auth/logout` | Start and end a session |
 | `POST /auth/password` | Change the password |
-| `GET /auth/me` | The current account |
+| `GET /auth/me` | The current account, and how many new devices it has |
+| `GET /auth/devices`, `DELETE /auth/devices/{id}` | Where the account is logged in, and log out one of them |
+| `POST /auth/devices:seen`, `/auth/devices:log-out-others` | New devices were looked at, log out all others |
+| `POST /auth/second-factor`, `PUT /auth/second-factor` | A secret for the authenticator app, then turn it on with the first code |
+| `POST /auth/second-factor:remove` | Turn it off |
+| `GET /auth/events` | What happened to the account. The owner sees all accounts with `everybody=true`. |
+
+Only for the owner, and changes need `own_password`:
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `POST /auth/accounts` | List, add |
+| `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
+| `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
 
 ## Projects
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/projects` | List, create |
+| `GET`, `POST /v1/projects` | List, create. A device can choose the `id`, and send the same project again if the answer got lost |
 | `GET`, `PATCH`, `DELETE /v1/projects/{id}` | Read, change, delete. Deleting needs `confirm_title`; `delete_assets` moves the photos to the trash. |
+| `GET /v1/projects/{id}/backup.zip` | The project with its photos and edits as one file. An interrupted download can continue. |
+| `POST /v1/projects/backups` | Make a new project of such a file, which is the body |
 | `GET /v1/projects/{id}/assets` | Photos with ratings and edits |
+| `GET /v1/projects/{id}/assets/changes?since=` | Only the photos that are new or changed |
 | `GET /v1/projects/{id}/assets/order` | Only the order of the photos |
 | `POST /v1/projects/{id}/assets:link` | Add photos from the library |
 | `POST /v1/projects/{id}/assets:remove`, `assets:restore` | Take photos out, and undo it |
@@ -39,18 +56,23 @@ Without a valid session, the answer is 401. After 10 wrong passwords per address
 | `POST /v1/projects/{id}/assets/interactions:apply` | Set stars, label, pick, reject |
 | `PATCH /v1/projects/{id}/assets/{asset_id}/quick-fix` | Save the edits |
 | `POST /v1/projects/{id}/assets/suggested-adjustments` | Automatic corrections |
+| `POST /v1/projects/{id}/assets/film-analysis` | Values that develop scans of film, and where the picture is. Nothing is saved |
 | `PUT /v1/projects/{id}/assets/{asset_id}/preview` | Choose the cover |
 
 ## Upload
 
 | Request | Purpose |
 | --- | --- |
+| `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library |
-| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token` |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, and its `sha256`. If the answer says `known`, the account has the file: skip the bytes and complete it. |
+| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
+| `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
 
-Tokens are kept in memory. A restart of the API ends open uploads, and the API must run as a single process.
+Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
+
+`PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, 422 if it does not have the announced checksum, and 507 if the disk or the account is full.
 
 ## Moving from another app
 
@@ -73,10 +95,13 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `GET /v1/assets/{id}/thumbs/256` | Small preview |
 | `GET /v1/assets/{id}/preview` | Large preview |
 | `GET /v1/assets/{id}/derivatives/{variant}` | A preview by name |
+| `GET /v1/assets/{id}/video` | The original of a video, also in parts |
 | `POST /v1/assets/{id}/region` | A sharp part of the full photo, with edits, for zooming |
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
+| `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
 | `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
@@ -89,16 +114,84 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 | Request | Purpose |
 | --- | --- |
-| `GET /v1/image-hub/assets` | Search and filter the library |
+| `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
+| `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
+| `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
-| `GET /v1/processing` | Whether a worker is running that processes imported photos |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
+| `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
+| `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
-| `POST /v1/image-hub/assets:turn`, `assets:date` | Turn photos, change the capture date |
+| `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
+| `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
+| `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
+| `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
+| `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
+| `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
+| `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
+| `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
+| `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
 | `GET /v1/image-hub/originals`, `originals.zip` | Size of all originals, and their download. An interrupted download can continue. |
+| `GET`, `PUT /v1/projects/{id}/stacks`, `POST /v1/projects/{id}/stacks:dissolve` | Stacks of a project. Each answers with all stacks |
+| `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
+| `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
+| `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
+| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
+| `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
+| `PUT /v1/shared/{token}/choices/{number}`, `POST …/choices/send` | Visitors choose a photo or write about it, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent. |
+| `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
 | `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
+
+### Changes made without a connection
+
+A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id}/assets/changes`. It sends its own with `POST /v1/device-changes`, at most 200 photos for each request:
+
+```json
+{
+  "device": "Pixel 8",
+  "sent_at": "2026-05-02T18:00:00Z",
+  "photos": [{
+    "project_id": "…",
+    "asset_id": "…",
+    "marks": {
+      "changed_at": "2026-05-02T14:00:00Z",
+      "base": { "rating": 0 },
+      "now": { "rating": 4 }
+    },
+    "edits": {
+      "changed_at": "2026-05-02T14:05:00Z",
+      "base": null,
+      "now": { "exposure": { "exposure": 0.5 } },
+      "turn": 0
+    }
+  }]
+}
+```
+
+- `base` is what the device got from the server before its change. If the server still has it, the change is saved.
+- Otherwise the later change counts. Edits that lose become a version of the photo, and the answer has its name as `version`.
+- `marks` are `rating`, `color_label` and `flag` (`none`, `picked`, `rejected`). Send only what the user changed.
+- `sent_at` is the time on the device now. It corrects a wrong clock.
+- `turn` is the `turn` of the photo in the list of the project when it was edited.
+- `result` is `saved`, `gone` (not in the project any more) or `images_missing`. In that case nothing was changed: upload the `images` with `POST /v1/assets/{id}/edit-images`, and send the photo again.
+- The same request can be sent again.
+
+## Drafts
+
+Collages, posts, photo books and films made of photos. `/docs` on a development server shows the format of the document.
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
+| `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
+| `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
+| `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
+| `GET /v1/creations/font.ttf` | The font of the texts, without a login |
 
 ## Export
 
@@ -111,7 +204,8 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | Request | Effect |
 | --- | --- |
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
-| `POST /v1/ai/photos` | Analyze photos from before |
+| `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
+| `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
 | `POST /v1/ai/search` | Search by meaning |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
@@ -122,7 +216,10 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 ## Server
 
-`GET`, `PUT /v1/network-access` opens the desktop application to other devices.
+`GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
 
-`GET /health` answers without login. `/v1/settings/*` holds server settings. The part for a different photo store is experimental and switched off.
+`GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
+
+`GET /health` answers without login. `/v1/settings/*` holds settings of the account.

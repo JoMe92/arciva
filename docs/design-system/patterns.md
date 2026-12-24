@@ -33,7 +33,8 @@ There is only one dialog at a time. It does not open by itself, and never when t
 ## Choosing
 
 - **Desktop:** a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all.
-- **Phone:** "Select" starts, a tap chooses, "Done" ends. The photos stay where they are.
+- **Right-click:** a photo outside of the selection is chosen first, one of the selection keeps it. In the library, where choosing is a mode, the menu is for the photo alone.
+- **Phone:** "Select" or holding a photo starts, a tap chooses, "Done" ends. The photos stay where they are.
 - Chosen photos have a border in `--primary` and a tick, not only a colour.
 - The number is always visible and is read out (`aria-live="polite"`).
 - Actions say what they work on: "Export 12 photos". Without a choice they are not there, or disabled.
@@ -70,7 +71,9 @@ There is only one dialog at a time. It does not open by itself, and never when t
 - Everything from the AI has the colour `--ai`, the spark, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
 - The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
-- Without AI, nothing of it is visible, and nothing is missing.
+- A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
+- The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
+- Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
 
 ## Keyboard and screen readers
 
@@ -78,7 +81,8 @@ There is only one dialog at a time. It does not open by itself, and never when t
 - Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms.
 - The focus ring is `outline-2 outline-offset-2 outline-focus` with `focus-visible:`. Where there is no room it lies inside (`-outline-offset-2`). Never remove it without a replacement.
 - Use the elements of HTML before `role`. A `div` with `onClick` is not a button.
-- Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md).
+- Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
+- One letter means the same on every page: E exports, I is the info, R turns, A adds to a project. With Shift, P, L and A go to the pages. Browsers keep many keys with Ctrl and Alt for themselves.
 - Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them.
 
 ## Wording
@@ -102,3 +106,4 @@ There is only one dialog at a time. It does not open by itself, and never when t
 | Delete for good | Delete permanently |
 | Log in, Log out | Sign in, logout |
 | Suggestion | Prediction, AI result |
+| Auto | Auto enhance |

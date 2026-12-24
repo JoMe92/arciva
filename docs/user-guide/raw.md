@@ -17,7 +17,9 @@ You import RAW files like all other photos. During the import, Arciva:
 - **corrects the lens**, so that bent lines are straight and dark corners bright, as far as the camera did so too,
 - **turns the photo upright**, if the camera was held upright.
 
-The screen, the magnified view and the export show the same result. The import of a RAW file takes longer than that of a JPEG, several seconds for each photo on a Raspberry Pi 5. Opening, magnifying and editing are fast after that.
+The screen, the magnified view and the export show the same result.
+
+**You do not wait for this.** At first, you see the picture that the camera stored in the file, and can already rate and edit the photo. Arciva develops it as soon as no import is waiting, which takes several seconds for each photo on a Raspberry Pi 5. The colours can change a little at that moment. Opening, magnifying and editing are fast after that.
 
 ## Choose a camera profile
 
@@ -38,7 +40,7 @@ Cameras offer looks such as Classic Chrome or Vivid. A JPEG has the look built i
 
 The profile comes first, and all other edits build on it. Choose it before you change exposure or colours. You can change it later without losing the other edits.
 
-It is saved, undone, reset, copied and exported like other edits. It is also part of [your own looks](editing.md#your-own-looks). A look without a profile leaves the profile of the photo as it is. The [assistant](suggestions.md#assistant) can set it too: "Use Classic Chrome for these photos."
+It is saved, undone, reset, copied and exported like other edits. It is also part of [your own looks](editing.md#looks). A look without a profile leaves the profile of the photo as it is. The [assistant](suggestions.md#assistant) can set it too: "Use Classic Chrome for these photos."
 
 The tool only appears for RAW photos. JPEG and other finished pictures have no profile.
 

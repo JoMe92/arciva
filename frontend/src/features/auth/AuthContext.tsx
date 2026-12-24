@@ -3,13 +3,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
 import { forgetImport } from '../hub/importPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { openOutbox, sendNow } from '../../shared/saving/outbox'
+import { forgetVisits } from '../workspace/lastVisit'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
   initializing: boolean
-  login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, code?: string) => Promise<void>
+  signup: (email: string, password: string, setupCode?: string) => Promise<void>
   logout: () => Promise<void>
+  /** Shows a change of the own account at once. */
+  noteChange: (change: Partial<authApi.AuthUser>) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -47,6 +51,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
+  useEffect(() => {
+    if (!initializing) openOutbox(user?.id ?? null)
+  }, [initializing, user])
+
   // The session expired, or another device changed the password.
   useEffect(() => {
     const end = () => {
@@ -58,8 +66,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [queryClient])
 
   const handleLogin = useCallback(
-    async (email: string, password: string) => {
-      const nextUser = await authApi.login({ email: normalizeEmail(email), password })
+    async (email: string, password: string, code?: string) => {
+      const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       queryClient.clear()
       setUser(nextUser)
     },
@@ -67,8 +75,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleSignup = useCallback(
-    async (email: string, password: string) => {
-      const nextUser = await authApi.signup({ email: normalizeEmail(email), password })
+    async (email: string, password: string, setupCode?: string) => {
+      const nextUser = await authApi.signup({
+        email: normalizeEmail(email),
+        password,
+        setup_code: setupCode,
+      })
       queryClient.clear()
       setUser(nextUser)
     },
@@ -76,14 +88,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleLogout = useCallback(async () => {
+    // What cannot be sent now stays on this device for the next login.
+    await Promise.race([sendNow(), new Promise((done) => setTimeout(done, 3000))])
     await authApi.logout().catch((error: { status?: number }) => {
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
     forgetImport()
+    forgetVisits()
     queryClient.clear()
     setUser(null)
   }, [queryClient])
+
+  const noteChange = useCallback(
+    (change: Partial<authApi.AuthUser>) =>
+      setUser((current) => current && { ...current, ...change }),
+    []
+  )
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -92,8 +113,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login: handleLogin,
       signup: handleSignup,
       logout: handleLogout,
+      noteChange,
     }),
-    [user, initializing, handleLogin, handleSignup, handleLogout]
+    [user, initializing, handleLogin, handleSignup, handleLogout, noteChange]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

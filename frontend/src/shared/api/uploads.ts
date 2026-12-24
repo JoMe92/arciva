@@ -5,12 +5,25 @@ export type InitUploadPayload = {
   filename: string
   sizeBytes: number
   mimeType: string
+  /** Where the file was, from the folder that was chosen. */
+  folder?: string
+  /** SHA-256 of the file, so that it is not sent if it is already there. */
+  sha256?: string
 }
 
 export type InitUploadResponse = {
   assetId: string
   uploadToken: string
   maxBytes: number
+  /** The account has this file. It is only completed, not sent. */
+  known: boolean
+}
+
+type InitAnswer = {
+  asset_id: string
+  upload_token: string
+  max_bytes: number
+  known?: boolean
 }
 
 export type PutUploadResponse = {
@@ -35,22 +48,23 @@ export async function initUpload(
       filename: payload.filename,
       size_bytes: payload.sizeBytes,
       mime: payload.mimeType,
+      folder: payload.folder,
+      sha256: payload.sha256,
     }),
   })
 
   if (!res.ok) throw await errorFrom(res)
 
-  const data = (await res.json()) as { asset_id: string; upload_token: string; max_bytes: number }
+  const data = (await res.json()) as InitAnswer
   return {
     assetId: data.asset_id,
     uploadToken: data.upload_token,
     maxBytes: data.max_bytes,
+    known: data.known ?? false,
   }
 }
 
-export async function initDirectUpload(
-  payload: InitUploadPayload
-): Promise<InitUploadResponse> {
+export async function initDirectUpload(payload: InitUploadPayload): Promise<InitUploadResponse> {
   const res = await fetch(requireBase(`/v1/uploads/init`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -59,34 +73,49 @@ export async function initDirectUpload(
       filename: payload.filename,
       size_bytes: payload.sizeBytes,
       mime: payload.mimeType,
+      folder: payload.folder,
+      sha256: payload.sha256,
     }),
   })
 
   if (!res.ok) throw await errorFrom(res)
 
-  const data = (await res.json()) as { asset_id: string; upload_token: string; max_bytes: number }
+  const data = (await res.json()) as InitAnswer
   return {
     assetId: data.asset_id,
     uploadToken: data.upload_token,
     maxBytes: data.max_bytes,
+    known: data.known ?? false,
   }
 }
 
+/** How many bytes the server has of a file whose upload broke off. */
+export async function receivedBytes(assetId: string, token: string): Promise<number> {
+  const res = await fetch(requireBase(`/v1/uploads/${assetId}`), {
+    headers: { 'X-Upload-Token': token },
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return ((await res.json()) as { received: number }).received
+}
+
+/** Sends a file, or with an offset only the rest of it. */
 export function putUpload(
   assetId: string,
   file: Blob,
   token: string,
-  onProgress?: (event: ProgressEvent<EventTarget>) => void
+  onProgress?: (sent: number) => void,
+  offset = 0
 ): Promise<PutUploadResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', requireBase(`/v1/uploads/${assetId}`))
     xhr.withCredentials = true
     xhr.setRequestHeader('X-Upload-Token', token)
+    if (offset) xhr.setRequestHeader('Upload-Offset', String(offset))
 
-    xhr.upload.onprogress = (event) => {
-      if (onProgress) onProgress(event)
-    }
+    xhr.upload.onprogress = (event) => onProgress?.(offset + event.loaded)
 
     xhr.onerror = () => {
       reject(new Error('Network error while uploading file'))
@@ -107,7 +136,7 @@ export function putUpload(
       }
     }
 
-    xhr.send(file)
+    xhr.send(offset ? file.slice(offset) : file)
   })
 }
 

@@ -18,6 +18,8 @@ export type AgentAnswer = {
   text: string
   /** Why there is no answer. */
   problem: string | null
+  /** When the limit of the plan ends, if that is the problem and known. */
+  resets_at?: string | null
   steps: { label: string; state: 'working' | 'done' | 'failed' | 'declined' }[]
   photos: AgentPhoto[]
   /** With those that are not in the list. */

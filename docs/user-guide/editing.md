@@ -8,12 +8,17 @@ Edits belong to the project. In another project, the same photo can look differe
 
 ## Basics
 
+- **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. `Ctrl`+`S` sends them at once.
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
-- **Reset one value:** click or tap the number next to its slider.
-- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu.
+- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
+- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
+- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
+
+Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
 
 ## Automatic corrections
 
@@ -23,30 +28,47 @@ Edits belong to the project. In another project, the same photo can look differe
 
 | Tool | What you can change |
 | --- | --- |
-| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
-| **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. |
-| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
-| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. |
+| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
+| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
+| **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
+| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
+| **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
+| **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
+| **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
+| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
 | **Split Toning** | One colour for the shadows and one for the highlights, and the balance between them. |
-| **Detail & Denoise** | Sharpening, clarity, dehaze, and noise reduction for brightness and colour. |
+| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity, dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
+| **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
+
+The tools you need most are open, the others are closed. Arciva remembers on this device which ones you open or close. A dot beside a name shows that you have changed something there.
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
+For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
+
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 
-![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tools HSL and Split Toning](images/tool-hsl.webp "HSL and split toning") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
+![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
-![The tools Looks, Crop and Exposure](images/tool-looks.webp "Looks and crop") ![The tools Vignette and Geometry](images/tool-effects.webp "Vignette and geometry")
+![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
+
+## Change a single colour
+
+1. Open **Point Color** and choose **Take a color**.
+2. Tap the colour in the photo.
+3. Change its hue, saturation and brightness. **Range** says how different a colour may be to change as well.
+
+**Even out** makes similar colours more alike, for example red spots on skin. A photo can have up to eight colours. On a layer, the tool changes only the colours inside its mask.
 
 ## Layers: change only a part
 
-A layer has its own exposure, colours, curves, HSL, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
+A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
 1. Open **Layers** and choose **Add layer**.
 2. Choose where the layer applies:
@@ -81,9 +103,19 @@ For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo
 
 **Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds.
 
-## Your own looks
+## Looks
+
+Open **Looks**: each one is shown on your own photo. After you have chosen one, **Strength** makes it weaker, down to a hint.
 
 When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
+
+## Versions of a photo
+
+To keep a result and try something else, open **Versions**, enter a name and press **Save**. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
+
+A version belongs to the photo in this project. If you save under a name that already exists, that version is replaced. The original photo stays as it is, and versions need almost no space. A photo can have up to 50.
+
+An export uses the edits that the photo shows at that moment. To export several versions, choose and export one after the other.
 
 ## Turn photos
 

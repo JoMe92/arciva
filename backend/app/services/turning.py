@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import videos
 from .derivatives import (
     DERIVATIVE_SIZES,
     create_missing_derivatives,
@@ -125,7 +126,8 @@ async def turn_photos(
                 )
                 .execution_options(populate_existing=True)
             )
-            if asset is None:
+            # The original of a video is shown, which stays as it is.
+            if asset is None or videos.supports(asset.original_filename):
                 continue
             asset.turn = ((asset.turn or 0) + quarters) % 4
             if quarters % 2:
@@ -141,18 +143,24 @@ async def turn_photos(
                 logger.warning("turn_photos: asset=%s failed: %s", asset_id, exc)
                 await db.rollback()
                 continue
-            states = await db.scalars(
-                select(models.MetadataState)
-                .join(
-                    models.ProjectAsset,
-                    models.ProjectAsset.id == models.MetadataState.link_id,
+            for table in (models.MetadataState, models.EditVersion):
+                rows = await db.scalars(
+                    select(table)
+                    .join(models.ProjectAsset, models.ProjectAsset.id == table.link_id)
+                    .where(models.ProjectAsset.asset_id == asset_id)
+                    # Photos that were removed from a project can come back.
+                    .execution_options(populate_existing=True, include_deleted=True)
                 )
-                .where(models.ProjectAsset.asset_id == asset_id)
-                # Photos that were removed from a project can come back.
-                .execution_options(populate_existing=True, include_deleted=True)
-            )
-            for state in states:
-                state.edits = turn_edits(state.edits, quarters)
+                for row in rows:
+                    row.edits = turn_edits(row.edits, quarters)
             await db.commit()
+            was_developed = asset.developed
+            await db.refresh(asset, ["developed"])
+            if asset.developed != was_developed:
+                # Meanwhile, the photo got other files for its old orientation.
+                await create_missing_derivatives(
+                    db, asset, storage, tuple(DERIVATIVE_SIZES)
+                )
+                await db.commit()
             turned.append(asset_id)
     return turned

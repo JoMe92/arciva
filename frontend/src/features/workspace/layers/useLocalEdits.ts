@@ -1,12 +1,21 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createLayerLook, type QuickFixState } from '../quickFixState'
+import {
+  createLayerLook,
+  focusLayer,
+  MAX_POINT_COLORS,
+  NEW_POINT_COLOR,
+  unfocusLayer,
+  type QuickFixState,
+} from '../quickFixState'
 import { encodePng } from '../../../shared/png'
 import { storeEditImage } from '../../../shared/api/editImages'
+import { needsPlainValues } from '../film/develop'
+import { withEnd } from '../film/profiles'
 import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
-import { findHealSource, type PhotoSource } from '../worker/client'
+import { findHealSource, renderColor, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
 import {
   createMaskPart,
@@ -17,7 +26,8 @@ import {
   moveLayer,
   newId,
 } from './layerState'
-import { colorAt, photoPixels } from './photoPixels'
+import { hslOf, stepsBeforePointColors } from './pointColor'
+import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 
 export type RetouchKind = 'heal' | 'clone' | 'remove'
@@ -26,6 +36,10 @@ export type PhotoTool =
   | { type: 'mask'; part: number }
   /** Chooses an object for a new layer, or for a new part of the chosen one. */
   | { type: 'object'; op: MaskPart['op'] | null }
+  /** Takes a color for a new point color, or for the one at `index`. */
+  | { type: 'point'; index: number | null }
+  /** Takes the value of a scan of film that becomes black or white. */
+  | { type: 'film'; end: 'black' | 'white' }
   | { type: RetouchKind }
 
 /** How an object was found, as long as its mask is the same. */
@@ -211,7 +225,7 @@ export function useLocalEdits({
       retouch: prev.retouch.map((old, at) => (at === index ? step : old)),
     })
     const storeMask = async (found: FoundObject, answer: number): Promise<string> => {
-      const photo = await photoPixels(source!.url, PREVIEW_EDGE)
+      const photo = await photoPixels(source!.url, PREVIEW_EDGE, source!.film)
       const mask = await exactMask(found.masks[answer], photo)
       return storeEditImage(source!.assetId, await encodePng(mask, photo.width, photo.height))
     }
@@ -252,8 +266,8 @@ export function useLocalEdits({
       selectTool: (next: PhotoTool | null) =>
         update({
           tool: next,
-          step: next?.type === 'mask' || next?.type === 'object' ? null : session.step,
-          showMask: next?.type === 'mask' || session.showMask,
+          step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
+          showMask: next?.type === 'mask' || (next?.type !== 'point' && session.showMask),
         }),
       selectStep: (step: number | null) => update({ step }),
       addLayer,
@@ -296,9 +310,42 @@ export function useLocalEdits({
         if (!source || layer?.mask[index]?.type !== 'color' || !place.every(inPhoto)) return
         const part = layer.mask[index]
         void work(async () => {
-          const color = colorAt(await photoPixels(source.url, 1024), place)
+          const color = colorAt(await photoPixels(source.url, 1024, source.film), place)
           return withPart(index, { ...part, color } as MaskPart)
         }, 'Choosing a color')
+      },
+      /** Takes the color at a place for a point color, as it is where they are applied. */
+      pickPointColor: (place: Position) => {
+        if (!source || !state || tool?.type !== 'point' || !place.every(inPhoto)) return
+        const { index } = tool
+        const layerId = layer?.id ?? null
+        update({ tool: null })
+        void work(async () => {
+          const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
+          const steps = stepsBeforePointColors(latest.current.state ?? state, layerId)
+          const signal = new AbortController().signal
+          const color = hslOf(await renderColor(original, steps, signal))
+          return (prev) => {
+            const focused = focusLayer(prev, layerId)
+            const points = focused.pointColors
+            const pointColors =
+              index !== null && points[index]
+                ? points.map((point, at) => (at === index ? { ...point, ...color } : point))
+                : [...points, { ...NEW_POINT_COLOR, ...color }].slice(0, MAX_POINT_COLORS)
+            return unfocusLayer(prev, layerId, { ...focused, pointColors })
+          }
+        }, 'Choosing a color')
+      },
+      /** Takes the value at a place of the scan, such as the edge of the film, as an end. */
+      pickFilmEnd: (place: Position) => {
+        if (!source || tool?.type !== 'film' || !place.every(inPhoto)) return
+        const { end } = tool
+        update({ tool: null })
+        void work(async () => {
+          const plain = needsPlainValues(state?.film)
+          const value = colorAt(await loadPixels(source.url, 1024, plain), place)
+          return (prev) => (prev.film ? { ...prev, film: withEnd(prev.film, end, value) } : prev)
+        }, 'Choosing a value')
       },
       /** Finds the object at a place, or adds the place to the chosen object. */
       pickObject: (place: Position) => {
@@ -372,7 +419,7 @@ export function useLocalEdits({
         if (!source || !state) return
         if (Array.isArray(what) && !what.every(inPhoto)) return
         void work(async () => {
-          const photo = await photoPixels(source.url, PREVIEW_EDGE)
+          const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
           let unwanted: Unwanted
           if (Array.isArray(what)) {
             const [x, y] = what

@@ -6,10 +6,20 @@ The library shows all photos of your account, whether or not they are in a proje
 
 ## Find photos
 
-- **Source:** all photos, the photos of a project, or a date.
-- **Search:** name, camera or date, also combined, for example `fujifilm may 2024`.
-- **Filters:** file type, stars, colour label, camera, lens, and a period of time.
+- **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
+- **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`.
+- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
 - **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
+
+As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
+
+### Smart albums
+
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.
+
+An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters and save them under the same name. **Delete album** removes only the album, never photos.
+
+A search by [meaning](suggestions.md) cannot be saved, only a search for words.
 
 If you come back within a few minutes, the library is as you left it.
 
@@ -22,15 +32,16 @@ Choose **Select** and tap the photos, or **Select all**. You can then:
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
 - **Change date**
+- **Title and keywords**
 - **Move to trash**
 
 ![Three selected photos and the actions above them](images/library-select.webp "The actions appear when you select photos.")
 
-Turning a photo or changing its date applies everywhere: in the library, in all projects and in exports.
+Turning a photo or changing its date or texts applies everywhere: in the library, in all projects and in exports.
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (in a project: **Change capture date** in the menu).
+Select photos and choose **Change date** (on a phone under **More**, in a project: **Change capture date** in the menu).
 
 | Choice | Use it for |
 | --- | --- |
@@ -41,6 +52,42 @@ Select photos and choose **Change date** (in a project: **Change capture date** 
 ![The window Capture date](images/dates.webp "Move corrects a wrong camera clock.")
 
 The date in the original file stays as it is. Exports carry the new date.
+
+## Choose the place
+
+Many cameras do not save where a photo was taken. Select photos and choose **Change place** (on a phone in the library under **More**), or click the place in the **Info** of a photo.
+
+| Choice | Use it for |
+| --- | --- |
+| **Map** | One place for all selected photos. Type a town or coordinates, or tap the map. |
+| **Track** | A GPX file from a watch, a phone or a GPS device that you carried with you. Each photo gets the place where you were when you took it. |
+| **From file** | Going back to the place in the file. |
+| **None** | Photos that should not be on the map. |
+
+For **Track**, choose the time zone that the clock of the camera had. If the clock was wrong, [correct the capture date](#correct-the-capture-date) first. A photo without a track point within 15 minutes stays as it is, and so do photos that have a place, unless you tick **Also photos that have a place already**.
+
+The original file stays as it is, and one undo takes the change back for all photos.
+
+## Title, caption, keywords and copyright
+
+Open or select photos and choose **Title and keywords**. In the library, **Info** of an open photo has it as well.
+
+- **One photo:** the fields show what the photo has, from its file or from you. Change what you like, or empty a field to remove the text.
+- **Several photos:** what you fill in is set for all of them. Empty fields stay as they are. Keywords can be added to those the photos have, or removed.
+
+Separate keywords with commas. The search finds titles, captions and keywords, and one undo takes the change back for all photos. The original file stays as it is, exports carry the new texts. The caption is one paragraph, line breaks become spaces.
+
+## Map
+
+**Map** in the library shows where your photos were taken, if the phone or the camera saved it, or if you [chose the place](#choose-the-place). The numbers say how many photos are at a place. Click or tap one to go closer. Beside the map, or below it on a phone, are the photos of the visible part. A tap opens a photo.
+
+![A map with the numbers of photos at each place, and the photos beside it](images/map.webp "The numbers show how many photos are at a place.")
+
+**Show in library** opens the library with only these photos, for example to add them to a project or to export them. The filter **Area on the map** can be combined with the other filters and saved as a [smart album](#smart-albums).
+
+The map with coasts, borders and towns is part of Arciva: nobody else learns where you took your photos. It shows regions, not streets. Whoever runs the server can choose [another map](../configuration.md#map) with more detail.
+
+Exported photos contain the place only [if you want it](exporting.md).
 
 ## Similar photos
 
@@ -57,5 +104,6 @@ Photos in the trash do not appear in projects, in the library or in exports.
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.
 - Photos are deleted automatically after 30 days, unless your server uses another time.
+- Arciva keeps a checksum of each deleted file to recognise it later. The checksum says nothing about the picture, and you can still import the photo again.
 
 **Remove from project** is different: the photo leaves this project only and stays in the library.

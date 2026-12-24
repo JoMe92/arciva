@@ -1,14 +1,19 @@
 //! Native image pipeline for Arciva.
 //!
 //! Decoding, resizing and edits run here without holding the Python GIL, and so does
-//! the list of all photos of a project.
+//! the lists of the photos in a project and in the library.
 
+mod align;
 mod auto;
+mod background;
+mod blend;
 mod export;
+mod film;
 mod finish;
 mod jpeg;
 mod lens;
 mod list;
+mod merge;
 mod photo;
 mod profile;
 mod raw;
@@ -18,6 +23,7 @@ use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// A photo given as a file path or as encoded bytes.
@@ -57,7 +63,11 @@ fn process_photo(
     whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
     let result = py
-        .detach(|| photo::process(&source.read()?, &sizes, quarters, whole))
+        .detach(|| {
+            let bytes = source.read()?;
+            let _turn = photo::wait_for_memory(&bytes);
+            background::run(|| photo::process(&bytes, &sizes, quarters, whole))
+        })
         .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
@@ -226,7 +236,7 @@ impl LinearPhoto {
             balance,
             matrix,
         };
-        py.detach(|| raw::Linear::from_mosaic(&values, &sensor))
+        py.detach(|| background::run(|| raw::Linear::from_mosaic(&values, &sensor)))
             .map(|photo| Self(photo.upright(flip)))
             .map_err(PyValueError::new_err)
     }
@@ -256,6 +266,12 @@ impl LinearPhoto {
         (self.0.width, self.0.height)
     }
 
+    /// What `from_pixels` takes, as bytes in the order of this computer.
+    fn pixels(&self, py: Python<'_>) -> Py<PyBytes> {
+        let bytes: Vec<u8> = self.0.pixels.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        PyBytes::new(py, &bytes).unbind()
+    }
+
     /// The same photo, small enough to try many profiles on it.
     fn small(&self, py: Python<'_>, long_edge: usize) -> PyResult<Self> {
         if long_edge == 0 {
@@ -268,9 +284,11 @@ impl LinearPhoto {
     /// them in `reference`, its picture. None if there is nothing to correct.
     fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
         py.detach(|| {
-            let reference = photo::open(&reference, 0)?.image.into_rgb8();
-            let lens = lens::Lens::find(&self.0, &reference);
-            Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+            background::run(|| {
+                let reference = photo::open(&reference, 0)?.image.into_rgb8();
+                let lens = lens::Lens::find(&self.0, &reference);
+                Ok(lens.map(|lens| Self(lens.correct(&self.0))))
+            })
         })
         .map_err(|e: String| PyValueError::new_err(e))
     }
@@ -288,22 +306,24 @@ impl LinearPhoto {
     ) -> PyResult<Py<PyBytes>> {
         let file = py
             .detach(|| {
-                let exposure = match reference {
-                    Some(bytes) => {
-                        let reference = photo::open(&bytes, 0)?.image.into_rgb8();
-                        profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
-                    }
-                    None => profile::USUAL_EXPOSURE,
-                };
-                let size = (self.0.width, self.0.height);
-                let profile = profile.as_deref();
-                Ok(profile::develop(
-                    &self.0.pixels,
-                    size,
-                    exposure,
-                    profile,
-                    deep,
-                ))
+                background::run(|| {
+                    let exposure = match reference {
+                        Some(bytes) => {
+                            let reference = photo::open(&bytes, 0)?.image.into_rgb8();
+                            profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
+                        }
+                        None => profile::USUAL_EXPOSURE,
+                    };
+                    let size = (self.0.width, self.0.height);
+                    let profile = profile.as_deref();
+                    Ok(profile::develop(
+                        &self.0.pixels,
+                        size,
+                        exposure,
+                        profile,
+                        deep,
+                    ))
+                })
             })
             .map_err(|e: String| PyValueError::new_err(e))?;
         Ok(PyBytes::new(py, &file).unbind())
@@ -311,12 +331,39 @@ impl LinearPhoto {
 }
 
 /// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
-/// fine or cannot be judged is missing.
+/// fine or cannot be judged is missing. If the edits `adjustments` (JSON) develop a scan
+/// of film, the suggestions are for the developed photo.
 #[pyfunction]
-fn suggest_adjustments(py: Python<'_>, source: Source) -> PyResult<String> {
+#[pyo3(signature = (source, adjustments=None))]
+fn suggest_adjustments(
+    py: Python<'_>,
+    source: Source,
+    adjustments: Option<String>,
+) -> PyResult<String> {
     py.detach(|| {
-        let suggestion = auto::suggest(&source.read()?)?;
+        let film = film::of_edits(adjustments.as_deref())?;
+        let suggestion = auto::suggest(&source.read()?, film.as_ref())?;
         serde_json::to_string(&suggestion).map_err(|e| e.to_string())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+/// Values (JSON) that develop a scan of film: `kind`, `black`, `white`, `brightness`,
+/// `temperature`, `tint` and `crop`, the picture without what is around it, or null.
+/// `kind` is `color`, `bw` or `slide`, or None to find out.
+#[pyfunction]
+#[pyo3(signature = (source, kind=None))]
+fn analyze_film(py: Python<'_>, source: Source, kind: Option<&str>) -> PyResult<String> {
+    let kind = match kind {
+        None => None,
+        Some("color") => Some(film::Kind::Color),
+        Some("bw") => Some(film::Kind::Bw),
+        Some("slide") => Some(film::Kind::Slide),
+        Some(_) => return Err(PyValueError::new_err("unknown kind")),
+    };
+    py.detach(|| {
+        let analysis = film::analyze(&source.read()?, kind)?;
+        serde_json::to_string(&analysis).map_err(|e| e.to_string())
     })
     .map_err(PyValueError::new_err)
 }
@@ -328,6 +375,32 @@ fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyR
         .detach(|| list::to_json(&rows, &images))
         .map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &json).unbind())
+}
+
+/// The JSON of the library photos in `rows`, with their projects in `links`. If the
+/// project `within` is given, only its pairs count. `pairs` has those that no project
+/// knows, or is `None` if the user wants to see both files.
+#[pyfunction]
+#[pyo3(signature = (rows, links, images, within=None, pairs=None))]
+fn library_list(
+    py: Python<'_>,
+    rows: Vec<list::LibraryRow>,
+    links: Vec<list::LinkRow>,
+    images: list::Images,
+    within: Option<String>,
+    pairs: Option<HashMap<String, String>>,
+) -> PyResult<Py<PyBytes>> {
+    let json = py
+        .detach(|| list::library_json(&rows, &links, &images, within.as_deref(), pairs.as_ref()))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &json).unbind())
+}
+
+/// From now on, what this thread asks for gives way to everything else on the computer.
+/// There is no way back, so the thread must be one of its own.
+#[pyfunction]
+fn work_in_background() {
+    background::enter();
 }
 
 /// Short descriptions of what image files show, for `similar_photos`. Files that cannot
@@ -363,16 +436,123 @@ fn camera_profiles() -> Vec<(&'static str, &'static str, &'static str, &'static 
         .collect()
 }
 
+/// Refuses photos with more pixels from now on, before they need memory.
+#[pyfunction]
+fn limit_pixels(pixels: u64) {
+    photo::limit_pixels(pixels);
+}
+
+/// Merges photos and writes the result to `target` as a JPEG. Returns its size.
+///
+/// Each photo is `(path, quarters, focal)`: how often to turn it, and the focal length as
+/// on 35 mm film or `None`. `kind` is `hdr` or `panorama`, `shape` is `flat`, `cylinder`,
+/// `sphere` or `None` for the one that suits the photos. If a photo has too little in
+/// common with the others, the ValueError has its position as the second argument.
+/// `most_pixels` limits the size of the result.
+#[pyfunction]
+#[pyo3(signature = (photos, target, kind, shape=None, quality=95, most_pixels=None))]
+fn merge_photos(
+    py: Python<'_>,
+    photos: Vec<(PathBuf, u8, Option<f64>)>,
+    target: PathBuf,
+    kind: &str,
+    shape: Option<&str>,
+    quality: u8,
+    most_pixels: Option<f64>,
+) -> PyResult<(u32, u32)> {
+    let shape = match shape {
+        None => None,
+        Some("flat") => Some(merge::Shape::Flat),
+        Some("cylinder") => Some(merge::Shape::Cylinder),
+        Some("sphere") => Some(merge::Shape::Sphere),
+        Some(_) => return Err(PyValueError::new_err("unknown shape")),
+    };
+    let kind = match kind {
+        "hdr" => merge::Kind::Hdr,
+        "panorama" => merge::Kind::Panorama(shape),
+        _ => return Err(PyValueError::new_err("unknown kind")),
+    };
+    if !(2..=100).contains(&photos.len()) {
+        return Err(PyValueError::new_err("2 to 100 photos are needed"));
+    }
+    let inputs: Vec<merge::Input> = photos
+        .into_iter()
+        .map(|(path, quarters, focal)| merge::Input {
+            path,
+            quarters,
+            focal: focal.filter(|focal| (4.0..=3000.0).contains(focal)),
+        })
+        .collect();
+    py.detach(|| {
+        let merge::Merged { image, icc } = merge::merge(&inputs, kind, most_pixels)?;
+        let file = jpeg::encode(
+            &image,
+            icc.as_deref(),
+            quality,
+            jpeg_encoder::SamplingFactor::F_1_1,
+        )?;
+        std::fs::write(&target, file).map_err(|e| e.to_string())?;
+        Ok(image.dimensions())
+    })
+    .map_err(|problem| match problem {
+        merge::Problem::Unrelated(photo) => {
+            PyValueError::new_err(("the photo has too little in common", photo))
+        }
+        merge::Problem::Other(message) => PyValueError::new_err(message),
+    })
+}
+
+/// Where the first layer of the adjustments (JSON) applies: `(width, height, mask)` with a
+/// value from 0 to 255 for each pixel of the photo. `images` has the images of its mask.
+#[pyfunction]
+#[pyo3(signature = (source, adjustments, images=None))]
+fn layer_mask(
+    py: Python<'_>,
+    source: Source,
+    adjustments: String,
+    images: Option<PathBuf>,
+) -> PyResult<(u32, u32, Py<PyBytes>)> {
+    let (width, height, mask) = py
+        .detach(|| {
+            let photo = photo::open(&source.read()?, 0)?;
+            photo::layer_mask(photo, &adjustments, images.as_deref())
+        })
+        .map_err(|e: String| PyValueError::new_err(e))?;
+    Ok((width, height, PyBytes::new(py, &mask).unbind()))
+}
+
+/// Moves the edge of a mask, which has a value for each pixel of the photo, to the edges in
+/// the photo, by up to `radius` pixels.
+#[pyfunction]
+fn refine_mask(
+    py: Python<'_>,
+    source: Source,
+    mask: Vec<u8>,
+    radius: usize,
+) -> PyResult<Py<PyBytes>> {
+    let refined = py
+        .detach(|| photo::refine_mask(photo::open(&source.read()?, 0)?, &mask, radius))
+        .map_err(|e: String| PyValueError::new_err(e))?;
+    Ok(PyBytes::new(py, &refined).unbind())
+}
+
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<LinearPhoto>()?;
+    module.add_function(wrap_pyfunction!(limit_pixels, module)?)?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
+    module.add_function(wrap_pyfunction!(analyze_film, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
+    module.add_function(wrap_pyfunction!(layer_mask, module)?)?;
+    module.add_function(wrap_pyfunction!(refine_mask, module)?)?;
+    module.add_function(wrap_pyfunction!(library_list, module)?)?;
+    module.add_function(wrap_pyfunction!(work_in_background, module)?)?;
     module.add_function(wrap_pyfunction!(photo_list, module)?)
 }

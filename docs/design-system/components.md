@@ -18,6 +18,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | choose 1 of 2 to 4 | [Segments](#segments) |
 | choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
+| see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | set a value on a scale | [Slider](#slider) |
@@ -88,6 +89,15 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 `.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button.
 
+## Active filters
+
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all".
+
+- It is one line on a phone, and the filters scroll sideways.
+- It is not needed while an open panel in the page shows the same filters.
+- The button that opens the filters has the border `--primary`, the ground `--surface-muted` and the number of filters.
+- A phone on its side has no height for it. There, `ClearFiltersButton` is next to that button.
+
 ## Checkbox and switch
 
 - **Checkbox** (`accent-primary`) in forms: it counts when the form is sent.
@@ -107,6 +117,12 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`.
 
+## Color wheel and swatch
+
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+
+`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
+
 ## Menu
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
@@ -115,7 +131,17 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
+- An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - No menus in menus. With more than about 12 entries, look for a better place.
+
+`ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
+
+- **Never the only way:** whatever is in it is also in a bar, a menu or a dialog that can be seen.
+- It is for the whole selection if the photo is part of it, and its `title` says so: "3 photos".
+- `menuPlace` decides whether the browser keeps its own menu: in fields, on selected text, and with Shift.
+- What is chosen by its look, such as stars, is a row in `top`: `CullingRows.tsx`, with `data-menu-row` for the arrow keys.
+- As it has everything for a photo, it may have more than 12 entries. Groups keep it readable.
+- What has no menu of its own gets the one of the page: `AppMenu.tsx`. Pages add their actions with `usePageMenu`.
 
 ## Navigation
 
@@ -131,7 +157,7 @@ One line: back or logo on the left, then the title, actions on the right. On a p
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
 
 ## Dialog
 
@@ -149,7 +175,13 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds. Therefore it never holds the only way to something important, and never an error that the user has to solve.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) stays until it is closed. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+
+## State of saving
+
+`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". On a phone (`compact`) only that button is shown.
+
+Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them. Do not send them with a request of your own, and say "done" only after `sendNow()`.
 
 ## Message
 
@@ -172,15 +204,21 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 `.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
 
+## Key
+
+`.kbd` shows a key in the list of shortcuts: `<kbd class="kbd">`. Beside an entry of a menu, the key is plain text.
+
 ## Cards and tiles
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
 - **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
 
 ## Lists and data
 
 - **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 
@@ -188,13 +226,28 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same. Use it for what is needed rarely.
 
+## Assistant
+
+`AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
+
+- `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
+- A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
+
 ## Controls on photos
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
+- `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
+- `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.
+- `Slideshow.tsx`: photos on the whole screen. Its controls disappear when nothing is touched.
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
+
+## Map
+
+`useMap.ts` draws a map, `PlacesMap.tsx` shows photos on it, and `PlacePicker.tsx` lets people choose a place, marked with `.photo-map-pin`. They use [Leaflet](https://leafletjs.com). `.photo-map`, `.photo-map-marker` and `.photo-map-town` in `components.css` give it the colours of both themes. The land comes from [Natural Earth](https://www.naturalearthdata.com), which is public domain; `tools/world_map/build.py` builds it.
 
 ## Logo
 

@@ -91,7 +91,7 @@ The system SHALL read HEIC, HEIF, HIF and AVIF photos, upright and with their co
 - **THEN** the import of the other photos goes on, and the file is kept with a warning
 
 ### Requirement: Choose photos for a project
-The import SHALL show each chosen photo once and let the user take photos out before importing them. Folders and drag and drop SHALL only be offered on devices with a mouse. Files that are no photos SHALL be left out.
+The import SHALL show each chosen photo once and let the user take photos out before importing them. Folders and drag and drop SHALL only be offered on devices with a mouse. Files that are neither photos nor videos SHALL be left out.
 
 #### Scenario: On a phone
 - **WHEN** a user taps "From this device" and chooses twelve photos in the gallery
@@ -101,6 +101,58 @@ The import SHALL show each chosen photo once and let the user take photos out be
 - **WHEN** a user drops a folder with photos and a text file
 - **THEN** the photos are shown, and the dialog says that one file was left out
 
+### Requirement: Import a folder with all folders in it
+On devices with a mouse, the library and projects SHALL import all photos, RAW files and videos of a chosen or dropped folder and of all folders below it. Before the import, the folders SHALL be listed, and the user SHALL be able to leave them out. A file that cannot be read SHALL be named and SHALL NOT stop the others.
+
+#### Scenario: A year
+- **WHEN** a user chooses the folder "2026", which has a folder for each month
+- **THEN** the photos, RAW files and videos of all months are imported
+
+#### Scenario: Without one folder
+- **WHEN** a user takes out the folder "2026/05/Export"
+- **THEN** its files are not imported, and all others are
+
+### Requirement: Folders are remembered
+The system SHALL store the folders of an imported file, starting with the chosen one. They SHALL only be visible to the account that imported the file.
+
+#### Scenario: Same file in two folders
+- **WHEN** the same file is in "Export" and in "Delivery"
+- **THEN** it is stored once and has both folders
+
+#### Scenario: Imported before
+- **WHEN** a photo without a folder is imported again as part of a folder
+- **THEN** it is recognised as a duplicate and gets the folder
+
+### Requirement: Exports are no originals
+A file whose folders all have a name for finished photos, such as "Export" or "Delivery", SHALL be marked as an export wherever photos are listed. RAW files SHALL always count as originals. An export SHALL NOT be paired with a RAW file.
+
+#### Scenario: Shooting with its own structure
+- **WHEN** a user imports "Original/IMG_1.CR3" and "Export/IMG_1.jpg" into a project
+- **THEN** both are shown on their own, and the JPEG is marked as an export
+
+#### Scenario: Same names in two months
+- **WHEN** "05/IMG_1.CR3" and "06/IMG_1.jpg" are imported into a project
+- **THEN** they are not paired
+
+#### Scenario: Folders by type
+- **WHEN** "05/RAW/IMG_1.CR3" and "05/JPEG/IMG_1.jpg" are imported into a project
+- **THEN** they are a pair
+
+### Requirement: Videos
+The system SHALL import videos, keep them unchanged, show a picture of them among the photos and play them in the library and in projects. Videos SHALL NOT be turned or edited, and SHALL be exported as they are.
+
+#### Scenario: Watch a video
+- **WHEN** a user opens a video
+- **THEN** it can be played from any position without loading all of it first
+
+#### Scenario: Unknown format
+- **WHEN** the browser cannot play a video
+- **THEN** the video is offered as a download
+
+#### Scenario: Too large
+- **WHEN** a file is larger than the server allows
+- **THEN** it is refused with the limit before it is sent
+
 ### Requirement: Import in the background
 The import SHALL go on while the user looks at photos or opens another page, and SHALL show its progress there. Photos SHALL appear in the project while others are still being uploaded.
 
@@ -108,9 +160,32 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user imports a hundred photos into a project and opens the library
 - **THEN** the import goes on and its progress is shown
 
+#### Scenario: Uploaded but not ready
+- **WHEN** all photos are uploaded and the server still prepares 600 of them
+- **THEN** every page says how many are left, also after it is loaded again, and says when all are ready
+
+#### Scenario: Nothing to import
+- **WHEN** a user chooses files for the library and none of them is a photo
+- **THEN** the library says so
+
 #### Scenario: Leave the app
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving
+
+### Requirement: Space for more photos
+The settings SHALL show how much of the disk with the photos is used and free, and keep this current while they are open. They SHALL estimate how many more photos fit from the latest photos of the account with their previews, and SHALL NOT give a number if there are none. They SHALL warn when the disk is almost full.
+
+#### Scenario: Before an import
+- **WHEN** a user with photos opens the settings
+- **THEN** they show the used and the free space, and about how many more photos fit
+
+#### Scenario: No photos yet
+- **WHEN** an account without photos opens the settings
+- **THEN** they show the used and the free space without a number of photos
+
+#### Scenario: Another account
+- **WHEN** two accounts have photos of different sizes
+- **THEN** the estimate of each rests only on its own photos
 
 ### Requirement: Failed uploads
 A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named with the reason and offered for another try.
@@ -118,6 +193,14 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 #### Scenario: Connection breaks
 - **WHEN** the connection breaks for two of ten photos
 - **THEN** eight are imported, and one tap uploads the other two
+
+#### Scenario: Large file
+- **WHEN** the connection breaks or the server restarts after most of a file arrived, and the upload is tried again
+- **THEN** only the rest is sent
+
+#### Scenario: Damaged on the way
+- **WHEN** a file does not have the checksum that the device announced
+- **THEN** it is refused, and can be sent again
 
 #### Scenario: Upload never finished
 - **WHEN** the upload of a photo broke off more than a day ago
@@ -127,12 +210,75 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a photo is imported again whose first upload did not finish
 - **THEN** it is stored and processed like a new one
 
+#### Scenario: Photo cannot be processed
+- **WHEN** a photo in a project could not be processed, or its file is missing
+- **THEN** the grid and the film strip mark it as an error, and show a placeholder if there is no picture of it
+
+#### Scenario: Damaged file
+- **WHEN** the upload of a damaged file ends
+- **THEN** the import names the file and says that it is damaged, instead of "All photos are ready"
+- **AND** it stays until the user closes it, also after a reload
+- **AND** the library, the grid and the large view say that the photo could not be read
+
+#### Scenario: File ends too early
+- **WHEN** a JPEG is imported of which only the first half arrived on the memory card
+- **THEN** the import names it as damaged, and the grid marks it as incomplete
+
+#### Scenario: Picture is gone
+- **WHEN** the small picture of a photo cannot be loaded
+- **THEN** the placeholder takes its place, and it is not asked for again until it changes
+
+### Requirement: Progress covers nothing
+While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request or for some seconds at the beginning. The remaining time SHALL be shown once the pace is known.
+
+#### Scenario: Work while photos are prepared
+- **WHEN** a user opens a page while 363 photos are prepared
+- **THEN** its header says that 363 are left, and no message lies above the page
+
+#### Scenario: How long
+- **WHEN** 10 of 500 photos were prepared in 20 seconds
+- **THEN** the details say that about 17 minutes are left
+
+#### Scenario: Another window uploads
+- **WHEN** a second window or device is open while the first one still uploads
+- **THEN** the second one says so, and not that everything is uploaded
+
+### Requirement: Single tasks go first
+A photo that a user has made from others, or processes again, SHALL be processed before imported photos that wait.
+
+#### Scenario: HDR during an import
+- **WHEN** 300 imported photos wait and the user makes an HDR photo
+- **THEN** it is the next photo that is processed
+
 ### Requirement: Imported photos are processed at once
 The processing of an uploaded photo SHALL begin within 0.2 seconds if the worker is idle.
 
 #### Scenario: Single photo
 - **WHEN** one photo is uploaded while nothing else is processed
 - **THEN** its processing begins within 0.2 seconds
+
+### Requirement: Look at an event while it is imported
+Photos of a large import SHALL be shown before slower work is done. The JPEG files SHALL be uploaded before the RAW files. A RAW photo SHALL be shown with the picture that the camera stored in it, if that is large enough, and SHALL be developed when no import waits. The analysis by an AI SHALL give way to imports and requests.
+
+#### Scenario: RAW and JPEG of an event
+- **WHEN** a user imports the RAW and JPEG files of an event into a project
+- **THEN** every shot is shown as soon as one of its files is processed, and can be rated and edited while the import goes on
+
+#### Scenario: Photos that are still waiting
+- **WHEN** some photos of a project have no picture yet
+- **THEN** they follow after the photos that can be looked at
+
+#### Scenario: Stacked pair
+- **WHEN** the RAW file of a stacked pair still waits
+- **THEN** its JPEG is shown, and stays open when the RAW file takes its place
+
+#### Scenario: Rated before the RAW file arrived
+- **WHEN** a user rates a JPEG and its RAW file is imported afterwards
+- **THEN** the RAW file has the same rating
+
+#### Scenario: Server stops meanwhile
+- **WHEN** the worker stops while RAW photos wait to be developed
+- **THEN** they are developed after its next start
 
 ### Requirement: Photos do not wait in vain
 A photo that waits for its processing SHALL be processed once a worker runs, however long that takes. While photos of a project wait and no worker runs, the project SHALL say so.
@@ -151,3 +297,44 @@ The API and the worker SHALL NOT start with a native image module that was built
 #### Scenario: Module was not built again
 - **WHEN** the sources of the native module changed and the worker starts with the old module
 - **THEN** it stops with a message that says how to build the module, and no photo is marked as failed
+
+### Requirement: Send only what is missing
+A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts.
+
+#### Scenario: The same files again
+- **WHEN** a device asks for the files of an event that were imported from another device
+- **THEN** all of them are present, with the photo each one belongs to
+
+#### Scenario: Import in the browser
+- **WHEN** a user imports a photo again over HTTPS that the account already has
+- **THEN** its bytes are not sent, and it gets the project and the folder of the new import
+
+#### Scenario: Copy with other metadata
+- **WHEN** a file was merged into a photo with the same pixels
+- **THEN** it is present, too
+
+#### Scenario: File of another account
+- **WHEN** only another account has a file
+- **THEN** it is new
+
+### Requirement: Files cannot harm the server
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows SHALL be refused before it needs memory for them.
+
+#### Scenario: Prepared file
+- **WHEN** a file makes the library that reads it crash or hang
+- **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Small file with a huge picture
+- **WHEN** a file of a few kilobytes says that it has 400 megapixels
+- **THEN** it is marked as an error, and the server keeps its memory
+
+### Requirement: Limited space
+An upload SHALL be refused when the disk is almost full, or when the account has used up the space that the operator allows. It SHALL NOT be possible to send large requests without a login.
+
+#### Scenario: Space used up
+- **WHEN** an account has reached its limit and imports another photo
+- **THEN** the photo is refused with a message that says so, and other accounts can go on
+
+#### Scenario: Not logged in
+- **WHEN** somebody without a login sends a large request
+- **THEN** it is refused before it is read

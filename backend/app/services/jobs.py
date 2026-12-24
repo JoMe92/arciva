@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
-from typing import Protocol
+from datetime import datetime, timedelta, timezone
+from typing import Any, Protocol
 from uuid import UUID
 
 from arq import create_pool
@@ -23,10 +25,35 @@ logger = logging.getLogger("arciva.jobs")
 WORKER_SIGN_KEY = default_queue_name + health_check_key_suffix
 # The sign outlives the interval by a second.
 WORKER_SIGN_SECONDS = 20
+# arq starts the job with the earliest time. A job of this time overtakes all others.
+FIRST = datetime(2000, 1, 1, tzinfo=timezone.utc)
+KEEP_JOB = timedelta(days=1)
+
+
+def pack(job: dict[str, Any]) -> bytes:
+    """Jobs as text. arq would use `pickle`, and whoever can write to Redis could then
+    run code in the worker."""
+    return json.dumps(job, default=str).encode()
+
+
+def unpack(data: bytes) -> dict[str, Any]:
+    """Raises ValueError for jobs of earlier versions. Their photos are queued again,
+    see `enqueue_lost`."""
+    return json.loads(data)
+
+
+async def connect(settings: RedisSettings | None = None) -> ArqRedis:
+    return await create_pool(
+        settings or RedisSettings.from_dsn(get_settings().redis_url),
+        job_serializer=pack,
+        job_deserializer=unpack,
+    )
 
 
 class JobQueue(Protocol):
-    async def enqueue_job(self, function: str, *args: str) -> object: ...
+    async def enqueue_job(
+        self, function: str, *args: str, first: bool = False
+    ) -> object: ...
 
 
 # Set while this process does the work itself, see backend/worker/local.py.
@@ -38,13 +65,21 @@ def use_local_queue(queue: JobQueue | None) -> None:
     _local = queue
 
 
-async def enqueue(function: str, *args: str) -> None:
+async def enqueue(function: str, *args: str, first: bool = False) -> None:
+    """`first` is for single tasks somebody waits for. They overtake hundreds of
+    imported photos, but no job that is already running."""
     if _local is not None:
-        await _local.enqueue_job(function, *args)
+        await _local.enqueue_job(function, *args, first=first)
         return
-    redis = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
+    redis = await connect()
     try:
-        await redis.enqueue_job(function, *args)
+        if first:
+            # Without its own limit, arq would count it from the earlier time.
+            await redis.enqueue_job(
+                function, *args, _defer_until=FIRST, _expires=KEEP_JOB
+            )
+        else:
+            await redis.enqueue_job(function, *args)
     finally:
         await redis.close()
 
@@ -56,7 +91,7 @@ async def worker_is_running() -> bool:
     settings = RedisSettings.from_dsn(get_settings().redis_url)
     settings.conn_retries = 0
     try:
-        redis = await create_pool(settings)
+        redis = await connect(settings)
     except (RedisError, OSError, TimeoutError):
         logger.warning("Redis does not answer, photos are not processed")
         return False
@@ -76,7 +111,7 @@ async def _queued_photos(redis: ArqRedis) -> set[str]:
         if stored is None:
             continue
         try:
-            job = deserialize_job(stored)
+            job = deserialize_job(stored, deserializer=unpack)
         except DeserializationError:
             continue
         if job.function == "ingest_asset":

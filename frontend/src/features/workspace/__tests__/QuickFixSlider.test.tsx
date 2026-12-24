@@ -1,7 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { SliderControl, type SliderControlProps } from '../components/QuickFixSlider'
+import { formatSigned, SliderControl, type SliderControlProps } from '../components/QuickFixSlider'
 import { quickFixStateFromApi, quickFixStateToPayload } from '../quickFixState'
 
 function renderSlider(props: Partial<SliderControlProps>) {
@@ -25,7 +25,7 @@ describe('SliderControl', () => {
     const { slider, onChange } = renderSlider({ value: 1, min: 0.2, max: 2.5, center: 1 })
     expect(slider.value).toBe('0')
     expect(slider).toHaveAttribute('aria-valuetext', '0')
-    expect(screen.getByRole('button', { name: 'Reset Contrast' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Reset Contrast' })).toBeNull()
 
     fireEvent.change(slider, { target: { value: '-100' } })
     fireEvent.change(slider, { target: { value: '100' } })
@@ -35,9 +35,8 @@ describe('SliderControl', () => {
 
   it('shows changes with a sign and resets a single value', () => {
     const { onChange } = renderSlider({ value: -0.35 })
-    const reset = screen.getByRole('button', { name: 'Reset Contrast' })
-    expect(reset).toHaveTextContent('−35')
-    fireEvent.click(reset)
+    expect(screen.getByText('−35')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Contrast' }))
     expect(onChange).toHaveBeenCalledWith(0)
   })
 
@@ -45,7 +44,37 @@ describe('SliderControl', () => {
     const { slider } = renderSlider({ value: 0.5, min: 0, initial: 0.5 })
     expect(slider.min).toBe('0')
     expect(slider).toHaveAttribute('aria-valuetext', '50')
-    expect(screen.getByRole('button', { name: 'Reset Contrast' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Reset Contrast' })).toBeNull()
+  })
+})
+
+describe('entering a number', () => {
+  const enter = (text: string, key = 'Enter') => {
+    fireEvent.click(screen.getByRole('button', { name: /enter a number/ }))
+    const field = screen.getByRole('textbox', { name: 'Contrast value' })
+    fireEvent.change(field, { target: { value: text } })
+    fireEvent.keyDown(field, { key })
+  }
+
+  it('takes the number of the scale that is shown', () => {
+    const { onChange } = renderSlider({ value: 1, min: 0.2, max: 2.5, center: 1 })
+    enter('50')
+    enter('-100')
+    enter('900')
+    enter('nothing')
+    enter('20', 'Escape')
+    expect(onChange.mock.calls).toEqual([[1.75], [0.2], [2.5]])
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it.each([
+    [(value: number) => `${formatSigned(value, 2)} EV`, 5, '−1,5', -1.5],
+    [(value: number) => `${formatSigned(value * 30)}°`, 1, '15', 0.5],
+    [(value: number) => `${formatSigned(value * 30)}°`, 1, '90', 1],
+  ])('reads other scales from their format', (format, end, text, value) => {
+    const { onChange } = renderSlider({ min: -end, max: end, format })
+    enter(text)
+    expect(onChange.mock.calls[0][0]).toBeCloseTo(value, 2)
   })
 })
 

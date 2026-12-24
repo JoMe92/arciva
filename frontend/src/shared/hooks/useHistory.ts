@@ -1,70 +1,66 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 export type HistoryItem<T> = {
-    description: string
-    undo: () => void
-    redo: () => void
+  /** What was done, for example "4 stars on DSC_1036.jpg". */
+  description: string
+  undo: () => T | void
+  redo: () => T | void
 }
 
 export type HistoryState<T> = {
-    past: HistoryItem<T>[]
-    future: HistoryItem<T>[]
+  past: HistoryItem<T>[]
+  future: HistoryItem<T>[]
 }
 
+/** `onStep` hears about a step before it runs, so that the step can report a failure. */
 export function useHistory<T>() {
-    const [history, setHistory] = useState<HistoryState<T>>({
-        past: [],
-        future: [],
-    })
+  const [history, setHistory] = useState<HistoryState<T>>({ past: [], future: [] })
+  // Steps have effects, so they must not run inside a state update, which React may repeat.
+  const latest = useRef(history)
+  const change = useCallback((next: HistoryState<T>) => {
+    latest.current = next
+    setHistory(next)
+  }, [])
 
-    const canUndo = history.past.length > 0
-    const canRedo = history.future.length > 0
+  const push = useCallback(
+    (item: HistoryItem<T>) => change({ past: [...latest.current.past, item], future: [] }),
+    [change]
+  )
 
-    const push = useCallback((item: HistoryItem<T>) => {
-        setHistory((prev) => ({
-            past: [...prev.past, item],
-            future: [],
-        }))
-    }, [])
+  const undo = useCallback(
+    (onStep?: (item: HistoryItem<T>) => void) => {
+      const { past, future } = latest.current
+      const item = past.at(-1)
+      if (!item) return
+      change({ past: past.slice(0, -1), future: [item, ...future] })
+      onStep?.(item)
+      item.undo()
+    },
+    [change]
+  )
 
-    const undo = useCallback(() => {
-        setHistory((prev) => {
-            if (prev.past.length === 0) return prev
-            const newPast = [...prev.past]
-            const item = newPast.pop()!
-            item.undo()
-            return {
-                past: newPast,
-                future: [item, ...prev.future],
-            }
-        })
-    }, [])
+  const redo = useCallback(
+    (onStep?: (item: HistoryItem<T>) => void) => {
+      const { past, future } = latest.current
+      const [item, ...others] = future
+      if (!item) return
+      change({ past: [...past, item], future: others })
+      onStep?.(item)
+      item.redo()
+    },
+    [change]
+  )
 
-    const redo = useCallback(() => {
-        setHistory((prev) => {
-            if (prev.future.length === 0) return prev
-            const newFuture = [...prev.future]
-            const item = newFuture.shift()!
-            item.redo()
-            return {
-                past: [...prev.past, item],
-                future: newFuture,
-            }
-        })
-    }, [])
+  const clear = useCallback(() => change({ past: [], future: [] }), [change])
 
-    const clear = useCallback(() => {
-        setHistory({ past: [], future: [] })
-    }, [])
-
-    return {
-        push,
-        undo,
-        redo,
-        /** The step that undo would take back. */
-        last: history.past.at(-1),
-        canUndo,
-        canRedo,
-        clear,
-    }
+  return {
+    push,
+    undo,
+    redo,
+    /** The step that undo would take back. */
+    last: history.past.at(-1),
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    clear,
+  }
 }

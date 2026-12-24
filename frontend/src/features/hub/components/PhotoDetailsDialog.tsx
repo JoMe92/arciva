@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
+import RatingReasons from '../../ai/RatingReasons'
+import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
+import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../workspace/photoFacts'
@@ -10,6 +13,9 @@ import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../work
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
   onChangeDate: () => void
+  onChangePlace: () => void
+  onChangeTexts: () => void
+  onChangeFilmData: () => void
   onClose: () => void
 }
 
@@ -17,6 +23,9 @@ type PhotoDetailsDialogProps = {
 export default function PhotoDetailsDialog({
   photo,
   onChangeDate,
+  onChangePlace,
+  onChangeTexts,
+  onChangeFilmData,
   onClose,
 }: PhotoDetailsDialogProps) {
   const { data, error } = useQuery({
@@ -28,23 +37,7 @@ export default function PhotoDetailsDialog({
     type: photo.type,
     capturedAt: captureTime(photo.taken_at),
     importedAt: photo.created_at,
-  }).map((fact) =>
-    fact.label === 'Capture Date'
-      ? {
-          ...fact,
-          value: (
-            <button
-              type="button"
-              onClick={onChangeDate}
-              aria-label={`Change capture date: ${fact.value}`}
-              className="-my-3 min-h-11 text-right underline decoration-dotted underline-offset-4 hover:decoration-solid"
-            >
-              {fact.value}
-            </button>
-          ),
-        }
-      : fact
-  )
+  })
   const rows = buildMetadataRows(data?.metadata)
 
   return (
@@ -55,7 +48,20 @@ export default function PhotoDetailsDialog({
             {warning}
           </p>
         ))}
-        <KeyDataGrid rows={facts} />
+        {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
+        <KeyDataGrid
+          rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
+        />
+        {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
+        {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
+            Title and keywords
+          </button>
+          <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
+            Film data
+          </button>
+        </div>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             The data of the file could not be loaded.

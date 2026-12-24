@@ -23,6 +23,7 @@ function setup(answer: Record<string, object> | Error, states: Record<string, Qu
     }),
     statesRef: { current: states },
     apply: vi.fn(),
+    save: vi.fn(async () => true),
     inOrder: (task: () => void | Promise<void>) => void task(),
     notify: vi.fn(),
     pushStep: vi.fn(),
@@ -89,6 +90,18 @@ describe('useAutoAdjust', () => {
     const partly = setup({ a: DARK })
     await partly.run(['a', 'b'], 'all')
     expect(partly.apply).toHaveBeenCalledOnce()
-    expect(partly.notify.mock.lastCall![0].message).toBe('1 photo could not be analysed.')
+    expect(partly.notify.mock.lastCall![0].message).toBe(
+      '1 photo corrected. 1 could not be analysed.'
+    )
+  })
+
+  it('reports photos as corrected only when they are saved', async () => {
+    const { run, save, notify } = setup({ a: DARK, b: DARK })
+    save.mockResolvedValue(false)
+    await run(['a', 'b'], 'all')
+    expect(save).toHaveBeenCalledWith(['a', 'b'])
+    expect(notify.mock.lastCall![0].message).toBe(
+      '2 photos corrected. They are not saved yet, Arciva tries again.'
+    )
   })
 })

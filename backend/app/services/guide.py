@@ -55,6 +55,13 @@ TOPICS: dict[str, Topic] = {
         "library",
         ("Search photos",),
     ),
+    "albums": Topic(
+        "In the library, search or set “Filters”, then “Save as album” and a name. The "
+        "album stands above the filters from then on and always shows the photos that "
+        "match now, also new ones.",
+        "library",
+        ("Filters", "Save as album"),
+    ),
     "select": Topic(
         "“Select” above the photos starts choosing several; “Select all” takes all "
         "shown. In a project on a computer, a click with Ctrl or Shift does it without "
@@ -95,6 +102,17 @@ TOPICS: dict[str, Topic] = {
         "photo",
         (_MORE, "Copy edits"),
     ),
+    "film": Topic(
+        "“Film studio” above the photos of a project (on phones in “More actions”) is a "
+        "mode for scans of negatives and slides. “Develop all” turns negatives into "
+        "photos and crops them to the picture. The tab “Film” has “Development "
+        "profile”, “Brightness”, “Contrast”, “Temperature”, “Find frame” and “Remove "
+        "dust”. “Pick black” takes the film base from the clear edge if colors are off. "
+        "“Film data” adds film, camera, lens, exposure and frame numbers to the "
+        "selected photos. The scans themselves do not change.",
+        "project",
+        ("Film studio",),
+    ),
     "looks": Topic(
         "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
         "and “By the assistant”. “Match a picture” takes a picture that is attached to "
@@ -103,6 +121,14 @@ TOPICS: dict[str, Topic] = {
         "known photographer. The values can be changed afterwards with all sliders.",
         "photo",
         ("Edit", "Looks", "Match a picture"),
+    ),
+    "versions": Topic(
+        "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
+        "them. Then edit on, for example in black and white, and save that as well. A "
+        "tap on a version brings all its edits back, with the crop. Versions belong to "
+        "the photo in this project.",
+        "photo",
+        ("Edit", "Versions"),
     ),
     "turn": Topic(
         "“More actions” has “Turn left”, “Turn right” and “Turn upright”, which finds "
@@ -117,6 +143,14 @@ TOPICS: dict[str, Topic] = {
         "file” to return to the original date. The file itself does not change.",
         "photo",
         (_MORE, "Change capture date"),
+    ),
+    "texts": Topic(
+        "Open or select photos, “More actions”, “Title and keywords”. One photo shows "
+        "its title, caption, keywords and copyright; for several, filled fields are set "
+        "for all and keywords can be added or removed. The search finds them and "
+        "exports contain them. The original file does not change.",
+        "photo",
+        (_MORE, "Title and keywords"),
     ),
     "export": Topic(
         "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "
@@ -152,6 +186,12 @@ TOPICS: dict[str, Topic] = {
         "settings",
         ("Download",),
     ),
+    "storage": Topic(
+        "Settings, “Storage”: how much of the disk is used and free, and about how many "
+        "more photos fit. To make space, delete photos in the trash with “Delete for "
+        "good”; removing them from a project frees nothing.",
+        "settings",
+    ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
@@ -161,8 +201,8 @@ TOPICS: dict[str, Topic] = {
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "
-        "thumbnail size on phones, “Change password”, “Add account”, AI, “Download all "
-        "originals”.",
+        "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
+        "“Download all originals”.",
         "projects",
         (_MORE, "Open application settings|Settings"),
     ),
@@ -183,10 +223,13 @@ TOPICS: dict[str, Topic] = {
         "The assistant finds, sorts, rates, develops, turns, dates and exports photos "
         "and manages projects. Whole tasks can be handed over, such as sorting all "
         "photos by subject; they go on when the page is closed. “Undo” below an answer "
-        "takes everything back. It brings photos to the look of an attached picture or of a "
+        "takes everything back. It changes only a part of a photo, such as the sky "
+        "or an animal, with a layer, and compares the edited photos of a project "
+        "with measured values. It is also there while a photo fills the screen, and "
+        "A opens it. It brings photos to the look of an attached picture or of a "
         "known photographer, and answers questions about photography from a checked "
-        "collection. It asks before the trash and before large changes. It "
-        "cannot import files from a device, delete for good, or change accounts.",
+        "collection. It asks before the trash and before large changes. It cannot "
+        "import files from a device, delete for good, or change accounts.",
         "projects",
         ("Assistant",),
     ),

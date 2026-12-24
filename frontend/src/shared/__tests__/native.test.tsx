@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import ConnectServer from '../../pages/ConnectServer'
+import { triggerBrowserDownload } from '../downloads'
+import { addSharing, isNative, needsServer } from '../native'
+import { primeTheme } from '../theme'
+
+type Call = [plugin: string, method: string, options: Record<string, unknown>]
+
+const app = window as Window & { Capacitor?: unknown }
+let calls: Call[]
+let answer: (method: string) => Promise<unknown>
+
+beforeEach(() => {
+  calls = []
+  answer = async (method) => (method === 'create' ? { id: `file-${calls.length}` } : undefined)
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: (...call: Call) => {
+      calls.push(call)
+      return answer(call[1])
+    },
+  }
+})
+
+afterEach(() => {
+  delete app.Capacitor
+  delete (navigator as { share?: unknown }).share
+  delete (navigator as { canShare?: unknown }).canShare
+  vi.unstubAllGlobals()
+})
+
+const methods = () => calls.map(([, method]) => method)
+
+describe('app for phones', () => {
+  it('changes nothing in a browser', () => {
+    delete app.Capacitor
+    addSharing()
+    expect(isNative()).toBe(false)
+    expect(needsServer()).toBe(false)
+    expect('share' in navigator).toBe(false)
+  })
+
+  it('shares large files in parts', async () => {
+    addSharing()
+    const bytes = new Uint8Array(3 * 256 * 1024 + 5).map((_, index) => index % 251)
+    const files = [
+      new File([bytes], 'a.jpg', { type: 'image/jpeg' }),
+      new File([], 'b.jpg', { type: 'image/jpeg' }),
+    ]
+    expect(navigator.canShare({ files })).toBe(true)
+    await navigator.share({ files, title: 'Harbour', url: 'https://example.com' })
+
+    expect(methods()).toEqual(['create', 'append', 'append', 'create', 'share'])
+    const sent = calls
+      .filter(([, method]) => method === 'append')
+      .map(([, , { data }]) => atob(data as string))
+      .join('')
+    expect(sent.length).toBe(bytes.length)
+    expect(sent.charCodeAt(bytes.length - 1)).toBe(bytes[bytes.length - 1])
+    expect(calls[4][2]).toEqual({
+      ids: ['file-1', 'file-4'],
+      title: 'Harbour',
+      text: 'https://example.com',
+    })
+  })
+
+  it('saves files that the page has made', async () => {
+    const fetched = vi.fn(async () => ({
+      blob: async () => new Blob(['x'], { type: 'image/png' }),
+    }))
+    vi.stubGlobal('fetch', fetched)
+    triggerBrowserDownload('blob:https://photos.example.com/1', 'collage.png')
+    await waitFor(() => expect(methods()).toEqual(['create', 'append', 'save']))
+    expect(calls[0][2]).toEqual({ name: 'collage.png', type: 'image/png' })
+  })
+
+  it('shows icons of the system that fit the theme', () => {
+    window.localStorage.setItem('arciva-theme-mode', 'dark')
+    primeTheme()
+    window.localStorage.removeItem('arciva-theme-mode')
+    expect(calls).toEqual([['SystemBars', 'setStyle', { style: 'DARK' }]])
+  })
+
+  it('asks for the server, and says why it did not work', async () => {
+    answer = async () => {
+      throw new Error('No server answers at this address.')
+    }
+    render(<ConnectServer />)
+    const input = screen.getByLabelText('Address')
+    fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
+    fireEvent.submit(input.closest('form')!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No server answers')
+    expect(calls).toEqual([['ArcivaServer', 'connect', { address: 'raspberrypi:8000' }]])
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
+    expect(needsServer('arciva.invalid')).toBe(true)
+  })
+})

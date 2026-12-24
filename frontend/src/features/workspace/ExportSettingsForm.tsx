@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { ExportSharpening, WatermarkPlace } from '../../shared/api/exports'
-import type { ExportSettingsSnapshot } from './exportPresets'
+import { hasQuality, type ExportSettingsSnapshot } from './exportPresets'
 
 const MIN_LONG_EDGE = 256
 const MAX_LONG_EDGE = 12_000
@@ -92,10 +92,11 @@ export function ExportSettingsForm({
           <option value="JPEG">JPEG</option>
           <option value="PNG">PNG</option>
           <option value="TIFF">TIFF</option>
+          <option value="AVIF">AVIF, smaller than JPEG</option>
         </select>
       </Field>
-      {settings.outputFormat === 'JPEG' || sheet === 'JPEG' ? (
-        <Field label="JPEG quality">
+      {hasQuality(settings) ? (
+        <Field label={settings.outputFormat === 'AVIF' ? 'Quality' : 'JPEG quality'}>
           <select
             value={settings.jpegQuality}
             onChange={(event) => onChange({ jpegQuality: Number(event.target.value) })}
@@ -228,9 +229,7 @@ export function ExportSettingsForm({
             />
           </Field>
           <Problem>{nameError}</Problem>
-          <p className="field-hint">
-            Possible: {NAME_PARTS.map((part) => `{${part}}`).join(' ')}
-          </p>
+          <p className="field-hint">Possible: {NAME_PARTS.map((part) => `{${part}}`).join(' ')}</p>
         </div>
       ) : null}
       <div className="sm:col-span-2">

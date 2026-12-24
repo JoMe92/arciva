@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..imaging import capture_date
+from .pairing import library_pairs, stacks_pairs
 
 _CHUNK = 500
 
@@ -26,7 +27,9 @@ def corrected_date(asset: models.Asset) -> datetime | None:
     return date if date != capture_date(asset.metadata_json or {}) else None
 
 
-async def _with_pairs(db: AsyncSession, asset_ids: set[UUID]) -> set[UUID]:
+async def with_pairs(
+    db: AsyncSession, asset_ids: set[UUID], user_id: UUID
+) -> set[UUID]:
     """Adds the other file of each JPEG and RAW pair.
 
     A file can have another partner in each project, so theirs are added as well.
@@ -46,6 +49,13 @@ async def _with_pairs(db: AsyncSession, asset_ids: set[UUID]) -> set[UUID]:
             found.update(asset_id for row in rows for asset_id in row)
         ids = list(found - result)
         result |= found
+    if await stacks_pairs(db, user_id):
+        ids = list(asset_ids)
+        for start in range(0, len(ids), _CHUNK):
+            chunk = ids[start : start + _CHUNK]
+            pairs = await library_pairs(db, user_id, chunk)
+            chosen = {pairs.get(asset_id) for asset_id in chunk}
+            result.update(photo for photo, pair in pairs.items() if pair in chosen)
     return result
 
 
@@ -55,7 +65,7 @@ async def change_dates(
     """Returns the photos that have another date now."""
     restored = {photo.asset_id: photo for photo in change.dates or ()}
     asset_ids: Sequence[UUID] = list(
-        restored or await _with_pairs(db, set(change.asset_ids or ()))
+        restored or await with_pairs(db, set(change.asset_ids or ()), user_id)
     )
     changed: list[schemas.PhotoDate] = []
     asset = models.Asset

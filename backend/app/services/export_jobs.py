@@ -18,13 +18,27 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..adapters.raw_py import RawPyAdapter
 from ..db import SessionLocal
+from ..decoding.raw import RawDecoder
 from ..deps import get_settings
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
-from .export_metadata import ExportedFile, write_metadata
+from .export_metadata import (
+    ExportedFile,
+    ExportFailed,
+    text_bytes,
+    write_metadata,
+)
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos, watermark
+from . import (
+    camera_profiles,
+    creation_film,
+    creation_pages,
+    modern_photos,
+    print_pages,
+    videos,
+    watermark,
+)
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -48,12 +62,29 @@ class ExportCancelled(Exception):
     """The user no longer wants the export."""
 
 
+# With less, a photo may have failed because the disk is full.
+_SPARE_BYTES = 64 * 1024 * 1024
+
+
+#: Percent of the progress of a film.
+_PHOTOS_OF_A_FILM = 25
+
+
+def _unreadable(exc: Exception, folder: Path) -> bool:
+    """Whether only this photo is at fault, so that the others can be exported."""
+    if "largest file size" in str(exc):
+        return False
+    if shutil.disk_usage(folder).free < _SPARE_BYTES:
+        raise ExportFailed("The disk of the server is full.") from exc
+    return True
+
+
 def _slugify(value: str) -> str:
     normalized = re.sub(r"[^a-zA-Z0-9]+", "-", value).strip("-").lower()
     return normalized or "export"
 
 
-def _file_stem(name: str) -> str:
+def file_stem(name: str) -> str:
     """The name of a photo without its ending, usable on every system."""
     stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]+', "-", PurePosixPath(name).stem)
     # File systems allow 255 bytes, including ending and number.
@@ -65,7 +96,7 @@ def _file_name(
     pattern: str | None, asset: models.Asset, number: int, project: str
 ) -> str:
     """The name of an exported file without its ending."""
-    name = _file_stem(asset.original_filename or asset.id.hex)
+    name = file_stem(asset.original_filename or asset.id.hex)
     if not pattern:
         return name
     parts = {
@@ -79,7 +110,7 @@ def _file_name(
     # In one step, so that braces in a title or a name are not taken for parts.
     filled = re.sub(r"\{(\w+)\}", lambda found: parts[found[1]], pattern)
     # A point in the pattern is no ending.
-    return _file_stem(f"{filled}.x") if filled.strip(" .") else name
+    return file_stem(f"{filled}.x") if filled.strip(" .") else name
 
 
 def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
@@ -87,6 +118,8 @@ def _output_extension(fmt: schemas.ExportOutputFormat) -> str:
         return ".png"
     if fmt == schemas.ExportOutputFormat.TIFF:
         return ".tiff"
+    if fmt == schemas.ExportOutputFormat.AVIF:
+        return ".avif"
     return ".jpg"
 
 
@@ -120,6 +153,13 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     return None if changes == "{}" else changes
 
 
+def _names_place(metadata: dict[str, Any] | None) -> bool:
+    """Whether a file may say where it was made. Without metadata, nobody knows."""
+    return not metadata or any(
+        word in key.lower() for key in metadata for word in ("gps", "location")
+    )
+
+
 def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
     """Whether the file already is a PNG or TIFF as requested."""
     signatures = {
@@ -130,16 +170,20 @@ def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
         return file.read(4) in signatures.get(fmt, ())
 
 
-def _render_image(
+def render_image(
     source_path: Path,
     dest_path: Path,
     settings: schemas.ExportJobSettings,
     edits: dict[str, Any] | None = None,
     turn: int = 0,
     images: Path | None = None,
+    metadata_bytes: int = METADATA_BYTES,
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
+    if videos.supports(source_path):
+        shutil.copyfile(source_path, dest_path)
+        return True
     adjustments = _adjustments_json(edits)
     sharpen = SHARPENING[settings.sharpening]
     # Nothing is done to the pixels after the development.
@@ -151,11 +195,14 @@ def _render_image(
     )
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
-        # More than 8 bits are only of use if nothing is changed afterwards.
-        deep = untouched and settings.output_format != schemas.ExportOutputFormat.JPEG
-        source = RawPyAdapter().develop(
-            source_path, deep, camera_profiles.chosen(edits)
-        )
+        # More than 8 bits are only of use if nothing is changed afterwards, or for
+        # negatives, which only use a small part of the range.
+        deep = (
+            untouched
+            and settings.output_format
+            in {schemas.ExportOutputFormat.PNG, schemas.ExportOutputFormat.TIFF}
+        ) or camera_profiles.is_film(edits)
+        source = RawDecoder().develop(source_path, deep, camera_profiles.chosen(edits))
     elif modern_photos.supports(source_path):
         source = modern_photos.to_tiff(source_path)
     elif (
@@ -166,12 +213,16 @@ def _render_image(
         # Nothing to change: a copy keeps the full bit depth.
         shutil.copyfile(source_path, dest_path)
         return True
+    avif = settings.output_format == schemas.ExportOutputFormat.AVIF
+    # The native module does not write AVIF.
+    rendered = dest_path.with_name(f"{dest_path.name}.tiff") if avif else dest_path
     arciva_imaging.export_photo(
         source,
-        str(dest_path),
-        settings.output_format.value,
+        str(rendered),
+        "TIFF" if avif else settings.output_format.value,
         settings.jpeg_quality or 90,
-        adjustments,
+        # Without any adjustments, the TIFF could have 16 bits, which Pillow cannot read.
+        adjustments or ("{}" if avif else None),
         (
             settings.long_edge
             if settings.size_mode == schemas.ExportSizeMode.RESIZE
@@ -182,19 +233,63 @@ def _render_image(
         sharpen,
         watermark.draw(settings.watermark) if settings.watermark else None,
         (
-            settings.max_file_kb * 1024 - METADATA_BYTES
+            max(settings.max_file_kb * 1024 - metadata_bytes, 1024)
             if settings.max_file_kb
             else None
         ),
     )
+    if avif:
+        try:
+            modern_photos.write_avif(rendered, dest_path, settings.jpeg_quality or 90)
+        finally:
+            rendered.unlink(missing_ok=True)
     return False
 
 
-async def _load_edits(
+def edits_to_render(
+    photo_id: UUID,
+    asset_id: UUID,
+    asset_map: dict[UUID, models.Asset],
+    edits: dict[UUID, dict[str, Any]],
+) -> tuple[UUID, dict[str, Any] | None, int]:
+    """The photo whose edits count, these edits, and how far the photo is turned.
+
+    A RAW photo may be rendered from its paired JPEG, but the way the selected photo is
+    turned counts.
+    """
+    turn = asset_map[photo_id].turn or 0
+    edited_id = photo_id if edits.get(photo_id) else asset_id
+    turned = turn_edits(edits.get(edited_id), turn - (asset_map[edited_id].turn or 0))
+    return edited_id, turned, turn
+
+
+def _for_pages(
+    settings: schemas.ExportJobSettings, long_edge: int
+) -> schemas.ExportJobSettings:
+    """The photos are only needed for the pages, in the size they have there."""
+    return settings.model_copy(
+        update={
+            "output_format": schemas.ExportOutputFormat.JPEG,
+            "size_mode": schemas.ExportSizeMode.RESIZE,
+            "long_edge": long_edge,
+            "jpeg_quality": 95,
+            "max_file_kb": None,
+            "contact_sheet_enabled": False,
+        }
+    )
+
+
+async def load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
     if not job.settings.get("include_edits", True):
         return {}
+    return await load_edits_of(db, job.user_id, asset_ids, job.project_id)
+
+
+async def load_edits_of(
+    db: AsyncSession, user_id: UUID, asset_ids: set[UUID], project_id: UUID | None
+) -> dict[UUID, dict[str, Any]]:
     query = (
         select(models.ProjectAsset.asset_id, models.MetadataState.edits)
         .join(
@@ -202,14 +297,14 @@ async def _load_edits(
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
         .where(
-            models.ProjectAsset.user_id == job.user_id,
+            models.ProjectAsset.user_id == user_id,
             models.ProjectAsset.asset_id.in_(asset_ids),
         )
         # Of several projects, the one the photo was added to last counts.
         .order_by(models.ProjectAsset.added_at)
     )
-    if job.project_id:
-        query = query.where(models.ProjectAsset.project_id == job.project_id)
+    if project_id:
+        query = query.where(models.ProjectAsset.project_id == project_id)
     latest = {asset_id: edits for asset_id, edits in await db.execute(query)}
     return {asset_id: edits for asset_id, edits in latest.items() if edits}
 
@@ -256,7 +351,7 @@ def _build_contact_sheet(
         sheet.save(dest_path, format=fmt.value)
 
 
-async def _load_assets_for_job(
+async def load_assets_for_job(
     db: AsyncSession,
     job: models.ExportJob,
     settings: schemas.ExportJobSettings,
@@ -323,8 +418,24 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError("Project not found for export job")
                 title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
-            asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
-            edits = await _load_edits(db, job, set(asset_map))
+            edges: dict[UUID, int] = {}
+            photo_share = 90
+            if settings.print_pages:
+                settings = _for_pages(
+                    settings, print_pages.long_edge(settings.print_pages)
+                )
+            elif settings.creation:
+                document = settings.creation.document
+                if settings.creation.format == "MP4":
+                    edges = creation_pages.long_edges(
+                        document, creation_film.scale_of(document.size)
+                    )
+                    photo_share = _PHOTOS_OF_A_FILM
+                else:
+                    edges = creation_pages.long_edges(document)
+                settings = _for_pages(settings, max(edges.values()))
+            asset_map, resolved_ids = await load_assets_for_job(db, job, settings)
+            edits = await load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
         except Exception as exc:
             job.status = models.ExportJobStatus.FAILED
@@ -357,6 +468,8 @@ async def process_export_job(job_id: UUID) -> None:
         files_dir.mkdir(parents=True, exist_ok=True)
 
         exported: list[ExportedFile] = []
+        exported_ids: list[UUID] = []
+        skipped: list[str] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
         pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
@@ -367,60 +480,99 @@ async def process_export_job(job_id: UUID) -> None:
                 zip(photo_ids, resolved_ids), start=settings.first_number
             ):
                 asset = asset_map.get(asset_id)
-                if not asset or not asset.storage_uri:
-                    raise RuntimeError(f"Asset {asset_id} missing storage path")
-                try:
-                    source_path = storage.path_from_key(asset.storage_uri)
-                except ValueError as exc:
-                    raise RuntimeError(
-                        f"Invalid storage key for asset {asset_id}: {exc}"
-                    ) from exc
-                if not source_path.exists():
-                    raise RuntimeError(f"Asset source missing on disk: {source_path}")
+                source_path = _source_of(asset, storage) if asset else None
+                if not asset or not source_path:
+                    logger.warning(
+                        "process_export_job: job=%s asset=%s has no file",
+                        job.id,
+                        asset_id,
+                    )
+                    skipped.append(_name_of(asset or asset_map.get(photo_id)))
+                    continue
 
+                is_video = videos.supports(source_path)
                 dest_path = files_dir / _generate_file_name(
                     _file_name(settings.name_pattern, asset, number, title),
-                    _output_extension(settings.output_format),
+                    (
+                        source_path.suffix
+                        if is_video
+                        else _output_extension(settings.output_format)
+                    ),
                     used_names,
                 )
-                # A RAW photo may be exported through its paired JPEG, but the way
-                # the selected photo is turned counts.
-                turn = asset_map[photo_id].turn or 0
-                edited_id = photo_id if edits.get(photo_id) else asset_id
-                photo_edits = turn_edits(
-                    edits.get(edited_id), turn - (asset_map[edited_id].turn or 0)
+                edited_id, photo_edits, turn = edits_to_render(
+                    photo_id, asset_id, asset_map, edits
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
-                    _render_image,
+                    render_image,
                     source_path,
                     dest_path,
-                    settings,
+                    # Photos in small places of a page need not be large.
+                    settings.model_copy(
+                        update={"long_edge": edges.get(photo_id, settings.long_edge)}
+                    ),
                     photo_edits,
                     turn,
                     storage.edit_images(edited_id),
+                    METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
-                renderings.append((asset, source_path, dest_path, rendering))
+                renderings.append((photo_id, asset, source_path, dest_path, rendering))
 
-            for index, (asset, source_path, dest_path, rendering) in enumerate(
-                renderings, start=1
-            ):
+            for index, (
+                photo_id,
+                asset,
+                source_path,
+                dest_path,
+                rendering,
+            ) in enumerate(renderings, start=1 + len(skipped)):
                 try:
                     copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
-                    raise RuntimeError(
-                        f"Could not render {asset.original_filename}: {exc}"
-                    ) from exc
+                    name = _name_of(asset)
+                    # Without their drive, all photos are gone, and none is damaged.
+                    await asyncio.to_thread(storage.location.check_now)
+                    if not _unreadable(exc, files_dir):
+                        raise ExportFailed(f"Could not export {name}: {exc}") from exc
+                    logger.warning(
+                        "process_export_job: job=%s asset=%s left out",
+                        job.id,
+                        asset.id,
+                        exc_info=exc,
+                    )
+                    skipped.append(name)
+                    dest_path.unlink(missing_ok=True)
+                    await _count(db, job, index, total, photo_share)
+                    continue
+                is_video = videos.supports(source_path)
                 exported.append(
-                    ExportedFile(source_path, dest_path, copied, corrected_date(asset))
+                    ExportedFile(
+                        source_path,
+                        dest_path,
+                        copied,
+                        None if is_video else corrected_date(asset),
+                        asset.texts,
+                        asset.place,
+                        not is_video or _names_place(asset.metadata_json),
+                        None if is_video else asset.film,
+                    )
                 )
+                exported_ids.append(photo_id)
+                await _count(db, job, index, total, photo_share)
 
-                job.exported_files = index
-                job.progress = min(90, int((index / max(total, 1)) * 90))
-                await db.commit()
-                await _check_cancelled(db, job)
+            job.skipped = skipped
+            # Otherwise the database stays locked while the files are finished.
+            await db.commit()
+            if not exported:
+                raise ExportFailed(_nothing_left(skipped))
+            if skipped and settings.creation:
+                # A page with a hole in it is of no use, unlike an archive.
+                raise ExportFailed(_missing_on_a_page(skipped))
 
-            await asyncio.to_thread(write_metadata, exported, settings.include_location)
+            if not settings.print_pages and not settings.creation:
+                await asyncio.to_thread(
+                    write_metadata, exported, settings.include_location
+                )
             await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
@@ -429,13 +581,32 @@ async def process_export_job(job_id: UUID) -> None:
                 sheet_path = files_dir / sheet_name
                 await asyncio.to_thread(
                     _build_contact_sheet,
-                    [file.path for file in exported],
+                    [f.path for f in exported if not videos.supports(f.path)],
                     sheet_path,
                     settings.contact_sheet_format,
                 )
 
             await _check_cancelled(db, job)
-            if len(exported) == 1 and not settings.contact_sheet_enabled:
+            if settings.print_pages:
+                artifact_name = f"{_slugify(title)}-print.pdf"
+                artifact_path = job_dir / artifact_name
+                captions = [
+                    print_pages.caption_of(asset_map[photo_id], settings.print_pages)
+                    for photo_id in exported_ids
+                ]
+                await asyncio.to_thread(
+                    print_pages.write_pdf,
+                    [(file.path, text) for file, text in zip(exported, captions)],
+                    artifact_path,
+                    settings.print_pages,
+                )
+            elif settings.creation:
+                rendered = {id_: file.path for id_, file in zip(exported_ids, exported)}
+                artifact_path = await _write_creation(
+                    db, job, settings.creation, rendered, job_dir
+                )
+                artifact_name = artifact_path.name
+            elif len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
                 artifact_path = job_dir / artifact_name
@@ -466,6 +637,7 @@ async def process_export_job(job_id: UUID) -> None:
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
+            job.exported_files = len(exported)
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -482,7 +654,11 @@ async def process_export_job(job_id: UUID) -> None:
         except Exception as exc:  # pragma: no cover - best effort
             logger.exception("process_export_job: failed job=%s", job.id)
             job.status = models.ExportJobStatus.FAILED
-            job.error_message = str(exc)
+            job.error_message = (
+                str(exc)
+                if isinstance(exc, (ExportFailed, OriginalsUnavailable))
+                else "The server could not finish the export. Please try again."
+            )
             job.finished_at = datetime.now(timezone.utc)
             job.progress = min(job.progress, 95)
             await db.commit()
@@ -490,6 +666,80 @@ async def process_export_job(job_id: UUID) -> None:
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
             await _stop(pool)
+
+
+def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The original on the disk, if it is still there."""
+    if not asset.storage_uri:
+        return None
+    try:
+        path = storage.path_from_key(asset.storage_uri)
+    except ValueError:
+        return None
+    return path if path.exists() else None
+
+
+def _name_of(asset: models.Asset | None) -> str:
+    return (asset and asset.original_filename) or "a photo without a name"
+
+
+def _nothing_left(skipped: list[str]) -> str:
+    if len(skipped) == 1:
+        return f"{skipped[0]} could not be read. The file may be damaged or missing."
+    return "None of the photos could be read. The files may be damaged or missing."
+
+
+def _missing_on_a_page(skipped: list[str]) -> str:
+    names = ", ".join(dict.fromkeys(skipped))
+    return f"Could not be read: {names}. Replace or remove it, then export again."
+
+
+async def _count(
+    db: AsyncSession, job: models.ExportJob, finished: int, total: int, share: int
+) -> None:
+    job.exported_files = finished
+    job.progress = min(share, int((finished / max(total, 1)) * share))
+    await db.commit()
+    await _check_cancelled(db, job)
+
+
+async def _write_creation(
+    db: AsyncSession,
+    job: models.ExportJob,
+    creation: schemas.CreationExport,
+    photos: dict[UUID, Path],
+    job_dir: Path,
+) -> Path:
+    """One file, or an archive with an image for each page."""
+    folder = job_dir / "pages"
+    folder.mkdir()
+    stem = file_stem(f"{creation.title}.x")
+    is_film = creation.format == "MP4"
+    if is_film:
+        files = creation_film.write_film(creation.document, photos, folder, stem)
+    else:
+        files = creation_pages.write_files(creation, photos, folder, stem)
+    written: Path | None = None
+    pages = 0
+    while path := await asyncio.to_thread(next, files, None):
+        written = path
+        pages += 1
+        if is_film:
+            # Most of the time goes into the film, and not into its photos.
+            done = pages / len(creation.document.pages)
+            job.progress = round(_PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * done)
+            await db.commit()
+        await _check_cancelled(db, job)
+    if written is None:
+        raise RuntimeError("The draft has no pages")
+    if creation.format in ("PDF", "MP4") or len(creation.document.pages) == 1:
+        artifact = job_dir / written.name
+        written.replace(artifact)
+    else:
+        artifact = job_dir / f"{stem}.zip"
+        await asyncio.to_thread(_make_zip_archive, folder, artifact)
+    shutil.rmtree(folder, ignore_errors=True)
+    return artifact
 
 
 async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:

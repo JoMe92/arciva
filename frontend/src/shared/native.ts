@@ -1,0 +1,91 @@
+/** What the app for phones adds to the interface. In a browser, none of this is there. */
+
+type Bridge = {
+  isNativePlatform?: () => boolean
+  nativePromise: <T>(plugin: string, method: string, options?: object) => Promise<T>
+}
+
+const bridge = (): Bridge | null => {
+  const found = (window as Window & { Capacitor?: Bridge }).Capacitor
+  return found?.isNativePlatform?.() ? found : null
+}
+
+export const isNative = () => bridge() !== null
+
+/** Calls the app. Only for what is shown nowhere else. */
+export const callNative = <T>(plugin: string, method: string, options: object = {}) => {
+  const app = bridge()
+  return app
+    ? app.nativePromise<T>(plugin, method, options)
+    : Promise.reject<T>(new Error('This works only in the app for phones.'))
+}
+
+/** The address of the interface until a server is chosen, see `Server.kt`. */
+const NO_SERVER = 'arciva.invalid'
+
+export const needsServer = (hostname = window.location.hostname) => hostname === NO_SERVER
+
+/** Afterwards, the app opens again with the address of the server. */
+export const connectServer = (address: string) =>
+  bridge()!.nativePromise<void>('ArcivaServer', 'connect', { address })
+
+export const disconnectServer = () =>
+  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {})
+
+/** Icons of the system that can be seen on the page. The app only knows the mode of the phone. */
+export function styleSystemBars(mode: 'light' | 'dark') {
+  bridge()
+    ?.nativePromise('SystemBars', 'setStyle', { style: mode.toUpperCase() })
+    .catch(() => undefined)
+}
+
+/** A multiple of 3, so that the parts are complete in Base64. */
+const PART_BYTES = 3 * 256 * 1024
+
+async function toBase64(part: Blob): Promise<string> {
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(part)
+  })
+  return url.slice(url.indexOf(',') + 1)
+}
+
+/** Passes files to the app, and returns their IDs there. */
+async function pass(app: Bridge, files: File[]): Promise<string[]> {
+  const ids: string[] = []
+  for (const file of files) {
+    const { name, type } = file
+    const { id } = await app.nativePromise<{ id: string }>('ArcivaFiles', 'create', { name, type })
+    for (let start = 0; start < file.size; start += PART_BYTES) {
+      const data = await toBase64(file.slice(start, start + PART_BYTES))
+      await app.nativePromise('ArcivaFiles', 'append', { id, data })
+    }
+    ids.push(id)
+  }
+  return ids
+}
+
+/** Saves an image or film in the gallery of the phone, other files in the downloads. */
+export async function saveNatively(url: string, name: string): Promise<void> {
+  const app = bridge()!
+  const blob = await (await fetch(url)).blob()
+  const ids = await pass(app, [new File([blob], name, { type: blob.type })])
+  await app.nativePromise('ArcivaFiles', 'save', { ids })
+}
+
+/** A WebView has no share sheet of its own. With this, the pages share as in a browser. */
+export function addSharing() {
+  const app = bridge()
+  if (!app) return
+  const share = async ({ files = [], title, text, url }: ShareData = {}) => {
+    const ids = await pass(app, files)
+    const words = [text, url].filter(Boolean).join('\n') || undefined
+    await app.nativePromise('ArcivaFiles', 'share', { ids, title, text: words })
+  }
+  Object.defineProperties(navigator, {
+    share: { configurable: true, value: share },
+    canShare: { configurable: true, value: () => true },
+  })
+}

@@ -9,11 +9,12 @@ characteristics and embedded thumbnails.
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 import threading
-from typing import Any, NamedTuple, Optional
+from typing import Any, BinaryIO, Iterator, NamedTuple, Optional, Union
 
 import arciva_imaging
 import numpy as np
@@ -25,6 +26,10 @@ try:  # pragma: no cover - import guarded for environments without rawpy
     import rawpy
 except ImportError:  # pragma: no cover - handled gracefully by the service layer
     rawpy = None  # type: ignore[assignment]
+
+
+#: Only `Path` works outside of the processes that read photos, see `decoding`.
+Source = Union[Path, BinaryIO]
 
 
 class RawPyAdapterError(RuntimeError):
@@ -78,6 +83,8 @@ class RawPyReadResult:
         CFA channel order description (e.g., ``RGBG``).
     thumbnail : Optional[RawPyThumbnail]
         Embedded thumbnail details when available.
+    photo_size : Optional[tuple[int, int]]
+        Width and height that the photo will have once it is developed.
     """
 
     width: Optional[int]
@@ -87,10 +94,13 @@ class RawPyReadResult:
     flip: Optional[int]
     color_description: Optional[str]
     thumbnail: Optional[RawPyThumbnail]
+    photo_size: Optional[tuple[int, int]] = None
 
 
 # One RAW photo at a time. They use all cores and a lot of memory.
-_developing = threading.Lock()
+developing: AbstractContextManager = threading.Lock()
+#: Larger ones are refused. See `max_megapixels` in the settings.
+most_pixels = 210_000_000
 
 _XYZ_FROM_SRGB = np.array(
     [
@@ -181,6 +191,16 @@ def _levels(raw: Any) -> tuple[list[float], float]:
 _TURNS = {3: 2, 5: 1, 6: 3}
 
 
+@contextmanager
+def _opened(source: Source) -> Iterator[Any]:
+    """The RAW file, if it is no larger than allowed. No pixels are read yet."""
+    with rawpy.imread(str(source) if isinstance(source, Path) else source) as raw:
+        if raw.sizes.raw_width * raw.sizes.raw_height > most_pixels:
+            megapixels = most_pixels // 10**6
+            raise ValueError(f"the photo has more than {megapixels} megapixels")
+        yield raw
+
+
 def _developed_by_libraw(raw: Any) -> np.ndarray:
     """All colors at each pixel, or a rare sensor."""
     # Afterwards LibRaw has forgotten how the camera was held.
@@ -257,7 +277,7 @@ def _camera(thumbnail: Optional[RawPyThumbnail]) -> raw_colors.Camera:
     if thumbnail is None or thumbnail.format != "jpeg":
         return raw_colors.UNKNOWN
     try:
-        exif = Image.open(BytesIO(thumbnail.data)).getexif()
+        exif = Image.open(BytesIO(thumbnail.data), formats=["JPEG"]).getexif()
     except (OSError, ValueError, SyntaxError):
         return raw_colors.UNKNOWN
     return raw_colors.camera(str(exif.get(271, "")), str(exif.get(272, "")))
@@ -279,7 +299,7 @@ def _reference(thumbnail: Optional[RawPyThumbnail]) -> Optional[bytes]:
         return None
     try:
         if thumbnail.format == "jpeg":
-            image = Image.open(BytesIO(thumbnail.data))
+            image = Image.open(BytesIO(thumbnail.data), formats=["JPEG"])
             # Much faster than reading all pixels.
             image.draft("RGB", (512, 512))
         else:
@@ -303,14 +323,14 @@ class RawPyAdapter:
     into Python primitives to allow downstream serialization.
     """
 
-    def read(self, path: Path) -> RawPyReadResult:
+    def read(self, path: Source) -> RawPyReadResult:
         """
         Read RAW information and embedded thumbnails from ``path``.
 
         Parameters
         ----------
-        path : Path
-            Filesystem path pointing to a RAW image.
+        path : Source
+            A RAW image.
 
         Returns
         -------
@@ -327,7 +347,7 @@ class RawPyAdapter:
             raise RawPyAdapterError("rawpy is not installed")
 
         try:
-            with rawpy.imread(str(path)) as raw:
+            with _opened(path) as raw:
                 sizes = raw.sizes
                 width = self._to_int(getattr(sizes, "width", None))
                 height = self._to_int(getattr(sizes, "height", None))
@@ -336,9 +356,10 @@ class RawPyAdapter:
                 flip = self._to_int(getattr(sizes, "flip", None))
                 color_desc = self._decode_bytes(getattr(raw, "color_desc", b""))
                 thumbnail = self._extract_thumbnail(raw)
-        except (
-            rawpy.LibRawError
-        ) as exc:  # pragma: no cover - passthrough for envs without RAWs
+                photo_size = _photo_area(sizes)[2:]
+                if flip in (5, 6):
+                    photo_size = photo_size[::-1]
+        except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 
         return RawPyReadResult(
@@ -349,10 +370,11 @@ class RawPyAdapter:
             flip=flip,
             color_description=color_desc,
             thumbnail=thumbnail,
+            photo_size=photo_size,
         )
 
     def develop(
-        self, path: Path, deep: bool = False, profile: Optional[str] = None
+        self, path: Source, deep: bool = False, profile: Optional[str] = None
     ) -> bytes:
         """
         Develop a RAW file at full size, as bright as the picture of the camera.
@@ -363,8 +385,8 @@ class RawPyAdapter:
 
         Parameters
         ----------
-        path : Path
-            Filesystem path pointing to a RAW image.
+        path : Source
+            A RAW image.
         deep : bool
             Whether to return 16 instead of 8 bits per color.
         profile : Optional[str]
@@ -380,7 +402,7 @@ class RawPyAdapter:
         if rawpy is None:  # pragma: no cover - guarded import path
             raise RawPyAdapterError("rawpy is not installed")
         try:
-            with rawpy.imread(str(path)) as raw:
+            with _opened(path) as raw:
                 thumbnail = self._extract_thumbnail(raw)
                 picture = self._full_size_picture(raw, thumbnail)
                 try:
@@ -392,22 +414,22 @@ class RawPyAdapter:
                 if picture and self._has_no_balance(raw):
                     return picture
                 # Each photo takes all processor cores and up to 1 GB.
-                with _developing:
+                with developing:
                     photo, reference = self._linear(raw, thumbnail)
                     return photo.finish(reference, deep, profile)
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 
     def white_balance(
-        self, path: Path
+        self, path: Source
     ) -> Optional[tuple[list[float], list[list[float]]]]:
         """
         What the camera multiplied red, green and blue by, and its colors from XYZ.
 
         Parameters
         ----------
-        path : Path
-            Filesystem path pointing to a RAW image.
+        path : Source
+            A RAW image.
 
         Returns
         -------
@@ -418,7 +440,7 @@ class RawPyAdapter:
         if rawpy is None:  # pragma: no cover - guarded import path
             raise RawPyAdapterError("rawpy is not installed")
         try:
-            with rawpy.imread(str(path)) as raw:
+            with _opened(path) as raw:
                 balance = [float(value) for value in raw.camera_whitebalance[:3]]
                 # LibRaw takes new cameras for older ones whose name begins alike.
                 camera = _camera(self._extract_thumbnail(raw))
@@ -431,20 +453,20 @@ class RawPyAdapter:
                     daylight = np.array(raw.daylight_whitebalance[:3], dtype=float)
                     balanced = np.linalg.inv(to_srgb) @ np.linalg.inv(_XYZ_FROM_SRGB)
                     from_xyz = balanced / daylight[:, None]
-        except rawpy.LibRawError as exc:
+        except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
         if min(balance) <= 0 or not from_xyz.any() or not np.isfinite(from_xyz).all():
             return None
         return balance, from_xyz.tolist()
 
-    def small(self, path: Path, long_edge: int) -> SmallRaw:
+    def small(self, path: Source, long_edge: int) -> SmallRaw:
         """
         Read a RAW file for previews with several profiles.
 
         Parameters
         ----------
-        path : Path
-            Filesystem path pointing to a RAW image.
+        path : Source
+            A RAW image.
         long_edge : int
             The photo is at least this large, unless the file is smaller.
 
@@ -457,12 +479,12 @@ class RawPyAdapter:
         if rawpy is None:  # pragma: no cover - guarded import path
             raise RawPyAdapterError("rawpy is not installed")
         try:
-            with rawpy.imread(str(path)) as raw:
+            with _opened(path) as raw:
                 thumbnail = self._extract_thumbnail(raw)
                 raw.unpack()
                 if self._has_no_balance(raw):
                     raise RawPyAdapterError("the white balance is unknown")
-                with _developing:
+                with developing:
                     photo, reference = self._linear(raw, thumbnail)
                     known = _knows_colors(raw, _camera(thumbnail))
                     return SmallRaw(photo.small(long_edge), reference, known)
@@ -494,7 +516,7 @@ class RawPyAdapter:
         if thumbnail is None or thumbnail.format != "jpeg":
             return None
         try:
-            size = Image.open(BytesIO(thumbnail.data)).size
+            size = Image.open(BytesIO(thumbnail.data), formats=["JPEG"]).size
         except (OSError, ValueError):
             return None
         full = max(raw.sizes.width, raw.sizes.height)

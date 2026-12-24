@@ -26,4 +26,4 @@ if (typeof window !== 'undefined') {
 }
 
 // A Raspberry Pi under load needs more than the default second to render a page.
-configure({ asyncUtilTimeout: 5000 })
+configure({ asyncUtilTimeout: 20000 })

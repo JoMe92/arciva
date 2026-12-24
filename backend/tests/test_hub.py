@@ -1,6 +1,6 @@
 import pytest
 import pytest_asyncio
-from sqlalchemy import update
+from sqlalchemy import select, update
 import time
 import uuid
 import json
@@ -52,7 +52,7 @@ async def test_list_hub_assets_basic(client, TestSessionLocal):
     asset_ids = [a["asset_id"] for a in data["assets"]]
     assert str(asset.id) in asset_ids
     # Check schema field presence
-    assert "camera_model" in data["assets"][0]
+    assert data["assets"][0]["projects"][0]["title"] == "Hub Test Project"
 
 
 @pytest.mark.asyncio
@@ -109,8 +109,10 @@ async def test_list_hub_assets_filtering(client, TestSessionLocal):
     filter_bad = json.dumps({"ratings": [5]})
     r = await client.get(f"/v1/image-hub/assets?filters={filter_bad}")
     data = r.json()
-    assert len(data["assets"]) == 1
-    assert data["assets"][0]["rating"] == 5
+    # Photos of other tests may have five suggested stars.
+    ratings = {a["asset_id"]: a["rating"] for a in data["assets"]}
+    assert ratings[str(asset1.id)] == 5
+    assert str(asset2.id) not in ratings
 
     # Both should match if logic was >= 1? No, asset2 has no rating (0)
     filter_none = json.dumps({"ratings": [1]})
@@ -578,11 +580,12 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
             .values(pair_id=pair.id)
         )
         await session.commit()
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
 
     for params in ({"mode": "all"}, {"project_id": project_id}):
         response = await client.get("/v1/image-hub/assets", params=params)
         pairs = {
-            asset["original_filename"]: (asset["is_paired"], asset["pair_id"])
+            asset["original_filename"]: (asset["is_paired"], asset.get("pair_id"))
             for asset in response.json()["assets"]
         }
         assert pairs == {
@@ -590,6 +593,133 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
             "shot.arw": (True, str(pair.id)),
             "other.jpg": (False, None),
         }
+
+
+async def _pairs(client) -> dict[str, str | None]:
+    response = await client.get("/v1/image-hub/assets", params={"mode": "all"})
+    return {
+        asset["original_filename"]: asset.get("pair_id")
+        for asset in response.json()["assets"]
+    }
+
+
+@pytest.mark.asyncio
+async def test_pairs_without_a_project(client, library):
+    day, later = datetime(2025, 7, 1, 12), datetime(2025, 8, 1, 12)
+    await library("DSCF0001.JPG", day)
+    raw = await library("DSCF0001.RAF", day, fmt="RAW")
+    # The camera started to count again.
+    await library("DSCF0002.JPG", day)
+    await library("DSCF0002.RAF", later, fmt="RAW")
+    # Nobody knows which of the two belongs to the RAW file.
+    await library("DSCF0003.JPG", day)
+    await library("dscf0003.jpeg", day)
+    await library("DSCF0003.RAF", day, fmt="RAW")
+    await library("DSCF0004.JPG", None)
+    await library("DSCF0004.RAF", None, fmt="RAW")
+
+    assert set((await _pairs(client)).values()) == {None}
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    pairs = {name: pair for name, pair in (await _pairs(client)).items() if pair}
+    assert pairs == {"DSCF0001.JPG": str(raw), "DSCF0001.RAF": str(raw)}
+
+
+@pytest.mark.asyncio
+async def test_changes_apply_to_both_files_without_a_project(client, library):
+    day = datetime(2025, 7, 1, 12)
+    jpeg = await library("a.jpg", day)
+    raw = await library("a.raf", day, fmt="RAW")
+    await library("b.jpg", day)
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    response = await client.post(
+        "/v1/image-hub/assets:date",
+        json={"asset_ids": [str(jpeg)], "taken_at": "2024-01-02T03:04:05"},
+    )
+    assert {photo["asset_id"] for photo in response.json()} == {str(jpeg), str(raw)}
+    assert (await _pairs(client))["a.jpg"] == str(raw)
+
+
+@pytest.mark.asyncio
+async def test_pairs_across_pages(client, library):
+    day = datetime(2025, 7, 1, 12)
+    await library("a.jpg", day)
+    raw = await library("a.raf", day, fmt="RAW")
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    for cursor in ("0", "1"):
+        response = await client.get(
+            "/v1/image-hub/assets",
+            params={"mode": "all", "limit": 1, "cursor": cursor},
+        )
+        (asset,) = response.json()["assets"]
+        assert asset["pair_id"] == str(raw)
+
+
+@pytest.mark.asyncio
+async def test_stacking_belongs_to_the_account(app, client, library, TestSessionLocal):
+    from backend.app.security import get_current_user
+
+    day = datetime(2025, 7, 1, 12)
+    await library("a.jpg", day)
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    async with TestSessionLocal() as session:
+        other = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="mock"
+        )
+        session.add(other)
+        await session.flush()
+        session.add(
+            models.Asset(
+                user_id=other.id,
+                original_filename="a.raf",
+                format="RAW",
+                mime="image/x-raw",
+                size_bytes=1,
+                status=models.AssetStatus.READY,
+                taken_at=day,
+            )
+        )
+        session.add(
+            models.Asset(
+                user_id=other.id,
+                original_filename="b.raf",
+                format="RAW",
+                mime="image/x-raw",
+                size_bytes=1,
+                status=models.AssetStatus.QUEUED,
+            )
+        )
+        await session.commit()
+
+    assert await _pairs(client) == {"a.jpg": None}
+    assert (await client.get("/v1/processing")).json()["waiting"] == 0
+    mine = app.dependency_overrides[get_current_user]
+    app.dependency_overrides[get_current_user] = lambda: other
+    settings = await client.get("/v1/settings/pairs")
+    assert settings.json() == {"stack_pairs": False}
+    assert (await client.get("/v1/processing")).json()["waiting"] == 1
+    app.dependency_overrides[get_current_user] = mine
+
+
+@pytest.mark.asyncio
+async def test_stacking_of_a_project_from_before_counts_everywhere(
+    client, library, TestSessionLocal
+):
+    projects = [
+        (await client.post("/v1/projects", json={"title": title})).json()["id"]
+        for title in ("Old", "New")
+    ]
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": False}
+    async with TestSessionLocal() as session:
+        project = await session.get(models.Project, uuid.UUID(projects[0]))
+        project.stack_pairs_enabled = True
+        await session.commit()
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": True}
+
+    path = f"/v1/projects/{projects[1]}"
+    await client.patch(path, json={"stack_pairs_enabled": False})
+    assert (await client.get("/v1/settings/pairs")).json() == {"stack_pairs": False}
+    listed = (await client.get("/v1/projects")).json()
+    assert [project["stack_pairs_enabled"] for project in listed] == [False, False]
 
 
 @pytest.mark.skipif(not hasattr(time, "tzset"), reason="Needs another time zone")
@@ -627,3 +757,211 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
     finally:
         monkeypatch.undo()
         time.tzset()
+
+
+@pytest.mark.asyncio
+async def test_fast_list_is_the_same_as_the_complete_one(
+    client, library, TestSessionLocal
+):
+    """The list is made in Rust for SQLite, and in Python for PostgreSQL."""
+    from backend.app import schemas
+    from backend.app.routers import hub
+    from backend.app.services.library import library_json
+    from backend.app.services.photo_suggestions import load_suggestions
+    from backend.app.storage import PosixStorage
+
+    projects = []
+    for title in ("First", "Second"):
+        response = await client.post("/v1/projects", json={"title": title})
+        projects.append(response.json()["id"])
+    day = datetime(2024, 6, 1, 12, 30, 1)
+    ids = [
+        await library("a.jpg", day, projects),
+        await library("b.arw", None, projects[1:], fmt="RAW"),
+        await library("ümlaut.heic", day),
+    ]
+    async with TestSessionLocal() as db:
+        photos = [await db.get_one(models.Asset, id_) for id_ in ids]
+        user_id = photos[0].user_id
+        photos[0].sha256, photos[0].turn = uuid.uuid4().hex * 2, 1
+        photos[0].width, photos[0].height = 60, 40
+        photos[1].sha256, photos[1].developed = uuid.uuid4().hex * 2, False
+        photos[2].metadata_warnings = "DERIVATIVES_FAILED"
+        storage = PosixStorage.from_env()
+        for photo, mark in ((photos[0], ".r1"), (photos[1], ".camera")):
+            for name in ("thumb_256", "preview_2048"):
+                path = storage.derivative_path(photo.sha256, f"{name}{mark}", "jpg")
+                path.write_bytes(b"jpeg")
+        for photo, score in ((photos[0], 95), (photos[1], 20)):
+            analysis = models.PhotoAnalysis(asset_id=photo.id, user_id=user_id)
+            analysis.score = score
+            db.add(analysis)
+        links = await db.scalars(
+            select(models.ProjectAsset).where(models.ProjectAsset.asset_id == ids[0])
+        )
+        edits = {"quick_fix": {"exposure": {"exposure": 0.5}}}
+        for rating, link in enumerate(links.all(), start=3):
+            db.add(
+                models.MetadataState(
+                    link_id=link.id,
+                    rating=rating,
+                    color_label=models.ColorLabel.GREEN,
+                    picked=True,
+                    edits=edits,
+                )
+            )
+        await db.commit()
+
+        for first in (None, uuid.UUID(projects[0])):
+            fast = await library_json(db, ids, user_id=user_id, first=first)
+            refs, pairs = await hub._load_project_refs(db, ids, user_id, first)
+            suggestions = await load_suggestions(db, user_id, ids)
+            complete = [
+                hub.hub_asset(
+                    photo,
+                    refs.get(photo.id, []),
+                    pairs.get(photo.id),
+                    storage,
+                    suggestions.get(photo.id),
+                )
+                for photo in photos
+            ]
+            listed = [schemas.HubAsset.model_validate(p) for p in json.loads(fast)]
+            assert [p.model_dump(mode="json") for p in listed] == [
+                p.model_dump(mode="json") for p in complete
+            ]
+        assert ".camera" in listed[1].thumb_url and ".r1" in listed[0].preview_url
+
+
+@pytest.mark.asyncio
+async def test_photo_in_two_projects_is_listed_once(client, library):
+    projects = [
+        (await client.post("/v1/projects", json={"title": title})).json()["id"]
+        for title in ("One", "Two")
+    ]
+    await library("both.jpg", datetime(2024, 6, 2), projects)
+    await library("none.jpg", datetime(2024, 6, 1))
+    # With and without the tables of the projects.
+    for params in ({"mode": "all"}, {"mode": "project"}, {"mode": "date"}):
+        assert await _names(client, **params) == (["both.jpg", "none.jpg"], 2)
+    unrated = {"only": "unrated"}
+    assert await _names(client, mode="all", filters=unrated) == (
+        ["both.jpg", "none.jpg"],
+        2,
+    )
+
+
+async def _changes(client, since=None):
+    params = {"since": since} if since else {}
+    response = await client.get("/v1/image-hub/changes", params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.asyncio
+async def test_changes_name_only_photos_that_changed(
+    client, library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import library as service
+
+    project = (await client.post("/v1/projects", json={"title": "New"})).json()["id"]
+    old = await library("old.jpg", datetime(2024, 6, 1), [project])
+    other = await library("other.jpg", datetime(2024, 6, 1))
+    async with TestSessionLocal() as db:
+        past = datetime(2024, 1, 1)
+        for model in (models.Asset, models.ProjectAsset):
+            column = "changed_at" if model is models.Asset else "updated_at"
+            await db.execute(update(model).values({column: past}))
+        await db.commit()
+
+    first = await _changes(client)
+    assert (first["ids"], first["complete"]) == ([], True)
+    assert (await _changes(client, first["until"]))["ids"] == []
+
+    body = {"asset_ids": [str(old)], "rating": 4}
+    rated = await client.post(
+        f"/v1/projects/{project}/assets/interactions:apply", json=body
+    )
+    assert rated.is_success
+    assert (await _changes(client, first["until"]))["ids"] == [str(old)]
+
+    await client.post("/v1/trash", json={"asset_ids": [str(other)]})
+    async with TestSessionLocal() as db:
+        (await db.get_one(models.Asset, old)).developed = False
+        db.add(
+            models.Asset(
+                user_id=(await db.get_one(models.Asset, old)).user_id,
+                original_filename="next.jpg",
+                mime="image/jpeg",
+                size_bytes=1,
+                status=models.AssetStatus.QUEUED,
+            )
+        )
+        await db.commit()
+    later = await _changes(client, first["until"])
+    assert {str(old), str(other)} < set(later["ids"]) and len(later["ids"]) == 3
+    assert (later["processing"], later["developing"]) == (1, 1)
+
+    monkeypatch.setattr(service, "MAX_CHANGES", 2)
+    many = await _changes(client, first["until"])
+    assert (many["ids"], many["complete"]) == ([], False)
+
+
+@pytest.mark.asyncio
+async def test_changes_name_the_other_file_of_a_pair(client, library, TestSessionLocal):
+    day = datetime(2025, 7, 1, 12)
+    jpeg = await library("a.jpg", day)
+    async with TestSessionLocal() as db:
+        past = datetime(2024, 1, 1)
+        await db.execute(update(models.Asset).values(changed_at=past))
+        await db.commit()
+    since = (await _changes(client))["until"]
+    raw = await library("a.raf", day, fmt="RAW")
+    assert (await _changes(client, since))["ids"] == [str(raw)]
+    await client.put("/v1/settings/pairs", json={"stack_pairs": True})
+    assert set((await _changes(client, since))["ids"]) == {str(jpeg), str(raw)}
+
+
+@pytest.mark.asyncio
+async def test_changes_of_other_accounts_stay_unknown(client, library, app):
+    from backend.app.security import get_current_user
+
+    project = (await client.post("/v1/projects", json={"title": "Mine"})).json()["id"]
+    await library("mine.jpg", datetime(2024, 6, 1), [project])
+    since = "2020-01-01T00:00:00Z"
+    assert len((await _changes(client, since))["ids"]) == 1
+    url = f"/v1/projects/{project}/assets/changes"
+    assert len((await client.get(url, params={"since": since})).json()["items"]) == 1
+
+    app.dependency_overrides[get_current_user] = lambda: models.User(
+        id=uuid.uuid4(), email="other@example.com", password_hash="mock"
+    )
+    theirs = await _changes(client, since)
+    assert (theirs["ids"], theirs["processing"], theirs["developing"]) == ([], 0, 0)
+    assert (await client.get(url, params={"since": since})).status_code in (403, 404)
+
+
+@pytest.mark.asyncio
+async def test_changes_of_a_project(client, library, TestSessionLocal):
+    project = (await client.post("/v1/projects", json={"title": "Event"})).json()["id"]
+    url = f"/v1/projects/{project}/assets/changes"
+    jpeg = await library("shot.jpg", datetime(2024, 6, 1), [project])
+    await library("elsewhere.jpg", datetime(2024, 6, 1))
+    async with TestSessionLocal() as db:
+        await db.execute(update(models.Asset).values(changed_at=datetime(2024, 1, 1)))
+        await db.execute(
+            update(models.ProjectAsset).values(updated_at=datetime(2024, 1, 1))
+        )
+        await db.commit()
+    first = (await client.get(url)).json()
+    assert (first["items"], first["total"]) == ([], 1)
+
+    raw = await library("shot.arw", datetime(2024, 6, 1), [project], fmt="RAW")
+    params = {"since": first["until"], "sort": "name"}
+    changes = (await client.get(url, params=params)).json()
+    # The JPEG got a partner, so it is a change as well.
+    assert [item["id"] for item in changes["items"]] == [str(raw), str(jpeg)]
+    assert {item["pair_role"] for item in changes["items"]} == {"RAW", "JPEG"}
+    assert changes["total"] == 2
+    listed = (await client.get(f"/v1/projects/{project}/assets?sort=name")).json()
+    assert changes["items"] == listed

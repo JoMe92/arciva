@@ -1,35 +1,45 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../../components/modals/ModalShell'
-import { droppedFiles } from '../../../shared/droppedFiles'
-import { extensionOf, isPhotoFile, isTouchDevice, photoFiles } from '../../../shared/photoFiles'
-import { countLabel } from '../../hub/utils'
+import { droppedFiles, folderOf, pathOf } from '../../../shared/droppedFiles'
+import {
+  extensionOf,
+  isMediaFile,
+  isTouchDevice,
+  isVideoFile,
+  mediaLabel,
+  photoFiles,
+} from '../../../shared/photoFiles'
+import { chooseCard, type Card } from '../../../shared/card'
+import { isNative } from '../../../shared/native'
 import { formatBytes } from '../photoFacts'
+import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
-import { CheckIcon } from './icons'
+import { CheckIcon, ChevronRightIcon } from './icons'
 
 type ChosenPhoto = { key: string; file: File; url: string; selected: boolean }
 
 export type ImportDialogProps = {
-  projectId: string
+  /** Without one, the photos go into the library only. */
+  projectId?: string
+  projectName?: string
   onClose: () => void
   /** Photos of this device to upload. */
   onFiles: (files: File[]) => void
   /** Photos of the library were added to the project. */
-  onAdded: () => void
+  onAdded?: () => void
 }
 
 const pill = 'h-11 rounded-full border px-5 text-[14px]'
 const quiet = `${pill} border-[var(--border,#E1D3B9)]`
 const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
 
-const keyOf = (file: File) =>
-  [file.webkitRelativePath || file.name, file.size, file.lastModified].join('/')
+const keyOf = (file: File) => [pathOf(file), file.size, file.lastModified].join('/')
 
 function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => void }) {
   // Not every browser can show every format that can be imported.
-  const [failed, setFailed] = useState(false)
   const { file, url, selected } = photo
+  const [failed, setFailed] = useState(() => isVideoFile(file.name))
   return (
     <button
       type="button"
@@ -66,11 +76,99 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
   )
 }
 
+type ChosenFolder = { path: string; photos: ChosenPhoto[] }
+
+/** The photos by their folders, which are in the order of their names. */
+function groupByFolder(photos: ChosenPhoto[]): ChosenFolder[] {
+  const folders = new Map<string, ChosenPhoto[]>()
+  for (const photo of photos) {
+    const path = folderOf(photo.file)
+    const known = folders.get(path)
+    if (known) known.push(photo)
+    else folders.set(path, [photo])
+  }
+  return [...folders]
+    .map(([path, inside]) => ({ path, photos: inside }))
+    .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
+}
+
+const tiles = 'grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2'
+
+/** A whole year has too many photos to show, so they are only shown on request. */
+function FolderRow({
+  folder,
+  onSelect,
+  onToggle,
+}: {
+  folder: ChosenFolder
+  onSelect: (selected: boolean) => void
+  onToggle: (photo: ChosenPhoto) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const { path, photos } = folder
+  const chosen = photos.filter((photo) => photo.selected).length
+  const name = path || 'Without a folder'
+  return (
+    <li className="border-b border-border last:border-0">
+      <div className="flex items-center gap-1">
+        <label className="flex min-h-control min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-body">
+          <input
+            type="checkbox"
+            checked={chosen > 0}
+            ref={(input) => {
+              if (input) input.indeterminate = chosen > 0 && chosen < photos.length
+            }}
+            onChange={() => onSelect(!chosen)}
+            aria-label={name}
+            className="h-4 w-4 flex-shrink-0 accent-primary"
+          />
+          <span className="min-w-0">
+            <span className="block break-words font-semibold">{name}</span>
+            <span className="block text-caption text-text-muted">
+              {chosen && chosen < photos.length ? `${chosen} of ` : ''}
+              {mediaLabel(photos.map(({ file }) => file.name))}
+            </span>
+          </span>
+        </label>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`Photos in ${name}`}
+          onClick={() => setOpen(!open)}
+          className="flex h-control w-control flex-shrink-0 items-center justify-center"
+        >
+          <ChevronRightIcon
+            className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+      {open ? (
+        <div className={`${tiles} px-3 pb-3`}>
+          {photos.map((photo) => (
+            <PhotoTile key={photo.key} photo={photo} onToggle={() => onToggle(photo)} />
+          ))}
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
 /** Brings photos of this device or of the library into the project. */
-export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: ImportDialogProps) {
+export default function ImportDialog({
+  projectId,
+  projectName,
+  onClose,
+  onFiles,
+  onAdded,
+}: ImportDialogProps) {
   const [fromLibrary, setFromLibrary] = useState(false)
+  const [card, setCard] = useState<Card | null>(null)
+  const [cardError, setCardError] = useState<string | null>(null)
+  const [readingCard, setReadingCard] = useState(false)
   const [photos, setPhotos] = useState<ChosenPhoto[]>([])
   const [leftOut, setLeftOut] = useState(0)
+  const [unreadable, setUnreadable] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
   const filesRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
@@ -88,10 +186,19 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
   const chosen = useMemo(() => photos.filter((photo) => photo.selected), [photos])
   const size = useMemo(() => chosen.reduce((sum, { file }) => sum + file.size, 0), [chosen])
 
-  const add = (files: File[]) => {
+  const folders = useMemo(() => groupByFolder(photos), [photos])
+  const toggle = (photo: ChosenPhoto) =>
+    setPhotos((all) =>
+      all.map((other) =>
+        other.key === photo.key ? { ...other, selected: !other.selected } : other
+      )
+    )
+
+  const add = (files: File[], failed: string[] = []) => {
+    setUnreadable(failed)
     if (!files.length) return
     const known = new Set(photos.map((photo) => photo.key))
-    const usable = files.filter(isPhotoFile)
+    const usable = files.filter(isMediaFile)
     const added: ChosenPhoto[] = []
     for (const file of usable) {
       const key = keyOf(file)
@@ -110,6 +217,7 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
     urls.current = []
     setPhotos([])
     setLeftOut(0)
+    setUnreadable([])
   }
 
   const pick = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,15 +226,35 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
     event.target.value = ''
   }
 
-  if (fromLibrary) {
+  if (fromLibrary && projectId) {
     return (
       <ImportFromLibrary
         projectId={projectId}
         onBack={() => setFromLibrary(false)}
         onClose={onClose}
-        onAdded={onAdded}
+        onAdded={() => onAdded?.()}
       />
     )
+  }
+
+  if (card) {
+    return (
+      <ImportFromCard
+        card={card}
+        projectId={projectId}
+        projectName={projectName}
+        onBack={() => setCard(null)}
+        onClose={onClose}
+      />
+    )
+  }
+
+  const readCard = () => {
+    setCardError(null)
+    setReadingCard(true)
+    chooseCard()
+      .then(setCard, (error: Error) => setCardError(error.message))
+      .finally(() => setReadingCard(false))
   }
 
   const chooseFiles = () => filesRef.current?.click()
@@ -147,7 +275,10 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
       onDrop={(event) => {
         event.preventDefault()
         setDragging(false)
-        void droppedFiles(event.dataTransfer).then(add)
+        const failed: string[] = []
+        void droppedFiles(event.dataTransfer, (path) => failed.push(path)).then((files) =>
+          add(files, failed)
+        )
       }}
     >
       <ModalShell
@@ -168,7 +299,7 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
               onClick={() => onFiles(chosen.map(({ file }) => file))}
               className={primary}
             >
-              Import {countLabel(chosen.length)}
+              Import {mediaLabel(chosen.map(({ file }) => file.name))}
             </button>
           ) : (
             <button type="button" onClick={onClose} className={quiet}>
@@ -182,11 +313,15 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
             <div className="mb-3 flex flex-wrap items-center gap-x-3 text-[13px]">
               <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
                 {photos.length === chosen.length
-                  ? countLabel(photos.length)
+                  ? mediaLabel(photos.map(({ file }) => file.name))
                   : `${chosen.length} of ${photos.length}`}{' '}
                 · {formatBytes(size)}
               </p>
-              <button type="button" onClick={chooseFiles} className="h-11 px-1 font-semibold">
+              <button
+                type="button"
+                onClick={folders.some(({ path }) => path) ? chooseFolder : chooseFiles}
+                className="h-control px-1 font-semibold"
+              >
                 Add more
               </button>
               {photos.length > 1 ? (
@@ -202,56 +337,86 @@ export default function ImportDialog({ projectId, onClose, onFiles, onAdded }: I
                 </button>
               ) : null}
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
-              {photos.map((photo) => (
-                <PhotoTile
-                  key={photo.key}
-                  photo={photo}
-                  onToggle={() =>
-                    setPhotos((all) =>
-                      all.map((other) =>
-                        other.key === photo.key ? { ...other, selected: !other.selected } : other
+            {folders.length > 1 ? (
+              <ul aria-label="Folders" className="rounded-card border border-border">
+                {folders.map((folder) => (
+                  <FolderRow
+                    key={folder.path}
+                    folder={folder}
+                    onToggle={toggle}
+                    onSelect={(selected) => {
+                      const keys = new Set(folder.photos.map(({ key }) => key))
+                      setPhotos((all) =>
+                        all.map((photo) => (keys.has(photo.key) ? { ...photo, selected } : photo))
                       )
-                    )
-                  }
-                />
-              ))}
-            </div>
+                    }}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className={tiles}>
+                {photos.map((photo) => (
+                  <PhotoTile key={photo.key} photo={photo} onToggle={() => toggle(photo)} />
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <div className="grid gap-3 short:grid-cols-2 sm:grid-cols-2">
             <button type="button" onClick={chooseFiles} className={source}>
               <span className="text-[15px] font-semibold">From this device</span>
               <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
-                Choose photos to upload
-              </span>
-            </button>
-            <button type="button" onClick={() => setFromLibrary(true)} className={source}>
-              <span className="text-[15px] font-semibold">From the library</span>
-              <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
-                Photos that are already in Arciva
+                Choose photos and videos to upload
               </span>
             </button>
             {touch ? null : (
+              <button type="button" onClick={chooseFolder} className={source}>
+                <span className="text-subhead">A whole folder</span>
+                <span className="text-footnote text-text-muted">
+                  With all folders in it, such as a year with its months
+                </span>
+              </button>
+            )}
+            {isNative() ? (
+              <button type="button" onClick={readCard} disabled={readingCard} className={source}>
+                <span className="text-subhead">Memory card or drive</span>
+                <span className="text-footnote text-text-muted">
+                  {readingCard ? 'Looking for photos…' : 'Connect it, and choose its folder DCIM'}
+                </span>
+              </button>
+            ) : null}
+            {projectId ? (
+              <button type="button" onClick={() => setFromLibrary(true)} className={source}>
+                <span className="text-subhead">From the library</span>
+                <span className="text-footnote text-text-muted">
+                  Photos that are already in Arciva
+                </span>
+              </button>
+            ) : null}
+            {touch ? null : (
               <div className="col-span-full flex min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[var(--border,#E1D3B9)] text-[13px] text-[var(--text-muted,#6B645B)]">
-                <span>Drop photos or folders here, or</span>
-                <button
-                  type="button"
-                  onClick={chooseFolder}
-                  className="h-11 px-2 font-semibold text-[var(--text,#1F1E1B)] underline"
-                >
-                  choose a folder
-                </button>
+                Drop photos, videos or folders here
               </div>
             )}
           </div>
         )}
+        {cardError ? (
+          <p role="alert" className="field-error mt-3">
+            {cardError}
+          </p>
+        ) : null}
         {leftOut ? (
           <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
             {leftOut === 1
-              ? '1 file is no photo and was'
-              : `${leftOut} files are no photos and were`}{' '}
+              ? '1 file is no photo or video and was'
+              : `${leftOut} files are no photos or videos and were`}{' '}
             left out.
+          </p>
+        ) : null}
+        {unreadable.length ? (
+          <p role="alert" className="mt-3 break-words text-footnote text-danger">
+            Could not be read: {unreadable.slice(0, 3).join(', ')}
+            {unreadable.length > 3 ? ` and ${unreadable.length - 3} more` : ''}
           </p>
         ) : null}
       </ModalShell>

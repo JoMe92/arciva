@@ -10,15 +10,18 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 
 ## What it does
 
-- **Projects and library.** Group photos into projects with client, description and tags. One photo can be in several projects without being stored twice. The library shows all photos of your account.
-- **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP and common RAW formats. Uploads run in the background, and exact duplicates are recognised.
-- **Choosing.** Stars, colour labels, pick and reject, filters, side-by-side comparison of up to four photos, and a view for similar photos.
+- **Projects and library.** Group photos into projects with client, description and tags. One photo can be in several projects without being stored twice. The library shows all photos of your account, also on a map and in smart albums that fill themselves.
+- **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP, common RAW formats and videos, also as a folder with everything in it. Uploads run in the background, exact duplicates are recognised, and RAW and JPEG of the same shot are stacked.
+- **Choosing.** Stars, colour labels, pick and reject, filters, side-by-side comparison of up to four photos, stacks, versions, slideshow, and a view for similar photos. Merge photos to HDR or a panorama.
 - **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon.
-- **Editing.** Crop, exposure, curves, colour, HSL, split toning, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
+- **Editing.** Crop, exposure, levels, curves, colour grading, HSL, black and white, layers with masks, repairs, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
+- **Film studio.** Develop scans of negatives: invert them, find the picture, choose a profile, and add camera and film.
+- **People and things.** Find a person, an animal or a thing again. This runs on your own machine and is off until you turn it on.
 - **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
-- **Export.** JPEG, TIFF or PNG, contact sheets, social media images, and a download of all originals.
+- **Export and share.** JPEG, TIFF, PNG or AVIF, print layouts, contact sheets, social media images, collages, photo books and films. Share a gallery by link, in which others choose photos.
+- **Your data.** Download all originals, back up a project as one file, and keep the originals on a NAS if you like.
 - **Phone.** Install it as an app, swipe through photos, and share photos from Android straight into Arciva.
-- **Accounts.** Each account has its own library.
+- **Accounts.** Each account has its own library, and can have a second factor and see the devices that are logged in.
 
 ## Ways to run Arciva
 
@@ -51,6 +54,7 @@ A FastAPI backend serves the API and the built React app from one container. A s
 backend/    FastAPI app, background worker, tests
 frontend/   React app (installable PWA)
 native/     Rust image pipeline, used from Python
+mobile/     App for Android
 packaging/  Desktop application for Windows, macOS and Linux
 deploy/     Docker Compose files and settings template
 openspec/   Specifications of the current behaviour, and past changes

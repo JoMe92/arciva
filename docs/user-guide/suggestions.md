@@ -7,11 +7,12 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Automatic corrections](#automatic-corrections) | On your server |
 | [Best of similar photos](#best-of-similar-photos) | On your server |
 | [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
+| [People and things](#people-and-things) | On your server |
 | [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
 | [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first three need nothing else, and no photo leaves your server. The others are off until you [switch them on](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
+The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai).
 
 ## Automatic corrections
 
@@ -45,6 +46,33 @@ Some files lost the note about how the camera was held. During the import, a sma
 
 For photos you already have, select them and choose **Turn upright**. Only those that need it are turned, and **Undo** takes it back.
 
+## People and things
+
+Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
+
+1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days. You can go on working, and new photos come first.
+
+**Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
+
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+
+![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
+
+**Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
+
+**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
+
+**Something is missing?** Choose **Mark something** and click on it in the photo. Arciva finds its outline and can then look for it like all others.
+
+What it cannot do:
+
+- Tell apart two things that look the same, such as two bicycles of the same model.
+- Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
+- Look at videos.
+
+> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The assistant does not get the names. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
+
 ## Switch on the AI
 
 The following functions use your own subscription to Claude or ChatGPT, through the program Claude Code or Codex.
@@ -57,7 +85,7 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 **What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
 
-If the limit of your plan is reached, photos wait and are analyzed later. The import does not wait for it.
+If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant does not go on by itself: choose **Continue** in the chat.
 
 The pictures below show example values.
 
@@ -71,8 +99,14 @@ The AI describes in English and in detail what a photo shows, so that the search
 
 - **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
-- The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. Suggested stars are not.
+- The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
+- The RAW and the JPEG file of one shot are analyzed once and get the same result, if name and capture time are the same.
+- The description is also written into the details of the stored file, or into the `.xmp` file of a RAW photo. The suggestion and its reasons are there too, in fields of their own (`XMP-arciva`), so that they are never mistaken for your rating. Exported photos do not contain them.
 - A description that exists stays as it is. This also counts for shorter ones from earlier versions.
+
+**Why this rating?** Below the stars, **Why 4 stars?** shows what the photo seems to aim for, the points and reasons for technique, composition and subject, and what could make it better. It also says whether you took over the stars or the assistant gave them. The AI is told to judge a photo by its own intention: grain or an unusual crop is not a fault if it suits the picture. Taste differs, and yours counts.
+
+Photos judged by earlier versions have no reasons. **Judge again** there, or **Judge … photos again, with reasons** in **Settings → AI**, asks once more. Your own stars stay.
 
 ### Search by meaning
 
@@ -82,18 +116,27 @@ The normal search finds words while you type. **Search by meaning** finds photos
 
 ### Assistant
 
-**Assistant** (✦) opens a chat beside every page. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
+**Assistant** (✦) or the key `A` opens a chat beside every page. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
 
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
 
 | You want to… | For example |
 | --- | --- |
 | Edit | "Make this photo a bit warmer." |
+| Ask about a photo | "What works in this photo, and what does not?" "Why does it have this rating?" |
+| Edit only a part | "Make only the sky darker." "Brighten the dog, and leave the rest." |
+| Even out a series | "Compare all edited photos and even out the brightness." |
 | Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |
 | Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
 | Try the style of a photographer | "Develop this photo in the style of Saul Leiter." There are 22 to choose from. For others, attach an example. |
 | Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
+
+For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
+
+To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
+
+**Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 

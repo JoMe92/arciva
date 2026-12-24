@@ -7,7 +7,7 @@ import { createDefaultQuickFixState } from '../quickFixState'
 function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
   const state = createDefaultQuickFixState()
   state.vignette.amount = -0.4
-  render(
+  return render(
     <QuickFixPanel
       compact={compact}
       hasSelection
@@ -20,8 +20,6 @@ function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
       onQuickFixGroupReset={vi.fn()}
       onQuickFixGlobalReset={vi.fn()}
       previewBusy
-      saving={false}
-      errorMessage={null}
       onUndo={vi.fn()}
       onRedo={vi.fn()}
     />
@@ -66,10 +64,23 @@ describe('QuickFixPanel', () => {
     expect(onAuto.mock.calls).toEqual([['auto_exposure'], ['auto_white_balance'], ['auto_crop']])
   })
 
+  it('starts with what most photos need and remembers what was opened', () => {
+    window.localStorage.clear()
+    const { unmount } = renderPanel(false)
+    const titles = screen.getAllByRole('button', { expanded: true }).map((b) => b.textContent)
+    expect(titles[0]).toBe('Exposure')
+    const vignette = () => screen.getByRole('button', { name: /^Vignette/ })
+    expect(vignette()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(vignette())
+    unmount()
+    renderPanel(false)
+    expect(vignette()).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('shows all groups on larger screens', () => {
     renderPanel(false)
     expect(screen.queryByRole('group', { name: 'Tools' })).not.toBeInTheDocument()
     expect(screen.getByText('Crop photo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Vignette' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vignette changed' })).toBeInTheDocument()
   })
 })

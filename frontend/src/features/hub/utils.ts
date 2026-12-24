@@ -4,6 +4,7 @@ import type {
   ImageHubAsset,
   ImageHubAssetFilters,
   ImageHubAssetsPage,
+  MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
 import type { HubFilterState, HubTile, ImgType } from './types'
@@ -39,17 +40,65 @@ export function buildFilters(
   }
   if (filters.camera) payload.cameras = [filters.camera]
   if (filters.lens) payload.lenses = [filters.lens]
+  if (filters.things?.length) payload.things = filters.things
+  if (filters.subjects?.length) payload.subjects = filters.subjects
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.origin) payload.origin = filters.origin
+  if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
+}
+
+export const ALBUMS_KEY = ['smart-albums']
+
+/** The settings of the filters for an album, whose search is separate. */
+export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
+  return {
+    ...createDefaultFilters(),
+    types: new Set(album.types),
+    rating: album.ratings?.length ? Math.min(...album.ratings) : 0,
+    label: album.labels?.[0] ?? 'Any',
+    camera: album.cameras?.[0],
+    lens: album.lenses?.[0],
+    things: album.things,
+    subjects: album.subjects,
+    dateFrom: album.dateFrom,
+    dateTo: album.dateTo,
+    aiPicks: album.aiPicks,
+    origin: album.origin,
+    area: album.area,
+  }
+}
+
+const AREA_SIDES = ['south', 'west', 'north', 'east'] as const
+
+export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
+  const text = (filters: ImageHubAssetFilters = {}) =>
+    JSON.stringify(
+      Object.entries(filters)
+        .map(([key, value]) => [
+          key,
+          Array.isArray(value)
+            ? [...value].sort()
+            : key === 'area'
+              ? AREA_SIDES.map((side) => (value as MapArea)[side])
+              : value,
+        ])
+        .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))
+    )
+  return text(a) === text(b)
 }
 
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   const pairMap = new Map<string, HubTile>()
   const orderedTiles: HubTile[] = []
+  // A photo that was added while the pages were loaded moves one to the next page.
+  const seen = new Set<string>()
   assets.forEach((asset) => {
+    if (seen.has(asset.asset_id)) return
+    seen.add(asset.asset_id)
     if (asset.is_paired && asset.pair_id) {
       let tile = pairMap.get(asset.pair_id)
       if (!tile) {

@@ -1,7 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
 
-export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG'
+export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG' | 'AVIF'
 export type RawHandlingStrategy = 'raw' | 'developed'
 export type ExportSizeMode = 'original' | 'resize'
 export type ContactSheetFormat = 'JPEG' | 'TIFF' | 'PDF'
@@ -29,6 +29,22 @@ export type ExportFinish = {
   maxFileKb: number | null
 }
 
+export type PrintPaper = 'A3' | 'A4' | 'A5' | 'letter' | '10x15' | '13x18'
+
+/** Pages with photos. Lengths are in millimetres. */
+export type PrintLayout = {
+  paper: PrintPaper
+  landscape: boolean
+  perPage: 1 | 2 | 4 | 6 | 9 | 12 | 20
+  margin: number
+  gap: number
+  /** The place is filled and the photo cut off. */
+  fill: boolean
+  /** Photos are turned if they use their place better that way. */
+  turn: boolean
+  caption: 'none' | 'name' | 'title'
+}
+
 export type ExportPhotosPayload = ExportFinish & {
   /** Null for photos of the library. */
   projectId: string | null
@@ -45,11 +61,15 @@ export type ExportPhotosPayload = ExportFinish & {
   includeEdits: boolean
   /** The number of the first photo in the file names. */
   firstNumber?: number
+  /** One PDF with these pages, instead of the photos. */
+  printPages?: PrintLayout
 }
 
 export type ExportProgressSnapshot = {
   completed: number
   total: number
+  /** Of the whole work, also of what comes after the photos. */
+  percent?: number
 }
 
 export type ExportJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
@@ -63,6 +83,18 @@ export type ExportedFile = {
 export type ExportPhotosOptions = {
   signal?: AbortSignal
   onProgress?: (snapshot: ExportProgressSnapshot) => void
+  /** Names of photos that could not be read. The others are exported. */
+  onSkipped?: (names: string[]) => void
+}
+
+/** Nothing was exported, because none of the photos could be read. */
+class UnreadableError extends Error {
+  constructor(
+    message: string,
+    readonly names: string[]
+  ) {
+    super(message)
+  }
 }
 
 type ExportJobRecord = {
@@ -75,11 +107,24 @@ type ExportJobRecord = {
   download_url?: string | null
   artifact_filename?: string | null
   error_message?: string | null
+  skipped?: string[]
 }
 
 const EXPORT_JOBS_ENDPOINT = '/v1/export-jobs'
 /** The server answers when something has changed. This limits how often that is shown. */
 const PAUSE_MS = 200
+
+const printBody = ({ perPage, ...layout }: PrintLayout) => ({ ...layout, per_page: perPage })
+
+export async function fetchExportedFile(
+  { url, filename }: ExportedFile,
+  signal?: AbortSignal
+): Promise<File> {
+  const res = await fetch(url, { credentials: 'include', signal })
+  if (!res.ok) throw await errorFrom(res)
+  const blob = await res.blob()
+  return new File([blob], filename, { type: blob.type })
+}
 
 export async function exportSelectedPhotos(
   payload: ExportPhotosPayload,
@@ -105,8 +150,8 @@ export async function exportSelectedPhotos(
       first_number: payload.firstNumber,
       sharpening: payload.sharpening,
       watermark: payload.watermark.text.trim() ? payload.watermark : undefined,
-      max_file_kb:
-        payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
+      max_file_kb: payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
+      print_pages: payload.printPages && printBody(payload.printPages),
     },
   }
 
@@ -118,12 +163,32 @@ export async function exportSelectedPhotos(
     signal: options.signal,
   })
   if (!createRes.ok) throw await errorFrom(createRes)
-  let job: ExportJobRecord = await createRes.json()
-  const normalizedTotal = job.total_photos ?? totalPhotos
-  options.onProgress?.({ completed: job.exported_files ?? 0, total: normalizedTotal })
+  return finishedFile(await createRes.json(), totalPhotos, options)
+}
 
-  job = await waitForJobCompletion(job, normalizedTotal, options)
+/** Waits for an export that something else has started. */
+export async function followExport(
+  id: string,
+  options: ExportPhotosOptions = {}
+): Promise<ExportedFile> {
+  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${id}`), {
+    credentials: 'include',
+    signal: options.signal,
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return finishedFile(await res.json(), 1, options)
+}
+
+async function finishedFile(
+  created: ExportJobRecord,
+  totalPhotos: number,
+  options: ExportPhotosOptions
+): Promise<ExportedFile> {
+  const total = created.total_photos ?? totalPhotos
+  options.onProgress?.({ completed: created.exported_files ?? 0, total })
+  const job = await waitForJobCompletion(created, total, options)
   if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
+  if (job.skipped?.length) options.onSkipped?.(job.skipped)
   return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }
 
@@ -134,6 +199,8 @@ export async function exportAsImages(
 ): Promise<File[]> {
   const { photoIds } = payload
   const images: File[] = []
+  const skipped: string[] = []
+  let unreadable: UnreadableError | null = null
   const stop = new AbortController()
   const abort = () => stop.abort()
   if (options.signal?.aborted) abort()
@@ -144,14 +211,17 @@ export async function exportAsImages(
   const work = async () => {
     while (next < photoIds.length && !stop.signal.aborted) {
       const index = next++
-      const { url, filename } = await exportSelectedPhotos(
-        { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
-        { signal: stop.signal }
-      )
-      const res = await fetch(url, { credentials: 'include', signal: stop.signal })
-      if (!res.ok) throw await errorFrom(res)
-      const blob = await res.blob()
-      images[index] = new File([blob], filename, { type: blob.type })
+      try {
+        const exported = await exportSelectedPhotos(
+          { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
+          { signal: stop.signal }
+        )
+        images[index] = await fetchExportedFile(exported, stop.signal)
+      } catch (error) {
+        if (!(error instanceof UnreadableError)) throw error
+        unreadable = error
+        skipped.push(...error.names)
+      }
       completed += 1
       if (!stop.signal.aborted) options.onProgress?.({ completed, total: photoIds.length })
     }
@@ -165,7 +235,11 @@ export async function exportAsImages(
     abort()
     options.signal?.removeEventListener('abort', abort)
   }
-  return withOwnNames(images)
+  // Without the gaps of skipped photos.
+  const files = images.filter(Boolean)
+  if (!files.length && unreadable) throw unreadable
+  if (skipped.length) options.onSkipped?.(skipped)
+  return withOwnNames(files)
 }
 
 /** Photos of different cameras may have the same name, and one would replace the other. */
@@ -212,10 +286,12 @@ async function followJob(
     // The first answer without a pause: a single photo is finished by then.
     if (job !== created) await delay(PAUSE_MS, options.signal)
     job = await nextState(job, options.signal)
-    options.onProgress?.({ completed: job.exported_files ?? 0, total })
+    options.onProgress?.({ completed: job.exported_files ?? 0, total, percent: job.progress })
   }
   if (job.status !== 'completed') {
-    throw new Error(job.error_message ?? 'Export failed.')
+    const message = job.error_message ?? 'Export failed.'
+    if (job.skipped?.length) throw new UnreadableError(message, job.skipped)
+    throw new Error(message)
   }
   return job
 }
@@ -223,10 +299,15 @@ async function followJob(
 /** Waits on the server until another photo or the whole export is finished. */
 async function nextState(job: ExportJobRecord, signal?: AbortSignal): Promise<ExportJobRecord> {
   const known = job.exported_files ?? 0
-  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}`), {
-    credentials: 'include',
-    signal,
-  })
+  const res = await fetch(
+    requireBase(
+      `${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}&known_progress=${job.progress ?? 0}`
+    ),
+    {
+      credentials: 'include',
+      signal,
+    }
+  )
   if (!res.ok) {
     throw await errorFrom(res)
   }

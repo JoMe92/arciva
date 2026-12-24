@@ -1,0 +1,73 @@
+# keyboard-shortcuts Specification
+
+## Purpose
+Define the shortcuts that work on more than one page, and how users find them. The shortcuts for working on photos are described with the features they belong to.
+
+## Requirements
+
+### Requirement: List of shortcuts
+`?` SHALL show the shortcuts of the current page and those that work everywhere.
+
+#### Scenario: Shortcuts of the library
+- **WHEN** a user presses `?` in the library
+- **THEN** a dialog lists the keys of the library, of the open photo and of every page
+
+### Requirement: Going to a page
+Shift + P, Shift + L and Shift + A SHALL open the projects, the library and the archive from every page.
+
+#### Scenario: From a project to the library
+- **WHEN** a user presses Shift + L in a project
+- **THEN** the library opens
+
+### Requirement: Shortcuts do not get in the way
+Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for pages, for `/`, `N`, `E`, `I` and `L` SHALL do nothing while a dialog or a menu is open.
+
+#### Scenario: Name of a project
+- **WHEN** a user types a capital L in the name of a project
+- **THEN** the page does not change
+
+### Requirement: Same key for the same action
+`E` SHALL export, `I` SHALL show the info, `R` SHALL turn, and `/` SHALL go to the search wherever the page has it. `N` SHALL create a project on the projects page.
+
+#### Scenario: Export from a project and the library
+- **WHEN** photos are selected and a user presses `E`
+- **THEN** the export dialog opens for these photos, in a project as well as in the library
+
+### Requirement: Ratings with keys
+In a project, `1` to `5`, `6` to `9`, `P` and `X` SHALL give all selected photos the same rating, label, pick or rejection. If all of them have it already, the key SHALL take it away. `0` SHALL remove the stars, and `U` a pick or rejection. The keys SHALL apply to the photo that was asked for last, also if the screen does not show it yet. While a dialog or a menu is open, they SHALL do nothing.
+
+#### Scenario: Removing stars
+- **WHEN** two selected photos have three stars and a user presses `3`
+- **THEN** both have no stars
+
+#### Scenario: Fast fingers
+- **WHEN** a user presses the right arrow key and `P` right after it
+- **THEN** the next photo is picked, and not the one before
+
+### Requirement: Sliders do not keep the keyboard
+After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys.
+
+#### Scenario: Next photo after an edit
+- **WHEN** a user moves the exposure with the mouse and then presses the right arrow key
+- **THEN** the next photo opens and the exposure does not change
+
+### Requirement: Next photo after rating
+If the user switched it on, giving one photo stars, a label, a pick or a rejection SHALL go on to the next photo. Taking a mark away SHALL NOT. The device SHALL remember the setting. Shift with `1` to `5` SHALL go on once, whatever the setting is.
+
+#### Scenario: Rejecting with the setting
+- **WHEN** rejected photos are hidden and a user presses `X` on the third of ten photos
+- **THEN** the photo that was the fourth is shown, and none is skipped
+
+### Requirement: One history
+Undo SHALL take back edits, stars, labels, picks, rejections and stacks of a project in the reverse order, and SHALL say what it took back. Photos that a filter had hidden SHALL be shown again. Rejecting SHALL offer undo in a message, also on phones.
+
+#### Scenario: Rejected by mistake
+- **WHEN** a user presses `X` instead of `C` and then Ctrl + Z
+- **THEN** the photo is open again, is not rejected, and has the pick that it had before
+
+### Requirement: Moving through the grid
+In the grid of a project, the arrow keys SHALL move in all four directions, and Home and End to the first and last photo. The grid SHALL scroll to the photo, and it SHALL have a visible focus. With Shift, all photos on the way SHALL be selected. Enter SHALL open the photo.
+
+#### Scenario: One row down
+- **WHEN** the grid has six columns, the second photo is selected, and a user presses the down arrow key
+- **THEN** the eighth photo is selected and completely visible

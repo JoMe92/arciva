@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import AskBar from '../features/agent/AskBar'
+import { useNarrowPage } from '../features/agent/agentSize'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import ContextMenu from '../components/ContextMenu'
+import type { MenuItem } from '../components/MenuEntries'
+import { menuPlace, type MenuPlace } from '../components/menuPlace'
+import { usePageMenu } from '../components/pageMenu'
 import NoticeBar from '../components/NoticeBar'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import { Project } from '../features/projects/types'
@@ -10,14 +16,18 @@ import { unique, projectFromApi } from '../features/projects/utils'
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
+import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
 import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import SettingsIcon from '../shared/icons/SettingsIcon'
+import TrashIcon from '../shared/icons/TrashIcon'
+import { useShortcuts } from '../shared/hooks/useShortcuts'
 import { startImport } from '../features/hub/importPhotos'
-import { isPhotoFile, photoFiles } from '../shared/photoFiles'
+import { isMediaFile, photoFiles } from '../shared/photoFiles'
 import CreateModal from '../components/modals/CreateModal'
 import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
 import {
@@ -144,7 +154,7 @@ const FilterBar: React.FC<{
   }, [onClearFilters])
 
   const monthLabel = month ? (MONTHS[Number(month) - 1] ?? null) : null
-  const hasFilterSelections = Boolean(client || year || month || tags.length)
+  const hasFilterSelections = Boolean(q || client || year || month || tags.length)
   const activePills: Array<{ label: string; onClear: () => void }> = []
   if (client) activePills.push({ label: `Client: ${client}`, onClear: () => setClient('') })
   if (year) activePills.push({ label: `Year: ${year}`, onClear: () => setYear('') })
@@ -576,16 +586,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     setModalOpen(true)
   }, [])
 
+  const openNewProject = ({ id }: ProjectApiResponse) => {
+    setCreateError(null)
+    closeCreateModal()
+    queryClient.invalidateQueries({ queryKey: ['projects'] })
+    update(id)
+    navigate(`/projects/${id}`)
+  }
+
   const createMutation = useMutation({
     mutationFn: createProject,
-    onSuccess: (proj) => {
-      setCreateError(null)
-      closeCreateModal()
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      const newId = proj.id
-      update(newId)
-      navigate(`/projects/${newId}`)
-    },
+    onSuccess: openNewProject,
     onError: (err: unknown) => {
       setCreateError(err instanceof Error ? err.message : '')
     },
@@ -650,15 +661,77 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     closeEditor()
   }
 
-  const filterCount = useMemo(() => {
-    let count = 0
-    if (q.trim()) count += 1
-    if (client) count += 1
-    if (year) count += 1
-    if (month) count += 1
-    if (tags.length) count += tags.length
-    return count
-  }, [client, month, q, tags, year])
+  const [menu, setMenu] = useState<{ place: MenuPlace; project: Project } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const menuItems = (project: Project): MenuItem[] => [
+    {
+      key: 'open',
+      label: 'Open',
+      icon: <FolderIcon className="h-5 w-5" />,
+      onSelect: () => onOpen(project.id),
+    },
+    {
+      key: 'tab',
+      label: 'Open in new tab',
+      onSelect: () => window.open(`/projects/${project.id}`, '_blank', 'noopener'),
+    },
+    {
+      key: 'settings',
+      separated: true,
+      label: 'Project settings',
+      icon: <SettingsIcon className="h-5 w-5" />,
+      onSelect: () => openEditor(project),
+    },
+    {
+      key: 'archive',
+      label: archiveMode ? 'Move back to the projects' : 'Archive',
+      icon: <ArchiveIcon className="h-5 w-5" />,
+      onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
+    },
+    {
+      key: 'delete',
+      separated: true,
+      label: 'Delete project…',
+      icon: <TrashIcon className="h-5 w-5" />,
+      onSelect: () => handleRequestDelete(project),
+    },
+  ]
+  const searchProjects = () => {
+    flushSync(() => setFiltersOpen(true))
+    document.getElementById(FILTER_PANEL_ID)?.querySelector('input')?.focus()
+  }
+  useShortcuts({ n: archiveMode ? undefined : openCreateModal, '/': searchProjects })
+  usePageMenu([
+    ...(archiveMode
+      ? []
+      : [
+          {
+            key: 'new',
+            label: 'New project',
+            icon: <PlusIcon className="h-5 w-5" />,
+            shortcut: 'N',
+            onSelect: openCreateModal,
+          },
+        ]),
+    {
+      key: 'search',
+      label: 'Search',
+      icon: <FilterIcon className="h-5 w-5" />,
+      shortcut: '/',
+      onSelect: searchProjects,
+    },
+  ])
+
+  const activeFilters: ActiveFilter[] = tags.map((tag) => ({
+    label: tag,
+    onRemove: () => setTags(tags.filter((other) => other !== tag)),
+  }))
+  if (month)
+    activeFilters.unshift({ label: MONTHS[Number(month) - 1], onRemove: () => setMonth('') })
+  if (year) activeFilters.unshift({ label: year, onRemove: () => setYear('') })
+  if (client) activeFilters.unshift({ label: client, onRemove: () => setClient('') })
+  if (q.trim()) activeFilters.unshift({ label: `“${q.trim()}”`, onRemove: () => setQ('') })
+  const filterCount = activeFilters.length
   const hasAnyFilters = Boolean(q || client || year || month || tags.length)
   const toggleFilters = useCallback(() => {
     setFiltersOpen((open) => !open)
@@ -737,6 +810,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   )
 
   const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !hasAnyFilters
   const header = (
     <AppHeader title={title}>
@@ -766,9 +840,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           aria-expanded={filtersOpen}
           aria-controls={FILTER_PANEL_ID}
           className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
-            filtersOpen || filterCount
-              ? 'border-[var(--text,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
+            filterCount
+              ? 'border-primary bg-surface-muted font-semibold'
+              : filtersOpen
+                ? 'border-text'
+                : 'border-border hover:border-text-muted'
           }`}
         >
           {filterLabel}
@@ -779,16 +855,19 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           type="button"
           onClick={openCreateModal}
           aria-label="New project"
-          title="New project (Ctrl+N)"
+          title="New project (N)"
           data-testid="new-project-button"
           className={
-            isMobileLayout
+            isMobileLayout || narrow
               ? 'icon-button'
               : 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
           }
         >
-          <PlusIcon className={isMobileLayout ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-          {isMobileLayout ? null : 'New project'}
+          <PlusIcon
+            className={isMobileLayout || narrow ? 'h-5 w-5' : 'h-4 w-4'}
+            aria-hidden="true"
+          />
+          {isMobileLayout || narrow ? null : 'New project'}
         </button>
       )}
     </AppHeader>
@@ -820,7 +899,14 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               if (filtered.length > 0) onOpen(filtered[0].id)
             }}
           />
-        ) : null}
+        ) : (
+          <ActiveFilters
+            filters={activeFilters}
+            summary={`${filtered.length} of ${visible.length} ${visible.length === 1 ? 'project' : 'projects'}`}
+            onClear={clearFilters}
+            className="mb-4"
+          />
+        )}
         {isMobileLayout ? null : (
           <header className="mb-4">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -838,7 +924,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           aria-label="Photos to import"
           className="hidden"
           onChange={(event) => {
-            const files = Array.from(event.target.files ?? []).filter(isPhotoFile)
+            const files = Array.from(event.target.files ?? []).filter(isMediaFile)
             event.target.value = ''
             if (!files.length) return
             startImport(files, queryClient)
@@ -854,12 +940,30 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         ) : (
           <div className={TILE_GRID}>
             {filtered.map((project) => (
-              <ProjectTile key={project.id} project={project} onOpen={onOpen} onEdit={openEditor} />
+              <ProjectTile
+                key={project.id}
+                project={project}
+                onOpen={onOpen}
+                onEdit={openEditor}
+                onContextMenu={(target, event) => {
+                  const place = menuPlace(event)
+                  if (place) setMenu({ place, project: target })
+                }}
+              />
             ))}
           </div>
         )}
       </main>
       {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
+      {menu ? (
+        <ContextMenu
+          place={menu.place}
+          label="Project"
+          title={menu.project.title}
+          items={menuItems(menu.project)}
+          onClose={closeMenu}
+        />
+      ) : null}
       {notice ? (
         <NoticeBar
           notice={notice}
@@ -889,6 +993,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         open={modalOpen}
         onClose={closeCreateModal}
         onCreate={createProjectHandler}
+        onRestored={openNewProject}
         existingTags={allTags}
         busy={createMutation.isPending}
         error={createError}

@@ -9,9 +9,12 @@ import {
 } from '../../shared/api/agent'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { trapTab } from '../../shared/trapTab'
+import { withReset } from '../ai/limitReset'
 import { SparkIcon } from '../ai/SparkIcon'
 import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
+import { setAgentFull, uncoverPage, useAgentFull, useAgentWidth } from './agentSize'
 import {
   setAgentOpen,
   setDraft,
@@ -20,9 +23,12 @@ import {
   usePageContext,
   type PageContext,
 } from './agentStore'
+import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
 
+/** The assistant knows the earlier requests and what it has changed for them. */
+const CONTINUE = 'Continue with my last request where you stopped'
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
 const pill =
   'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
@@ -38,8 +44,11 @@ function examples({ photo_id, selected, project_id }: PageContext): string[] {
     ]
   if (photo_id)
     return [
-      'Develop this photo in the style of Saul Leiter',
-      'Make it a bit brighter and warmer',
+      'What works in this photo, and what does not?',
+      'Develop this photo so that it looks its best, and tell me what you changed',
+      'Why does it have this rating?',
+      'How should I crop it?',
+      'Develop it in the style of Saul Leiter',
       'What could I do better when I take a photo like this?',
     ]
   if (project_id)
@@ -84,8 +93,12 @@ export default function AgentPanel() {
   const { pictures, problem, add, drop, clear } = usePictures()
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const { compact } = useCompactLayout()
+  const width = useAgentWidth()
+  const full = useAgentFull()
 
   useEffect(() => {
     document.body.dataset.agent = 'open'
@@ -93,9 +106,28 @@ export default function AgentPanel() {
       delete document.body.dataset.agent
     }
   }, [])
+  useLayoutEffect(() => {
+    // The page beside it needs the width too.
+    document.body.style.setProperty('--agent-width', `${width}px`)
+    return () => {
+      document.body.style.removeProperty('--agent-width')
+    }
+  }, [width])
   useEffect(() => {
+    // Keys must not reach the page that is hidden behind the chat.
+    if (full && document.activeElement === document.body)
+      panelRef.current?.focus({ preventScroll: true })
+  })
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
     // The keyboard of a phone would hide the examples.
     if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus()
+    return () => {
+      // A photo that fills the screen needs the focus for its keys.
+      if (panel?.contains(document.activeElement) || document.activeElement === document.body)
+        before?.focus({ preventScroll: true })
+    }
   }, [])
   const asked = useAsked()
   useEffect(() => {
@@ -117,11 +149,14 @@ export default function AgentPanel() {
     if (!request || arriving || working || ask.isPending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
-    const sent = pictures.flatMap(({ id }) => id ?? [])
+    // What somebody has begun to write is for another request.
+    const draftStays = wanted === CONTINUE
+    const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
     ask.mutate(
       { text: request, context: seen, pictures: sent },
       {
         onSuccess: () => {
+          if (draftStays) return
           setDraft('')
           clear()
         },
@@ -137,11 +172,19 @@ export default function AgentPanel() {
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Assistant"
+      role={full ? 'dialog' : undefined}
+      aria-modal={full || undefined}
+      tabIndex={full ? -1 : undefined}
+      data-full={full || undefined}
       onKeyDown={(event) => {
         // The page has shortcuts for single keys.
         event.stopPropagation()
-        if (event.key === 'Escape') setAgentOpen(false)
+        if (full) trapTab(event, panelRef.current)
+        if (event.key !== 'Escape') return
+        if (full && !compact) setAgentFull(false)
+        else setAgentOpen(false)
       }}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
@@ -160,8 +203,9 @@ export default function AgentPanel() {
         add(event.dataTransfer.files)
       }}
       style={{ bottom }}
-      className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-2xl"
+      className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-2xl outline-none"
     >
+      {compact || full ? null : <ResizeHandle />}
       <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
         <SparkIcon className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
         <h2 className="flex-1 text-[15px] font-semibold">Assistant</h2>
@@ -177,6 +221,32 @@ export default function AgentPanel() {
         ) : null}
         <button
           type="button"
+          aria-label={full ? 'Leave full screen' : 'Full screen'}
+          title={full ? 'Leave full screen' : 'Full screen'}
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)]"
+          onClick={() => setAgentFull(!full)}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d={
+                full
+                  ? 'M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5'
+                  : 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'
+              }
+            />
+          </svg>
+        </button>
+        <button
+          type="button"
           aria-label="Close assistant"
           className="h-11 w-11 rounded-full text-xl hover:bg-[var(--surface-hover,#F4EBDD)]"
           onClick={() => setAgentOpen(false)}
@@ -189,25 +259,28 @@ export default function AgentPanel() {
         onScroll={({ currentTarget: list }) => {
           atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40
         }}
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
       >
-        {turns && !turns.length ? (
-          <Welcome
-            company={ai?.company ?? ''}
-            examples={examples(context)}
-            disabled={ask.isPending}
-            onPick={send}
-          />
-        ) : null}
-        {turns?.map((turn, index) => (
-          <Turn
-            key={turn.id}
-            turn={turn}
-            newest={index === turns.length - 1}
-            undoing={undo.isPending && undo.variables === turn.id}
-            onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
-          />
-        ))}
+        <div className="agent-column space-y-5">
+          {turns && !turns.length ? (
+            <Welcome
+              company={ai?.company ?? ''}
+              examples={examples(context)}
+              disabled={ask.isPending}
+              onPick={send}
+            />
+          ) : null}
+          {turns?.map((turn, index) => (
+            <Turn
+              key={turn.id}
+              turn={turn}
+              newest={index === turns.length - 1}
+              undoing={undo.isPending && undo.variables === turn.id}
+              onContinue={working || ask.isPending ? undefined : () => send(CONTINUE)}
+              onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
+            />
+          ))}
+        </div>
       </div>
       <form
         className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
@@ -216,127 +289,144 @@ export default function AgentPanel() {
           send(text)
         }}
       >
-        {failure ? (
-          <p role="alert" className="px-1 pb-1 text-[13px] text-[var(--danger,#C73A37)]">
-            {failure}
-          </p>
-        ) : null}
-        {context.label ? (
-          <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
-            About: {context.label}
-          </p>
-        ) : null}
-        {pictures.length ? (
-          <ul aria-label="Attached pictures" className="flex gap-2 px-1 pb-2">
-            {pictures.map(({ key, preview, id }, index) => (
-              <li key={key} className="relative">
-                <img
-                  src={preview}
-                  alt={`Example ${index + 1}`}
-                  className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
-                />
+        <div className="agent-column">
+          {failure ? (
+            <p role="alert" className="px-1 pb-1 text-[13px] text-[var(--danger,#C73A37)]">
+              {failure}
+            </p>
+          ) : null}
+          {context.label ? (
+            <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
+              About: {context.label}
+            </p>
+          ) : null}
+          {turns?.length && !working && !text && context.photo_id ? (
+            <div role="group" aria-label="Questions about this photo" className="agent-questions">
+              {examples(context).map((request) => (
                 <button
+                  key={request}
                   type="button"
-                  aria-label={`Remove example ${index + 1}`}
-                  onClick={() => drop(key)}
-                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
+                  disabled={ask.isPending}
+                  onClick={() => send(request)}
+                  className="btn btn--secondary btn--compact flex-shrink-0"
                 >
-                  ×
+                  {request}
                 </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*,.heic,.heif,.avif"
-          multiple
-          hidden
-          data-testid="agent-files"
-          onChange={(event) => {
-            add(event.target.files ?? [])
-            event.target.value = ''
-          }}
-        />
-        <div
-          className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
-            dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
-          } focus-within:border-[var(--focus,#A56A4A)]`}
-        >
-          <button
-            type="button"
-            aria-label="Attach an example picture"
-            title="Attach an example picture"
-            disabled={pictures.length >= MAX_PICTURES}
-            onClick={() => fileRef.current?.click()}
-            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
-            </svg>
-          </button>
-          <textarea
-            ref={inputRef}
-            aria-label="Your request"
-            placeholder={dragging ? 'Drop the example picture here' : 'Ask or hand over a task'}
-            rows={1}
-            maxLength={4000}
-            value={text}
-            onChange={(event) => setDraft(event.target.value)}
-            onPaste={(event) => {
-              if (!event.clipboardData.files.length) return
-              event.preventDefault()
-              add(event.clipboardData.files)
+              ))}
+            </div>
+          ) : null}
+          {pictures.length ? (
+            <ul aria-label="Attached pictures" className="flex gap-2 px-1 pb-2">
+              {pictures.map(({ key, preview, id }, index) => (
+                <li key={key} className="relative">
+                  <img
+                    src={preview}
+                    alt={`Example ${index + 1}`}
+                    className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove example ${index + 1}`}
+                    onClick={() => drop(key)}
+                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,.heic,.heif,.avif"
+            multiple
+            hidden
+            data-testid="agent-files"
+            onChange={(event) => {
+              add(event.target.files ?? [])
+              event.target.value = ''
             }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-              event.preventDefault()
-              send(text)
-            }}
-            className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
           />
-          {working ? (
+          <div
+            className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
+              dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
+            } focus-within:border-[var(--focus,#A56A4A)]`}
+          >
             <button
               type="button"
-              aria-label="Stop"
-              title="Stop"
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
-              onClick={() => void stopTurn(working).catch(() => undefined)}
-            >
-              <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              aria-label="Send"
-              title="Send"
-              disabled={!ready || ask.isPending}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
+              aria-label="Attach an example picture"
+              title="Attach an example picture"
+              disabled={pictures.length >= MAX_PICTURES}
+              onClick={() => fileRef.current?.click()}
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
             >
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <path d="M12 19V5M6 11l6-6 6 6" />
+                <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
               </svg>
             </button>
-          )}
+            <textarea
+              ref={inputRef}
+              aria-label="Your request"
+              placeholder={dragging ? 'Drop the example picture here' : 'Ask or hand over a task'}
+              rows={1}
+              maxLength={4000}
+              value={text}
+              onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                if (!event.clipboardData.files.length) return
+                event.preventDefault()
+                add(event.clipboardData.files)
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                send(text)
+              }}
+              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
+            />
+            {working ? (
+              <button
+                type="button"
+                aria-label="Stop"
+                title="Stop"
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
+                onClick={() => void stopTurn(working).catch(() => undefined)}
+              >
+                <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label="Send"
+                title="Send"
+                disabled={!ready || ask.isPending}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 19V5M6 11l6-6 6 6" />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </aside>
@@ -390,11 +480,13 @@ function Turn({
   turn,
   newest,
   undoing,
+  onContinue,
   onUndo,
 }: {
   turn: AgentTurn
   newest: boolean
   undoing: boolean
+  onContinue?: () => void
   onUndo?: () => void
 }) {
   const working = turn.state === 'working'
@@ -439,8 +531,19 @@ function Turn({
       {turn.state === 'stopped' ? <p className={muted}>{turn.problem ?? 'Stopped.'}</p> : null}
       {turn.state === 'failed' ? (
         <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-          {turn.problem}
+          {withReset(turn.problem, turn.resets_at)}
         </p>
+      ) : null}
+      {/* Never by itself: hours later, nobody would watch what it changes. */}
+      {newest && turn.state === 'failed' && turn.undo !== 'done' ? (
+        <button
+          type="button"
+          disabled={!onContinue}
+          onClick={onContinue}
+          className={`${pill} mr-2`}
+        >
+          Continue
+        </button>
       ) : null}
       {working ? null : <Undo turn={turn} undoing={undoing} onUndo={onUndo} />}
     </article>
@@ -477,7 +580,7 @@ function Guide({ place }: { place: AgentPlace }) {
       type="button"
       className={pill}
       onClick={() => {
-        if (compact) setAgentOpen(false)
+        uncoverPage(compact)
         openPlace(place)
       }}
     >

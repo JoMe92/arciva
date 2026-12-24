@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import photo_stacks
+from .folders import take_over_folders
+from .known_files import content_keys, hand_over_files
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
 
@@ -19,13 +21,8 @@ logger = logging.getLogger("arciva.dedup")
 async def find_content_key(
     db: AsyncSession, asset: models.Asset, sha256: str
 ) -> tuple[str, models.Asset | None]:
-    """The key for the files of an asset, and the same photo in its account, if any.
-
-    The key is the checksum. Only if another account already uses it, the account
-    becomes part of the key, so that no files are shared between accounts.
-    """
-    own_key = hashlib.sha256(f"{sha256}:{asset.user_id}".encode()).hexdigest()
-    keys = (sha256, own_key)
+    """The key for the files of an asset, and the same photo in its account, if any."""
+    keys = content_keys(sha256, asset.user_id)
     others = (
         (
             await db.execute(
@@ -43,7 +40,7 @@ async def find_content_key(
             return other.sha256, other
     if asset.sha256 in keys:
         return asset.sha256, None
-    return (own_key if others else sha256), None
+    return (keys[1] if others else sha256), None
 
 
 async def adopt_duplicate_asset(
@@ -88,16 +85,19 @@ async def adopt_duplicate_asset(
 
     linked = 0
     for link, metadata in link_rows:
-        _, created = await link_asset_to_project(
+        new_link, created = await link_asset_to_project(
             db,
             project_id=link.project_id,
             asset=existing_asset,
             user_id=existing_asset.user_id,
             metadata_template=metadata,
         )
+        await photo_stacks.replace_photo(db, link, new_link)
         if created:
             linked += 1
 
+    await take_over_folders(db, duplicate_asset.id, existing_asset.id)
+    await hand_over_files(db, duplicate_asset, existing_asset)
     await db.execute(
         delete(models.ProjectAsset).where(
             models.ProjectAsset.asset_id == duplicate_asset.id

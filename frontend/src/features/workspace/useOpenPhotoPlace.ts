@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { isWaiting } from './photoChanges'
+import type { Photo } from './types'
 
 /**
  * When the list changes, the open photo stays open, wherever it is now. Without it, the
  * photo at its place follows. Before the screen shows another photo in between.
  */
 export function useOpenPhotoPlace(
-  visible: { id: string }[],
+  visible: Photo[],
   current: number,
   setCurrent: (index: number) => void,
   openIdRef: RefObject<string | null>
@@ -15,7 +17,11 @@ export function useOpenPhotoPlace(
     if (!visible.length) return
     if (locatedInRef.current !== visible) {
       locatedInRef.current = visible
-      const idx = visible.findIndex((photo) => photo.id === openIdRef.current)
+      const openId = openIdRef.current
+      let idx = visible.findIndex((photo) => photo.id === openId)
+      // The RAW file took the place of its JPEG.
+      if (idx < 0 && openId)
+        idx = visible.findIndex((photo) => photo.isStacked && photo.pairedAssetId === openId)
       if (idx >= 0 && idx !== current) {
         setCurrent(idx)
         return
@@ -27,6 +33,7 @@ export function useOpenPhotoPlace(
       setCurrent(possible)
       return
     }
-    openIdRef.current = visible[current].id
+    // Before the first picture of an import, nobody has chosen this photo.
+    openIdRef.current = current === 0 && isWaiting(visible[0]) ? null : visible[current].id
   }, [visible, current, setCurrent, openIdRef])
 }

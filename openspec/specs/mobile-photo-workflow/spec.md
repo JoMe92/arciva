@@ -167,6 +167,10 @@ With two to four photos selected in a project, the system SHALL offer to show th
 - **WHEN** a user compares two photos and double taps a face in one of them
 - **THEN** both photos are magnified at the same place and show their real pixels
 
+#### Scenario: Cropped photo
+- **WHEN** a photo of a comparison or a slideshow was cropped to a square
+- **THEN** it is shown as a square, and nothing in it is stretched
+
 #### Scenario: Reject one of them
 - **WHEN** a user rejects a photo in the comparison
 - **THEN** only this photo is rejected and can still be told apart from the others
@@ -178,6 +182,21 @@ With two to four photos selected in a project, the system SHALL offer to show th
 #### Scenario: Leave on a phone
 - **WHEN** a user goes back with the gesture of the phone
 - **THEN** the photos are shown as before, and the same ones are selected
+
+### Requirement: Slideshow
+The system SHALL show the photos of a project one after the other on the whole screen, with their adjustments: the selected ones if there are several, otherwise all that the filters let through, from the current one on. After the last photo it SHALL start again. The user SHALL be able to pause, to go to the photo before and after, and to choose the time for each photo, which the device remembers. The controls SHALL disappear while it plays and nothing is touched. The slideshow SHALL wait while a photo is magnified. Where the browser allows it, it SHALL use the full screen and keep the screen on.
+
+#### Scenario: Show the selected photos
+- **WHEN** a user selects three photos and starts the slideshow
+- **THEN** only these three are shown, again and again
+
+#### Scenario: Look closer
+- **WHEN** a user magnifies a photo during the slideshow
+- **THEN** it stays until it is shown as a whole again
+
+#### Scenario: Leave the full screen
+- **WHEN** a user leaves the full screen with Escape, or goes back with the gesture of the phone
+- **THEN** the slideshow ends and the project is shown as before
 
 ### Requirement: Photo on the whole screen
 A single tap on an open photo SHALL hide all controls, in projects and in the library, and the next one SHALL show them again. On computers, the key F and a button SHALL do the same. Swiping, pinching, double tap and the keys for ratings SHALL keep working.

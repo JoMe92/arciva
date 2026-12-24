@@ -24,6 +24,17 @@ A project SHALL offer a search and a choice of camera and lens, which follow the
 - **WHEN** the server cannot be reached
 - **THEN** the filters say that the search is not applied
 
+### Requirement: Active filters stay visible
+As long as filters of a project are active, the project SHALL name them above its photos with the number of photos shown and of all photos, and offer to remove one filter or all at once, without opening the filters. This also applies to an open photo on a desktop. On screens lower than 500 px, a button in the header SHALL remove all filters instead.
+
+#### Scenario: Filter in the grid
+- **WHEN** a user shows only picks and 4 of 23 photos remain
+- **THEN** "4 of 23 photos" and "Picks only" are above the photos, and "Clear all" shows all photos again
+
+#### Scenario: No filter
+- **WHEN** the filters are as at the first visit, with rejected photos hidden
+- **THEN** nothing is shown above the photos
+
 ### Requirement: Order of photos
 A project SHALL show its photos in one of these orders: newest first, oldest first, last added first, by name. Without a capture date, the import date counts.
 
@@ -63,6 +74,10 @@ The first photos of a project SHALL be shown without waiting for the complete li
 #### Scenario: Open a large project
 - **WHEN** a user opens a project with 5,000 photos
 - **THEN** the first photos are shown before the complete list has arrived
+
+#### Scenario: Changes
+- **WHEN** photos of an open project are imported, developed or analyzed
+- **THEN** only these photos are loaded, and a rating given meanwhile is not taken back
 
 #### Scenario: Pairs and adjustments
 - **WHEN** a project contains pairs of RAW and JPEG, turned photos and adjustments

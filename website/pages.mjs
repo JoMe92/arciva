@@ -21,6 +21,7 @@ export const SECTIONS = [
       { source: 'user-guide/choosing.md', path: 'guide/choosing/', nav: 'Viewing and choosing' },
       { source: 'user-guide/editing.md', path: 'guide/editing/', nav: 'Editing' },
       { source: 'user-guide/raw.md', path: 'guide/raw/', nav: 'RAW photos' },
+      { source: 'user-guide/film.md', path: 'guide/film/', nav: 'Film studio' },
       { source: 'user-guide/suggestions.md', path: 'guide/suggestions/', nav: 'Suggestions and AI' },
       { source: 'user-guide/exporting.md', path: 'guide/exporting/', nav: 'Exporting' },
       { source: 'user-guide/phone.md', path: 'guide/phone/', nav: 'On the phone' },
@@ -32,6 +33,7 @@ export const SECTIONS = [
       { source: 'user-guide/shortcuts.md', path: 'guide/shortcuts/', nav: 'Keyboard shortcuts' },
       { source: 'user-guide/faq.md', path: 'guide/faq/', nav: 'Questions and problems' },
       { source: 'self-hosting.md', path: 'operations/', nav: 'Running a server' },
+      { source: 'network-storage.md', path: 'network-storage/', nav: 'Originals on a NAS' },
     ],
   },
 ]

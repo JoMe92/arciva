@@ -13,6 +13,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
   - [Viewing and choosing](user-guide/choosing.md)
   - [Editing](user-guide/editing.md)
   - [RAW photos](user-guide/raw.md)
+  - [Film studio](user-guide/film.md)
   - [Suggestions and AI](user-guide/suggestions.md)
   - [Exporting](user-guide/exporting.md)
   - [Arciva on the phone](user-guide/phone.md)
@@ -25,6 +26,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Installation](installation.md): Linux, Raspberry Pi and Windows
 - [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
 - [Configuration](configuration.md): all settings, where data is stored, HTTPS
+- [Originals on a NAS or another drive](network-storage.md): connect it, move the photos there
 - [Operations](self-hosting.md): updates, backup, restore, passwords, logs, problems
 
 ## Developing
@@ -34,6 +36,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Frontend](frontend/setup.md) and [HTTPS on your development machine](frontend/dev-https.md)
 - [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
+- [App for Android](mobile/android.md)
 - [Contributing](contributing/conventions.md): commits, checks, CI, releases
 - [Rules for coding agents](Agents.md)
 - [Website of the user guide](../website/README.md)

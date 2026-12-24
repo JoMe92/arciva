@@ -16,12 +16,14 @@ An export creates new files with your edits. It works in a project and in the li
 
 One photo is delivered as an image file, several as a ZIP archive. On phones, up to ten photos are delivered as image files that you can pass on with **Share**. Finished exports can be downloaded for 24 hours, unless your server uses another time.
 
+If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
+
 ## All settings
 
 Open the settings below the purposes to change:
 
-- **Format:** JPEG, PNG or TIFF. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
-- **JPEG quality:** higher means larger files.
+- **Format:** JPEG, PNG, TIFF or AVIF. AVIF files are smaller than JPEG files that look the same, but older programs cannot open them. Unchanged RAW photos in the original size have 16 bits per colour as PNG or TIFF, see [RAW photos](raw.md#export).
+- **Quality,** for JPEG and AVIF: higher means larger files.
 - **Longest side:** in pixels, or the original size. Photos are not enlarged beyond their content.
 - **Largest file:** in KB, for forms and websites with a limit. Arciva lowers the quality of the JPEG only as far as necessary. If the photo still does not fit, the export stops and says so. Then choose a smaller longest side.
 - **Sharpen for the output:** makes up for the softness of a smaller size or of paper. Low or standard suits screens, high suits matte paper. It comes on top of the sharpening in your edits.
@@ -31,19 +33,135 @@ Open the settings below the purposes to change:
 - **Pairs of RAW and JPEG:** develop the RAW file, or use the JPEG of the camera.
 - **Include where they were taken:** the location is left out unless you choose this. Consider this before you publish photos taken at home.
 
+**Videos** are copied as they are, whatever the format and size, and without a watermark. Without **Include where they were taken**, the place noted in the file is removed. A track that action cameras record during the video stays in it.
+
 Save a combination you often use as a preset. Presets are stored in this browser only.
 
-Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title and keywords.
+Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
 
 **From the library:** a photo gets the edits of the project it was added to last. You can also export it without edits.
 
 ![The export window with open settings](images/export-settings.webp "All settings")
 
+## Print
+
+In a project, choose **Print** from the menu. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+
+![The window Print with a preview of the page](images/print.webp "Print")
+
+- **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
+- **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
+- **Below each photo:** nothing, its file name or its title.
+- **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
+- **Fill the space:** no white around the photos, but their edges are cut off.
+
+In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
+
+## Share a gallery
+
+Show photos to others by passing on a link. They need no account and no app, only a browser.
+
+1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
+2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
+3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
+4. Choose **Create link**, and send it. You need not wait until all photos are ready.
+
+**Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
+
+- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
+- Without the download button, visitors can still save what their browser shows, as on every website.
+- Photos that you move to the trash disappear from the gallery too.
+- With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
+
+![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
+
+**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
+
+### Let visitors choose photos
+
+A client or friend can mark the photos they want, for example for prints or a photo book.
+
+1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change**. If you want, enter how many photos they should choose. They see the number, but can choose more.
+2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
+3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
+
+Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
+
+All visitors of a link share one selection. If several people should choose on their own, share a gallery with each of them.
+
+A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can open it, so export the photos and send them instead.
+
+If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
+
 ## Social media image
 
-In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour.
+In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour. **Border** leaves more space around the photo. Videos cannot be used.
+
+If several photos are selected, choose between:
+
+- **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
+- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
+
+## Collages, books and films
+
+A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
+
+1. Select photos in a project or in the library.
+2. Choose **New collage, book or film** from the menu. On a phone in the library, it is under **More**.
+3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
+4. Arrange the page, and choose **Export**.
+
+![A collage of several photos with its settings](images/collage.webp "A collage")
+
+**Library → Collages** lists all your drafts. There you can also start with an empty page.
+
+- **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
+- **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.
+- **Place freely:** drag a photo or a text. It snaps to the edges and middles of the page and of the others; hold `Alt` to prevent this. Pull a corner to change the size. For exact positions, enter the numbers in millimetres or pixels. Photos may overlap, and go beyond the page.
+- **Part of the photo:** **Fill** cuts the photo to its place. Zoom, and move it left, right, up or down. **Whole photo** shows all of it.
+- **Text:** lines break only where you press Enter. There is one font, with Latin, Greek and Cyrillic letters. Emoji are not possible.
+- **Show what the apps cover** marks the areas of a 9:16 page where Instagram and TikTok put their own buttons. They are approximate, and change with the apps.
+
+The draft saves itself. If you changed it on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
+
+**Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
+
+If a photo of a draft is moved to the trash, its place stays empty until you restore the photo or remove the place.
+
+### Photo books
+
+1. Select photos, and choose **New collage, book or film** from the menu.
+2. Choose **Photo book** and a format. The title you enter goes on the cover.
+3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
+4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
+5. Choose **Export**, then **PDF**.
+
+![The pages of a photo book](images/book.webp "A photo book")
+
+**Extra paper on each side** is for print shops, which cut the pages after printing. Many ask for 3 mm. Photos at the edge of a page go on into it, so that no white line remains. Keep text some millimetres away from the edge.
+
+A book can have 100 pages. Ask your print shop for the exact size of its pages, and whether it wants the cover as a file of its own.
+
+### Films
+
+A film shows your photos one after another, as a video for phones, televisions and social media.
+
+![A film with its settings](images/film.webp "A film of twelve photos")
+
+1. Select photos, and choose **New collage, book or film** from the menu.
+2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
+3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
+4. **Play** shows the film in the browser.
+5. Choose **Export**, then **Film (MP4)**.
+
+- **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
+- **Transition** lets the pages fade into each other, or changes them at once.
+- **Slow movement** makes the pages a little larger or smaller while they are shown.
+- **Add photos** makes a new page for each photo.
+
+The film has Full HD, 30 pictures a second and no sound. Add music in the app where you post it. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
 
 ## Download all originals
 

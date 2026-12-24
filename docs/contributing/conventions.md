@@ -31,6 +31,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | --- | --- |
 | Backend, in `backend/` | `black --check .`, `flake8 .`, `pytest -q` |
 | Rust, in `native/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` |
+| Android, in `mobile/android/`, not on ARM | `./gradlew lintDebug testDebugUnitTest` |
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
@@ -42,7 +43,9 @@ CI uses `black` 24.3.0.
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
+| `android.yml` | Builds the app for Android, and tests it in an emulator |
 | `docker-check.yml` | Builds the image |
+| `android.yml` | Builds and tests the app for Android |
 | `codeql.yml` | Security analysis |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
@@ -61,6 +64,7 @@ pixi run act -W .github/workflows/backend-ci.yml
 1. Set the new version in `backend/app/main.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
 3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
+4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 
 ## Decisions
 

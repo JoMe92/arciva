@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
-from . import modern_photos
+from . import modern_photos, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -40,11 +40,17 @@ BACKFILLED_VARIANTS = (MEDIUM_VARIANT, LARGE_PREVIEW_VARIANT)
 PREVIEW_VARIANTS = (LARGE_PREVIEW_VARIANT, RAW_PREVIEW_VARIANT, GRID_VARIANT)
 
 
-def file_variant(variant: str, turn: int | None) -> str:
+#: Part of the names of images made from the picture of the camera. Those of the
+#: developed photo get other names, so that browsers do not keep the first ones.
+CAMERA_MARK = ".camera"
+
+
+def file_variant(variant: str, turn: int | None, developed: bool | None = None) -> str:
     """Each orientation has its own files, so turning never changes one in use."""
+    name = f"{variant}{CAMERA_MARK}" if developed is False else variant
     if not turn or variant == RAW_PREVIEW_VARIANT:
-        return variant
-    return f"{variant}.r{turn}"
+        return name
+    return f"{name}.r{turn}"
 
 
 def _versioned(url: str, sha256: str, variant: str) -> str:
@@ -76,7 +82,7 @@ def derivative_urls(asset: models.Asset, storage: PosixStorage) -> DerivativeUrl
     base = f"/v1/assets/{asset.id}"
 
     def url(path: str, variant: str) -> str | None:
-        name = file_variant(variant, asset.turn)
+        name = file_variant(variant, asset.turn, asset.developed)
         if f"{name}.jpg" not in names:
             return None
         return _versioned(f"{base}/{path}", asset.sha256, name)
@@ -98,19 +104,27 @@ class ListedImages(NamedTuple):
     grid: str = GRID_VARIANT
     previews: tuple[str, ...] = PREVIEW_VARIANTS
     raw_preview: str = RAW_PREVIEW_VARIANT
+    camera_mark: str = CAMERA_MARK
 
 
 def listed_images(storage: PosixStorage) -> ListedImages:
-    return ListedImages(storage.derivative_roots)
+    return ListedImages([storage.derivatives])
 
 
 def find_file(
     asset: models.Asset, variant: str, storage: PosixStorage
 ) -> tuple[str, Path] | None:
     """The file for the orientation of a photo and its name in URLs."""
-    name = file_variant(variant, asset.turn)
+    name = file_variant(variant, asset.turn, asset.developed)
     path = storage.find_derivative(asset.sha256, name, "jpg")
     return (name, path) if path else None
+
+
+def find_whole(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The picture with all pixels that was made for a RAW or HEIC photo."""
+    # It is not turned, so there is one for all orientations.
+    file = find_file(asset, RAW_PREVIEW_VARIANT, storage)
+    return file[1] if file else None
 
 
 def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path] | None:
@@ -119,13 +133,12 @@ def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path]
 
 
 def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The file with all pixels, or a JPEG with them for formats that are slow to read.
-
-    For RAW photos, that is the preview of the camera.
-    """
-    preview = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+    """The file with all pixels, or a JPEG with them for formats that are slow to read."""
+    preview = find_whole(asset, storage)
     name = Path(asset.original_filename)
-    if preview or RawReaderService().supports(name) or modern_photos.supports(name):
+    if preview or any(
+        reader.supports(name) for reader in (RawReaderService(), modern_photos, videos)
+    ):
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
     return path if path and path.exists() else None
@@ -159,7 +172,8 @@ async def store_derivative(
     data: bytes,
     size: tuple[int, int],
 ) -> None:
-    path = storage.derivative_path(sha256, file_variant(variant, asset.turn), "jpg")
+    name = file_variant(variant, asset.turn, asset.developed)
+    path = storage.derivative_path(sha256, name, "jpg")
     await asyncio.to_thread(replace_file, path, data)
 
     # Two jobs may create the same derivative at once, so the row is upserted.
@@ -197,10 +211,10 @@ async def create_missing_derivatives(
     if large:
         source, turn = large[1], 0
     else:
-        source = storage.find_derivative(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
+        source = find_whole(asset, storage)
     if source is None and asset.storage_uri:
         source = storage.path_from_key(asset.storage_uri)
-    if source is None or not source.exists():
+    if source is None or not source.exists() or videos.supports(source):
         return False
     if modern_photos.supports(source):
         # Imported by a version that could not read it.
@@ -251,3 +265,9 @@ async def use_existing_derivatives(
         row.storage_key = key
         if quarters % 2:
             row.width, row.height = row.height, row.width
+
+
+def remove_camera_images(sha256: str, storage: PosixStorage) -> None:
+    """Delete what was shown until the photo was developed."""
+    for path in (storage.derivatives / sha256).glob(f"*{CAMERA_MARK}*"):
+        path.unlink(missing_ok=True)

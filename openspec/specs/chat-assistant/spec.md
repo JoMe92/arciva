@@ -6,7 +6,7 @@ How an assistant operates Arciva for a user, and what it must not do.
 ## Requirements
 
 ### Requirement: Chat beside every page
-Users who have switched on the AI functions SHALL be able to open a chat on every page and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created.
+Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, except while the user types or a dialog or a menu is open. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
 
 #### Scenario: Project with all photos
 - **WHEN** a user asks for a new project with all photos
@@ -15,6 +15,37 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 #### Scenario: This photo
 - **WHEN** a user has a photo open and asks to make it brighter
 - **THEN** the exposure of this photo changes in the open project, and the page shows it without a reload
+
+#### Scenario: Question about a photo that fills the screen
+- **WHEN** a user opens the chat in the full screen view of a photo and asks what does not work in it
+- **THEN** the chat names this photo, the answer is about it, and it stays visible
+
+### Requirement: Room for the chat
+On screens from 1024 px width and 500 px height, users SHALL be able to set the width of the chat freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. The device SHALL keep the chosen width. On every screen, the chat SHALL also be able to fill the whole screen. When the chat then leads to a photo or a page, it SHALL make way for it.
+
+#### Scenario: Half of the screen
+- **WHEN** a user drags the edge of the chat to the middle of a screen of 1440 px width or further
+- **THEN** the chat is 720 px wide, and the page is fully usable in the other half
+
+#### Scenario: Come back
+- **WHEN** a user has made the chat wider and opens Arciva again
+- **THEN** the chat has the chosen width, but at most half of the window
+
+#### Scenario: Wide chat beside an open project
+- **WHEN** the chat leaves less than 360 px for the photo between the side panels
+- **THEN** side panels are set aside or made narrower, one of them can still be opened, and they are as before when there is room again
+
+#### Scenario: Header beside a wide chat
+- **WHEN** the chat takes half of a screen of 1280 px width
+- **THEN** the header of the page shows icons instead of names, or has the actions in its menu, and nothing overlaps or lies under the chat
+
+#### Scenario: Full screen
+- **WHEN** a user fills the screen with the chat and opens a photo of an answer
+- **THEN** the photo is visible, with the chat beside it on a desktop
+
+#### Scenario: Escape
+- **WHEN** a user presses Escape in the full screen on a desktop
+- **THEN** the chat is beside the page again, and is not closed
 
 ### Requirement: Whole tasks
 The assistant SHALL finish tasks for many photos on its own, such as sorting a library into projects by subject, and SHALL use the descriptions and scores photos have already instead of looking at each photo. Sorting more than 50 photos into several projects SHALL show the projects with their numbers of photos and wait for the user. While the chat is closed, its button SHALL show that the assistant works and that it has finished.
@@ -38,6 +69,13 @@ The assistant SHALL explain how Arciva works from a guide that belongs to the ap
 - **WHEN** a control the guide names is renamed on the page
 - **THEN** a test fails
 
+### Requirement: Questions about the storage
+The assistant SHALL answer how much space is used and free and how many more photos can be imported, with the same numbers as the settings. It SHALL call the number of photos an estimate.
+
+#### Scenario: How many more
+- **WHEN** a user asks how many photos can still be imported
+- **THEN** the answer has the free space and about how many photos like the latest ones fit
+
 ### Requirement: Low use of the plan
 Requests SHALL take little from the plan of the user: photos have short numbers instead of ids, up to 30 photos are looked at in one picture, a change of one photo returns the result, and one call works on all photos. The log SHALL have the usage of each answer.
 
@@ -51,6 +89,28 @@ The assistant SHALL change photos only through the adjustments users have too. I
 #### Scenario: Painting
 - **WHEN** a user asks to turn a photo into a painting
 - **THEN** nothing changes, and the answer says that this is not possible
+
+### Requirement: Develop a part of a photo
+The assistant SHALL be able to develop only a part of a photo, on a layer the user can see, change and remove. It SHALL NOT need exact places: it says roughly where something is, and the server finds the exact edge. It SHALL be able to select the sky, an object by a box or points, an area it draws around and strokes of a brush, both fitted to the edges in the photo if it wishes, gradients, and ranges of brightness or color, and to combine them. It SHALL be able to read places from a grid over the photo, also in an enlarged part. Each new mask SHALL be shown to the assistant together with the share of the photo it covers, and it SHALL correct a mask that misses. If nothing is found, nothing SHALL change.
+
+#### Scenario: Darker sky
+- **WHEN** a user asks to make only the sky of a winter photo darker
+- **THEN** the photo has a layer "Sky" whose mask ends at the horizon, and the snow is as bright as before
+
+#### Scenario: Small subject
+- **WHEN** a user asks to brighten a dog that fills a small part of the photo
+- **THEN** the mask follows the outline of the dog, as it was looked at from close
+
+#### Scenario: Nothing there
+- **WHEN** no sky is found in a photo
+- **THEN** the photo has no new layer, and the answer does not claim a change
+
+### Requirement: Measured comparison
+The assistant SHALL be able to compare all edited photos of a project, or chosen ones, as finished pictures side by side, with measured brightness, contrast, lost shadows and highlights and the tint of the grays, and with the distance of each photo from the middle of them. It SHALL say if a photo has too little gray to judge the white balance. It SHALL NOT even out differences that belong to the scenes.
+
+#### Scenario: One photo is too dark
+- **WHEN** three photos of a series are developed and one is a stop darker than the others
+- **THEN** the comparison names it as darker, with the difference in stops
 
 ### Requirement: Look of an example picture
 Users SHALL be able to attach up to four example pictures to a request, or name a photo of the library as the example. The assistant SHALL measure the look of the example, search the values that bring each photo closest to it, look at the result and correct it. It SHALL NOT copy slider values unless the user asks for that. It SHALL say what cannot be reached by developing.
@@ -95,6 +155,13 @@ Each step SHALL be shown in words of Arciva while it happens. The user SHALL be 
 #### Scenario: Stopped half way
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, and those that were can be undone
+
+### Requirement: Continue after a failure
+If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue, and SHALL NOT continue by itself.
+
+#### Scenario: Limit of the plan
+- **WHEN** the 5-hour limit is reached during a task, and the user chooses "Continue" after it has ended
+- **THEN** the assistant goes on with the request, knowing what it has changed, and a text the user has begun to write stays
 
 ### Requirement: Undo of an answer
 All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.

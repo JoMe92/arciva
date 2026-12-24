@@ -10,11 +10,25 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  people: () => import('../pages/People'),
+  whereElse: () => import('../pages/WhereElse'),
+  map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
+  galleries: () => import('../pages/Galleries'),
+  creations: () => import('../pages/Creations'),
+  creationEditor: () => import('../pages/CreationEditor'),
+  sharedGallery: () => import('../pages/SharedGallery'),
 }
+
+/** The secret of the gallery whose link was opened, or null in the application itself. */
+export const sharedToken = (pathname: string) => /^\/g\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
 export function startPage(pathname: string) {
+  if (sharedToken(pathname)) {
+    pages.sharedGallery().catch(() => undefined)
+    return
+  }
   // Nobody can have logged in since, so "not logged in" shows the login at once.
   requestEarly('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
@@ -34,8 +48,24 @@ export function startPage(pathname: string) {
   } else if (pathname === '/similar') {
     requestEarly('/v1/image-hub/similar')
     code = pages.similar
+  } else if (pathname === '/people') {
+    requestEarly('/v1/subjects')
+    code = pages.people
+  } else if (pathname.startsWith('/where-else/')) {
+    code = pages.whereElse
+  } else if (pathname === '/map') {
+    requestEarly('/v1/image-hub/places')
+    code = pages.map
   } else if (pathname === '/switch') {
     code = pages.switch
+  } else if (pathname === '/galleries') {
+    requestEarly('/v1/galleries')
+    code = pages.galleries
+  } else if (pathname === '/creations') {
+    requestEarly('/v1/creations')
+    code = pages.creations
+  } else if (pathname.startsWith('/creations/')) {
+    code = pages.creationEditor
   }
   // The router shows the error when it needs the page.
   code().catch(() => undefined)

@@ -18,6 +18,9 @@ from .exiftool import ExifTool, ExifToolError
 
 logger = logging.getLogger("arciva.imaging")
 
+#: Pillow knows many more, each with a library that could have an error.
+_SIMPLE_FORMATS = ["JPEG", "MPO", "PNG", "TIFF", "WEBP", "GIF", "BMP"]
+
 
 def upright_size(image: Image.Image) -> tuple[int, int]:
     """Size after applying the EXIF orientation."""
@@ -130,12 +133,21 @@ def _get_exiftool_cmd() -> list[str]:
 _EXIFTOOL = ExifTool(_get_exiftool_cmd)
 atexit.register(_EXIFTOOL.close)
 
+
+def run_exiftool(arguments: list[str]) -> bytes:
+    """Raises OSError without exiftool, and ExifToolError."""
+    return _EXIFTOOL.run(arguments)
+
+
 # From the time the camera noted to dates that programs may have written.
 CAPTURE_DATE_TAGS = (
     "EXIF:DateTimeOriginal",
     "EXIF:CreateDate",
     "MakerNotes:DateTimeOriginal",
     "XMP:DateTimeOriginal",
+    # Phones note the time on the clock here, and the one in UTC in the next.
+    "QuickTime:CreationDate",
+    "XML:CreationDateValue",
     "QuickTime:CreateDate",
     "XMP:CreateDate",
     "IPTC:DateCreated",
@@ -171,7 +183,8 @@ def read_exif(
     warnings: list[str] = []
 
     try:
-        with Image.open(path) as im:
+        # Only the header. Formats that need other libraries are read by `decoding`.
+        with Image.open(path, formats=_SIMPLE_FORMATS) as im:
             width, height = upright_size(im)
             exif = im.getexif()
             details = exif.get_ifd(ExifTags.IFD.Exif)

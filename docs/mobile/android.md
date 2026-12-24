@@ -1,0 +1,66 @@
+# App for Android
+
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+
+[ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
+
+| Folder or file | Content |
+| --- | --- |
+| `frontend/` | The interface, the same as in the browser |
+| `frontend/src/shared/native.ts` | What the interface uses of the app |
+| `mobile/android/` | The app, in Kotlin with [Capacitor](https://capacitorjs.com) |
+
+## Backup of the phone
+
+Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/`:
+
+| File | Task |
+| --- | --- |
+| `Sender.kt` | Computes checksums, asks the server what is new, sends only that, and goes on after a break. Knows nothing of Android, so that other sources can use it. |
+| `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |
+| `BackupLog.kt` | What the server has of each file, for each server and account |
+| `BackupWorker.kt` | One run |
+| `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
+
+- The login is that of the interface. If it ends, the backup waits for the next login.
+- If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
+- Photos that were deleted on the server are not sent again, and nothing is ever deleted on the phone.
+
+## Memory cards and drives
+
+Connect the card or drive, open the import, and choose "Memory card or drive". Android then asks for a folder. The root of an SD card cannot be chosen since Android 11, so choose `DCIM`. The code is in `mobile/android/…/card/`:
+
+| File | Task |
+| --- | --- |
+| `Card.kt` | Photos and videos in all folders of the card |
+| `CardWorker.kt` | One import, directly or over the phone |
+| `PhoneCopies.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
+
+- **Directly:** the files are read from the card and sent with the `Sender` of the backup.
+- **Copied first (Android 10 and later):** the card can be taken out after the copies. The backup sends them later, also if it is off for all other photos, and puts them into the project.
+- If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
+- Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
+
+## Get it from GitHub
+
+The workflow `android.yml` builds the app for every pull request that changes it. Open its run and download `arciva-debug-apk`. Each run signs with another key, so remove an older one from the device first.
+
+## Build it
+
+You need JDK 21 and the Android SDK 37 on an x64 computer or a Mac. The build tools of Android do not run on a Raspberry Pi.
+
+```bash
+pnpm --filter ./frontend build
+cd mobile/android
+./gradlew assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+`adb` also works on a Raspberry Pi, with an app from GitHub.
+
+## Checks
+
+```bash
+./gradlew lintDebug testDebugUnitTest
+./gradlew connectedDebugAndroidTest   # needs a device or an emulator
+```

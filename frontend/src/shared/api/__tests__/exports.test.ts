@@ -86,6 +86,27 @@ describe('exports', () => {
     expect(onProgress).toHaveBeenCalledTimes(reports)
   })
 
+  it('exports the other photos when one cannot be read', async () => {
+    const answer = (broken: string[]) =>
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        if (input.endsWith('/file')) return new Response('image')
+        const id = JSON.parse(String(init!.body)).photo_ids[0]
+        return Response.json(
+          broken.includes(id)
+            ? { id, status: 'failed', error_message: 'Unreadable', skipped: [`${id}.jpg`] }
+            : { id, status: 'completed', artifact_filename: `${id}.jpg`, download_url: '/file' }
+        )
+      })
+    const onSkipped = vi.fn()
+    answer(['b'])
+    const images = await exportAsImages(payload, { onSkipped })
+    expect(images.map(({ name }) => name)).toEqual(['a.jpg', 'c.jpg'])
+    expect(onSkipped).toHaveBeenCalledWith(['b.jpg'])
+
+    answer(['a', 'b', 'c'])
+    await expect(exportAsImages(payload)).rejects.toThrow('Unreadable')
+  })
+
   it('gives photos with the same name names of their own', async () => {
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
       if (input.endsWith('/file')) return new Response('image')
@@ -109,12 +130,17 @@ describe('exports', () => {
         id: 'job',
         status: files === 2 ? 'completed' : 'running',
         exported_files: files,
+        progress: files * 40,
         total_photos: 2,
         download_url: '/file',
       })
     })
     await exportSelectedPhotos(payload)
-    expect(asked).toEqual(['export-jobs', 'job?known_files=0', 'job?known_files=1'])
+    expect(asked).toEqual([
+      'export-jobs',
+      'job?known_files=0&known_progress=0',
+      'job?known_files=1&known_progress=40',
+    ])
   })
 
   it('tells the server when it is cancelled', async () => {

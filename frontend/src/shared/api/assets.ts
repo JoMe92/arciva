@@ -1,6 +1,8 @@
+import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
 import { read } from './early'
-import { errorFrom } from './request'
+import { errorFrom, request } from './request'
+import type { PhotoChanges } from '../hooks/useChanges'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -36,6 +38,8 @@ export type AssetListItem = {
   rejected?: boolean
   metadata_source_project_id?: string | null
   metadata_state?: Pick<MetadataState, 'edits'> | null
+  /** Imported from a folder for finished photos, so it is no original. */
+  exported?: boolean
 }
 
 export type AssetDerivative = {
@@ -68,7 +72,12 @@ export type AssetDetail = {
   metadata?: Record<string, unknown> | null
   /** What can be seen, from the file or from Claude. */
   description?: string | null
+  title?: string | null
   keywords?: string[]
+  copyright?: string | null
+  film?: FilmData | null
+  latitude?: number | null
+  longitude?: number | null
   rating?: number
   color_label?: ColorLabelValue
   picked?: boolean
@@ -78,6 +87,9 @@ export type AssetDetail = {
   pixel_format?: string | null
   pixel_hash?: string | null
   projects?: AssetProjectUsage[] | null
+  /** Where the file was when it was imported. */
+  folders?: string[]
+  exported?: boolean
 }
 
 export type MetadataState = {
@@ -88,6 +100,8 @@ export type MetadataState = {
   color_label: ColorLabelValue
   picked: boolean
   rejected: boolean
+  /** Who gave the stars and why, if it was not the user. */
+  rating_basis?: { by: 'ai' | 'assistant'; reason: string | null; at: string } | null
   edits?: Record<string, unknown> | null
   source_project_id?: string | null
   created_at: string
@@ -143,6 +157,18 @@ export async function listProjectAssets(
   }
   return (await res.json()) as AssetListItem[]
 }
+
+/** Photos that are new or changed, for a list that is loaded already. */
+export type ProjectChanges = PhotoChanges & {
+  /** All photos in the project. */
+  total: number
+  items: AssetListItem[]
+}
+
+export const fetchProjectChanges = (projectId: string, sort: PhotoOrder, since?: string) =>
+  request<ProjectChanges>(
+    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`
+  )
 
 export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
@@ -239,7 +265,8 @@ export async function updateAssetInteractions(
     colorLabel?: ColorLabelValue
     picked?: boolean
     rejected?: boolean
-  }
+  },
+  init?: RequestInit
 ): Promise<AssetInteractionUpdateResponse> {
   if (!payload.assetIds.length) {
     throw new Error('At least one asset id is required')
@@ -253,6 +280,7 @@ export async function updateAssetInteractions(
   if (typeof payload.rejected === 'boolean') body.rejected = payload.rejected
 
   const res = await fetch(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
+    ...init,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -313,6 +341,12 @@ export type QuickFixAdjustmentsPayload = {
   curves?: any | null // Simplified for shared type, ideally strict
   hsl?: any | null
   splitToning?: any | null
+  levels?: any | null
+  pointColors?: any[] | null
+  blackWhite?: any | null
+  colorGrading?: any | null
+  texture?: any | null
+  defringe?: any | null
   vignette?: any | null
   sharpen?: any | null
   clarity?: any | null
@@ -323,41 +357,32 @@ export type QuickFixAdjustmentsPayload = {
   retouch?: any[] | null
 }
 
-export async function previewQuickFix(
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload,
-  options: { signal?: AbortSignal } = {}
-): Promise<Blob> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/quick-fix/preview`)!, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload ?? {}),
-    signal: options.signal,
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return await res.blob()
+export type EditsToSave = {
+  assetId: string
+  adjustments: Record<string, unknown>
+  /** For edits that could not be sent at once. They do not replace what is newer. */
+  ageSeconds?: number
 }
 
-export async function saveQuickFixAdjustments(
-  projectId: string,
-  assetId: string,
-  payload: QuickFixAdjustmentsPayload
-): Promise<AssetDetail> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/quick-fix`)!, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    // The server keeps layers and repairs that are not mentioned.
-    body: JSON.stringify({ layers: [], retouch: [], ...payload }),
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return (await res.json()) as AssetDetail
+export type SavedEdits = {
+  items: AssetListItem[]
+  refused: { asset_id: string; reason: string }[]
 }
+
+/** Saves the edits of up to 100 photos. One that is refused does not hold up the others. */
+export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: RequestInit) =>
+  request<SavedEdits>(`/v1/projects/${projectId}/assets/quick-fix:batch`, {
+    ...init,
+    method: 'POST',
+    body: JSON.stringify({
+      items: items.map(({ assetId, adjustments, ageSeconds }) => ({
+        asset_id: assetId,
+        // The server keeps film, layers and repairs that are not mentioned.
+        adjustments: { film: null, layers: [], retouch: [], ...adjustments },
+        age_seconds: ageSeconds,
+      })),
+    }),
+  })
 
 /** Values that suit a photo. A part is missing if there is nothing to go by. */
 export type SuggestedAdjustments = {
@@ -385,6 +410,35 @@ export async function suggestAdjustments(
     throw await errorFrom(res)
   }
   return (await res.json()) as Record<string, SuggestedAdjustments>
+}
+
+type Rgb = [number, number, number]
+/** Values that develop a scan of film. `black` and `white` are those of the scan. */
+export type FilmStart = {
+  kind: 'color' | 'bw' | 'slide'
+  black: Rgb
+  white: Rgb
+  brightness: number
+  temperature: number
+  tint: number
+}
+/** With the picture in the scan, without the holder and the edge of the film. */
+export type FilmAnalysis = FilmStart & { crop: SuggestedAdjustments['crop'] | null }
+
+/** Values that develop up to 100 scans of film. Those that cannot be read are missing. */
+export async function analyzeFilm(
+  projectId: string,
+  assetIds: string[],
+  kind: FilmStart['kind'] | null
+): Promise<Record<string, FilmAnalysis>> {
+  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ asset_ids: assetIds, kind }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as Record<string, FilmAnalysis>
 }
 
 /** A part of a photo in full size as a JPEG. All but `photo_width` are fractions. */

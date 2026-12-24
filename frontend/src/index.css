@@ -80,6 +80,8 @@ body {
   --stone-trail-mark-dot-small: #4a463f;
   --stone-trail-mark-text: #1f1e1b;
   --placeholder-bg-beige: #f3ebdd;
+  /* Without a colour, which would change how the photo is seen. */
+  --photo-ground: #808080;
   --placeholder-bg-start: #fbf7ef;
   --placeholder-bg-stop: #eadfcb;
   --placeholder-motif-bar: #4a463f;
@@ -102,6 +104,7 @@ body {
   --surface-hover: #2f2a26;
   --surface-muted: #2d2823;
   --surface-placeholder: #211e1b;
+  --photo-ground: #262626;
   --surface-frosted: rgba(24, 22, 19, 0.88);
   --surface-frosted-strong: rgba(20, 18, 16, 0.94);
   --border: #3e3934;
@@ -155,6 +158,17 @@ body {
   --placeholder-motif-dot-medium: #d7c5a6;
   --placeholder-motif-dot-small: #f4e7d3;
   --ai: #8fb8ab;
+}
+
+/* The user chose it in the settings. */
+:root[data-photo-ground='light'] {
+  --photo-ground: #d4d4d4;
+}
+:root[data-photo-ground='medium'] {
+  --photo-ground: #808080;
+}
+:root[data-photo-ground='dark'] {
+  --photo-ground: #262626;
 }
 
 /* Until the theme is known, the empty page has the color of the device. */
@@ -455,7 +469,7 @@ body:has(.nav-rail) #root .safe-x {
   .agent-panel {
     top: 0;
     left: auto;
-    width: 380px;
+    width: var(--agent-width, 380px);
     height: auto;
     max-height: none;
     border-top-width: 0;
@@ -476,12 +490,83 @@ body:has(.nav-rail) #root .safe-x {
 
 @media (min-width: 1280px) and (min-height: 500px) {
   body[data-agent='open'] #root {
-    padding-right: 380px;
+    padding-right: var(--agent-width, 380px);
+  }
+
+  /* Bars above the page are in its middle, not in the middle of the screen. */
+  body[data-agent='open'] .beside-agent {
+    right: calc(var(--agent-width, 380px) + 1rem);
   }
 
   body[data-agent='open'] .agent-panel {
     box-shadow: none;
   }
+}
+
+/* After the sizes above, which it replaces on every screen. */
+.agent-panel[data-full] {
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border-width: 0;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Lines stay short enough to read. */
+.agent-column {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+/* Views that fill the screen make room, so that the photo can be seen while asking. */
+body:has(.beside-assistant) .agent-panel {
+  z-index: calc(var(--layer-popover) + 1);
+}
+
+body[data-agent='open'] .beside-assistant {
+  bottom: 60dvh;
+}
+
+body[data-agent='open'] .beside-assistant .viewer-actions {
+  display: none;
+}
+
+@media (max-width: 1023px) and (min-height: 500px) {
+  body[data-agent='open'] .app-screen--photo {
+    height: 40dvh;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  body[data-agent='open'] .beside-assistant {
+    right: var(--agent-width, 380px);
+    bottom: 0;
+  }
+
+  body[data-agent='open'] .beside-assistant .viewer-actions {
+    display: flex;
+  }
+}
+
+@media (max-height: 499px) {
+  body[data-agent='open'] .beside-assistant {
+    right: min(420px, 60vw);
+    bottom: 0;
+  }
+}
+
+.agent-questions {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0 0.25rem 0.5rem;
+  scrollbar-width: none;
 }
 
 .agent-thinking {
@@ -658,4 +743,28 @@ body:has(.nav-rail) #root .safe-x {
     padding-block: 1.1875rem;
     background-clip: content-box;
   }
+}
+
+/* The preview of a film. Its times come from the draft. */
+@keyframes film-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes film-motion {
+  from {
+    transform: scale(var(--film-from));
+  }
+  to {
+    transform: scale(var(--film-to));
+  }
+}
+
+.film-fade {
+  animation: film-fade linear both;
+}
+
+.film-motion {
+  animation: film-motion linear both;
 }

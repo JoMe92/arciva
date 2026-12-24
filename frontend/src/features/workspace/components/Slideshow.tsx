@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { trapTab } from '../../../shared/trapTab'
+import { AgentButton } from '../../agent/Agent'
+import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
+import ZoomablePhoto, { WHOLE } from '../../hub/components/ZoomablePhoto'
+import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import type { Photo } from '../types'
+import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
+
+const SECONDS = [3, 5, 10, 20]
+const SECONDS_KEY = 'slideshow-seconds'
+/** The controls leave the photo alone after this time. */
+const CONTROLS_MS = 3000
+
+function savedSeconds(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(SECONDS_KEY))
+    return SECONDS.includes(saved) ? saved : 5
+  } catch {
+    return 5
+  }
+}
+
+/** Shows photos one after the other on the whole screen, from the start again at the end. */
+export function Slideshow({
+  photos,
+  startId,
+  adjustments,
+  onClose,
+}: {
+  photos: Photo[]
+  startId?: string
+  adjustments: Record<string, QuickFixState | undefined>
+  onClose: () => void
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const [currentId, setCurrentId] = useState(startId ?? photos[0].id)
+  const [lastId, setLastId] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(true)
+  const [seconds, setSeconds] = useState(savedSeconds)
+  const [view, setView] = useState(WHOLE)
+  const [controls, setControls] = useState(true)
+  /** Counts what the user does, so that the controls stay for a while after it. */
+  const [activity, setActivity] = useState(0)
+
+  // The list grows while the photos of a large project are loaded.
+  const index = Math.max(
+    0,
+    photos.findIndex((photo) => photo.id === currentId)
+  )
+  const count = photos.length
+  const current = photos[index]
+  const previous = photos[(index - 1 + count) % count]
+  const next = photos[(index + 1) % count]
+  const several = count > 1
+  const asking = useAgentOpen()
+  useTellAgent({ photo_id: current.id, label: current.name }, 'over')
+
+  const show = (photo: Photo) => {
+    setLastId(current.id)
+    setCurrentId(photo.id)
+    setView(WHOLE)
+  }
+  const wake = useCallback(() => {
+    setControls(true)
+    setActivity((value) => value + 1)
+  }, [])
+
+  // Nobody wants to lose the place that is being looked at.
+  // Nor the photo that a question is about.
+  const running = playing && several && view.zoom <= 1.001 && !asking
+  const nextId = next.id
+  const shownId = current.id
+  useEffect(() => {
+    if (!running) return
+    const timer = setTimeout(() => {
+      setLastId(shownId)
+      setCurrentId(nextId)
+      setView(WHOLE)
+    }, seconds * 1000)
+    return () => clearTimeout(timer)
+  }, [running, seconds, shownId, nextId])
+
+  useEffect(() => {
+    if (!running || !controls) return
+    const timer = setTimeout(() => setControls(false), CONTROLS_MS)
+    return () => clearTimeout(timer)
+  }, [running, controls, activity])
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+    return () => before?.focus({ preventScroll: true })
+  }, [])
+
+  const latestOnClose = useRef(onClose)
+  useEffect(() => {
+    latestOnClose.current = onClose
+  })
+  const closed = useRef(false)
+  /** Only once, as closing goes one step back in the history. */
+  const close = useCallback(() => {
+    if (closed.current) return
+    closed.current = true
+    latestOnClose.current()
+  }, [])
+  useEffect(() => {
+    // Not offered by the iPhone, where the slideshow fills the window instead.
+    void document.documentElement.requestFullscreen?.()?.catch(() => undefined)
+    // Escape leaves the full screen without telling the page about the key.
+    const handleChange = () => {
+      if (!document.fullscreenElement) close()
+    }
+    document.addEventListener('fullscreenchange', handleChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleChange)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    }
+  }, [close])
+
+  useEffect(() => {
+    if (!running) return
+    let lock: Promise<WakeLockSentinel | undefined> | undefined
+    const keepOn = () => {
+      // The browser lets go of the screen whenever the page is hidden.
+      if (document.visibilityState === 'visible')
+        lock = navigator.wakeLock?.request('screen').catch(() => undefined)
+    }
+    keepOn()
+    document.addEventListener('visibilitychange', keepOn)
+    return () => {
+      document.removeEventListener('visibilitychange', keepOn)
+      void lock?.then((held) => held?.release())
+    }
+  }, [running])
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    // The shortcuts of the project are for the photos behind.
+    event.stopPropagation()
+    wake()
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const onControl = (event.target as HTMLElement).closest('button, select')
+    const onSelect = (event.target as HTMLElement).closest('select')
+    if (event.key === 'Escape') close()
+    else if (event.key === ' ' && !onControl) setPlaying((value) => !value)
+    else if (event.key === 'ArrowRight' && !onSelect) show(next)
+    else if (event.key === 'ArrowLeft' && !onSelect) show(previous)
+    else return trapTab(event, dialogRef.current)
+    event.preventDefault()
+  }
+
+  const changeSeconds = (value: number) => {
+    setSeconds(value)
+    try {
+      window.localStorage.setItem(SECONDS_KEY, String(value))
+    } catch {
+      // It is the usual time again when the next slideshow starts.
+    }
+  }
+
+  // The last one fades out, and the next one is loaded before it is needed.
+  const mounted = photos.filter(({ id }) => id === current.id || id === lastId || id === next.id)
+  const neighbour = (photo: Photo) =>
+    several ? { id: photo.id, src: photo.thumbSrc ?? photo.previewSrc } : null
+
+  return createPortal(
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal={!asking}
+      aria-label="Slideshow"
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse') wake()
+      }}
+      className={`beside-assistant fixed inset-0 z-[70] bg-black text-white outline-none ${controls ? '' : 'cursor-none'}`}
+    >
+      {mounted.map((photo) => {
+        const shown = photo.id === current.id
+        const state = adjustments[photo.id]
+        const payload = state && photo.hasEdits ? quickFixStateToPayload(state) : null
+        return (
+          <div
+            key={photo.id}
+            aria-hidden={!shown}
+            className={`absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none ${shown ? '' : 'pointer-events-none opacity-0'}`}
+          >
+            <ZoomablePhoto
+              assetId={photo.id}
+              name={photo.name}
+              placeholder={photo.thumbSrc}
+              // Only the small picture has the adjustments. The real pixels follow.
+              preview={payload ? photo.thumbSrc : photo.previewSrc}
+              previewComplete={!payload}
+              adjustments={payload}
+              width={photo.pixelWidth}
+              height={
+                photo.pixelWidth && photo.aspectRatio ? photo.pixelWidth / photo.aspectRatio : null
+              }
+              previous={shown ? neighbour(previous) : null}
+              next={shown ? neighbour(next) : null}
+              onSwipe={(delta) => show(delta > 0 ? next : previous)}
+              photoOnly={!controls}
+              onPhotoOnlyChange={(only) => (only ? setControls(false) : wake())}
+              view={shown ? view : WHOLE}
+              onViewChange={setView}
+              controls={false}
+            />
+          </div>
+        )
+      })}
+
+      <div
+        className={`safe-bottom safe-x absolute inset-x-0 bottom-0 z-10 transition-opacity ${controls ? '' : 'pointer-events-none opacity-0'}`}
+      >
+        <div className="flex flex-wrap items-center justify-center gap-2 p-4">
+          {several ? (
+            <>
+              <button
+                type="button"
+                onClick={() => show(previous)}
+                aria-label="Previous photo"
+                title="Previous photo (←)"
+                className="btn btn--photo w-control px-0"
+              >
+                <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaying((value) => !value)
+                  setView(WHOLE)
+                }}
+                aria-label={playing ? 'Pause' : 'Play'}
+                title={playing ? 'Pause (Space)' : 'Play (Space)'}
+                className="btn btn--photo w-control px-0"
+              >
+                {playing ? (
+                  <PauseIcon className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <PlayIcon className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => show(next)}
+                aria-label="Next photo"
+                title="Next photo (→)"
+                className="btn btn--photo w-control px-0"
+              >
+                <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <select
+                value={seconds}
+                onChange={(event) => changeSeconds(Number(event.target.value))}
+                aria-label="Time for each photo"
+                className="btn btn--photo"
+              >
+                {SECONDS.map((value) => (
+                  <option key={value} value={value} className="bg-black text-white">
+                    {value} s
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          <AgentButton onPhoto />
+          <button type="button" onClick={close} className="btn btn--photo">
+            Close
+          </button>
+        </div>
+      </div>
+      {several ? (
+        <p
+          className={`safe-top pointer-events-none absolute inset-x-0 top-0 z-10 text-center transition-opacity ${controls ? '' : 'opacity-0'}`}
+        >
+          <span className="mt-4 inline-block rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
+            {index + 1} of {count}
+          </span>
+        </p>
+      ) : null}
+    </div>,
+    document.body
+  )
+}

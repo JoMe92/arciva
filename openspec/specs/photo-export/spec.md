@@ -50,7 +50,7 @@ An exported photo SHALL contain the capture time, camera, lens and exposure valu
 - **THEN** the file contains both, and is shown upright
 
 ### Requirement: Location only on request
-An exported photo SHALL contain the place where it was taken only if the user chose this for the export.
+An exported photo SHALL contain the place where it was taken only if the user chose this for the export. A place that the user chose for the photo SHALL replace the one in the file.
 
 #### Scenario: Default
 - **WHEN** a photo with GPS data is exported without further choices
@@ -95,7 +95,7 @@ After an export as image files, the dialog SHALL offer the share sheet of the de
 - **THEN** the file is downloaded at once and only the download is offered
 
 ### Requirement: Fast exports
-Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG and TIFF and shown in white in JPEG.
+Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
 
 #### Scenario: Large PNG
 - **WHEN** a 24 MP photo is exported as PNG on a Raspberry Pi 5
@@ -104,6 +104,13 @@ Exported photos SHALL be encoded by native code, with the color profile of the o
 #### Scenario: Transparent photo as JPEG
 - **WHEN** a transparent PNG is exported as JPEG
 - **THEN** the transparent areas are white
+
+### Requirement: AVIF
+Photos SHALL be exportable as AVIF, with the quality that the user chooses, and with their metadata and colour profile like in other formats. The place SHALL be left out in the same way.
+
+#### Scenario: Smaller than JPEG
+- **WHEN** the same photo is exported as JPEG and as AVIF with the same quality
+- **THEN** the AVIF file is smaller
 
 ### Requirement: Export by purpose
 The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last export. All single settings SHALL be available in a section that is closed at first.
@@ -162,6 +169,21 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **WHEN** a user cancels an export of 100 photos after the third
 - **THEN** the server renders no further photos beyond those already begun
 
+### Requirement: Social media images of several photos
+With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one collage of up to 9 photos. A border of 0 to 15 % SHALL be adjustable. Videos are left out.
+
+#### Scenario: Series
+- **WHEN** a user makes an image for each of 3 selected photos
+- **THEN** 3 files with the same aspect ratio are made, numbered in the order of the photos
+
+#### Scenario: Collage
+- **WHEN** a user makes a collage of 5 photos
+- **THEN** the photos are complete, in rows that leave them as large as possible, and do not overlap
+
+#### Scenario: Collage without gaps
+- **WHEN** a user chooses to fill the space
+- **THEN** each photo fills its place, and its edges may be cut off
+
 ### Requirement: Social media image on phones
 On phones, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
 
@@ -175,6 +197,13 @@ Exported photos SHALL carry the corrected capture date.
 #### Scenario: Scan with a date
 - **WHEN** a photo whose date was set to 12 July 1998 is exported
 - **THEN** other programs show 12 July 1998 as its capture date
+
+### Requirement: Texts in exports
+Exported photos SHALL carry the title, caption, keywords and copyright that the user wrote, in the tags of XMP, IPTC and EXIF that other programs read. A text the user removed MUST NOT be exported.
+
+#### Scenario: Removed caption
+- **WHEN** a photo whose caption was emptied is exported
+- **THEN** the exported file has no caption, although the original has one
 
 ### Requirement: Export from the library
 Photos of the library SHALL be exported like those of a project, whether or not they belong to one. They SHALL have the edits of the project they were added to last, unless the user leaves the edits out.
@@ -214,6 +243,21 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 #### Scenario: Metadata tool fails
 - **WHEN** the place cannot be removed from a copied original
 - **THEN** the export fails
+
+### Requirement: One unreadable photo does not stop the others
+A photo whose file is damaged or missing SHALL be left out of an export, and the result SHALL name it. The export SHALL only fail if no photo is left or the cause is not a single photo. Messages SHALL NOT contain internal details.
+
+#### Scenario: One of three photos is damaged
+- **WHEN** a user exports three photos and one is damaged
+- **THEN** the other two are delivered, and the dialog says which photo was left out
+
+#### Scenario: Only a damaged photo
+- **WHEN** a user exports only a damaged photo
+- **THEN** the export fails and says that this photo could not be read
+
+#### Scenario: The disk is full
+- **WHEN** the disk of the server is full
+- **THEN** the export fails and says so, instead of leaving out photos
 
 ### Requirement: Exported files keep their names
 Unless the user chooses a pattern, an exported file SHALL have the name of its original with the ending of its new type. Only characters that a common system does not allow SHALL be replaced. Files with the same name SHALL get a number, without regard to upper and lower case.
@@ -265,3 +309,22 @@ Users SHALL be able to limit the size of exported JPEG files, including their me
 #### Scenario: Limit of a website
 - **WHEN** a photo that would have 1 MB is exported with at most 200 KB
 - **THEN** the file has at most 200 KB
+
+### Requirement: Pages for printing
+Users SHALL be able to arrange photos of a project on pages, and get them as one PDF with 300 dpi. They SHALL choose the paper, its direction, 1 to 20 photos per page, the margin, the space between the photos, and whether the file name or title is below each photo. The photos SHALL have their edits, and be shown as a whole unless the user chooses to fill the space. The size on paper SHALL be the chosen one. A layout without room for the photos MUST be refused.
+
+#### Scenario: Two photos per page
+- **WHEN** a user prints three photos on paper of 10 × 15 cm with two per page
+- **THEN** the PDF has two pages of 10 × 15 cm
+
+#### Scenario: Wide photo on upright paper
+- **WHEN** a wide photo is printed alone on upright paper, and photos may be turned
+- **THEN** it is turned and uses the length of the paper
+
+#### Scenario: Photo with a wide colour space
+- **WHEN** a photo with the profile Display P3 is printed
+- **THEN** its colours are converted to those of the page
+
+#### Scenario: Photo of another user
+- **WHEN** a client asks for pages with a photo that belongs to somebody else
+- **THEN** the request is refused

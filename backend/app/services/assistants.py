@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import os
+import re
 import shlex
 import shutil
 import sys
 import tempfile
 from collections.abc import AsyncIterator, Iterator
+from datetime import datetime, timezone
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -31,7 +35,8 @@ ANSWER_TIMEOUT_SECONDS = 180
 # Lines have the pictures the assistant looked at.
 _LONGEST_LINE = 32 * 1024 * 1024
 
-_KEPT_VARIABLES = ("PATH", "HOME", "LANG")
+# With the time zone, as Codex writes in local time when a limit ends.
+_KEPT_VARIABLES = ("PATH", "HOME", "LANG", "TZ")
 if sys.platform == "win32":
     # Programs do not start there without some of these.
     _KEPT_VARIABLES += ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP")
@@ -52,6 +57,12 @@ CODEX_TOOLS = (
 )
 
 
+#: Set where the answer is not urgent. Its program then gives way to imports and requests,
+#: as starting it takes seconds of processor time on a small computer.
+nobody_waits: ContextVar[bool] = ContextVar("nobody_waits", default=False)
+_NICENESS = 10
+
+
 class NotReady(Exception):
     """No answer at the moment, whatever the question."""
 
@@ -61,7 +72,22 @@ class SignedOut(NotReady):
 
 
 class LimitReached(NotReady):
-    pass
+    def __init__(self, message: str, resets_at: datetime | None = None) -> None:
+        super().__init__(message)
+        #: Always in the future. ``None`` if the program did not say it.
+        self.resets_at = resets_at
+
+
+#: Not every limit is one of the plan: a request can also be too long, for example.
+_PLAN_LIMIT = re.compile(
+    r"\b(hit|reached) (your|its)\b.{0,60}\blimit"
+    r"|\b(usage|session|weekly|rate|spend) limit|\bspend cap\b"
+    r"|\bout of .{0,20}(usage|credits)\b|\b429\b|too many requests"
+)
+_CODEX_RESET = re.compile(
+    r"try again at (?:([a-z]{3} \d{1,2})[a-z]{2}, (\d{4}) )?(\d{1,2}:\d{2} [ap]m)",
+    re.IGNORECASE,
+)
 
 
 def _is_codex() -> bool:
@@ -70,6 +96,13 @@ def _is_codex() -> bool:
 
 def name() -> str:
     return "Codex" if _is_codex() else "Claude Code"
+
+
+def judge() -> str:
+    """Whose opinion of a photo it is, with the model if it is known."""
+    settings = get_settings()
+    model = settings.codex_model if _is_codex() else settings.claude_model
+    return f"{name()} ({model})" if model else name()
 
 
 def company() -> str:
@@ -135,7 +168,7 @@ async def _start(
         raise NotReady(f"{name()} is not installed on the server.")
     config = config_dir(user_id)
     config.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return await asyncio.create_subprocess_exec(
+    process = await asyncio.create_subprocess_exec(
         program,
         *arguments,
         stdin=asyncio.subprocess.PIPE,
@@ -146,6 +179,10 @@ async def _start(
         limit=_LONGEST_LINE,
         creationflags=NO_CONSOLE,
     )
+    if nobody_waits.get() and hasattr(os, "setpriority"):
+        with contextlib.suppress(OSError):
+            os.setpriority(os.PRIO_PROCESS, process.pid, _NICENESS)
+    return process
 
 
 async def _end(process: asyncio.subprocess.Process) -> None:
@@ -191,15 +228,63 @@ def _messages(output: bytes) -> Iterator[dict[str, Any]]:
             yield message
 
 
-def _refuse(text: str, status: int | None = None) -> None:
+def _claude_limit(message: dict[str, Any]) -> dict[str, Any] | None:
+    """The limit that refused the request. Claude Code tells it before the result."""
+    info = message.get("rate_limit_info")
+    if message.get("type") != "rate_limit_event" or not isinstance(info, dict):
+        return None
+    return info if info.get("status") == "rejected" else None
+
+
+def _codex_reset(text: str) -> datetime | None:
+    if not (found := _CODEX_RESET.search(text)):
+        return None
+    day, year, clock = found.groups()
+    # Without a date, it is today.
+    date = f"{day} {year}" if day else f"{datetime.now():%b %d %Y}"
+    try:
+        return datetime.strptime(f"{date} {clock}", "%b %d %Y %I:%M %p").astimezone()
+    except ValueError:
+        return None
+
+
+def _limit_reached(text: str, limit: dict[str, Any] | None) -> LimitReached:
+    kind, resets_at = "usage", _codex_reset(text)
+    if limit:
+        type_ = str(limit.get("rateLimitType") or "")
+        if type_ == "five_hour":
+            kind = "5-hour"
+        elif type_.startswith("seven_day"):
+            kind = "weekly"
+        try:
+            resets_at = datetime.fromtimestamp(limit["resetsAt"], timezone.utc)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            resets_at = None
+    if resets_at and resets_at <= datetime.now(timezone.utc):
+        resets_at = None
+    return LimitReached(
+        f"The {kind} limit of your {name()} plan is reached.", resets_at
+    )
+
+
+def _refuse(
+    text: str, status: int | None = None, limit: dict[str, Any] | None = None
+) -> None:
     lower = text.lower()
     if status in (401, 403) or "/login" in lower or "logged in" in lower:
         raise SignedOut(f"Please sign in to {name()} again.")
     if "401 unauthorized" in lower:
         raise SignedOut(f"Please sign in to {name()} again.")
-    if status == 429 or "limit" in lower:
-        raise LimitReached(f"The usage limit of your {name()} plan is reached.")
-    if status in (500, 502, 503, 504, 529) or "stream disconnected" in lower:
+    # Too much to do for everybody, which passes sooner than a limit of the plan.
+    busy = "not your usage limit" in lower
+    if limit or (not busy and (status == 429 or _PLAN_LIMIT.search(lower))):
+        raise _limit_reached(text, limit)
+    if (
+        busy
+        or status in (500, 502, 503, 504, 529)
+        or "stream disconnected" in lower
+        or "exceeded retry limit" in lower
+    ):
         raise NotReady(f"{name()} cannot be reached at the moment.")
     raise ValueError(text[:300] or f"{name()} reported an error")
 
@@ -209,7 +294,8 @@ def read_claude(output: bytes) -> dict[str, Any]:
     if result is None:
         raise ValueError("Claude Code gave no answer")
     if result.get("is_error"):
-        _refuse(str(result.get("result") or ""), result.get("api_error_status"))
+        limit = next(filter(None, map(_claude_limit, _messages(output))), None)
+        _refuse(str(result.get("result") or ""), result.get("api_error_status"), limit)
     answer = result.get("structured_output")
     if not isinstance(answer, dict):
         raise ValueError("the answer has the wrong form")
@@ -324,6 +410,7 @@ async def work(
             read = _claude_text
         for attempt in (1, 2):
             started, written = False, ""
+            limit: dict[str, Any] | None = None
             complaints = folder / "complaints.txt"
             with complaints.open("wb") as stderr:
                 process = await _start(
@@ -341,7 +428,8 @@ async def work(
                     for message in _messages(line):
                         started = True
                         _note_usage(message)
-                        if (new := read(message, written)) is not None:
+                        limit = _claude_limit(message) or limit
+                        if (new := read(message, written, limit)) is not None:
                             written = new
                             yield written
                 if not await process.wait() or written:
@@ -393,10 +481,14 @@ def _claude_work(folder: Path, instructions: str, tools_url: str) -> list[str]:
     ]
 
 
-def _claude_text(message: dict[str, Any], written: str) -> str | None:
+def _claude_text(
+    message: dict[str, Any], written: str, limit: dict[str, Any] | None = None
+) -> str | None:
     if message.get("type") == "result":
         if message.get("is_error"):
-            _refuse(str(message.get("result") or ""), message.get("api_error_status"))
+            _refuse(
+                str(message.get("result") or ""), message.get("api_error_status"), limit
+            )
         return str(message.get("result") or written)
     event = message.get("event") or {}
     if event.get("type") == "content_block_start":
@@ -434,7 +526,9 @@ def _codex_work(tools_url: str) -> list[str]:
     return [*arguments, "-"]
 
 
-def _codex_text(message: dict[str, Any], _written: str) -> str | None:
+def _codex_text(
+    message: dict[str, Any], _written: str, _limit: None = None
+) -> str | None:
     if message.get("type") == "turn.failed":
         _refuse(str((message.get("error") or {}).get("message") or ""))
     item = message.get("item") or {}

@@ -24,13 +24,28 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a photo belongs to two projects
 - **THEN** it appears once
 
-#### Scenario: RAW and JPEG of one shot
-- **WHEN** a project pairs the RAW and JPEG file of a shot
-- **THEN** the library shows them as one tile
-
 #### Scenario: Archived project
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library
+
+### Requirement: Stack RAW and JPEG everywhere
+A user SHALL be able to choose once for their account whether the RAW and the JPEG file of a shot are shown as one photo. The choice SHALL count in the library and in all projects, and SHALL be offered in the settings and in the menu of a project. Without a choice, pairs SHALL be stacked if a project stacked them in an earlier version. In the library, files that no project pairs SHALL be a pair if only these two have the same name and the same capture time. Files from a folder for exports are left out. Files of other accounts MUST NOT be paired.
+
+#### Scenario: Import into the library
+- **WHEN** pairs are stacked and a user imports the RAW and JPEG files of 100 shots into the library
+- **THEN** the library shows 100 photos, and actions apply to both files
+
+#### Scenario: Turned on in a project
+- **WHEN** a user turns stacking on in one project
+- **THEN** the library and the other projects stack pairs as well
+
+#### Scenario: Not stacked
+- **WHEN** stacking is off
+- **THEN** the library and the projects show both files
+
+#### Scenario: Same name again
+- **WHEN** a camera gave the same name to a RAW and a JPEG file of different shots
+- **THEN** they are two photos in the library
 
 ### Requirement: Narrow down the library
 The library SHALL offer projects, dates, a search and filters to narrow down the photos.
@@ -46,6 +61,89 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 #### Scenario: Search
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
+
+### Requirement: Active filters stay visible
+As long as a search or filter narrows down the library, it SHALL say so above the photos, name each filter and the number of photos, and offer to remove one filter or all at once, without opening the filters. An open filter panel shows this itself. On screens lower than 500 px, the marked filter button and a button beside it that removes all filters SHALL take the place of this row.
+
+#### Scenario: Forgotten filter
+- **WHEN** a user filters by RAW and 3 stars, closes the filters and comes back from another page
+- **THEN** both filters are named above the photos, and one tap on "Clear all" shows all photos
+
+#### Scenario: Remove one filter
+- **WHEN** a user removes RAW from the filters above the photos
+- **THEN** the photos with 3 stars and up of all types are shown
+
+### Requirement: Browse by folder
+The library SHALL offer the folders the photos were imported from as a tree. A folder SHALL show its photos and those of all folders below it. The search SHALL find photos by the names of their folders.
+
+#### Scenario: A month
+- **WHEN** a user chooses the folder "05" in "2026"
+- **THEN** the photos of "2026/05" and of the folders in it are shown
+
+#### Scenario: Originals only
+- **WHEN** a user filters by "Originals only"
+- **THEN** no photo that is marked as an export is shown
+
+### Requirement: Smart albums
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+
+#### Scenario: New photo
+- **WHEN** a photo that matches an album is imported after the album was saved
+- **THEN** the album shows it
+
+#### Scenario: Same name
+- **WHEN** a user saves filters under a name that one of their albums has
+- **THEN** the filters of that album are replaced
+
+#### Scenario: Delete
+- **WHEN** a user deletes an album
+- **THEN** its photos stay in the library
+
+#### Scenario: Nothing to save
+- **WHEN** no search and no filter is set, or the photos were searched by their meaning
+- **THEN** saving is not offered
+
+### Requirement: Map
+The library SHALL show on a map where photos were taken, from the metadata of the files or as the user chose, and list the photos of the visible part. The user SHALL be able to filter the library by this part. Places MUST NOT be visible to other accounts, and the map MUST NOT ask other servers unless the operator chose one.
+
+#### Scenario: Photos close to each other
+- **WHEN** several photos are so close that their markers would cover each other
+- **THEN** one marker shows their number, and choosing it goes closer
+
+#### Scenario: From the map to the library
+- **WHEN** a user chooses "Show in library"
+- **THEN** the library shows only the photos of the visible part, until the user removes this filter
+
+#### Scenario: No place in the file
+- **WHEN** a file has no place, or the camera wrote zeros because it had no signal
+- **THEN** the photo is not on the map
+
+#### Scenario: Photos of earlier versions
+- **WHEN** Arciva is updated from a version without the map
+- **THEN** the photos that are already there appear on it, without importing them again
+
+### Requirement: Choose the place
+A user SHALL be able to choose where one or many own photos were taken: on a map, by the name of a town, by coordinates, or from GPS tracks in GPX files. They SHALL be able to remove the place and to return to the one in the file. The original file MUST NOT change. Both files of a JPEG and RAW pair SHALL get the same place. Searching for a town MUST NOT ask other servers.
+
+#### Scenario: Photos without a place
+- **WHEN** a user selects 40 photos and chooses a town
+- **THEN** all of them are on the map there, and one undo restores the previous places
+
+#### Scenario: Track
+- **WHEN** a user chooses a GPX file and the time zone of the camera
+- **THEN** each photo gets the place between the two track points around its capture time, and the user is told how many photos stayed the same
+
+#### Scenario: No track point near
+- **WHEN** the nearest track point is more than 15 minutes away, and the device did not rest at one place
+- **THEN** the photo stays as it is
+
+#### Scenario: Photo with a place
+- **WHEN** a photo has a place already and the user did not choose to replace it
+- **THEN** the track does not change it
+
+#### Scenario: Photo of somebody else
+- **WHEN** a request contains a photo of another account
+- **THEN** this photo is not changed
 
 ### Requirement: Open a photo from the library
 A photo in the library SHALL open in a large view that names its projects and leads to them.
@@ -69,6 +167,14 @@ When a user adds photos from the library to a project, the library SHALL offer e
 - **WHEN** the project contains only the RAW or only the JPEG file of a pair
 - **THEN** the pair can be selected and only the missing file is added
 
+#### Scenario: All photos of a day
+- **WHEN** a user chooses a day and "Select all", or presses Ctrl + A, and all photos of the day are loaded
+- **THEN** all photos of the day that the project does not contain are selected, photos selected before stay selected, and "Select none" takes the photos of the day out again
+
+#### Scenario: Range
+- **WHEN** a user clicks a photo and then another one with Shift
+- **THEN** both and all photos between them are selected, except those the project contains
+
 ### Requirement: Projects of any size
 A project SHALL show all of its photos, regardless of their number.
 
@@ -83,9 +189,28 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a client requests the first page of the library
 - **THEN** the server answers within 200 ms
 
+#### Scenario: Library with 30,000 photos
+- **WHEN** a user opens a library with 30,000 photos on a Raspberry Pi 5
+- **THEN** the first page has the same limit of 200 ms, and the page only draws the tiles near the screen
+
 #### Scenario: Update of an existing installation
 - **WHEN** a version with a new index starts with an older database
 - **THEN** the index is created and no data changes
+
+### Requirement: Only changes are loaded
+An open list SHALL ask for the photos that changed instead of loading itself again, and SHALL keep its position. The answer SHALL only name photos of the account that asks.
+
+#### Scenario: Import with an open library
+- **WHEN** photos are imported while a library with 30,000 photos is open
+- **THEN** only the new photos are loaded, and they appear in their place
+
+#### Scenario: Very many changes
+- **WHEN** more photos changed than one answer can name
+- **THEN** the answer says so, and the list is loaded again
+
+#### Scenario: Hidden page
+- **WHEN** the page is not visible
+- **THEN** it does not ask, and catches up when it is shown again
 
 ### Requirement: Jump to a date
 When a list sorted by date is much longer than the screen, the library SHALL show the month of the photos while scrolling, and SHALL offer a handle that leads to any position in the list.
@@ -235,6 +360,25 @@ The viewer of the library SHALL show capture date, camera, lens and exposure of 
 - **WHEN** a photo is open on a phone that is 360 px wide
 - **THEN** its date and its position in the library are readable completely
 
+### Requirement: Texts of photos
+A user SHALL be able to change title, caption, keywords and copyright of one or many of their photos, in the library and in projects. The texts apply to the photo everywhere and to both files of a RAW and JPEG pair. The search SHALL find them, and no longer what they replace. The original file MUST NOT be changed.
+
+#### Scenario: Several photos
+- **WHEN** a user selects photos, fills in the copyright and adds a keyword
+- **THEN** all of them have this copyright, the keyword is added to those each photo had, and title and caption stay as they were
+
+#### Scenario: Remove a text of the file
+- **WHEN** a user empties the title of a photo whose file has one
+- **THEN** the photo has no title, and the search does not find the old one
+
+#### Scenario: Undo
+- **WHEN** a user takes the change back
+- **THEN** every photo has the texts it had before
+
+#### Scenario: Caption by the AI
+- **WHEN** a user wrote or emptied the caption and the AI describes the photo afterwards
+- **THEN** the caption of the user stays
+
 ### Requirement: Similar photos
 The library SHALL lead to a page that shows groups of photos that show nearly the same, the newest first, and SHALL suggest one photo of each group. It SHALL NOT remove or mark photos on its own.
 
@@ -245,6 +389,10 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 #### Scenario: RAW and JPEG
 - **WHEN** a shot has a RAW and a JPEG file
 - **THEN** both count as one photo, and go to the trash together
+
+#### Scenario: Exported photo
+- **WHEN** an export looks like its original
+- **THEN** they form no group, so that the original is not suggested for the trash
 
 #### Scenario: Keep the best
 - **WHEN** a user chooses "Keep only the best" and moves the marked photos to the trash

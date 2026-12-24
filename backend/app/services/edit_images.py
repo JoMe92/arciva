@@ -68,7 +68,7 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
         return name
     with NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as file:
         file.write(png)
-    os.chmod(file.name, 0o644)
+    os.chmod(file.name, 0o640)
     os.replace(file.name, path)
     return name
 
@@ -132,19 +132,17 @@ async def delete_unused(db: AsyncSession, storage: PosixStorage) -> int:
     """Delete images that no edit of their photo needs any more."""
     deleted = 0
     for asset_id, paths in _old_files(storage.root / "edits").items():
-        edits = await db.scalars(
-            select(models.MetadataState.edits)
-            .join(
-                models.ProjectAsset,
-                models.ProjectAsset.id == models.MetadataState.link_id,
-            )
-            .where(models.ProjectAsset.asset_id == asset_id),
-            # Photos can come back from the trash.
-            execution_options={"include_deleted": True},
-        )
         used: set[str] = set()
-        for edit in edits:
-            used |= _names((edit or {}).get("quick_fix") or {})
+        for table in (models.MetadataState, models.EditVersion):
+            edits = await db.scalars(
+                select(table.edits)
+                .join(models.ProjectAsset, models.ProjectAsset.id == table.link_id)
+                .where(models.ProjectAsset.asset_id == asset_id),
+                # Photos can come back from the trash.
+                execution_options={"include_deleted": True},
+            )
+            for edit in edits:
+                used |= _names((edit or {}).get("quick_fix") or {})
         for path in paths:
             if path.stem not in used:
                 path.unlink(missing_ok=True)

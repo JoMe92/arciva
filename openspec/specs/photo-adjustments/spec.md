@@ -16,6 +16,64 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
 
+### Requirement: Changes arrive
+Edits, ratings, colour labels and picks SHALL be kept on the device until the server has confirmed them, and SHALL be sent again by themselves after an error. They SHALL survive a reload. A change of many photos SHALL be sent in one request. A message SHALL only say that something is done when it is saved.
+
+#### Scenario: Reload at once
+- **WHEN** a user corrects 24 photos automatically and reloads the page right after the message
+- **THEN** all 24 photos have their correction
+
+#### Scenario: No connection
+- **WHEN** the connection is lost while a user edits and rates photos
+- **THEN** the photos keep the changes, and the header says how many photos are not saved yet and offers "Try again"
+- **AND** the changes are sent when the connection is back, also after the page was closed and opened again
+
+#### Scenario: Error of the server
+- **WHEN** the server answers a rating with an error
+- **THEN** the stars stay, and the rating is sent again
+
+#### Scenario: Refused for good
+- **WHEN** a photo was removed from the project meanwhile
+- **THEN** a notice says that its changes could not be saved, and why
+
+#### Scenario: Changed on another device meanwhile
+- **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
+- **THEN** the later edit stays
+
+#### Scenario: Another account in the same browser
+- **WHEN** a user logs out with unsaved changes and another user logs in
+- **THEN** the changes are neither shown to nor sent for the other user
+
+### Requirement: Quiet state of saving
+The header SHALL show "Saving…" and "Saved" in a fixed place, without moving the controls. On a phone, it SHALL only speak up if something is not saved. Ctrl+S SHALL send waiting changes at once and confirm it. In text fields, Ctrl+Z SHALL undo typing and not change a photo.
+
+#### Scenario: Drag a slider
+- **WHEN** a user releases a slider
+- **THEN** no control moves, and the header shows "Saved" after the edit has arrived
+
+### Requirement: Edits in the grid
+The grid of a project SHALL show every photo with its edits. While a slider moves, all visible photos that will get the change SHALL follow, without waiting for the slider to be released or the edits to be saved.
+
+#### Scenario: One photo
+- **WHEN** a user selects a photo in the grid and drags the exposure
+- **THEN** its thumbnail becomes brighter while the slider moves
+
+#### Scenario: Ten photos
+- **WHEN** ten photos are selected, "Batch" is on and the user drags the exposure
+- **THEN** all ten thumbnails follow, and each keeps its other edits
+
+#### Scenario: Batch is off
+- **WHEN** ten photos are selected, "Batch" is off and the user drags the exposure
+- **THEN** only the thumbnail of the open photo changes
+
+#### Scenario: Open the project again
+- **WHEN** a user opens a project with edited photos
+- **THEN** the thumbnails show the edits, with the crop
+
+#### Scenario: Undo
+- **WHEN** the user undoes the change
+- **THEN** the thumbnails show the earlier edits again
+
 ### Requirement: Compare with the original
 While a user holds the compare button on an edited photo or the key B, the photo SHALL be shown without its edits but with its crop and geometry. Releasing SHALL show the edits again. Nothing is saved.
 
@@ -25,7 +83,7 @@ While a user holds the compare button on an edited photo or the key B, the photo
 
 #### Scenario: No edits
 - **WHEN** a photo has no edits other than crop and geometry
-- **THEN** the button is not shown
+- **THEN** the button is not shown, except for developed scans in the film studio (see `film-studio`)
 
 ### Requirement: Before and after side by side
 Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
@@ -58,11 +116,19 @@ Users SHALL be able to show a histogram of the photo as it is on the screen, wit
 - **THEN** it does not count as lost shadows
 
 ### Requirement: Transfer edits
-A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change.
+A user SHALL be able to copy the edits of a photo and paste them to all selected photos in one step that can be undone. Crop and geometry of the target photos MUST NOT change, unless the user chooses them. A user SHALL be able to choose which of the copied edits are pasted; all other edits of the target photos then stay as they are. Repairs MUST NOT be transferred. The development of a scan of film is only transferred if the user chooses it.
 
 #### Scenario: Paste to a selection
 - **WHEN** a user copies the edits of one photo, selects three others and chooses "Paste edits"
 - **THEN** the three photos have the same exposure, color and effects, and keep their own crop
+
+#### Scenario: Only some edits
+- **WHEN** a user copies a photo with changed exposure and colour and pastes only the colour
+- **THEN** the selected photos have this colour and keep their exposure
+
+#### Scenario: Crop of another shape
+- **WHEN** a user pastes the crop of a landscape photo to an upright one
+- **THEN** the frame is fitted into the upright photo
 
 #### Scenario: Undo
 - **WHEN** the user then undoes the last step
@@ -73,7 +139,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop and geometry are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -87,6 +153,14 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** a user taps a look
 - **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
 
+#### Scenario: See before choosing
+- **WHEN** the user opens the looks for a photo
+- **THEN** each look is shown on this photo
+
+#### Scenario: Weaker look
+- **WHEN** a look is applied and its strength is set to 50 %
+- **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
+
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Batch" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
@@ -94,6 +168,33 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 #### Scenario: Nothing to save
 - **WHEN** the photo has no edits other than crop and geometry
 - **THEN** saving is not offered
+
+### Requirement: Versions
+A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
+
+#### Scenario: Bring back
+- **WHEN** a user taps a version
+- **THEN** the open photo has exactly the edits of the version, other selected photos stay as they are, and one undo brings the earlier edits back
+
+#### Scenario: Same name
+- **WHEN** a user saves a version under a name that a version of this photo has
+- **THEN** that version is replaced
+
+#### Scenario: Photo without edits
+- **WHEN** a user saves a version of a photo without edits
+- **THEN** the version is kept, and choosing it removes all edits
+
+#### Scenario: Turned photo
+- **WHEN** a photo is turned after a version was saved
+- **THEN** crop, masks and repairs of the version are turned as well
+
+#### Scenario: Images of masks
+- **WHEN** only a version still uses the image of a mask or a repair
+- **THEN** the cleanup keeps this image
+
+#### Scenario: Too many
+- **WHEN** a photo has 50 versions and another one is saved
+- **THEN** it is refused with a message
 
 ### Requirement: Readable sliders
 A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.
@@ -106,11 +207,29 @@ A slider with two directions SHALL rest in the middle for a photo without edits 
 - **WHEN** a user moves the contrast to its left or right end
 - **THEN** it shows −100 or +100
 
+### Requirement: Enter a value
+The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
+
+#### Scenario: Type a number
+- **WHEN** a user taps the value of the contrast, types 25 and presses Enter
+- **THEN** the contrast is +25
+
+#### Scenario: Cancel
+- **WHEN** a user types a number and presses Escape
+- **THEN** the value stays as it was
+
+### Requirement: Order of the tools
+The tools that most photos need, exposure, color and crop, SHALL come first. Rarely needed tools SHALL be closed at first, the device SHALL remember which ones are open, and a tool with changes SHALL be marked also while it is closed.
+
+#### Scenario: Closed tool with changes
+- **WHEN** a photo has a vignette and its tool is closed
+- **THEN** the name of the tool is marked as changed
+
 ### Requirement: Reset a single value
 A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
 
 #### Scenario: Reset with a finger
-- **WHEN** a user has changed exposure and contrast and taps the value of the contrast
+- **WHEN** a user has changed exposure and contrast and presses the reset next to the contrast
 - **THEN** the contrast is 0 again and the exposure stays
 
 ### Requirement: Saturation of the whole photo
@@ -167,3 +286,29 @@ The app SHALL say what was corrected or that there is nothing to correct, and SH
 #### Scenario: No connection
 - **WHEN** the photos cannot be analysed
 - **THEN** a message says so
+
+### Requirement: Tones and colors
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+
+#### Scenario: Color wheel
+- **WHEN** a user drags the mark on the color wheel
+- **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
+
+#### Scenario: Levels
+- **WHEN** a user moves the black point beyond the white point
+- **THEN** the black point stays below it
+
+#### Scenario: Switch off black and white
+- **WHEN** a user switches black and white off and on again
+- **THEN** the photo has its colors in between, and the mix is the same as before
+
+### Requirement: Point colors
+Users SHALL be able to take up to eight colors from a photo and change only colors similar to them: hue, saturation, brightness and how alike they are. The range of similar colors SHALL be adjustable.
+
+#### Scenario: Take a color
+- **WHEN** a user chooses "Take a color" and taps a place in the photo
+- **THEN** the color of this place, after the edits that come earlier, is added and chosen, and the photo does not change yet
+
+#### Scenario: On a layer
+- **WHEN** a layer is chosen while a color is taken
+- **THEN** the color belongs to the layer, and the rest of the photo stays as it is

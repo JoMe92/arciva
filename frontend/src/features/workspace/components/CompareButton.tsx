@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isDeleteKey, isTyping } from '../../../shared/keyboard'
 
 /** Shows the original for as long as it is held. */
 export function CompareButton({
@@ -79,25 +80,31 @@ export function SplitButton({
   )
 }
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target.matches('textarea, select, input:not([type="range"], [type="checkbox"])'))
-
 /** Y shows before and after side by side, H the histogram and J what is too dark or bright.
- *  C and V copy and paste edits, Shift+C compares the selected photos, holding B shows the original, Delete removes the photo,
- *  R turns it to the right and with Shift to the left. */
+ *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow and with Shift opens a stack,
+ *  Ctrl+G makes a stack and Ctrl+Shift+G dissolves it, holding B shows the original, Delete removes the photo,
+ *  R turns it to the right and with Shift to the left, E exports, I shows the info and Q the edits. */
 export function useEditShortcuts(actions: {
   onCopy?: () => void
   onPaste?: () => void
+  onPasteChosen?: () => void
   onCompare?: (active: boolean) => void
   onRemove?: () => void
   onTurn?: (quarters: 1 | 3) => void
   onSelectAll?: () => void
   onCompareSelected?: () => void
+  onSlideshow?: () => void
+  onStack?: () => void
+  onUnstack?: () => void
+  onToggleStack?: () => void
   onSplit?: () => void
   onHistogram?: () => void
   onClipping?: () => void
+  onExport?: () => void
+  onInfo?: () => void
+  onEdit?: () => void
+  /** The photos themselves are shown in a dialog. */
+  inDialog?: boolean
 }) {
   const latest = useRef(actions)
   useEffect(() => {
@@ -107,22 +114,32 @@ export function useEditShortcuts(actions: {
     const stop = () => latest.current.onCompare?.(false)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.repeat) return
-      if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return
+      if (isTyping(event.target)) return
+      if (!latest.current.inDialog && document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
-        if (key !== 'a' || !latest.current.onSelectAll) return
+        const { onSelectAll, onStack, onUnstack } = latest.current
+        const grouping = event.shiftKey ? onUnstack : onStack
+        const action = key === 'a' ? onSelectAll : key === 'g' ? grouping : undefined
+        if (!action) return
         event.preventDefault()
-        latest.current.onSelectAll()
+        action()
         return
       }
-      if (key === 'delete') latest.current.onRemove?.()
+      if (isDeleteKey(event.key)) latest.current.onRemove?.()
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()
-      if (key === 'v') latest.current.onPaste?.()
+      if (key === 's' && event.shiftKey) latest.current.onToggleStack?.()
+      else if (key === 's') latest.current.onSlideshow?.()
+      if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
+      else if (key === 'v') latest.current.onPaste?.()
       if (key === 'y') latest.current.onSplit?.()
       if (key === 'h') latest.current.onHistogram?.()
       if (key === 'j') latest.current.onClipping?.()
+      if (key === 'e') latest.current.onExport?.()
+      if (key === 'i') latest.current.onInfo?.()
+      if (key === 'q' && !event.shiftKey) latest.current.onEdit?.()
       if (key === 'b') latest.current.onCompare?.(true)
     }
     const handleKeyUp = (event: KeyboardEvent) => {

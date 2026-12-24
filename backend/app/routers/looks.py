@@ -17,7 +17,7 @@ def _out(look: models.Look) -> schemas.LookOut:
 
 @router.get("", response_model=list[schemas.LookOut])
 async def list_looks(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.LookOut]:
     looks = await db.scalars(
@@ -31,7 +31,7 @@ async def list_looks(
 @router.put("", response_model=schemas.LookOut)
 async def save_look(
     body: schemas.LookIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.LookOut:
     """Create a look, or replace the one of the same name."""
@@ -51,7 +51,7 @@ async def save_look(
 @router.delete("/{look_id}", status_code=204)
 async def delete_look(
     look_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> None:
     look = await db.get(models.Look, look_id)

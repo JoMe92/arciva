@@ -8,6 +8,14 @@ How RAW photos are developed, shown and exported, and which files count as RAW.
 ### Requirement: One look for RAW photos
 The system SHALL develop RAW photos from their sensor data, and the screen, the magnified view and exports SHALL show the same result. It SHALL be about as bright as the picture that the camera stored in the file.
 
+#### Scenario: Not developed yet
+- **WHEN** a RAW photo was just imported and waits to be developed
+- **THEN** it shows the picture of the camera until then, and an export develops it first
+
+#### Scenario: Turned meanwhile
+- **WHEN** a user turns or rates a photo that waits to be developed
+- **THEN** the developed photo is turned and rated the same
+
 #### Scenario: Export without edits
 - **WHEN** a user exports a RAW photo that has no paired JPEG
 - **THEN** the file looks like the photo on the screen
@@ -63,3 +71,10 @@ The system SHALL develop RAW files of cameras that its RAW library does not know
 #### Scenario: Small RAW file
 - **WHEN** a file contains more pixels than the camera shows
 - **THEN** the developed photo only has those that the camera shows
+
+### Requirement: Read apart
+RAW files SHALL be read in processes of their own, see [photo-import](../photo-import/spec.md). The developed photo SHALL be the same as if it had been read in the application.
+
+#### Scenario: Damaged RAW file
+- **WHEN** a RAW file ends the process that reads it
+- **THEN** the photo is marked as an error, and the next one is developed

@@ -1,7 +1,15 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const VISIBLE_MS = 6000
+/** Long enough to read it, decide and reach the button. */
+const WITH_ACTION_MS = 12000
+
+export type Notice = {
+  message: string
+  /** Something did not work. Stays until it is closed. */
+  failed?: boolean
+}
 
 /** A short message above the page that offers to undo what just happened. */
 export default function NoticeBar({
@@ -11,21 +19,29 @@ export default function NoticeBar({
   onClose,
 }: {
   /** The time starts again with every new object. */
-  notice: { message: string }
+  notice: Notice
   onUndo?: () => void
   /** For another action than undo. */
   actionLabel?: string
   onClose: () => void
 }) {
+  // Nobody is in time while reading or on the way to the button.
+  const [held, setHeld] = useState(false)
+  const withAction = Boolean(onUndo)
   useEffect(() => {
-    const timer = setTimeout(onClose, VISIBLE_MS)
+    if (held || notice.failed) return
+    const timer = setTimeout(onClose, withAction ? WITH_ACTION_MS : VISIBLE_MS)
     return () => clearTimeout(timer)
-  }, [notice, onClose])
+  }, [held, notice, onClose, withAction])
 
   return createPortal(
     <div
-      role="status"
-      className="fixed inset-x-4 bottom-[7.5rem] short:bottom-16 z-[75] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
+      role={notice.failed ? 'alert' : 'status'}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      className="beside-agent fixed inset-x-4 bottom-[7.5rem] short:bottom-16 z-[75] mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
     >
       <span className="flex-1 py-2">{notice.message}</span>
       {onUndo ? (
@@ -35,11 +51,19 @@ export default function NoticeBar({
             onClose()
             onUndo()
           }}
-          className="h-11 px-2 font-semibold underline"
+          className="h-11 px-3 font-semibold underline"
         >
           {actionLabel}
         </button>
       ) : null}
+      <button
+        type="button"
+        aria-label="Close message"
+        onClick={onClose}
+        className="h-11 w-11 flex-none text-lg"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
     </div>,
     document.body
   )

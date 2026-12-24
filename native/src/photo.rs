@@ -1,17 +1,41 @@
+use crate::film;
 use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
 use jpeg_encoder::SamplingFactor;
-use quickfix_renderer::masks::{named_image, Images};
+use quickfix_renderer::masks::{self, named_image, Images};
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::io::Cursor;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 const DERIVATIVE_QUALITY: u8 = 85;
 /// Details are what these parts are for.
 const REGION_QUALITY: u8 = 90;
 /// Enough for 200 megapixels at 8 bit and 50 megapixels at 16 bit.
 const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
+/// More pixels need so much memory that a small computer reads one such photo at a time.
+const LARGE_PIXELS: u64 = 60_000_000;
+/// A small file can claim any size. The application sets its own limit at the start.
+static MAX_PIXELS: AtomicU64 = AtomicU64::new(210_000_000);
+static LARGE_PHOTO: Mutex<()> = Mutex::new(());
+
+pub fn limit_pixels(pixels: u64) {
+    MAX_PIXELS.store(pixels, Ordering::Relaxed);
+}
+
+/// Waits until no other large photo is read. Hold the result while the photo is in memory.
+///
+/// Not on a thread of `rayon`: while it waits for its own work, it may take on the next
+/// photo, which would then wait for itself.
+pub fn wait_for_memory(bytes: &[u8]) -> Option<MutexGuard<'static, ()>> {
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format();
+    let (width, height) = reader.ok()?.into_dimensions().ok()?;
+    let is_large = width as u64 * height as u64 > LARGE_PIXELS;
+    // There is nothing behind the lock that a panic could have left unfinished.
+    is_large.then(|| LARGE_PHOTO.lock().unwrap_or_else(|e| e.into_inner()))
+}
 
 pub struct Derivative {
     pub jpeg: Vec<u8>,
@@ -62,6 +86,14 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    let (width, height) = decoder.dimensions();
+    let most = MAX_PIXELS.load(Ordering::Relaxed);
+    if width as u64 * height as u64 > most {
+        return Err(format!(
+            "the photo has more than {} megapixels",
+            most / 1_000_000
+        ));
+    }
     let icc = decoder.icc_profile().ok().flatten();
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
@@ -244,7 +276,11 @@ pub fn render(
     long_edge: Option<u32>,
     images: Option<&Path>,
 ) -> Result<Rendered, String> {
-    let (image, icc) = photo.into_rgb();
+    let (mut image, mut icc) = photo.into_rgb();
+    if let Some(film) = film::of_edits(adjustments)? {
+        image = film.develop(image);
+        icc = icc.filter(|_| film.keeps_profile());
+    }
     let has_alpha = image.color().has_alpha();
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
@@ -303,6 +339,37 @@ pub fn render(
         height,
         icc,
     })
+}
+
+/// How much the first layer of the adjustments covers each pixel of the photo, from 0 to
+/// 255: `(width, height, mask)`.
+pub fn layer_mask(
+    photo: Decoded,
+    adjustments: &str,
+    images: Option<&Path>,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let adjustments: QuickFixAdjustments =
+        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    let mut pipeline = operations::PreviewPipeline::default();
+    for (name, image) in named_images(&adjustments, images)? {
+        pipeline.set_image(&name, image.as_ref().clone());
+    }
+    let rgba = photo.into_rgb().0.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    let (mask, width, height) =
+        pipeline.layer_mask(rgba.as_raw(), width, height, &adjustments, 0)?;
+    Ok((width, height, mask))
+}
+
+/// Moves the edge of a mask with the size of the photo to the edges in the photo, by up
+/// to `radius` pixels.
+pub fn refine_mask(photo: Decoded, mask: &[u8], radius: usize) -> Result<Vec<u8>, String> {
+    let rgba = photo.into_rgb().0.into_rgba8();
+    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
+    if mask.len() != width * height {
+        return Err("the mask has another size than the photo".into());
+    }
+    Ok(masks::refine(rgba.as_raw(), mask, width, height, radius))
 }
 
 /// A finished photo of which parts are needed.
@@ -378,12 +445,33 @@ impl Finished {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::{ExtendedColorType, ImageEncoder};
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let image = RgbImage::from_fn(width, height, |x, y| {
             image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
         });
         encode(&image, Some(b"profile")).unwrap()
+    }
+
+    #[test]
+    fn small_files_cannot_claim_many_pixels() {
+        // The first part of a PNG file: 20000 x 20000 pixels, without any data.
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[0; 3], 1, 1, ExtendedColorType::Rgb8)
+            .unwrap();
+        let side = 20_000u32.to_be_bytes();
+        png[16..20].copy_from_slice(&side);
+        png[20..24].copy_from_slice(&side);
+        let mut checksum = flate2::Crc::new();
+        checksum.update(&png[12..29]);
+        png[29..33].copy_from_slice(&checksum.sum().to_be_bytes());
+
+        let error = process(&png, &[100], 0, None).err().unwrap();
+        assert_eq!(error, "the photo has more than 210 megapixels");
+        assert!(wait_for_memory(&png).is_some());
+        assert!(wait_for_memory(&jpeg(10, 10)).is_none());
     }
 
     #[test]
@@ -402,6 +490,35 @@ mod tests {
                 Some(&b"profile"[..])
             );
         }
+    }
+
+    #[test]
+    fn mask_of_a_layer_covers_what_it_says() {
+        let photo = || decode(&jpeg(100, 50)).unwrap();
+        let layer = r#"{"layers": [{"id": "a", "mask": [
+            {"type": "linear", "from": [0.4, 0.5], "to": [0.6, 0.5]}]}]}"#;
+        let (width, height, mask) = layer_mask(photo(), layer, None).unwrap();
+        assert_eq!((width, height, mask.len()), (100, 50, 5000));
+        assert_eq!((mask[10], mask[90]), (255, 0));
+        assert!(layer_mask(photo(), "{}", None).is_err());
+    }
+
+    #[test]
+    fn refined_mask_follows_the_edge_in_the_photo() {
+        let image = RgbImage::from_fn(100, 60, |x, _| {
+            image::Rgb([if x < 50 { 20 } else { 230 }; 3])
+        });
+        let photo = || decode(&encode(&image, None).unwrap()).unwrap();
+        // Six pixels beside the edge.
+        let rough: Vec<u8> = (0..6000)
+            .map(|i| if i % 100 < 56 { 255 } else { 0 })
+            .collect();
+        let exact = refine_mask(photo(), &rough, 12).unwrap();
+        let row = &exact[3000..3100];
+        // It falls at the edge of the photo, and ends softly where it was drawn.
+        assert!(row[49] > 200 && row[49] - row[50] > 80, "{row:?}");
+        assert!(row[62] < 60 && row[70] == 0, "{row:?}");
+        assert!(refine_mask(photo(), &rough[1..], 12).is_err());
     }
 
     #[test]

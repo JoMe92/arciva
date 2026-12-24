@@ -11,6 +11,7 @@ import {
   type ProjectApiResponse,
 } from '../../shared/api/projects'
 import { updateAssetPreview } from '../../shared/api/assets'
+import { restoreBackup } from '../../shared/api/backups'
 import { rememberWelcome } from '../../features/moving/welcome'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
 import { fetchImageHubAssets } from '../../shared/api/hub'
@@ -24,6 +25,11 @@ vi.mock('../../shared/api/projects', () => ({
 }))
 
 vi.mock('../../shared/api/assets', () => ({ updateAssetPreview: vi.fn(async () => ({})) }))
+
+vi.mock('../../shared/api/backups', () => ({
+  backupUrl: (id: string) => `/v1/projects/${id}/backup.zip`,
+  restoreBackup: vi.fn(),
+}))
 
 vi.mock('../../shared/api/hub', () => ({ fetchImageHubAssets: vi.fn() }))
 
@@ -100,6 +106,22 @@ describe('ProjectIndex', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
   })
 
+  it('names the filters while their panel is closed, and removes them', async () => {
+    server = [project('p1', 'Alps'), project('p3', 'Coast')]
+    renderPage()
+    await screen.findByText('Coast')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
+      '1 of 2 projects'
+    )
+    expect(screen.queryByText('Coast')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.getByText('Coast')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it('creates a project with only a name', async () => {
     vi.mocked(createProject).mockResolvedValue(project('p3', 'Coast'))
     renderPage()
@@ -130,6 +152,37 @@ describe('ProjectIndex', () => {
       client: 'ACME',
       tags: ['sea'],
     })
+  })
+
+  it('restores a backup as a new project and opens it', async () => {
+    let finish!: (made: ReturnType<typeof project>) => void
+    vi.mocked(restoreBackup).mockRejectedValueOnce(new Error('The backup is damaged.'))
+    vi.mocked(restoreBackup).mockImplementationOnce((_file, { onProgress }) => {
+      onProgress(0.5)
+      return new Promise((resolve) => (finish = resolve))
+    })
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    const file = new File(['zip'], 'Coast.arciva.zip')
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByRole('alert')).toHaveTextContent('The backup is damaged.')
+
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByText('Sending the backup: 50 %')).toBeInTheDocument()
+    expect(dialog.queryByRole('alert')).toBeNull()
+    finish(project('p9', 'Coast'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p9'))
+    expect(vi.mocked(restoreBackup).mock.calls[1][0]).toBe(file)
+  })
+
+  it('offers a backup in the settings of a project', async () => {
+    renderPage()
+    const dialog = await openSettings('p1')
+    expect(dialog.getByRole('link', { name: 'Download a backup' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/v1/projects/p1/backup.zip')
+    )
   })
 
   it('shows archived projects only in the archive', async () => {
@@ -263,5 +316,30 @@ describe('ProjectIndex', () => {
     )
     expect(updateProject).toHaveBeenCalledTimes(1)
     expect(updateProject).toHaveBeenCalledWith('p1', { archived: true })
+  })
+
+  it('archives a project with a right-click, and asks before deleting it', async () => {
+    renderPage()
+    fireEvent.contextMenu(await screen.findByTestId('project-card-open-p1'), { button: 2 })
+    expect(screen.getByRole('menu', { name: 'Project' })).toHaveTextContent('Alps')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete project…' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    )
+    fireEvent.contextMenu(screen.getByTestId('project-card-open-p1'), { button: 2 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
+  })
+
+  it('has keys for a new project and for the search', async () => {
+    renderPage()
+    await screen.findByText('Alps')
+    fireEvent.keyDown(document.body, { key: '/' })
+    const search = screen.getByPlaceholderText('Search projects…')
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'n' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument()
   })
 })

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import shutil
 from pathlib import PurePosixPath
 from uuid import UUID, uuid4
 
@@ -14,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
+from ..middleware import STREAMED
 from ..deps import get_settings
 from ..security import get_current_user
 from ..services.moving.catalogs import (
@@ -26,14 +26,13 @@ from ..services.moving.catalogs import (
 from ..services.moving.google import read_google
 from ..services.moving.record import PhotoRecord
 from ..services.moving.xmp import read_xmp
+from ..services.storage_space import room_for
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.moving")
 
 router = APIRouter(prefix="/v1/moves", tags=["moves"])
 
-#: Stays free, so that the server goes on working.
-_FREE_BYTES = 1024**3
 _LISTED = 10
 
 
@@ -76,18 +75,25 @@ async def _move_out(db: AsyncSession, move: models.Move) -> schemas.MoveOut:
     )
 
 
-@router.post("/catalogs", response_model=schemas.MoveOut, status_code=202)
+@router.post(
+    "/catalogs",
+    response_model=schemas.MoveOut,
+    status_code=202,
+    max_body_size=STREAMED,
+)
 async def add_catalog(
     request: Request,
     name: str = Query(min_length=1, max_length=255),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Receive a catalog as the body of the request. It is read in the background."""
     storage = PosixStorage.from_env()
     delete_lost_files(storage)
     limit = get_settings().max_catalog_mb * 1024 * 1024
-    free = shutil.disk_usage(storage.uploads).free - _FREE_BYTES
+    room = await room_for(db, current_user.id)
+    # A large catalog takes minutes, in which others need the database.
+    await db.close()
     move = models.Move(
         id=uuid4(),
         user_id=current_user.id,
@@ -103,8 +109,7 @@ async def add_catalog(
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(413, "The catalog is too large.")
-                if size > free:
-                    raise HTTPException(507, "The server has too little free space.")
+                room.take(len(chunk))
                 await asyncio.to_thread(file.write, chunk)
         db.add(move)
         await db.commit()
@@ -118,7 +123,7 @@ async def add_catalog(
 
 @router.get("", response_model=list[schemas.MoveOut])
 async def list_moves(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """The catalogs that were read last, to go on with one of them."""
@@ -134,7 +139,7 @@ async def list_moves(
 @router.get("/{move_id}", response_model=schemas.MoveOut)
 async def get_move(
     move_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     return await _move_out(db, await _own_move(db, move_id, current_user))
@@ -143,7 +148,7 @@ async def get_move(
 @router.delete("/{move_id}", status_code=204)
 async def delete_move(
     move_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Forget a catalog. Photos that arrived stay."""
@@ -158,7 +163,7 @@ async def delete_move(
 async def match_photos(
     move_id: UUID,
     body: schemas.MovePaths,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """The photos of the catalog that belong to these files, in the same order."""
@@ -168,11 +173,12 @@ async def match_photos(
     return await find_photos(db, move.id, body.paths)
 
 
-@router.put("/uploads/{asset_id}", status_code=204)
+# The files next to a photo belong to its request.
+@router.put("/uploads/{asset_id}", status_code=204, max_body_size=40 * 1024 * 1024)
 async def describe_upload(
     asset_id: UUID,
     body: schemas.MovedUpload,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Say what another program knows about a photo, before its upload is completed."""

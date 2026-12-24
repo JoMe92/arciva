@@ -16,6 +16,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
+from ..services import print_pages, videos
 from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -58,6 +59,7 @@ def _serialize_job(job: models.ExportJob) -> schemas.ExportJobOut:
         download_url=_download_url(job),
         artifact_filename=job.artifact_filename,
         error_message=job.error_message,
+        skipped=job.skipped or [],
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,
@@ -69,9 +71,11 @@ def _serialize_job(job: models.ExportJob) -> schemas.ExportJobOut:
 async def start_export_job(
     body: schemas.ExportJobCreate,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
+    if body.settings.creation:
+        raise HTTPException(422, "Drafts are exported with /v1/creations.")
     photo_ids = list(dict.fromkeys(body.photo_ids))
     if body.project_id:
         await ensure_project_access(
@@ -99,6 +103,15 @@ async def start_export_job(
             status_code=422,
             detail=f"The watermark cannot show these characters: {missing}",
         )
+    layout = body.settings.print_pages
+    if layout and not print_pages.has_room(layout):
+        raise HTTPException(
+            status_code=422,
+            detail="There is no room for the photos. Choose fewer photos per page, "
+            "a smaller margin or larger paper.",
+        )
+    if layout and await videos.are_among(db, photo_ids):
+        raise HTTPException(422, "Videos cannot be printed. Take them out first.")
     job = models.ExportJob(
         user_id=current_user.id,
         project_id=body.project_id,
@@ -125,7 +138,7 @@ async def start_export_job(
 @router.get("", response_model=List[schemas.ExportJobOut])
 async def list_export_jobs(
     project_id: Optional[UUID] = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     stmt = (
@@ -150,7 +163,14 @@ async def get_export_job(
         description="Answer only when more files than these are finished, the job has "
         "ended, or some seconds have passed.",
     ),
-    db: AsyncSession = Depends(get_db),
+    known_progress: int = Query(
+        100,
+        ge=0,
+        le=100,
+        description="Answer also when the progress is more than this. A film goes on "
+        "after its photos are finished.",
+    ),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     query = (
@@ -170,6 +190,7 @@ async def get_export_job(
             known_files is None
             or job.status not in _ACTIVE
             or job.exported_files > known_files
+            or job.progress > known_progress
             or time.monotonic() >= end
         ):
             return _serialize_job(job)
@@ -181,7 +202,7 @@ async def get_export_job(
 @router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)
 async def cancel_export_job(
     job_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """Stops an export after the photos that are being rendered."""
@@ -213,7 +234,7 @@ async def cancel_export_job(
 @router.get("/{job_id}/download")
 async def download_export_job(
     job_id: UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     job = (

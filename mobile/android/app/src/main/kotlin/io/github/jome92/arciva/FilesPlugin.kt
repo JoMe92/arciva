@@ -1,0 +1,195 @@
+package io.github.jome92.arciva
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
+import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Shares and saves files that the interface made. They come in parts, because a WebView passes
+ * only text to the app, and a whole photo would need several times its size in memory.
+ */
+@CapacitorPlugin(
+    name = "ArcivaFiles",
+    permissions = [Permission(alias = "storage", strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE])],
+)
+class FilesPlugin : Plugin() {
+    private class Outgoing(val file: File, val type: String)
+
+    private val outgoing = ConcurrentHashMap<String, Outgoing>()
+    private val folder get() = File(context.cacheDir, "outgoing")
+
+    override fun load() {
+        // Another app may still read what was shared last.
+        val limit = System.currentTimeMillis() - KEPT_MILLISECONDS
+        folder.listFiles()?.filter { it.lastModified() < limit }?.forEach(File::deleteRecursively)
+    }
+
+    @PluginMethod
+    fun create(call: PluginCall) {
+        val id = UUID.randomUUID().toString()
+        val file = File(File(folder, id), fileName(call.getString("name").orEmpty()))
+        if (!file.parentFile!!.mkdirs() || !file.createNewFile()) return call.reject(NO_SPACE)
+        outgoing[id] = Outgoing(file, call.getString("type").orEmpty().ifEmpty { "application/octet-stream" })
+        call.resolve(JSObject().put("id", id))
+    }
+
+    @PluginMethod
+    fun append(call: PluginCall) {
+        val target = outgoing[call.getString("id")] ?: return call.reject("Unknown file")
+        try {
+            target.file.appendBytes(Base64.decode(call.getString("data").orEmpty(), Base64.DEFAULT))
+            call.resolve()
+        } catch (_: IOException) {
+            call.reject(NO_SPACE)
+        }
+    }
+
+    @PluginMethod
+    fun share(call: PluginCall) {
+        val files = files(call) ?: return
+        val uris = files.map { FileProvider.getUriForFile(context, "${context.packageName}.files", it.file) }
+        val intent = Intent(if (uris.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND)
+        intent.type = commonType(files.map(Outgoing::type))
+        call.getString("text")?.let { intent.putExtra(Intent.EXTRA_TEXT, it) }
+        call.getString("title")?.let { intent.putExtra(Intent.EXTRA_SUBJECT, it) }
+        if (uris.size == 1) intent.putExtra(Intent.EXTRA_STREAM, uris.single())
+        if (uris.size > 1) intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        if (uris.isNotEmpty()) {
+            // Without it, the preview of the share sheet may not read the files.
+            intent.clipData = ClipData.newRawUri(null, uris.first()).apply {
+                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        activity.startActivity(Intent.createChooser(intent, null))
+        call.resolve()
+    }
+
+    /** Pictures and films go into the gallery, everything else into the downloads. */
+    @PluginMethod
+    fun save(call: PluginCall) {
+        val allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            getPermissionState("storage") == PermissionState.GRANTED
+        if (allowed) saveAll(call) else requestPermissionForAlias("storage", call, "saveIfAllowed")
+    }
+
+    @PermissionCallback
+    private fun saveIfAllowed(call: PluginCall) {
+        if (getPermissionState("storage") == PermissionState.GRANTED) {
+            // This callback comes on the thread of the interface.
+            bridge.execute { saveAll(call) }
+        } else {
+            call.reject("Arciva may not save files on this device.")
+        }
+    }
+
+    private fun saveAll(call: PluginCall) {
+        val files = files(call) ?: return
+        try {
+            for (item in files) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveShared(item) else saveInFolder(item)
+                item.file.parentFile?.deleteRecursively()
+            }
+            outgoing.values.removeAll(files.toSet())
+            call.resolve()
+        } catch (_: IOException) {
+            call.reject(NO_SPACE)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveShared(item: Outgoing) {
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val collection = when (directory(item.type)) {
+            Environment.DIRECTORY_PICTURES -> MediaStore.Images.Media.getContentUri(volume)
+            Environment.DIRECTORY_MOVIES -> MediaStore.Video.Media.getContentUri(volume)
+            else -> MediaStore.Downloads.getContentUri(volume)
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, item.file.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, item.type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${directory(item.type)}/Arciva")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri: Uri = resolver.insert(collection, values) ?: throw IOException()
+        try {
+            resolver.openOutputStream(uri)?.use { out -> item.file.inputStream().use { it.copyTo(out) } }
+                ?: throw IOException()
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (error: IOException) {
+            resolver.delete(uri, null, null)
+            throw error
+        }
+    }
+
+    private fun saveInFolder(item: Outgoing) {
+        @Suppress("DEPRECATION")
+        val target = File(Environment.getExternalStoragePublicDirectory(directory(item.type)), "Arciva")
+        target.mkdirs()
+        val free = generateSequence(1) { it + 1 }
+            .map { if (it == 1) "" else " ($it)" }
+            .map { File(target, "${item.file.nameWithoutExtension}$it.${item.file.extension}") }
+            .first { !it.exists() }
+        item.file.copyTo(free)
+        MediaScannerConnection.scanFile(context, arrayOf(free.path), arrayOf(item.type), null)
+    }
+
+    /** The files that a call names. Rejects the call and returns null if one is unknown. */
+    private fun files(call: PluginCall): List<Outgoing>? {
+        val ids = call.getArray("ids")?.toList<String>().orEmpty()
+        val files = ids.mapNotNull(outgoing::get)
+        if (files.size == ids.size) return files
+        call.reject("Unknown file")
+        return null
+    }
+
+    companion object {
+        private const val KEPT_MILLISECONDS = 24 * 60 * 60 * 1000L
+        private const val NO_SPACE = "The file could not be saved. Is there enough free space?"
+
+        fun fileName(name: String): String =
+            name.substringAfterLast('/').substringAfterLast('\\')
+                .filterNot { it.isISOControl() || it in ":*?\"<>|" }
+                .trim(' ', '.')
+                .takeLast(120)
+                .ifEmpty { "file" }
+
+        fun directory(type: String): String = when (type.substringBefore('/')) {
+            "image" -> "Pictures"
+            "video" -> "Movies"
+            else -> "Download"
+        }
+
+        fun commonType(types: List<String>): String {
+            val kinds = types.map { it.substringBefore('/') }.distinct()
+            return when {
+                types.isEmpty() -> "text/plain"
+                types.distinct().size == 1 -> types.first()
+                kinds.size == 1 -> "${kinds.single()}/*"
+                else -> "*/*"
+            }
+        }
+    }
+}

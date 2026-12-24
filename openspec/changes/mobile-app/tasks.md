@@ -13,6 +13,8 @@
 ## 3. Android: photos of the phone
 - [ ] 3.1 Test on a device: a grid with 50,000 photos, and a film with a transition
 - [ ] 3.2 App with pairing
+  - [x] App for Android with the existing interface, connection with a server, sharing and saving
+  - [ ] Checked on a device
 - [ ] 3.3 Backup in the background
 
 ## 4. Android: offline

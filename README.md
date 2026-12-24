@@ -51,6 +51,7 @@ A FastAPI backend serves the API and the built React app from one container. A s
 backend/    FastAPI app, background worker, tests
 frontend/   React app (installable PWA)
 native/     Rust image pipeline, used from Python
+mobile/     App for Android
 packaging/  Desktop application for Windows, macOS and Linux
 deploy/     Docker Compose files and settings template
 openspec/   Specifications of the current behaviour, and past changes

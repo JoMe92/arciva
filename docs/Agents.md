@@ -13,7 +13,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 - **Privacy:** the repository is public. Never commit photos of users, screenshots that show them, `.env` files or tokens.
 - **Accounts:** limit every query to the current user, and add a test with a second account.
 - **Originals:** never change the image data in `originals/`.
-- **Structure:** routes in `routers/`, logic in `services/`, image processing with much computation in `native/`.
+- **Structure:** routes in `routers/`, logic in `services/`, image processing with much computation in `native/`, what only a phone can do in `mobile/`.
 - **Database:** there is no Alembic. Add new columns to `models.py` and to `ADDED_COLUMNS` in `schema_utils.py`, for PostgreSQL and SQLite.
 - **Settings:** new ones go into `Settings` in `deps.py`, the templates and [Configuration](configuration.md). Never write secrets into the code.
 - **Python:** type hints everywhere, `list[int]` instead of `List[int]`, 88 characters.

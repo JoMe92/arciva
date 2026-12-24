@@ -21,6 +21,13 @@ updates:
       interval: "weekly"
     target-branch: "develop"
 
+  # Maintain the app for Android
+  - package-ecosystem: "gradle"
+    directory: "/mobile/android"
+    schedule:
+      interval: "weekly"
+    target-branch: "develop"
+
   # Maintain the website of the user guide
   - package-ecosystem: "npm"
     directory: "/website"

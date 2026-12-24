@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of the web app, frontend/public/icons/icon-512.png -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#F8F0E2"
+        android:pathData="M104,256a152,152 0,1 0,304 0a152,152 0,1 0,-304 0"
+        android:strokeWidth="17"
+        android:strokeColor="#8F6C4B" />
+    <path
+        android:fillColor="#D8C6A6"
+        android:pathData="M218,247a52.5,41 0,1 0,105 0a52.5,41 0,1 0,-105 0" />
+    <path
+        android:fillColor="#4A463F"
+        android:pathData="M296,186a44,34 0,1 0,88 0a44,34 0,1 0,-88 0" />
+    <path
+        android:fillColor="#A56A4A"
+        android:pathData="M124,317a66,50 0,1 0,132 0a66,50 0,1 0,-132 0" />
+</vector>

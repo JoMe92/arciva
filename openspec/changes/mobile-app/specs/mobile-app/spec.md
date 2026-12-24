@@ -7,6 +7,28 @@ The app SHALL show the photos of the phone and those of the server in one timeli
 - **WHEN** a photo of the phone is also on the server
 - **THEN** it is shown once and marked as backed up
 
+### Requirement: Connection with a server
+The app SHALL ask for the address of a server before the login, and SHALL send a password over HTTP only if the user typed `http://` or if the server is in a home network.
+
+#### Scenario: Address without a scheme
+- **WHEN** a user enters `raspberrypi:8000`
+- **THEN** the app tries HTTPS first, then HTTP, and shows the login of the server
+
+#### Scenario: Server in the internet without HTTPS
+- **WHEN** a user enters `photos.example.com`, and nothing answers there to HTTPS
+- **THEN** the app does not try HTTP, and says that no server answers
+
+#### Scenario: Another server
+- **WHEN** a user chooses to change the server on the login page
+- **THEN** the app asks for the address again, and nothing on the old server changes
+
+### Requirement: Exported files
+The app SHALL share exported files with other apps, and SHALL save images and films in the gallery of the phone.
+
+#### Scenario: Collage for a post
+- **WHEN** a user exports a collage and chooses to share it
+- **THEN** the share sheet of the system opens with the image
+
 ### Requirement: Backup in the background
 The app SHALL send new photos and videos of the chosen albums to the server while it is closed, and SHALL continue after a break without sending a file twice.
 

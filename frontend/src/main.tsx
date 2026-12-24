@@ -4,12 +4,16 @@ import './index.css'
 import App from './app/App'
 import { sharedToken, startPage } from './app/pages'
 import { ThemeProvider, primeTheme } from './shared/theme'
+import { addSharing, isNative, needsServer } from './shared/native'
+
+const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
 
 primeTheme()
-startPage(window.location.pathname)
+addSharing()
+if (!needsServer()) startPage(window.location.pathname)
 
-// Visitors of a shared gallery do not install the application.
-if (!sharedToken(window.location.pathname)) {
+// Visitors of a shared gallery do not install the application, and the app for phones is installed.
+if (!sharedToken(window.location.pathname) && !isNative()) {
   const shouldEnableSw =
     import.meta.env.PROD ||
     import.meta.env.ENABLE_PWA_DEV === 'true' ||
@@ -34,7 +38,13 @@ if (!sharedToken(window.location.pathname)) {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>
-      <App />
+      {needsServer() ? (
+        <React.Suspense fallback={<div className="app-screen" />}>
+          <ConnectServer />
+        </React.Suspense>
+      ) : (
+        <App />
+      )}
     </ThemeProvider>
   </React.StrictMode>
 )

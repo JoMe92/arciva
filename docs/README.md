@@ -35,6 +35,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Frontend](frontend/setup.md) and [HTTPS on your development machine](frontend/dev-https.md)
 - [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
+- [App for Android](mobile/android.md)
 - [Contributing](contributing/conventions.md): commits, checks, CI, releases
 - [Rules for coding agents](Agents.md)
 - [Website of the user guide](../website/README.md)

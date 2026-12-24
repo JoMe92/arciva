@@ -1,0 +1,55 @@
+package io.github.jome92.arciva
+
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.widget.Toast
+import androidx.activity.addCallback
+import androidx.activity.enableEdgeToEdge
+import com.getcapacitor.BridgeActivity
+import com.getcapacitor.CapConfig
+
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        val (scheme, host) = (Server.saved(this) ?: Server.NONE).split("://")
+        config = CapConfig.Builder(this)
+            .setAndroidScheme(scheme)
+            .setHostname(host)
+            .setHTML5mode(true)
+            .create()
+        registerPlugins(listOf(ServerPlugin::class.java, FilesPlugin::class.java))
+        super.onCreate(savedInstanceState)
+        // Only missing if no WebView is installed.
+        val bridge = bridge ?: return
+        bridge.webViewClient = ServerRequests(bridge)
+        bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
+        onBackPressedDispatcher.addCallback(this) {
+            if (bridge.webView.canGoBack()) bridge.webView.goBack() else moveTaskToBack(true)
+        }
+    }
+
+    /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
+    private fun download(url: String, disposition: String?, type: String?) {
+        if (!URLUtil.isNetworkUrl(url)) return
+        val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle(name)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        if (ServerAddress.origin(url) == Server.saved(this)) {
+            CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        } else {
+            // The shared folder would need a permission.
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name)
+        }
+        getSystemService(DownloadManager::class.java).enqueue(request)
+        Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
+    }
+}

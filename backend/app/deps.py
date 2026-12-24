@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     # The program for the AI functions, which each user signs in to.
     ai_program: Literal["claude", "codex"] = "claude"
     claude_path: str = "claude"
-    claude_model: str = "claude-opus-5-6"
+    claude_model: str = "claude-sonnet-5-6"
     claude_chat_model: str = "claude-sonnet-5-6"
     codex_path: str = "codex"
     # The default of Codex if not set.

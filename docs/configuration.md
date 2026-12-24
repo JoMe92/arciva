@@ -43,6 +43,7 @@ These are paths inside the container. To change where data is on your disk, chan
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
+| `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 
@@ -88,7 +89,7 @@ The volumes in `deploy/docker-compose.local.yml` decide this. Create that file a
 
 | In the container | Content | Back up? |
 | --- | --- | --- |
-| `/data/media/originals` | Your photos, named after their checksum. A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
+| `/data/media/originals` | Your photos, in [folders by year and month](network-storage.md#folders-and-names). A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
 | `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |

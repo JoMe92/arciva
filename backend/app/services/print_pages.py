@@ -99,7 +99,7 @@ def caption_of(asset: models.Asset, layout: schemas.ExportPrint) -> str:
     return ""
 
 
-def _srgb(image: Image.Image) -> Image.Image:
+def to_srgb(image: Image.Image) -> Image.Image:
     """A page has one colour space, but photos bring their own."""
     profile = image.info.get("icc_profile")
     rgb = image.convert("RGB")
@@ -118,7 +118,7 @@ def _srgb(image: Image.Image) -> Image.Image:
 
 def _placed(path: Path, size: tuple[int, int], layout: schemas.ExportPrint):
     with Image.open(path) as opened:
-        photo = _srgb(ImageOps.exif_transpose(opened))
+        photo = to_srgb(ImageOps.exif_transpose(opened))
     width, height = size
     if layout.turn and (photo.width - photo.height) * (width - height) < 0:
         photo = photo.transpose(Image.Transpose.ROTATE_90)

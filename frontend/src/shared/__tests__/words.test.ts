@@ -1,0 +1,18 @@
+import { expect, it } from 'vitest'
+
+const files = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+
+/** Words of the list in docs/design-system/patterns.md, which came back several times. */
+const OLD = ['Auto enhance', 'Total images', 'Key Data', 'K1 (Main)', 'K2 (Fine)', 'Sharpen Amount']
+
+it('names things as the list of words does', () => {
+  expect(Object.keys(files).length).toBeGreaterThan(50)
+  const found = Object.entries(files).flatMap(([name, text]) =>
+    OLD.filter((word) => text.includes(word)).map((word) => `${name}: ${word}`)
+  )
+  expect(found).toEqual([])
+})

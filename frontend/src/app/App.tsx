@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
+import NewVersion from '../components/NewVersion'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
@@ -23,6 +24,8 @@ const WhereElse = lazy(pages.whereElse)
 const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
 const Galleries = lazy(pages.galleries)
+const Creations = lazy(pages.creations)
+const CreationEditor = lazy(pages.creationEditor)
 const SharedGallery = lazy(pages.sharedGallery)
 
 const AppRoutes: React.FC = () => (
@@ -41,6 +44,8 @@ const AppRoutes: React.FC = () => (
         <Route path="/map" element={<PhotoMap />} />
         <Route path="/switch" element={<Switch />} />
         <Route path="/galleries" element={<Galleries />} />
+        <Route path="/creations" element={<Creations />} />
+        <Route path="/creations/:id" element={<CreationEditor />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -66,6 +71,7 @@ const ProtectedApp: React.FC = () => {
     <>
       <AppRoutes />
       <ImportStatus />
+      <NewVersion />
       <LibraryUpdates />
       <PwaInstallPrompt />
       <NewDeviceNotice />

@@ -274,6 +274,11 @@ function ChosenLayer({
 
       {layer.mask.length < MAX_MASK_PARTS ? (
         <>
+          {layer.mask.length ? (
+            <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
+              Combine with another area
+            </p>
+          ) : null}
           <div
             role="group"
             aria-label="Change the mask"
@@ -415,7 +420,7 @@ function Part({
                     onClick={() => local.setErase(erase)}
                     className={`${BUTTON} ${local.erase === erase ? CHOSEN : ''}`}
                   >
-                    {erase ? 'Take away' : 'Add'}
+                    {erase ? 'Take away' : 'Add to object'}
                   </button>
                 ))}
               </div>

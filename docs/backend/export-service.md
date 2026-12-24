@@ -6,6 +6,7 @@ Creates image files with the saved edits. For the view of a user, see [Exporting
 | --- | --- |
 | Routes | `backend/app/routers/export_jobs.py` |
 | Job and files | `backend/app/services/export_jobs.py` |
+| Pages of drafts | `backend/app/services/creation_pages.py` |
 | Drawing of the watermark | `backend/app/services/watermark.py` |
 | Metadata | `backend/app/services/export_metadata.py` |
 | Decoding, edits, encoding | `native/src/export.rs` |

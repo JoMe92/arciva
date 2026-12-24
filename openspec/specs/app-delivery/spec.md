@@ -49,6 +49,13 @@ Tiles SHALL load the smallest available image that looks sharp on the screen.
 - **WHEN** the start page is opened on a phone with two tiles per row and three pixels per point
 - **THEN** the covers are loaded with 512 px
 
+### Requirement: New versions are announced
+When the browser has a new version but still shows the old one, the app SHALL say so and offer to load it. It SHALL NOT reload by itself, and SHALL NOT ask while photos are uploaded.
+
+#### Scenario: After an update of the server
+- **WHEN** a user opens the app after an update
+- **THEN** a message offers to load the new version, and "Later" closes it
+
 ### Requirement: Closed by default
 The server SHALL be reachable from its own computer only, until its operator opens it. With `APP_ENV=prod`, it SHALL NOT start with a secret key that is missing, short or printed in the documentation, nor with such a password of the database. The database, the queue and the tracing SHALL NOT be reachable from outside, and the containers SHALL run without the rights of an administrator.
 

@@ -175,7 +175,13 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds. Therefore it never holds the only way to something important, and never an error that the user has to solve.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) stays until it is closed. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+
+## State of saving
+
+`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". On a phone (`compact`) only that button is shown.
+
+Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them. Do not send them with a request of your own, and say "done" only after `sendNow()`.
 
 ## Message
 
@@ -233,6 +239,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
+- `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.
 - `Slideshow.tsx`: photos on the whole screen. Its controls disappear when nothing is touched.
 - `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.

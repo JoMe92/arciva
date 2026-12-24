@@ -23,6 +23,7 @@ import {
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
+import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -33,6 +34,7 @@ import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
+import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
@@ -68,6 +70,7 @@ export function TopBar({
   backLabel = 'Back to projects',
   onQuickFix,
   onOpenSocialExport,
+  onCompose,
   onCopyEdits,
   onPasteEdits,
   onPasteChosen,
@@ -115,6 +118,8 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   onOpenSocialExport?: () => void
+  /** Starts a collage or post. */
+  onCompose?: () => void
   /** Undefined while there is nothing to copy or paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -279,7 +284,7 @@ export function TopBar({
       ? [
           {
             key: 'quick-fix',
-            label: 'Auto enhance',
+            label: 'Auto',
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
             disabled: !canExport,
@@ -303,6 +308,16 @@ export function TopBar({
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(onCompose
+      ? [
+          {
+            key: 'compose',
+            label: 'New collage or post…',
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: onCompose,
           },
         ]
       : []),
@@ -615,6 +630,7 @@ export function TopBar({
             {resetInHeader && filterCount && !photoPosition ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
+            <SaveStatus compact />
             <AgentButton compact />
             <OverflowMenu items={menuItems} />
           </div>
@@ -652,6 +668,7 @@ export function TopBar({
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
+        <SaveStatus />
         {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"
@@ -664,6 +681,8 @@ export function TopBar({
               max={Math.max(240, minGridSize + 80)}
               value={gridSize}
               onChange={(event) => onGridSizeChange(Number(event.target.value))}
+              // The arrow keys belong to the photos again.
+              onPointerUp={(event) => event.currentTarget.blur()}
               aria-label="Thumbnail size"
               className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
             />

@@ -39,3 +39,10 @@ In a project, `1` to `5`, `6` to `0`, `P` and `X` SHALL give all selected photos
 #### Scenario: Removing stars
 - **WHEN** two selected photos have three stars and a user presses `3`
 - **THEN** both have no stars
+
+### Requirement: Sliders do not keep the keyboard
+After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys.
+
+#### Scenario: Next photo after an edit
+- **WHEN** a user moves the exposure with the mouse and then presses the right arrow key
+- **THEN** the next photo opens and the exposure does not change

@@ -27,6 +27,10 @@ The dialogs for projects SHALL keep what was typed if saving fails, and SHALL sa
 - **WHEN** creating a project fails
 - **THEN** the dialog shows the reason and the name is still there
 
+#### Scenario: Panel of the project
+- **WHEN** a user changes the description in the panel of the project and the server refuses it
+- **THEN** the text stays in the field, the panel says that it is not saved yet, and "Try again" sends it again
+
 #### Scenario: Tag without "Add"
 - **WHEN** a user types a tag and saves without adding it first
 - **THEN** the project has the tag

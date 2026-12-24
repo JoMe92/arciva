@@ -106,3 +106,4 @@ There is only one dialog at a time. It does not open by itself, and never when t
 | Delete for good | Delete permanently |
 | Log in, Log out | Sign in, logout |
 | Suggestion | Prediction, AI result |
+| Auto | Auto enhance |

@@ -58,6 +58,9 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
 | `export_jobs` | Exports and their progress |
+| `known_files` | Checksums of all files an account has or had, so that they are not sent again |
+| `uploads` | Files that are still arriving |
+| `creations` | Drafts: collages and posts, with the position of every photo and text |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text
@@ -127,7 +130,7 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 ## Known limits
 
-- The API must run as **one process**: upload tokens are in its memory, and exports run in it. A restart ends both.
+- The API must run as **one process**: it keeps two requests from writing the same upload, and exports run in it. A restart ends exports. Uploads go on.
 - Besides the owner, there are no roles, and projects cannot be shared between accounts.
 - There is no password reset by email.
 - The attempts for logins are counted in memory, and forgotten at a restart.

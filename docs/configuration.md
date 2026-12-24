@@ -28,7 +28,7 @@ arciva up -d --no-build
 | `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `2` | How many photos are processed at the same time. More is faster, but needs more memory. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
-| `TRASH_RETENTION_DAYS` | `30` | After how many days photos in the trash are deleted for good. |
+| `TRASH_RETENTION_DAYS` | `30` | After how many days photos and drafts in the trash are deleted for good. |
 | `ARCIVA_IMAGE` | – | The image to run: `ghcr.io/jome92/arciva:latest`, a fixed version, or your own `arciva:local`. Always set it. |
 
 ### Docker

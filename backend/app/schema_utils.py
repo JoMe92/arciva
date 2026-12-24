@@ -36,7 +36,7 @@ ADDED_COLUMNS = {
         "turn",
         "date_chosen",
     ),
-    "project_assets": ("removed_at",),
+    "project_assets": ("removed_at", "stack_id"),
 }
 
 

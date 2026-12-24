@@ -506,6 +506,30 @@ class AssetListItem(BaseModel):
     metadata_state: Optional[PhotoEdits] = None
 
 
+class StackedPhotos(BaseModel):
+    asset_ids: list[UUID] = Field(min_length=1, max_length=5000)
+
+
+class PhotoStack(BaseModel):
+    """Photos of a project that lie on each other."""
+
+    # The one on top.
+    cover_id: UUID
+    asset_ids: list[UUID]
+
+
+class PhotoStackIn(PhotoStack):
+    asset_ids: list[UUID] = Field(min_length=2, max_length=1000)
+
+    @model_validator(mode="after")
+    def cover_is_part_of_it(self):
+        if self.cover_id not in self.asset_ids:
+            raise ValueError("The photo on top must be one of the stack")
+        if len(set(self.asset_ids)) < 2:
+            raise ValueError("A stack needs two photos")
+        return self
+
+
 class AssetDerivativeOut(BaseModel):
     variant: str
     width: int

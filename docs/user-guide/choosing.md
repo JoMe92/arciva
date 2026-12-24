@@ -45,6 +45,14 @@ Select two to four photos and choose **Compare**, or press `Shift`+`C`. All phot
 
 Move the mouse or tap the photo to see the controls: pause, the photo before and after, and the time for each photo. On a phone you can also swipe. At the end it starts again.
 
+## Stacks
+
+Put similar photos of a project, such as a series, on a stack, and the grid shows only the best one. Select the photos and choose **Stack photos** in the menu, or press `Ctrl`+`G`. The number on the photo says how many are in the stack. Click or tap it to open and close the stack, or press `Shift`+`S`.
+
+In an open stack, **Put on top of the stack** in the menu chooses the photo that stands for the others. **Dissolve stack** shows all of them again. Filters come first: a stack shows only the photos that match.
+
+As long as a stack is closed, ratings, edits, exports, slideshows and **Remove** apply only to the photo on top. Open the stack to select the others.
+
 ## RAW and JPEG pairs
 
 If your camera saves both files, **Stack RAW pairs** in the menu shows them as one photo. [RAW photos](raw.md) explains how RAW files are developed.

@@ -282,6 +282,7 @@ async def test_earlier_database(tmp_path):
         await conn.run_sync(models.Base.metadata.create_all)
         await conn.execute(text("ALTER TABLE assets DROP COLUMN trashed_at"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN removed_at"))
+        await conn.execute(text("ALTER TABLE project_assets DROP COLUMN stack_id"))
         await conn.execute(
             text(
                 "INSERT INTO project_assets (link_id, user_id, project_id, asset_id) "

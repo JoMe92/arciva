@@ -35,6 +35,14 @@ export type Photo = {
   stackPrimaryAssetId?: string | null
   displayType?: string
   isStacked?: boolean
+  /** The stack of the photo, if others of it are in the same list. */
+  stack?: {
+    coverId: string
+    count: number
+    open: boolean
+    /** This photo is the one on top. */
+    top: boolean
+  }
   hasEdits?: boolean
 }
 
@@ -72,7 +80,6 @@ export type GridSelectOptions = {
   metaKey?: boolean
   ctrlKey?: boolean
 }
-
 
 export type WorkspaceFilterControls = {
   minStars: 0 | 1 | 2 | 3 | 4 | 5
@@ -126,8 +133,7 @@ export type ProjectOverviewData = {
   createdAt: string | null
 }
 
-export type CropAspectRatioId = 
-  'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1'
+export type CropAspectRatioId = 'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1'
 
 export type CropRect = {
   x: number

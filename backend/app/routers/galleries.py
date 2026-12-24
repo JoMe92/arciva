@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services import galleries
+from ..services import galleries, videos
 from ..services.export_jobs import file_stem
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -87,6 +87,8 @@ async def create_gallery(
         ).where(models.ProjectAsset.project_id == body.project_id)
     if set(await db.scalars(known)) != set(photo_ids):
         raise HTTPException(400, "Some of these photos are not there any more.")
+    if await videos.are_among(db, photo_ids):
+        raise HTTPException(422, "Galleries cannot have videos. Take them out first.")
     count = await db.scalar(
         select(func.count())
         .select_from(models.Gallery)

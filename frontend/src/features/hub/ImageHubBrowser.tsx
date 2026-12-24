@@ -46,8 +46,10 @@ import {
   withTurned,
 } from './utils'
 import { useDebouncedValue } from './hooks'
+import { refreshLibrary } from './libraryUpdates'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
+import FolderTree from './components/FolderTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
@@ -87,8 +89,9 @@ import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { useThumbSize } from '../../shared/thumbSize'
 
 const PAGE_SIZE = 100
-/** The rest follows in larger steps once the first photos are shown. */
-const NEXT_PAGE_SIZE = 500
+/** The rest follows in larger steps once the first photos are shown. For each of them,
+ * the server sorts the whole library. */
+const NEXT_PAGE_SIZE = 5000
 const RETRY_AFTER_MS = 10_000
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
@@ -97,6 +100,7 @@ const SOURCES: { value: HubBrowserTab; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'project', label: 'Projects' },
   { value: 'date', label: 'Dates' },
+  { value: 'folder', label: 'Folders' },
 ]
 
 const RATING_OPTIONS = [
@@ -120,6 +124,7 @@ type LibraryView = {
   filters: HubFilterState
   selectedProjectId: string | null
   dateSelection: DateSelection
+  folder?: string
   place: GridPlace
 }
 
@@ -156,7 +161,7 @@ function Segmented<T extends string>({
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`h-9 rounded-full px-3.5 lg:h-8 ${
+          className={`h-9 rounded-full px-3.5 max-sm:px-2.5 lg:h-8 ${
             value === option.value
               ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
               : 'text-[var(--text-muted,#6B645B)]'
@@ -211,6 +216,7 @@ export default function ImageHubBrowser({
     last?.selectedProjectId ?? null
   )
   const [dateSelection, setDateSelection] = useState<DateSelection>(last?.dateSelection ?? {})
+  const [folder, setFolder] = useState<string | undefined>(last?.folder)
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -225,6 +231,7 @@ export default function ImageHubBrowser({
       filters,
       selectedProjectId,
       dateSelection,
+      folder,
       place: place.current,
     })
   })
@@ -258,8 +265,9 @@ export default function ImageHubBrowser({
   const source = useMemo(() => {
     if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
     if (tab === 'date') return { mode: tab, ...dateSelection }
+    if (tab === 'folder') return { mode: tab, folder }
     return { mode: tab }
-  }, [tab, activeProjectId, dateSelection])
+  }, [tab, activeProjectId, dateSelection, folder])
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets'],
     queryFn: () => fetchImageHubFacets(),
@@ -290,8 +298,9 @@ export default function ImageHubBrowser({
         filters: filtersPayload,
       }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    // Looking at another window is no reason to load thousands of photos again.
-    refetchOnWindowFocus: (query) => (query.state.data?.pages.length ?? 0) <= 1,
+    // Changes of the server come in through `LibraryUpdates`, so nothing is a reason to
+    // load thousands of photos again.
+    staleTime: Infinity,
   })
   const tiles = useMemo(
     () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
@@ -395,12 +404,7 @@ export default function ImageHubBrowser({
     })
   }
 
-  const refreshAll = () => {
-    void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        /^(asset-detail|imagehub-|project-matches|projects$|trash$)/.test(String(queryKey[0])),
-    })
-  }
+  const refreshAll = (ids?: string[]) => void refreshLibrary(queryClient, ids)
 
   const trashTiles = async (removed: HubTile[]) => {
     const ids = removed.flatMap((tile) => tile.assetIds)
@@ -421,7 +425,7 @@ export default function ImageHubBrowser({
       const reason = error instanceof Error ? error.message : ''
       setNotice({ message: `Could not move the photos to the trash. ${reason}`.trim() })
     }
-    refreshAll()
+    refreshAll(ids)
   }
 
   const undoTrash = async (ids: string[]) => {
@@ -431,7 +435,7 @@ export default function ImageHubBrowser({
       const reason = error instanceof Error ? error.message : ''
       setNotice({ message: `Could not restore the photos. ${reason}`.trim() })
     }
-    refreshAll()
+    refreshAll(ids)
   }
 
   const showAdded = (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => {
@@ -507,19 +511,19 @@ export default function ImageHubBrowser({
     setNotice(null)
     setDating(list)
   }
-  const changeDates = usePhotoDates({ refresh: refreshAll, notify: notifyStep })
+  const changeDates = usePhotoDates({ refresh: () => refreshAll(), notify: notifyStep })
   const [placing, setPlacing] = useState<HubTile[] | null>(null)
   const askForPlace = (list: HubTile[]) => {
     setNotice(null)
     setPlacing(list)
   }
-  const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
+  const changePlaces = usePhotoPlaces({ refresh: () => refreshAll(), notify: notifyStep })
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
-  const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
+  const changeTexts = usePhotoTexts({ refresh: () => refreshAll(), notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const [sharing, setSharing] = useState<string[] | null>(null)
@@ -532,12 +536,14 @@ export default function ImageHubBrowser({
   const { data: ai } = useAi()
   const acceptAiRatings = async (list: HubTile[]) => {
     try {
-      const accepted = await acceptRatings(list.map((tile) => tile.id))
-      refreshAll()
+      const ids = list.flatMap((tile) => tile.assetIds)
+      const accepted = await acceptRatings(list.map((tile) => tile.primary.asset_id))
+      const refresh = () => refreshAll(ids)
+      refresh()
       setNotice({
         message: acceptedMessage(accepted),
         action: accepted.links.length
-          ? () => void takeBackRatings(accepted.links).then(refreshAll, failRatings)
+          ? () => void takeBackRatings(accepted.links).then(refresh, failRatings)
           : undefined,
       })
     } catch (error) {
@@ -653,6 +659,7 @@ export default function ImageHubBrowser({
       filters.camera,
       filters.lens,
       filters.aiPicks,
+      filters.origin,
       filters.area,
     ].filter(Boolean).length
   const sourceLabel =
@@ -660,7 +667,9 @@ export default function ImageHubBrowser({
       ? (activeAlbum?.name ?? (filters.area ? 'Area on the map' : 'All photos'))
       : tab === 'date'
         ? dateLabel(dateSelection)
-        : (activeProject?.name ?? 'Projects')
+        : tab === 'folder'
+          ? (folder?.split('/').join(' / ') ?? 'All folders')
+          : (activeProject?.name ?? 'Projects')
 
   const viewSwitch = (
     <Segmented
@@ -829,7 +838,7 @@ export default function ImageHubBrowser({
             />
             <div className="flex items-center gap-1 lg:gap-2">
               <span className="sr-only font-medium lg:not-sr-only">Type</span>
-              {(['JPEG', 'RAW'] as const).map((type) => {
+              {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
                 const active = filters.types.has(type)
                 return (
                   <button
@@ -845,7 +854,7 @@ export default function ImageHubBrowser({
                     }
                     className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
                   >
-                    {type}
+                    {type === 'VIDEO' ? 'Video' : type}
                   </button>
                 )
               })}
@@ -907,6 +916,23 @@ export default function ImageHubBrowser({
                     {label}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <span className="font-medium">Origin</span>
+              <select
+                value={filters.origin ?? ''}
+                onChange={(event) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    origin: (event.target.value || undefined) as HubFilterState['origin'],
+                  }))
+                }
+                className={fieldClass}
+              >
+                <option value="">Originals and exports</option>
+                <option value="original">Originals only</option>
+                <option value="export">Exports only</option>
               </select>
             </label>
             {(['camera', 'lens'] as const).map((key) => {
@@ -998,6 +1024,27 @@ export default function ImageHubBrowser({
                   onLoadMore={() => projectQuery.fetchNextPage()}
                   isFetchingMore={projectQuery.isFetchingNextPage}
                 />
+              ) : tab === 'folder' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFolder(undefined)
+                      setSourceOpen(false)
+                    }}
+                    className={`h-control flex-shrink-0 px-9 text-left text-body lg:h-control-compact ${folder ? '' : 'bg-surface-muted font-semibold'}`}
+                  >
+                    All folders
+                  </button>
+                  <FolderTree
+                    filtersPayload={filtersPayload}
+                    selected={folder}
+                    onSelect={(path) => {
+                      setFolder(path)
+                      setSourceOpen(false)
+                    }}
+                  />
+                </>
               ) : (
                 <DateTree
                   filtersPayload={filtersPayload}

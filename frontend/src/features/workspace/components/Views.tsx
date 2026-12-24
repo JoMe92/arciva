@@ -32,6 +32,8 @@ import { PhotoGridLayout } from './PhotoGridLayout'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { typeLabel } from '../photoFacts'
+import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -93,25 +95,25 @@ export function GridView({
               key={p.id}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
-              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}`}
+              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${isBroken(p) ? ', could not be processed' : ''}`}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
             >
-              {passing ? null : p.thumbSrc ? (
-                <img
+              {passing ? null : (
+                <Thumb
+                  photo={p}
                   {...gridImage(p, `${Math.round(tileWidth)}px`)}
                   alt=""
-                  loading="lazy"
-                  decoding="async"
                   className="h-full w-full object-cover"
                 />
-              ) : (
-                <RawPlaceholder
-                  ratio={p.placeholderRatio}
-                  title={p.name || 'Placeholder image'}
-                  fit="contain"
-                />
               )}
+              {isBroken(p) ? (
+                <BrokenBadge />
+              ) : p.type === 'VIDEO' || p.exported ? (
+                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
+                  {typeLabel(p)}
+                </span>
+              ) : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
                 <span
@@ -169,19 +171,12 @@ export function GridView({
               onDoubleClick={() => onOpen(idx)}
               aria-label={`Open ${p.name || 'photo'}`}
             >
-              {passing ? null : p.thumbSrc ? (
-                <img
+              {passing ? null : (
+                <Thumb
+                  photo={p}
                   {...gridImage(p, `${Math.round(size * 1.25)}px`)}
                   alt={p.name}
-                  loading="lazy"
-                  decoding="async"
                   className="h-full w-full object-contain"
-                />
-              ) : (
-                <RawPlaceholder
-                  ratio={p.placeholderRatio}
-                  title={p.name || 'Placeholder image'}
-                  fit="contain"
                 />
               )}
             </button>
@@ -192,6 +187,47 @@ export function GridView({
         </div>
       )}
     </PhotoGridLayout>
+  )
+}
+
+const isBroken = ({ status }: Photo) => status === 'ERROR' || status === 'MISSING_SOURCE'
+
+/** On small pictures without a caption, which has a word for it. */
+function BrokenBadge() {
+  return (
+    <span className="pointer-events-none absolute left-1 top-1 flex">
+      <Badge label="Error" tone="danger" icon="!" ariaLabel="Could not be processed" />
+    </span>
+  )
+}
+
+/** The small picture of a photo, or the placeholder if there is none or it is gone. */
+function Thumb({
+  photo,
+  src,
+  ...image
+}: { photo: Photo } & React.ImgHTMLAttributes<HTMLImageElement>) {
+  // A new address is a new chance, for example after the photo was processed again.
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!src || failed === src)
+    return (
+      <RawPlaceholder
+        ratio={photo.placeholderRatio}
+        title={photo.name || 'Placeholder image'}
+        fit="contain"
+      />
+    )
+  return (
+    <img
+      {...image}
+      src={src}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        loadedGridImages.delete(photo.id)
+        setFailed(src)
+      }}
+    />
   )
 }
 
@@ -722,7 +758,7 @@ export function DetailView({
 
   // Calculate worker asset for DetailView
   const workerAsset = useMemo(() => {
-    if (!cur) return null
+    if (!cur || cur.type === 'VIDEO') return null
     return {
       id: cur.id,
       preview_url: developedSrc,
@@ -909,7 +945,16 @@ export function DetailView({
   return (
     <div className={rootClass} style={{ gridTemplateRows }}>
       <div className="relative min-h-0 min-w-0 overflow-hidden">
-        {cur ? (
+        {cur?.type === 'VIDEO' ? (
+          <VideoPlayer
+            key={cur.id}
+            assetId={cur.id}
+            name={cur.name}
+            poster={cur.previewSrc}
+            onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
+            onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
+          />
+        ) : cur ? (
           <>
             <div
               className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--placeholder-bg-beige,#F3EBDD)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
@@ -1184,29 +1229,23 @@ export function DetailView({
                               : 'border-[var(--border,#E1D3B9)]'
                         }`}
                         style={{ width: THUMB, height: THUMB }}
-                        aria-label={
-                          p.stack
-                            ? `View ${p.name}, stack of ${p.stack.count} photos`
-                            : `View ${p.name}`
-                        }
+                        aria-label={[
+                          `View ${p.name}`,
+                          p.stack && `stack of ${p.stack.count} photos`,
+                          isBroken(p) && 'could not be processed',
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
                       >
                         <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                          {p.thumbSrc ? (
-                            <img
-                              src={cachedThumb(p)}
-                              alt={p.name}
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <RawPlaceholder
-                              ratio={p.placeholderRatio}
-                              title={p.name || 'Placeholder image'}
-                              fit="contain"
-                            />
-                          )}
+                          <Thumb
+                            photo={p}
+                            src={cachedThumb(p)}
+                            alt={p.name}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
+                        {isBroken(p) ? <BrokenBadge /> : null}
                         {/* Too small for a button of its own: the menu and Shift + S open it. */}
                         {p.stack ? (
                           <span className="absolute right-1 top-1 flex">
@@ -1254,7 +1293,7 @@ export function ThumbContent({ p }: { p: Photo }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
       <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
-        {p.displayType ?? p.type}
+        {typeLabel(p)}
       </span>
       {p.hasEdits ? (
         <span

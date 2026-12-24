@@ -27,6 +27,14 @@ The frame SHALL keep a chosen aspect ratio until another one is chosen.
 - **WHEN** a user chooses 4:3 for a portrait photo
 - **THEN** the frame is 3:4 and can be turned to 4:3
 
+#### Scenario: Own ratio
+- **WHEN** a user chooses "Own" and enters 2.39 and 1
+- **THEN** the frame gets this shape, and keeps it like any other ratio
+
+#### Scenario: Unusable numbers
+- **WHEN** a user enters nothing, zero or text for an own ratio
+- **THEN** the field is marked, and the frame stays as it is
+
 #### Scenario: Reopen
 - **WHEN** a user opens the crop of a photo again
 - **THEN** the stored frame, aspect ratio and angle are shown
@@ -37,6 +45,17 @@ The frame SHALL only contain parts of the photo.
 #### Scenario: Turned photo
 - **WHEN** a user turns the photo
 - **THEN** the frame becomes small enough to exclude the empty corners
+
+### Requirement: Mirror photos
+A user SHALL be able to mirror a photo left to right and top to bottom. The photo SHALL show the same part as before, mirrored, with its angle, perspective, masks and repairs. The original file MUST NOT change.
+
+#### Scenario: Cropped photo
+- **WHEN** a user mirrors a photo that is cropped at its left edge and straightened
+- **THEN** the same part is shown mirrored, and mirroring again brings the photo back as it was
+
+#### Scenario: Several photos
+- **WHEN** a user mirrors several photos with different crops
+- **THEN** each is mirrored with its own crop, as one step in the undo history
 
 ### Requirement: Confirm or cancel
 A crop SHALL be stored only when the user confirms it, and SHALL be one step in the undo history.

@@ -24,7 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, text_bytes, write_metadata
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos, print_pages, watermark
+from . import camera_profiles, modern_photos, print_pages, videos, watermark
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -122,6 +122,13 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     return None if changes == "{}" else changes
 
 
+def _names_place(metadata: dict[str, Any] | None) -> bool:
+    """Whether a file may say where it was made. Without metadata, nobody knows."""
+    return not metadata or any(
+        word in key.lower() for key in metadata for word in ("gps", "location")
+    )
+
+
 def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
     """Whether the file already is a PNG or TIFF as requested."""
     signatures = {
@@ -143,6 +150,9 @@ def render_image(
 ) -> bool:
     """Returns whether the original was copied instead of rendered."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
+    if videos.supports(source_path):
+        shutil.copyfile(source_path, dest_path)
+        return True
     adjustments = _adjustments_json(edits)
     sharpen = SHARPENING[settings.sharpening]
     # Nothing is done to the pixels after the development.
@@ -428,9 +438,14 @@ async def process_export_job(job_id: UUID) -> None:
                 if not source_path.exists():
                     raise RuntimeError(f"Asset source missing on disk: {source_path}")
 
+                is_video = videos.supports(source_path)
                 dest_path = files_dir / _generate_file_name(
                     _file_name(settings.name_pattern, asset, number, title),
-                    _output_extension(settings.output_format),
+                    (
+                        source_path.suffix
+                        if is_video
+                        else _output_extension(settings.output_format)
+                    ),
                     used_names,
                 )
                 edited_id, photo_edits, turn = edits_to_render(
@@ -458,14 +473,16 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError(
                         f"Could not render {asset.original_filename}: {exc}"
                     ) from exc
+                is_video = videos.supports(source_path)
                 exported.append(
                     ExportedFile(
                         source_path,
                         dest_path,
                         copied,
-                        corrected_date(asset),
+                        None if is_video else corrected_date(asset),
                         asset.texts,
                         asset.place,
+                        not is_video or _names_place(asset.metadata_json),
                     )
                 )
 
@@ -486,7 +503,7 @@ async def process_export_job(job_id: UUID) -> None:
                 sheet_path = files_dir / sheet_name
                 await asyncio.to_thread(
                     _build_contact_sheet,
-                    [file.path for file in exported],
+                    [f.path for f in exported if not videos.supports(f.path)],
                     sheet_path,
                     settings.contact_sheet_format,
                 )

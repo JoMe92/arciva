@@ -175,6 +175,12 @@ TOPICS: dict[str, Topic] = {
         "settings",
         ("Download",),
     ),
+    "storage": Topic(
+        "Settings, “Storage”: how much of the disk is used and free, and about how many "
+        "more photos fit. To make space, delete photos in the trash with “Delete for "
+        "good”; removing them from a project frees nothing.",
+        "settings",
+    ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
@@ -184,8 +190,8 @@ TOPICS: dict[str, Topic] = {
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "
-        "thumbnail size on phones, “Change password”, “Add account”, AI, “Download all "
-        "originals”.",
+        "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
+        "“Download all originals”.",
         "projects",
         (_MORE, "Open application settings|Settings"),
     ),

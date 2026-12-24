@@ -901,6 +901,24 @@ export function FiltersDialog({
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"
+              checked={controls.showVideos}
+              onChange={(event) => controls.setShowVideos(event.target.checked)}
+              className="accent-[var(--text,#1F1E1B)]"
+            />
+            Videos
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
+            <input
+              type="checkbox"
+              checked={controls.showExports}
+              onChange={(event) => controls.setShowExports(event.target.checked)}
+              className="accent-[var(--text,#1F1E1B)]"
+            />
+            Exports
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
+            <input
+              type="checkbox"
               checked={controls.onlyPicked}
               onChange={(event) => controls.setOnlyPicked(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"

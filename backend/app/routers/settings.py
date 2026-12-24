@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from pathlib import Path
 
-from .. import schemas
+from .. import models, schemas
 from ..db import get_db
 from ..deps import get_settings
 from ..security import get_current_user
@@ -13,6 +13,7 @@ from ..services.database_settings import (
 )
 from ..services.data_reset import wipe_application_data
 from ..services.schema_guard import ensure_enum_values
+from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.photo_store_settings import (
     apply_state_to_settings,
     make_location_payload,
@@ -39,6 +40,25 @@ def _coerce_mode(value: str | None) -> schemas.MetadataInheritanceMode:
         return schemas.MetadataInheritanceMode(value)
     except ValueError:
         return schemas.MetadataInheritanceMode.ASK
+
+
+@router.get("/pairs", response_model=schemas.PairSettings)
+async def get_pair_settings(
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.PairSettings:
+    return schemas.PairSettings(stack_pairs=await stacks_pairs(db, current_user.id))
+
+
+@router.put("/pairs", response_model=schemas.PairSettings)
+async def update_pair_settings(
+    body: schemas.PairSettings,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.PairSettings:
+    await set_stacks_pairs(db, current_user.id, body.stack_pairs)
+    await db.commit()
+    return body
 
 
 @router.get("/image-hub", response_model=schemas.ImageHubSettings)

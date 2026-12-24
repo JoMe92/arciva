@@ -11,6 +11,7 @@ import {
   type ProjectApiResponse,
 } from '../../shared/api/projects'
 import { updateAssetPreview } from '../../shared/api/assets'
+import { restoreBackup } from '../../shared/api/backups'
 import { rememberWelcome } from '../../features/moving/welcome'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
 import { fetchImageHubAssets } from '../../shared/api/hub'
@@ -24,6 +25,11 @@ vi.mock('../../shared/api/projects', () => ({
 }))
 
 vi.mock('../../shared/api/assets', () => ({ updateAssetPreview: vi.fn(async () => ({})) }))
+
+vi.mock('../../shared/api/backups', () => ({
+  backupUrl: (id: string) => `/v1/projects/${id}/backup.zip`,
+  restoreBackup: vi.fn(),
+}))
 
 vi.mock('../../shared/api/hub', () => ({ fetchImageHubAssets: vi.fn() }))
 
@@ -130,6 +136,37 @@ describe('ProjectIndex', () => {
       client: 'ACME',
       tags: ['sea'],
     })
+  })
+
+  it('restores a backup as a new project and opens it', async () => {
+    let finish!: (made: ReturnType<typeof project>) => void
+    vi.mocked(restoreBackup).mockRejectedValueOnce(new Error('The backup is damaged.'))
+    vi.mocked(restoreBackup).mockImplementationOnce((_file, { onProgress }) => {
+      onProgress(0.5)
+      return new Promise((resolve) => (finish = resolve))
+    })
+    renderPage()
+    fireEvent.click(screen.getByTestId('new-project-button'))
+    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    const file = new File(['zip'], 'Coast.arciva.zip')
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByRole('alert')).toHaveTextContent('The backup is damaged.')
+
+    fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(await dialog.findByText('Sending the backup: 50 %')).toBeInTheDocument()
+    expect(dialog.queryByRole('alert')).toBeNull()
+    finish(project('p9', 'Coast'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p9'))
+    expect(vi.mocked(restoreBackup).mock.calls[1][0]).toBe(file)
+  })
+
+  it('offers a backup in the settings of a project', async () => {
+    renderPage()
+    const dialog = await openSettings('p1')
+    expect(dialog.getByRole('link', { name: 'Download a backup' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/v1/projects/p1/backup.zip')
+    )
   })
 
   it('shows archived projects only in the archive', async () => {

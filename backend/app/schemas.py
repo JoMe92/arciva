@@ -1985,7 +1985,8 @@ class GalleryOut(BaseModel):
     downloads: bool
     expires_at: Optional[UtcDatetime]
     created_at: UtcDatetime
-    token: str
+    #: None if the link cannot be shown any more, because SECRET_KEY has changed.
+    token: Optional[str]
     total: int
     finished: int
     status: Literal["rendering", "ready", "failed"]

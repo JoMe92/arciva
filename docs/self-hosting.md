@@ -41,9 +41,10 @@ The supplied Compose file is stricter now. Before the restart in step 5:
 - **Owner of the files:** they belonged to root and now get the user `PUID`. With many photos, the first start takes some minutes.
 - **Other devices:** port 8000 is only open for this computer. Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer), or set `APP_BIND=0.0.0.0`.
 - **Secrets:** Arciva refuses to start with a `SECRET_KEY` that is short or from the template. A new one logs everyone out.
+- **Password of the database:** if it is still `arciva`, Arciva does not start either. [Change it](#change-the-password-of-the-database).
 - **Tracing:** Jaeger only starts with `--profile tracing`. Remove a `jaeger` part from `docker-compose.local.yml`.
 
-The first account is the owner from now on, and only the owner can add accounts. Existing passwords stay valid. If yours has fewer than 12 characters, change it. If the password of the database is still `arciva`, [change it](#change-the-password-of-the-database).
+The first account is the owner from now on, and only the owner can add accounts. Existing passwords stay valid. If yours has fewer than 12 characters, change it. The links of galleries still work, and are stored encrypted from now on.
 
 ### Check a download
 
@@ -122,7 +123,7 @@ Passwords need at least 12 characters and must not be common ones. A few words i
 
 ## Change the password of the database
 
-Installations up to version 0.49 often have the password `arciva`. Create a new one with `openssl rand -hex 24`, then:
+Installations up to version 0.49 often have the password `arciva`, with which Arciva does not start any more. The database itself runs, so you can change it. Create a new one with `openssl rand -hex 24`, then:
 
 ```bash
 arciva exec postgres sh -c 'psql -U "$POSTGRES_USER" -c "\password" "$POSTGRES_DB"'

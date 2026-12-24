@@ -62,11 +62,19 @@ The owner SHALL see all own galleries with their links, and SHALL be able to cha
 - **THEN** the gallery is not found
 
 ### Requirement: Links stay secret
-The secret part of a link SHALL NOT appear in the logs of the application. Pages and photos of a gallery SHALL ask search engines not to list them, and SHALL NOT pass their address on to other websites.
+The secret part of a link SHALL NOT appear in the logs of the application, and the database SHALL only hold it encrypted. Pages and photos of a gallery SHALL ask search engines not to list them, and SHALL NOT pass their address on to other websites.
 
 #### Scenario: Log
 - **WHEN** a visitor opens a gallery
 - **THEN** the log shows the request without the secret part
+
+#### Scenario: Copy of the database
+- **WHEN** somebody has a copy of the database, but not the secret key of the server
+- **THEN** no link of a gallery can be read from it
+
+#### Scenario: Earlier version
+- **WHEN** a server with galleries from an earlier version is updated
+- **THEN** their links still work, and the database no longer shows them
 
 ### Requirement: Gallery with a password
 If a gallery has a password, visitors SHALL see nothing of it, not even the title, before they have entered it. Wrong passwords SHALL be limited. A new password SHALL end all earlier visits.

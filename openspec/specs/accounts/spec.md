@@ -69,7 +69,7 @@ The owner, and somebody with access to the server by a command, SHALL be able to
 - **THEN** the account can log in with it and all its devices are logged out
 
 ### Requirement: Second factor
-A user SHALL be able to protect the account with the codes of an authenticator app. Turning it on SHALL need the password and a right code, SHALL give recovery codes, and SHALL log out all other devices. Each code SHALL work once.
+A user SHALL be able to protect the account with the codes of an authenticator app. Turning it on SHALL need the password and a right code, SHALL give recovery codes, and SHALL log out all other devices. Each code SHALL work once. The database SHALL only hold the secret of the app encrypted.
 
 #### Scenario: Log in
 - **WHEN** a user with a second factor enters the right password

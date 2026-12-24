@@ -13,7 +13,8 @@ export type GalleryOptions = {
 export type Gallery = Omit<GalleryOptions, 'password'> & {
   id: string
   created_at: string
-  token: string
+  /** Null if the server can no longer show the link, because its secret key has changed. */
+  token: string | null
   total: number
   finished: number
   status: 'rendering' | 'ready' | 'failed'

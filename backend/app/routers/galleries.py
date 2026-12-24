@@ -17,7 +17,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..deps import get_settings
 from ..security import get_current_user, hash_password, is_secure, verify_password
-from ..services import attempts, galleries, videos
+from ..services import attempts, galleries, sealed, videos
 from ..services.devices import address_of
 from ..services.export_jobs import file_stem
 from ..storage import PosixStorage
@@ -44,7 +44,7 @@ def _out(gallery: models.Gallery) -> schemas.GalleryOut:
         downloads=gallery.downloads,
         expires_at=gallery.expires_at,
         created_at=gallery.created_at,
-        token=gallery.token,
+        token=sealed.unseal(gallery.sealed_token),
         total=gallery.total,
         finished=len(gallery.photos),
         status=galleries.status(gallery),
@@ -124,10 +124,12 @@ async def create_gallery(
         )
     await db.close()
     password_hash = await _password_hash(body.password, None)
+    token = secrets.token_urlsafe(32)
     gallery = models.Gallery(
         user_id=user.id,
         title=body.title,
-        token=secrets.token_urlsafe(32),
+        token=sealed.fingerprint(token),
+        sealed_token=sealed.seal(token),
         downloads=body.downloads,
         # Whoever wants a link without an end has to say so.
         expires_at=(
@@ -209,7 +211,7 @@ async def _open_gallery(
     token: str, db: AsyncSession = Depends(get_db, scope="function")
 ) -> models.Gallery:
     gallery = await db.scalar(
-        select(models.Gallery).where(models.Gallery.token == token)
+        select(models.Gallery).where(models.Gallery.token == sealed.fingerprint(token))
     )
     expires_at = gallery.expires_at if gallery else None
     if expires_at and expires_at.tzinfo is None:
@@ -231,6 +233,7 @@ async def _shared_gallery(
 
 @public_router.post("/visit", status_code=204, max_body_size=4096)
 async def visit(
+    token: str,
     body: schemas.GalleryPassword,
     request: Request,
     gallery: models.Gallery = Depends(_open_gallery),
@@ -253,7 +256,7 @@ async def visit(
         secure=is_secure(request),
         samesite="lax",
         max_age=VISIT_SECONDS,
-        path=f"/v1/shared/{gallery.token}",
+        path=f"/v1/shared/{token}",
     )
     return response
 

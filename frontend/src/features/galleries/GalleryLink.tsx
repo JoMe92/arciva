@@ -49,6 +49,16 @@ export function GalleryLink({
     // Closing the share sheet is not a failure.
     void navigator.share({ title: gallery.title, url: link }).catch(() => undefined)
 
+  if (!gallery.token)
+    return (
+      <div className="space-y-2">
+        <p className="message message--warning">
+          The secret key of the server has changed. The link still works, but cannot be shown any
+          more. For a new one, delete this gallery and share the photos again.
+        </p>
+        <div className="flex flex-wrap gap-2">{children}</div>
+      </div>
+    )
   return (
     <div className="space-y-2">
       <label className="field-label">

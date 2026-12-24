@@ -107,8 +107,8 @@ class User(Base):
     locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     #: Set until the worker has deleted all photos of this account.
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    #: Of the authenticator app. In use only after the first right code.
-    totp_secret: Mapped[Optional[str]] = mapped_column(String(64))
+    #: Of the authenticator app, encrypted. In use only after the first right code.
+    totp_secret: Mapped[Optional[str]] = mapped_column(Text)
     totp_enabled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     #: The time of the last code, as each may be used only once.
     totp_last_step: Mapped[Optional[int]] = mapped_column(BigInteger)
@@ -610,8 +610,10 @@ class Gallery(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
-    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    #: The fingerprint of the secret part of the link, see services/sealed.py.
     token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    #: The secret part itself, encrypted, because the owner copies the link again later.
+    sealed_token: Mapped[Optional[str]] = mapped_column(Text)
     downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True

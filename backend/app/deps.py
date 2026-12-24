@@ -113,7 +113,15 @@ def without_password(database_url: str) -> str:
 
 
 #: From the templates and from earlier versions, so everybody knows them.
-_PUBLIC_SECRETS = {"", "password", "changeme", "change-me", "change-me-too", "secret"}
+_PUBLIC_SECRETS = {
+    "",
+    "arciva",
+    "password",
+    "changeme",
+    "change-me",
+    "change-me-too",
+    "secret",
+}
 
 
 def _check_secrets(s: Settings) -> None:
@@ -132,12 +140,9 @@ def _check_secrets(s: Settings) -> None:
     except ArgumentError:
         return
     if password in _PUBLIC_SECRETS - {""}:
-        _fail_config("The password in DATABASE_URL is the one of the template.")
-    if password == "arciva":
-        # The default of earlier versions. Refusing it would stop servers that run.
-        _config_logger.warning(
-            "The database has the old default password. Please change it: "
-            "docs/self-hosting.md"
+        _fail_config(
+            "The password in DATABASE_URL is printed in the manual. How to change it: "
+            "docs/self-hosting.md, Change the password of the database"
         )
 
 

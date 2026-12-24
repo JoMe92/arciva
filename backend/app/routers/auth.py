@@ -25,7 +25,14 @@ from ..security import (
     require_session,
     set_session_cookie,
 )
-from ..services import accounts, attempts, passwords, second_factor, setup_code
+from ..services import (
+    accounts,
+    attempts,
+    passwords,
+    sealed,
+    second_factor,
+    setup_code,
+)
 from ..services.security_events import record, record_failure
 
 # Nothing here is longer than an email address and two passwords.
@@ -325,7 +332,7 @@ async def prepare_second_factor(
     await db.execute(
         update(models.User)
         .where(models.User.id == user.id, models.User.totp_enabled_at.is_(None))
-        .values(totp_secret=secret, totp_last_step=None)
+        .values(totp_secret=sealed.seal(secret), totp_last_step=None)
         .execution_options(synchronize_session=False)
     )
     await db.commit()

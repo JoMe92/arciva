@@ -14,6 +14,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from . import sealed
 
 _STEP_SECONDS = 30
 _DIGITS = 6
@@ -75,7 +76,8 @@ async def use_code(db: AsyncSession, user: models.User, code: str) -> str | None
     if not user.totp_secret:
         return None
     if len(code) == _DIGITS and code.isascii() and code.isdigit():
-        step = matching_step(user.totp_secret, code)
+        secret = sealed.unseal(user.totp_secret)
+        step = matching_step(secret, code) if secret else None
         if step is None:
             return None
         # In one step with the check, for two requests with the same code.

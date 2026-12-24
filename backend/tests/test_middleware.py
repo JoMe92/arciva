@@ -159,7 +159,7 @@ def test_traces_do_not_contain_links():
     assert "secret" not in str(dict(span.attributes)) + span.name
 
 
-def test_public_secrets_are_refused(monkeypatch, tmp_path, caplog):
+def test_public_secrets_are_refused():
     from backend.app.deps import Settings, _check_secrets, without_password
 
     url = "postgresql+asyncpg://arciva:{}@db:5432/arciva"
@@ -171,10 +171,9 @@ def test_public_secrets_are_refused(monkeypatch, tmp_path, caplog):
         {"secret_key": "change-me"},
         {"secret_key": "short"},
         {"database_url": url.format("change-me")},
+        # The default up to version 0.49.
+        {"database_url": url.format("arciva")},
     ):
         with pytest.raises(RuntimeError):
             _check_secrets(Settings(**{**good, **bad}))
-    # Servers of earlier versions have to start.
-    _check_secrets(Settings(**{**good, "database_url": url.format("arciva")}))
-    assert "old default password" in caplog.text
     assert "geheim" not in without_password(url.format("geheim"))

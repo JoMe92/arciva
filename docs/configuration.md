@@ -17,7 +17,7 @@ arciva up -d --no-build
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP and shows the description of the API at `/docs`. Use it only in a trusted network. |
-| `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. Changing it logs everyone out. |
+| `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts the links of galleries and the secrets of second factors in the database. Changing it logs everyone out, hides existing links, and makes second factors work only with a recovery code, so keep it with your backups. |
 | `ALLOWED_HOSTS` | – (all) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a name. |
 | `SETUP_CODE` | a random one, in the log | What the first account needs. Set it if you cannot read the log. |
 | `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. It decides on which day a photo without a capture date was imported. |

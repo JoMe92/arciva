@@ -157,6 +157,31 @@ export const findHealSource = (
   signal: AbortSignal
 ): Promise<Position | null> => withPhoto(source, {}, signal, (client) => client.healSource(strokes))
 
+/** What `steps` make of a single color, one after another. Colors are from 0 to 1. */
+export function renderColor(
+  color: [number, number, number],
+  steps: QuickFixAdjustments[],
+  signal: AbortSignal
+): Promise<[number, number, number]> {
+  const job = queue.then(async () => {
+    signal.throwIfAborted()
+    const client = await getQuickFixClient()
+    // The photo has to be loaded again afterwards.
+    loadedUrl = null
+    const edge = 8
+    let pixel = color.map((value) => Math.round(value * 255))
+    for (const step of steps) {
+      const patch = new Uint8Array(edge * edge * 4).map((_, at) => pixel[at % 4] ?? 255)
+      await client.setImage(patch.buffer, edge, edge)
+      const result = await client.render(null, 0, 0, step)
+      pixel = [...new Uint8Array(result.imageBitmap as ArrayBuffer).slice(0, 3)]
+    }
+    return pixel.map((value) => value / 255) as [number, number, number]
+  })
+  queue = job.catch(() => undefined)
+  return job
+}
+
 /** Moves the edges of a mask to those in an RGBA image of the same size. */
 export async function refineMask(
   image: Uint8Array | Uint8ClampedArray,

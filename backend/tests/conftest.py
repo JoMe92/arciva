@@ -156,9 +156,10 @@ def app(test_settings, TestSessionLocal, test_engine):
     schema_utils.async_engine = test_engine  # type: ignore[assignment]
 
     # Services that spin up their own sessions (e.g. background tasks)
-    from backend.app.services import export_jobs
+    from backend.app.services import export_jobs, galleries
 
     export_jobs.SessionLocal = TestSessionLocal  # type: ignore[assignment]
+    galleries.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     # override get_current_user
     from backend.app import security

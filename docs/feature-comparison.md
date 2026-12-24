@@ -16,9 +16,9 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 | 4 | Edit title, caption, keywords and copyright, for many photos at once | L C | Done |
 | 5 | Smart albums: saved filters that fill themselves | L C | Done |
 | 6 | Choose which edits are copied to other photos | L C | Done |
-| 7 | Whites, blacks, texture, colour wheels with midtones, levels, brightness curve, black-and-white mixer, colour fringes, sharpening masks | L C | Planned, needs a new version of the renderer |
-| 8 | Pick a colour and change only it (point colour, advanced colour editor), even skin tones | L C | Planned, needs the renderer |
-| 9 | Slideshow, print layouts, gallery to share | L (C partly) | Slideshow and print layouts done, gallery planned |
+| 7 | Whites, blacks, texture, colour wheels with midtones, levels, brightness curve, black-and-white mixer, colour fringes, sharpening masks | L C | Done |
+| 8 | Pick a colour and change only it (point colour, advanced colour editor), even skin tones | L C | Done |
+| 9 | Slideshow, print layouts, gallery to share | L (C partly) | Done |
 | 10 | Merge photos: HDR and panorama | L C | Done, as JPEG |
 | 11 | Manual stacks, map, more export formats (AVIF) | L (C partly) | Done |
 | 12 | Set the place of photos by hand, or from a GPS track | L | Done |

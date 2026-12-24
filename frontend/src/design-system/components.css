@@ -344,7 +344,48 @@
     font-size: 11px;
   }
 
-  :is(.btn, .field, .chip, .switch):focus-visible {
+  /* Red is at the top, and the hue grows clockwise. */
+  .color-wheel {
+    position: relative;
+    width: 100%;
+    max-width: 176px;
+    aspect-ratio: 1;
+    margin-inline: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 9999px;
+    background:
+      radial-gradient(closest-side, #808080, transparent),
+      conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .color-wheel__mark {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .color-swatch {
+    width: var(--spacing-control);
+    height: var(--spacing-control);
+    border: 1px solid var(--border-strong);
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+
+  .color-swatch[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--primary);
+  }
+
+  :is(.btn, .field, .chip, .switch, .color-swatch):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -354,7 +395,7 @@
     outline-offset: -4px;
   }
 
-  :is(.btn, .field, .chip, .switch):disabled {
+  :is(.btn, .field, .chip, .switch, .color-swatch):disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }

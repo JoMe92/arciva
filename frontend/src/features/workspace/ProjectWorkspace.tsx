@@ -126,6 +126,7 @@ import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
 import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
+import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
 import { warmUpRenderer } from './worker/client'
@@ -754,6 +755,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
   const [printing, setPrinting] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [merging, setMerging] = useState<{ kind: MergeKind; photos: Photo[] } | null>(null)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
   const experimentalUiEnabled = import.meta.env.DEV
@@ -2926,6 +2928,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }
             stack={stackActions}
             onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
+            onShareGallery={visible.length && !cropping ? () => setSharing(true) : undefined}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
             }
@@ -3281,6 +3284,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               setNotice({ message: 'The new photo is being made. It takes a moment.' })
             }}
             onClose={() => setMerging(null)}
+          />
+        ) : null}
+        {sharing ? (
+          <ShareGalleryDialog
+            // On a computer, one photo is always selected. A gallery is meant for several.
+            photoIds={(actionCount > 1 ? selectedPhotos : visible).map(({ id }) => id)}
+            projectId={projectId ?? null}
+            title={projectName}
+            onClose={() => setSharing(false)}
           />
         ) : null}
         {printing ? (

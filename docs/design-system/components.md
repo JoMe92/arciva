@@ -107,6 +107,12 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`.
 
+## Color wheel and swatch
+
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+
+`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
+
 ## Menu
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.

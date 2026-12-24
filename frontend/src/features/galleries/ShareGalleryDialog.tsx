@@ -1,0 +1,131 @@
+import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import ModalShell from '../../components/modals/ModalShell'
+import { createGallery, fetchGalleries } from '../../shared/api/galleries'
+import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
+import { GalleryLink, LinkReach } from './GalleryLink'
+
+/** As many as the server accepts. */
+const MAX_PHOTOS = 500
+const POLL_MS = 1500
+
+/** Makes a gallery of photos, and gives the link to it. */
+export function ShareGalleryDialog({
+  photoIds,
+  projectId,
+  title,
+  onClose,
+}: {
+  photoIds: string[]
+  projectId: string | null
+  title: string
+  onClose: () => void
+}) {
+  const formId = useId()
+  const queryClient = useQueryClient()
+  const [options, setOptions] = useState(() => ({
+    title,
+    downloads: false,
+    expires_at: inDays(USUAL_DAYS) as string | null,
+  }))
+  const create = useMutation({
+    mutationFn: () =>
+      createGallery({
+        ...options,
+        title: options.title.trim(),
+        project_id: projectId,
+        photo_ids: photoIds,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['galleries'] }),
+  })
+  const created = create.data
+  const list = useQuery({
+    queryKey: ['galleries'],
+    queryFn: fetchGalleries,
+    enabled: Boolean(created),
+    refetchInterval: ({ state }) =>
+      state.data?.find(({ id }) => id === created?.id)?.status === 'rendering' ? POLL_MS : false,
+  })
+  const gallery = list.data?.find(({ id }) => id === created?.id) ?? created
+  const count = `${photoIds.length} photo${photoIds.length === 1 ? '' : 's'}`
+
+  if (gallery) {
+    return createPortal(
+      <ModalShell
+        title="Gallery shared"
+        subtitle={gallery.title}
+        onClose={onClose}
+        footerRight={
+          <button type="button" onClick={onClose} className="btn btn--secondary">
+            Done
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          <GalleryLink gallery={gallery} main />
+          <LinkReach />
+          {gallery.status === 'rendering' ? (
+            <div>
+              <progress
+                aria-label="Finished photos"
+                value={gallery.finished}
+                max={gallery.total}
+                className="h-2 w-full accent-primary"
+              />
+              <p className="field-hint">
+                {gallery.finished} of {gallery.total} photos are ready. You can close this window.
+              </p>
+            </div>
+          ) : gallery.status === 'failed' ? (
+            <p role="alert" className="message message--danger">
+              Not all photos could be prepared. Delete the gallery, and create it again.
+            </p>
+          ) : null}
+          <p className="field-hint">
+            You find all galleries in the library, under <strong>Shared galleries</strong>.
+          </p>
+        </div>
+      </ModalShell>,
+      document.body
+    )
+  }
+
+  const tooMany = photoIds.length > MAX_PHOTOS
+  return createPortal(
+    <ModalShell
+      title={`Share ${count}`}
+      onClose={onClose}
+      formId={formId}
+      primaryLabel={create.isPending ? 'Creating…' : 'Create link'}
+      primaryDisabled={create.isPending || tooMany || !photoIds.length || !options.title.trim()}
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => {
+          event.preventDefault()
+          create.mutate()
+        }}
+        className="space-y-4"
+      >
+        <p className="text-body">
+          Everybody with the link can see these photos, without a login. They see copies with your
+          edits, 2048 pixels wide or high, without place and camera data. Your originals and all
+          other photos stay private.
+        </p>
+        <GalleryFields options={options} onChange={setOptions} />
+        {tooMany ? (
+          <p role="alert" className="field-error">
+            A gallery can have up to {MAX_PHOTOS} photos. Select fewer.
+          </p>
+        ) : null}
+        {create.error ? (
+          <p role="alert" className="field-error">
+            {create.error.message}
+          </p>
+        ) : null}
+      </form>
+    </ModalShell>,
+    document.body
+  )
+}

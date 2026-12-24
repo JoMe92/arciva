@@ -1,0 +1,76 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import SharedGallery from '../SharedGallery'
+import { sharedToken } from '../../app/pages'
+
+const GALLERY = {
+  title: 'Norway',
+  downloads: false,
+  complete: true,
+  photos: [
+    { number: 1, width: 600, height: 400 },
+    // The second one is in the trash.
+    { number: 3, width: 400, height: 600 },
+  ],
+}
+const answer = (body: unknown, status = 200) =>
+  vi.fn(async () => new Response(JSON.stringify(body), { status }))
+
+function show(fetchMock: ReturnType<typeof answer>) {
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SharedGallery token="secret" />
+    </QueryClientProvider>
+  )
+}
+
+describe('SharedGallery', () => {
+  beforeEach(() => vi.restoreAllMocks())
+
+  it('shows the photos and asks for nothing else', async () => {
+    const fetchMock = answer(GALLERY)
+    show(fetchMock)
+    expect(await screen.findByRole('heading', { name: 'Norway' })).toBeInTheDocument()
+    expect(screen.getByText('2 photos')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open photo 2' }))
+    const dialog = screen.getByRole('dialog', { name: 'Photo 2 of 2' })
+    expect(screen.getByAltText('Photo 2').getAttribute('src')).toMatch(
+      /\/v1\/shared\/secret\/photos\/3\/preview$/
+    )
+    expect(screen.queryByRole('link', { name: 'Download' })).toBeNull()
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(dialog).toHaveAccessibleName('Photo 2 of 2')
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+    expect(dialog).toHaveAccessibleName('Photo 1 of 2')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/v1\/shared\/secret$/), {
+      credentials: 'omit',
+    })
+  })
+
+  it('offers downloads if the owner does', async () => {
+    show(answer({ ...GALLERY, downloads: true }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+    expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toMatch(
+      /\/photos\/1\/download$/
+    )
+  })
+
+  it('explains a link that has ended', async () => {
+    show(answer({ detail: 'This gallery does not exist any more.' }, 404))
+    expect(
+      await screen.findByRole('heading', { name: 'This gallery is not available' })
+    ).toBeInTheDocument()
+  })
+
+  it('is told apart from the pages of the application', () => {
+    expect(sharedToken('/g/abc_-1')).toBe('abc_-1')
+    expect(sharedToken('/g/abc/')).toBe('abc')
+    for (const path of ['/', '/g', '/g/', '/galleries', '/g/a/b', '/projects/g'])
+      expect(sharedToken(path)).toBeNull()
+  })
+})

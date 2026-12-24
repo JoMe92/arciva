@@ -507,6 +507,33 @@ class SmartAlbum(Base):
     )
 
 
+class Gallery(Base):
+    """Copies of photos that everybody with the link can see, without an account."""
+
+    __tablename__ = "galleries"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: The secret part of the link. Not hashed, because the owner copies it again later.
+    token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    downloads: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The finished copies in their order: asset_id, width, height.
+    photos: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
 class EditVersion(Base):
     """All edits a photo had in a project, kept under a name."""
 

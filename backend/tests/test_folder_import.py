@@ -371,3 +371,6 @@ async def test_album_of_originals_and_videos(client):
     saved = await client.put("/v1/smart-albums", json=body)
     assert saved.status_code == 200, saved.text
     assert saved.json()["filters"] == filters
+    # The tests share an account.
+    path = f"/v1/smart-albums/{saved.json()['id']}"
+    assert (await client.delete(path)).status_code == 204

@@ -565,6 +565,42 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   })
 }
 
+/** Edits that can go to other photos one by one, as they are named in the edit panel. */
+const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
+  { group: 'profile', title: 'Profile' },
+  { group: 'exposure', title: 'Exposure' },
+  { group: 'color', title: 'Color' },
+  { group: 'curves', title: 'Curves' },
+  { group: 'hsl', title: 'HSL' },
+  { group: 'detail', title: 'Detail & Denoise' },
+  { group: 'splitToning', title: 'Split Toning' },
+  { group: 'grain', title: 'Grain' },
+  { group: 'vignette', title: 'Vignette' },
+  { group: 'layers', title: 'Layers' },
+  { group: 'crop', title: 'Crop & Align' },
+  { group: 'geometry', title: 'Geometry' },
+]
+
+/** Those that were changed in a photo. Repairs only fit the photo they were made for. */
+export function groupsToCopy(state: QuickFixState | null | undefined) {
+  if (!state) return []
+  const layers = withFraming(state, createDefaultQuickFixState()).layers
+  return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
+}
+
+/** Replaces the chosen groups of `target`. The caller fits the crop to the photo. */
+export function copyGroups(
+  source: QuickFixState,
+  target: QuickFixState,
+  groups: ReadonlySet<QuickFixGroupKey>
+): QuickFixState {
+  const next: Record<string, unknown> = { ...target }
+  for (const group of groups) next[group] = source[group]
+  next.retouch = target.retouch
+  if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
+  return cloneQuickFixState(next as QuickFixState)
+}
+
 /** The photo without edits, framed as it is now. */
 export const withoutLook = (state: QuickFixState): QuickFixState => ({
   ...withFraming(createDefaultQuickFixState(), state),

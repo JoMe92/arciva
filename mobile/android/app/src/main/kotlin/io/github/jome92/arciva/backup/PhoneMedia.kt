@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -24,15 +25,27 @@ class PhonePhoto(
     modified: Long,
     val albumId: String,
     val albumName: String,
+    override val project: String? = null,
 ) : SourceFile {
     override val key = uri.toString()
     override val version = "$size-$modified"
 
     override fun open(): InputStream {
         // Android removes the place from what apps read, unless they ask for the original.
-        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(uri) else uri
+        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mayReadPlaces()) {
+            MediaStore.setRequireOriginal(uri)
+        } else {
+            uri
+        }
         return context.contentResolver.openInputStream(original) ?: throw FileNotFoundException(key)
     }
+
+    // Copies that the app has made itself are complete also without it.
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun mayReadPlaces() = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_MEDIA_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
 }
 
 /** The gallery of the phone. */
@@ -42,7 +55,7 @@ class PhoneMedia(private val context: Context) {
     }
 
     /** The newest first. Without files that other apps are still writing. */
-    fun photos(): List<PhonePhoto> {
+    fun photos(imports: List<ImportFolder> = emptyList()): List<PhonePhoto> {
         val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columns = listOfNotNull(
             FileColumns._ID,
@@ -59,25 +72,33 @@ class PhoneMedia(private val context: Context) {
         context.contentResolver.query(
             MediaStore.Files.getContentUri("external"),
             columns.toTypedArray(),
-            "${FileColumns.MEDIA_TYPE} IN (?, ?) AND ${MediaColumns.SIZE} > 0",
+            // Android does not know every RAW format as an image.
+            "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
+                (if (withPath) " OR ${MediaColumns.RELATIVE_PATH} LIKE '$IMPORTS/%'" else "") +
+                ") AND ${MediaColumns.SIZE} > 0",
             arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
             "${MediaColumns.DATE_ADDED} DESC",
         )?.use { row ->
             while (row.moveToNext()) {
                 val film = row.getInt(1) == FileColumns.MEDIA_TYPE_VIDEO
-                val collection =
-                    if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val collection = when (row.getInt(1)) {
+                    FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    else -> MediaStore.Files.getContentUri("external")
+                }
                 val album = row.getString(7) ?: "Phone"
+                val folder = if (withPath) row.getString(8)?.trim('/')?.ifEmpty { null } else album
                 photos += PhonePhoto(
                     context,
                     ContentUris.withAppendedId(collection, row.getLong(0)),
                     name = row.getString(2) ?: "photo",
                     type = row.getString(3) ?: if (film) "video/mp4" else "image/jpeg",
-                    folder = if (withPath) row.getString(8)?.trim('/')?.ifEmpty { null } else album,
+                    folder = folder,
                     size = row.getLong(4),
                     modified = row.getLong(5),
                     albumId = row.getString(6) ?: "",
                     albumName = album,
+                    project = importOf(folder, imports)?.project,
                 )
             }
         }
@@ -85,6 +106,12 @@ class PhoneMedia(private val context: Context) {
     }
 
     companion object {
+        /** Here is what was copied from memory cards. */
+        const val IMPORTS = "DCIM/Arciva"
+
+        fun importOf(folder: String?, imports: List<ImportFolder>) =
+            folder?.let { imports.firstOrNull { import -> folder == import.path || folder.startsWith("${import.path}/") } }
+
         private const val BUCKET_ID = "bucket_id"
         private const val BUCKET_NAME = "bucket_display_name"
 

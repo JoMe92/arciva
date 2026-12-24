@@ -84,12 +84,17 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         putNull("token")
     }
 
-    override fun fail(file: SourceFile, reason: String) {
+    /** Without a checksum, for what is only copied. */
+    fun keepDone(file: SourceFile) = replace(file, DONE, null)
+
+    override fun fail(file: SourceFile, reason: String) = replace(file, FAILED, reason)
+
+    private fun replace(file: SourceFile, state: String, reason: String?) {
         val row = ContentValues().apply {
             put("account", account)
             put("file", file.key)
             put("version", file.version)
-            put("state", FAILED)
+            put("state", state)
             put("reason", reason)
         }
         database.writableDatabase.insertWithOnConflict("files", null, row, SQLiteDatabase.CONFLICT_REPLACE)

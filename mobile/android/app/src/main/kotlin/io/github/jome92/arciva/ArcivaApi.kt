@@ -37,19 +37,31 @@ class ArcivaApi(private val origin: String, private val cookies: Cookies) {
             .associate { it.getString("sha256") to it.getString("state") }
     }
 
-    fun begin(name: String, type: String, folder: String?, size: Long, sha256: String): OpenUpload {
+    fun begin(
+        name: String,
+        type: String,
+        folder: String?,
+        size: Long,
+        sha256: String,
+        project: String? = null,
+    ): OpenUpload {
         val body = JSONObject()
             .put("filename", name)
             .put("mime", type)
             .put("size_bytes", size)
             .put("sha256", sha256)
             .put("folder", folder ?: JSONObject.NULL)
-        val answer = request("POST", "/v1/uploads/init", body)
+        val answer = request("POST", (if (project == null) "/v1" else "/v1/projects/$project") + "/uploads/init", body)
         return OpenUpload(
             answer.getString("asset_id"),
             answer.getString("upload_token"),
             answer.optBoolean("known"),
         )
+    }
+
+    /** Can be called again: the server keeps the project that has this ID. */
+    fun createProject(id: String, title: String) {
+        request("POST", "/v1/projects", JSONObject().put("id", id).put("title", title))
     }
 
     fun received(upload: OpenUpload): Received {

@@ -1,0 +1,156 @@
+package io.github.jome92.arciva.card
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import androidx.work.ExistingWorkPolicy
+import androidx.work.WorkerParameters
+import io.github.jome92.arciva.ApiError
+import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.R
+import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.UnreadableFile
+import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.backup.BackupDatabase
+import io.github.jome92.arciva.backup.BackupLog
+import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.LongWorker
+import io.github.jome92.arciva.backup.Sender
+import io.github.jome92.arciva.backup.SourceFile
+import java.io.IOException
+
+/** Imports a memory card or drive, as [CardSettings] says. */
+class CardWorker(context: Context, parameters: WorkerParameters) :
+    LongWorker(context, parameters, R.string.card_running, notificationId = 2) {
+    /** For the interface. */
+    class Progress(val name: String, val done: Int, val total: Int, val bytes: Long, val totalBytes: Long)
+
+    private val settings = CardSettings(context)
+
+    override fun doWork(): Result {
+        val card = settings.current ?: return Result.success()
+        settings.clearFailures()
+        showInForeground()
+        return try {
+            val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+            val finished = if (card.copy) copy(card, files) else send(card, files)
+            if (finished) end(null) else Result.retry()
+        } catch (error: ApiError) {
+            if (error.status == 401) return end("signed-out")
+            settings.problem = error.message
+            Result.retry()
+        } catch (_: CardGone) {
+            end("card-gone")
+        } catch (_: NoSpace) {
+            end("no-space")
+        } catch (_: OtherAccount) {
+            end("other-account")
+        } catch (_: IOException) {
+            settings.problem = "no-connection"
+            Result.retry()
+        } finally {
+            progress = null
+        }
+    }
+
+    /** With a problem, the user has to do something and starts it again. */
+    private fun end(problem: String?): Result {
+        settings.problem = problem
+        settings.finished = true
+        return Result.success()
+    }
+
+    private fun copy(card: CardImport, files: List<CardFile>): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw NoSpace()
+        val log = BackupLog(BackupDatabase.of(applicationContext), "copies ${card.folder}")
+        val copies = PhoneCopies(applicationContext.contentResolver, ::isStopped)
+        val count = Count(files)
+        val backup = BackupSettings(applicationContext)
+        // First, so that a photo is never copied without anybody knowing where it belongs.
+        backup.addImport(card.account, card.folder, card.project, card.title)
+        val entries = log.entries()
+        for (file in files) {
+            if (isStopped) return false
+            val folder = listOfNotNull(card.folder, file.folder).joinToString("/")
+            val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == BackupLog.DONE }
+            if (entry == null && !copies.has(file, folder)) {
+                try {
+                    if (!copies.copy(file, folder, file.modified) { count.show(file, it) }) return false
+                } catch (error: UnreadableFile) {
+                    // One bad file, or somebody has pulled out the card.
+                    if (!isThere(card)) throw CardGone()
+                    log.fail(file, "The file cannot be read.")
+                    settings.addFailure(file.name, "The file cannot be read.")
+                    count.finish(file)
+                    continue
+                } catch (_: IOException) {
+                    throw NoSpace()
+                }
+            }
+            log.keepDone(file)
+            count.finish(file)
+        }
+        BackupSchedule.run(applicationContext, policy = ExistingWorkPolicy.APPEND_OR_REPLACE)
+        return true
+    }
+
+    private fun send(card: CardImport, files: List<CardFile>): Boolean {
+        val origin = Server.saved(applicationContext) ?: throw IOException()
+        val api = ArcivaApi(origin, WebCookies(origin))
+        if (api.account() != card.account) throw OtherAccount()
+        if (card.project != null && card.title != null) api.createProject(card.project, card.title)
+        val log = BackupLog(BackupDatabase.of(applicationContext), "$origin ${card.account} card")
+        val entries = log.entries()
+        val count = Count(files)
+        val (done, waiting) = files.partition {
+            entries[it.key]?.run { version == it.version && state == BackupLog.DONE } ?: false
+        }
+        done.forEach(count::finish)
+        val sender = Sender(api, log, ::isStopped, onFinished = { file, reason ->
+            if (reason != null) {
+                if (!isThere(card)) throw CardGone()
+                settings.addFailure(file.name, reason)
+            }
+            count.finish(file)
+        }) { file, sent -> count.show(file, sent) }
+        return sender.send(waiting.asSequence())
+    }
+
+    private fun isThere(card: CardImport) = try {
+        Card(applicationContext, Uri.parse(card.tree)).files().isNotEmpty()
+    } catch (_: IOException) {
+        false
+    }
+
+    private inner class Count(files: List<SourceFile>) {
+        private val total = files.size
+        private val totalBytes = files.sumOf { it.size }
+        private var done = 0
+        private var bytes = 0L
+
+        fun show(file: SourceFile, part: Long) {
+            progress = Progress(file.name, done, total, bytes + part, totalBytes)
+            showProgress("${done + 1} / $total")
+        }
+
+        fun finish(file: SourceFile) {
+            done++
+            bytes += file.size
+            settings.done = done
+            progress = Progress(file.name, done, total, bytes, totalBytes)
+        }
+    }
+
+    private class CardGone : RuntimeException()
+    private class NoSpace : RuntimeException()
+    private class OtherAccount : RuntimeException()
+
+    companion object {
+        const val RUN = "card"
+
+        @Volatile
+        var progress: Progress? = null
+            private set
+    }
+}

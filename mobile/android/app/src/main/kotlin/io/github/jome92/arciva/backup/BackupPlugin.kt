@@ -109,24 +109,26 @@ class BackupPlugin : Plugin() {
             .put("completedAt", settings.completedAt)
         val media = PhoneMedia(context)
         answer.put("permitted", media.isPermitted())
-        if (!media.isPermitted()) return answer
+        // Without the permission, Android shows only what the app has copied from cards.
+        if (!media.isPermitted() && settings.imports.isEmpty()) return answer
 
+        val account = settings.account ?: settings.imports.lastOrNull()?.account
         val photos = media.photos()
-        val chosen = PhoneMedia.chosen(photos, settings.albums)
-        val chosenAlbums = chosen.mapTo(mutableSetOf(), PhonePhoto::albumId) + settings.albums.orEmpty()
+        val chosen = BackupWorker.wanted(media, settings, account)
+        val chosenAlbums = PhoneMedia.chosen(photos, settings.albums).mapTo(mutableSetOf(), PhonePhoto::albumId) + settings.albums.orEmpty()
         val albums = photos.groupBy(PhonePhoto::albumId).map { (id, inside) ->
             JSObject().put("id", id).put("name", inside.first().albumName)
                 .put("photos", inside.size).put("chosen", id in chosenAlbums)
         }
-        val entries = settings.account?.let { account ->
-            BackupLog(BackupDatabase.of(context), "${Server.saved(context)} $account").entries()
+        val entries = account?.let {
+            BackupLog(BackupDatabase.of(context), "${Server.saved(context)} $it").entries()
         }.orEmpty()
         val failed = chosen.mapNotNull { photo ->
             entries[photo.key]
                 ?.takeIf { it.state == BackupLog.FAILED && it.version == photo.version }
                 ?.let { JSObject().put("name", photo.name).put("reason", it.reason) }
         }
-        val waiting = BackupWorker.waiting(photos, settings.albums, entries).size
+        val waiting = BackupWorker.waiting(chosen, entries).size
         BackupWorker.progress?.let {
             answer.put("sending", JSObject().put("name", it.name).put("sent", it.sent).put("size", it.size))
         }

@@ -64,6 +64,25 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 - **WHEN** a file is too large for the server or cannot be read
 - **THEN** the other files are sent, and the settings name the file and the reason
 
+### Requirement: Memory cards and drives
+The app SHALL import photos and videos from a folder of a connected memory card or drive, into the library or a project. The user SHALL be able to have them copied to the phone first. Each copy SHALL be compared with the card. Nothing on the card SHALL be changed.
+
+#### Scenario: Card without a connection
+- **WHEN** a user copies a card to the phone for a new project while no server can be reached
+- **THEN** the card can be taken out after the copies, and the photos arrive in the project once the backup reaches the server
+
+#### Scenario: Card is pulled out
+- **WHEN** the card is pulled out during the import
+- **THEN** the import stops with a message, and goes on with the missing files once it is connected again
+
+#### Scenario: Too little space on the phone
+- **WHEN** the files do not fit on the phone
+- **THEN** the app only offers to send them directly from the card
+
+#### Scenario: Another project with the same name
+- **WHEN** photos of an import still wait on the phone, and another project with the same name gets photos of a card
+- **THEN** every photo arrives in its own project
+
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.
 

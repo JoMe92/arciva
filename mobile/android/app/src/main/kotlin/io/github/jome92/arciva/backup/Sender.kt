@@ -19,6 +19,9 @@ interface SourceFile {
     val type: String
     val folder: String?
 
+    /** The project that the user has chosen for it. */
+    val project: String? get() = null
+
     /** About the size. The file itself says it exactly. */
     val size: Long
 
@@ -44,6 +47,8 @@ class Sender(
     private val api: ArcivaApi,
     private val log: SentLog,
     private val stopped: () -> Boolean = { false },
+    /** The server has the file, or the reason why it does not get it. */
+    private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long) -> Unit = { _, _ -> },
 ) {
     private class Stopped : Exception()
@@ -61,8 +66,12 @@ class Sender(
                 for ((file, checksum) in checksums) {
                     checkStopped()
                     // Only new files. The others are there, or the user has deleted them on purpose.
-                    if (states[checksum.sha256] == "new") attempt(file) { upload(file, checksum) }
-                    else log.finish(file)
+                    // For a project, it is an import that somebody has asked for.
+                    if (states[checksum.sha256] == "new" || file.project != null) {
+                        attempt(file) { upload(file, checksum) }
+                    } else {
+                        finish(file)
+                    }
                 }
             }
             return true
@@ -91,12 +100,22 @@ class Sender(
     private fun <T> attempt(file: SourceFile, action: () -> T): T? = try {
         action()
     } catch (error: UnreadableFile) {
-        log.fail(file, "The file cannot be read.")
+        fail(file, "The file cannot be read.")
         null
     } catch (error: ApiError) {
         if (error.status !in FAULT_OF_THE_FILE) throw error
-        log.fail(file, error.message.orEmpty())
+        fail(file, error.message.orEmpty())
         null
+    }
+
+    private fun finish(file: SourceFile) {
+        log.finish(file)
+        onFinished(file, null)
+    }
+
+    private fun fail(file: SourceFile, reason: String) {
+        log.fail(file, reason)
+        onFinished(file, reason)
     }
 
     private fun checksum(file: SourceFile): Checksum = log.checksum(file) ?: run {
@@ -131,13 +150,25 @@ class Sender(
             }
         }
         if (upload == null) {
-            upload = api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256)
+            upload = begin(file, checksum)
             log.keepUpload(file, upload)
             received = ArcivaApi.Received(0, upload.known)
         }
         if (!received.complete) sendRest(file, upload, received.bytes, checksum.size)
         api.complete(upload)
-        log.finish(file)
+        finish(file)
+    }
+
+    private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {
+        fun begin(project: String?) =
+            api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project)
+        return try {
+            begin(file.project)
+        } catch (error: ApiError) {
+            if (error.status != 404 || file.project == null) throw error
+            // Somebody has deleted the project. The photo is safe in the library.
+            begin(null)
+        }
     }
 
     private fun sendRest(file: SourceFile, upload: OpenUpload, offset: Long, size: Long) {

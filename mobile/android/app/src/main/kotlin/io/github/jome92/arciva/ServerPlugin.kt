@@ -44,6 +44,7 @@ class ServerPlugin : Plugin() {
     fun disconnect(call: PluginCall) {
         // The photos are for this server. Another one gets them only if the user wants it.
         BackupSettings(context).account = null
+        BackupSettings(context).forgetImports()
         BackupSchedule.update(context)
         Server.save(context, null)
         call.resolve()

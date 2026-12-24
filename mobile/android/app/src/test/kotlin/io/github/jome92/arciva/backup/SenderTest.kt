@@ -26,7 +26,12 @@ import org.junit.Test
 private fun sha(bytes: ByteArray) =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-private class Photo(override val name: String, val bytes: ByteArray, val broken: Boolean = false) : SourceFile {
+private class Photo(
+    override val name: String,
+    val bytes: ByteArray,
+    val broken: Boolean = false,
+    override val project: String? = null,
+) : SourceFile {
     override val key = name
     override val version = "1"
     override val type = "image/jpeg"
@@ -57,6 +62,7 @@ private class FakeArciva : Dispatcher() {
     val parts = mutableMapOf<String, ByteArray>()
     val stored = mutableListOf<ByteArray>()
     val announced = mutableListOf<JSONObject>()
+    val paths = mutableListOf<String>()
     var signedIn = true
     var breaksAfterPart = false
     var tooLarge = false
@@ -81,7 +87,9 @@ private class FakeArciva : Dispatcher() {
                 }
                 json(JSONObject().put("files", JSONArray(files)))
             }
-            path == "/v1/uploads/init" -> {
+            path.endsWith("/uploads/init") -> {
+                if (path == "/v1/projects/gone/uploads/init") return error(404, "Project not found")
+                paths += path
                 if (tooLarge) return error(413, "The file is larger than 1 MB.")
                 announced += JSONObject(request.body.readUtf8())
                 parts["${++number}"] = ByteArray(0)
@@ -162,6 +170,16 @@ class SenderTest {
         assertTrue(send(*photos.toTypedArray()))
         assertEquals(photos.map { it.name }, log.finished)
         assertTrue(arciva.announced.isEmpty())
+    }
+
+    @Test
+    fun putsPhotosIntoTheirProject() {
+        val known = Photo("known.jpg", bytes(1_000), project = "7")
+        // The user imports it on purpose, so it is also added if the library has it.
+        arciva.states[sha(known.bytes)] = "present"
+        assertTrue(send(known, Photo("late.jpg", bytes(2_000), project = "gone")))
+        assertEquals(listOf("/v1/projects/7/uploads/init", "/v1/uploads/init"), arciva.paths)
+        assertEquals(listOf("known.jpg", "late.jpg"), log.finished)
     }
 
     @Test

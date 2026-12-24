@@ -7,6 +7,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.CookieManager
 import androidx.exifinterface.media.ExifInterface
@@ -47,13 +48,16 @@ class AppTest {
     @Volatile
     private var signedIn = false
     private val announced = CopyOnWriteArrayList<JSONObject>()
+    private val paths = CopyOnWriteArrayList<String>()
     private val arrived = CopyOnWriteArrayList<ByteArray>()
 
     /** Answers like Arciva, and repeats what it got. */
     private val arciva = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
+            request.path?.let { paths += it }
             return when (request.path) {
+                "/v1/projects" -> json.setBody(request.body.readUtf8())
                 "/health" -> json.setBody("""{"ok": true}""")
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
@@ -65,7 +69,7 @@ class AppTest {
                     }
                     json.setBody(JSONObject().put("files", JSONArray(files)).toString())
                 }
-                "/v1/uploads/init" -> {
+                "/v1/uploads/init", "/v1/projects/7/uploads/init", "/v1/projects/8/uploads/init" -> {
                     announced += JSONObject(request.body.readUtf8())
                     json.setResponseCode(201).setBody("""{"asset_id": "7", "upload_token": "t"}""")
                 }
@@ -247,6 +251,52 @@ class AppTest {
             BackupSettings(context).account = null
             BackupSchedule.update(context)
             shell("rm $target")
+        }
+    }
+
+    /** Both ways: over the phone, and directly. The project does not exist yet. */
+    @Test
+    fun importsACardIntoAProject() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val folder = File(TestCard.root(context), "DCIM/100_FUJI").apply { mkdirs() }
+        val photo = ByteArray(700_000) { (it * 7).toByte() }
+        File(folder, "DSCF1.RAF").writeBytes(photo)
+        File(folder, "DSCF1.JPG").writeBytes(photo.copyOf(5_000))
+        File(folder, "INDEX.BDM").writeBytes(photo.copyOf(10))
+        val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
+        val title = "Party ${System.currentTimeMillis()}"
+        try {
+            signedIn = true
+            Server.save(context, origin)
+            BackupSettings(context).mobileData = true
+            open()
+            waitFor("page of the server", "location.origin", "\"$origin\"")
+            for ((project, copy) in listOf("7" to true, "8" to false)) {
+                announced.clear()
+                arrived.clear()
+                val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
+                    .put("project", project).put("title", title).put("copy", copy).put("photos", 2)
+                assertEquals("ok:$copy", await("Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"))
+                val end = System.currentTimeMillis() + 90_000
+                while (arrived.size < 2 && System.currentTimeMillis() < end) Thread.sleep(250)
+                val state = await("Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => JSON.stringify(x))")
+                assertEquals("copy $copy: $state", 2, arrived.size)
+                assertEquals(setOf("DSCF1.RAF", "DSCF1.JPG"), announced.map { it.getString("filename") }.toSet())
+                assertArrayEquals(photo, arrived[announced.indexOfFirst { it.getString("filename") == "DSCF1.RAF" }])
+                assertEquals(2, paths.count { it == "/v1/projects/$project/uploads/init" })
+                val finished = "Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => x.finished)"
+                while (await(finished) != "ok:true" && System.currentTimeMillis() < end) Thread.sleep(250)
+                assertEquals("ok:true", await(finished))
+            }
+        } finally {
+            TestCard.root(context).deleteRecursively()
+            BackupSettings(context).forgetImports()
+            BackupSchedule.update(context)
+            context.contentResolver.delete(
+                MediaStore.Files.getContentUri("external"),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf("${PhoneMedia.IMPORTS}/$title%"),
+            )
         }
     }
 

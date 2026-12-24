@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { CreationAsset, CreationDocument, CreationFilm } from '../../shared/api/creations'
+import { trapTab } from '../../shared/trapTab'
+import { FADE_SECONDS, filmLength, MOTION, photoIdsOf, secondsOf, timeLabel } from './document'
+import PageView from './PageView'
+import { usePictures } from './usePictures'
+
+/** Plays the pages in the browser. The exported film looks the same. */
+export default function FilmPreview({
+  document: { pages, size },
+  film,
+  photos,
+  first = 0,
+  onClose,
+}: {
+  document: CreationDocument
+  film: CreationFilm
+  photos: CreationAsset[]
+  /** The page it begins with. */
+  first?: number
+  onClose: () => void
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(first)
+  const [playing, setPlaying] = useState(true)
+  const page = pages[shown]
+  const seconds = secondsOf(page, film)
+
+  // Only the pages around this one, because many large pictures fill the memory of a phone.
+  const near = pages.slice(Math.max(0, shown - 1), shown + 2)
+  const ids = new Set(photoIdsOf(near))
+  const pictures = usePictures(
+    useSteady(
+      photos.filter(({ id }) => ids.has(id)),
+      [...ids].join()
+    )
+  )
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = setTimeout(() => {
+      if (shown + 1 < pages.length) setShown(shown + 1)
+      else setPlaying(false)
+    }, seconds * 1000)
+    return () => clearTimeout(timer)
+  }, [playing, shown, seconds, pages.length])
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+    return () => before?.focus({ preventScroll: true })
+  }, [])
+
+  const go = (to: number) => setShown(Math.min(pages.length - 1, Math.max(0, to)))
+  const play = () => {
+    if (!playing && shown === pages.length - 1) setShown(0)
+    setPlaying(!playing)
+  }
+  const over = Math.min(FADE_SECONDS, seconds / 2)
+  return createPortal(
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Preview of the film"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+        else if (event.key === 'ArrowRight') go(shown + 1)
+        else if (event.key === 'ArrowLeft') go(shown - 1)
+        else trapTab(event, dialogRef.current)
+      }}
+      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-black text-white outline-none"
+    >
+      <div
+        className="flex min-h-0 flex-1 items-center justify-center"
+        style={{ containerType: 'size' }}
+      >
+        <div
+          className="relative overflow-hidden"
+          style={{
+            width: `min(100cqw, 100cqh * ${size.width / size.height})`,
+            aspectRatio: `${size.width} / ${size.height}`,
+          }}
+        >
+          {[shown - 1, shown].map((index) =>
+            pages[index] ? (
+              <div
+                key={index}
+                className={`absolute inset-0 ${index === shown && index > 0 && film.transition === 'fade' ? 'film-fade' : ''}`}
+                style={{ animationDuration: `${over}s` }}
+              >
+                <div
+                  className={film.motion ? 'film-motion' : ''}
+                  style={
+                    {
+                      '--film-from': index % 2 ? 1 + MOTION : 1,
+                      '--film-to': index % 2 ? 1 : 1 + MOTION,
+                      animationDuration: `${secondsOf(pages[index], film) + FADE_SECONDS}s`,
+                      animationPlayState: playing ? 'running' : 'paused',
+                    } as React.CSSProperties
+                  }
+                >
+                  <PageView size={size} page={pages[index]} pictures={pictures} />
+                </div>
+              </div>
+            ) : null
+          )}
+        </div>
+      </div>
+      <div className="flex flex-none items-center gap-2 p-3">
+        <button type="button" onClick={play} className="btn btn--photo">
+          {playing ? 'Pause' : 'Play'}
+        </button>
+        <span className="flex-1 text-xs tabular-nums">
+          {shown + 1} of {pages.length} · {timeLabel(filmLength(pages, film))}
+        </span>
+        <button type="button" onClick={onClose} className="btn btn--photo">
+          Close
+        </button>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+/** The same list until its key changes, so that nothing is rendered again. */
+function useSteady<T>(list: T[], key: string): T[] {
+  const [kept, setKept] = useState({ key, list })
+  if (kept.key === key) return kept.list
+  setKept({ key, list })
+  return list
+}

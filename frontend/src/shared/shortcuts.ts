@@ -98,7 +98,7 @@ const PROJECT: ShortcutSection[] = [
 ]
 
 const CREATION: ShortcutSection = {
-  title: 'Collages and posts',
+  title: 'Collages, posts and films',
   keys: [
     ['Tab', 'Go to the next photo or text'],
     ['Arrows', 'Move what is chosen, with Shift ten times as far'],

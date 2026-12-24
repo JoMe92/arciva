@@ -25,9 +25,11 @@ def scale_of(size: schemas.CreationSize) -> float:
     return min(scale, MAX_PAGE_EDGE / max(size.width, size.height))
 
 
-def long_edges(document: schemas.CreationDocument) -> dict[UUID, int]:
+def long_edges(
+    document: schemas.CreationDocument, scale: float | None = None
+) -> dict[UUID, int]:
     """In which size each photo is needed, for its largest place."""
-    scale = scale_of(document.size)
+    scale = scale or scale_of(document.size)
     edges: dict[UUID, int] = {}
     for page in document.pages:
         for item in page.items:
@@ -114,8 +116,9 @@ def draw_page(
     size: schemas.CreationSize,
     page: schemas.CreationPage,
     photos: Mapping[UUID, Path],
+    scale: float | None = None,
 ) -> Image.Image:
-    scale = scale_of(size)
+    scale = scale or scale_of(size)
     paper = Image.new(
         "RGB", (round(size.width * scale), round(size.height * scale)), page.background
     )

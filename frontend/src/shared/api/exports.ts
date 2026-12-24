@@ -68,6 +68,8 @@ export type ExportPhotosPayload = ExportFinish & {
 export type ExportProgressSnapshot = {
   completed: number
   total: number
+  /** Of the whole work, also of what comes after the photos. */
+  percent?: number
 }
 
 export type ExportJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
@@ -284,7 +286,7 @@ async function followJob(
     // The first answer without a pause: a single photo is finished by then.
     if (job !== created) await delay(PAUSE_MS, options.signal)
     job = await nextState(job, options.signal)
-    options.onProgress?.({ completed: job.exported_files ?? 0, total })
+    options.onProgress?.({ completed: job.exported_files ?? 0, total, percent: job.progress })
   }
   if (job.status !== 'completed') {
     const message = job.error_message ?? 'Export failed.'
@@ -297,10 +299,15 @@ async function followJob(
 /** Waits on the server until another photo or the whole export is finished. */
 async function nextState(job: ExportJobRecord, signal?: AbortSignal): Promise<ExportJobRecord> {
   const known = job.exported_files ?? 0
-  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}`), {
-    credentials: 'include',
-    signal,
-  })
+  const res = await fetch(
+    requireBase(
+      `${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}&known_progress=${job.progress ?? 0}`
+    ),
+    {
+      credentials: 'include',
+      signal,
+    }
+  )
   if (!res.ok) {
     throw await errorFrom(res)
   }

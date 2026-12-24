@@ -12,11 +12,15 @@ const FORMATS: { value: CreationFormat; label: string }[] = [
   { value: 'PNG', label: 'PNG' },
   { value: 'PDF', label: 'PDF' },
 ]
+const FILM_FORMATS = [{ value: 'MP4' as const, label: 'Film (MP4)' }, ...FORMATS]
+/** Formats that have all pages in one file. */
+const ONE_FILE: CreationFormat[] = ['PDF', 'MP4']
 
 const HINTS: Record<CreationFormat, string> = {
   JPEG: 'For social media, messages and most print shops.',
   PNG: 'Without any loss, but with large files.',
   PDF: 'All pages in one file, for printing.',
+  MP4: 'Full HD, for phones, televisions and social media. A minute of film can take several minutes.',
 }
 
 /** Makes the finished files, and shares or saves them. */
@@ -24,18 +28,22 @@ export default function ExportCreationDialog({
   id,
   unit,
   pages,
+  film = false,
   save,
   onClose,
 }: {
   id: string
   unit: CreationSize['unit']
   pages: number
+  film?: boolean
   /** Brings the last changes to the server. */
   save: () => Promise<boolean>
   onClose: () => void
 }) {
   const formId = useId()
-  const [format, setFormat] = useState<CreationFormat>(unit === 'mm' ? 'PDF' : 'JPEG')
+  const [format, setFormat] = useState<CreationFormat>(
+    film ? 'MP4' : unit === 'mm' ? 'PDF' : 'JPEG'
+  )
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [files, setFiles] = useState<File[] | null>(null)
@@ -58,7 +66,12 @@ export default function ExportCreationDialog({
           { format },
           {
             signal,
-            onProgress: ({ completed, total }) => setProgress(`${completed} of ${total} photos…`),
+            onProgress: ({ completed, total, percent = 0 }) =>
+              setProgress(
+                format === 'MP4'
+                  ? `Making the film, ${percent} %`
+                  : `${completed} of ${total} photos…`
+              ),
           }
         )
         triggerBrowserDownload(file.url, file.filename)
@@ -67,12 +80,26 @@ export default function ExportCreationDialog({
       }
       // Phones can do little with an archive, so they get each image on its own.
       const made: File[] = []
-      const parts = format === 'PDF' || pages === 1 ? [undefined] : [...Array(pages).keys()]
+      const parts =
+        ONE_FILE.includes(format) || pages === 1 ? [undefined] : [...Array(pages).keys()]
       for (const index of parts) {
         setProgress(index === undefined ? 'Creating the file…' : `${index + 1} of ${pages} images…`)
         const page = index === undefined ? undefined : index + 1
         made.push(
-          await fetchExportedFile(await exportCreation(id, { format, page }, { signal }), signal)
+          await fetchExportedFile(
+            await exportCreation(
+              id,
+              { format, page },
+              {
+                signal,
+                onProgress:
+                  format === 'MP4'
+                    ? ({ percent = 0 }) => setProgress(`Making the film, ${percent} %`)
+                    : undefined,
+              }
+            ),
+            signal
+          )
         )
       }
       // The share sheet only opens right after a tap, which was too long ago.
@@ -124,7 +151,7 @@ export default function ExportCreationDialog({
         <SegmentedChoice
           label="File"
           name="creation-format"
-          options={FORMATS}
+          options={film ? FILM_FORMATS : FORMATS}
           value={format}
           onChange={(next) => {
             if (progress !== null) return
@@ -134,7 +161,7 @@ export default function ExportCreationDialog({
         />
         <p className="field-hint">
           {HINTS[format]}
-          {pages > 1 && format !== 'PDF'
+          {pages > 1 && !ONE_FILE.includes(format)
             ? ` ${pages} images${sharing ? '' : ' in a ZIP archive'}.`
             : ''}
         </p>

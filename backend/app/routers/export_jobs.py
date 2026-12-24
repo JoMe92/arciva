@@ -163,6 +163,13 @@ async def get_export_job(
         description="Answer only when more files than these are finished, the job has "
         "ended, or some seconds have passed.",
     ),
+    known_progress: int = Query(
+        100,
+        ge=0,
+        le=100,
+        description="Answer also when the progress is more than this. A film goes on "
+        "after its photos are finished.",
+    ),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -183,6 +190,7 @@ async def get_export_job(
             known_files is None
             or job.status not in _ACTIVE
             or job.exported_files > known_files
+            or job.progress > known_progress
             or time.monotonic() >= end
         ):
             return _serialize_job(job)

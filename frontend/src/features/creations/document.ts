@@ -1,5 +1,6 @@
 import type {
   CreationDocument,
+  CreationFilm,
   CreationItem,
   CreationPage,
   CreationPhoto,
@@ -24,6 +25,7 @@ export const FORMAT_GROUPS: { label: string; formats: Format[] }[] = [
       { id: 'tall', label: 'Portrait 3:4', width: 2160, height: 2880, unit: 'px' },
       { id: 'square', label: 'Square 1:1', width: 2160, height: 2160, unit: 'px' },
       { id: 'landscape', label: 'Landscape 1.91:1', width: 2160, height: 1131, unit: 'px' },
+      { id: 'wide', label: 'Television, YouTube 16:9', width: 3840, height: 2160, unit: 'px' },
       {
         id: 'story',
         label: 'Story, Reel, TikTok 9:16',
@@ -83,6 +85,26 @@ export type Spacing = {
   gap: number
 }
 export const NORMAL_SPACING: Spacing = { border: 0.05, gap: 0.025 }
+const NO_SPACING: Spacing = { border: 0, gap: 0 }
+
+export const NEW_FILM: CreationFilm = { seconds: 4, transition: 'fade', motion: true }
+/** The same limits as on the server. */
+export const FILM_SECONDS = [1, 60] as const
+export const MAX_FILM_MINUTES = 15
+/** How long a transition takes, and how much larger a page becomes, as on the server. */
+export const FADE_SECONDS = 0.8
+export const MOTION = 0.08
+
+export const secondsOf = (page: CreationPage, film: CreationFilm) => page.seconds ?? film.seconds
+
+export const filmLength = (pages: CreationPage[], film: CreationFilm) =>
+  pages.reduce((sum, page) => sum + secondsOf(page, film), 0)
+
+/** Like "1:05". */
+export const timeLabel = (seconds: number) => {
+  const whole = Math.round(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
 
 /** The space that the photos of a page have, or the usual one if they lie freely. */
 export function spacingOf({ items }: CreationPage, { width, height }: CreationSize): Spacing {
@@ -141,7 +163,7 @@ const EMPTY_PLACE = { x: 0, y: 0, width: 1, height: 1 }
 export function newDocument(
   photoIds: string[],
   { width, height, unit }: CreationSize,
-  options: { perPage: number; fill: boolean; ratios: Ratios }
+  options: { perPage: number; fill: boolean; ratios: Ratios; film?: boolean }
 ): CreationDocument {
   const size = { width, height, unit }
   const pages: CreationPage[] = []
@@ -149,16 +171,26 @@ export function newDocument(
     const items = photoIds
       .slice(first, first + options.perPage)
       .map((id) => newPhoto(id, EMPTY_PLACE, options.fill))
-    const page: CreationPage = { background: '#ffffff', items }
-    pages.push(arrange(page, size, options.ratios, NORMAL_SPACING))
+    const page: CreationPage = { background: options.film ? '#000000' : '#ffffff', items }
+    pages.push(arrange(page, size, options.ratios, options.film ? NO_SPACING : NORMAL_SPACING))
   }
-  return { version: 1, size, pages }
+  return { version: 1, size, pages, ...(options.film ? { film: NEW_FILM } : {}) }
 }
 
 export const textHeight = ({ text, size }: Pick<CreationText, 'text' | 'size'>) =>
   text.split('\n').length * size * LINE_HEIGHT
 
-export function newText({ width, height, unit }: CreationSize): CreationText {
+/** Whether black letters can hardly be read on a color like "#1f1e1b". */
+const isDark = (color: string) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+  return 0.3 * red + 0.6 * green + 0.1 * blue < 110
+}
+
+export function newText(
+  { width, height, unit }: CreationSize,
+  background = '#ffffff'
+): CreationText {
+  const color = isDark(background) ? '#ffffff' : '#1f1e1b'
   const size = Math.max(1, roundTo(Math.min(width, height) * 0.06, unit))
   const text = 'Your text'
   const place = {
@@ -167,7 +199,7 @@ export function newText({ width, height, unit }: CreationSize): CreationText {
     width: width * 0.8,
     height: size * LINE_HEIGHT,
   }
-  return rounded({ type: 'text', text, size, color: '#1f1e1b', align: 'center', ...place }, unit)
+  return rounded({ type: 'text', text, size, color, align: 'center', ...place }, unit)
 }
 
 /** Another size of the page: everything stays together, in the middle. */

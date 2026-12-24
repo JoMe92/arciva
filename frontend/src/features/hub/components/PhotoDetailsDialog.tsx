@@ -3,6 +3,7 @@ import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { captureTime } from '../../../shared/captureTime'
+import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../workspace/photoFacts'
@@ -10,6 +11,7 @@ import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../work
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
   onChangeDate: () => void
+  onChangePlace: () => void
   onChangeTexts: () => void
   onClose: () => void
 }
@@ -18,6 +20,7 @@ type PhotoDetailsDialogProps = {
 export default function PhotoDetailsDialog({
   photo,
   onChangeDate,
+  onChangePlace,
   onChangeTexts,
   onClose,
 }: PhotoDetailsDialogProps) {
@@ -30,23 +33,7 @@ export default function PhotoDetailsDialog({
     type: photo.type,
     capturedAt: captureTime(photo.taken_at),
     importedAt: photo.created_at,
-  }).map((fact) =>
-    fact.label === 'Capture Date'
-      ? {
-          ...fact,
-          value: (
-            <button
-              type="button"
-              onClick={onChangeDate}
-              aria-label={`Change capture date: ${fact.value}`}
-              className="-my-3 min-h-11 text-right underline decoration-dotted underline-offset-4 hover:decoration-solid"
-            >
-              {fact.value}
-            </button>
-          ),
-        }
-      : fact
-  )
+  })
   const rows = buildMetadataRows(data?.metadata)
 
   return (
@@ -58,7 +45,9 @@ export default function PhotoDetailsDialog({
           </p>
         ))}
         {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
-        <KeyDataGrid rows={facts} />
+        <KeyDataGrid
+          rows={withChanges(facts, { 'Capture Date': onChangeDate, Place: onChangePlace })}
+        />
         <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
           Title and keywords
         </button>

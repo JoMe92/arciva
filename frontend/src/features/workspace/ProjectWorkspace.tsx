@@ -99,11 +99,13 @@ import { startImport, useArrivedPhotos } from '../hub/importPhotos'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { PasteEditsDialog } from './components/PasteEditsDialog'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
+import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLocalEdits } from './layers/useLocalEdits'
@@ -2315,6 +2317,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice(null)
     setDating(list)
   }
+  const changePlaces = usePhotoPlaces({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep: history.push,
+  })
+  const [placing, setPlacing] = useState<Photo[] | null>(null)
+  const askForPlace = (list: Photo[]) => {
+    setNotice(null)
+    setPlacing(list)
+  }
   const changeTexts = usePhotoTexts({
     refresh: refreshAfterDates,
     notify: setNotice,
@@ -2326,6 +2338,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setWriting(list.map((photo) => photo.id))
   }
   const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
+  const changeOpenPlace = currentPhoto ? () => askForPlace([currentPhoto]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -2694,6 +2707,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       otherProjects={otherProjects}
       onUseAdjustments={applyAdjustmentsOf}
       onChangeDate={changeOpenDate}
+      onChangePlace={changeOpenPlace}
       facts={photoFacts}
       description={currentAssetDetail?.description}
       suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
@@ -2898,6 +2912,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
+            }
+            onChangePlace={
+              actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined
             }
             onChangeTexts={
               actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined
@@ -3121,6 +3138,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 otherProjects={otherProjects}
                 onUseAdjustments={applyAdjustmentsOf}
                 onChangeDate={changeOpenDate}
+                onChangePlace={changeOpenPlace}
                 facts={photoFacts}
                 description={currentAssetDetail?.description}
                 suggestion={currentPhoto ? suggestions[currentPhoto.id] : null}
@@ -3182,6 +3200,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               )
             }
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {placing ? (
+          <PhotoPlaceDialog
+            photoIds={placing.map((photo) => photo.id)}
+            takenAt={placing.find((photo) => photo.capturedAt)?.capturedAt}
+            onChange={(change) =>
+              changePlaces(
+                placing.map((photo) => photo.id),
+                change
+              )
+            }
+            onClose={() => setPlacing(null)}
           />
         ) : null}
         {writing ? (

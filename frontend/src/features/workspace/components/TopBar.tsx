@@ -18,6 +18,7 @@ import {
   StackIcon,
 } from './icons'
 import { AgentButton } from '../../agent/Agent'
+import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -67,6 +68,7 @@ export function TopBar({
   onTurn,
   onUpright,
   onChangeDate,
+  onChangePlace,
   onChangeTexts,
   onCompare,
   onSlideshow,
@@ -112,6 +114,7 @@ export function TopBar({
   onTurn?: (quarters: 1 | 3) => void
   onUpright?: () => void
   onChangeDate?: () => void
+  onChangePlace?: () => void
   onChangeTexts?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
@@ -321,6 +324,13 @@ export function TopBar({
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
+    },
+    {
+      key: 'place',
+      label: 'Change place',
+      icon: <MapIcon className="h-5 w-5" />,
+      onSelect: () => onChangePlace?.(),
+      disabled: !onChangePlace,
     },
     {
       key: 'texts',

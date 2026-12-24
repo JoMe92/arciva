@@ -75,6 +75,13 @@ function fileType(name: string, type: string) {
   return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
 }
 
+function formatPlace({ latitude, longitude }: AssetDetail): string {
+  if (latitude == null || longitude == null) return 'Unknown'
+  const part = (value: number, [positive, negative]: string) =>
+    `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
+  return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
+}
+
 /** What a photographer wants to know, followed by the data of the file. */
 export function buildPhotoFacts(
   detail: AssetDetail | undefined,
@@ -93,6 +100,7 @@ export function buildPhotoFacts(
       // Not the date in the file, which may be corrected.
       formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
     ],
+    ['Place', detail ? formatPlace(detail) : null],
     ['Camera', asText(pick(metadata, ['model', 'cameramodelname']))],
     ['Lens', asText(pick(metadata, ['lensmodel', 'lens']))],
     ['Exposure', formatExposure(metadata)],

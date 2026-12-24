@@ -59,7 +59,8 @@ export default function PhotoMap() {
               title="No photos with a place"
               action={{ label: 'To the library', onSelect: () => navigate('/library') }}
             >
-              Photos appear here if the phone or the camera saved where they were taken.
+              Photos appear here if the phone or the camera saved where they were taken, or if you
+              choose “Change place” in the library.
             </EmptyState>
           </div>
         ) : (

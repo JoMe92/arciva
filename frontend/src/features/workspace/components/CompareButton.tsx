@@ -103,6 +103,8 @@ export function useEditShortcuts(actions: {
   onExport?: () => void
   onInfo?: () => void
   onEdit?: () => void
+  /** The photos themselves are shown in a dialog. */
+  inDialog?: boolean
 }) {
   const latest = useRef(actions)
   useEffect(() => {
@@ -112,7 +114,8 @@ export function useEditShortcuts(actions: {
     const stop = () => latest.current.onCompare?.(false)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.repeat) return
-      if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return
+      if (isTyping(event.target)) return
+      if (!latest.current.inDialog && document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
         const { onSelectAll, onStack, onUnstack } = latest.current

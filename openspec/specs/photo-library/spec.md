@@ -156,6 +156,14 @@ When a user adds photos from the library to a project, the library SHALL offer e
 - **WHEN** the project contains only the RAW or only the JPEG file of a pair
 - **THEN** the pair can be selected and only the missing file is added
 
+#### Scenario: All photos of a day
+- **WHEN** a user chooses a day and "Select all", or presses Ctrl + A, and all photos of the day are loaded
+- **THEN** all photos of the day that the project does not contain are selected, photos selected before stay selected, and "Select none" takes the photos of the day out again
+
+#### Scenario: Range
+- **WHEN** a user clicks a photo and then another one with Shift
+- **THEN** both and all photos between them are selected, except those the project contains
+
 ### Requirement: Projects of any size
 A project SHALL show all of its photos, regardless of their number.
 

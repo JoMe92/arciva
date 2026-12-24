@@ -65,8 +65,8 @@ When a photo is opened, nothing else SHALL compete with loading it.
 - **THEN** its neighbours are not requested yet, and are loaded ahead afterwards
 
 #### Scenario: Edited photos
-- **WHEN** a project with edited photos is open
-- **THEN** the renderer is started before one of them is opened
+- **WHEN** a project with photos is open
+- **THEN** the renderer is started before a photo is opened or a slider is moved
 
 #### Scenario: Details arrive later
 - **WHEN** an edited photo is opened and its details are still loading

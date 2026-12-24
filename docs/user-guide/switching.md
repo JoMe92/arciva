@@ -40,7 +40,7 @@ Arciva reads XMP files with the name of the photo, such as `IMG_1.xmp` or `IMG_1
 
 ## How close the edits are
 
-Every app develops photos in its own way. Exposure, white balance, contrast, tone curves, colours, black and white, vignette, grain and crop are translated into the tools of Arciva, so a photo looks similar but not the same. You can change everything afterwards.
+Every app develops photos in its own way. Exposure, white balance, contrast, tone curves, colours, colour grading, black and white, texture, sharpening, vignette, grain and crop are translated into the tools of Arciva, so a photo looks similar but not the same. You can change everything afterwards.
 
 These stay behind: masks and local adjustments, retouching, corrected perspective, and presets or profiles that Arciva does not know. If a photo must look exactly as before, also export it as JPEG or TIFF and import that.
 

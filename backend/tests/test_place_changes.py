@@ -17,6 +17,7 @@ from test_photo_dates import _set
 
 URL = "/v1/image-hub/assets:place"
 LISBON = {"latitude": 38.71, "longitude": -9.14}
+REYKJAVIK = {"latitude": 64.15, "longitude": -21.94}
 NOWHERE = {"latitude": None, "longitude": None}
 START = datetime(2026, 5, 1, 10, tzinfo=timezone.utc)
 
@@ -55,17 +56,18 @@ async def test_choose_remove_undo_and_return_to_the_file(
     await _set(TestSessionLocal, other, metadata_json={"File:FileType": "JPEG"}, **size)
     assert len(await change(photo, from_file=True)) == 0
 
-    done = await change(photo, other, place=LISBON)
+    done = await change(photo, other, place=REYKJAVIK)
     assert len(done) == 2
-    assert await _place(client, photo) == await _place(client, other) == (38.71, -9.14)
+    assert await _place(client, photo) == await _place(client, other) == (64.15, -21.94)
     places = (await client.get("/v1/image-hub/places")).json()["places"]
-    assert places == [{**LISBON, "asset_count": 2}]
-    assert await change(photo, place=LISBON) == []
+    # Photos of other tests are on the map as well.
+    assert {**REYKJAVIK, "asset_count": 2} in places
+    assert await change(photo, place=REYKJAVIK) == []
 
     # Other texts must not bring back the place in the file.
     texts = {"asset_ids": [str(photo.id)], "title": "Tram"}
     assert (await client.post("/v1/image-hub/assets:texts", json=texts)).json()
-    assert await _place(client, photo) == (38.71, -9.14)
+    assert await _place(client, photo) == (64.15, -21.94)
 
     assert len(await change(photo, place=NOWHERE)) == 1
     assert await _place(client, photo) == (None, None)

@@ -63,6 +63,31 @@ def new_state(
     )
 
 
+def has_rating(state: models.MetadataState) -> bool:
+    return bool(
+        state.rating
+        or state.picked
+        or state.rejected
+        or state.color_label != models.ColorLabel.NONE
+    )
+
+
+async def changed_states(
+    db: AsyncSession, asset_ids: Iterable[uuid.UUID]
+) -> list[models.MetadataState]:
+    """What the user did to photos, in all projects and also in the trash."""
+    states = await db.scalars(
+        select(models.MetadataState)
+        .join(
+            models.ProjectAsset,
+            models.ProjectAsset.id == models.MetadataState.link_id,
+        )
+        .where(models.ProjectAsset.asset_id.in_(asset_ids))
+        .execution_options(include_deleted=True, populate_existing=True)
+    )
+    return [state for state in states if has_rating(state) or state.edits]
+
+
 async def ensure_state_for_link(
     db: AsyncSession,
     link: models.ProjectAsset,

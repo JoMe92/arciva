@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +17,7 @@ from ..services import (
     photo_suggestions,
     text_service,
 )
-from ..services.annotations import write_annotations_for_assets
+from ..services.annotations import write_later
 from ..utils.projects import ensure_project_access
 
 #: The first words are those that matter most.
@@ -175,7 +175,6 @@ async def list_suggestions(
 @router.post("/ratings:accept", response_model=schemas.AiRatingsAccepted)
 async def accept_ratings(
     body: schemas.AiRatingsAccept,
-    tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiRatingsAccepted:
@@ -184,8 +183,7 @@ async def accept_ratings(
         await ensure_project_access(db, project_id=body.project_id, user_id=user.id)
     done = await photo_suggestions.accept(db, user.id, body.asset_ids, body.project_id)
     await db.commit()
-    # Writing thousands of files takes minutes.
-    tasks.add_task(write_annotations_for_assets, done.changed)
+    write_later(done.changed)
     return schemas.AiRatingsAccepted(
         links=[state.link_id for _, state in done.changed],
         photos=len({asset.id for asset, _ in done.changed}),
@@ -197,10 +195,9 @@ async def accept_ratings(
 @router.post("/ratings:take-back", status_code=204)
 async def take_back_ratings(
     body: schemas.AiRatingsTakeBack,
-    tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ) -> None:
     changed = await photo_suggestions.take_back(db, user.id, body.links)
     await db.commit()
-    tasks.add_task(write_annotations_for_assets, changed)
+    write_later(changed)

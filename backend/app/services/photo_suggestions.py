@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -66,6 +66,15 @@ def rating_basis(by: str, rating: int, reason: str | None = None) -> dict[str, A
     """For ``MetadataState.rating_basis``."""
     at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return {"by": by, "rating": rating, "reason": reason, "at": at}
+
+
+def stars_of(score: ColumnElement[int]) -> ColumnElement[int | None]:
+    """The same in the database, and nothing for a photo without a score."""
+    return case(
+        (score.is_(None), None),
+        *((score >= limit, stars) for limit, stars in _STARS_FROM),
+        else_=1,
+    )
 
 
 async def pick_limit(db: AsyncSession, user_id: UUID) -> int:

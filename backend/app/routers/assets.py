@@ -6,6 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm.exc import StaleDataError
 from uuid import UUID
 from fastapi.responses import FileResponse
 from ..db import get_db
@@ -15,7 +16,7 @@ from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import sync_project_pairs
 from ..services.full_photo import FullPhotos, PhotoKey
-from ..services.annotations import write_annotations_for_assets
+from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link
 from ..services.photo_suggestions import rating_basis
 from ..services.links import link_assets_to_project
@@ -27,6 +28,7 @@ from ..services import (
     developing,
     edit_images,
     jobs,
+    library,
     suggestions,
     videos,
 )
@@ -61,6 +63,48 @@ async def list_assets(
         db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
     return Response(photos, media_type="application/json")
+
+
+@router.get(
+    "/projects/{project_id}/assets/changes", response_model=schemas.ProjectChanges
+)
+async def list_changes(
+    project_id: UUID,
+    since: datetime | None = Query(
+        None, description="`until` of the last answer. Without it, no photo is listed"
+    ),
+    sort: assets_service.PhotoOrder = Query("added"),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Photos that are new or changed, for lists that are loaded already."""
+    await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
+    user_id = current_user.id
+    since = library.as_utc(since)
+    changes = await library.find_changes(
+        db, user_id=user_id, since=since, project_id=project_id
+    )
+    if changes.ids:
+        # The RAW file of a JPEG may be new. Its pair is a change as well.
+        await sync_project_pairs(db, project_id)
+        changes = await library.find_changes(
+            db, user_id=user_id, since=since, project_id=project_id
+        )
+    total = await db.scalar(
+        select(func.count()).where(models.ProjectAsset.project_id == project_id)
+    )
+    items = b"[]"
+    if changes.ids:
+        items = await assets_service.photo_list_json(
+            db, project_id, user_id=user_id, sort=sort, asset_ids=changes.ids
+        )
+    answer = schemas.ProjectChanges(
+        items=[],
+        total=total or 0,
+        **{name: getattr(changes, name) for name in schemas.PhotoChanges.model_fields},
+    )
+    body = answer.model_dump_json().encode().replace(b"[]", items, 1)
+    return Response(body, media_type="application/json")
 
 
 @router.get("/projects/{project_id}/assets/order", response_model=list[UUID])
@@ -601,7 +645,6 @@ async def apply_asset_interactions(
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     await ensure_asset_metadata_column(db)
     await ensure_preview_columns(db)
-    await sync_project_pairs(db, project_id)
 
     base_ids = list(dict.fromkeys(body.asset_ids))
     query = (
@@ -733,15 +776,13 @@ async def apply_asset_interactions(
             state.rejected = bool(rejected_value)
         touched_pairs.append((asset, state))
 
-    await db.commit()
     try:
-        await write_annotations_for_assets(touched_pairs)
-    except Exception:  # pragma: no cover - best effort metadata write
-        logger.exception(
-            "apply_asset_interactions: metadata write failed project=%s " "assets=%s",
-            project_id,
-            [a.id for a, _ in touched_pairs],
-        )
+        await db.commit()
+    except StaleDataError as exc:
+        # The import has just found out that the library already has the photo.
+        await db.rollback()
+        raise HTTPException(409, "The photo was changed meanwhile") from exc
+    write_later(touched_pairs)
 
     ordered_ids: list[UUID] = []
     seen: set[UUID] = set()

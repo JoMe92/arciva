@@ -13,7 +13,6 @@ vi.mock('../../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
-vi.mock('../importStatus', () => ({ refreshWhenProcessed: vi.fn() }))
 
 const client = new QueryClient()
 const file = (name: string) => new File([name], name, { type: 'image/jpeg' })
@@ -55,6 +54,20 @@ it('imports the other photos when one fails, and goes on with it afterwards', as
   expect(completeUpload).toHaveBeenLastCalledWith('1.jpg', 't')
   // No second, empty photo in the project.
   expect(initUpload).toHaveBeenCalledTimes(5)
+})
+
+it('sends JPEGs before RAW files, which show the same photos', async () => {
+  show()
+  await start(['1.CR3', '1.jpg', '2.CR3', '2.jpg', '3.jpg', '4.jpg'])
+  expect(await screen.findByText('6 photos imported')).toBeInTheDocument()
+  expect(vi.mocked(initUpload).mock.calls.map(([, { filename }]) => filename)).toEqual([
+    '1.jpg',
+    '2.jpg',
+    '3.jpg',
+    '4.jpg',
+    '1.CR3',
+    '2.CR3',
+  ])
 })
 
 it('says which photos the library already had', async () => {

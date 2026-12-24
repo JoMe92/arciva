@@ -90,7 +90,11 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   const pairMap = new Map<string, HubTile>()
   const orderedTiles: HubTile[] = []
+  // A photo that was added while the pages were loaded moves one to the next page.
+  const seen = new Set<string>()
   assets.forEach((asset) => {
+    if (seen.has(asset.asset_id)) return
+    seen.add(asset.asset_id)
     if (asset.is_paired && asset.pair_id) {
       let tile = pairMap.get(asset.pair_id)
       if (!tile) {

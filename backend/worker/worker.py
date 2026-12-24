@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from functools import wraps
 import asyncio
 import logging
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Tuple
+from typing import Any, Iterable, Iterator, List, Optional, Sequence, Tuple
 from uuid import UUID
 
 import arciva_imaging
@@ -27,6 +29,7 @@ from backend.app.logging_utils import setup_logging
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
+    annotations,
     edit_images,
     galleries,
     jobs,
@@ -44,6 +47,7 @@ from backend.app.services.photo_index import (
     index_photo,
     keep_description,
 )
+from backend.app.services.raw_development import DEVELOPED_QUALITY, develop_forever
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
@@ -52,8 +56,10 @@ from backend.app.services.derivatives import (
     MEDIUM_VARIANT,
     RAW_PREVIEW_VARIANT,
     create_missing_derivatives,
+    remove_camera_images,
     store_derivative,
 )
+from backend.app.services.metadata_states import changed_states
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
@@ -95,8 +101,6 @@ PREVIEW_BACKFILL_BATCH = 25
 INDEX_BATCH = 500
 
 RAW_READER = RawReaderService()
-# Seen when a photo is magnified, and the source for the smaller sizes.
-DEVELOPED_QUALITY = 92
 
 
 async def _sha256_async(path: Path) -> str:
@@ -125,6 +129,14 @@ async def _process_photo_async(
         turn,
         whole,
     )
+
+
+def _is_wide(size: Sequence[Any]) -> bool:
+    return size[0] > size[1]
+
+
+def _same_shape(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return abs(a[0] * b[1] / (a[1] * b[0]) - 1) < 0.02
 
 
 def _warnings_to_text(warnings: Iterable[str]) -> str | None:
@@ -173,8 +185,40 @@ def _merge_metadata(
     return merged
 
 
+class _Imports:
+    """Whether photos are being imported right now."""
+
+    #: The next photo of the queue has started by then.
+    QUIET_SECONDS = 2.0
+
+    def __init__(self) -> None:
+        self._running = 0
+        self._last = float("-inf")
+
+    @contextmanager
+    def one(self) -> Iterator[None]:
+        self._running += 1
+        try:
+            yield
+        finally:
+            self._running -= 1
+            self._last = time.monotonic()
+
+    def pause(self) -> bool:
+        quiet = time.monotonic() - self._last
+        return not self._running and quiet >= self.QUIET_SECONDS
+
+
+IMPORTS = _Imports()
+
+
 @trace_job
 async def ingest_asset(ctx, asset_id: str):
+    with IMPORTS.one():
+        return await _ingest_asset(asset_id)
+
+
+async def _ingest_asset(asset_id: str):
     storage = PosixStorage.from_env()
     now = datetime.now(timezone.utc)
     asset_uuid = UUID(asset_id)
@@ -331,10 +375,25 @@ async def ingest_asset(ctx, asset_id: str):
             if is_video:
                 # Players turn videos on their own.
                 asset.turn = 0
+            # Developing takes seconds. A new photo appears with the picture of the camera
+            # and is developed once all others are there, see `raw_development`.
+            develop_later = bool(
+                temp_exists
+                and not asset.turn
+                and raw_result
+                and raw_result.can_be_shown
+            )
 
             async def _pixels():
-                nonlocal raw_preview_bytes
+                nonlocal raw_preview_bytes, develop_later
                 try:
+                    if develop_later:
+                        photo = await _process_photo_async(raw_preview_bytes)
+                        size = raw_result.photo_size
+                        if not size or _is_wide(size) == _is_wide(photo):
+                            return photo
+                        # It lies on its side.
+                        develop_later = False
                     if is_raw_candidate:
                         # Exports are developed the same way, so they look like this.
                         developed = await asyncio.to_thread(
@@ -397,14 +456,22 @@ async def ingest_asset(ctx, asset_id: str):
             pixel_hash: str | None = None
             pixel_format = asset_format or "UNKNOWN"
             derivatives: list[tuple[bytes, int, int]] = []
+            asset.developed = False if processed and develop_later else None
             if processed:
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
                 # What other programs find in RAW files is often the size of a thumbnail.
                 if width is None or height is None or is_raw_candidate:
                     width, height = pixel_width, pixel_height
+                    size = raw_result.photo_size if develop_later else None
+                    # Unless the camera cropped its picture, that of the whole photo.
+                    if size and _same_shape(size, (width, height)):
+                        width, height = size
                 elif (width > height) != (pixel_width > pixel_height):
                     # A photo that is processed again stays the way it was turned.
                     width, height = height, width
+                if develop_later:
+                    # Not comparable to those of other RAW photos.
+                    pixel_hash = None
             else:
                 warnings.append("DERIVATIVES_FAILED")
             if is_video:
@@ -515,6 +582,9 @@ async def ingest_asset(ctx, asset_id: str):
             asset.pixel_hash = pixel_hash
             asset.reference_count = max(asset.reference_count or 1, 1)
             await db.commit()
+            if asset.developed is not False:
+                # Of an earlier attempt.
+                await asyncio.to_thread(remove_camera_images, sha, storage)
             logger.info(
                 "ingest_asset: complete asset=%s sha=%s width=%s height=%s "
                 "warnings=%s",
@@ -524,8 +594,11 @@ async def ingest_asset(ctx, asset_id: str):
                 height,
                 warnings,
             )
+            rated = await changed_states(db, [asset.id]) if temp_exists else []
             # Only photos that are new. Those processed again have what the user gave them.
             await bring_over(db, asset, storage, is_new=temp_exists)
+            # Rated before there was a file to write to.
+            annotations.write_later((asset, state) for state in rated[:1])
             try:
                 await queue_imported(db, asset)
             except Exception:
@@ -679,6 +752,7 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("delete_expired_photos")
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
+    ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -713,11 +787,15 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
+_LOOPS = ("analysis", "vectors", "development")
+
+
 async def shutdown(ctx):
-    tasks = [ctx[name] for name in ("analysis", "vectors") if name in ctx]
+    tasks = [ctx[name] for name in _LOOPS if name in ctx]
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
+    await annotations.finish_writing()
 
 
 class WorkerSettings:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import shutil
 import sys
 import tempfile
 from collections.abc import AsyncIterator, Iterator
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -50,6 +52,12 @@ CODEX_TOOLS = (
     "in_app_browser",
     "multi_agent",
 )
+
+
+#: Set where the answer is not urgent. Its program then gives way to imports and requests,
+#: as starting it takes seconds of processor time on a small computer.
+nobody_waits: ContextVar[bool] = ContextVar("nobody_waits", default=False)
+_NICENESS = 10
 
 
 class NotReady(Exception):
@@ -142,7 +150,7 @@ async def _start(
         raise NotReady(f"{name()} is not installed on the server.")
     config = config_dir(user_id)
     config.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return await asyncio.create_subprocess_exec(
+    process = await asyncio.create_subprocess_exec(
         program,
         *arguments,
         stdin=asyncio.subprocess.PIPE,
@@ -153,6 +161,10 @@ async def _start(
         limit=_LONGEST_LINE,
         creationflags=NO_CONSOLE,
     )
+    if nobody_waits.get() and hasattr(os, "setpriority"):
+        with contextlib.suppress(OSError):
+            os.setpriority(os.PRIO_PROCESS, process.pid, _NICENESS)
+    return process
 
 
 async def _end(process: asyncio.subprocess.Process) -> None:

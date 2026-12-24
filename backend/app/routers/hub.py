@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +17,7 @@ from .. import models, schemas
 from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
-from ..services import originals_archive, similar, upright
+from ..services import library, originals_archive, similar, upright
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -26,6 +26,7 @@ from ..services.folders import (
     load_folders,
     origin_condition,
 )
+from ..services.library import as_utc
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
 from ..services.photo_texts import change_texts
@@ -48,6 +49,8 @@ logger = logging.getLogger("arciva.image_hub")
 router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
 
 MAX_FACETS = 200
+#: Every page has to sort the whole library again, so few large ones are faster.
+MAX_PAGE = 5000
 
 
 def _color_label_to_schema(
@@ -124,7 +127,7 @@ async def list_hub_projects(
 
     # The same cover as on the project card.
     covers = await load_preview_map(
-        db, [row.id for row in rows], user_id=current_user.id
+        db, [row.id for row in rows], user_id=current_user.id, count=1
     )
     for pid, title, last_linked, count in rows:
         previews = covers.get(pid)
@@ -170,17 +173,28 @@ _ONLY = {
 }
 
 
-async def _filter_conditions(
-    db: AsyncSession, filters: str | None, user_id: UUID, project_id: UUID | None
-) -> list[ColumnElement[bool]]:
-    """Translate the JSON filters of the client into conditions."""
+#: Filters that ask for the project of a photo or its rating there.
+_LINK_FILTERS = ("ratings", "only", "labels")
+
+
+def _needs_links(filters: dict) -> bool:
+    return any(filters.get(key) for key in _LINK_FILTERS)
+
+
+def _filter_values(filters: str | None) -> dict:
     try:
         data = json.loads(filters) if filters else {}
     except json.JSONDecodeError as exc:
         raise HTTPException(422, "filters must be valid JSON") from exc
     if not isinstance(data, dict):
         raise HTTPException(422, "filters must be a JSON object")
+    return data
 
+
+async def _filter_conditions(
+    db: AsyncSession, data: dict, user_id: UUID, project_id: UUID | None
+) -> list[ColumnElement[bool]]:
+    """Translate the filters of the client into conditions."""
     conditions: list[ColumnElement[bool]] = []
     if search := data.get("search"):
         rows = await db.execute(
@@ -421,7 +435,10 @@ async def list_hub_folders(
     current_user: models.User = Depends(get_current_user),
 ) -> list[schemas.ImageHubFolder]:
     """The folders photos were imported from, each after the one it is in."""
-    photos = await _matching_photos(db, current_user.id, filters, None)
+    data = _filter_values(filters)
+    photos = await _matching_photos(
+        db, current_user.id, data, None, with_links=_needs_links(data)
+    )
     return [
         schemas.ImageHubFolder(**folder._asdict())
         for folder in await count_folders(db, current_user.id, photos)
@@ -429,22 +446,26 @@ async def list_hub_folders(
 
 
 async def _matching_photos(
-    db: AsyncSession, user_id: UUID, filters: str | None, project_id: UUID | None
-):
-    # Photos without a project belong to the library too, hence the outer joins.
-    photos = (
-        select(models.Asset.id)
-        .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id)
-        .outerjoin(
+    db: AsyncSession,
+    user_id: UUID,
+    filters: dict,
+    project_id: UUID | None,
+    with_links: bool,
+) -> Select:
+    """With links, a photo in several projects has several rows."""
+    photos = select(models.Asset.id).where(
+        models.Asset.status == models.AssetStatus.READY,
+        models.Asset.user_id == user_id,
+        *await _filter_conditions(db, filters, user_id, project_id),
+    )
+    if with_links:
+        # Photos without a project belong to the library too, hence the outer joins.
+        photos = photos.outerjoin(
+            models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id
+        ).outerjoin(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
-        .where(
-            models.Asset.status == models.AssetStatus.READY,
-            models.Asset.user_id == user_id,
-            *await _filter_conditions(db, filters, user_id, project_id),
-        )
-    )
     if project_id:
         photos = photos.where(models.ProjectAsset.project_id == project_id)
     return photos
@@ -528,8 +549,29 @@ async def list_hub_matches(
     current_user: models.User = Depends(get_current_user),
 ) -> list[UUID]:
     """The photos of a project that match, for lists that are loaded already."""
-    photos = await _matching_photos(db, current_user.id, filters, project_id)
+    photos = await _matching_photos(
+        db, current_user.id, _filter_values(filters), project_id, with_links=True
+    )
     return list(await db.scalars(photos.distinct()))
+
+
+@router.get("/changes", response_model=schemas.ImageHubChanges)
+async def list_hub_changes(
+    since: datetime | None = Query(
+        None, description="`until` of the last answer. Without it, no photo is named"
+    ),
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.ImageHubChanges:
+    """Photos that are new, changed or deleted, for lists that are loaded already."""
+    changes = await library.find_changes(
+        db, user_id=current_user.id, since=as_utc(since)
+    )
+    if changes.ids and await stacks_pairs(db, current_user.id):
+        # A photo looks different as well once its other file has arrived.
+        partners = await library_pairs(db, current_user.id, changes.ids)
+        changes = changes._replace(ids=list({*changes.ids, *partners}))
+    return schemas.ImageHubChanges(**changes._asdict())
 
 
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
@@ -542,12 +584,17 @@ async def list_hub_assets(
     folder: str | None = Query(None, description="With the folders below it"),
     filters: str | None = Query(None),
     cursor: str | None = Query(None),
-    limit: int = Query(100, ge=0, le=500),
+    limit: int = Query(100, ge=0, le=MAX_PAGE),
     best_first: bool = Query(False, description="By the score of the AI"),
     db: AsyncSession = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
-) -> schemas.ImageHubAssetsPage:
-    photos = await _matching_photos(db, current_user.id, filters, project_id)
+) -> schemas.ImageHubAssetsPage | Response:
+    data = _filter_values(filters)
+    # Joining them takes most of the time in a large library.
+    with_links = bool(project_id or mode == "project" or _needs_links(data))
+    photos = await _matching_photos(
+        db, current_user.id, data, project_id, with_links=with_links
+    )
     if folder:
         photos = photos.where(in_folder(current_user.id, folder))
     for name, value in (("year", year), ("month", month), ("day", day)):
@@ -558,11 +605,9 @@ async def list_hub_assets(
         photos.with_only_columns(func.count(models.Asset.id.distinct()))
     )
 
-    order = (
-        func.max(models.ProjectAsset.added_at)
-        if mode == "project"
-        else func.max(PHOTO_DATE)
-    )
+    order = models.ProjectAsset.added_at if mode == "project" else PHOTO_DATE
+    if with_links:
+        order = func.max(order)
     order_by = [order.desc(), models.Asset.id]
     if best_first:
         score = (
@@ -571,21 +616,36 @@ async def list_hub_assets(
             .scalar_subquery()
         )
         order_by = [score.desc().nulls_last(), *order_by]
-    if ids := _listed_ids(json.loads(filters) if filters else {}):
+    if ids := _listed_ids(data):
         # The best results first.
         place = {id_: number for number, id_ in enumerate(ids)}
         order_by = [case(place, value=models.Asset.id)]
     offset = int(cursor) if cursor and cursor.isdigit() else 0
     asset_ids: list[UUID] = []
     if limit:
-        # A photo in several projects has several rows but is listed once.
-        page = (
-            photos.group_by(models.Asset.id)
-            .order_by(*order_by)
-            .limit(limit)
-            .offset(offset)
-        )
+        page = photos.order_by(*order_by).limit(limit).offset(offset)
+        if with_links:
+            # A photo in several projects is listed once.
+            page = page.group_by(models.Asset.id)
         asset_ids = list((await db.execute(page)).scalars())
+
+    end = offset + len(asset_ids)
+    rest = {
+        "total": total or 0,
+        "next_cursor": str(end) if asset_ids and end < (total or 0) else None,
+        "buckets": (
+            await _date_buckets(db, photos, year, month)
+            if mode == "date" and not day
+            else []
+        ),
+    }
+    if db.bind.dialect.name == "sqlite":
+        listed = await library.library_json(
+            db, asset_ids, user_id=current_user.id, first=project_id
+        )
+        page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
+        body = page_start.encode().replace(b"[]", listed, 1)
+        return Response(body, media_type="application/json")
 
     assets: list[schemas.HubAsset] = []
     if asset_ids:
@@ -615,17 +675,7 @@ async def list_hub_assets(
             for asset_id in asset_ids
         ]
 
-    end = offset + len(asset_ids)
-    return schemas.ImageHubAssetsPage(
-        assets=assets,
-        total=total or 0,
-        next_cursor=str(end) if asset_ids and end < (total or 0) else None,
-        buckets=(
-            await _date_buckets(db, photos, year, month)
-            if mode == "date" and not day
-            else []
-        ),
-    )
+    return schemas.ImageHubAssetsPage(assets=assets, **rest)
 
 
 @router.get("/places", response_model=schemas.PhotoPlaces)

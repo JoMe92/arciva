@@ -22,7 +22,7 @@ from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
 from ..storage import PosixStorage
 from . import modern_photos, photo_stacks
-from .derivatives import LARGE_PREVIEW_VARIANT, file_variant
+from .derivatives import LARGE_PREVIEW_VARIANT, find_file
 from .metadata_states import ensure_state_for_link
 from .raw_reader import RawReaderService
 
@@ -136,12 +136,11 @@ async def preview(sources: Sequence[models.Asset], body: schemas.PhotoMergeIn) -
     storage = PosixStorage.from_env()
     photos = []
     for asset in sources:
-        variant = file_variant(LARGE_PREVIEW_VARIANT, asset.turn)
-        path = storage.derivative_path(asset.sha256 or "", variant, "jpg")
-        if not path.is_file():
+        file = asset.sha256 and find_file(asset, LARGE_PREVIEW_VARIANT, storage)
+        if not file:
             raise MergeError(f"“{asset.original_filename}” has no preview yet.")
         # Previews are turned already.
-        photos.append((path, 0, _focal(asset.metadata_json)))
+        photos.append((file[1], 0, _focal(asset.metadata_json)))
     names = [asset.original_filename for asset in sources]
     async with _merging:
         with TemporaryDirectory(prefix="arciva-merge-") as folder:

@@ -16,6 +16,8 @@ An export creates new files with your edits. It works in a project and in the li
 
 One photo is delivered as an image file, several as a ZIP archive. On phones, up to ten photos are delivered as image files that you can pass on with **Share**. Finished exports can be downloaded for 24 hours, unless your server uses another time.
 
+If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
+
 ## All settings
 
 Open the settings below the purposes to change:

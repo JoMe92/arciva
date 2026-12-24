@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..storage import PosixStorage
 from .assets import raw_columns
+from .broken_photos import without_picture
 from .derivatives import listed_images
 from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
@@ -27,7 +28,7 @@ _OVERLAP = timedelta(seconds=10)
 
 _BUSY = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
 
-# The fields of `LibraryRow` in native/src/list.rs, in the same order. Three more follow.
+# The fields of `LibraryRow` in native/src/list.rs, in the same order. Four more follow.
 _HUB_COLUMNS = raw_columns(
     models.Asset,
     "id sha256 original_filename format width height created_at taken_at turn"
@@ -63,6 +64,7 @@ async def library_json(
             stars_of(analysis.score).label("ai_rating"),
             case((analysis.score >= limit, 1), else_=0).label("ai_pick"),
             is_exported().label("exported"),
+            case((without_picture(), 1), else_=0).label("broken"),
         )
         .outerjoin(analysis, analysis.asset_id == models.Asset.id)
         .where(models.Asset.id.in_(asset_ids), models.Asset.user_id == user_id)

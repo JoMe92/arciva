@@ -13,6 +13,8 @@ The import continues in the background while you look at other pages, and photos
 
 If a photo fails, the others continue. Arciva names the photo and the reason, and offers **Try again**.
 
+A file can also arrive but be damaged, for example because of a faulty memory card. Arciva then says **1 photo damaged** and names it, until you close the message. Wait for the end of the import before you erase the card.
+
 ### Many photos at once
 
 You can start to look and rate while hundreds of photos are still on their way:

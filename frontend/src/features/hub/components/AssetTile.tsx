@@ -3,6 +3,7 @@ import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
+import BrokenPhoto from '../../../components/BrokenPhoto'
 import { CheckIcon } from '../../workspace/components/icons'
 import type { HubTile, HubViewMode } from '../types'
 import { photoDateLabel } from '../utils'
@@ -30,6 +31,12 @@ const Photo: React.FC<{
   className: string
 }> = ({ tile, width, passing, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
+  if (tile.primary.broken)
+    return (
+      <div className={className}>
+        <BrokenPhoto />
+      </div>
+    )
   // New photos have no thumbnail until the server has processed them.
   if (!thumb || passing) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
   return (
@@ -137,7 +144,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'

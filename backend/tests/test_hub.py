@@ -786,6 +786,7 @@ async def test_fast_list_is_the_same_as_the_complete_one(
         photos[0].sha256, photos[0].turn = uuid.uuid4().hex * 2, 1
         photos[0].width, photos[0].height = 60, 40
         photos[1].sha256, photos[1].developed = uuid.uuid4().hex * 2, False
+        photos[2].metadata_warnings = "DERIVATIVES_FAILED"
         storage = PosixStorage.from_env()
         for photo, mark in ((photos[0], ".r1"), (photos[1], ".camera")):
             for name in ("thumb_256", "preview_2048"):

@@ -204,6 +204,20 @@ async def test_export_of_one_page(client, add_photo):  # noqa: F811
 
 
 @pytest.mark.asyncio
+async def test_a_damaged_photo_leaves_no_hole_in_a_page(
+    client, add_photo  # noqa: F811
+):
+    broken = await add_photo(b"damaged", "broken.jpg")
+    good = await add_photo(_jpeg(), "good.jpg")
+    draft = await _create(client, _draft([_photo(broken.id), _photo(good.id)]))
+    answer = await client.post(f"{URL}/{draft['id']}/exports", json={})
+    assert answer.status_code == 201, answer.text
+    job = (await client.get(f"/v1/export-jobs/{answer.json()['job_id']}")).json()
+    assert job["status"] == "failed"
+    assert job["error_message"].startswith("Could not be read: broken.jpg.")
+
+
+@pytest.mark.asyncio
 async def test_export_of_several_pages(client, add_photo):  # noqa: F811
     asset = await add_photo(_jpeg())
     pages = [[_photo(asset.id, width=20, height=20)]] * 2

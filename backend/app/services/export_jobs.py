@@ -21,8 +21,14 @@ from .. import models, schemas
 from ..db import SessionLocal
 from ..decoding.raw import RawDecoder
 from ..deps import get_settings
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
-from .export_metadata import ExportedFile, text_bytes, write_metadata
+from .export_metadata import (
+    ExportedFile,
+    ExportFailed,
+    text_bytes,
+    write_metadata,
+)
 from .photo_dates import corrected_date
 from . import (
     camera_profiles,
@@ -53,6 +59,19 @@ METADATA_BYTES = 16 * 1024
 
 class ExportCancelled(Exception):
     """The user no longer wants the export."""
+
+
+# With less, a photo may have failed because the disk is full.
+_SPARE_BYTES = 64 * 1024 * 1024
+
+
+def _unreadable(exc: Exception, folder: Path) -> bool:
+    """Whether only this photo is at fault, so that the others can be exported."""
+    if "largest file size" in str(exc):
+        return False
+    if shutil.disk_usage(folder).free < _SPARE_BYTES:
+        raise ExportFailed("The disk of the server is full.") from exc
+    return True
 
 
 def _slugify(value: str) -> str:
@@ -436,6 +455,8 @@ async def process_export_job(job_id: UUID) -> None:
         files_dir.mkdir(parents=True, exist_ok=True)
 
         exported: list[ExportedFile] = []
+        exported_ids: list[UUID] = []
+        skipped: list[str] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
         pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
@@ -446,16 +467,15 @@ async def process_export_job(job_id: UUID) -> None:
                 zip(photo_ids, resolved_ids), start=settings.first_number
             ):
                 asset = asset_map.get(asset_id)
-                if not asset or not asset.storage_uri:
-                    raise RuntimeError(f"Asset {asset_id} missing storage path")
-                try:
-                    source_path = storage.path_from_key(asset.storage_uri)
-                except ValueError as exc:
-                    raise RuntimeError(
-                        f"Invalid storage key for asset {asset_id}: {exc}"
-                    ) from exc
-                if not source_path.exists():
-                    raise RuntimeError(f"Asset source missing on disk: {source_path}")
+                source_path = _source_of(asset, storage) if asset else None
+                if not asset or not source_path:
+                    logger.warning(
+                        "process_export_job: job=%s asset=%s has no file",
+                        job.id,
+                        asset_id,
+                    )
+                    skipped.append(_name_of(asset or asset_map.get(photo_id)))
+                    continue
 
                 is_video = videos.supports(source_path)
                 dest_path = files_dir / _generate_file_name(
@@ -484,17 +504,33 @@ async def process_export_job(job_id: UUID) -> None:
                     storage.edit_images(edited_id),
                     METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
-                renderings.append((asset, source_path, dest_path, rendering))
+                renderings.append((photo_id, asset, source_path, dest_path, rendering))
 
-            for index, (asset, source_path, dest_path, rendering) in enumerate(
-                renderings, start=1
-            ):
+            for index, (
+                photo_id,
+                asset,
+                source_path,
+                dest_path,
+                rendering,
+            ) in enumerate(renderings, start=1 + len(skipped)):
                 try:
                     copied = await rendering
                 except (OSError, ValueError, RuntimeError) as exc:
-                    raise RuntimeError(
-                        f"Could not render {asset.original_filename}: {exc}"
-                    ) from exc
+                    name = _name_of(asset)
+                    # Without their drive, all photos are gone, and none is damaged.
+                    await asyncio.to_thread(storage.location.check_now)
+                    if not _unreadable(exc, files_dir):
+                        raise ExportFailed(f"Could not export {name}: {exc}") from exc
+                    logger.warning(
+                        "process_export_job: job=%s asset=%s left out",
+                        job.id,
+                        asset.id,
+                        exc_info=exc,
+                    )
+                    skipped.append(name)
+                    dest_path.unlink(missing_ok=True)
+                    await _count(db, job, index, total)
+                    continue
                 is_video = videos.supports(source_path)
                 exported.append(
                     ExportedFile(
@@ -508,11 +544,17 @@ async def process_export_job(job_id: UUID) -> None:
                         None if is_video else asset.film,
                     )
                 )
+                exported_ids.append(photo_id)
+                await _count(db, job, index, total)
 
-                job.exported_files = index
-                job.progress = min(90, int((index / max(total, 1)) * 90))
-                await db.commit()
-                await _check_cancelled(db, job)
+            job.skipped = skipped
+            # Otherwise the database stays locked while the files are finished.
+            await db.commit()
+            if not exported:
+                raise ExportFailed(_nothing_left(skipped))
+            if skipped and settings.creation:
+                # A page with a hole in it is of no use, unlike an archive.
+                raise ExportFailed(_missing_on_a_page(skipped))
 
             if not settings.print_pages and not settings.creation:
                 await asyncio.to_thread(
@@ -537,7 +579,7 @@ async def process_export_job(job_id: UUID) -> None:
                 artifact_path = job_dir / artifact_name
                 captions = [
                     print_pages.caption_of(asset_map[photo_id], settings.print_pages)
-                    for photo_id in photo_ids
+                    for photo_id in exported_ids
                 ]
                 await asyncio.to_thread(
                     print_pages.write_pdf,
@@ -546,7 +588,7 @@ async def process_export_job(job_id: UUID) -> None:
                     settings.print_pages,
                 )
             elif settings.creation:
-                rendered = {id_: file.path for id_, file in zip(photo_ids, exported)}
+                rendered = {id_: file.path for id_, file in zip(exported_ids, exported)}
                 artifact_path = await _write_creation(
                     db, job, settings.creation, rendered, job_dir
                 )
@@ -582,6 +624,7 @@ async def process_export_job(job_id: UUID) -> None:
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
+            job.exported_files = len(exported)
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -598,7 +641,11 @@ async def process_export_job(job_id: UUID) -> None:
         except Exception as exc:  # pragma: no cover - best effort
             logger.exception("process_export_job: failed job=%s", job.id)
             job.status = models.ExportJobStatus.FAILED
-            job.error_message = str(exc)
+            job.error_message = (
+                str(exc)
+                if isinstance(exc, (ExportFailed, OriginalsUnavailable))
+                else "The server could not finish the export. Please try again."
+            )
             job.finished_at = datetime.now(timezone.utc)
             job.progress = min(job.progress, 95)
             await db.commit()
@@ -606,6 +653,41 @@ async def process_export_job(job_id: UUID) -> None:
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
             await _stop(pool)
+
+
+def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The original on the disk, if it is still there."""
+    if not asset.storage_uri:
+        return None
+    try:
+        path = storage.path_from_key(asset.storage_uri)
+    except ValueError:
+        return None
+    return path if path.exists() else None
+
+
+def _name_of(asset: models.Asset | None) -> str:
+    return (asset and asset.original_filename) or "a photo without a name"
+
+
+def _nothing_left(skipped: list[str]) -> str:
+    if len(skipped) == 1:
+        return f"{skipped[0]} could not be read. The file may be damaged or missing."
+    return "None of the photos could be read. The files may be damaged or missing."
+
+
+def _missing_on_a_page(skipped: list[str]) -> str:
+    names = ", ".join(dict.fromkeys(skipped))
+    return f"Could not be read: {names}. Replace or remove it, then export again."
+
+
+async def _count(
+    db: AsyncSession, job: models.ExportJob, finished: int, total: int
+) -> None:
+    job.exported_files = finished
+    job.progress = min(90, int((finished / max(total, 1)) * 90))
+    await db.commit()
+    await _check_cancelled(db, job)
 
 
 async def _write_creation(

@@ -177,6 +177,10 @@ def _date_tags(file: ExportedFile) -> list[str]:
     ]
 
 
+class ExportFailed(RuntimeError):
+    """Its text is for the user. Details belong into the log."""
+
+
 def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     """Copies the metadata of the originals into rendered files.
 
@@ -227,7 +231,7 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     if placed and not include_location:
         problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in placed])
         if problem:
-            raise RuntimeError(f"Could not remove the location: {problem}")
+            raise ExportFailed(f"Could not remove the location: {problem}")
 
 
 def _has_own_tags(path: Path) -> bool:

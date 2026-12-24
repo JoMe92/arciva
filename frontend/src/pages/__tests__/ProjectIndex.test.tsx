@@ -106,6 +106,22 @@ describe('ProjectIndex', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
   })
 
+  it('names the filters while their panel is closed, and removes them', async () => {
+    server = [project('p1', 'Alps'), project('p3', 'Coast')]
+    renderPage()
+    await screen.findByText('Coast')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
+      '1 of 2 projects'
+    )
+    expect(screen.queryByText('Coast')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.getByText('Coast')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it('creates a project with only a name', async () => {
     vi.mocked(createProject).mockResolvedValue(project('p3', 'Coast'))
     renderPage()

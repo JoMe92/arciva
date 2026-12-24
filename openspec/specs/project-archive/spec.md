@@ -44,3 +44,7 @@ The list of projects and the archive SHALL offer filters only if there are proje
 #### Scenario: Empty archive
 - **WHEN** a user opens an archive without projects
 - **THEN** no filters are offered
+
+#### Scenario: Active filter
+- **WHEN** a user filters the projects by client and closes the filters
+- **THEN** the client and the number of projects shown and of all projects are above the list, and one tap removes the filter

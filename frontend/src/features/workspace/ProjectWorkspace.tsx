@@ -54,7 +54,9 @@ import {
   type DateTreeDayNode,
   type GridSelectOptions,
   type MobileWorkspacePanel,
+  type WorkspaceFilterControls,
 } from './types'
+import { activeFilters } from './activeFilters'
 import {
   createCropDraft,
   cropForPhoto,
@@ -162,6 +164,7 @@ import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
 import { CheckIcon, ExportIcon, ImportIcon } from './components/icons'
 import ActionBar from '../../components/ActionBar'
+import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
@@ -1563,30 +1566,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectionAnchorRef.current = photo.id
   }, [current, visible, view, selectedPhotoIds])
 
-  const activeFilterCount = useMemo(() => {
-    let count = finder.activeCount
-    if (minStars > 0) count += 1
-    if (filterColor !== 'Any') count += 1
-    if (!showJPEG) count += 1
-    if (!showRAW) count += 1
-    if (!showVideos) count += 1
-    if (!showExports) count += 1
-    if (onlyPicked) count += 1
-    if (!hideRejected) count += 1
-    if (selectedDayKey) count += 1
-    return count
-  }, [
-    finder.activeCount,
+  const filterControls: WorkspaceFilterControls = {
     minStars,
+    setMinStars,
     filterColor,
+    setFilterColor,
     showJPEG,
+    setShowJPEG,
     showRAW,
+    setShowRAW,
     showVideos,
+    setShowVideos,
     showExports,
+    setShowExports,
     onlyPicked,
+    setOnlyPicked,
     hideRejected,
-    selectedDayKey,
-  ])
+    setHideRejected,
+    selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
+    dateFilterActive: Boolean(selectedDayKey),
+    clearDateFilter,
+    finder,
+    resultCount: visible.length,
+  }
+  const currentFilters = activeFilters(filterControls)
+  const filtersActive = currentFilters.length > 0
+  // Closed stacks count as one photo, as in the grid.
+  const unfilteredCount = useMemo(
+    () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
+    [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
+  )
 
   const applyChanges = useCallback(() => {
     // Placeholder for future non-destructive edit syncing.
@@ -3007,31 +3016,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             gridSize={gridSize}
             minGridSize={minThumbForSix}
             onGridSizeChange={setGridSize}
-            filters={{
-              minStars,
-              setMinStars,
-              filterColor,
-              setFilterColor,
-              showJPEG,
-              setShowJPEG,
-              showRAW,
-              setShowRAW,
-              showVideos,
-              setShowVideos,
-              showExports,
-              setShowExports,
-              onlyPicked,
-              setOnlyPicked,
-              hideRejected,
-              setHideRejected,
-              selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
-              dateFilterActive: Boolean(selectedDayKey),
-              clearDateFilter,
-              finder,
-              resultCount: visible.length,
-            }}
-            filterCount={activeFilterCount}
+            filters={filterControls}
+            filterCount={currentFilters.length}
             onResetFilters={resetFilters}
+            resetInHeader={isShortLayout}
             stackPairsEnabled={stackPairsEnabled}
             onToggleStackPairs={handleStackToggle}
             stackTogglePending={stackToggleMutation.isPending}
@@ -3165,6 +3153,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 </div>
               ) : (
                 <div className="flex h-full flex-col">
+                  {view === 'grid' && !isShortLayout ? (
+                    <ActiveFilters
+                      filters={currentFilters}
+                      summary={`${visible.length} of ${countLabel(unfilteredCount)}`}
+                      onClear={resetFilters}
+                      className="mx-2 mt-2"
+                    />
+                  ) : null}
                   {view === 'grid' ? (
                     <MobileGridToolbar
                       count={visible.length}
@@ -3244,6 +3240,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ref={setContentRef}
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
+              {photoOnly || cropping ? null : (
+                <ActiveFilters
+                  filters={currentFilters}
+                  summary={`${visible.length} of ${countLabel(unfilteredCount)}`}
+                  onClear={resetFilters}
+                  className="m-3"
+                />
+              )}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
             </main>

@@ -242,6 +242,30 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument()
   })
 
+  it('names the filters while their panel is closed, and removes them', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'RAW' }))
+    fireEvent.change(screen.getByLabelText('Rating'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'alps' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+
+    const bar = await screen.findByRole('group', { name: 'Active filters' })
+    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: { ratings: [3], search: 'alps' } })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    expect(screen.getByLabelText('Search photos')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+  })
+
   it('adds selected photos to a project and offers to open it', async () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])

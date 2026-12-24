@@ -53,7 +53,13 @@ import {
   type GridSelectOptions,
   type MobileWorkspacePanel,
 } from './types'
-import { createCropDraft, cropForPhoto, cropFromDraft, type CropDraft } from './cropUtils'
+import {
+  createCropDraft,
+  cropForPhoto,
+  cropFromDraft,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -65,6 +71,7 @@ import {
   hasLook,
   hasPortableLook,
   copyGroups,
+  mirrorEdits,
   groupsToCopy,
   withFraming,
   withoutLook,
@@ -2122,6 +2129,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [history, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
+  /** Each photo keeps its own crop and geometry. */
+  const mirrorOpenPhoto = useCallback(
+    (axis: MirrorAxis) => {
+      if (!currentAssetId) return
+      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
+      transferEdits(
+        all ? selectedPhotoIds : [currentAssetId],
+        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        (own) => mirrorEdits(own, axis)
+      )
+    },
+    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+  )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
     (look: QuickFixState, ids: Iterable<string>, description: string) =>
@@ -2440,6 +2460,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       photo: currentPhoto,
       onStartCrop: handleStartCrop,
       onTurn: turnOpenPhoto,
+      onMirror: mirrorOpenPhoto,
       onAuto: autoAdjustOpenPhoto,
       cropping,
       local,
@@ -2516,6 +2537,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
+  // A video has no edited picture that could be drawn.
+  const socialPhotos = (
+    actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  ).filter(({ type }) => type !== 'VIDEO')
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
@@ -2920,7 +2945,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             selectedCount={actionCount}
             onOpenExport={() => setExportDialogOpen(true)}
-            onOpenSocialExport={() => setSocialExportOpen(true)}
+            onOpenSocialExport={socialPhotos.length ? () => setSocialExportOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onCopyEdits={canCopyEdits ? copyEdits : undefined}
@@ -3310,12 +3335,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={() => setPrinting(false)}
           />
         ) : null}
-        <SocialMediaExportModal
-          isOpen={socialExportOpen}
-          onClose={() => setSocialExportOpen(false)}
-          photo={visible[current] ?? null}
-          adjustments={quickFixStateByPhoto[visible[current]?.id ?? ''] ?? null}
-        />
+        {socialExportOpen && socialPhotos.length ? (
+          <SocialMediaExportModal
+            photos={socialPhotos}
+            adjustments={quickFixStateByPhoto}
+            onClose={() => setSocialExportOpen(false)}
+          />
+        ) : null}
       </div>
     </SuggestionsContext.Provider>
   )

@@ -57,6 +57,14 @@ A rating, color label or flag that is stored in a photo itself is used in every 
 
 **Videos** are stored unchanged. You can watch, rate and export them, but not edit or turn them. Your browser has to know the format: MP4 with H.264 works everywhere, and Arciva offers other videos as a download if the browser cannot play them. Some phones note the time of a video in UTC, so it can differ by some hours. You can [correct it](library.md#correct-the-capture-date).
 
+## Is there enough space?
+
+**Settings → Storage** shows how much of the disk is used and free, also while an import is running. Below it is about how many more photos fit. This is an estimate from your latest photos and their previews: if you change from JPEG to RAW, fewer will fit.
+
+You can also ask the [assistant](suggestions.md), for example "How many photos can I still import?".
+
+To make space, [delete photos in the trash for good](library.md#trash). Removing them from a project frees nothing.
+
 ## Duplicates
 
 Arciva compares the content, not the name. A photo that you import twice is stored once. Photos that merely look alike are kept, see [Similar photos](library.md#similar-photos).

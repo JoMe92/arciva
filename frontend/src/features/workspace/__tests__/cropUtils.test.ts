@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CropRect } from '../types'
 import {
+  chooseOwnRatio,
   chooseRatio,
   createCropDraft,
   cropForPhoto,
   cropFromDraft,
   moveFrame,
+  ratioNumbers,
   resizeFrame,
   turnFrame,
   visibleFrame,
@@ -110,6 +112,43 @@ describe('crop frame', () => {
     const portrait = chooseRatio(draft({}, 2 / 3), '4:3')
     expect(shape(visibleFrame(portrait), 2 / 3)).toBeCloseTo(3 / 4)
     expect(shape(visibleFrame(turnFrame(portrait)), 2 / 3)).toBeCloseTo(4 / 3)
+  })
+})
+
+describe('own ratio', () => {
+  it('starts with the shape of the frame and takes other numbers', () => {
+    const start = chooseRatio(draft({ frame: { x: 0, y: 0, width: 0.5, height: 1 } }), 'own')
+    expect(start.ratio).toBeCloseTo(0.75)
+    const wide = chooseOwnRatio(start, 2.39, 1)
+    expect(shape(visibleFrame(wide), 1.5)).toBeCloseTo(2.39)
+    expect(wide.ratioId).toBe('own')
+  })
+
+  it('is kept as own after opening the crop again', () => {
+    const crop = cropFromDraft(chooseOwnRatio(draft(), 7, 5))
+    const reopened = createCropDraft('photo', crop, 1.5)
+    expect(reopened.ratioId).toBe('own')
+    expect(ratioNumbers(reopened.ratio!)).toEqual([7, 5])
+  })
+
+  it('ignores numbers that make no frame', () => {
+    const start = draft()
+    for (const [width, height] of [
+      [0, 1],
+      [1, 0],
+      [-3, 2],
+      [NaN, 2],
+      [500, 1],
+      [1, 500],
+    ])
+      expect(chooseOwnRatio(start, width, height)).toBe(start)
+  })
+
+  it('writes ratios with small numbers', () => {
+    expect(ratioNumbers(3 / 2)).toEqual([3, 2])
+    expect(ratioNumbers(5 / 7)).toEqual([5, 7])
+    expect(ratioNumbers(2.391)).toEqual([2.39, 1])
+    expect(ratioNumbers(1 / 2.391)).toEqual([1, 2.39])
   })
 })
 

@@ -1007,6 +1007,19 @@ class ExportJobOut(BaseModel):
     settings: ExportJobSettings
 
 
+class StorageSpace(BaseModel):
+    """The disk with the photos. All accounts share it."""
+
+    total_bytes: int
+    used_bytes: int
+    free_bytes: int
+    # What one of the latest photos of the user takes on average, with its previews.
+    # None without photos.
+    photo_bytes: Optional[int]
+    # About how many more photos of this size fit.
+    photos_left: Optional[int]
+
+
 class OriginalsSize(BaseModel):
     photos: int
     bytes: int

@@ -112,6 +112,21 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving
 
+### Requirement: Space for more photos
+The settings SHALL show how much of the disk with the photos is used and free, and keep this current while they are open. They SHALL estimate how many more photos fit from the latest photos of the account with their previews, and SHALL NOT give a number if there are none. They SHALL warn when the disk is almost full.
+
+#### Scenario: Before an import
+- **WHEN** a user with photos opens the settings
+- **THEN** they show the used and the free space, and about how many more photos fit
+
+#### Scenario: No photos yet
+- **WHEN** an account without photos opens the settings
+- **THEN** they show the used and the free space without a number of photos
+
+#### Scenario: Another account
+- **WHEN** two accounts have photos of different sizes
+- **THEN** the estimate of each rests only on its own photos
+
 ### Requirement: Failed uploads
 A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named with the reason and offered for another try.
 

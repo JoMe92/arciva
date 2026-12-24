@@ -22,6 +22,10 @@ def _font() -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(_FONT, _SIZE, layout_engine=ImageFont.Layout.BASIC)
 
 
+def caption_font(size: int) -> ImageFont.FreeTypeFont:
+    return _font().font_variant(size=size)
+
+
 def missing_letters(text: str) -> str:
     """The letters that the font does not have, each once."""
     box = bytes(_font().getmask("\uffff"))

@@ -24,7 +24,7 @@ from ..deps import get_settings
 from ..storage import PosixStorage
 from .export_metadata import ExportedFile, text_bytes, write_metadata
 from .photo_dates import corrected_date
-from . import camera_profiles, modern_photos, watermark
+from . import camera_profiles, modern_photos, print_pages, watermark
 from .raw_reader import RawReaderService
 from .turning import turn_edits
 
@@ -191,6 +191,22 @@ def _render_image(
     return False
 
 
+def _for_print(
+    settings: schemas.ExportJobSettings, layout: schemas.ExportPrint
+) -> schemas.ExportJobSettings:
+    """The photos are only needed for the pages, in the size they have there."""
+    return settings.model_copy(
+        update={
+            "output_format": schemas.ExportOutputFormat.JPEG,
+            "size_mode": schemas.ExportSizeMode.RESIZE,
+            "long_edge": print_pages.long_edge(layout),
+            "jpeg_quality": 95,
+            "max_file_kb": None,
+            "contact_sheet_enabled": False,
+        }
+    )
+
+
 async def _load_edits(
     db: AsyncSession, job: models.ExportJob, asset_ids: set[UUID]
 ) -> dict[UUID, dict[str, Any]]:
@@ -324,6 +340,8 @@ async def process_export_job(job_id: UUID) -> None:
                     raise RuntimeError("Project not found for export job")
                 title = project.title or "project"
             settings = schemas.ExportJobSettings(**job.settings)
+            if settings.print_pages:
+                settings = _for_print(settings, settings.print_pages)
             asset_map, resolved_ids = await _load_assets_for_job(db, job, settings)
             edits = await _load_edits(db, job, set(asset_map))
             photo_ids = [UUID(value) for value in job.photo_ids]
@@ -428,7 +446,10 @@ async def process_export_job(job_id: UUID) -> None:
                 await db.commit()
                 await _check_cancelled(db, job)
 
-            await asyncio.to_thread(write_metadata, exported, settings.include_location)
+            if not settings.print_pages:
+                await asyncio.to_thread(
+                    write_metadata, exported, settings.include_location
+                )
             await _check_cancelled(db, job)
 
             if settings.contact_sheet_enabled:
@@ -443,7 +464,20 @@ async def process_export_job(job_id: UUID) -> None:
                 )
 
             await _check_cancelled(db, job)
-            if len(exported) == 1 and not settings.contact_sheet_enabled:
+            if settings.print_pages:
+                artifact_name = f"{_slugify(title)}-print.pdf"
+                artifact_path = job_dir / artifact_name
+                captions = [
+                    print_pages.caption_of(asset_map[photo_id], settings.print_pages)
+                    for photo_id in photo_ids
+                ]
+                await asyncio.to_thread(
+                    print_pages.write_pdf,
+                    [(file.path, text) for file, text in zip(exported, captions)],
+                    artifact_path,
+                    settings.print_pages,
+                )
+            elif len(exported) == 1 and not settings.contact_sheet_enabled:
                 # A phone can use the image right away, but not an archive.
                 artifact_name = exported[0].path.name
                 artifact_path = job_dir / artifact_name

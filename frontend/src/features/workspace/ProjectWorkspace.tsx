@@ -120,6 +120,7 @@ import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
+import { PrintDialog } from './PrintDialog'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar from '../../components/NoticeBar'
 import { captureTime } from '../../shared/captureTime'
@@ -744,6 +745,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const selectionAnchorRef = useRef<string | null>(null)
   const suppressSelectionSyncRef = useRef(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
+  const [printing, setPrinting] = useState(false)
   const [socialExportOpen, setSocialExportOpen] = useState(false)
   const experimentalUiEnabled = import.meta.env.DEV
   const { data: experimentalStorageSettings } = useExperimentalStorageSettings({
@@ -2825,6 +2827,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUpright={actionCount > 0 && !cropping ? uprightSelection : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
+            onPrint={visible.length && !cropping ? () => setPrinting(true) : undefined}
             onChangeDate={
               actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined
             }
@@ -3151,6 +3154,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           projectId={projectId ?? null}
           onClose={() => setExportDialogOpen(false)}
         />
+        {printing ? (
+          <PrintDialog
+            photos={actionCount > 0 ? selectedPhotos : visible}
+            projectId={projectId ?? null}
+            onClose={() => setPrinting(false)}
+          />
+        ) : null}
         <SocialMediaExportModal
           isOpen={socialExportOpen}
           onClose={() => setSocialExportOpen(false)}

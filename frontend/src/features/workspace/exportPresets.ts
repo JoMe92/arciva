@@ -27,7 +27,7 @@ export type ExportPreset = {
   settings: ExportSettingsSnapshot
 }
 
-const FULL_SIZE: ExportSettingsSnapshot = {
+export const FULL_SIZE: ExportSettingsSnapshot = {
   outputFormat: 'JPEG',
   rawHandling: 'developed',
   sizeMode: 'original',

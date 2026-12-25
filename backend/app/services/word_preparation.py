@@ -25,6 +25,9 @@ STEP_SECONDS = 0.5
 POLL_SECONDS = 20
 PAUSE_SECONDS = 300
 
+#: The embeddings call it as well, and two at once would prepare the same photos.
+_one_at_a_time = asyncio.Lock()
+
 
 async def _keep_unchanged(db: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, UUID]:
     """The photos with their accounts. Until the commit, nobody changes their texts.
@@ -64,7 +67,7 @@ async def _drop_old_vectors(db: AsyncSession, documents: Sequence[Document]) -> 
 
 async def prepare_some() -> int:
     """Returns how many photos have words now that had none."""
-    async with database.SessionLocal() as db:
+    async with _one_at_a_time, database.SessionLocal() as db:
         if not (ids := list(await db.scalars(without_words().limit(BATCH)))):
             return 0
         photos: defaultdict[UUID, list[UUID]] = defaultdict(list)

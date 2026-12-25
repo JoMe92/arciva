@@ -283,11 +283,19 @@ Photos without a capture date SHALL be grouped and filtered by the day of their 
 - **THEN** the date list shows it under this day
 
 ### Requirement: Search what is known about a photo
-The search SHALL cover file name, project name, project tags, camera, lens, keywords, title, description and date of a photo. With several words, a photo SHALL match each of them.
+The search SHALL cover file name, project name, project tags, camera, lens, keywords, title, description and date of a photo. With several words, a photo SHALL match each of them. Articles, prepositions and the like, in English and German, SHALL NOT count unless nothing else was typed. The singular SHALL also find the plural and the other way round, in English and for frequent German words.
 
 #### Scenario: Camera and month
 - **WHEN** a user searches for "fujifilm may 2024"
 - **THEN** only photos taken with a Fujifilm camera in May 2024 are shown
+
+#### Scenario: Question instead of words
+- **WHEN** a user searches for "Women on a cliff" or "die women auf dem cliff"
+- **THEN** all photos are found that "woman cliff" finds
+
+#### Scenario: Parts of other words
+- **WHEN** a user searches for "cats"
+- **THEN** a photo with "cat" is found, but none that only has "location"
 
 #### Scenario: Name of a month
 - **WHEN** a user searches for "Mai 2024", "May 2024" or "März"

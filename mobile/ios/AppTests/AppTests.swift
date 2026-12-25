@@ -250,7 +250,9 @@ final class AppTests: XCTestCase {
     /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.
     func testBacksUpThePhotos() async throws {
         XCTAssertTrue(PhoneLibrary.isPermitted, "Allow it with `simctl privacy`.")
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { context in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200), format: format).image { context in
             UIColor.orange.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
         }.jpegData(compressionQuality: 0.9)!
@@ -296,6 +298,15 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(left, 0)
         let space = try await run("const { photos, bytes } = await \(call)('ArcivaPhone', 'backedUp', {days: 0}); return photos && bytes") as? Int
         XCTAssertGreaterThanOrEqual(space ?? 0, picture.count)
+
+        // Without a connection, an export uses the file that became this photo of the server.
+        let number = try XCTUnwrap(uploads.stored.firstIndex(of: picture)) + 1
+        let original = try await run("""
+            const answers = await Promise.all(['\(number)', '\(number)?pixels=15000', '9999'].map((id) => fetch('/_phone/original/' + id)))
+            const pictures = await Promise.all(answers.slice(0, 2).map(async (answer) => createImageBitmap(await answer.blob())))
+            return [...pictures.map(({ width, height }) => width + 'x' + height), String(answers[2].status)]
+            """) as? [String]
+        XCTAssertEqual(original, ["300x200", "150x100", "404"])
 
         // Another run has nothing to send.
         let before = uploads.stored.count

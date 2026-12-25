@@ -34,7 +34,7 @@ It follows the rules of the [app for Android](android.md): only what the server 
 
 ## Without a connection
 
-The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. Whoever logs out leaves nothing behind.
+The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. Whoever logs out leaves nothing behind. An export uses the original if the device still has it, with up to 24 megapixels.
 
 ## Build it
 

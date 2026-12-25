@@ -37,7 +37,13 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             waiting[load.taskIdentifier] = task
             load.resume()
         case .phone(let id, let size):
-            answer(task, url, withPhoto: id, size: size)
+            answer(task, url, with: PhoneLibrary.isPermitted ? PhoneLibrary.photo(id) : nil, CGSize(width: size, height: size))
+        case .original(let asset, let pixels):
+            let photo = MainActor.assumeIsolated { Backup.shared.original(ofAsset: asset) }
+            let all = Double((photo?.asset.pixelWidth ?? 0) * (photo?.asset.pixelHeight ?? 0))
+            let scale = min(1, (Double(pixels) / max(all, 1)).squareRoot())
+            let size = photo.map { CGSize(width: Double($0.asset.pixelWidth) * scale, height: Double($0.asset.pixelHeight) * scale) }
+            answer(task, url, with: photo, size ?? .zero, isOriginal: true)
         case .unknown:
             answer(task, url, status: 404, type: "text/plain", Data())
         }
@@ -80,22 +86,26 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     }
 
     /// A photo of this device that the server does not have yet.
-    private func answer(_ task: WKURLSchemeTask, _ url: URL, withPhoto id: String, size: Int) {
-        guard PhoneLibrary.isPermitted, let photo = PhoneLibrary.photo(id) else {
+    private func answer(
+        _ task: WKURLSchemeTask, _ url: URL, with photo: PhonePhoto?, _ size: CGSize, isOriginal: Bool = false
+    ) {
+        guard let photo else {
             return answer(task, url, status: 404, type: "text/plain", Data())
         }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
-        options.resizeMode = .fast
-        options.isNetworkAccessAllowed = true
+        options.resizeMode = isOriginal ? .exact : .fast
+        options.version = isOriginal ? .original : .current
+        // The original is for times without a connection, and there is another way without it.
+        options.isNetworkAccessAllowed = !isOriginal
         let key = ObjectIdentifier(task)
         // iOS may answer before it returns the number of the request.
         pictures[key] = PHInvalidImageRequestID
         let number = PHImageManager.default().requestImage(
-            for: photo.asset, targetSize: CGSize(width: size, height: size), contentMode: .aspectFit, options: options
+            for: photo.asset, targetSize: size, contentMode: .aspectFit, options: options
         ) { [weak self] picture, _ in
             DispatchQueue.global(qos: .userInitiated).async {
-                let data = picture?.jpegData(compressionQuality: 0.85)
+                let data = picture?.jpegData(compressionQuality: isOriginal ? 0.97 : 0.85)
                 DispatchQueue.main.async {
                     guard let self, self.pictures.removeValue(forKey: key) != nil else { return }
                     self.answer(task, url, status: data == nil ? 404 : 200, type: "image/jpeg", data ?? Data())

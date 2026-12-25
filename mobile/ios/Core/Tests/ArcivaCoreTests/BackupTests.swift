@@ -218,6 +218,8 @@ final class BackupTests: XCTestCase {
         let again = try BackupLog(folder: folder, account: "http://pi.local 7")
         XCTAssertEqual(again.entries["a.jpg"]?.state, .done)
         XCTAssertNotNil(again.checksum(photo))
+        XCTAssertEqual(again.file(ofAsset: "1")?.key, "a.jpg")
+        XCTAssertNil(again.file(ofAsset: "2"))
         photo.version = "2"
         XCTAssertNil(again.checksum(photo))
         // Somebody else who logs in on this device.

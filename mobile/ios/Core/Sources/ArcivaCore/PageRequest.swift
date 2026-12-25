@@ -12,6 +12,8 @@ public enum PageRequest: Equatable {
     case server(String)
     /// A photo of this device, not larger than this.
     case phone(String, size: Int)
+    /// The file from which this photo of the server was made, with at most so many pixels.
+    case original(asset: String, pixels: Int)
     case unknown
 
     /// The address of the interface. The frontend knows the second name, see `native.ts`.
@@ -20,6 +22,7 @@ public enum PageRequest: Equatable {
     public static let withoutServer = "arciva://arciva.invalid"
     private static let phone = "/_phone/"
     private static let large = 2048
+    private static let mostPixels = 24_000_000
 
     public static func isForServer(_ path: String) -> Bool {
         path.hasPrefix("/v1/") || path.hasPrefix("/auth/") || path == "/health"
@@ -38,8 +41,14 @@ public enum PageRequest: Equatable {
         }
         if path.hasPrefix(Self.phone) {
             let id = path.dropFirst(Self.phone.count)
-            let size = parts.queryItems?.first { $0.name == "size" }?.value.flatMap(Int.init)
+            let number = { (name: String) in parts.queryItems?.first { $0.name == name }?.value.flatMap(Int.init) }
+            let size = number("size")
             let isKnown = !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "/") }
+            if isKnown, id.hasPrefix("original/") {
+                let pixels = min(max(number("pixels") ?? Self.mostPixels, 1), Self.mostPixels)
+                self = .original(asset: String(id.dropFirst("original/".count)), pixels: pixels)
+                return
+            }
             self = isKnown ? .phone(String(id), size: min(max(size ?? Self.large, 64), Self.large)) : .unknown
             return
         }

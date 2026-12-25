@@ -39,7 +39,7 @@ class StoredAnswer(val path: String, val type: String, val savedAt: Long, privat
  * Keeps what the server answered, for times without a connection. Lists and pictures are kept
  * apart: pictures make place for newer ones, lists are small and stay.
  */
-class AnswerStore(private val folder: File) {
+class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST_SPACE) {
     enum class Kind { LIST, PICTURE }
 
     private fun fileOf(kind: Kind, path: String): File {
@@ -62,26 +62,31 @@ class AnswerStore(private val folder: File) {
                 val path = stream.readUTF()
                 val type = stream.readUTF()
                 val savedAt = stream.readLong()
+                val size = stream.readInt()
                 // As `writeUTF` writes it: the length in two bytes, then the text.
-                val start = 2 + path.toByteArray().size + 2 + type.toByteArray().size + 8
-                StoredAnswer(path, type, savedAt, file, start)
+                val start = 2 + path.toByteArray().size + 2 + type.toByteArray().size + 8 + 4
+                // Shorter if the phone went off before all of it was on the disk.
+                if (file.length() == start.toLong() + size) StoredAnswer(path, type, savedAt, file, start) else null
             }
         } catch (_: IOException) {
             null
         }
     }
 
-    /** Throws if there is no space. What was kept before stays then. */
+    /** Throws if there is too little space. What was kept before stays then. */
     @Throws(IOException::class)
     fun keep(kind: Kind, path: String, type: String, content: ByteArray, now: Long = System.currentTimeMillis()) {
         val file = fileOf(kind, path)
         file.parentFile!!.mkdirs()
+        // The photos that the user takes need it more.
+        if (kind == Kind.PICTURE && folder.usableSpace < leastSpace) throw IOException("The phone is almost full.")
         val partial = File(folder, "partial-${UUID.randomUUID()}")
         try {
             DataOutputStream(partial.outputStream().buffered()).use {
                 it.writeUTF(path)
                 it.writeUTF(type)
                 it.writeLong(now)
+                it.writeInt(content.size)
                 it.write(content)
             }
             if (!partial.renameTo(file)) throw IOException("The answer could not be kept.")
@@ -134,5 +139,10 @@ class AnswerStore(private val folder: File) {
 
     fun clear() {
         folder.deleteRecursively()
+    }
+
+    companion object {
+        /** Pictures leave this much free on the phone. */
+        const val LEAST_SPACE = 500L * 1024 * 1024
     }
 }

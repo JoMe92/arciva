@@ -12,7 +12,7 @@ import {
 } from '../../shared/api/hub'
 import { useChanges, type AboutChanges } from '../../shared/hooks/useChanges'
 import { useAi } from '../ai/useAi'
-import { useImport } from './importPhotos'
+import { useImporting } from './importPhotos'
 import { LightPhoto } from './lightPhotos'
 
 type Pages = InfiniteData<ImageHubAssetsPage>
@@ -188,7 +188,7 @@ export async function refreshLibrary(queryClient: QueryClient, ids?: string[]) {
 /** Brings imported, developed and analyzed photos to all pages. */
 export function LibraryUpdates() {
   const queryClient = useQueryClient()
-  const importing = useImport()?.running ?? false
+  const importing = useImporting()
   const analyzing = Boolean(useAi().data?.waiting)
   const overviews = useRef({ outdated: false, at: 0 })
 

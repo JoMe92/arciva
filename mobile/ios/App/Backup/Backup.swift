@@ -119,11 +119,7 @@ final class Backup {
             }
             let log = try log(of: account)
             let albums = BackupSettings.albums
-            var again: [PhonePhoto] = []
-            if tryAgain {
-                again = await Self.photos(in: albums, log) { $0.problem != nil }
-                try log.forgetFailures()
-            }
+            if tryAgain { try log.forgetFailures() }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sending")
             let sender = Sender(api: api, log: log, folder: folder) { file, sent, size in
                 Task { @MainActor in
@@ -132,8 +128,7 @@ final class Backup {
             }
             while true {
                 // Photos may have been taken in the meantime, so it looks until there is nothing left.
-                let waiting = again + (await Self.photos(in: albums, log, where: \.isWaiting))
-                again = []
+                let waiting = await Self.photos(in: albums, log, where: \.isWaiting)
                 if waiting.isEmpty { break }
                 try await sender.send(waiting.lazy.flatMap(\.files).map { $0 as SourceFile })
             }

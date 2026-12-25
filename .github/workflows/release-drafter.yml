@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: release-drafter-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   update_release_draft:
     permissions:

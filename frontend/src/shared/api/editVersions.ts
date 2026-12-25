@@ -1,5 +1,6 @@
 import { withBase } from './base'
 import { errorFrom } from './request'
+import { send } from './send'
 
 export type EditVersion = {
   id: string
@@ -15,7 +16,7 @@ async function request(
   init?: RequestInit
 ): Promise<Response> {
   const url = withBase(`/v1/projects/${projectId}/assets/${photoId}/versions${path}`)!
-  const res = await fetch(url, { credentials: 'include', ...init })
+  const res = await send(url, { credentials: 'include', ...init })
   if (!res.ok) throw await errorFrom(res)
   return res
 }
@@ -37,10 +38,6 @@ export const saveVersion = async (
     })
   ).json()
 
-export async function deleteVersion(
-  projectId: string,
-  photoId: string,
-  id: string
-): Promise<void> {
+export async function deleteVersion(projectId: string, photoId: string, id: string): Promise<void> {
   await request(projectId, photoId, `/${id}`, { method: 'DELETE' })
 }

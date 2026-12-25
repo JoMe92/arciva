@@ -25,7 +25,7 @@ fi
 if [[ "$name" == source ]]; then
     expected=(npm/ cargo/ pypi/ maven/androidx. github/)
 else
-    expected=(deb/ pypi/)
+    expected=(apk/ pypi/)
 fi
 for type in "${expected[@]}"; do
     count=$(jq --arg start "pkg:$type" \

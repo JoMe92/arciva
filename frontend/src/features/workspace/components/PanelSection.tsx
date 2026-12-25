@@ -31,7 +31,7 @@ export function PanelSection({
         aria-expanded={open}
         aria-controls={`${id}-content`}
         onClick={onToggle}
-        className="flex min-h-11 items-center gap-2 px-4 text-left text-sm font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+        className="flex min-h-11 items-center gap-2 px-4 text-left text-sm font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <span className="text-[var(--text-muted,#6B645B)]">{icon}</span>
         {label}

@@ -146,16 +146,24 @@ Helpers SHALL render the photos of an export if one is there when it begins, and
 - **WHEN** the only helper disappears during an export
 - **THEN** the server renders what is left, and the export completes
 
+#### Scenario: Photo with a lookup table
+- **WHEN** a photo of the export has a lookup table
+- **THEN** the helper gets the table together with the photo
+
 #### Scenario: Helper cannot render a photo
 - **WHEN** a helper fails with a photo or sends something that is not a picture of the chosen format
 - **THEN** another computer or the server renders it
 
 ### Requirement: Films and merges
-Helpers SHALL be able to make films and to merge photos to HDR or a panorama, each as one piece of work. The server SHALL do so itself if no helper is there, if none takes it within a minute, if it fails there, or if merging takes longer than 15 minutes. If photos do not fit together, the reason SHALL be the same as without a helper.
+Helpers SHALL be able to make films and to merge photos to HDR or a panorama, each as one piece of work. The server SHALL do so itself if no helper is there, if none takes it within a minute, if it fails there, or if merging takes longer than 15 minutes. Films with videos or music SHALL always be made by the server, as helpers only get photos. If photos do not fit together, the reason SHALL be the same as without a helper.
 
 #### Scenario: Film on a small server
 - **WHEN** a film is made while a helper is connected
 - **THEN** the helper encodes it, and the server stays fast for its users
+
+#### Scenario: Film with music
+- **WHEN** a film with music or a video is made while a helper is connected
+- **THEN** the server makes it, and nothing of its sound is missing
 
 #### Scenario: Helper disappears
 - **WHEN** the helper disappears or sends something that is neither a film nor a photo

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import ModalShell from '../components/modals/ModalShell'
-import NoticeBar from '../components/NoticeBar'
+import NoticeBar, { type Notice } from '../components/NoticeBar'
 import { countLabel, photoDateLabel } from '../features/hub/utils'
 import { matchesKey, refreshThings } from '../features/things/keys'
 import { CheckIcon } from '../features/workspace/components/icons'
@@ -27,7 +27,7 @@ function Matches({ thingId }: { thingId: string }) {
   const [everything, setEverything] = useState(false)
   const [chosen, setChosen] = useState<Set<string>>(() => new Set())
   const [large, setLarge] = useState<ThingMatch | null>(null)
-  const [notice, setNotice] = useState<{ message: string } | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const query = useQuery({
     queryKey: matchesKey(thingId, everything),
@@ -46,7 +46,8 @@ function Matches({ thingId }: { thingId: string }) {
       await refreshThings(queryClient)
       setNotice({ message: same ? `${count} confirmed.` : `${count} will not be suggested again.` })
     },
-    onError: (error) => setNotice({ message: `Could not save this. ${error.message}` }),
+    onError: (error) =>
+      setNotice({ message: `Could not save this. ${error.message}`, failed: true }),
   })
   const sections = [
     { title: 'Confirmed', matches: matches.filter((match) => match.confirmed) },
@@ -67,7 +68,7 @@ function Matches({ thingId }: { thingId: string }) {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title="Where else?" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-5 px-3 py-3 lg:px-6 lg:py-4">
+        <div className="page flex min-h-full flex-col gap-5">
           <div className="flex items-center gap-3">
             <img
               src={thingPicture(thingId)}
@@ -171,7 +172,7 @@ function Matches({ thingId }: { thingId: string }) {
           aria-label="Chosen photos"
           className="safe-x safe-bottom flex-shrink-0 border-t border-border bg-surface"
         >
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 py-2 lg:px-6">
+          <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-2 px-3 py-2 lg:px-6">
             <p className="min-w-20 flex-1 text-body font-semibold" aria-live="polite">
               {chosen.size} selected
             </p>

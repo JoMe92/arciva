@@ -35,7 +35,7 @@ export const expectChanges = () => sleeping.forEach((wake) => wake())
  * `apply` returns false if it could not use the answer, which then comes again.
  */
 export function useChanges<T extends PhotoChanges>(
-  ask: ((since?: string) => Promise<T>) | null,
+  ask: ((since: string | undefined, signal: AbortSignal) => Promise<T>) | null,
   apply: (answer: T, about: AboutChanges) => boolean | Promise<boolean>,
   busy = false
 ) {
@@ -53,7 +53,7 @@ export function useChanges<T extends PhotoChanges>(
     let wasWorking = false
     let asking = false
     let expected = false
-    let stopped = false
+    const stop = new AbortController()
     let timer: number | undefined
     let dueAt = Infinity
 
@@ -69,8 +69,8 @@ export function useChanges<T extends PhotoChanges>(
       let working = wasWorking
       try {
         const askedAt = performance.now()
-        const answer = await ask(since)
-        if (stopped) return
+        const answer = await ask(since, stop.signal)
+        if (stop.signal.aborted) return
         working = answer.processing + answer.developing > 0
         const about = { askedAt, finished: wasWorking && !working }
         if (await applyRef.current(answer, about)) {
@@ -79,11 +79,11 @@ export function useChanges<T extends PhotoChanges>(
         } else working = true
       } catch (error) {
         // The next question brings the same changes.
-        console.error(error)
+        if (!stop.signal.aborted) console.error(error)
       } finally {
         asking = false
       }
-      if (stopped) return
+      if (stop.signal.aborted) return
       plan(expected ? SOON_MS : working || busyRef.current ? BUSY_MS : IDLE_MS)
     }
     const wake = () => {
@@ -98,7 +98,7 @@ export function useChanges<T extends PhotoChanges>(
     sleeping.add(wake)
     document.addEventListener('visibilitychange', look)
     return () => {
-      stopped = true
+      stop.abort()
       window.clearTimeout(timer)
       sleeping.delete(wake)
       document.removeEventListener('visibilitychange', look)

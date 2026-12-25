@@ -175,6 +175,28 @@ def test_a_catalog_cannot_hide_code_in_a_virtual_table(tmp_path):
     file.close()
 
 
+def test_a_catalog_is_only_read(tmp_path):
+    path = tmp_path / "a.lrcat"
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE a (b)")
+    db.execute("INSERT INTO a VALUES (1)")
+    db.execute("CREATE VIRTUAL TABLE words USING fts5(text)")
+    db.execute("CREATE VIEW seen AS SELECT b FROM a")
+    db.commit()
+    db.close()
+    file = CatalogFile(path)
+    assert [row["b"] for row in file.rows("a", "b")] == [1]
+    for refused in (
+        "SELECT * FROM words WHERE words MATCH 'x*'",
+        "SELECT * FROM seen",
+        "ATTACH DATABASE ':memory:' AS other",
+        "DELETE FROM a",
+    ):
+        with pytest.raises(sqlite3.DatabaseError):
+            file._db.execute(refused).fetchall()
+    file.close()
+
+
 def test_a_catalog_cannot_be_read_for_ever(tmp_path, monkeypatch):
     path = tmp_path / "a.lrcat"
     db = sqlite3.connect(path)

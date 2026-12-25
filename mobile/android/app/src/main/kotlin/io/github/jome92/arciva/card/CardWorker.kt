@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
@@ -155,5 +157,14 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         @Volatile
         var progress: Progress? = null
             private set
+
+        /** A run that has already begun starts again, and goes on with what is left. */
+        fun start(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                RUN,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<CardWorker>().build(),
+            )
+        }
     }
 }

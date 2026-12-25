@@ -659,6 +659,8 @@ async def test_delete_an_account(
     gone = storage.originals / f"{uuid.uuid4().hex}.jpg"
     signed_in = Path(test_settings.ai_config_root) / "claude" / str(user_id)
     signed_in.mkdir(parents=True)
+    music = storage.root / "sounds" / str(user_id)
+    music.mkdir(parents=True)
     me = uuid.UUID((await owner.get("/auth/me")).json()["id"])
     async with TestSessionLocal() as db:
         for owner_id, path in ((me, kept), (user_id, gone)):
@@ -697,6 +699,7 @@ async def test_delete_an_account(
             select(models.Asset.user_id).where(models.Asset.user_id == user_id)
         )
         assert left.all() == []
+    assert not music.exists()
     assert kept.exists() and not gone.exists() and not signed_in.exists()
     kept.unlink()
 

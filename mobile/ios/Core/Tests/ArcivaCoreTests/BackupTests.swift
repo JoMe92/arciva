@@ -178,6 +178,27 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(Array(log.entries.keys), ["good.jpg"])
     }
 
+    /// Otherwise the photo would count as sent, and could be deleted from the device.
+    func testAPhotoWaitsUntilItsRawFileIsTriedAgain() async throws {
+        let main = Photo("1", bytes(1_000)), raw = Photo(BackupLog.rawKey(of: "1"), bytes(2_000), broken: true)
+        try await send(raw, main, Photo("2", bytes(3_000)))
+        XCTAssertEqual(names(.done), ["1", "2"])
+        XCTAssertEqual(names(.failed), [raw.key])
+
+        // The app ends before it has tried anything.
+        try log.forgetFailures()
+        log = try BackupLog(folder: folder, account: "http://pi.local 7")
+        XCTAssertNil(log.entries[raw.key])
+        XCTAssertEqual(log.entries["1"]?.state, .open)
+        XCTAssertEqual(names(.done), ["2"])
+
+        let stored = arciva.stored.count
+        try await send(Photo(raw.key, raw.bytes), main)
+        XCTAssertEqual(names(.done), ["1", raw.key, "2"])
+        XCTAssertEqual(arciva.stored.count, stored + 1)
+        XCTAssertEqual(main.copies, 1, "The main file has not changed.")
+    }
+
     func testABusyServerOrAMissingLoginIsNoFaultOfTheFile() async throws {
         let photo = Photo("a.jpg", bytes(1_000))
         arciva.signedIn = false

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { CARD_KEY, startCardImport, type Card } from '../../../shared/card'
+import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
 import { formatBytes } from '../photoFacts'
@@ -13,15 +14,6 @@ type ImportFromCardProps = {
   projectName?: string
   onBack: () => void
   onClose: () => void
-}
-
-/** `crypto.randomUUID` exists with HTTPS only. */
-function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 }
 
 /** Asks where the photos of a memory card go. The app then imports them, also while it is closed. */

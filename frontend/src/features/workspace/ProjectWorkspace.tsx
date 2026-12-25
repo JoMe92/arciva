@@ -102,8 +102,9 @@ const isTextInputTarget = (target: EventTarget | null): boolean => {
 }
 import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
-import { startImport, useImport } from '../hub/importPhotos'
+import { startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
+import { useListRequests } from './useListRequests'
 import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
@@ -118,6 +119,8 @@ import { useFilmData } from '../../shared/hooks/useFilmData'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { PasteEditsDialog } from './components/PasteEditsDialog'
+import { fetchImageHubMatches } from '../../shared/api/hub'
+import { ChartDialog, type ChartChange, type ChartScope } from '../color/ChartDialog'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
@@ -179,6 +182,7 @@ import {
 } from '../../shared/api/trash'
 import { CompareButton, SplitButton, useEditShortcuts } from './components/CompareButton'
 import GeneralSettingsDialog from '../../components/modals/GeneralSettingsDialog'
+import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
 import type { PhotoActions } from './components/photoActions'
 import type { MergeKind } from '../../shared/api/photoMerges'
@@ -197,6 +201,7 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import ImportProgress from '../hub/components/ImportProgress'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -215,6 +220,7 @@ const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
 const COMPACT_SKELETON_SIZE = 110
+const NOT_ALL_LOADED = 'Not all photos are loaded yet. Please try again when the list is complete.'
 /** Changes come one by one. The whole list only follows if they do not explain it. */
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
@@ -544,6 +550,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
     pixelWidth: item.width ?? existing?.pixelWidth ?? null,
+    turn: item.turn ?? existing?.turn,
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -977,8 +984,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id]
   )
 
-  const refreshAssets = useCallback(
-    async (focusNewest: boolean = false) => {
+  const loadAssets = useCallback(
+    async (focusNewest: boolean, signal: AbortSignal) => {
       if (!id) return
       let order = photoOrderRef.current
       const showAll = (items: AssetListItem[]) => {
@@ -1007,7 +1014,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       try {
         if (!prevPhotosRef.current.length) {
-          const newest = await listProjectAssets(id, order, FIRST_PHOTOS)
+          const newest = await listProjectAssets(id, order, { limit: FIRST_PHOTOS, signal })
+          if (signal.aborted) return
           if (newest.length < FIRST_PHOTOS) {
             showAll(newest)
             return
@@ -1018,11 +1026,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         do {
           order = photoOrderRef.current
           requestedAt = performance.now()
-          items = await listProjectAssets(id, order)
+          items = await listProjectAssets(id, order, { signal })
+          if (signal.aborted) return
           // Another order may have been chosen meanwhile.
         } while (order !== photoOrderRef.current)
         showAll(items)
       } catch (err) {
+        if (signal.aborted) return
         console.error(err)
         // Later requests only bring news about photos that are already shown.
         if (!photosCompleteRef.current) setPhotosMissing(true)
@@ -1030,32 +1040,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [id, showEdits]
   )
+  const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
   const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
-  // Without a connection, the photos came from this phone.
-  useEffect(() => subscribeConnection(() => isConnected() && void refreshAssets()), [refreshAssets])
+  // Without a connection, the photos came from this phone. The edits are sent first: a list from
+  // before them would bring back what they have changed.
+  useEffect(
+    () => subscribeConnection(() => isConnected() && void sendNow().then(() => refreshAssets())),
+    [refreshAssets]
+  )
 
   // The photos are known, so only their order is requested.
   const { rejectOrder } = finder
   useEffect(() => {
     if (!id || !photosComplete || shownOrderRef.current === photoOrder) return
-    let outdated = false
-    fetchPhotoOrder(id, photoOrder)
+    const stop = new AbortController()
+    fetchPhotoOrder(id, photoOrder, stop.signal)
       .then((ids) => {
-        if (outdated) return
+        if (stop.signal.aborted) return
         const place = new Map(ids.map((assetId, index) => [assetId, index]))
         const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
         shownOrderRef.current = photoOrder
         setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
       })
       .catch((err) => {
+        if (stop.signal.aborted) return
         console.error(err)
-        if (!outdated) rejectOrder(shownOrderRef.current)
+        rejectOrder(shownOrderRef.current)
       })
-    return () => {
-      outdated = true
-    }
+    return () => stop.abort()
   }, [id, photoOrder, photosComplete, rejectOrder])
 
   const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
@@ -1900,8 +1914,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Custom events vom Grid
   useEffect(() => {
     if (!id) return
-    refreshAssets()
-  }, [id, refreshAssets])
+    void refreshAssets()
+    // Nobody waits for the list any more after leaving the project.
+    return stopLoading
+  }, [id, refreshAssets, stopLoading])
 
   useEffect(() => {
     if (!photosMissing) return
@@ -2006,10 +2022,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
-    if (!photosComplete)
-      setNotice({
-        message: 'Not all photos are loaded yet. Please try again when the list is complete.',
-      })
+    if (!photosComplete) setNotice({ message: NOT_ALL_LOADED })
     return photosComplete
   }, [photosComplete])
   const selectAll = useCallback(() => {
@@ -2063,7 +2076,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (!id || event.projectId !== id) return
         if (event.type === 'refused') {
           const which = event.assetIds.length === 1 ? 'A photo' : countLabel(event.assetIds.length)
-          setNotice({ message: `${which} could not be saved. ${event.reason}` })
+          setNotice({ message: `${which} could not be saved. ${event.reason}`, failed: true })
           void refreshAssets()
           return
         }
@@ -2186,7 +2199,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
     // Until the details arrive, the adjustments from the list of photos count.
-    if (currentAssetDetail?.id !== currentAssetId) return
+    if (currentAssetDetail?.id !== currentAssetId || currentAssetDetail.kept) return
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2202,6 +2215,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [
     id,
     currentAssetDetail?.id,
+    currentAssetDetail?.kept,
     currentAssetDetail?.metadata_state?.edits?.quick_fix,
     currentAssetId,
   ])
@@ -2280,10 +2294,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep: history.push,
   })
   const refreshedAtRef = useRef(0)
-  const importing = useImport()?.running ?? false
+  const importing = useImporting()
+  const importingHere = useImportingInto(id)
   const analyzing = Boolean(useAi().data?.waiting)
   const askForChanges = useCallback(
-    (since?: string) => fetchProjectChanges(id as string, photoOrderRef.current, since),
+    (since: string | undefined, signal: AbortSignal) =>
+      fetchProjectChanges(id as string, photoOrderRef.current, since, signal),
     [id]
   )
   useChanges<ProjectChanges>(
@@ -2822,6 +2838,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [cancelCrop, confirmCrop, cropping])
 
+  const [readingChart, setReadingChart] = useState<Photo | null>(null)
+  const readChart = useCallback(
+    () => setReadingChart(currentPhoto?.type === 'RAW' ? currentPhoto : null),
+    [currentPhoto]
+  )
+  const selectedRawIds = selectedPhotos.flatMap(({ id: photoId, type }) =>
+    type === 'RAW' ? photoId : []
+  )
+  const applyChart = async (change: ChartChange, scope: ChartScope, camera: string | null) => {
+    if (!readingChart || !projectId) return
+    let ids = [readingChart.id]
+    if (scope === 'selection') ids = selectedRawIds
+    if (scope === 'camera' && camera) {
+      // The dialog shows it.
+      if (!photosComplete) throw new Error(NOT_ALL_LOADED)
+      const matches = await fetchImageHubMatches(projectId, { cameras: [camera] })
+      ids = matches.filter((photoId) => photoById.get(photoId)?.type === 'RAW')
+    }
+    transferEdits(ids, 'Calibrate', (own) => ({
+      ...own,
+      calibration: {
+        camera: change.calibration ?? own.calibration.camera,
+        neutral: change.neutral ?? own.calibration.neutral,
+      },
+    }))
+    setNotice({ message: `${countLabel(ids.length)} calibrated.` })
+  }
   const quickFixControls = useMemo(
     () => ({
       photo: currentPhoto,
@@ -2836,6 +2879,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       onApplyLook: handleApplyLook,
+      onUseChart: readChart,
       versions,
       previewBusy: false,
       onAdjustingChange: handleQuickFixAdjustingChange,
@@ -2859,6 +2903,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleStartCrop,
       local,
       versions,
+      readChart,
       turnOpenPhoto,
       applyToSelection,
       history.canUndo,
@@ -2901,10 +2946,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
-  // A video has no edited picture that could be drawn.
-  const socialPhotos = (
-    actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
-  ).filter(({ type }) => type !== 'VIDEO')
+  // A video has no edited picture that could be drawn, but can be in a film.
+  const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  const socialPhotos = composedPhotos.filter(({ type }) => type !== 'VIDEO')
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
@@ -3304,11 +3348,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectedCount: actionCount,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      socialPhotos.length && !cropping
+      composedPhotos.length && !cropping
         ? () =>
             setComposing(
-              socialPhotos.map(({ id, aspectRatio }) => ({
+              composedPhotos.map(({ id, aspectRatio, type }) => ({
                 id,
+                video: type === 'VIDEO',
                 ratio: aspectRatio ?? undefined,
               }))
             )
@@ -3386,13 +3431,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       )
     ) : !hasAny ? (
       <div className="flex h-full items-center justify-center overflow-auto p-6">
-        <EmptyState
-          icon={<ImportIcon />}
-          title="No photos in this project yet"
-          action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
-        >
-          Import photos from this device, or add some from your library.
-        </EmptyState>
+        {importingHere ? (
+          <ImportProgress />
+        ) : (
+          <EmptyState
+            icon={<ImportIcon />}
+            title="No photos in this project yet"
+            action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+          >
+            Import photos from this device, or add some from your library.
+          </EmptyState>
+        )}
       </div>
     ) : visible.length === 0 ? (
       <div className="flex h-full items-center justify-center overflow-auto p-6">
@@ -3605,18 +3654,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     />
                   ) : null}
                   {view === 'grid' ? (
-                    <MobileGridToolbar
-                      count={visible.length}
-                      complete={photosComplete}
-                      hiddenRejects={hiddenRejects}
-                      onShowRejects={showRejects}
-                      selecting={selecting}
-                      selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
-                      onToggleSelecting={toggleSelecting}
-                      onSelectAll={selectAll}
-                      onCompare={selecting ? compareSelected : undefined}
-                      onImport={() => setImportOpen(true)}
-                    />
+                    <>
+                      <MobileGridToolbar
+                        sort={<SortSelect finder={finder} compact />}
+                        count={visible.length}
+                        complete={photosComplete}
+                        hiddenRejects={hiddenRejects}
+                        onShowRejects={showRejects}
+                        selecting={selecting}
+                        selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                        onToggleSelecting={toggleSelecting}
+                        onSelectAll={selectAll}
+                        onCompare={selecting ? compareSelected : undefined}
+                        onImport={() => setImportOpen(true)}
+                      />
+                      <SortProblem finder={finder} />
+                    </>
                   ) : null}
                   <div ref={setContentRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
                     {photosWorkspaceContent}
@@ -3671,7 +3724,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label="Resize Project Overview panel"
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleLeftHandlePointerDown}
                 onKeyDown={handleLeftHandleKeyDown}
                 onDoubleClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
@@ -3695,11 +3748,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   className="m-3"
                 />
               )}
-              {hiddenRejects && view === 'grid' ? (
-                <p className="flex items-center gap-1.5 px-3 pt-2 text-footnote text-text-muted">
-                  {countLabel(visible.length)}
-                  {soFar} · <HiddenRejects count={hiddenRejects} onShow={showRejects} />
-                </p>
+              {hasAny && view === 'grid' ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
+                    <p className="flex items-center gap-1.5">
+                      {countLabel(visible.length)}
+                      {soFar}
+                      {hiddenRejects ? (
+                        <>
+                          {' · '}
+                          <HiddenRejects count={hiddenRejects} onShow={showRejects} />
+                        </>
+                      ) : null}
+                    </p>
+                    <SortSelect finder={finder} />
+                  </div>
+                  <SortProblem finder={finder} />
+                </>
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
@@ -3718,7 +3783,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label="Resize photo panel"
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleRightHandlePointerDown}
                 onKeyDown={handleRightHandleKeyDown}
                 onDoubleClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
@@ -3819,6 +3884,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             groups={groupsToCopy(copiedEdits.state)}
             onPaste={pasteChosen}
             onClose={() => setPasting(null)}
+          />
+        ) : null}
+        {readingChart ? (
+          <ChartDialog
+            photo={readingChart}
+            // Without edits, as the corners belong to the whole photo.
+            src={readingChart.previewSrc ?? readingChart.thumbSrc ?? ''}
+            selectionCount={selectedRawIds.includes(readingChart.id) ? selectedRawIds.length : 1}
+            onApply={applyChart}
+            onClose={() => setReadingChart(null)}
           />
         ) : null}
         {dating ? (

@@ -9,7 +9,11 @@ const EMPTY = { title: '', caption: '', copyright: '', keywords: '', remove: '' 
 type Fields = typeof EMPTY
 
 const tidy = (text: string) => text.trim().split(/\s+/).join(' ')
-const words = (text: string) => text.split(/[,;\n]/).map(tidy).filter(Boolean)
+const words = (text: string) =>
+  text
+    .split(/[,;\n]/)
+    .map(tidy)
+    .filter(Boolean)
 
 /** Only what is different, so that all other texts stay connected with the file. */
 function changeOf(before: Fields, now: Fields, single: boolean): PhotoTextsChange {

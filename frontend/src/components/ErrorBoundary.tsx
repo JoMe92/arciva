@@ -1,4 +1,5 @@
 import React from 'react'
+import { t } from '../shared/i18n'
 
 type ErrorBoundaryProps = {
   children: React.ReactNode
@@ -25,7 +26,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
       return (
         this.props.fallback ?? (
           <div className="p-6 text-sm text-[var(--text,#1F1E1B)]">
-            Something went wrong while loading this panel. Close it and try again.
+            {t('Something went wrong while loading this panel. Close it and try again.')}
           </div>
         )
       )

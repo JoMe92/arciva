@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { reprocessAsset, type AssetStatus } from '../shared/api/assets'
 import { expectChanges } from '../shared/hooks/useChanges'
 import { describeWarnings, isBroken, isInWork } from '../features/workspace/photoFacts'
+import { t } from '../shared/i18n'
 
 /** Lets the server read a photo once more, for example after a limit was raised. */
 function TryAgain({ assetId, working }: { assetId: string; working: boolean }) {
@@ -23,7 +24,7 @@ function TryAgain({ assetId, working }: { assetId: string; working: boolean }) {
         onClick={() => again.mutate()}
         className="btn btn--secondary btn--compact mt-2"
       >
-        {busy ? 'Trying again…' : 'Try again'}
+        {busy ? t('Trying again…') : t('Try again')}
       </button>
       {again.error ? (
         <p role="alert" className="field-error">

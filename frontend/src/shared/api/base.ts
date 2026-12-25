@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 const API_BASE = (() => {
   const configuredBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim()
   if (configuredBase) {

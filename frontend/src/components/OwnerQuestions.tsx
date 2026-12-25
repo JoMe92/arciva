@@ -8,6 +8,7 @@ import {
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
 import { PageNotice } from './PageNotices'
+import { t } from '../shared/i18n'
 
 const SEEN = 'arciva:open-folders-seen'
 
@@ -50,8 +51,8 @@ function AskAboutUpdates() {
   if (later) return null
   return (
     <PageNotice
-      title="May Arciva look for new versions?"
-      closeLabel="Ask me later"
+      title={t('May Arciva look for new versions?')}
+      closeLabel={t('Ask me later')}
       onClose={() => setLater(true)}
       actions={
         <>
@@ -61,7 +62,7 @@ function AskAboutUpdates() {
             onClick={() => answer.mutate(false)}
             className="btn btn--secondary btn--compact"
           >
-            No
+            {t('No')}
           </button>
           <button
             type="button"
@@ -69,13 +70,14 @@ function AskAboutUpdates() {
             onClick={() => answer.mutate(true)}
             className="btn btn--primary btn--compact"
           >
-            Yes, once a day
+            {t('Yes, once a day')}
           </button>
         </>
       }
     >
-      It asks GitHub, which then sees the internet address of this server, and nothing else. You can
-      change it in the settings.
+      {t(
+        'It asks GitHub, which then sees the internet address of this server, and nothing else. You can change it in the settings.'
+      )}
       {answer.error ? (
         <p role="alert" className="field-error">
           {answer.error.message}
@@ -100,7 +102,7 @@ function OpenFolders({ folders }: { folders: string[] }) {
   }
   return (
     <PageNotice
-      title="Other people of this computer can open your photos"
+      title={t('Other people of this computer can open your photos')}
       onClose={close}
       actions={
         <a
@@ -109,11 +111,13 @@ function OpenFolders({ folders }: { folders: string[] }) {
           rel="noopener noreferrer"
           className="btn btn--secondary btn--compact"
         >
-          How to close the folder
+          {t('How to close the folder')}
         </a>
       }
     >
-      <span className="break-words">Windows lets every account into {names}.</span>
+      <span className="break-words">
+        {t('Windows lets every account into {names}.', { names })}
+      </span>
     </PageNotice>
   )
 }

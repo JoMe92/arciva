@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { t } from '../i18n'
 
 /** Music that the user has uploaded for films. */
 export type Sound = {
@@ -30,7 +31,8 @@ export function sendSound(file: File, onProgress: (part: number) => void): Promi
     xhr.withCredentials = true
     xhr.setRequestHeader('Content-Type', 'application/octet-stream')
     xhr.upload.onprogress = ({ loaded }) => onProgress(file.size ? loaded / file.size : 1)
-    xhr.onerror = () => reject(new Error('The music could not be sent. Is the server reachable?'))
+    xhr.onerror = () =>
+      reject(new Error(t('The music could not be sent. Is the server reachable?')))
     xhr.onload = async () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText) as Sound)
       else reject(await errorFrom(new Response(xhr.responseText, { status: xhr.status })))

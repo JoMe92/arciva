@@ -4,6 +4,7 @@ import { isKept, read } from './early'
 import { errorFrom, request } from './request'
 import type { PhotoChanges } from '../hooks/useChanges'
 import { send } from './send'
+import { t } from '../i18n'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'

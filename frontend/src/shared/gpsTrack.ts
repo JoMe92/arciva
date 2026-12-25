@@ -1,3 +1,4 @@
+import { t } from './i18n'
 /** Seconds since 1970, latitude and longitude. */
 export type TrackPoint = [number, number, number]
 
@@ -8,7 +9,7 @@ const MOST_POINTS = 50_000
 export function readGpx(text: string): TrackPoint[] {
   const file = new DOMParser().parseFromString(text, 'application/xml')
   if (file.querySelector('parsererror') || file.documentElement.localName !== 'gpx')
-    throw new Error('This is not a GPX file.')
+    throw new Error(t('This is not a GPX file.'))
   const points = [...file.getElementsByTagNameNS('*', 'trkpt')].flatMap((point): TrackPoint[] => {
     const time = point.getElementsByTagNameNS('*', 'time')[0]?.textContent?.trim()
     const seconds = time ? Date.parse(time) / 1000 : NaN
@@ -17,7 +18,7 @@ export function readGpx(text: string): TrackPoint[] {
     const valid = Number.isFinite(seconds) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
     return valid ? [[seconds, latitude, longitude]] : []
   })
-  if (!points.length) throw new Error('The file has no track with times.')
+  if (!points.length) throw new Error(t('The file has no track with times.'))
   return points
 }
 

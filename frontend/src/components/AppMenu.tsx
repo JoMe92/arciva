@@ -12,11 +12,12 @@ import { menuPlace, type MenuPlace } from './menuPlace'
 import SettingsDialog from './modals/SettingsDialog'
 import { pageMenuItems } from './pageMenu'
 import ShortcutsDialog from './ShortcutsDialog'
+import { t } from '../shared/i18n'
 
 const PAGES = [
-  { to: '/', label: 'Projects', Icon: FolderIcon, shortcut: 'Shift + P' },
-  { to: '/library', label: 'Library', Icon: LibraryIcon, shortcut: 'Shift + L' },
-  { to: '/archive', label: 'Archive', Icon: ArchiveIcon, shortcut: 'Shift + A' },
+  { to: '/', label: t('Projects'), Icon: FolderIcon, shortcut: t('Shift + P') },
+  { to: '/library', label: t('Library'), Icon: LibraryIcon, shortcut: t('Shift + L') },
+  { to: '/archive', label: t('Archive'), Icon: ArchiveIcon, shortcut: t('Shift + A') },
 ]
 
 /** The menu for everything without one of its own, and the shortcuts for every page. */
@@ -60,7 +61,7 @@ export default function AppMenu() {
     ? [
         {
           key: 'open',
-          label: 'Open',
+          label: t('Open'),
           onSelect: () => {
             const url = new URL(link)
             if (url.origin === window.location.origin) navigate(url.pathname + url.search)
@@ -69,7 +70,7 @@ export default function AppMenu() {
         },
         {
           key: 'tab',
-          label: 'Open in new tab',
+          label: t('Open in new tab'),
           onSelect: () => window.open(link, '_blank', 'noopener'),
         },
         // Only there with https or on the same computer.
@@ -77,7 +78,7 @@ export default function AppMenu() {
           ? [
               {
                 key: 'copy',
-                label: 'Copy link',
+                label: t('Copy link'),
                 icon: <LinkIcon className="h-5 w-5" />,
                 onSelect: () => void navigator.clipboard.writeText(link).catch(() => undefined),
               },
@@ -97,14 +98,14 @@ export default function AppMenu() {
     {
       key: 'shortcuts',
       separated: true,
-      label: 'Keyboard shortcuts',
+      label: t('Keyboard shortcuts'),
       icon: <ShortcutIcon className="h-5 w-5" />,
       shortcut: '?',
       onSelect: () => setShortcutsShown(true),
     },
     {
       key: 'settings',
-      label: 'Settings',
+      label: t('Settings'),
       icon: <SettingsIcon className="h-5 w-5" />,
       onSelect: () => setSettingsShown(true),
     },
@@ -115,7 +116,7 @@ export default function AppMenu() {
       {menu ? (
         <ContextMenu
           place={menu.place}
-          label={link ? 'Link' : 'Page'}
+          label={link ? t('Link') : t('Page')}
           items={link ? linkItems : [...menu.items, ...generalItems]}
           onClose={closeMenu}
         />

@@ -5,12 +5,13 @@ import { PageNotice } from '../../components/PageNotices'
 import { devicesSeen } from '../../shared/api/auth'
 import { useAuth } from './AuthContext'
 import Devices from './Devices'
+import { t } from '../../shared/i18n'
 
 const CHANGES: Record<string, string> = {
-  password_changed: 'Your password was changed',
-  password_reset: 'The owner has set a new password for you',
-  recovery_code_used: 'Somebody logged in with a recovery code',
-  second_factor_off: 'The second factor was turned off',
+  password_changed: t('Your password was changed'),
+  password_reset: t('The owner has set a new password for you'),
+  recovery_code_used: t('Somebody logged in with a recovery code'),
+  second_factor_off: t('The second factor was turned off'),
 }
 
 /** Tells once about a login from a new device, and about changes on other devices. */
@@ -23,14 +24,22 @@ export default function NewDeviceNotice() {
   const stopLooking = useCallback(() => setLooking(false), [])
   if (looking)
     return createPortal(
-      <ModalShell title="Devices" primaryLabel="Done" onPrimary={stopLooking} onClose={stopLooking}>
+      <ModalShell
+        title={t('Devices')}
+        primaryLabel={t('Done')}
+        onPrimary={stopLooking}
+        onClose={stopLooking}
+      >
         <Devices titled={false} />
       </ModalShell>,
       document.body
     )
   const count = user?.new_devices ?? 0
   const news = (user?.login_changes ?? []).flatMap((kind) => CHANGES[kind] ?? [])
-  if (count) news.unshift(count === 1 ? 'New device logged in' : `${count} new devices logged in`)
+  if (count)
+    news.unshift(
+      count === 1 ? t('New device logged in') : t('{count} new devices logged in', { count })
+    )
   if (!news.length || later) return null
   const dismiss = () =>
     devicesSeen().then(
@@ -41,7 +50,7 @@ export default function NewDeviceNotice() {
     <PageNotice
       urgent
       title={news[0]}
-      closeLabel="Ask me later"
+      closeLabel={t('Ask me later')}
       onClose={() => setLater(true)}
       actions={
         <>
@@ -50,14 +59,14 @@ export default function NewDeviceNotice() {
             onClick={() => setLooking(true)}
             className="btn btn--secondary btn--compact"
           >
-            Look at the devices
+            {t('Look at the devices')}
           </button>
           <button
             type="button"
             onClick={() => void dismiss()}
             className="btn btn--primary btn--compact"
           >
-            That was me
+            {t('That was me')}
           </button>
         </>
       }
@@ -67,7 +76,7 @@ export default function NewDeviceNotice() {
           {text}.
         </span>
       ))}
-      Was that you? If not, log it out and change your password.
+      {t('Was that you? If not, log it out and change your password.')}
       {error ? <p className="field-error">{error}</p> : null}
     </PageNotice>
   )

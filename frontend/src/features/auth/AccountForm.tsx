@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { t } from '../../shared/i18n'
 
 /** The server also refuses passwords that are used often, and says so. */
 export const MIN_PASSWORD_LENGTH = 12
@@ -18,7 +19,7 @@ export function Field({
 /** Changes that matter ask for it again, in case somebody else sits at this device. */
 export const OwnPassword = (props: { autoFocus?: boolean }) => (
   <Field
-    label="Your own password"
+    label={t('Your own password')}
     name="own"
     type="password"
     autoComplete="current-password"
@@ -51,7 +52,7 @@ export default function AccountForm({
     try {
       await onSubmit(new FormData(event.currentTarget))
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'That did not work.')
+      setError(reason instanceof Error ? reason.message : t('That did not work.'))
       setPending(false)
     }
   }
@@ -73,7 +74,7 @@ export default function AccountForm({
           {action}
         </button>
         <button type="button" onClick={onCancel} className="btn btn--secondary">
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>

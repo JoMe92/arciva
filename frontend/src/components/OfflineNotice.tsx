@@ -11,6 +11,7 @@ import {
 } from '../shared/offline'
 import { onOutboxEvent, sendNow } from '../shared/saving/outbox'
 import { useOutbox } from '../shared/saving/useOutbox'
+import { t } from '../shared/i18n'
 
 const ASK_AGAIN_MS = 15_000
 const REFRESH_AFTER_MS = 10_000
@@ -72,7 +73,9 @@ export default function OfflineNotice() {
       role="status"
       className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-(--layer-popover) mx-auto w-fit max-w-full rounded-full border border-border bg-surface px-4 py-1.5 text-center text-footnote text-text shadow-lg short:bottom-3 lg:bottom-4"
     >
-      No connection. {waiting ? 'Your changes are sent later.' : 'You see what is on this phone.'}
+      {waiting
+        ? t('No connection. Your changes are sent later.')
+        : t('No connection. You see what is on this phone.')}
     </div>
   )
 }

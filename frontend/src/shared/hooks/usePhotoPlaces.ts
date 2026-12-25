@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { changePhotoPlaces, restorePhotoPlaces, type PhotoPlacesChange } from '../api/hub'
+import { t } from '../i18n'
+import { countPhotos as photos } from '../countPhotos'
 
 type Step = { description: string; undo: () => Promise<void>; redo: () => Promise<void> }
-
-const photos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
 
 /** Changes where photos were taken, shows the result and offers to undo it. */
 export function usePhotoPlaces({
@@ -27,9 +27,9 @@ export function usePhotoPlaces({
         // The dialog stays open, so that another time zone can be tried.
         if (change.track)
           throw new Error(
-            'No photo fits. Check the time zone, or whether the photos have a place already.'
+            t('No photo fits. Check the time zone, or whether the photos have a place already.')
           )
-        notify({ message: 'The places were right already.' })
+        notify({ message: t('The places were right already.') })
         return
       }
       const put = (undo: boolean, message: string) => async () => {
@@ -44,19 +44,26 @@ export function usePhotoPlaces({
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The places could not be changed. ${reason}`.trim(), failed: true })
+          notify({
+            message: t('The places could not be changed. {reason}', { reason }).trim(),
+            failed: true,
+          })
         }
       }
       const step = {
-        description: 'Change place',
-        undo: put(true, `Previous place of ${photos(count)} restored.`),
-        redo: put(false, `Place of ${photos(count)} changed.`),
+        description: t('Change place'),
+        undo: put(true, t('Previous place of {count} restored.', { count: photos(count) })),
+        redo: put(false, t('Place of {count} changed.', { count: photos(count) })),
       }
       pushStep?.(step)
       await refresh([...changedIds])
       const same = change.track ? ids.length - chosen : 0
-      const missed = same > 0 && chosen ? ` ${photos(same)} stayed the same.` : ''
-      notify({ message: `Place of ${photos(count)} changed.${missed}`, step })
+      const missed =
+        same > 0 && chosen ? ` ${t('{same} stayed the same.', { same: photos(same) })}` : ''
+      notify({
+        message: t('Place of {count} changed.{missed}', { count: photos(count), missed }),
+        step,
+      })
     },
     [notify, pushStep, refresh]
   )

@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { changeFilmData, restoreFilmData, type FilmDataChange } from '../api/hub'
+import { t } from '../i18n'
+import { countPhotos as photos } from '../countPhotos'
 
 type Step = { description: string; undo: () => Promise<void>; redo: () => Promise<void> }
-
-const photos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
 
 /** Changes what is known about photos on film, and offers to undo it. */
 export function useFilmData({
@@ -20,7 +20,7 @@ export function useFilmData({
     async (ids: string[], change: FilmDataChange) => {
       const changed = await changeFilmData(ids, change)
       if (!changed.length) {
-        notify({ message: 'The photos had this film data already.' })
+        notify({ message: t('The photos had this film data already.') })
         return
       }
       const changedIds = new Set(changed.map((photo) => photo.asset_id))
@@ -38,17 +38,17 @@ export function useFilmData({
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The film data could not be changed. ${reason}`.trim() })
+          notify({ message: t('The film data could not be changed. {reason}', { reason }).trim() })
         }
       }
       const step = {
-        description: 'Change film data',
-        undo: put(true, `Previous film data of ${photos(count)} restored.`),
-        redo: put(false, `Film data of ${photos(count)} changed.`),
+        description: t('Change film data'),
+        undo: put(true, t('Previous film data of {count} restored.', { count: photos(count) })),
+        redo: put(false, t('Film data of {count} changed.', { count: photos(count) })),
       }
       pushStep?.(step)
       await refresh([...changedIds])
-      notify({ message: `Film data of ${photos(count)} changed.`, step })
+      notify({ message: t('Film data of {count} changed.', { count: photos(count) }), step })
     },
     [notify, pushStep, refresh]
   )

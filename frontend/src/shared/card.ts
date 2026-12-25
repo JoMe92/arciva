@@ -13,7 +13,13 @@ export type Card = {
 
 /** Why the import waits for the user, or the message of the server. */
 export type CardProblem =
-  'signed-out' | 'other-account' | 'card-gone' | 'no-space' | 'other-server' | 'no-connection' | (string & {})
+  | 'signed-out'
+  | 'other-account'
+  | 'card-gone'
+  | 'no-space'
+  | 'other-server'
+  | 'no-connection'
+  | (string & {})
 
 export type CardStatus = {
   /** Without one, there is no import. */

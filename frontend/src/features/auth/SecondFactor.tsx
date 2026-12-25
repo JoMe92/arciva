@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { prepareSecondFactor, turnOffSecondFactor, turnOnSecondFactor } from '../../shared/api/auth'
 import AccountForm, { Field, OwnPassword } from './AccountForm'
 import { useAuth } from './AuthContext'
+import { rich, t } from '../../shared/i18n'
 
 type Step =
   | { name: 'idle' | 'start' | 'off' }
@@ -37,15 +38,16 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="space-y-3">
-      <h4 className="text-body font-semibold">Second factor</h4>
+      <h4 className="text-body font-semibold">{t('Second factor')}</h4>
       {step.name === 'codes' ? (
         <div className="space-y-3">
           <p className="message message--warning">
-            Keep these codes in a safe place, but not on your phone. Each one lets you log in once
-            if you lose the phone. They are not shown again.
+            {t(
+              'Keep these codes in a safe place, but not on your phone. Each one lets you log in once if you lose the phone. They are not shown again.'
+            )}
           </p>
           <ul
-            aria-label="Recovery codes"
+            aria-label={t('Recovery codes')}
             className="grid select-all grid-cols-2 gap-x-6 gap-y-1 font-mono text-body"
           >
             {step.codes.map((code) => (
@@ -53,13 +55,13 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
             ))}
           </ul>
           <button type="button" onClick={onDone ?? cancel} className="btn btn--primary">
-            I have kept them
+            {t('I have kept them')}
           </button>
         </div>
       ) : step.name === 'scan' ? (
         <AccountForm
           key="scan"
-          action="Turn on"
+          action={t('Turn on')}
           onCancel={cancel}
           onSubmit={async (data) => {
             const { codes } = await turnOnSecondFactor(String(data.get('code')))
@@ -68,24 +70,29 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
           }}
         >
           <p className="text-body">
-            Scan this picture with an authenticator app such as Aegis, 2FAS or the app of your
-            password manager.
+            {t(
+              'Scan this picture with an authenticator app such as Aegis, 2FAS or the app of your password manager.'
+            )}
           </p>
           {/* White around it, also in the dark theme: cameras need that. */}
           <img
             src={step.picture}
-            alt="QR code for the authenticator app"
+            alt={t('QR code for the authenticator app')}
             className="w-48 max-w-full rounded-lg bg-white"
           />
           <p className="field-hint break-all">
-            Or enter this key: <span className="select-all font-mono">{step.secret}</span>
+            {rich(
+              'Or enter this key: <0>{secret}</0>',
+              [<span className="select-all font-mono" />],
+              { secret: step.secret }
+            )}
           </p>
-          <CodeField label="Code that the app shows" autoFocus />
+          <CodeField label={t('Code that the app shows')} autoFocus />
         </AccountForm>
       ) : step.name === 'start' ? (
         <AccountForm
           key="start"
-          action="Continue"
+          action={t('Continue')}
           onCancel={cancel}
           onSubmit={async (data) => {
             const { secret, qr_code } = await prepareSecondFactor(String(data.get('own')))
@@ -97,7 +104,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
       ) : step.name === 'off' ? (
         <AccountForm
           key="off"
-          action="Turn off"
+          action={t('Turn off')}
           danger
           onCancel={cancel}
           onSubmit={async (data) => {
@@ -110,21 +117,21 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
           }}
         >
           <OwnPassword autoFocus />
-          <CodeField label="Code of the app, or a recovery code" />
+          <CodeField label={t('Code of the app, or a recovery code')} />
         </AccountForm>
       ) : (
         <>
           <p className="field-hint">
             {on
-              ? 'On. Each login asks for a code of your authenticator app.'
-              : 'Off. With it, somebody who learns your password still cannot log in.'}
+              ? t('On. Each login asks for a code of your authenticator app.')
+              : t('Off. With it, somebody who learns your password still cannot log in.')}
           </p>
           <button
             type="button"
             onClick={() => setStep({ name: on ? 'off' : 'start' })}
             className="btn btn--secondary"
           >
-            {on ? 'Turn off second factor' : 'Turn on second factor'}
+            {on ? t('Turn off second factor') : t('Turn on second factor')}
           </button>
         </>
       )}

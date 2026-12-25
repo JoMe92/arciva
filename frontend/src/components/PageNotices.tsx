@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import { t } from '../shared/i18n'
 
 /**
  * Room above the page for news that waits for an answer.
@@ -45,7 +46,7 @@ export function PageNotice({
   children,
   actions,
   urgent = false,
-  closeLabel = 'Close message',
+  closeLabel = t('Close message'),
   onClose,
 }: {
   title: string

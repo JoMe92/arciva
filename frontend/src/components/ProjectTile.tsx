@@ -3,6 +3,8 @@ import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import { MoreIcon } from './OverflowMenu'
 import { RawPlaceholder } from './RawPlaceholder'
+import { count as countOf, t } from '../shared/i18n'
+import { countPhotos } from '../shared/countPhotos'
 
 /** A project on the start page and in the archive. All tiles have the same height. */
 export default function ProjectTile({
@@ -27,7 +29,7 @@ export default function ProjectTile({
       <button
         type="button"
         onClick={() => onOpen(project.id)}
-        aria-label={`Open ${project.title}`}
+        aria-label={t('Open {title}', { title: project.title })}
         data-testid={`project-card-open-${project.id}`}
         className="block w-full rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
       >
@@ -53,16 +55,15 @@ export default function ProjectTile({
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
           <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
-            {count} photo{count === 1 ? '' : 's'}
-            {client ? ` · ${client}` : ''}
+            {[countPhotos(count), client].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
       <button
         type="button"
         onClick={() => onEdit(project)}
-        aria-label={`Edit ${project.title}`}
-        title="Project settings"
+        aria-label={t('Edit {title}', { title: project.title })}
+        title={t('Project settings')}
         data-testid={`project-card-edit-${project.id}`}
         className="absolute bottom-1.5 right-0 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
       >

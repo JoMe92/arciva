@@ -1,6 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
 import { send } from './send'
+import { fromServer, t } from '../i18n'
 
 export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG' | 'AVIF'
 export type RawHandlingStrategy = 'raw' | 'developed'
@@ -191,7 +192,10 @@ async function finishedFile(
   const total = created.total_photos ?? totalPhotos
   options.onProgress?.({ completed: created.exported_files ?? 0, total })
   const job = await waitForJobCompletion(created, total, options)
-  if (!job.download_url) throw new Error(job.error_message ?? 'The exported file is gone.')
+  if (!job.download_url)
+    throw new Error(
+      job.error_message ? fromServer(job.error_message) : t('The exported file is gone.')
+    )
   if (job.skipped?.length) options.onSkipped?.(job.skipped)
   return { url: requireBase(job.download_url), filename: job.artifact_filename ?? 'photos.zip' }
 }
@@ -293,7 +297,7 @@ async function followJob(
     options.onProgress?.({ completed: job.exported_files ?? 0, total, percent: job.progress })
   }
   if (job.status !== 'completed') {
-    const message = job.error_message ?? 'Export failed.'
+    const message = job.error_message ? fromServer(job.error_message) : t('Export failed.')
     if (job.skipped?.length) throw new UnreadableError(message, job.skipped)
     throw new Error(message)
   }
@@ -337,9 +341,9 @@ function delay(ms: number, signal?: AbortSignal) {
 
 function createAbortError(): Error {
   if (typeof DOMException === 'function') {
-    return new DOMException('Export aborted', 'AbortError')
+    return new DOMException(t('Export aborted'), 'AbortError')
   }
-  const error = new Error('Export aborted')
+  const error = new Error(t('Export aborted'))
   ;(error as Error & { name?: string }).name = 'AbortError'
   return error
 }

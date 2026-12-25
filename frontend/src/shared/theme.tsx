@@ -1,5 +1,6 @@
 import React from 'react'
 import { styleSystemBars } from './native'
+import { t } from './i18n'
 
 export type ThemeMode = 'light' | 'dark'
 export type ThemePreference = ThemeMode | 'system'

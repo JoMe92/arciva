@@ -9,24 +9,25 @@ import {
 } from '../shared/thumbSize'
 import { setPhotoGround, usePhotoGround, type PhotoGround } from '../shared/photoGround'
 import SegmentedChoice from './SegmentedChoice'
+import { t } from '../shared/i18n'
 
 const OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: t('System') },
+  { value: 'light', label: t('Light') },
+  { value: 'dark', label: t('Dark') },
 ]
 
 const SIZES: { value: ThumbSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' },
+  { value: 'small', label: t('Small') },
+  { value: 'medium', label: t('Medium') },
+  { value: 'large', label: t('Large') },
 ]
 
 const GROUNDS: { value: PhotoGround; label: string }[] = [
-  { value: 'auto', label: 'Automatic' },
-  { value: 'light', label: 'Light gray' },
-  { value: 'medium', label: 'Gray' },
-  { value: 'dark', label: 'Dark gray' },
+  { value: 'auto', label: t('Automatic', undefined, 'short') },
+  { value: 'light', label: t('Light gray') },
+  { value: 'medium', label: t('Gray') },
+  { value: 'dark', label: t('Dark gray') },
 ]
 
 /** Theme and thumbnails of the application on this device. */
@@ -37,40 +38,40 @@ export default function AppearanceSettings() {
   const ground = usePhotoGround()
   return (
     <section className="space-y-3">
-      <h3 className="text-[15px] font-semibold">Appearance</h3>
+      <h3 className="text-[15px] font-semibold">{t('Appearance')}</h3>
       <SegmentedChoice
-        label="Appearance"
+        label={t('Appearance')}
         name="appearance"
         options={OPTIONS}
         value={preference}
         onChange={setPreference}
       />
       {preference === 'system' ? (
-        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">Follows this device.</p>
+        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">{t('Follows this device.')}</p>
       ) : null}
-      <h4 className="pt-1 text-[14px] font-semibold">Around an open photo</h4>
+      <h4 className="pt-1 text-[14px] font-semibold">{t('Around an open photo')}</h4>
       <SegmentedChoice
-        label="Around an open photo"
+        label={t('Around an open photo')}
         name="photo-ground"
         options={GROUNDS}
         value={ground}
         onChange={setPhotoGround}
       />
       <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-        A neutral gray, so that you see the colors of the photo as they are.
+        {t('A neutral gray, so that you see the colors of the photo as they are.')}
       </p>
       {compact ? (
         <>
-          <h4 className="pt-1 text-[14px] font-semibold">Thumbnails</h4>
+          <h4 className="pt-1 text-[14px] font-semibold">{t('Thumbnails')}</h4>
           <SegmentedChoice
-            label="Thumbnails"
+            label={t('Thumbnails')}
             name="thumbnails"
             options={SIZES}
             value={namedThumbSize(thumbSize)}
             onChange={(size) => setThumbSize(THUMB_SIZES[size])}
           />
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-            Or pinch with two fingers on the photos.
+            {t('Or pinch with two fingers on the photos.')}
           </p>
         </>
       ) : null}

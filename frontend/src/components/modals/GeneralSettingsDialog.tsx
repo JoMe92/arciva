@@ -13,6 +13,7 @@ import AppearanceSettings from '../AppearanceSettings'
 import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
+import LanguageSettings from '../LanguageSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
@@ -21,6 +22,7 @@ import StorageSettings from '../StorageSettings'
 import AccountSettings from '../../features/auth/AccountSettings'
 import ServerAccounts from '../../features/auth/ServerAccounts'
 import { formatBytes } from '../../shared/formatBytes'
+import { count, t } from '../../shared/i18n'
 
 type GeneralSettingsDialogProps = {
   open: boolean
@@ -30,11 +32,11 @@ type GeneralSettingsDialogProps = {
 }
 
 const SECTIONS = [
-  { id: 'settings-general', label: 'General' },
-  { id: 'settings-account', label: 'Account' },
-  { id: 'settings-ai', label: 'AI' },
-  { id: 'settings-photos', label: 'Photos' },
-  { id: 'settings-server', label: 'Server' },
+  { id: 'settings-general', label: t('General') },
+  { id: 'settings-account', label: t('Account') },
+  { id: 'settings-ai', label: t('AI') },
+  { id: 'settings-photos', label: t('Photos') },
+  { id: 'settings-server', label: t('Server') },
 ]
 
 /** A group of settings. The line above each one comes from here, not only from the setting. */
@@ -64,11 +66,11 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   const sections = SECTIONS.filter(({ id }) => id !== 'settings-server' || user?.is_owner)
   return (
     <ModalShell
-      title="Settings"
+      title={t('Settings')}
       onClose={onClose}
       nav={
         <SectionNav
-          label="Parts of the settings"
+          label={t('Parts of the settings')}
           sections={sections}
           first={section && `settings-${section}`}
         />
@@ -76,6 +78,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
     >
       <Part id="settings-general">
         <AppearanceSettings />
+        <LanguageSettings />
         <AppLockSettings />
         <PairSettings />
       </Part>
@@ -91,20 +94,22 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <StorageSettings />
         <OriginalsSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
-          <h3 className="text-[15px] font-semibold">Switch from another app</h3>
+          <h3 className="text-[15px] font-semibold">{t('Switch from another app')}</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-            Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others,
-            with ratings, keywords, albums and edits.
+            {t(
+              'Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others, with ratings, keywords, albums and edits.'
+            )}
           </p>
           <Link to="/switch" onClick={onClose} className="btn btn--secondary">
-            Choose the app
+            {t('Choose the app')}
           </Link>
         </section>
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
-          <h3 className="text-[15px] font-semibold">Download all originals</h3>
+          <h3 className="text-[15px] font-semibold">{t('Download all originals')}</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-            One ZIP archive with every photo of the library as it was imported, in a folder for each
-            day. Your adjustments are not in it.
+            {t(
+              'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.'
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             {originals?.photos ? (
@@ -113,14 +118,16 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
                 download
                 className="btn btn--primary"
               >
-                Download
+                {t('Download')}
               </a>
             ) : null}
             <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
               {originals
                 ? originals.photos
-                  ? `${originals.photos.toLocaleString('en')} photo${originals.photos === 1 ? '' : 's'}, ${formatBytes(originals.bytes)}`
-                  : 'There are no photos yet.'
+                  ? count(originals.photos, '{n} photo, {value}', '{n} photos, {value}', {
+                      value: formatBytes(originals.bytes),
+                    })
+                  : t('There are no photos yet.')
                 : null}
             </span>
           </div>

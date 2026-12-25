@@ -89,4 +89,5 @@ export const profilePreviewUrl = (
   previewUrl: string | null | undefined,
   development: Development | null | undefined,
   size?: Size
-): string | null => withBase(profilePreviewPath(previewUrl, development, size)) ?? previewUrl ?? null
+): string | null =>
+  withBase(profilePreviewPath(previewUrl, development, size)) ?? previewUrl ?? null

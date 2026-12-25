@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { t } from '../shared/i18n'
 
 type BeforeInstallPromptEvent = Event & {
   readonly platforms?: string[]
@@ -6,8 +7,9 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-const IOS_PROMPT_TEXT =
+const IOS_PROMPT_TEXT = t(
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.'
+)
 
 const IOS_HINT_KEY = 'arciva-ios-hint-dismissed'
 
@@ -126,17 +128,17 @@ export default function PwaInstallPrompt() {
       {promptVisible && (
         <div className="install-hint__card">
           <div>
-            <p className="install-hint__title">Install Arciva</p>
+            <p className="install-hint__title">{t('Install Arciva')}</p>
             <p className="install-hint__body">
-              Add Arciva to your home screen for fullscreen access and offline caching.
+              {t('Add Arciva to your home screen for fullscreen access and offline caching.')}
             </p>
           </div>
           <div className="install-hint__actions">
             <button type="button" className="install-hint__dismiss" onClick={handleDismiss}>
-              Not now
+              {t('Not now')}
             </button>
             <button type="button" className="install-hint__cta" onClick={handleInstall}>
-              Install
+              {t('Install')}
             </button>
           </div>
         </div>
@@ -145,7 +147,7 @@ export default function PwaInstallPrompt() {
       {shouldShowIosHint && (
         <div className="install-hint__card install-hint__card--info">
           <div>
-            <p className="install-hint__title">Install on iOS</p>
+            <p className="install-hint__title">{t('Install on iOS')}</p>
             <p className="install-hint__body">{IOS_PROMPT_TEXT}</p>
           </div>
           <button
@@ -156,7 +158,7 @@ export default function PwaInstallPrompt() {
               setIosHintDismissed(true)
             }}
           >
-            Got it
+            {t('Got it')}
           </button>
         </div>
       )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import WarningIcon from '../shared/icons/WarningIcon'
+import { t } from '../shared/i18n'
 
 const VISIBLE_MS = 6000
 /** Long enough to read it, decide and reach the button. */
@@ -16,7 +17,7 @@ export type Notice = {
 export default function NoticeBar({
   notice,
   onUndo,
-  actionLabel = 'Undo',
+  actionLabel = t('Undo'),
   onClose,
 }: {
   /** The time starts again with every new object. */
@@ -60,7 +61,7 @@ export default function NoticeBar({
       ) : null}
       <button
         type="button"
-        aria-label="Close message"
+        aria-label={t('Close message')}
         onClick={onClose}
         className="h-11 w-11 flex-none text-lg"
       >

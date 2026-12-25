@@ -4,6 +4,8 @@ import { captureTime } from '../../shared/captureTime'
 import SegmentedChoice from '../SegmentedChoice'
 import ModalShell from './ModalShell'
 import { LOCALE } from '../../shared/language'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 const FORM_ID = 'photo-date-form'
 const FIELD =
@@ -13,14 +15,14 @@ const DATE = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: '
 
 type Way = 'set' | 'move' | 'file'
 const WAYS: { value: Way; label: string }[] = [
-  { value: 'set', label: 'Set' },
-  { value: 'move', label: 'Move' },
-  { value: 'file', label: 'From file' },
+  { value: 'set', label: t('Set') },
+  { value: 'move', label: t('Move') },
+  { value: 'file', label: t('From file') },
 ]
 const UNITS = [
-  { name: 'days', label: 'Days', seconds: 86400, max: 100000 },
-  { name: 'hours', label: 'Hours', seconds: 3600, max: 23 },
-  { name: 'minutes', label: 'Minutes', seconds: 60, max: 59 },
+  { name: 'days', label: t('Days'), seconds: 86400, max: 100000 },
+  { name: 'hours', label: t('Hours'), seconds: 3600, max: 23 },
+  { name: 'minutes', label: t('Minutes'), seconds: 60, max: 59 },
 ] as const
 
 /** Corrects when photos were taken. */
@@ -67,24 +69,24 @@ export default function PhotoDateDialog({
       )
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The date could not be changed.')
+      setError(reason instanceof Error ? reason.message : t('The date could not be changed.'))
       setBusy(false)
     }
   }
 
   return (
     <ModalShell
-      title="Capture date"
-      subtitle={count > 1 ? `${count} photos` : undefined}
+      title={t('Capture date')}
+      subtitle={count > 1 ? countPhotos(count) : undefined}
       onClose={onClose}
       closeDisabled={busy}
       formId={FORM_ID}
-      primaryLabel={busy ? 'Saving…' : 'Save'}
+      primaryLabel={busy ? t('Saving…') : t('Save')}
       primaryDisabled={busy || !complete}
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-4">
         <SegmentedChoice
-          label="What to do with the date"
+          label={t('What to do with the date')}
           name="photo-date-way"
           // A single photo without a date has nothing to move.
           options={count > 1 || known ? WAYS : WAYS.filter(({ value }) => value !== 'move')}
@@ -95,7 +97,7 @@ export default function PhotoDateDialog({
           <>
             <div className="grid max-w-sm grid-cols-[3fr_2fr] gap-3">
               <label className="space-y-1 text-[13px]">
-                <span>Date</span>
+                <span>{t('Date')}</span>
                 <input
                   type="date"
                   required
@@ -107,7 +109,7 @@ export default function PhotoDateDialog({
                 />
               </label>
               <label className="space-y-1 text-[13px]">
-                <span>Time</span>
+                <span>{t('Time')}</span>
                 <input
                   type="time"
                   required
@@ -117,20 +119,20 @@ export default function PhotoDateDialog({
                 />
               </label>
             </div>
-            {count > 1 ? <p className={HINT}>All photos get the same date.</p> : null}
+            {count > 1 ? <p className={HINT}>{t('All photos get the same date.')}</p> : null}
           </>
         ) : way === 'move' ? (
           <>
             <div className="grid max-w-sm grid-cols-2 gap-3 sm:max-w-none sm:grid-cols-4 short:max-w-none short:grid-cols-4">
               <label className="space-y-1 text-[13px]">
-                <span>Direction</span>
+                <span>{t('Direction')}</span>
                 <select
                   value={earlier ? 'earlier' : 'later'}
                   onChange={(event) => setEarlier(event.target.value === 'earlier')}
                   className={FIELD}
                 >
-                  <option value="later">Later</option>
-                  <option value="earlier">Earlier</option>
+                  <option value="later">{t('Later')}</option>
+                  <option value="earlier">{t('Earlier')}</option>
                 </select>
               </label>
               {UNITS.map(({ name, label, max }) => (
@@ -153,17 +155,21 @@ export default function PhotoDateDialog({
             </div>
             <p className={HINT} aria-live="polite">
               {known && seconds
-                ? `${DATE.format(new Date(known))} becomes ${moved(known, seconds)}.`
-                : 'For a camera whose clock was wrong. The photos keep their distances.'}
+                ? t('{value} becomes {value2}.', {
+                    value: DATE.format(new Date(known)),
+                    value2: moved(known, seconds),
+                  })
+                : t('For a camera whose clock was wrong. The photos keep their distances.')}
             </p>
           </>
         ) : (
           <p className={HINT}>
-            Takes the date that the camera or the scanner stored in the file. If there is none, the
-            capture date is unknown again.
+            {t(
+              'Takes the date that the camera or the scanner stored in the file. If there is none, the capture date is unknown again.'
+            )}
           </p>
         )}
-        <p className={HINT}>The original files are not changed. Exports get the new date.</p>
+        <p className={HINT}>{t('The original files are not changed. Exports get the new date.')}</p>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             {error}
@@ -178,6 +184,6 @@ export default function PhotoDateDialog({
 function moved(date: string, seconds: number): string {
   const time = new Date(new Date(`${date}Z`).getTime() + seconds * 1000)
   return Number.isNaN(time.getTime())
-    ? 'another date'
+    ? t('another date')
     : DATE.format(new Date(time.toISOString().replace('Z', '')))
 }

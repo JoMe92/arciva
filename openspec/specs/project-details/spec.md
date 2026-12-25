@@ -42,6 +42,10 @@ Changes in the settings of a project SHALL be saved shortly after they are made 
 - **WHEN** a user changes the name of a project and closes the settings immediately
 - **THEN** the project has the new name
 
+#### Scenario: Delete after a new name
+- **WHEN** a user changes the name of a project and chooses "Delete…" in the same dialog
+- **THEN** the name is saved first, and the question before deleting asks for the new name
+
 ### Requirement: Reachable project settings
 The buttons and tags in the settings of a project SHALL have a touch area at least 44 px high on touch screens.
 

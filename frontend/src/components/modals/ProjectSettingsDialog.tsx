@@ -135,10 +135,13 @@ function ProjectSettingsContent({
           {canDelete ? (
             <button
               type="button"
-              onClick={() => {
-                onClose()
-                onRequestDelete(project)
-              }}
+              onClick={() =>
+                void saveThen(() => {
+                  onClose()
+                  // The server wants to hear the name that was just saved.
+                  onRequestDelete({ ...project, title: finishDraft(draftRef.current).title })
+                })
+              }
               className="h-11 rounded-full px-4 text-[14px] text-[var(--danger,#C73A37)] hover:underline"
             >
               Delete…

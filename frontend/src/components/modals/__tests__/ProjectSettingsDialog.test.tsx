@@ -14,6 +14,7 @@ const PROJECT = {
 
 const open = (onSave = vi.fn().mockResolvedValue(undefined)) => {
   const onClose = vi.fn()
+  const onRequestDelete = vi.fn()
   render(
     <ProjectSettingsDialog
       open
@@ -25,9 +26,10 @@ const open = (onSave = vi.fn().mockResolvedValue(undefined)) => {
       onUnarchive={vi.fn()}
       existingTags={[]}
       onSelectCover={vi.fn()}
+      onRequestDelete={onRequestDelete}
     />
   )
-  return { onSave, onClose }
+  return { onSave, onClose, onRequestDelete }
 }
 const rename = (title: string) =>
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: title } })
@@ -77,4 +79,14 @@ it('needs a name', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Project name is required')
   expect(onSave).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()
+})
+
+it('saves a new name first, and deletes the project by that name', async () => {
+  const { onSave, onClose, onRequestDelete } = open()
+  rename('Porto ')
+  fireEvent.click(screen.getByRole('button', { name: 'Delete…' }))
+  await waitFor(() => expect(onRequestDelete).toHaveBeenCalled())
+  expect(onRequestDelete.mock.calls[0][0]).toMatchObject({ id: 'p1', title: 'Porto' })
+  expect(onSave.mock.calls[0][0]).toMatchObject({ title: 'Porto' })
+  expect(onClose).toHaveBeenCalledOnce()
 })

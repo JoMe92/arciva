@@ -30,6 +30,8 @@ photos_router = APIRouter(prefix="/v1", tags=["color profiles"])
 
 #: Finding charts reads whole photos, one at a time.
 _reading = asyncio.Semaphore(1)
+#: A HaldCLUT can need 400 MB while it is read.
+_importing = asyncio.Semaphore(1)
 
 
 # Charts in photos
@@ -41,6 +43,7 @@ _reading = asyncio.Semaphore(1)
 async def read_color_chart(
     asset_id: UUID,
     body: schemas.ColorChartIn,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.ColorChartOut:
@@ -60,6 +63,9 @@ async def read_color_chart(
     await db.close()
     try:
         async with _reading:
+            # Every move of a corner asks again, and only the last answer is wanted.
+            if await request.is_disconnected():
+                raise HTTPException(499, "The request was cancelled.")
             return await asyncio.to_thread(color_profiles.read_chart, wanted, body)
     except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("read_color_chart: asset=%s failed: %s", asset_id, exc)
@@ -304,7 +310,8 @@ async def add_lookup_table(
         if len(data) > lookup_tables.MAX_FILE_BYTES:
             raise HTTPException(413, "The file is too large.")
     try:
-        table = await asyncio.to_thread(arciva_imaging.read_table, bytes(data))
+        async with _importing:
+            table = await asyncio.to_thread(arciva_imaging.read_table, bytes(data))
     except ValueError as exc:
         # Everything else is a picture that cannot be read.
         message = _FAULTS.get(str(exc), _FAULTS["unknown kind of file"])

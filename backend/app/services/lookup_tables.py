@@ -18,7 +18,8 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import String, cast, delete, select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -53,15 +54,21 @@ async def add(
     db: AsyncSession, user_id: UUID, name: str, content: str, source: str
 ) -> models.LookupTable:
     """The table in the list of the user. The same content is not listed twice."""
-    table = await db.scalar(
-        select(models.LookupTable).where(
-            models.LookupTable.user_id == user_id,
-            models.LookupTable.content == content,
-        )
+    known = select(models.LookupTable).where(
+        models.LookupTable.user_id == user_id,
+        models.LookupTable.content == content,
     )
+    table = await db.scalar(known)
     if table is None:
-        table = models.LookupTable(user_id=user_id, content=content)
-        db.add(table)
+        try:
+            async with db.begin_nested():
+                table = models.LookupTable(
+                    user_id=user_id, content=content, name=name, source=source
+                )
+                db.add(table)
+        except IntegrityError:
+            # The same file arrived twice at the same time.
+            table = (await db.scalars(known)).one()
     table.name, table.source, table.removed_at = name, source, None
     await db.commit()
     await db.refresh(table)
@@ -99,22 +106,24 @@ def cube(storage: PosixStorage, content: str, title: str) -> str:
     return arciva_imaging.cube_file(table, title)
 
 
-async def _in_edits(db: AsyncSession) -> str:
-    """All edits with a table, as one text. There are few of them."""
-    texts = []
-    for column in (
-        models.MetadataState.edits,
-        models.EditVersion.edits,
-        models.Look.adjustments,
+async def _in_edits(db: AsyncSession) -> set[str]:
+    """The tables that any edits use."""
+    used: set[str] = set()
+    in_look = ("lut", "externalId")
+    for column, path in (
+        (models.MetadataState.edits, ("quick_fix", *in_look)),
+        (models.EditVersion.edits, ("quick_fix", *in_look)),
+        (models.Look.adjustments, in_look),
     ):
-        text = cast(column, String)
-        found = await db.scalars(
-            select(text).where(text.contains("externalId")),
-            # Photos can come back from the trash.
-            execution_options={"include_deleted": True},
+        content = column[path].as_string()
+        used.update(
+            await db.scalars(
+                select(content).where(content.is_not(None)).distinct(),
+                # Photos can come back from the trash.
+                execution_options={"include_deleted": True},
+            )
         )
-        texts += found
-    return "\n".join(texts)
+    return used
 
 
 async def delete_unused(db: AsyncSession, storage: PosixStorage) -> int:
@@ -132,10 +141,10 @@ async def delete_unused(db: AsyncSession, storage: PosixStorage) -> int:
         )
     )
     old = [path for path in old if path.stem not in offered]
-    edits = await _in_edits(db) if old else ""
+    used = await _in_edits(db) if old else set()
     deleted = 0
     for path in old:
-        if path.stem in edits:
+        if path.stem in used:
             continue
         await db.execute(
             delete(models.LookupTable).where(models.LookupTable.content == path.stem)

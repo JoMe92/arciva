@@ -5,13 +5,16 @@ from itertools import count
 import json
 import struct
 import uuid
+from unittest.mock import AsyncMock, Mock
 
 import numpy as np
 import pytest
 import pytest_asyncio
+from fastapi import Request
 from PIL import Image
 
 from backend.app import models
+from backend.app.services import color_profiles
 
 from color_charts import PLACE, SIZE, chart, mixed, patches_of, picture
 from raw_files import dng
@@ -190,6 +193,17 @@ async def test_corners_follow_a_turned_photo(
     assert np.array(answer["corners"]) == pytest.approx(np.array(wanted), abs=0.01)
     again = await _read(client, raw_chart, corners=answer["corners"])
     assert again["reading"]["average"] < 2
+
+
+@pytest.mark.asyncio
+async def test_a_photo_is_not_read_for_nobody(client, raw_chart, monkeypatch):
+    # While a corner is moved, the page gives up all requests but the last one.
+    monkeypatch.setattr(Request, "is_disconnected", AsyncMock(return_value=True))
+    read = Mock()
+    monkeypatch.setattr(color_profiles, "read_chart", read)
+    url = f"/v1/assets/{raw_chart.id}/color-chart"
+    assert (await client.post(url, json={})).status_code == 499
+    read.assert_not_called()
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,7 @@ import os
 import time
 import uuid
 from io import BytesIO
+from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from PIL import Image
 from backend.app.services import jobs, lookup_tables
 from backend.app.storage import PosixStorage
 
-from test_image_pipeline import _export, _jpeg, add_photo  # noqa: F401
+from test_image_pipeline import USER_ID, _export, _jpeg, add_photo  # noqa: F401
 from test_project_backup import second_account  # noqa: F401
 
 TABLES = "/v1/lookup-tables"
@@ -111,6 +112,18 @@ async def test_the_same_content_is_listed_once(client):
 
 
 @pytest.mark.asyncio
+async def test_the_same_file_twice_at_the_same_time(client, TestSessionLocal):
+    first = await _add(client, "First")
+    async with TestSessionLocal() as db:
+        # The other request was faster, right after this one has looked.
+        db.scalar = AsyncMock(return_value=None)
+        again = await lookup_tables.add(
+            db, USER_ID, "Again", first["content"], source="file"
+        )
+    assert (str(again.id), again.name) == (first["id"], "Again")
+
+
+@pytest.mark.asyncio
 async def test_edits_become_a_table(client):
     edits = {
         "exposure": {"exposure": 0.3},
@@ -166,10 +179,13 @@ async def test_removed_tables_stay_while_edits_need_them(
     client, photo, add_photo, TestSessionLocal  # noqa: F811
 ):
     storage = PosixStorage.from_env()
-    used, unused, kept = [await _add(client) for _ in range(3)]
-    url = f"/v1/projects/{add_photo.project_id}/assets/{photo.id}/quick-fix"
-    assert (await client.patch(url, json=_edits(used))).is_success
-    for table in (used, unused):
+    used, in_look, in_version, unused, kept = [await _add(client) for _ in range(5)]
+    url = f"/v1/projects/{add_photo.project_id}/assets/{photo.id}"
+    assert (await client.patch(f"{url}/quick-fix", json=_edits(used))).is_success
+    for path, table in (("/v1/looks", in_look), (f"{url}/versions", in_version)):
+        body = {"name": "Cold", "adjustments": _edits(table)}
+        assert (await client.put(path, json=body)).is_success
+    for table in (used, in_look, in_version, unused):
         assert (await client.delete(f"{TABLES}/{table['id']}")).status_code == 204
     names = {t["id"] for t in (await client.get(TABLES)).json()}
     assert kept["id"] in names and not names & {used["id"], unused["id"]}
@@ -185,11 +201,12 @@ async def test_removed_tables_stay_while_edits_need_them(
     await clean()
     assert storage.lookup_table(unused["content"]).exists()
     old = time.time() - lookup_tables.KEEP_UNUSED_SECONDS - 60
-    for table in (used, unused, kept):
+    tables = (used, in_look, in_version, unused, kept)
+    for table in tables:
         os.utime(storage.lookup_table(table["content"]), (old, old))
     await clean()
-    exists = [storage.lookup_table(t["content"]).exists() for t in (used, unused, kept)]
-    assert exists == [True, False, True]
+    exists = [storage.lookup_table(t["content"]).exists() for t in tables]
+    assert exists == [True, True, True, False, True]
 
 
 @pytest.mark.asyncio

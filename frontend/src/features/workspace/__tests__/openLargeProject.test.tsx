@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { ThemeProvider } from '../../../shared/theme'
+import { forgetImport, startImport } from '../../hub/importPhotos'
 
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user' }, logout: vi.fn() }),
@@ -84,6 +85,8 @@ function serve(assetCount: number) {
           asset_count: assetCount,
           stack_pairs_enabled: true,
         })
+      // Nothing arrives while a test looks.
+      if (url.pathname.endsWith('/uploads/begin')) return new Promise<Response>(() => {})
       return new Response('{}', { status: 404 })
     })
   )
@@ -155,6 +158,18 @@ it('offers the import in a project that is really empty', async () => {
   await act(async () => first([]))
   expect(await screen.findByText(EMPTY)).toBeInTheDocument()
   expect(screen.queryByTestId('photos-loading')).toBeNull()
+})
+
+it('shows an import into an empty project once it is known to be empty', async () => {
+  serve(0)
+  open()
+  await act(async () => startImport([new File(['a'], 'a.jpg')], new QueryClient(), 'p'))
+  expect(screen.getByTestId('photos-loading')).toBeInTheDocument()
+  await act(async () => first([]))
+  expect(await screen.findByRole('heading', { name: 'Importing 1 photo' })).toBeInTheDocument()
+  expect(screen.queryByTestId('photos-loading')).toBeNull()
+  expect(screen.queryByText(EMPTY)).toBeNull()
+  await act(async () => forgetImport())
 })
 
 it('does not call a project empty that could not be loaded', async () => {

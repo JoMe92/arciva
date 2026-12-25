@@ -63,6 +63,7 @@ from backend.app.services import (
     videos,
     upright,
     waking,
+    word_preparation,
 )
 from backend.app.resources import RENDERED_AT_ONCE
 from backend.app.services.app_settings import get_app_setting, set_app_setting
@@ -1020,6 +1021,7 @@ async def startup(ctx):
         known = list(await db.scalars(select(models.Lease.id)))
     await asyncio.to_thread(shared_work.delete_other_files, known)
     ctx["analysis"] = asyncio.create_task(analyze_forever())
+    ctx["words"] = asyncio.create_task(word_preparation.prepare_forever(IMPORTS.pause))
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever(IMPORTS.pause))
@@ -1074,6 +1076,7 @@ async def startup_with_redis(ctx):
 
 _LOOPS = (
     "analysis",
+    "words",
     "vectors",
     "originals",
     "places",

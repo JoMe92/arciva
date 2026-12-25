@@ -265,6 +265,13 @@ def no_orientation_model(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_answers_of_other_tests():
+    from backend.app.services import search_answers
+
+    search_answers.forget_all()
+
+
+@pytest.fixture(autouse=True)
 def no_attempts_of_other_tests():
     from backend.app.services import attempts
 

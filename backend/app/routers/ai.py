@@ -20,6 +20,7 @@ from ..services import (
     picture_search,
     photo_suggestions,
     photo_vectors,
+    search_answers,
     search_settings,
     text_service,
 )
@@ -147,12 +148,16 @@ async def search(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiAnswer:
-    """Finds photos by what they show and what the question means."""
+    """Finds photos by what they show and what the question means.
+
+    The search goes on if the connection ends. Whoever asks the same again within a few
+    minutes gets its answer.
+    """
     if body.project_id:
         await ensure_project_access(db, project_id=body.project_id, user_id=user.id)
     enabled = (await photo_analysis.load_settings(db, user.id)).enabled
     try:
-        found = await photo_search.find_photos(
+        found = await search_answers.find_photos(
             db,
             user.id,
             body.question,

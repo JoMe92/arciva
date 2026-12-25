@@ -1063,6 +1063,13 @@ class PhotoAnalysis(Base):
             sqlite_where=text(UNEXPLAINED),
             postgresql_where=text(UNEXPLAINED),
         ),
+        # Together with the one of PhotoWords, finds descriptions without words.
+        Index(
+            "ix_photo_analyses_described",
+            "asset_id",
+            sqlite_where=text("description IS NOT NULL"),
+            postgresql_where=text("description IS NOT NULL"),
+        ),
     )
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
@@ -1111,10 +1118,28 @@ class PhotoVector(Base):
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     model: Mapped[str] = mapped_column(String(200), nullable=False)
-    # Tells whether the description has changed since.
+    # Tells whether the description has changed since, see word_preparation.py.
     text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     # 16-bit floats, of length 1 together.
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class PhotoWords(Base):
+    """The words of a description in a form that the search counts quickly.
+
+    The database deletes the row when a text changes, see photo_word_triggers.py.
+    """
+
+    __tablename__ = "photo_words"
+    __table_args__ = (Index("ix_photo_words_version", "version", "asset_id"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: Rows of an earlier way to prepare them do not count, see services/photo_words.py.
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    sizes: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    words: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class PhotoScan(Base):

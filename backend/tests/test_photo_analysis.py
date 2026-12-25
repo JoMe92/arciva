@@ -19,6 +19,8 @@ from backend.app.services import (
     photo_search,
     photo_suggestions,
     photo_vectors,
+    photo_words,
+    search_answers,
     text_service,
     upright,
 )
@@ -556,6 +558,7 @@ async def test_search_by_meaning(
 
     # In a large library, only the best candidates are read.
     monkeypatch.setattr(photo_search, "CANDIDATES", 2)
+    search_answers.forget_all()
     answer = (await client.post("/v1/ai/search", json=question)).json()
     assert answer["photos"] == best
     assert "Houses" not in asked[-1]
@@ -570,6 +573,7 @@ async def test_search_by_meaning(
         raise assistants.LimitReached("The limit is reached.", reset)
 
     monkeypatch.setattr(assistants, "ask", fail)
+    search_answers.forget_all()
     response = await client.post("/v1/ai/search", json=question)
     assert 3500 < int(response.headers["Retry-After"]) <= 3600
     assert (response.status_code, response.json()["detail"]) == (
@@ -637,6 +641,7 @@ async def test_search_with_embeddings(
 
     # A new description gets a new vector.
     await _analyzed(db_session, city.id, 50, "Boats.")
+    search_answers.forget_all()
     await client.post("/v1/ai/search", json=question)
     assert await photo_vectors.store_missing()
     assert not await photo_vectors.store_missing()
@@ -654,6 +659,7 @@ async def test_search_with_embeddings(
 
     monkeypatch.setattr(text_service, "_post", fail)
     monkeypatch.setattr(assistants, "ask", ask)
+    search_answers.forget_all()
     answer = await client.post("/v1/ai/search", json=question)
     assert answer.json()["photos"] == [str(beach.id)]
 
@@ -684,9 +690,12 @@ def test_ranking_prefers_photos_with_more_ideas():
     one = document("dog dog dog portrait of a dog")
     none = document("a house in the city")
     groups = [["dog", "puppy"], ["beach", "seaside", "beaches"]]
-    assert photo_search.rank([one, none, both], groups) == [
-        both.asset_id,
-        one.asset_id,
+    prepared = photo_words.Prepared.of(
+        (photo.asset_id.hex, photo.text) for photo in (one, none, both)
+    )
+    assert photo_words.rank(prepared, groups) == [
+        both.asset_id.hex,
+        one.asset_id.hex,
     ]
 
 

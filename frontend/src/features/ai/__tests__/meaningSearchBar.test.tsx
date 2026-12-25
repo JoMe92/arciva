@@ -10,6 +10,7 @@ const search: MeaningSearch = {
   active: true,
   pending: false,
   photos: [],
+  unanswered: false,
   error: null,
   conditions: [],
   takeBack: vi.fn(),

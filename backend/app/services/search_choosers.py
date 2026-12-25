@@ -14,6 +14,10 @@ SERVICE_TIMEOUT_SECONDS = 20
 
 
 class Chooser(Protocol):
+    @property
+    def name(self) -> str:
+        """For the log."""
+
     async def ask(
         self, *, instructions: str, text: str, schema: dict[str, Any]
     ) -> dict[str, Any]:
@@ -26,6 +30,7 @@ class ProgramChooser:
     def __init__(self, user_id: UUID, program: assistants.Program) -> None:
         self._user_id = user_id
         self._program = program
+        self.name = assistants.name(program)
 
     async def ask(
         self, *, instructions: str, text: str, schema: dict[str, Any]
@@ -50,6 +55,7 @@ class ServiceChooser:
 
     def __init__(self, key: str) -> None:
         self._key = key
+        self.name = text_service.name()
 
     async def ask(
         self, *, instructions: str, text: str, schema: dict[str, Any]

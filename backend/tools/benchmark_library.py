@@ -278,6 +278,17 @@ async def _main(args: argparse.Namespace) -> None:
     await _measure(args.only, args.rounds)
 
 
+def use_folder(folder: Path) -> None:
+    """Works with a database of its own there. Call it before the settings are read."""
+    folder.mkdir(parents=True, exist_ok=True)
+    os.environ["APP_DB_PATH"] = str(folder / "library.db")
+    os.environ["DATABASE_URL"] = ""
+    os.environ["REDIS_URL"] = ""
+    os.environ["APP_MEDIA_ROOT"] = str(folder / "media")
+    os.environ["LOGS_DIR"] = str(folder / "logs")
+    os.environ["APP_ENV"] = "dev"
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--photos", type=int, default=300_000)
@@ -285,12 +296,5 @@ if __name__ == "__main__":
     parser.add_argument("--only", help="part of the name of a request")
     parser.add_argument("--rounds", type=int, default=3)
     arguments = parser.parse_args()
-    arguments.folder.mkdir(parents=True, exist_ok=True)
-    # Before the settings are read.
-    os.environ["APP_DB_PATH"] = str(arguments.folder / "library.db")
-    os.environ["DATABASE_URL"] = ""
-    os.environ["REDIS_URL"] = ""
-    os.environ["APP_MEDIA_ROOT"] = str(arguments.folder / "media")
-    os.environ["LOGS_DIR"] = str(arguments.folder / "logs")
-    os.environ["APP_ENV"] = "dev"
+    use_folder(arguments.folder)
     asyncio.run(_main(arguments))

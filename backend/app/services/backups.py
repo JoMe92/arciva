@@ -296,6 +296,9 @@ async def make(engine: AsyncEngine | None = None) -> tuple[Backup, Place]:
         await asyncio.to_thread(_need, working, 2 * expected, "on the server")
         raw = working / "database.db"
         made_at = now()
+        # Their names are only exact to the second.
+        while (target.folder / made_at.strftime(_NAME)).exists():
+            made_at += timedelta(seconds=1)
         rows = await backup_copy.copy_database(engine or own_engine, raw)
         name = await asyncio.to_thread(_finish, raw, rows, target, made_at)
     finally:

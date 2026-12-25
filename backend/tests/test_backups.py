@@ -469,3 +469,12 @@ async def test_the_earlier_server_refuses_changes(client, monkeypatch):
     assert (await client.post("/v1/helper/claim", json={})).status_code in (401, 503)
     assert (await client.get("/v1/projects")).status_code == 200
     assert (await client.get("/v1/processing")).json()["originals"] == "taken_over"
+
+
+@pytest.mark.asyncio
+async def test_two_backups_in_the_same_second(servers, monkeypatch):
+    moment = backups.now()
+    monkeypatch.setattr(backups, "now", lambda: moment)
+    first, _ = await backups.make()
+    second, _ = await backups.make()
+    assert second.made_at > first.made_at

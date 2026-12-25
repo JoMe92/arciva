@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -46,12 +47,18 @@ def _tone(pitch: int, seconds: float) -> av.AudioFrame:
     return frame
 
 
-def _song(pitch: int = 440, seconds: float = 2, title: str | None = None) -> bytes:
+def _song(
+    pitch: int = 440,
+    seconds: float = 2,
+    title: str | None = None,
+    kind: str = "flac",
+    codec: str = "flac",
+) -> bytes:
     buffer = BytesIO()
-    with av.open(buffer, "w", format="flac") as file:
+    with av.open(buffer, "w", format=kind) as file:
         if title:
             file.metadata["title"] = title
-        stream = file.add_stream("flac", rate=SOUND_RATE, layout="stereo")
+        stream = file.add_stream(codec, rate=SOUND_RATE, layout="stereo")
         file.mux(stream.encode(_tone(pitch, seconds)))
         file.mux(stream.encode())
     return buffer.getvalue()
@@ -288,6 +295,8 @@ async def test_only_music_is_kept(client):
     before = (await client.get(SOUNDS)).json()
     assert await answer("song.exe", _song()) == 415
     assert await answer("song.mp3", b"not a song") == 422
+    # FFmpeg could read it, but it is nothing that Arciva accepts.
+    assert await answer("song.mp3", _song(kind="aiff", codec="pcm_s16be")) == 422
     assert (await client.get(SOUNDS)).json() == before
     assert (await client.get(f"{SOUNDS}/{uuid4()}/file")).status_code == 404
 
@@ -306,3 +315,64 @@ def test_reading_can_stop_in_the_middle(tmp_path: Path):
     part = b"".join(data for _, data in pool.stream("sounds", path, later))
     begin = round(5.25 * SOUND_RATE) * 4
     assert part == whole[begin : begin + SOUND_RATE * 4]
+
+
+def _with_pauses(kind: str) -> bytes:
+    """Four seconds of pictures, with sound from 1 to 2 and from 3 to 4."""
+    buffer = BytesIO()
+    with av.open(buffer, "w", format=kind) as file:
+        stream = file.add_stream("libx264", rate=10)
+        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuv420p"
+        voice = file.add_stream("aac", rate=SOUND_RATE, layout="stereo")
+        packets = []
+        for number in range(40):
+            pixels = np.zeros((240, 320, 3), np.uint8)
+            packets += stream.encode(av.VideoFrame.from_ndarray(pixels, "rgb24"))
+        packets += stream.encode()
+        samples = _tone(440, 1).to_ndarray()
+        for start in (1, 3):
+            for begin in range(0, SOUND_RATE, 960):
+                part = np.ascontiguousarray(samples[:, 2 * begin : 2 * (begin + 960)])
+                frame = av.AudioFrame.from_ndarray(part, "s16", "stereo")
+                frame.sample_rate, frame.time_base = SOUND_RATE, Fraction(1, SOUND_RATE)
+                frame.pts = start * SOUND_RATE + begin
+                packets += voice.encode(frame)
+        packets += voice.encode()
+        for packet in sorted(packets, key=lambda p: p.dts * p.time_base):
+            file.mux(packet)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("kind", ["mp4", "matroska", "mpegts"])
+def test_the_sound_fits_the_pictures(tmp_path: Path, kind: str):
+    path = tmp_path / "clip"
+    path.write_bytes(_with_pauses(kind))
+
+    def loud(start: float) -> list[bool]:
+        """For each tenth of a second."""
+        request = {"operation": "sound", "start": start, "seconds": 4 - start}
+        data = b"".join(data for _, data in pool.stream("sounds", path, request))
+        sound = np.abs(np.frombuffer(data, "<i2").reshape(-1, 2)[:, 0].astype(int))
+        return [bool(part.max() > 4000) for part in np.array_split(sound, 40)]
+
+    heard = np.array(loud(0))
+    assert not heard[1:9].any() and heard[11:19].all()
+    assert not heard[21:29].any() and heard[31:39].all()
+
+
+def _damaged(song: bytes) -> bytes:
+    middle = len(song) // 2
+    return song[:middle] + bytes(600) + song[middle + 600 :] + b"\x01\xff" * 2000
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_part_of_the_music(client, add_photo):  # noqa: F811
+    content = _damaged(_song(seconds=4, kind="mp3", codec="libmp3lame"))
+    song = await _upload(client, content, "song.mp3")
+    photo = await add_photo(_jpeg())
+    music = {"sound_id": song["id"], "volume": 1}
+    draft = _film([_photo(photo.id, **PLACE)], music=music, seconds=4)
+    _, film = await _export(client, draft, "MP4")
+    sound = _heard(film)
+    # Before the damaged part, and after it.
+    assert min(_strength(sound, 440, 0.5), _strength(sound, 440, 2.3)) > 0.05

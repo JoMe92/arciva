@@ -23,6 +23,8 @@ logger = logging.getLogger("arciva.decoding")
 _MOST_PROCESSES = 2
 #: The largest photos take a small computer about a minute.
 _ANSWER_SECONDS = 300
+#: For all parts of a long answer, without the time in which they are used.
+_PARTS_SECONDS = 1800
 _START_SECONDS = 60
 #: Each needs about 100 MB, which a small computer can use otherwise.
 _IDLE_SECONDS = 60
@@ -122,8 +124,11 @@ class _Process:
         """The last one has no `more`."""
         self.photos += 1
         self._send(source, request)
+        left = float(_PARTS_SECONDS)
         while True:
-            info, data = self._receive(_ANSWER_SECONDS)
+            begun = time.monotonic()
+            info, data = self._receive(min(_ANSWER_SECONDS, left))
+            left -= time.monotonic() - begun
             yield info, data
             if "more" not in info:
                 return

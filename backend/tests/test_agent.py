@@ -239,7 +239,10 @@ async def test_a_tool_shows_that_it_is_at_work(client, program, monkeypatch):
     """Claude Code gives up a call that says nothing for five minutes. Here, it is a
     second, and the user takes three to answer."""
     from mcp import Client
-    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+    from mcp.client.streamable_http import (
+        create_mcp_http_client,
+        streamable_http_client,
+    )
 
     monkeypatch.setattr(agent_tools, "SIGN_SECONDS", 0.2, raising=False)
     row = models.AgentTurn(

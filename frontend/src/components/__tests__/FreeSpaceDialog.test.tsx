@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import FreeSpaceDialog from '../FreeSpaceDialog'
 
@@ -23,6 +23,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   delete app.Capacitor
+  vi.unstubAllGlobals()
 })
 
 const show = () =>
@@ -59,6 +60,18 @@ it('asks no more after the user has refused', async () => {
   expect(await screen.findByText('Nothing was deleted.')).toBeInTheDocument()
   expect(calls.at(-1)).not.toBeUndefined()
   expect(calls.filter(([method]) => method === 'free')).toEqual([['free', { days: 0 }]])
+})
+
+it('says on an iPhone what stays, and what iCloud does', async () => {
+  show()
+  await screen.findByText(/1,500/)
+  expect(screen.queryByText(/iCloud/)).not.toBeInTheDocument()
+  cleanup()
+  vi.stubGlobal('location', { ...window.location, protocol: 'arciva:' })
+  show()
+  expect(await screen.findByText(/Live Photos, bursts and photos that you edited/)).toHaveTextContent(
+    'also disappear from your other devices'
+  )
 })
 
 it('says that the phone is too old', async () => {

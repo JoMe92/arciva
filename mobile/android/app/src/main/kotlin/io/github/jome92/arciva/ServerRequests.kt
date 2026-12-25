@@ -23,10 +23,12 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     /** Runs on a thread of its own, so waiting for the network is fine. */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val path = request.url.path.orEmpty()
+        // Capacitor would answer these with files of the phone, which the interface never asks for.
+        if (path.startsWith("/_capacitor_")) return answer(404, "Not Found", "There is nothing at this address.")
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
         if (origin == null || ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}") != origin) {
-            return super.shouldInterceptRequest(view, request)
+            return super.shouldInterceptRequest(view, request)?.also(::restrict)
         }
         return when {
             // Films are played in parts, and downloads are not for the interface.
@@ -36,8 +38,20 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
                 Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
             } ?: refuse(origin)
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
-            else -> super.shouldInterceptRequest(view, request)
+            else -> super.shouldInterceptRequest(view, request)?.also(::restrict)
         }
+    }
+
+    /**
+     * Forbids scripts in the page itself, in case somebody smuggles in HTML. The page cannot say
+     * so on its own: an old WebView gets the bridge to the app as such a script.
+     */
+    private fun restrict(answer: WebResourceResponse) {
+        if (answer.mimeType != "text/html") return
+        val page = answer.data?.use { it.readBytes() } ?: return
+        answer.data = page.inputStream()
+        if (BRIDGE in page.decodeToString()) return
+        answer.responseHeaders = answer.responseHeaders.orEmpty() + ("Content-Security-Policy" to SCRIPTS)
     }
 
     private fun response(answer: OfflineServer.Answer) = WebResourceResponse(
@@ -70,6 +84,10 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     )
 
     companion object {
+        /** Only in a page that got the bridge as a script. */
+        private const val BRIDGE = "WEBVIEW_SERVER_URL"
+        private const val SCRIPTS = "script-src 'self' 'wasm-unsafe-eval'"
+
         fun isForServer(path: String) =
             path.startsWith("/v1/") || path.startsWith("/auth/") || path == "/health"
     }

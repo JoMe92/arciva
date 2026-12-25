@@ -10,8 +10,10 @@ import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.CapConfig
+import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
@@ -37,12 +39,11 @@ class MainActivity : BridgeActivity() {
                 JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
             )
             .create()
-        registerPlugins(
-            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java, OfflinePlugin::class.java),
-        )
+        registerPlugins(PLUGINS)
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
+        allowOnly(bridge, PLUGINS.mapNotNull { it.getAnnotation(CapacitorPlugin::class.java)?.name } + "SystemBars")
         Offline.open(this, server) { connected ->
             bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
         }
@@ -53,6 +54,18 @@ class MainActivity : BridgeActivity() {
         BackupSchedule.run(this)
         onBackPressedDispatcher.addCallback(this) {
             if (bridge.webView.canGoBack()) bridge.webView.goBack() else moveTaskToBack(true)
+        }
+    }
+
+    /**
+     * Capacitor brings plugins of its own that the interface does not use. A script that somebody
+     * smuggled into the page could send photos to any server with them, or replace the interface.
+     */
+    private fun allowOnly(bridge: Bridge, plugins: List<String>) {
+        val usual = bridge.getCallInterceptor("message") ?: return
+        bridge.registerInterceptor("message") { call ->
+            // Without a name, Capacitor answers that there is no such plugin.
+            usual.intercept(if (call.optString("pluginId") in plugins) call else call.put("pluginId", ""))
         }
     }
 
@@ -74,5 +87,16 @@ class MainActivity : BridgeActivity() {
         }
         getSystemService(DownloadManager::class.java).enqueue(request)
         Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        val PLUGINS = listOf(
+            ServerPlugin::class.java,
+            FilesPlugin::class.java,
+            BackupPlugin::class.java,
+            CardPlugin::class.java,
+            PhonePlugin::class.java,
+            OfflinePlugin::class.java,
+        )
     }
 }

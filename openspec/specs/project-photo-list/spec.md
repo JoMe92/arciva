@@ -166,3 +166,7 @@ What applies to all photos of a project SHALL wait until all are known, or say t
 #### Scenario: Dates
 - **WHEN** the list is not complete
 - **THEN** the dates in the sidebar are marked as those of the photos loaded so far, a chosen day stays chosen, and the handle for dates is not shown
+
+#### Scenario: Numbers of the dates
+- **WHEN** RAW and JPEG files are shown as one photo
+- **THEN** the numbers next to the dates count photos like the grid, and not files

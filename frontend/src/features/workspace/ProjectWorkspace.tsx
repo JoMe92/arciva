@@ -1434,11 +1434,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
+  const displayPhotos: Photo[] = useMemo(() => {
+    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
+  }, [photos, stackPairsEnabled])
+
+  // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
     years: dateTree,
     dayNodeMap,
     photoKeyMap,
-  } = useMemo(() => buildDateTree(photos), [photos])
+  } = useMemo(() => buildDateTree(displayPhotos), [displayPhotos])
 
   const rawYear = searchParams.get('year')
   const rawMonth = searchParams.get('month')
@@ -1509,10 +1514,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setHideRejected(true)
     clearDateFilter()
   }, [clearDateFilter, resetFinder])
-
-  const displayPhotos: Photo[] = useMemo(() => {
-    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
-  }, [photos, stackPairsEnabled])
 
   const stacks = usePhotoStacks(id, {
     photoCount: photos.length,

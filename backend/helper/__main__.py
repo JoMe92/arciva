@@ -13,7 +13,9 @@ from pathlib import Path
 
 from backend.app.version import VERSION
 from backend.desktop import autostart, helping
+from backend.app.services import model_sessions
 from backend.helper import login
+from backend.helper.graphics import Graphics
 from backend.helper.program import HelperProgram, Removed, Status
 
 _STATES = {
@@ -42,11 +44,19 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
             text += f": {status.server_version}"
         if status.problem:
             text += f" ({status.problem})"
+        if status.graphics == "used":
+            text += f", with {status.graphics_note}"
+        elif status.graphics == "unusable":
+            text += f". {status.graphics_note}"
         if not background and text != shown:
             shown = text
             print(text, flush=True)
 
-    helper = HelperProgram(known, folder, on_status=tell)
+    graphics = None
+    if helping.choices_of(folder).get("graphics") is True:
+        graphics = Graphics(autostart.command(folder.parent, "--try-graphics"))
+        model_sessions.card = graphics.open
+    helper = HelperProgram(known, folder, on_status=tell, graphics=graphics)
     tell(helper.status)
     work = asyncio.create_task(helper.run())
     stop = asyncio.create_task(helping.wait_for_stop(folder))
@@ -106,8 +116,12 @@ def main(
     name: str | None = None,
     disconnect: bool = False,
     background: bool = False,
+    graphics: str | None = None,
 ) -> int:
     folder = helping.folder_of(data_dir)
+    if graphics:
+        folder.mkdir(parents=True, exist_ok=True)
+        helping.choices_of(folder).set("graphics", graphics == "on")
     if disconnect:
         known = login.load(folder)
         # A running helper notices it, and ends.

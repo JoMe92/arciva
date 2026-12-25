@@ -6,6 +6,7 @@ import {
   changeHelper,
   HELPERS_KEY,
   removeHelper,
+  wakeHelper,
   type Helper,
   type WorkKind,
 } from '../../shared/api/helpers'
@@ -33,6 +34,8 @@ export default function HelperCard({
     onSuccess: () => setDialog(null),
     onSettled: refresh,
   })
+  const wake = useMutation({ mutationFn: () => wakeHelper(helper.id), onSettled: refresh })
+  const isAway = helper.state === 'away'
   const wanted = change.isPending ? change.variables : {}
   const paused = wanted.paused ?? helper.state === 'paused'
   const { word, tone } = stateOf(helper.state)
@@ -70,6 +73,23 @@ export default function HelperCard({
         {done ? photos(done) : inWork ? 'none' : 'Nothing'} done today
       </p>
       {hint ? <p className="field-hint mt-1">{hint}</p> : null}
+      {isAway && helper.can_be_woken ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={wake.isPending}
+            onClick={() => wake.mutate()}
+          >
+            Wake up
+          </button>
+          <p role="status" className="field-hint mt-1">
+            {wake.isSuccess
+              ? 'Sent. If it wakes, it appears here within a few minutes.'
+              : wake.error?.message}
+          </p>
+        </div>
+      ) : null}
       {problem ? (
         <p className="message message--warning mt-3 break-words">Last failure: {problem}</p>
       ) : null}
@@ -94,6 +114,24 @@ export default function HelperCard({
             />
           </label>
         ))}
+        {helper.can_be_woken ? (
+          <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
+            <span>
+              Wake it when there is much to do
+              <span className="field-hint block">
+                From 20 photos on, if it sleeps. Its network card has to allow it.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              disabled={change.isPending}
+              checked={wanted.wakes ?? helper.wakes}
+              onChange={(event) => change.mutate({ wakes: event.target.checked })}
+            />
+          </label>
+        ) : null}
         <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
           <span>
             Pause

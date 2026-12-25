@@ -7,7 +7,7 @@ import socket
 from collections import defaultdict
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -95,6 +95,9 @@ async def _helpers(db: AsyncSession, numbers: _Numbers) -> list[schemas.HelperOu
                 state=_state(helper, work),
                 created_at=aware(helper.created_at),
                 last_seen_at=aware(helper.last_seen_at),
+                can_be_woken=bool(helper.hardware_address),
+                wakes=bool(helper.wakes),
+                woken_at=aware(helper.woken_at),
                 work=work,
             )
         )
@@ -109,6 +112,9 @@ def _failed(kind: str) -> Select[tuple[models.Asset]]:
             (models.PhotoScan.asset_id == asset.id)
             & (models.PhotoScan.status == models.AnalysisStatus.FAILED),
         )
+    if kind == helpers.RENDER:
+        # The export itself says what is missing in it.
+        return select(asset).where(false())
     trouble = models.WorkTrouble
     return select(asset).join(
         trouble,

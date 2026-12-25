@@ -6,6 +6,7 @@ import hashlib
 import logging
 import os
 import shutil
+import time
 
 from .deps import get_settings
 from .originals import OriginalsLocation, OriginalsUnavailable, location_for
@@ -15,6 +16,7 @@ logger = logging.getLogger("arciva.storage")
 #: Keys of originals start with this, wherever the folder is.
 ORIGINALS_KEY = "originals"
 _COPY_BYTES = 1024 * 1024
+REPLACE_ATTEMPTS = 40 if os.name == "nt" else 1
 
 
 def _checksum(path: Path) -> str:
@@ -29,6 +31,21 @@ def same_content(first: Path, second: Path) -> bool:
     if first.stat().st_size != second.stat().st_size:
         return False
     return _checksum(first) == _checksum(second)
+
+
+def replace_patiently(source: Path, target: Path) -> None:
+    """Like os.replace, which Windows refuses while anybody has one of the files open.
+
+    That is often a virus scanner, which looks at each new file for a moment.
+    """
+    for attempt in range(REPLACE_ATTEMPTS):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(0.05)
 
 
 def copy_checked(source: Path, target: Path) -> None:
@@ -50,7 +67,7 @@ def copy_checked(source: Path, target: Path) -> None:
                 os.posix_fadvise(writer.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
         if _checksum(partial) != digest.hexdigest():
             raise OSError(f"The copy of {source.name} differs from the file.")
-        os.replace(partial, target)
+        replace_patiently(partial, target)
     finally:
         try:
             partial.unlink(missing_ok=True)
@@ -183,7 +200,7 @@ class PosixStorage:
         with received.open("rb+") as file:
             os.fsync(file.fileno())
         try:
-            os.replace(received, target)
+            replace_patiently(received, target)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise

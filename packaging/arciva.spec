@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
 
 root = Path(SPECPATH).parent
 tools = root / "packaging" / "tools"
@@ -13,6 +13,8 @@ icon = str(root / "frontend" / "public" / "icons" / "icon-512.png")
 analysis = Analysis(
     [str(root / "backend" / "desktop" / "__main__.py")],
     pathex=[str(root)],
+    # Loaded by onnxruntime while the program runs.
+    binaries=collect_dynamic_libs("onnxruntime_ep_webgpu"),
     datas=[
         (str(root / "frontend" / "dist"), "frontend_dist"),
         (str(root / "backend" / "app" / "knowledge"), "backend/app/knowledge"),
@@ -27,6 +29,7 @@ analysis = Analysis(
     hiddenimports=[
         "backend.app.main",
         "aiosqlite",
+        "onnxruntime_ep_webgpu",
         "backend.app.decoding.child",
         "backend.app.decoding.films",
         "backend.app.decoding.pictures",

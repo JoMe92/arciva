@@ -110,6 +110,8 @@ async def hello(
     await leases.end_all_of(db, helper.id)
     helper.version, helper.source = body.version, body.source
     helper.system = body.system
+    helper.hardware_address = body.hardware_address
+    await helpers.add_missing_kinds(db, helper)
     await db.commit()
     return schemas.HelperWelcome(
         name=helper.name,

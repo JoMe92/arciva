@@ -20,7 +20,7 @@ from ..constants import VIDEO_FORMATS
 from ..decoding.raw import RawDecoder
 from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
-from ..storage import PosixStorage
+from ..storage import PosixStorage, replace_patiently
 from . import modern_photos, photo_stacks
 from .derivatives import LARGE_PREVIEW_VARIANT, find_file
 from .metadata_states import ensure_state_for_link
@@ -282,6 +282,6 @@ async def make_file(db: AsyncSession, asset: models.Asset, target: Path) -> bool
             await asyncio.to_thread(_copy_metadata, originals[0], result)
             asset.size_bytes = result.stat().st_size
             # Whole or not at all, if the computer is switched off meanwhile.
-            result.replace(target)
+            replace_patiently(result, target)
     logger.info("merge: asset=%s kind=%s photos=%s", asset.id, kind, len(ids))
     return True

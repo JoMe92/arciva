@@ -12,6 +12,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import SessionContext, check_password, require_owner
 from ..services import devices_overview, helpers, leases, photo_scan, security_events
+from ..services import waking
 
 router = APIRouter(prefix="/v1/helpers", tags=["helpers"])
 
@@ -78,6 +79,8 @@ async def change_helper(
         helper.name = body.name
     if body.paused is not None:
         helper.paused = body.paused
+    if body.wakes is not None:
+        helper.wakes = body.wakes
     for kind, enabled in body.kinds.items():
         # A new choice is also a new chance.
         await db.execute(
@@ -90,6 +93,20 @@ async def change_helper(
             .execution_options(synchronize_session=False)
         )
     await db.commit()
+
+
+@router.post("/{helper_id}/wake", status_code=202)
+async def wake_helper(
+    helper: models.Helper = Depends(_find),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    """Nobody answers. If it worked, the helper is there a little later."""
+    if not helper.hardware_address:
+        raise HTTPException(409, "The network card of this computer is not known.")
+    try:
+        await waking.wake(db, helper)
+    except OSError as exc:
+        raise HTTPException(503, "The server cannot reach its network.") from exc
 
 
 @router.delete("/{helper_id}", status_code=204)

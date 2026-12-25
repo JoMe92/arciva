@@ -1022,6 +1022,13 @@ class Helper(Base):
     source: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    #: Of its network card, to wake it.
+    hardware_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
+    #: Whether the server may wake it on its own.
+    wakes: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    woken_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -1166,6 +1173,26 @@ class ExportJob(Base):
     )
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class Rendering(Base):
+    """A photo of an export while a helper could render it. Gone after the export."""
+
+    __tablename__ = "renderings"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("export_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: The file that the export waits for.
+    target: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 

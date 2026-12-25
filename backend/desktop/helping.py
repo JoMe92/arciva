@@ -36,6 +36,11 @@ def folder_of(data_dir: Path) -> Path:
 # --- both sides ---
 
 
+def choices_of(folder: Path) -> Preferences:
+    """Read anew each time, as both sides may change them."""
+    return Preferences(folder / "choices.json")
+
+
 @contextmanager
 def only_one(folder: Path) -> Iterator[bool]:
     """Whether no other helper runs. The system forgets the lock with the program."""
@@ -124,6 +129,9 @@ class Helping:
             "name": known.name,
             "active": self.is_active,
             "with_computer": autostart.is_on(),
+            "graphics": choices_of(self._folder).get("graphics") is True,
+            "graphics_state": status.get("graphics") if runs else None,
+            "graphics_note": status.get("graphics_note") if runs else None,
             "state": status.get("state", "connecting") if runs else "stopped",
             "in_work": status.get("in_work", 0) if runs else 0,
             "done": status.get("done", 0),
@@ -169,8 +177,19 @@ class Helping:
             await self._start_with_computer(with_computer)
             await self._start()
 
-    async def change(self, active: bool | None, with_computer: bool | None) -> None:
+    async def change(
+        self,
+        active: bool | None,
+        with_computer: bool | None,
+        graphics: bool | None = None,
+    ) -> None:
         async with self._changing:
+            if graphics is not None:
+                choices_of(self._folder).set("graphics", graphics)
+                if self.is_active and active is not False:
+                    # Only read at its start. What it has in work is given to others.
+                    await self._stop()
+                    await self._start()
             if with_computer is not None:
                 await self._start_with_computer(with_computer)
             if active is None or active == self.is_active:

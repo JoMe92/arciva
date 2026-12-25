@@ -14,7 +14,6 @@ They run on this computer, so no photo leaves it. All may be used freely:
 
 from __future__ import annotations
 
-import os
 import re
 import threading
 from functools import lru_cache
@@ -23,7 +22,7 @@ from typing import NamedTuple, Sequence
 import numpy as np
 from PIL import Image
 
-from . import edit_models, model_files, thing_kinds
+from . import edit_models, model_files, model_sessions, thing_kinds
 from .model_files import ModelFile
 
 _HUB = "https://huggingface.co"
@@ -117,19 +116,11 @@ def load_all() -> None:
         model_files.fetch(name, file, edit_models.folder())
 
 
-def _open(name: str):
-    # Takes a while to load, and most processes never need it.
-    import onnxruntime
-
-    options = onnxruntime.SessionOptions()
-    # Leaves room for requests and imports.
-    options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
-    options.enable_cpu_mem_arena = False
-    options.log_severity_level = 3
+def _open(name: str, *, for_photos: bool = True):
     path = model_files.fetch(name, FILES[name], edit_models.folder())
-    return onnxruntime.InferenceSession(
-        str(path), options, providers=["CPUExecutionProvider"]
-    )
+    if for_photos:
+        return model_sessions.open_for_photos(path)
+    return model_sessions.on_processor(path)
 
 
 @lru_cache(maxsize=None)
@@ -146,7 +137,7 @@ def _reader() -> tuple:
         "split_words.model", FILES["split_words.model"], edit_models.folder()
     )
     splitter = sentencepiece.SentencePieceProcessor(model_file=str(path))
-    return splitter, _open("read_words.onnx")
+    return splitter, _open("read_words.onnx", for_photos=False)
 
 
 def release() -> None:

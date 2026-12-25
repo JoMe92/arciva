@@ -27,17 +27,17 @@ Each part can be released on its own.
 - [x] 1.14 User guide
 
 ## 2. Exports, films and graphics cards
-- [ ] 2.1 Separate calculating from storing in `export_jobs.py`, `creation_film.py` and `photo_merges.py`
-- [ ] 2.2 Exports continue after a restart of the server
-- [ ] 2.3 One place that chooses the ONNX provider, used by all models, with the processor as the way back
+- [ ] 2.1 Separate calculating from storing in `export_jobs.py`, `creation_film.py` and `photo_merges.py` Done for the photos of an export. Films and merges stay on the server
+- [x] 2.2 Exports continue after a restart of the server
+- [x] 2.3 One place that chooses the ONNX provider, used by all models, with the processor as the way back
 - [ ] 2.4 Try `onnxruntime-ep-webgpu` with all models on the real graphics card: does it run, how fast, how stable
-- [ ] 2.5 Compare vectors, boxes and masks of the graphics card with those of the processor
-- [ ] 2.6 Put the addition into the desktop package if 2.4 and 2.5 are good. CUDA only if it is worth its size
+- [ ] 2.5 Compare vectors, boxes and masks of the graphics card with those of the processor Built into the helper, which does it before it uses a card. Not tried on a real one
+- [x] 2.6 Put the addition into the desktop package if 2.4 and 2.5 are good. CUDA only if it is worth its size It is in the package before 2.4, but off at first
 
 ## 3. Several helpers
 - [x] 3.1 Choose the kinds of work for each helper
-- [ ] 3.2 Work that somebody waits for goes first
-- [ ] 3.3 Wake a sleeping helper
+- [x] 3.2 Work that somebody waits for goes first Exports have places of their own on a helper
+- [x] 3.3 Wake a sleeping helper
 - [ ] 3.4 Measure whether zooming and profile previews are faster on a helper, and only then move them
 
 ## 4. A second server in reserve

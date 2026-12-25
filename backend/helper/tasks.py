@@ -9,10 +9,11 @@ from typing import Any, NamedTuple
 
 import arciva_imaging
 
+from backend.app import schemas
 from backend.app.constants import RAW_EXTENSIONS
 from backend.app.decoding import pool
 from backend.app.services import helpers, photo_scan, raw_development, shared_work
-from backend.app.services import recognition_models
+from backend.app.services import export_jobs, recognition_models, renderings
 from backend.app.services.derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
 
 #: What developing one photo of 45 megapixels needs, with its previews.
@@ -47,6 +48,25 @@ def develop(folder: Path, details: dict[str, Any]) -> Result:
         "pixel_hash": photo.pixel_hash,
     }
     return Result(answer, tuple(files))
+
+
+def render(folder: Path, details: dict[str, Any]) -> Result:
+    images = folder / "images"
+    images.mkdir()
+    for name in details["images"]:
+        (folder / f"{name}.png").rename(images / f"{name}.png")
+    source = folder / "original"
+    source = source.rename(source.with_suffix(str(details["suffix"]).lower()))
+    export_jobs.render_image(
+        source,
+        folder / renderings.RESULT,
+        schemas.ExportJobSettings(**details["settings"]),
+        details["edits"],
+        int(details["turn"]),
+        images,
+        int(details["metadata_bytes"]),
+    )
+    return Result({}, (renderings.RESULT,))
 
 
 def recognize(folder: Path, details: dict[str, Any]) -> Result:
@@ -101,6 +121,8 @@ def all_work() -> dict[str, Work]:
     pool.develop_at_once(at_once)
     return {
         helpers.DEVELOP: Work(develop, at_once),
+        # Somebody waits for these, so they do not wait for all others.
+        helpers.RENDER: Work(render, max(1, at_once // 2)),
         # The models take turns anyway, as each of them uses several cores.
         helpers.RECOGNIZE: Work(recognize, 1, recognition_models.release),
     }

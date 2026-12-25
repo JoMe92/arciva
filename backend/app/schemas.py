@@ -2760,7 +2760,7 @@ class MergedPhoto(BaseModel):
 
 # --- other computers that help this server ---
 
-HelperKind = Literal["develop", "recognize"]
+HelperKind = Literal["develop", "recognize", "render"]
 
 
 class HelperProgram(BaseModel):
@@ -2786,6 +2786,9 @@ class HelperLogin(BaseModel):
 
 class HelperHello(HelperProgram):
     protocol: int
+    hardware_address: Optional[str] = Field(
+        default=None, pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    )
 
 
 class HelperWelcome(BaseModel):
@@ -2849,6 +2852,11 @@ class HelperOut(BaseModel):
     state: Literal["working", "ready", "paused", "outdated", "resting", "away"]
     created_at: datetime
     last_seen_at: Optional[datetime]
+    # Whether the server knows its network card.
+    can_be_woken: bool
+    # Whether the server may do it on its own.
+    wakes: bool
+    woken_at: Optional[datetime]
     work: list[HelperWorkOut]
 
 
@@ -2897,6 +2905,7 @@ class HelperChange(BaseModel):
         ]
     ] = None
     paused: Optional[bool] = None
+    wakes: Optional[bool] = None
     # Kinds that are not named stay as they are.
     kinds: Dict[HelperKind, bool] = {}
 
@@ -2941,6 +2950,10 @@ class Helping(BaseModel):
     version: str = ""
     server_version: Optional[str] = None
     problem: Optional[str] = None
+    # Whether it may use the graphics card, and what became of that.
+    graphics: bool = False
+    graphics_state: Optional[Literal["untried", "used", "unusable"]] = None
+    graphics_note: Optional[str] = None
 
 
 class HelpingConnect(BaseModel):
@@ -2953,6 +2966,7 @@ class HelpingConnect(BaseModel):
 class HelpingChange(BaseModel):
     active: Optional[bool] = None
     with_computer: Optional[bool] = None
+    graphics: Optional[bool] = None
 
 
 class HelpingEnded(BaseModel):

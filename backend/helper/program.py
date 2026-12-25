@@ -25,6 +25,8 @@ from backend.app.services.model_files import ModelUnavailable
 
 from . import tasks
 from .awake import Awake
+from .graphics import Graphics
+from .hardware import hardware_address
 from .login import Login, identity_of, program
 
 logger = logging.getLogger("arciva.helper")
@@ -60,6 +62,9 @@ class Status:
     failed: int = 0
     server_version: str | None = None
     problem: str | None = None
+    #: untried, used or unusable. None without the wish to use the card.
+    graphics: str | None = None
+    graphics_note: str | None = None
 
 
 @dataclass
@@ -101,6 +106,7 @@ class HelperProgram:
         on_status: Callable[[Status], None] = lambda _: None,
         transport: httpx.AsyncBaseTransport | None = None,
         work: dict[str, tasks.Work] | None = None,
+        graphics: Graphics | None = None,
     ) -> None:
         self._login = login
         self._folder = folder / "work"
@@ -115,7 +121,8 @@ class HelperProgram:
         }
         self._awake = Awake()
         self._last_work = time.monotonic()
-        self.status = Status()
+        self._graphics = graphics
+        self.status = Status(graphics=graphics.state.word if graphics else None)
 
     def _tell(self, **changes: Any) -> None:
         status = replace(self.status, **changes)
@@ -167,7 +174,15 @@ class HelperProgram:
                 return
             client.headers["Authorization"] = f"Bearer {self._login.token}"
             answer = await self._post(
-                client, "/hello", {**program(), "protocol": helpers.PROTOCOL}
+                client,
+                "/hello",
+                {
+                    **program(),
+                    "protocol": helpers.PROTOCOL,
+                    "hardware_address": await asyncio.to_thread(
+                        hardware_address, self._login.server
+                    ),
+                },
             )
             welcome = answer.json()
             self._tell(server_version=welcome["version"])
@@ -280,6 +295,9 @@ class HelperProgram:
             await asyncio.to_thread(shutil.rmtree, folder, True)
             self._last_work = time.monotonic()
             self._tell(in_work=self.status.in_work - 1)
+            if self._graphics:
+                word, note = self._graphics.state
+                self._tell(graphics=word, graphics_note=note)
             self._show_state(running)
 
     async def _calculate(

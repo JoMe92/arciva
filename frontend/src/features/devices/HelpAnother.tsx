@@ -127,6 +127,12 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
       : data.active
         ? hint
         : 'This computer does not help at the moment.'
+  const card =
+    data.graphics_state === 'used'
+      ? `In use: ${data.graphics_note}`
+      : data.graphics_state === 'unusable'
+        ? `${data.graphics_note} The processor does it instead.`
+        : 'Recognises people and things faster. It is tried with the first photo.'
   const switches = [
     {
       key: 'active',
@@ -139,6 +145,12 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
       name: 'Start with the computer',
       text: 'Helps as soon as you have signed in, without opening Arciva.',
       checked: wanted.with_computer ?? data.with_computer,
+    },
+    {
+      key: 'graphics',
+      name: 'Use the graphics card',
+      text: data.graphics ? card : 'Recognises people and things faster. New, so off at first.',
+      checked: wanted.graphics ?? data.graphics,
     },
   ] as const
   return (

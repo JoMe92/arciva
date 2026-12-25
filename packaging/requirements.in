@@ -1,5 +1,8 @@
 # On top of backend/requirements.in, for the desktop application.
 pyinstaller>=6.22
+# The graphics card of a helper. Later versions bring a preview of Direct3D 12 that needs
+# the developer mode of Windows.
+onnxruntime-ep-webgpu==0.5.0
 pywebview>=6.2
 qtpy>=2.4; sys_platform == "linux"
 PySide6_Essentials>=6.12; sys_platform == "linux"

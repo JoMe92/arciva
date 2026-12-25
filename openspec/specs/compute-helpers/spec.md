@@ -134,3 +134,40 @@ Work that needs an original SHALL wait while the storage is not connected. It SH
 #### Scenario: NAS restarts
 - **WHEN** the storage disappears while a helper asks for an original
 - **THEN** the photo waits and is handed out again later
+
+### Requirement: Photos of an export
+Helpers SHALL render the photos of an export if one is there when it begins, and the server SHALL do so otherwise. The files SHALL be the same as those of the server. An export SHALL NOT fail because of a helper.
+
+#### Scenario: Helper disappears
+- **WHEN** the only helper disappears during an export
+- **THEN** the server renders what is left, and the export completes
+
+#### Scenario: Helper cannot render a photo
+- **WHEN** a helper fails with a photo or sends something that is not a picture of the chosen format
+- **THEN** another computer or the server renders it
+
+### Requirement: Graphics card
+A helper SHALL be able to use its graphics card to recognise people and things, if its user has turned that on. It SHALL try the card in another process first, compare its results with those of the processor, and use the processor if they differ, if the card is slower or if it does not answer. The window SHALL say which one is used and why. A server SHALL NOT use a graphics card.
+
+#### Scenario: Driver crashes
+- **WHEN** the driver crashes or hangs during the trial
+- **THEN** the helper goes on with the processor and says so
+
+#### Scenario: Card fails later
+- **WHEN** the card fails or calculates wrong numbers during the work
+- **THEN** the processor does this photo and all others, and no photo fails because of that
+
+### Requirement: Wake a helper
+The owner SHALL be able to wake a helper that is not there, if its network card is known. The server SHALL do so on its own when at least 20 photos wait that this helper may do, if the owner has allowed it for this helper, and at most every 15 minutes.
+
+#### Scenario: Large import at night
+- **WHEN** many photos wait and an allowed helper sleeps
+- **THEN** the server wakes it
+
+#### Scenario: Paused
+- **WHEN** the owner has paused the helper
+- **THEN** the server does not wake it on its own
+
+#### Scenario: Network card not known
+- **WHEN** the helper has never told the address of its network card
+- **THEN** the page does not offer to wake it

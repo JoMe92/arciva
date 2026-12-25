@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import mimetypes
 import os
@@ -60,6 +61,7 @@ from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalsUnavailable
 from .services import annotations, identity, jobs, setup_code
+from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
 from .version import VERSION
 
@@ -225,8 +227,10 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         async with db.SessionLocal() as session:
             await setup_code.announce(session)
+        exports = asyncio.create_task(export_jobs_service.continue_unfinished())
         if s.redis_url:
             yield
+            exports.cancel()
             await annotations.finish_writing()
             return
         from backend.worker.local import LocalJobs
@@ -237,6 +241,7 @@ def create_app() -> FastAPI:
         try:
             yield
         finally:
+            exports.cancel()
             jobs.use_local_queue(None)
             await local_jobs.stop()
 

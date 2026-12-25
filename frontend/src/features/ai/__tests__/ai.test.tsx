@@ -14,6 +14,7 @@ const SIGNED_OUT: AiState = {
   program: 'Claude Code',
   company: 'Anthropic',
   search_service: null,
+  can_search: true,
   searches_by_itself: false,
   installed: true,
   signed_in: false,

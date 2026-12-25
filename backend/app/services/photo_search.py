@@ -6,6 +6,11 @@ nor Codex offers embeddings, so without them a model turns the question into Eng
 with synonyms, for the BM25. In the second step a model reads the candidates and decides
 which photos really fit. In a small library it reads all of them at once. Which model that
 is, the user chooses, whether there are embeddings or not.
+
+What a question says about date, rating and people is no matter of meaning, so it limits
+the photos before anything else. The look of the photos, compared on this computer, is one
+more way to candidates, finds photos without a description, and answers alone where no
+model may be asked.
 """
 
 from __future__ import annotations
@@ -15,17 +20,26 @@ import logging
 import math
 import re
 from collections import Counter, OrderedDict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from . import search_settings, text_service
+from ..constants import VIDEO_FORMATS
+from . import (
+    picture_search,
+    search_conditions,
+    search_settings,
+    subjects,
+    text_service,
+)
+from .assistants import NotReady
 from .photo_index import PHOTO_DATE, photo_description
+from .search_conditions import Condition
 from .search_choosers import Chooser, ServiceChooser, chooser_of, substitute_of
 from .search_settings import SearchSettings
 
@@ -34,6 +48,9 @@ logger = logging.getLogger("arciva.search")
 #: Descriptions the model reads for one question.
 CANDIDATES = 120
 MAX_RESULTS = 60
+#: Without an idea, the conditions alone decide. More would make the address too long with
+#: which the library asks for the photos.
+MAX_FILTERED = 150
 #: Room for a detailed description, the search words and what a person wrote.
 _MAX_TEXT = 2400
 
@@ -71,9 +88,15 @@ _CHOOSE_SCHEMA = {
     "properties": {"photos": {"type": "array", "items": {"type": "integer"}}},
 }
 
+_NO_ANSWER = "The AI gave no answer."
+_EXCLUDES = re.compile(r"(?<!\w)(?:no|not|without|ohne|nicht|kein\w*)(?!\w)", re.I)
 _WORD = re.compile(r"[a-z0-9]+")
 _KNOWN_QUESTIONS = 200
 _understood: OrderedDict[str, list[list[str]]] = OrderedDict()
+
+
+class NotSwitchedOn(NotReady):
+    """Neither the look of the photos nor a model can answer."""
 
 
 class Document(NamedTuple):
@@ -86,8 +109,14 @@ class Document(NamedTuple):
 class Found(NamedTuple):
     #: The best first.
     asset_ids: list[UUID]
-    #: Photos with a description, which are the only ones that can be found.
+    #: Photos with a description or a known look. Others cannot be found.
     searched: int
+    missed: int = 0
+    #: Photos that fit as well, but are too many to be listed.
+    more: int = 0
+    conditions: Sequence[Condition] = ()
+    #: Why no model chose the photos, so that only their look counts.
+    problem: str | None = None
 
 
 def _stem(word: str) -> str:
@@ -135,11 +164,21 @@ def rank(documents: Sequence[Document], groups: Sequence[Sequence[str]]) -> list
     return [asset_id for _, asset_id in ranked]
 
 
+def _in_project(project_id: UUID) -> ColumnElement[bool]:
+    link = models.ProjectAsset
+    return models.Asset.id.in_(
+        select(link.asset_id).where(
+            link.project_id == project_id, link.removed_at.is_(None)
+        )
+    )
+
+
 async def load_documents(
     db: AsyncSession,
     user_id: UUID,
     project_id: UUID | None = None,
     asset_ids: Sequence[UUID] | None = None,
+    conditions: Sequence[ColumnElement[bool]] = (),
 ) -> list[Document]:
     asset, analysis, link = models.Asset, models.PhotoAnalysis, models.ProjectAsset
     query = (
@@ -162,17 +201,12 @@ async def load_documents(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
             analysis.description.is_not(None),
+            *conditions,
         )
         .order_by(PHOTO_DATE.desc())
     )
     if project_id:
-        query = query.where(
-            asset.id.in_(
-                select(link.asset_id).where(
-                    link.project_id == project_id, link.removed_at.is_(None)
-                )
-            )
-        )
+        query = query.where(_in_project(project_id))
     if asset_ids is not None:
         query = query.where(asset.id.in_(asset_ids))
     documents = []
@@ -272,19 +306,24 @@ def join_rankings(*rankings: Sequence[UUID]) -> list[UUID]:
 
 
 async def _candidates(
-    search: _Search, question: str, documents: list[Document]
+    search: _Search,
+    question: str,
+    documents: list[Document],
+    alike: Sequence[UUID] = (),
 ) -> list[Document]:
+    """`alike` has the photos that look like the question, the closest first."""
     if len(documents) <= CANDIDATES:
         return documents
     near = await search.nearest(question, documents)
     # The question itself may contain a name, or already be English.
     if near is not None:
         words = [[word] for word in question.split()]
-        ranked = join_rankings(near, await asyncio.to_thread(rank, documents, words))
+        rankings = [near, await asyncio.to_thread(rank, documents, words)]
     else:
         groups = [*await _understand(search, question), [question]]
-        ranked = await asyncio.to_thread(rank, documents, groups)
+        rankings = [await asyncio.to_thread(rank, documents, groups)]
     by_id = {document.asset_id: document for document in documents}
+    ranked = join_rankings(*rankings, [id_ for id_ in alike if id_ in by_id])
     return [by_id[id_] for id_ in ranked[:CANDIDATES]]
 
 
@@ -297,18 +336,47 @@ def _chosen(answer: dict[str, Any], candidates: list[Document]) -> list[UUID]:
     return ids[:MAX_RESULTS]
 
 
-async def find_photos(
-    db: AsyncSession, user_id: UUID, question: str, project_id: UUID | None = None
-) -> Found:
+async def _all_with(
+    db: AsyncSession, user_id: UUID, where: Sequence[ColumnElement[bool]]
+) -> list[UUID]:
+    """The newest first."""
+    asset = models.Asset
+    query = (
+        select(asset.id)
+        .where(
+            asset.user_id == user_id, asset.status == models.AssetStatus.READY, *where
+        )
+        .order_by(PHOTO_DATE.desc(), asset.id)
+        .limit(MAX_FILTERED)
+    )
+    return list(await db.scalars(query))
+
+
+async def _count_photos(
+    db: AsyncSession,
+    user_id: UUID,
+    where: Sequence[ColumnElement[bool]],
+    videos: bool = False,
+) -> int:
+    asset = models.Asset
+    query = select(func.count(asset.id)).where(
+        asset.user_id == user_id,
+        asset.status == models.AssetStatus.READY,
+        *where,
+    )
+    if not videos:
+        query = query.where(func.upper(asset.format).not_in(VIDEO_FORMATS))
+    return await db.scalar(query) or 0
+
+
+async def _choose(
+    search: _Search, question: str, documents: list[Document], alike: Sequence[UUID]
+) -> list[UUID]:
     """Raises ``NotReady`` or ``ValueError``."""
-    documents = await load_documents(db, user_id, project_id)
-    search = _Search(db, user_id, await search_settings.load(db, user_id))
-    # The answers take seconds and need no connection to the database.
-    await db.close()
     try:
-        candidates = await _candidates(search, question, documents)
+        candidates = await _candidates(search, question, documents, alike)
         if not candidates:
-            return Found([], len(documents))
+            return []
         photos = "\n".join(
             f"{n}. {d.facts}: {d.text}" for n, d in enumerate(candidates, 1)
         )
@@ -319,4 +387,66 @@ async def find_photos(
         )
     finally:
         await search.note_problem()
-    return Found(_chosen(answer, candidates), len(documents))
+    return _chosen(answer, candidates)
+
+
+async def find_photos(
+    db: AsyncSession,
+    user_id: UUID,
+    question: str,
+    project_id: UUID | None = None,
+    *,
+    without: Collection[str] = (),
+    may_ask: bool = True,
+) -> Found:
+    """`without` has conditions the user took back. Unless a model may be asked, only the
+    look of the photos counts, and nothing leaves this computer.
+
+    Raises ``NotReady``, ``NotSwitchedOn`` or ``ValueError``.
+    """
+    asked = search_conditions.read(
+        question,
+        user_id=user_id,
+        today=date.today(),
+        names=await subjects.load_names(db, user_id),
+        without=without,
+    )
+    limits = [condition.applies for condition in asked.conditions]
+    where = [*limits, _in_project(project_id)] if project_id else limits
+    if not asked.idea:
+        ids = await _all_with(db, user_id, where)
+        total = await _count_photos(db, user_id, where, videos=True)
+        return Found(ids, total, more=total - len(ids), conditions=asked.conditions)
+    pictures = await picture_search.find_by_words(db, user_id, asked.idea, where)
+    if pictures is None and not may_ask:
+        raise NotSwitchedOn("Please switch on the AI functions first.")
+    fitting, compared = pictures or ([], [])
+    documents = (
+        await load_documents(db, user_id, project_id, conditions=limits)
+        if may_ask
+        else []
+    )
+    known = {document.asset_id for document in documents}
+    searched = len(known.union(compared))
+    missed = max(0, await _count_photos(db, user_id, where) - searched)
+    problem = None
+    # Nobody has read about these. The model does not understand what must not be there.
+    seen_only = [id_ for id_ in fitting if id_ not in known]
+    if documents and _EXCLUDES.search(asked.idea):
+        seen_only = []
+    if documents:
+        search = _Search(db, user_id, await search_settings.load(db, user_id))
+        # The answers take seconds and need no connection to the database.
+        await db.close()
+        try:
+            chosen = await _choose(search, asked.idea, documents, compared)
+        except (NotReady, OSError, ValueError, asyncio.TimeoutError) as exc:
+            if not fitting:
+                raise
+            logger.warning("search: only by the look, %s", type(exc).__name__)
+            problem = str(exc) if isinstance(exc, NotReady) else _NO_ANSWER
+            chosen, seen_only = [], fitting
+    else:
+        chosen = []
+    ids = [*chosen, *seen_only][:MAX_RESULTS]
+    return Found(ids, searched, missed, conditions=asked.conditions, problem=problem)

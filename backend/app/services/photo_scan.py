@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -76,8 +77,11 @@ class Seen(NamedTuple):
     face_clear: bool = False
 
 
+_SETTINGS = "photo_scan"
+
+
 def _key(user_id: UUID) -> str:
-    return f"photo_scan:{user_id}"
+    return f"{_SETTINGS}:{user_id}"
 
 
 async def load_settings(db: AsyncSession, user_id: UUID) -> ScanSettings:
@@ -680,11 +684,37 @@ async def scan_next() -> bool:
     return True
 
 
+#: When to try again to load the files for searches. ``None`` once they are here.
+_words_due: float | None = 0
+
+
+async def _prepare_searches() -> None:
+    """Loads the files that find photos by words, before anybody searches."""
+    global _words_due
+    if _words_due is None or time.monotonic() < _words_due:
+        return
+    async with SessionLocal() as db:
+        setting = models.AppSetting
+        rows = await db.scalars(
+            select(setting.value).where(setting.key.startswith(f"{_SETTINGS}:"))
+        )
+        wanted = any(ScanSettings(**value).things for value in rows)
+    if not wanted:
+        return
+    try:
+        await asyncio.to_thread(recognition_models.load_word_files)
+        _words_due = None
+    except ModelUnavailable:
+        # Photos can be looked at all the same.
+        _words_due = time.monotonic() + PAUSE_SECONDS
+
+
 async def scan_forever(is_quiet: Callable[[], bool]) -> None:
     """Runs beside the jobs of the worker, whenever no photo is imported."""
     while True:
         pause: float = 0
         try:
+            await _prepare_searches()
             if is_quiet() and await scan_next():
                 continue
             pause = POLL_SECONDS

@@ -15,4 +15,4 @@
 
 **Alternatives**: InsightFace, whose models may only be used for research. Claude or Codex, which cannot compare a whole library, and to which photos would have to be sent. pgvector, which SQLite does not have.
 
-**Consequences**: About 450 MB of models and 600 MB of memory while photos are looked at. Another model means looking at all photos again; vectors therefore carry the name of their model. Photographers who work for customers need the consent of the people shown, which Arciva says but cannot check. The research and the measurements are in the [change](../../../openspec/changes/archive/2026-12-24-recognize-people-and-things/design.md).
+**Consequences**: About 450 MB of models (since December 2026 about 740 MB, as words can be compared with photos) and 600 MB of memory while photos are looked at. Another model means looking at all photos again; vectors therefore carry the name of their model. Photographers who work for customers need the consent of the people shown, which Arciva says but cannot check. The research and the measurements are in the [change](../../../openspec/changes/archive/2026-12-24-recognize-people-and-things/design.md).

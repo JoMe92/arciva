@@ -94,7 +94,7 @@ A pick SHALL only be suggested for photos fit for a portfolio: with a high score
 - **THEN** photos that no longer belong to the best lose the suggestion, while picks of the user stay
 
 ### Requirement: Search by meaning
-Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words, a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words.
+Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and either only the look of the photos counts, or a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words.
 
 #### Scenario: Other language, other words
 - **WHEN** a user searches by meaning for "Schmiererei an der Wand"
@@ -115,6 +115,36 @@ Library and projects SHALL find photos for a question in any language, by what t
 #### Scenario: No photo has the words
 - **WHEN** a search for words finds nothing
 - **THEN** the empty page offers the search by meaning
+
+### Requirement: Search by the look
+While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.
+
+#### Scenario: No AI
+- **WHEN** a user without the AI functions searches for "rotes Fahrrad"
+- **THEN** photos that look like a red bicycle are found, and nothing is sent
+
+#### Scenario: The AI cannot answer
+- **WHEN** the limit of the plan is reached during a search
+- **THEN** the photos found by their look are shown, and the search says why
+
+#### Scenario: Two accounts
+- **WHEN** a user searches
+- **THEN** photos of other accounts are neither found nor compared
+
+### Requirement: Conditions in a question
+Dates, a number of stars and names of recognised people in a question SHALL limit the photos before the search by meaning, in English and German. The search SHALL show each condition it has read, and the user SHALL be able to take each back. Conditions SHALL NOT be part of what is sent to an AI. A question with nothing but conditions SHALL NOT be sent to an AI.
+
+#### Scenario: Date and name
+- **WHEN** a user searches for "Anna am Strand, Sommer 2024"
+- **THEN** only photos of Anna from June to August 2024 are ranked by "am Strand", and both conditions are shown
+
+#### Scenario: Misread
+- **WHEN** a user removes a condition
+- **THEN** its words are part of the question again
+
+#### Scenario: Too many
+- **WHEN** more photos meet the conditions than can be listed
+- **THEN** the newest are shown, and the search says how many more there are
 
 ### Requirement: Who prepares and who answers a search
 Each account SHALL choose, apart from each other, whether a text service prepares the search with embeddings of the descriptions, and who chooses the photos: Claude Code, Codex or the text service. Only what is ready SHALL be selectable: a program after the sign-in, the service with a key. Without a choice, the program of the server SHALL choose the photos, or the text service if the server has a key for it and the user has none. Programs SHALL use a small model for it by default. The analysis of photos and the assistant SHALL NOT depend on this choice.
@@ -172,5 +202,5 @@ Photos SHALL wait while the user is signed out, the limit of the plan is reached
 - **THEN** settings and library name the weekly limit with the day and time it ends, in the time zone of the user
 
 #### Scenario: Search at the limit
-- **WHEN** a user searches by meaning while the limit is reached
+- **WHEN** a user searches by meaning while the limit is reached, and the look of the photos finds nothing
 - **THEN** the search says so, with the time it ends if known, and can be tried again

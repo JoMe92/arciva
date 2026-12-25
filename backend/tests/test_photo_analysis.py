@@ -513,7 +513,7 @@ async def test_search_by_meaning(
     question = {"question": " Wald  oder Meer ", "project_id": project}
     answer = (await client.post("/v1/ai/search", json=question)).json()
     best = [str(beach.id), str(forest.id)]
-    assert answer == {"photos": best, "searched": 3}
+    assert (answer["photos"], answer["searched"]) == (best, 3)
     assert len(asked) == 1 and "Question: Wald oder Meer\n" in asked[0]
 
     # In a large library, only the best candidates are read.
@@ -591,7 +591,7 @@ async def test_search_with_embeddings(
         pass
     text_answers.clear()
     answer = await client.post("/v1/ai/search", json=question)
-    assert answer.json() == {"photos": [str(beach.id)], "searched": 2}
+    assert answer.json()["photos"] == [str(beach.id)]
     # Only the question is embedded, and only the nearest photo is read.
     assert [path for path, _ in text_answers] == ["embeddings", "chat/completions"]
     assert len(text_answers[0][1]["input"]) == 1

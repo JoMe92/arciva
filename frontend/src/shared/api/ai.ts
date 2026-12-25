@@ -7,7 +7,9 @@ export type AiState = {
   company: string
   /** Receives questions and descriptions for the search, if somebody else. */
   search_service: string | null
-  /** The search by meaning may start without being asked. */
+  /** The search by meaning works, with descriptions or with the look of the photos. */
+  can_search: boolean
+  /** It may start without being asked. */
   searches_by_itself: boolean
   /** The program is installed on the server. */
   installed: boolean
@@ -127,6 +129,23 @@ export const acceptRatings = (assetIds: string[], projectId?: string) =>
   post<AcceptedRatings>('ratings:accept', { asset_ids: assetIds, project_id: projectId })
 export const takeBackRatings = (links: string[]) => post<void>('ratings:take-back', { links })
 
-/** Photos that fit what the question means, the best first. */
-export const searchByMeaning = (question: string, projectId?: string) =>
-  post<{ photos: string[]; searched: number }>('search', { question, project_id: projectId })
+/** What the question says about date, rating or people. All photos found meet it. */
+export type SearchCondition = { id: string; label: string }
+export type SearchAnswer = {
+  /** The best first. */
+  photos: string[]
+  /** Photos that cannot be found, as nobody has looked at them. */
+  missed: number
+  /** Photos that fit as well, but are too many to be listed. */
+  more: number
+  conditions: SearchCondition[]
+  /** Why no AI chose the photos, so that only their look counts. */
+  problem: string | null
+}
+/** Photos that fit what the question means, without the conditions the user took back. */
+export const searchByMeaning = (question: string, projectId?: string, without: string[] = []) =>
+  post<SearchAnswer>('search', {
+    question,
+    project_id: projectId,
+    without: without.length ? without : undefined,
+  })

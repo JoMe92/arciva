@@ -224,7 +224,7 @@ type ImageHubBrowserProps = {
 }
 
 /** What another page wants to see here. */
-type AskedPhotos = { area?: MapArea; subjects?: string[] } | null
+type AskedPhotos = { area?: MapArea; subjects?: string[]; alike?: string[] } | null
 
 export default function ImageHubBrowser({
   mode,
@@ -241,8 +241,8 @@ export default function ImageHubBrowser({
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
   const [asked] = useState(() => {
-    const { area, subjects } = (mode === 'page' && (location.state as AskedPhotos)) || {}
-    return area || subjects ? { area, subjects } : undefined
+    const { area, subjects, alike } = (mode === 'page' && (location.state as AskedPhotos)) || {}
+    return area || subjects || alike ? { area, subjects, alike } : undefined
   })
   const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
@@ -294,12 +294,17 @@ export default function ImageHubBrowser({
   const [noneFor, setNoneFor] = useState('')
   const meaning = useMeaningSearch(search, undefined, noneFor !== search.trim() || !noneFor)
   const found = meaning.photos
+  const alike = filters.alike
+  const listed = useMemo(
+    () => (found && alike ? found.filter((id) => alike.includes(id)) : (found ?? alike)),
+    [found, alike]
+  )
   const filtersPayload = useMemo(
     () =>
-      found
-        ? { ...buildFilters(filters, ''), ids: found }
+      listed
+        ? { ...buildFilters(filters, meaning.active ? '' : debouncedSearch), ids: listed }
         : buildFilters(filters, meaning.active ? '' : debouncedSearch),
-    [filters, debouncedSearch, found, meaning.active]
+    [filters, debouncedSearch, listed, meaning.active]
   )
   const source = useMemo(() => {
     if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
@@ -317,8 +322,8 @@ export default function ImageHubBrowser({
     queryFn: fetchSubjects,
     enabled: filtersOpen || Boolean(filters.subjects?.length),
   })
-  // Words that are searched by their meaning cannot be looked up again.
-  const albumFilters = meaning.active ? undefined : filtersPayload
+  // Words that are searched by their meaning, or by a photo, cannot be looked up again.
+  const albumFilters = meaning.active || alike ? undefined : filtersPayload
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
@@ -923,6 +928,11 @@ export default function ImageHubBrowser({
     currentFilters.push({
       label: filters.origin === 'original' ? 'Originals only' : 'Exports only',
       onRemove: () => change({ origin: undefined }),
+    })
+  if (alike)
+    currentFilters.push({
+      label: 'Photos that look alike',
+      onRemove: () => change({ alike: undefined }),
     })
   if (filters.area)
     currentFilters.push({ label: 'Area on the map', onRemove: () => change({ area: undefined }) })

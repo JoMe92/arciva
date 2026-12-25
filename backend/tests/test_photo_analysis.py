@@ -13,7 +13,7 @@ from PIL import Image
 from sqlalchemy import select, update
 
 from backend.app import models
-from backend.app.imaging import common_jpeg, read_exif
+from backend.app.imaging import common_jpeg, read_exif, run_exiftool
 from backend.app.services import (
     assistants,
     photo_search,
@@ -372,6 +372,28 @@ def test_percent_signs_in_the_name_of_a_sidecar(tmp_path, name, caplog):
         assert read_exif(sidecar_path(raw))[2]["XMP:Rating"] == stars
     # Otherwise Arciva writes a file with less in it.
     assert "not written" not in caplog.text
+
+
+@pytest.mark.parametrize("name", ["100%fertig.jpg", "on%20display.jpg", "a%.%e"])
+def test_percent_signs_in_the_name_of_an_original(tmp_path, name):
+    """Exports would have no date and no camera, as exiftool looks for another file."""
+    from backend.app.services.export_metadata import ExportedFile, write_metadata
+
+    folder = tmp_path / "50%de"
+    folder.mkdir()
+    original, exported = folder / name, folder / "exported.jpg"
+    original.write_bytes(_photo())
+    exported.write_bytes(_photo())
+    run_exiftool(
+        ["-overwrite_original", "-Artist=Jo", str(original)],
+        reads=[],
+        writes=[original],
+    )
+    before = original.read_bytes()
+    write_metadata([ExportedFile(original, exported, copied=False)], False)
+    assert read_exif(exported)[2]["EXIF:Artist"] == "Jo"
+    assert original.read_bytes() == before
+    assert set(folder.iterdir()) == {original, exported}
 
 
 async def _analyzed(db, asset_id, score, description="A photo.", words=()):

@@ -262,6 +262,10 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 - **WHEN** a client asks for the state of an export and names the number of files it knows
 - **THEN** the answer comes when another file is finished or the export has ended, and after 10 seconds at the latest
 
+#### Scenario: Name with a percent sign
+- **WHEN** the original has a name like `100%fertig.jpg` or `on%20display.jpg`, which the metadata tool would read as a pattern
+- **THEN** the exported photo has its metadata like any other
+
 #### Scenario: Metadata tool fails
 - **WHEN** the place cannot be removed from a copied original
 - **THEN** the export fails

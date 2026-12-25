@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator
@@ -66,6 +67,32 @@ def _copies_tags(arguments: list[str]) -> bool:
     return any(argument.lower().startswith("-tagsfromfile") for argument in arguments)
 
 
+@contextmanager
+def _without_percent_signs(
+    arguments: list[str], reads: Iterable[Path]
+) -> Iterator[tuple[list[str], list[Path]]]:
+    """exiftool puts other text in the place of "%f" or "%20d" in the name of a file whose
+    tags it copies, and knows no way to write a percent sign. It gets a copy instead."""
+    arguments, reads = list(arguments), list(reads)
+    places = [
+        place
+        for place, option in enumerate(arguments[:-1], start=1)
+        if _copies_tags([option]) and "%" in arguments[place]
+    ]
+    if not places:
+        yield arguments, reads
+        return
+    with tempfile.TemporaryDirectory(prefix="arciva-tags-") as folder:
+        for place in places:
+            source = Path(arguments[place])
+            suffix = "" if "%" in source.suffix else source.suffix
+            copy = Path(folder).absolute() / f"{place}{suffix}"
+            shutil.copyfile(source, copy)
+            arguments[place] = str(copy)
+            reads.append(copy)
+        yield arguments, reads
+
+
 class ExifTool:
     """Thread-safe. The process starts with the first request, stops when idle, and
     is replaced if it fails."""
@@ -116,6 +143,12 @@ class ExifTool:
         # Every line is an argument.
         if any("\n" in argument for argument in arguments):
             raise ExifToolError("Unsupported file name")
+        with _without_percent_signs(arguments, reads) as (arguments, reads):
+            return self._run(arguments, reads, writes)
+
+    def _run(
+        self, arguments: list[str], reads: Iterable[Path], writes: Iterable[Path]
+    ) -> bytes:
         with self._lock:
             if self._idle:
                 self._idle.cancel()

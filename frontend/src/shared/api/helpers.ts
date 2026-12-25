@@ -1,7 +1,7 @@
 import { request } from './request'
 
 /** What other computers can do for this server. */
-export type WorkKind = 'develop' | 'recognize'
+export type WorkKind = 'develop' | 'recognize' | 'render'
 
 export type HelperState = 'working' | 'ready' | 'paused' | 'outdated' | 'resting' | 'away'
 
@@ -24,6 +24,11 @@ export type Helper = {
   state: HelperState
   created_at: string
   last_seen_at: string | null
+  /** Whether the server knows its network card. */
+  can_be_woken: boolean
+  /** Whether the server may wake it on its own. */
+  wakes: boolean
+  woken_at: string | null
   work: HelperWork[]
 }
 
@@ -78,6 +83,11 @@ export type Helping = {
   version: string
   server_version: string | null
   problem: string | null
+  /** Whether it may use the graphics card, and what became of that. */
+  graphics: boolean
+  graphics_state: 'untried' | 'used' | 'unusable' | null
+  /** The name of the card, or what is wrong with it. */
+  graphics_note: string | null
 }
 
 export const HELPERS_KEY = ['helpers']
@@ -95,8 +105,14 @@ export const tryWorkAgain = (kind: WorkKind) =>
   send<void>('/v1/helpers/try-again', 'POST', { kind })
 export const changeHelper = (
   id: string,
-  change: { name?: string; paused?: boolean; kinds?: Partial<Record<WorkKind, boolean>> }
+  change: {
+    name?: string
+    paused?: boolean
+    wakes?: boolean
+    kinds?: Partial<Record<WorkKind, boolean>>
+  }
 ) => send<void>(`/v1/helpers/${id}`, 'PATCH', change)
+export const wakeHelper = (id: string) => send<void>(`/v1/helpers/${id}/wake`, 'POST')
 export const removeHelper = (id: string) => send<void>(`/v1/helpers/${id}`, 'DELETE')
 
 export const fetchHelping = () => request<Helping>('/v1/helping')
@@ -106,6 +122,9 @@ export const startHelping = (body: {
   name: string
   with_computer: boolean
 }) => send<Helping>('/v1/helping', 'POST', body)
-export const changeHelping = (change: { active?: boolean; with_computer?: boolean }) =>
-  send<Helping>('/v1/helping', 'PATCH', change)
+export const changeHelping = (change: {
+  active?: boolean
+  with_computer?: boolean
+  graphics?: boolean
+}) => send<Helping>('/v1/helping', 'PATCH', change)
 export const stopHelping = () => send<{ server_knows: boolean }>('/v1/helping', 'DELETE')

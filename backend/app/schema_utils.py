@@ -37,6 +37,7 @@ ADDED_COLUMNS = {
         "recovery_codes",
         "devices_seen_at",
     ),
+    "helpers": ("hardware_address", "wakes", "woken_at"),
     "user_sessions": ("device", "ip_address", "new_device"),
     "galleries": (
         "password_hash",

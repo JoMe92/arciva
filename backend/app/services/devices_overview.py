@@ -95,6 +95,9 @@ async def _helpers(db: AsyncSession, numbers: _Numbers) -> list[schemas.HelperOu
                 state=_state(helper, work),
                 created_at=aware(helper.created_at),
                 last_seen_at=aware(helper.last_seen_at),
+                can_be_woken=bool(helper.hardware_address),
+                wakes=bool(helper.wakes),
+                woken_at=aware(helper.woken_at),
                 work=work,
             )
         )

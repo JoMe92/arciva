@@ -13,6 +13,7 @@ import {
   startHelping,
   stopHelping,
   tryWorkAgain,
+  wakeHelper,
   type DevicesOverview,
   type Helper,
   type Helping,
@@ -39,6 +40,7 @@ vi.mock('../../shared/api/helpers', async (original) => ({
   startHelping: vi.fn(),
   stopHelping: vi.fn(),
   tryWorkAgain: vi.fn(),
+  wakeHelper: vi.fn(),
 }))
 vi.mock('../../shared/api/backup', async (original) => ({
   ...(await original<object>()),
@@ -64,6 +66,9 @@ const DESK: Helper = {
   state: 'working',
   created_at: '2026-12-01T10:00:00Z',
   last_seen_at: '2026-12-01T10:00:00Z',
+  can_be_woken: false,
+  wakes: false,
+  woken_at: null,
   work: [
     {
       kind: 'develop',
@@ -118,6 +123,9 @@ const HELPING: Helping = {
   version: '1.0.0',
   server_version: null,
   problem: null,
+  graphics: false,
+  graphics_state: null,
+  graphics_note: null,
 }
 
 const BACKUP: Backup = {
@@ -217,6 +225,28 @@ describe('the page of the owner', () => {
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
+  it('wakes a computer that sleeps', async () => {
+    const asleep: Helper = { ...DESK, state: 'away', can_be_woken: true }
+    vi.mocked(fetchHelpers).mockResolvedValue({ ...OVERVIEW, helpers: [asleep] })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Wake up' }))
+    expect(await screen.findByText(/If it wakes, it appears here/)).toBeInTheDocument()
+    expect(wakeHelper).toHaveBeenCalledWith('h1')
+    fireEvent.click(screen.getByRole('switch', { name: /^Wake it when there is much/ }))
+    await waitFor(() => expect(changeHelper).toHaveBeenCalledWith('h1', { wakes: true }))
+  })
+
+  it('does not offer to wake what it cannot', async () => {
+    vi.mocked(fetchHelpers).mockResolvedValue({
+      ...OVERVIEW,
+      helpers: [{ ...DESK, state: 'away' }],
+    })
+    show()
+    expect(await screen.findByRole('switch', { name: /^Pause/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Wake up' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /^Wake it/ })).not.toBeInTheDocument()
+  })
+
   it('names photos that failed, and tries them again', async () => {
     const failed = { failed: 3, failed_photos: [{ asset_id: 'a', name: 'IMG_1.CR3' }] }
     const work = [{ ...OVERVIEW.work[0], ...failed }, OVERVIEW.work[1]]
@@ -309,6 +339,27 @@ describe('this computer as a helper', () => {
       name: 'desk',
       with_computer: true,
     })
+  })
+
+  it.each([
+    ['untried' as const, null, /tried with the first photo/],
+    ['used' as const, 'Card X', /In use: Card X/],
+    ['unusable' as const, 'It did not answer.', /did not answer. The processor does it/],
+  ])('says what became of the graphics card: %s', async (state, note, text) => {
+    const connected: Helping = { ...HELPING, connected: true, server: 'http://pi', state: 'ready' }
+    vi.mocked(fetchHelping).mockResolvedValue(connected)
+    vi.mocked(changeHelping).mockResolvedValue({
+      ...connected,
+      graphics: true,
+      graphics_state: state,
+      graphics_note: note,
+    })
+    show()
+    const card = await screen.findByRole('switch', { name: /^Use the graphics card/ })
+    expect(card).not.toBeChecked()
+    fireEvent.click(card)
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(vi.mocked(changeHelping).mock.calls[0][0]).toEqual({ graphics: true })
   })
 
   it('stops helping, and says if the server does not know', async () => {

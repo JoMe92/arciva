@@ -1022,6 +1022,13 @@ class Helper(Base):
     source: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    #: Of its network card, to wake it.
+    hardware_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
+    #: Whether the server may wake it on its own.
+    wakes: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    woken_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

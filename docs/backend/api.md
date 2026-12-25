@@ -122,6 +122,8 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
 | `GET /v1/backup`, `POST /v1/backup` | The last [backup](../backup.md) of the database, and making one now. Only for the owner |
+| `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
+| `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |

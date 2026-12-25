@@ -22,6 +22,7 @@ from sqlalchemy import (
     and_,
     delete,
     exists,
+    func,
     or_,
     select,
     update,
@@ -142,6 +143,24 @@ async def take(
             return _held(row)
         await db.rollback()
     return None
+
+
+async def count_open(
+    db: AsyncSession,
+    kind: str,
+    waiting: Waiting,
+    subject: ColumnElement[UUID],
+    helper_id: UUID | None,
+    *,
+    most: int,
+) -> int:
+    """How much `take` could give, up to `most`."""
+    free = waiting().order_by(None).where(_open_to(kind, subject, helper_id, False))
+    count = await db.scalar(
+        select(func.count()).select_from(free.limit(most).subquery()),
+        execution_options={"include_deleted": True},
+    )
+    return count or 0
 
 
 async def describe(db: AsyncSession, held: Held, details: dict[str, Any]) -> Held:

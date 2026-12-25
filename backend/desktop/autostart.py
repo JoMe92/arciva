@@ -16,12 +16,12 @@ _WINDOWS_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _WINDOWS_NAME = "Arciva helper"
 
 
-def command(data_dir: Path) -> list[str]:
+def command(data_dir: Path, mode: str = "--background") -> list[str]:
     """What starts the helper, from the built program or from its source."""
     own = [sys.executable]
     if not getattr(sys, "frozen", False):
         own += ["-m", "backend.desktop"]
-    return [*own, "helper", "--background", "--data-dir", str(data_dir)]
+    return [*own, "helper", mode, "--data-dir", str(data_dir)]
 
 
 def _linux_file() -> Path:

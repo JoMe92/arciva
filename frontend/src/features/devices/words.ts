@@ -10,6 +10,10 @@ export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
     name: 'Recognise people and things',
     hint: 'Only for accounts that have turned it on.',
   },
+  render: {
+    name: 'Export photos',
+    hint: 'The server puts the finished photos together.',
+  },
 }
 
 /** How much the state asks for: none, attention, or that all is well. */

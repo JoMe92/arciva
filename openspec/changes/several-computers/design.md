@@ -499,5 +499,5 @@ These limits are proposals, derived from calculated times. Task 0.4 may change t
 - That two workers use the same photo was tried for developing. For the other loops, it was only read in the code.
 - The rules for leases were tried with a small model, not in Arciva: with invented work, short times and all programs on one computer.
 - The backup was tried with invented data. `pg_dump` ran between two ARM computers only. That it fits x64 is what the manual says.
-- The additions for graphics cards were not tried with a model. On the Pi, WebGPU loads but finds no card.
+- The additions for graphics cards were not tried with a model. On the Pi, WebGPU loads but finds no card. So a helper tries its card first and compares it with the processor, and the switch is off at first. Version 0.5.0 is used, as 0.6.0 brings a preview of Direct3D 12 for Windows that needs the developer mode.
 - The programs of others were judged by their documentation and reports of users, Flamenco only by excerpts in search results.

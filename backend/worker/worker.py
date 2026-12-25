@@ -51,6 +51,7 @@ from backend.app.services import (
     security_events,
     statistics,
     videos,
+    waking,
 )
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
@@ -873,6 +874,7 @@ async def startup(ctx):
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
+    ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
     ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
@@ -917,6 +919,7 @@ _LOOPS = (
     "scan",
     "backups",
     "previews",
+    "waking",
 )
 
 

@@ -13,12 +13,14 @@ import threading
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import create_autospec
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from PIL import Image
 
 from backend.app.imaging import _command_from_raw
 from backend.app.originals import OriginalsLocation
@@ -235,6 +237,30 @@ def test_one_computer_helps_another(start, tmp_path):
             assert helpers["helpers"][0]["name"] == "Desk"
             detail = there.get(f"/v1/assets/{photo['id']}").json()
             assert (detail["width"], detail["height"]) == (1200, 800)
+
+            # An export with a change, so that there is something to calculate.
+            settings = {"long_edge": 600, "size_mode": "resize"}
+            body = {"photo_ids": [photo["id"]], "settings": settings}
+            begun = there.post("/v1/export-jobs", json=body)
+            assert begun.status_code == 201, begun.text
+            job = _wait_for(
+                lambda: there.get(f"/v1/export-jobs/{begun.json()['id']}").json(),
+                lambda job: job["status"] not in ("queued", "running"),
+            )
+            assert job["status"] == "completed", job
+            picture = there.get(job["download_url"]).content
+            assert max(Image.open(BytesIO(picture)).size) == 600
+            [_, _, render] = there.get("/v1/helpers").json()["work"]
+            assert (render["done_today"], render["done_today_here"]) == (1, 0)
+
+            # The wish to use the graphics card starts it anew.
+            wish = here.patch("/v1/helping", json={"graphics": True}).json()
+            assert wish["graphics"] is True
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready"
+                and state["graphics_state"] == "untried",
+            )
 
             # Paused here, it ends. The server sees that.
             off = here.patch("/v1/helping", json={"active": False}).json()

@@ -70,6 +70,12 @@ def _parser() -> argparse.ArgumentParser:
     helper.add_argument(
         "--disconnect", action="store_true", help="end the connection for good"
     )
+    helper.add_argument(
+        "--graphics",
+        choices=("on", "off"),
+        help="whether to use the graphics card. It is remembered",
+    )
+    helper.add_argument("--try-graphics", action="store_true", help=argparse.SUPPRESS)
     helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     restore = parser.add_argument_group("restore")
     restore.add_argument(
@@ -223,6 +229,10 @@ def main(arguments: list[str] | None = None) -> int:
         if bool(options.server) != bool(options.code):
             parser.error("--server and --code belong together")
         prepare_helper(data_dir)
+        if options.try_graphics:
+            from backend.helper.graphics import print_trial
+
+            return print_trial()
         from backend.helper.__main__ import main as help_other
 
         return help_other(
@@ -232,6 +242,7 @@ def main(arguments: list[str] | None = None) -> int:
             name=options.name,
             disconnect=options.disconnect,
             background=options.background,
+            graphics=options.graphics,
         )
     prepare(data_dir)
     if options.mode == "restore":

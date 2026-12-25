@@ -59,6 +59,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D37 | Low | An address that does not exist led to the projects without a word | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
+| D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
 
 ## Limits
 

@@ -74,6 +74,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 
 - **Never lose anything.** What was written, chosen or selected is still there after an error. If something had disappeared already, it comes back, and so does the selection.
 - **Never fail silently**, and never only in the console. A failure is a `NoticeBar.tsx` with `failed`, or stands where it happened. It stays until it is closed.
+- **Without a connection, fail at once.** No change waits for the connection by itself, because then nobody can say what became of it. `queryClient.ts` sees to that for every `useMutation`. If sending again could do something twice, the request gets an id from `newId.ts` that the server knows again.
 - **Say it in words.** What did not work, why, and what helps: "Could not move the photos to the trash. No connection to Arciva." Requests go through `send` or `request` in `shared/api`, which have the words for a missing connection. Never codes alone, never the text of the browser, never blame.
 - **Changes save themselves.** A "Save" button is only for forms that are sent as a whole. Where changes save themselves, the last button is "Done", and the state of saving is visible.
 - **Wait for the server** only with what cannot be taken back, costs money or time, or goes to other people: deleting for good, exporting, creating a link. The button then says "Creating…".

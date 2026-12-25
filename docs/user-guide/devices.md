@@ -115,7 +115,7 @@ This is what you notice:
 | **Full size takes some seconds** | The original comes from home first |
 | **"The storage at home is not connected"** | The computer at home or its connection is off. Browsing, rating and editing go on. Full size, exports and downloads work again once it is back |
 
-**A full memory card** goes fastest if you are at home: copy it into the folder `arciva-incoming` on the NAS. Only the small previews go up. This is for photos of the owner. For your own account, ask the owner which folder to use.
+**A full memory card** goes fastest if you are at home: copy it into the folder `arciva-incoming` on the NAS. The photos appear as soon as their small previews are on the server. This is for photos of the owner. For your own account, ask the owner which folder to use.
 
 **An export** can go to the NAS as well: choose **Store on the storage at home** in the export window. You find the files in the folder `arciva-exports`.
 

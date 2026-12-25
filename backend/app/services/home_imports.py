@@ -85,6 +85,11 @@ async def _back_from_trash(db: AsyncSession, asset: models.Asset) -> None:
         await db.commit()
 
 
+def _is_placed_now(agent: models.StorageAgent, asset: models.Asset) -> None:
+    """Until the storage says so, nobody asks whether the file is there."""
+    home_orders.book.postpone(agent.id, asset.id, home_orders.PLACING_SECONDS)
+
+
 async def _known(
     db: AsyncSession, agent: models.StorageAgent, asset: models.Asset
 ) -> schemas.IncomingAnswer:
@@ -93,6 +98,7 @@ async def _known(
         return schemas.IncomingAnswer(state="known")
     copy = await db.get(models.HomeCopy, (agent.id, asset.id))
     if copy is None or copy.problem == "missing":
+        _is_placed_now(agent, asset)
         return schemas.IncomingAnswer(state="take", key=asset.storage_uri)
     return schemas.IncomingAnswer(state="known", key=copy.key)
 
@@ -155,11 +161,12 @@ async def look_at(
         raise NotTaken(str(exc.detail)) from exc
     if photo.reading is None:
         return schemas.IncomingAnswer(state="new")
-    return await _take(db, storage, asset, key, photo, photo.reading)
+    return await _take(db, agent, storage, asset, key, photo, photo.reading)
 
 
 async def _take(
     db: AsyncSession,
+    agent: models.StorageAgent,
     storage: PosixStorage,
     asset: models.Asset,
     sha256: str,
@@ -201,6 +208,7 @@ async def _take(
     # The note reserves the name from now on, and not the empty file.
     if await asyncio.to_thread(lambda: place.is_file() and not place.stat().st_size):
         await asyncio.to_thread(place.unlink)
+    _is_placed_now(agent, asset)
     asset.status = models.AssetStatus.READY
     asset.completed_at = datetime.now(timezone.utc)
     index_photo(asset)
@@ -231,5 +239,6 @@ async def stored(
     if asset.sha256 not in content_keys(body.sha256, asset.user_id):
         raise NotTaken("This is another file.")
     await home_orders.note_stored(db, agent, asset.id, body.key, body.size, body.sha256)
+    home_orders.book.later.pop((agent.id, asset.id), None)
     # It may have been there before, in the trash or waiting for its file.
     logger.info("home: asset=%s has its place", asset.id)

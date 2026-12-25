@@ -176,7 +176,7 @@ def _show_status(folder: Path) -> int:
     print(f"State:    {state}")
     if status.problem:
         print(f"Problem:  {_clean(status.problem)}")
-    print(f"Contact:  {status.last_contact or 'none yet'}")
+    print(f"Contact:  {_local(status.last_contact)}")
     print(f"Photos:   {status.photos}, stored since the start: {status.stored}")
     backups = StorageProgram(known, folder).backups
     there = backups.all()
@@ -193,6 +193,12 @@ def _show_status(folder: Path) -> int:
             "than usual.\n          Run `arciva storage agree` if you have deleted them."
         )
     return 0
+
+
+def _local(moment: str | None) -> str:
+    if moment is None:
+        return "none yet"
+    return datetime.fromisoformat(moment).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def _when(there: list[Any]) -> str:

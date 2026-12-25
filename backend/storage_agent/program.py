@@ -288,12 +288,19 @@ class StorageProgram:
             if now - self._counted > 24 * _HOUR:
                 self.counter.photos = sum(1 for _ in self.vault.photos())
                 self._counted = now
+                self._tell(photos=self.counter.photos)
             return self.backups.warnings(datetime.fromisoformat(self._login.since))
 
         warnings = await asyncio.to_thread(look)
         for warning in warnings:
             logger.warning("%s", warning)
-        self._tell(warnings=warnings, photos=self.counter.photos)
+        self._tell(warnings=warnings)
+
+    def _one_more(self) -> None:
+        # Only for the display. The limit for putting photos aside keeps the number of
+        # the daily count, so new photos do not raise it at once.
+        status = self.status
+        self._tell(stored=status.stored + 1, photos=status.photos + 1)
 
     # --- photos that somebody has copied here ---
 
@@ -360,6 +367,7 @@ class StorageProgram:
             )
             if state == "take" and not is_there:
                 await asyncio.to_thread(self._incoming.store, path, key)
+                self._one_more()
                 journal.info("took %r as %r", path.name, key)
             else:
                 await asyncio.to_thread(self.vault.take_away, path, is_stored=is_there)
@@ -463,10 +471,7 @@ class StorageProgram:
             await asyncio.to_thread(self.vault.check)
             reason = f"The drive did not work: {exc.strerror or type(exc).__name__}."
             answer = {"state": "refused", "reason": reason}
-        if answer["state"] == "done":
-            stored = order.kind == orders.STORE
-            self._tell(stored=self.status.stored + stored)
-        else:
+        if answer["state"] != "done":
             # Not as it is: it could contain signs that change a terminal.
             logger.warning("%s %r: %s", order.kind, order.key, answer["reason"])
             self._tell(refused=self.status.refused + 1)
@@ -601,6 +606,7 @@ class StorageProgram:
         part = await self._fetch(client, order, 0, key, size, sha256)
         async with self._changing:
             await asyncio.to_thread(self.vault.store, part, key)
+        self._one_more()
 
     async def _read(self, client: httpx.AsyncClient, order: Order) -> None:
         key = await self._place_of(order)

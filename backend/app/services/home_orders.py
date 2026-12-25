@@ -57,6 +57,8 @@ KEEP_HERE = timedelta(hours=24)
 #: The same while the disk is nearly full.
 KEEP_HERE_AT_LEAST = timedelta(minutes=10)
 FREE_EVERY_SECONDS = 60
+#: How long a photo that was imported at home may need to its place there.
+PLACING_SECONDS = 600.0
 _PAGE = 20
 _SHORTEST_PAUSE, _LONGEST_PAUSE = 30.0, 3600.0
 
@@ -173,10 +175,14 @@ async def _wished(
         if asset_id in busy:
             continue
         copy = await db.get(models.HomeCopy, (agent.id, asset_id))
-        if copy is None:
+        if copy is not None:
+            return _read(agent, copy)
+        asset = await db.get(
+            models.Asset, asset_id, execution_options=home_storage.INCLUDE_DELETED
+        )
+        # Otherwise nobody has looked yet whether it is there. `_missing` does.
+        if asset is None:
             home_files.cannot_fulfil(storage, asset_id, "This photo is gone.")
-            continue
-        return _read(agent, copy)
     return None
 
 
@@ -355,12 +361,22 @@ async def _missing(
         )
         .order_by(asset.created_at.desc())
     )
+    if agent.is_main:
+        # What somebody waits for comes first.
+        wished = await asyncio.to_thread(home_files.wishes, storage)
+        if wished := wished[:_PAGE]:
+            first = asset.id.in_(wished)
+            query = query.order_by(None).order_by(first.desc(), asset.created_at.desc())
     rows = await db.execute(
         _rows(query, busy, asset.id), execution_options=home_storage.INCLUDE_DELETED
     )
     for asset_id, key in rows.all():
         try:
-            path = await asyncio.to_thread(home_files._look, storage, key)
+            if agent.is_main:
+                path = await asyncio.to_thread(storage.path_from_key, key)
+            else:
+                # This also asks the main storage for it.
+                path = await asyncio.to_thread(home_files._look, storage, key)
         except (OriginalLost, OriginalsUnavailable):
             path = None
         except ValueError:
@@ -705,6 +721,10 @@ async def _is_missing(
     if copy is None or (order.kind == CHECK and "size" not in order.details):
         # In the second case, it has arrived after somebody had looked.
         book.postpone(agent.id, order.subject, _LONGEST_PAUSE)
+        if copy is None and order.subject in home_files.wishes(storage):
+            home_files.cannot_fulfil(
+                storage, order.subject, "The original is neither here nor at home."
+            )
         return
     copy.problem, copy.checked_at = "missing", now()
     logger.error("home: asset=%s is missing at %s", order.subject, agent.name)
@@ -810,7 +830,10 @@ async def free_some(db: AsyncSession) -> int:
 
 
 async def write_missing_notes(db: AsyncSession) -> int:
-    """After a restore, the database knows what is at home, but the folder does not."""
+    """After a restore, the database knows what is at home, but the folder does not.
+
+    Also corrects what an interruption has left: a file that is here, but not noted.
+    """
     agent = await home_storage.main_agent(db)
     if agent is None:
         return 0
@@ -832,9 +855,12 @@ async def write_missing_notes(db: AsyncSession) -> int:
                 path = storage.place_of(key)
             except (ValueError, OriginalsUnavailable):
                 continue
-            if not placeholder(path).is_file():
+            is_here = path.is_file() and path.stat().st_size > 0
+            has_note = placeholder(path).is_file()
+            if not has_note:
                 home_files.write_note(path, one.asset_id, one.size, one.sha256)
-                changed.append((one, path.is_file()))
+            if not has_note or is_here != one.here:
+                changed.append((one, is_here))
         return changed
 
     changed = await asyncio.to_thread(write)

@@ -34,7 +34,7 @@ The smallest useful agent. It only fetches, so nothing at home can be damaged.
 
 ## 3. Large imports at home
 - [x] 3.1 Folder `incoming` at home
-- [x] 3.2 Previews are made at home, only they go up. The large picture of a RAW photo does not, so zooming fetches the original
+- [x] 3.2 Previews are made at home, only they go up. The large picture of a RAW photo does not, so zooming fetches the original. If the server keeps all originals as well, they follow later
 - [x] 3.3 A helper beside the storage gets the file from there and not from the cloud. An export still needs the original on the server once, for its metadata
 
 ## 4. Moving

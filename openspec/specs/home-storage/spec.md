@@ -89,7 +89,7 @@ The agent SHALL import photos and videos that somebody copies into the folder `a
 
 #### Scenario: Memory card copied at home
 - **WHEN** new photos are in the folder and nobody writes them any more
-- **THEN** they appear in the library, their files move to their places at home, and no original goes to the server
+- **THEN** they appear in the library, their files move to their places at home, and no original goes to the server if originals are kept only at home
 
 #### Scenario: Known already
 - **WHEN** the library has the same file at home

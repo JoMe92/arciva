@@ -403,7 +403,7 @@ async def test_photos_go_home_and_come_back(
     assets = [await photo("a.jpg"), await photo("b.nef", large)]
     await home.connect()
     program = await home.work_until(lambda: _all_copied(copy_of, assets))
-    assert program.status.stored == 2
+    assert (program.status.stored, program.status.photos) == (2, 2)
     for asset in assets:
         assert home.path(asset).read_bytes() == asset.content
         assert (await copy_of(asset)).here
@@ -419,13 +419,12 @@ async def test_photos_go_home_and_come_back(
     assert storage.has_original(key)
     assert home_files.measure(storage, key).size == len(large)
     asked = asyncio.create_task(home_files.bring(storage, key))
-    await home.work_until(asked.done)
-    assert (await asked).read_bytes() == large
 
     async def is_noted():
-        return (await home.seen())["agents"][0]["only_there"] == 0
+        return asked.done() and (await home.seen())["agents"][0]["only_there"] == 0
 
     await home.work_until(is_noted)
+    assert (await asked).read_bytes() == large
 
 
 async def _all_copied(copy_of, assets) -> bool:
@@ -616,6 +615,44 @@ async def test_after_a_restore_the_photos_at_home_are_found(
     asked = asyncio.create_task(home_files.bring(library.storage, asset.storage_uri))
     await home.work_until(asked.done)
     assert (await asked).read_bytes() == asset.content
+
+
+@pytest.mark.asyncio
+async def test_somebody_may_open_a_photo_before_it_is_found_at_home(
+    home, photo, copy_of, library, TestSessionLocal
+):
+    asset, storage = await photo(), library.storage
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    storage.place_of(asset.storage_uri).unlink()
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.HomeCopy))
+        await db.commit()
+    home_files.note_seen(storage)
+    asked = asyncio.create_task(home_files.bring(storage, asset.storage_uri))
+    while not home_files.wishes(storage):
+        await asyncio.sleep(0.01)
+    await home.work_until(asked.done)
+    assert (await asked).read_bytes() == asset.content
+
+
+@pytest.mark.asyncio
+async def test_a_start_corrects_what_an_interruption_has_left(
+    home, photo, copy_of, library, TestSessionLocal
+):
+    asset, storage = await photo(), library.storage
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    # It has arrived again, but the server was stopped before it noted that.
+    async with TestSessionLocal() as db:
+        await db.execute(update(models.HomeCopy).values(here=False))
+        await db.commit()
+        await home_orders.write_missing_notes(db)
+    assert (await copy_of(asset)).here
+    storage.place_of(asset.storage_uri).unlink()
+    async with TestSessionLocal() as db:
+        await home_orders.write_missing_notes(db)
+    assert not (await copy_of(asset)).here
 
 
 @pytest.mark.asyncio
@@ -1149,15 +1186,27 @@ async def test_a_photo_is_imported_at_home(home, at_once, copy_of, TestSessionLo
     path = _copy_there(home, f"Card/100_FUJI/{name}", content)
     sent = []
 
+    asked_early = []
+
     class Watch(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request):
             sent.append((request.url.path, len(request.content)))
-            return await home.transport.handle_async_request(request)
+            answer = await home.transport.handle_async_request(request)
+            if request.url.path.endswith("/incoming"):
+                # The photo is in the library now, but its file has no place yet.
+                async with TestSessionLocal() as db:
+                    agent = await home_storage.main_agent(db)
+                    kinds = set(home_orders.KINDS)
+                    order = await home_orders.next_order(db, agent, kinds)
+                    asked_early.append(order and order.subject)
+            return answer
 
     program = home.program(Watch())
     await home.work_until(lambda: not path.exists(), program)
     (asset,) = await _named(TestSessionLocal, name)
+    assert asked_early and asset.id not in asked_early
     await home.work_until(lambda: copy_of(asset))
+    assert not home_files.wishes(PosixStorage.from_env())
     assert asset.status == models.AssetStatus.READY
     assert (asset.width, asset.height) == (900, 600) and asset.pixel_hash
     assert home.path(asset).read_bytes() == content
@@ -1195,6 +1244,8 @@ async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLo
     other = _copy_there(home, f"other/{name}", content + b"more")
     program = await home.work_until(lambda: not again.exists() and not other.exists())
     assert len(await _named(TestSessionLocal, name)) == 1
+    # Counted at once, and not the ones that were there already.
+    assert program.status.photos == 1
     assert program.status.incoming_problem is None
     day = home.folder / "arciva-removed" / date.today().isoformat()
     assert (day / "arciva-incoming/again" / name).read_bytes() == content

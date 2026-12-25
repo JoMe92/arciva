@@ -90,6 +90,7 @@ A memory card with 50 GB needs hours to go up. So copy it into a folder at home 
 
 `arciva storage status` shows how many are left, and why one was not taken.
 
+- If the server keeps all originals as well ([step 3](#3-decide-what-the-server-keeps)), they follow in the background, within the limit for reading. Only with **Keep originals only at home** do they stay at home.
 - Photos go to the owner of the server. For another account, use a folder with `@` and the name that this account has in the folder of the originals: `arciva-incoming/@anna`.
 - A photo that is in the library already goes to `arciva-removed`. If only the picture is the same, but not the file, it goes to `arciva-twice`, where nothing deletes it.
 - Files that are no photos or videos stay where they are.

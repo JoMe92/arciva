@@ -20,6 +20,8 @@ def log(tmp_path, monkeypatch):
     monkeypatch.setattr(logging_utils, "_configured", False)
     servers = [logging.getLogger(name) for name in ("uvicorn", "uvicorn.error")]
     of_servers = [list(server.handlers) for server in servers]
+    # The client of the tests notes its requests, too.
+    monkeypatch.setattr(logging.getLogger("httpx"), "disabled", True)
     logging_utils.setup_logging(str(tmp_path))
     yield lambda: (tmp_path / "backend.log").read_text("utf-8").splitlines()
     for handler in set(root.handlers) - set(before):

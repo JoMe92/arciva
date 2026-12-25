@@ -160,7 +160,8 @@ it('goes on after a break with what is left of the page', async () => {
   act(() => vi.advanceTimersByTime(100))
   expect(dialog.getByText(/^2 of 3/)).toBeInTheDocument()
   // Also on the last page, which is not the end yet.
-  act(() => vi.advanceTimersByTime(3000))
+  act(() => vi.advanceTimersByTime(2000))
+  act(() => vi.advanceTimersByTime(1000))
   fireEvent.click(dialog.getByRole('button', { name: 'Pause' }))
   fireEvent.click(dialog.getByRole('button', { name: 'Play' }))
   expect(dialog.getByText(/^3 of 3/)).toBeInTheDocument()

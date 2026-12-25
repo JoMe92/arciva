@@ -6,6 +6,7 @@ photos, a large library is slow, so the database can be on a faster disk alone.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -17,9 +18,14 @@ from pathlib import Path
 
 from backend.desktop.environment import Preferences, create_private
 
+logger = logging.getLogger("arciva.desktop")
+
 DATABASE = "arciva.db"
 _MOVED = "arciva-before-move.db"
 _CHOICE = "database_dir"
+#: Where the next start brings it, and why the last one could not.
+_WANTED = "database_wanted_dir"
+_PROBLEM = "database_move_problem"
 #: File systems of other computers. 9p is a disk of Windows inside WSL.
 _REMOTE_TYPES = {
     "9p",
@@ -50,6 +56,10 @@ _WINDOWS_REMOTE = 4
 
 class PlaceError(Exception):
     """The database cannot be there, for a reason that helps the user."""
+
+
+class InUseError(PlaceError):
+    """Another program has the database open."""
 
 
 def _existing(folder: Path) -> Path:
@@ -164,7 +174,7 @@ def _copy(source: Path, target: Path) -> None:
         except sqlite3.OperationalError:
             mode = "in use"
         if mode != "delete":
-            raise PlaceError("Arciva is running. Close it first.")
+            raise InUseError("Arciva is running. Close it first.")
         size = source.stat().st_size
         if shutil.disk_usage(target.parent).free < size * 1.1:
             raise PlaceError(
@@ -183,9 +193,8 @@ def _copy(source: Path, target: Path) -> None:
         os.fsync(file.fileno())
 
 
-def move(data_dir: Path, folder: Path) -> Path | None:
-    """Brings the database to a folder and remembers it. Returns the old file."""
-    folder = folder.expanduser().absolute()
+def _check(data_dir: Path, folder: Path) -> None:
+    """Raises PlaceError if the database cannot move to this folder."""
     media = (data_dir / "media").resolve()
     if folder.resolve().is_relative_to(media):
         raise PlaceError("The folder must not be in that of the photos.")
@@ -198,6 +207,13 @@ def move(data_dir: Path, folder: Path) -> Path | None:
         raise PlaceError(f"{folder} has a database already. Choose another folder.")
     if not source.is_file() and old_folder != data_dir / "db":
         raise PlaceError(f"The database is not in {old_folder}. Connect its disk.")
+
+
+def move(data_dir: Path, folder: Path) -> Path | None:
+    """Brings the database to a folder and remembers it. Returns the old file."""
+    folder = folder.expanduser().absolute()
+    _check(data_dir, folder)
+    source, target = current_folder(data_dir) / DATABASE, folder / DATABASE
     create_private(folder)
     create_private(data_dir)
     partial = target.with_suffix(".partial")
@@ -211,11 +227,73 @@ def move(data_dir: Path, folder: Path) -> Path | None:
         partial.rename(target)
     finally:
         partial.unlink(missing_ok=True)
-    _preferences(data_dir).set(_CHOICE, str(folder))
+    preferences = _preferences(data_dir)
+    preferences.set(_CHOICE, str(folder))
+    preferences.set(_WANTED, None)
     if not source.is_file():
         return None
     # A start of an earlier version would go on with the old one.
     return source.replace(source.with_name(_MOVED))
+
+
+class DatabasePlace:
+    """The same for the settings in the window. As nobody may use the database while it
+    moves, they only note the folder, and the next start moves it."""
+
+    def __init__(self, data_dir: Path, preferences: Preferences) -> None:
+        self._data_dir = data_dir
+        # The one of the server, whose next change would undo that of another one.
+        self._preferences = preferences
+
+    def state(self) -> dict[str, str | None]:
+        return {
+            "folder": str(current_folder(self._data_dir)),
+            "next_folder": self._preferences.get(_WANTED),
+            "problem": self._preferences.get(_PROBLEM),
+        }
+
+    def choose(self, name: str | None) -> None:
+        """For the next start, or None to leave it where it is."""
+        if name is not None:
+            try:
+                folder = Path(name.strip()).expanduser()
+            except RuntimeError:
+                # The home of an account that does not exist.
+                folder = Path()
+            if not folder.is_absolute() or "\0" in name:
+                raise PlaceError("Enter the whole path of the folder.")
+            _check(self._data_dir, folder)
+            parent = _existing(folder)
+            if not parent.is_dir() or not os.access(parent, os.W_OK):
+                raise PlaceError("Arciva cannot write to this folder.")
+            name = str(folder)
+        self._preferences.set(_WANTED, name)
+        self._preferences.set(_PROBLEM, None)
+
+
+def move_if_wanted(data_dir: Path) -> None:
+    """Does what was chosen in the window, before anybody opens the database."""
+    wanted = _preferences(data_dir).get(_WANTED)
+    if not wanted:
+        return
+    folder = Path(wanted)
+    problem = None
+    # Already there if the last start ended in between.
+    if folder.resolve() != current_folder(data_dir).resolve():
+        logger.info("moving the database")
+        try:
+            move(data_dir, folder)
+        except InUseError:
+            # A second window of a running Arciva. The first one still has to end.
+            return
+        except PlaceError as exc:
+            problem = str(exc)
+        except (OSError, sqlite3.Error):
+            logger.exception("the database could not be moved")
+            problem = "The database could not be copied to the folder."
+    preferences = _preferences(data_dir)
+    preferences.set(_PROBLEM, problem)
+    preferences.set(_WANTED, None)
 
 
 def forget(data_dir: Path) -> None:

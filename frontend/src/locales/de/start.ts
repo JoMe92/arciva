@@ -128,6 +128,16 @@ const texts: Texts = {
   Language: 'Sprache',
   'Try again when all photos and changes are on the server.':
     'Versuche es noch einmal, wenn alle Fotos und Änderungen auf dem Server sind.',
+  // components/DatabaseSettings.tsx
+  'Place of the database': 'Ort der Datenbank',
+  'If your photos are on a hard disk, large projects open faster with the database on an SSD. The photos stay where they are.':
+    'Wenn deine Fotos auf einer Festplatte liegen, öffnen sich große Projekte schneller, wenn die Datenbank auf einer SSD ist. Die Fotos bleiben, wo sie sind.',
+  'Close Arciva and start it again. It then moves the database to this folder:':
+    'Schließe Arciva und starte es neu. Dann zieht die Datenbank in diesen Ordner um:',
+  'Do not move it': 'Nicht verschieben',
+  'The database was not moved: {problem}': 'Die Datenbank wurde nicht verschoben: {problem}',
+  'New folder on a disk of this computer': 'Neuer Ordner auf einem Datenträger dieses Computers',
+  'Move at the next start': 'Beim nächsten Start verschieben',
   // components/NetworkSettings.tsx
   'Only this computer': 'Nur dieser Computer',
   'Other devices cannot open Arciva.': 'Andere Geräte können Arciva nicht öffnen.',

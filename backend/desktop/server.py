@@ -19,6 +19,7 @@ from typing import Any, Iterator
 import uvicorn
 
 from . import networks
+from .database import DatabasePlace
 from .environment import Preferences
 from .helping import Helping
 
@@ -277,6 +278,9 @@ class DesktopServer:
         # A server without a screen is told in the terminal what to do.
         helping = Helping(self._data_dir, self._preferences) if access else None
         app.state.helping = helping
+        app.state.database_place = (
+            DatabasePlace(self._data_dir, self._preferences) if access else None
+        )
         # The first account needs no code there. See services/setup_code.py.
         app.state.is_window = access is not None
         self._server = _server(app)

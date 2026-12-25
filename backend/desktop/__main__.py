@@ -326,6 +326,8 @@ def main(arguments: list[str] | None = None) -> int:
     if options.mode == "database":
         return database.run(data_dir, options.move_to, options.forget)
     try:
+        if options.mode == "window":
+            database.move_if_wanted(data_dir)
         folder = database.folder_to_start(data_dir)
     except database.PlaceError as exc:
         _tell(str(exc), in_window=options.mode == "window")

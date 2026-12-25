@@ -72,6 +72,21 @@ const texts: Texts = {
     'Der Datenträger mit den Fotos lässt sich nicht lesen.',
   'The disk of the server is full.': 'Der Datenträger des Servers ist voll.',
 
+  // Place of the database
+  'Enter the whole path of the folder.': 'Gib den ganzen Pfad des Ordners ein.',
+  'Arciva cannot write to this folder.': 'Arciva kann in diesen Ordner nicht schreiben.',
+  'The folder must not be in that of the photos.': 'Der Ordner darf nicht in dem der Fotos liegen.',
+  '{folder} is on a network drive. SQLite can lose data there, and is slow. Choose a folder on a disk of this computer, best on an SSD.':
+    '{folder} ist auf einem Netzlaufwerk. Dort ist die Datenbank langsam und kann Daten verlieren. Nimm einen Ordner auf einem Datenträger dieses Computers, am besten auf einer SSD.',
+  'The database is in {folder} already.': 'Die Datenbank ist schon in {folder}.',
+  '{folder} has a database already. Choose another folder.':
+    'In {folder} ist schon eine Datenbank. Nimm einen anderen Ordner.',
+  '{folder} needs {size} MB of free space.': '{folder} braucht {size} MB freien Platz.',
+  'The copy of the database is damaged. Nothing changed.':
+    'Die Kopie der Datenbank ist beschädigt. Es wurde nichts geändert.',
+  'The database could not be copied to the folder.':
+    'Die Datenbank konnte nicht in den Ordner kopiert werden.',
+
   // Photos
   'asset not found': 'Dieses Foto gibt es nicht mehr.',
   'assets not found: {missing}': 'Einige dieser Fotos gibt es nicht mehr.',

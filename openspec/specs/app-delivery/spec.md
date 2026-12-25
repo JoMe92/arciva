@@ -94,7 +94,7 @@ Folders that the desktop application creates for photos and the database SHALL b
 - **THEN** the owner sees a message with the folder and with the way to close it, and it stays as it is
 
 ### Requirement: Place of the database in the desktop application
-The owner SHALL be able to keep the database in another folder than the photos, so that it can be on a faster disk. `arciva database --move-to` SHALL bring an existing one there without changing it, and later starts SHALL use it. A new database SHALL NOT be on a network drive.
+The owner SHALL be able to keep the database in another folder than the photos, so that it can be on a faster disk. `arciva database --move-to` SHALL bring an existing one there without changing it, and later starts SHALL use it. The settings of the window SHALL offer the same to the owner: they check the folder, and the next start moves the database before anything uses it. A new database SHALL NOT be on a network drive.
 
 #### Scenario: Photos on a hard disk
 - **WHEN** the owner moves the database to a folder on an SSD
@@ -103,6 +103,18 @@ The owner SHALL be able to keep the database in another folder than the photos, 
 #### Scenario: Arciva is running
 - **WHEN** the database is in use
 - **THEN** it is not moved, and the owner is told to close Arciva
+
+#### Scenario: Chosen in the settings
+- **WHEN** the owner enters a folder in the settings
+- **THEN** the database stays where it is until Arciva starts again, and the owner can cancel until then
+
+#### Scenario: Move at the start fails
+- **WHEN** the start cannot move the database to the chosen folder
+- **THEN** Arciva starts with the old place, and the settings say why
+
+#### Scenario: Other accounts
+- **WHEN** somebody else than the owner asks for the place of the database
+- **THEN** the server refuses it
 
 #### Scenario: Network drive
 - **WHEN** the owner chooses a folder on a network drive, or starts for the first time with all data on one

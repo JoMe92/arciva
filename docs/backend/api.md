@@ -267,6 +267,8 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
+`GET`, `PUT /v1/database-place` tells the owner the folder of the database in the desktop application, and notes another `folder` for it. The next start of the window moves it there. Until then, it is the `next_folder`, and `null` cancels it. If the move failed, `problem` says why.
+
 `GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone. If another server [has taken over](../backup.md) the drive, all changes below `/v1/` answer 409.
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.

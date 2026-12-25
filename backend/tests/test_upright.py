@@ -1,3 +1,4 @@
+import asyncio
 import os
 import uuid
 from io import BytesIO
@@ -22,6 +23,11 @@ def _bright_side(image: Image.Image) -> str:
     with BytesIO() as buffer:
         image.save(buffer, format="PNG")
         return _corner(buffer.getvalue())
+
+
+@pytest.fixture(autouse=True)
+def database(TestSessionLocal, monkeypatch):
+    monkeypatch.setattr(upright, "SessionLocal", TestSessionLocal)
 
 
 @pytest.fixture
@@ -64,10 +70,54 @@ def test_contradicting_answers_do_not_turn(monkeypatch):
     assert upright.find_turn(_photo()) == 0
 
 
+def test_the_model_answers_only_as_often_as_needed(monkeypatch):
+    """The same results as with all four answers, for all kinds of doubts."""
+    random = np.random.default_rng(1)
+    asked = []
+    monkeypatch.setattr(upright, "_scores", lambda _: asked.append(1) or next(answers))
+
+    def ask_all(scores):
+        if scores[0][0] >= upright.MIN_CONFIDENCE:
+            return 0
+        total = sum(np.roll(one, turn) for turn, one in enumerate(scores)) / 4
+        best = int(total.argmax())
+        return best if total[best] >= upright.MIN_CONFIDENCE else 0
+
+    found = set()
+    for _ in range(400):
+        turn = random.integers(4)
+        # From sure to clueless, sometimes with one answer that differs.
+        scores = random.dirichlet(np.full(4, random.choice([0.02, 0.1, 1])), size=4)
+        if random.random() < 0.7:
+            certain = np.eye(4)[turn]
+            weight = random.uniform(0.6, 1)
+            scores = np.array(
+                [
+                    weight * np.roll(certain, -shown) + (1 - weight) * one
+                    for shown, one in enumerate(scores)
+                ]
+            )
+        expected = ask_all(scores)
+        for wanted in ((1, 2, 3), (1, 3)):
+            answers = iter(scores)
+            turned = upright.find_turn(_photo(), wanted)
+            assert turned == (expected if expected in wanted else 0)
+        found.add(expected)
+    assert found == {0, 1, 2, 3}
+
+    # Rather upright, but not certain: this was asked four times before.
+    asked.clear()
+    answers = iter([np.array([0.7, 0.1, 0.1, 0.1])] * 4)
+    assert upright.find_turn(_photo()) == 0
+    assert len(asked) == 1
+
+
 async def _import(add_photo, TestSessionLocal, data):  # noqa: F811
     asset = await add_photo(data, imported=False)
     result = await worker.ingest_asset({}, str(asset.id))
     assert result.get("ok"), result
+    while await upright.check_next():
+        pass
     async with TestSessionLocal() as db:
         return await db.scalar(select(models.Asset).where(models.Asset.id == asset.id))
 
@@ -141,6 +191,49 @@ async def test_import_without_model_or_with_error(
     monkeypatch.setattr(upright, "is_available", lambda: True)
     monkeypatch.setattr(upright, "_scores", fail)
     assert not (await _import(add_photo, TestSessionLocal, _photo((616, 404)))).turn
+
+
+@pytest.mark.asyncio
+async def test_the_import_does_not_wait_for_the_model(
+    client, add_photo, TestSessionLocal, model, monkeypatch  # noqa: F811
+):
+    asked = []
+    find = upright.find_turn
+    monkeypatch.setattr(upright, "find_turn", lambda *a: asked.append(1) or find(*a))
+    photos = [
+        await add_photo(_photo((704 + 4 * n, 404)), imported=False) for n in range(3)
+    ]
+    for photo in photos:
+        assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    assert not asked
+
+    # The user is faster with one of them, and knows better.
+    url = f"/v1/projects/{add_photo.project_id}/assets"
+    body = {"asset_ids": [str(photos[0].id)], "quarters": 2}
+    assert (await client.post(f"{url}:turn", json=body)).is_success
+    while await upright.check_next():
+        pass
+    async with TestSessionLocal() as db:
+        found = [await db.get(models.Asset, photo.id) for photo in photos]
+    assert [photo.turn for photo in found] == [2, 1, 1]
+    assert not any(photo.turn_due for photo in found)
+    assert len(asked) == 2
+
+
+@pytest.mark.asyncio
+async def test_the_ai_and_the_worker_turn_a_photo_once(
+    client, add_photo, TestSessionLocal, model  # noqa: F811
+):
+    photo = await add_photo(_photo((720, 404)), imported=False)
+    await worker.ingest_asset({}, str(photo.id))
+
+    async def check():
+        async with TestSessionLocal() as db:
+            await upright.turn_unchecked(db, await db.get(models.Asset, photo.id))
+
+    await asyncio.gather(check(), check(), upright.check_next())
+    async with TestSessionLocal() as db:
+        assert (await db.get(models.Asset, photo.id)).turn == 1
 
 
 @pytest.mark.asyncio

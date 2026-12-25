@@ -15,7 +15,7 @@ from uuid import UUID
 import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import func, select, update
+from sqlalchemy import Row, bindparam, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,10 +61,12 @@ from backend.app.services import (
     security_events,
     statistics,
     videos,
+    upright,
     waking,
 )
 from backend.app.resources import RENDERED_AT_ONCE
 from backend.app.services.app_settings import get_app_setting, set_app_setting
+from backend.app.services.given_up import may_be_tried, note_given_up
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -83,7 +85,6 @@ from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
 from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
     BACKFILLED_VARIANTS,
-    MEDIUM_VARIANT,
     RAW_PREVIEW_VARIANT,
     create_missing_derivatives,
     remove_camera_images,
@@ -93,7 +94,6 @@ from backend.app.services.metadata_states import changed_states
 from backend.app.services.pairing import match_all_projects, pair_photos
 from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
-from backend.app.services.upright import turn_for_import
 from backend.app.utils.assets import detect_asset_format
 
 # OpenTelemetry Imports
@@ -130,7 +130,14 @@ logger = logging.getLogger("arciva.worker.ingest")
 logger.info("worker process started")
 
 PREVIEW_BACKFILL_BATCH = 25
+#: How long older photos wait during an import.
+IMPORT_PAUSE_SECONDS = 60
 INDEX_BATCH = 500
+DATES_BATCH = 200
+#: Dates that are written at once, and the time for others before the next ones. SQLite looks
+#: every 0.1 s whether it is its turn.
+DATES_STEP = 50
+TURN_OF_OTHERS_SECONDS = 0.15
 WATCH_SECONDS = 15
 #: After the time limit of a job, until its photo counts as lost.
 LOST_MARGIN = timedelta(minutes=5)
@@ -589,23 +596,13 @@ async def _ingest_asset(asset_id: str):
                     return {"duplicate_of": str(collision.id), "pixel": True}
 
             # Only new photos: what the user turned later must stay that way.
-            if processed and temp_exists and asset.turn is None:
-                previews = dict(zip(DERIVATIVE_SIZES, derivatives))
-                quarters = await turn_for_import(
-                    previews[MEDIUM_VARIANT][0], processed[:2], metadata_payload
-                )
-                asset.turn = quarters
-                if quarters:
-                    width, height = height, width
-                    processed = await _process_photo_async(
-                        raw_preview_bytes or source_path, quarters
-                    )
-                    derivatives = processed[3]
-                    logger.info(
-                        "ingest_asset: asset=%s turned upright quarters=%s",
-                        asset_id,
-                        quarters,
-                    )
+            if processed and asset.turn is None and upright.is_available():
+                if upright.may_lie_on_its_side(processed[:2], metadata_payload):
+                    # Finding out takes as long as everything else here, so it waits
+                    # until the import is over.
+                    asset.turn_due = True
+                else:
+                    asset.turn = 0
 
             for variant, (data, dw, dh) in zip(DERIVATIVE_SIZES, derivatives):
                 await store_derivative(
@@ -660,6 +657,7 @@ async def _ingest_asset(asset_id: str):
             asset.pixel_format = pixel_format
             asset.pixel_hash = pixel_hash
             asset.reference_count = max(asset.reference_count or 1, 1)
+            asset.given_up_at = None
             await db.commit()
             if asset.developed is not False:
                 # Of an earlier attempt.
@@ -747,6 +745,9 @@ async def give_up_lost(ctx) -> None:
 async def create_missing_previews(ctx, after: str | None = None):
     """Create newer sizes for older photos, one small batch per job."""
     storage = PosixStorage.from_env()
+    if await asyncio.to_thread(storage.location.state) != LocationState.CONNECTED:
+        # All photos would look as if their files were lost.
+        return
     async with SessionLocal() as db:
         existing = (
             select(func.count())
@@ -761,6 +762,7 @@ async def create_missing_previews(ctx, after: str | None = None):
             .where(
                 models.Asset.status == models.AssetStatus.READY,
                 existing < len(BACKFILLED_VARIANTS),
+                may_be_tried(datetime.now(timezone.utc)),
             )
             .order_by(models.Asset.id)
             .limit(PREVIEW_BACKFILL_BATCH)
@@ -771,22 +773,37 @@ async def create_missing_previews(ctx, after: str | None = None):
         created = 0
         # A rollback expires loaded objects, so each photo is loaded on its own.
         for asset_id in asset_ids:
+            if not IMPORTS.pause():
+                # New photos go first.
+                await ctx["redis"].enqueue_job(
+                    "create_missing_previews", after, _defer_by=IMPORT_PAUSE_SECONDS
+                )
+                return
+            after = str(asset_id)
             asset = await db.get(models.Asset, asset_id)
             if asset is None:
                 continue
             try:
                 with photo_owner.photos_of(asset.user_id):
-                    created += await create_missing_derivatives(db, asset, storage)
+                    done = await create_missing_derivatives(db, asset, storage)
                 await db.commit()
+            except OriginalsUnavailable:
+                # The file exists, and may be here the next time.
+                await db.rollback()
+                continue
             except (OSError, ValueError) as exc:
+                done = False
                 await db.rollback()
                 logger.warning(
                     "create_missing_previews: asset=%s failed: %s", asset_id, exc
                 )
+            created += done
+            if not done:
+                await note_given_up(db, [asset_id])
     if asset_ids:
         logger.info("create_missing_previews: created=%s", created)
     if len(asset_ids) == PREVIEW_BACKFILL_BATCH:
-        await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
+        await ctx["redis"].enqueue_job("create_missing_previews", after)
 
 
 #: Setting that says that there is nothing left to correct.
@@ -795,42 +812,60 @@ DATES_CORRECTED = "capture_dates_corrected"
 
 async def correct_capture_dates(ctx):
     """Photos imported before 0.15 may have the date of their last change."""
+    asset = models.Asset
     tags = [
-        models.Asset.metadata_json[tag].as_string().label(tag)
-        for tag in CAPTURE_DATE_TAGS
+        asset.metadata_json[tag].as_string().label(tag) for tag in CAPTURE_DATE_TAGS
     ]
     corrected = 0
+    last: UUID | None = None
     async with SessionLocal() as db:
-        rows = await db.execute(
-            select(models.Asset.id, models.Asset.taken_at, *tags).where(
-                models.Asset.date_chosen.is_not(True)
-            ),
-            execution_options={"include_deleted": True},
-        )
-        for row in rows.all():
-            noted = capture_date(row._mapping)
-            if noted is None:
-                continue
-            stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
-            if stored == noted:
-                continue
-            # The user may have chosen a date in the meantime.
-            result = await db.execute(
-                update(models.Asset)
-                .where(
-                    models.Asset.id == row.id,
-                    models.Asset.date_chosen.is_not(True),
-                )
-                .values(taken_at=noted)
+        while True:
+            query = (
+                select(asset.id, asset.taken_at, *tags)
+                .where(asset.date_chosen.is_not(True))
+                .order_by(asset.id)
+                .limit(DATES_BATCH)
             )
-            corrected += result.rowcount
-        await db.commit()
+            if last:
+                query = query.where(asset.id > last)
+            rows = await db.execute(query, execution_options={"include_deleted": True})
+            batch = rows.all()
+            # Everybody else can only write between two steps, and SQLite gives up
+            # after some seconds.
+            await db.commit()
+            wrong = [date for row in batch if (date := _corrected_date(row))]
+            for start in range(0, len(wrong), DATES_STEP):
+                await _store_dates(db, wrong[start : start + DATES_STEP])
+                await db.commit()
+                await asyncio.sleep(TURN_OF_OTHERS_SECONDS)
+            corrected += len(wrong)
+            if len(batch) < DATES_BATCH:
+                break
+            last = batch[-1].id
         # Photos imported since then have the right date. Without this note, every start
         # of the worker would read the metadata of all photos.
         await set_app_setting(db, DATES_CORRECTED, True)
         await db.commit()
     if corrected:
         logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
+def _corrected_date(row: Row) -> dict[str, Any] | None:
+    noted = capture_date(row._mapping)
+    stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
+    return None if noted in (None, stored) else {"photo": row.id, "noted": noted}
+
+
+async def _store_dates(db: AsyncSession, dates: list[dict[str, Any]]) -> None:
+    table = models.Asset.__table__
+    # All at once, as each trip to the database takes long on a busy server. The user may
+    # have chosen a date in the meantime.
+    await (await db.connection()).execute(
+        update(table)
+        .where(table.c.id == bindparam("photo"), table.c.date_chosen.is_not(True))
+        .values(taken_at=bindparam("noted")),
+        dates,
+    )
 
 
 async def match_all_pairs(ctx):
@@ -979,8 +1014,9 @@ async def startup(ctx):
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
-    ctx["places"] = asyncio.create_task(original_places.arrange_forever())
+    ctx["places"] = asyncio.create_task(original_places.arrange_forever(IMPORTS.pause))
     ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
+    ctx["upright"] = asyncio.create_task(upright.check_forever(IMPORTS.pause))
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
@@ -1033,6 +1069,7 @@ _LOOPS = (
     "vectors",
     "originals",
     "places",
+    "upright",
     "development",
     "scan",
     "backups",

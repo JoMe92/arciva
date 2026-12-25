@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
@@ -196,6 +197,8 @@ class Home:
     async def work_until(self, is_so, program=None, seconds=90):
         """Runs the program until something is as it should be."""
         program = program or self.program()
+        threads, loop = ThreadPoolExecutor(), asyncio.get_running_loop()
+        loop.set_default_executor(threads)
         task = asyncio.create_task(program.run())
         end = time.monotonic() + seconds
         try:
@@ -212,6 +215,10 @@ class Home:
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            # A thread goes on without its task, and Windows does not let the test change
+            # a file that it still reads.
+            loop.set_default_executor(ThreadPoolExecutor())
+            await asyncio.to_thread(threads.shutdown)
 
     async def seen(self) -> dict:
         answer = await self.owner.get("/v1/home-storage")
@@ -1451,9 +1458,14 @@ async def test_a_server_that_deletes_everything(home, photo, copy_of, TestSessio
         await db.execute(delete(models.Asset).where(models.Asset.id.in_(ids)))
         await db.commit()
     program = home.program()
-    await home.work_until(lambda: program.status.must_agree, program)
+
+    async def is_known():
+        # The program asks several times at once, and an earlier answer may arrive last.
+        there = (await home.seen())["agents"][0]["must_agree"]
+        return there == 4 and program.status.must_agree
+
+    await home.work_until(is_known, program)
     assert len(list(home.vault.photos())) == 4
-    assert (await home.seen())["agents"][0]["must_agree"] == 4
     limits.agree(home.data, 4)
     await home.work_until(lambda: not list(home.vault.photos()))
     aside = home.folder / "arciva-removed" / date.today().isoformat()

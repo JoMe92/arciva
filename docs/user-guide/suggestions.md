@@ -42,7 +42,7 @@ Open a photo to look closely. **Mark the others** marks all photos of a group bu
 
 ## Photos that lie on their side
 
-Some files lost the note about how the camera was held. During the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
+Some files lost the note about how the camera was held. Soon after the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
 
 For photos you already have, select them and choose **Turn upright**. Only those that need it are turned, and **Undo** takes it back.
 

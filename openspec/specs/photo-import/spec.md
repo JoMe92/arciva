@@ -377,6 +377,13 @@ A photo that waits for its processing SHALL be processed once a worker runs, how
 - **WHEN** photos were imported and the worker starts two days later
 - **THEN** all of them are processed without another import
 
+### Requirement: Maintenance keeps nobody waiting
+Jobs that go through all photos of the library SHALL save what they did in small steps, so that others can write in between.
+
+#### Scenario: Dates of an earlier version
+- **WHEN** the worker corrects the dates of 50,000 photos after an update
+- **THEN** ratings and imports are saved meanwhile, and none of them fails
+
 ### Requirement: No processing with a wrong image module
 The API and the worker SHALL NOT start with a native image module that was built from other sources than the checkout they run from. Waiting photos SHALL stay in the queue instead of failing.
 
@@ -404,7 +411,7 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 - **THEN** it is new
 
 ### Requirement: Files cannot harm the server
-Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. The program that reads and writes metadata SHALL only get the files it is asked about on Linux, and the log SHALL say if the system does not allow this limit. None of these processes SHALL get photos of two accounts. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. The program that reads and writes metadata SHALL only get the files it is asked about on Linux and in the desktop application for Windows, and the log SHALL say if the system does not allow this limit. None of these processes SHALL get photos of two accounts. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
 
 #### Scenario: Prepared file
 - **WHEN** a file makes the library that reads it crash or hang

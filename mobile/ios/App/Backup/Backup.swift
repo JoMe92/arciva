@@ -116,6 +116,7 @@ final class Backup {
             switch error {
             case let error as ApiError where error.status == 401: BackupSettings.problem = "signed-out"
             case let error as ApiError: BackupSettings.problem = error.text
+            case ServerQuestion.Problem.otherServer: BackupSettings.problem = "other-server"
             case is NoSpace: BackupSettings.problem = "This device has not enough free space for the backup."
             default: BackupSettings.problem = "no-connection"
             }

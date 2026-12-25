@@ -18,16 +18,21 @@ public struct ServerFinder {
         }
     }
 
-    private static let mostRedirects = 3
-    private let load: (URLRequest) async throws -> (Data, HTTPURLResponse)
-
-    /// `load` must not follow redirects by itself.
-    public init(load: @escaping (URLRequest) async throws -> (Data, HTTPURLResponse)) {
-        self.load = load
+    /// Where Arciva answered, and the public key it has shown to be its own.
+    public struct Found: Equatable {
+        public let origin: String
+        public let identity: String?
     }
 
-    /// The origin that answered, after redirects. Throws a `Problem`.
-    public func find(_ input: String) async throws -> String {
+    private static let mostRedirects = 3
+    private let question: ServerQuestion
+
+    public init(_ question: ServerQuestion) {
+        self.question = question
+    }
+
+    /// The origin is the one after redirects. Throws a `Problem`.
+    public func find(_ input: String) async throws -> Found {
         let candidates = ServerAddress.candidates(input)
         if candidates.isEmpty { throw Problem.noAddress }
         var problems: [Problem] = []
@@ -36,6 +41,8 @@ public struct ServerFinder {
                 return try await follow(candidate)
             } catch let problem as Problem {
                 problems.append(problem)
+            } catch is ServerQuestion.Problem {
+                problems.append(.notArciva)
             } catch {
                 problems.append(Self.isAboutTrust(error) ? .untrusted : .noAnswer)
             }
@@ -45,24 +52,20 @@ public struct ServerFinder {
         throw problems.allSatisfy { $0 == .untrusted } ? Problem.untrusted : Problem.noAnswer
     }
 
-    private func follow(_ origin: String) async throws -> String {
+    private func follow(_ origin: String) async throws -> Found {
         var current = origin
         for _ in 0...Self.mostRedirects {
-            guard let url = URL(string: "\(current)/health") else { throw Problem.noAddress }
-            let (data, answer) = try await load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8))
-            if [301, 302, 303, 307, 308].contains(answer.statusCode) {
+            switch try await question.ask(current) {
+            case .arciva(let identity):
+                return Found(origin: current, identity: identity)
+            case .redirect(let place):
                 guard
-                    let place = answer.value(forHTTPHeaderField: "Location"),
-                    let target = URL(string: place, relativeTo: url)?.absoluteString,
+                    let place, let target = URL(string: place, relativeTo: URL(string: "\(current)/health"))?.absoluteString,
                     let next = ServerAddress.origin(target), next != current,
                     next.hasPrefix("https:") || current.hasPrefix("http:")
                 else { throw Problem.notArciva }
                 current = next
-                continue
             }
-            let content = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            guard answer.statusCode == 200, content?["ok"] as? Bool == true else { throw Problem.notArciva }
-            return current
         }
         throw Problem.notArciva
     }

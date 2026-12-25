@@ -69,7 +69,6 @@ _CALLS: dict[str, tuple[int, int]] = {
     "recvfrom": (45, 207),
     "recvmsg": (47, 212),
     "exit": (60, 93),
-    "fcntl": (72, 25),
     "getrusage": (98, 165),
     "sigaltstack": (131, 132),
     "gettid": (186, 178),
@@ -91,6 +90,9 @@ _PRCTL = (157, 167)
 _SENDTO = (44, 206)
 _TGKILL = (234, 131)
 _SETPRIORITY = (141, 140)
+_FCNTL = (72, 25)
+# F_GETFD, F_SETFD, F_GETFL and F_DUPFD_CLOEXEC. Others can send signals to processes.
+_FCNTL_COMMANDS = (1, 2, 3, 1030)
 _SECCOMP = (317, 277)
 _MACHINES = {"x86_64": (0, 0xC000003E), "aarch64": (1, 0xC00000B7)}
 
@@ -116,13 +118,17 @@ def _filter(column: int, machine: int) -> bytes:
         (_RETURN, 0, 0, _REFUSE | errno.ENOSYS),
     ]
 
-    def only_if(number: int, argument: int, test: int, value: int) -> None:
+    def only_if(number: int, argument: int, test: int, *values: int) -> None:
+        checks = [
+            line
+            for value in values
+            for line in ((test, 0, 1, value), (_RETURN, 0, 0, _ALLOW))
+        ]
         lines.extend(
             [
-                (_IF_EQUAL, 0, 4, number),
+                (_IF_EQUAL, 0, len(checks) + 2, number),
                 (_LOAD, 0, 0, _ARGUMENTS + 8 * argument),
-                (test, 0, 1, value),
-                (_RETURN, 0, 0, _ALLOW),
+                *checks,
                 (_RETURN, 0, 0, refused),
             ]
         )
@@ -133,6 +139,7 @@ def _filter(column: int, machine: int) -> bytes:
     only_if(_PRCTL[column], 0, _IF_EQUAL, _PR_SET_NAME)
     # Ends itself after an error in the C library.
     only_if(_TGKILL[column], 0, _IF_EQUAL, os.getpid())
+    only_if(_FCNTL[column], 1, _IF_EQUAL, *_FCNTL_COMMANDS)
     # Its own threads, see native/src/background.rs.
     only_if(_SETPRIORITY[column], 1, _IF_EQUAL, 0)
     lines.append((_RETURN, 0, 0, refused))

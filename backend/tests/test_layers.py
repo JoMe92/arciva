@@ -228,6 +228,11 @@ def test_places_turn_with_the_photo():
         {"retouch": [{"type": "heal", "strokes": [], "offset": [0, 0]}]},
         {"layers": [_layer({**GRADIENT, "to": [float("nan"), 0]})]},
         {"layers": [_layer(opacity=2)]},
+        {"sharpen": {"radius": 1e9}},
+        {"layers": [_layer(adjustments={"sharpen": {"radius": 1e9}})]},
+        {"exposure": {"exposure": float("inf")}},
+        {"color": {"tint": float("nan")}},
+        {"curves": {"master": {"points": [{"x": 0, "y": 0}] * 1001}}},
         {"layers": [_layer()] * (schemas.MAX_LAYERS + 1)},
         {"retouch": [{"type": "heal", "strokes": [STROKE]}]},
         {

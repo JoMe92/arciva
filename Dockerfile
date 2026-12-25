@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
-# The frontend output is the same for every platform, so it is built once.
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS frontend-builder
+# The frontend output is the same for every platform, so it is built once. The workflows
+# build it in a job of its own and pass it instead of this stage, so that no package of
+# the frontend runs where the image is published.
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS frontend-builder
 WORKDIR /workspace
 RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -16,13 +18,15 @@ COPY frontend ./frontend
 RUN pnpm --filter ./frontend build
 
 # Cross-compiles the native image module instead of emulating the target platform.
-FROM --platform=$BUILDPLATFORM rust:1-slim-bookworm AS native-builder
+FROM --platform=$BUILDPLATFORM rust:1-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a AS native-builder
 ARG TARGETARCH
+COPY native/build-requirements.txt /tmp/
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git python3 python3-venv \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/maturin \
-    && /opt/maturin/bin/pip install --no-cache-dir "maturin[zig]>=1.7,<2"
+    && /opt/maturin/bin/pip install --no-cache-dir --only-binary :all: \
+        --require-hashes -r /tmp/build-requirements.txt
 WORKDIR /native
 COPY native ./
 RUN case "$TARGETARCH" in \
@@ -34,7 +38,7 @@ RUN case "$TARGETARCH" in \
     && PATH="/opt/maturin/bin:$PATH" maturin build --release --locked --zig \
         --target "$target" --compatibility manylinux_2_28 --out /wheels
 
-FROM python:3.11-slim AS runtime
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

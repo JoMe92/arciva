@@ -1,4 +1,5 @@
 import ArcivaCore
+import CryptoKit
 import Photos
 import WebKit
 import XCTest
@@ -10,16 +11,19 @@ final class AppTests: XCTestCase {
     private var window: UIWindow!
     private var page: PageController!
     private var changes = 0
+    private var key: P256.Signing.PrivateKey?
 
     override func setUp() async throws {
         Server.forget()
         changes = 0
+        key = P256.Signing.PrivateKey()
         server = try FakeServer()
-        server.answer = { request in
+        server.answer = { [unowned self] request in
             var answer = FakeServer.Answer()
-            switch request.path {
+            // It is asked with a new number each time.
+            switch request.path.components(separatedBy: "?nonce=")[0] {
             case "/health":
-                answer.body = Data(#"{"ok": true}"#.utf8)
+                answer.body = health(request.path)
             case "/v1/login":
                 answer.headers["Set-Cookie"] = "session=secret; HttpOnly; SameSite=Lax; Path=/"
             case "/v1/echo":
@@ -37,6 +41,16 @@ final class AppTests: XCTestCase {
             }
             return answer
         }
+    }
+
+    private func health(_ path: String) -> Data {
+        var answer: [String: Any] = ["ok": true]
+        let nonce = path.components(separatedBy: "nonce=").last ?? ""
+        if let key, let proof = try? key.signature(for: Data("arciva-identity-1\n\(nonce)".utf8)) {
+            answer["identity"] = key.publicKey.derRepresentation.base64EncodedString()
+            answer["proof"] = proof.derRepresentation.base64EncodedString()
+        }
+        return (try? JSONSerialization.data(withJSONObject: answer)) ?? Data()
     }
 
     override func tearDown() async throws {
@@ -132,9 +146,22 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(missing, "404From the server")
         let part = try await run("return await (await fetch('/v1/part', {headers: {Range: 'bytes=2-4'}})).text()") as? String
         XCTAssertEqual(part, "bytes=2-4")
-        for request in server.requests {
+        for request in server.requests where !request.path.hasPrefix("/health?nonce=") {
             XCTAssertTrue(request.path.hasPrefix("/v1/") || request.path.hasPrefix("/auth/"), request.path)
         }
+    }
+
+    func testAnotherServerDoesNotGetTheLogin() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        _ = try await run("await fetch('/v1/login', {method: 'POST'})")
+
+        // Another network, where something else has the same address.
+        key = P256.Signing.PrivateKey()
+        Server.networkMayHaveChanged()
+        let refused = try await run("const r = await fetch('/v1/echo'); return r.status + (await r.json()).detail") as? String
+        XCTAssertTrue(refused?.hasPrefix("502Another server") == true, refused ?? "nothing")
+        XCTAssertFalse(server.requests.contains { $0.path == "/v1/echo" })
     }
 
     func testFilesArriveWhole() async throws {

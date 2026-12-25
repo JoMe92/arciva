@@ -9,16 +9,22 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import create_autospec
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
 from backend.app.imaging import _command_from_raw
+from backend.app.services import identity
 from backend.desktop import linux, networks
 from backend.desktop.environment import Preferences
+from backend.desktop.server import Answer, who_answers
 
 from test_image_pipeline import _jpeg
 
@@ -169,6 +175,88 @@ def test_network_access(start):
         # Can be opened again at once.
         client.put("/v1/network-access", json=at_home).raise_for_status()
         assert httpx.get(f"{outside}/health").json()["ok"]
+
+
+@contextmanager
+def _program_at_a_port(answer):
+    """Another program, which says about itself whatever it wants."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            nonce = parse_qs(urlsplit(self.path).query)["nonce"][0]
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(answer(nonce)).encode())
+
+        def log_message(self, *_):
+            pass
+
+    program = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=program.serve_forever)
+    thread.start()
+    try:
+        yield program.server_port
+    finally:
+        program.shutdown()
+        thread.join()
+        program.server_close()
+
+
+def test_the_window_recognises_its_own_server():
+    def arciva(secret):
+        return lambda nonce: {
+            "app": "arciva-desktop",
+            "identity": identity.public_key(secret),
+            "proof": identity.prove(secret, nonce),
+        }
+
+    old_answer = arciva("mine")("x" * 43)
+    for answer, expected in (
+        (arciva("mine"), Answer.OURS),
+        (arciva("of another user"), Answer.OTHER),
+        # Heard before, and repeated.
+        (lambda _: old_answer, Answer.OTHER),
+        (lambda _: {"app": "arciva-desktop"}, Answer.OLD),
+        (lambda _: {"ok": True}, Answer.OTHER),
+        (lambda _: ["arciva-desktop"], Answer.OTHER),
+    ):
+        with _program_at_a_port(answer) as port:
+            assert who_answers(port, "mine") is expected
+    assert who_answers(_free_port(), "mine") is Answer.OTHER
+
+
+IPCONFIG = """
+Windows-IP-Konfiguration
+
+Unbekannter Adapter Tailscale:
+
+   IPv4-Adresse  . . . . . . . . . . : 100.101.102.103
+
+Drahtlos-LAN-Adapter WLAN:
+
+   IPv4-Adresse  . . . . . . . . . . : 100.70.1.2
+"""
+IFCONFIG = """en0: flags=8863<UP> mtu 1500
+\tinet 100.70.1.2 netmask 0xffff0000 broadcast 100.70.255.255
+utun4: flags=8051<UP> mtu 1280
+\tinet 100.101.102.103 --> 100.101.102.103 netmask 0xffffffff
+"""
+
+
+@pytest.mark.parametrize(
+    ("system", "listing"), [("win32", IPCONFIG), ("darwin", IFCONFIG)]
+)
+def test_only_tailscale_has_its_addresses(monkeypatch, system, listing):
+    monkeypatch.setattr(networks.sys, "platform", system)
+    monkeypatch.setattr(networks, "_output", lambda *_: listing)
+    for address, expected in (
+        ("100.101.102.103", "100.101.102.103"),
+        # Of a provider that uses the same range.
+        ("100.70.1.2", None),
+        ("192.168.1.5", None),
+    ):
+        monkeypatch.setattr(networks, "_address_towards", lambda _, a=address: a)
+        assert networks.tailscale_address() == expected
 
 
 @pytest.mark.asyncio

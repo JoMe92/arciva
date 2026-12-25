@@ -311,6 +311,18 @@ final class AppTests: XCTestCase {
         importer.forgetAll()
     }
 
+    /// The original file of a photo, read without the code of the app.
+    private func file(of key: String) async throws -> Data {
+        let asset = try XCTUnwrap(PHAsset.fetchAssets(withLocalIdentifiers: [key], options: nil).firstObject)
+        let resource = try XCTUnwrap(PHAssetResource.assetResources(for: asset).first { $0.type == .photo })
+        return try await withCheckedThrowingContinuation { done in
+            var data = Data()
+            PHAssetResourceManager.default().requestData(for: resource, options: nil) { data += $0 } completionHandler: { error in
+                if let error { done.resume(throwing: error) } else { done.resume(returning: data) }
+            }
+        }
+    }
+
     /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.
     func testBacksUpThePhotos() async throws {
         // Otherwise iOS asks, and nobody answers.
@@ -359,16 +371,19 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(status?["problem"] as? NSNull, NSNull(), "\(status ?? [:])")
         XCTAssertEqual(status?["done"] as? Int, status?["photos"] as? Int, "\(status ?? [:])")
         XCTAssertEqual((status?["failed"] as? [Any])?.count, 0, "\(status ?? [:])")
-        XCTAssertTrue(uploads.stored.contains(picture), "The picture must arrive as it is.")
+        // iOS may write something into a new picture. What counts is the file in its library.
+        let kept = try await file(of: key)
+        let sent = "\(uploads.names) with \(uploads.stored.map(\.count)) bytes, not \(kept.count) (\(picture.count) before)"
+        XCTAssertTrue(uploads.stored.contains(kept), "The picture must arrive as it is: \(sent)")
         XCTAssertTrue(uploads.names.allSatisfy { $0.contains(".") }, "\(uploads.names)")
 
         let left = try await run("return (await \(call)('ArcivaPhone', 'photos')).photos.length") as? Int
         XCTAssertEqual(left, 0)
         let space = try await run("const { photos, bytes } = await \(call)('ArcivaPhone', 'backedUp', {days: 0}); return photos && bytes") as? Int
-        XCTAssertGreaterThanOrEqual(space ?? 0, picture.count)
+        XCTAssertGreaterThanOrEqual(space ?? 0, kept.count)
 
         // Without a connection, an export uses the file that became this photo of the server.
-        let number = try XCTUnwrap(uploads.stored.firstIndex(of: picture)) + 1
+        let number = try XCTUnwrap(uploads.stored.firstIndex(of: kept)) + 1
         let original = try await run("""
             const answers = await Promise.all(['\(number)', '\(number)?pixels=15000', '9999'].map((id) => fetch('/_phone/original/' + id)))
             const pictures = await Promise.all(answers.slice(0, 2).map(async (answer) => createImageBitmap(await answer.blob())))

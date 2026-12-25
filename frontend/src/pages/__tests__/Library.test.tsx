@@ -38,6 +38,7 @@ vi.mock('../../shared/api/hub', () => ({
 }))
 
 vi.mock('../../shared/api/uploads', () => ({
+  beginUploads: vi.fn(async () => [{ upload: { assetId: 'new', uploadToken: 'token' } }]),
   initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
   putUpload: vi.fn(),
   completeUpload: vi.fn(),

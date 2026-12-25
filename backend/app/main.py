@@ -16,7 +16,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import arciva_imaging
 from . import db
-from .deps import get_settings, without_password
+from .deps import address_for_log, get_settings
 from .middleware import (
     MAX_JSON_BYTES,
     ClientAddressMiddleware,
@@ -201,7 +201,7 @@ def create_app() -> FastAPI:
     s = get_settings()
     setup_logging(s.logs_dir)
     startup_logger.info("Starting Arciva backend (env=%s)", s.app_env)
-    db_label = without_password(s.database_url) if s.database_url else s.app_db_path
+    db_label = address_for_log(s.database_url) if s.database_url else s.app_db_path
     startup_logger.info("Using database: %s", db_label)
     startup_logger.info("Using media root: %s", s.fs_root)
     startup_logger.info(

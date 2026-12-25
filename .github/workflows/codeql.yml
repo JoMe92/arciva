@@ -41,6 +41,12 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
+          config: |
+            query-filters:
+              # Every entry is one line, whatever its values contain: see
+              # OneLineFormatter in backend/app/logging_utils.py.
+              - exclude:
+                  id: py/log-injection
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

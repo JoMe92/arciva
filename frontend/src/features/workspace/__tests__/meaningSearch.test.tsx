@@ -107,7 +107,9 @@ async function ask(width: number) {
 
 const shown = () => screen.queryAllByRole('button', { name: /^Open .*\.jpg/, hidden: true })
 const numbers = () =>
-  screen.queryAllByText(/\d+ (of \d+ )?photos?\b|No photos match/).map((node) => node.textContent)
+  screen
+    .queryAllByText(/\d+ (of \d+ )?(photos?|selected)\b|No photos match/)
+    .map((node) => node.textContent)
 
 it.each([
   ['phone', 390],

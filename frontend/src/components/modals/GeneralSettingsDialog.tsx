@@ -10,6 +10,7 @@ import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import type { SettingsSection } from '../../shared/api/agent'
 import AppearanceSettings from '../AppearanceSettings'
+import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
 import NetworkSettings from '../NetworkSettings'
@@ -75,6 +76,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
     >
       <Part id="settings-general">
         <AppearanceSettings />
+        <AppLockSettings />
         <PairSettings />
       </Part>
       <Part id="settings-account">

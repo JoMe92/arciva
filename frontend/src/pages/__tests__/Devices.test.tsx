@@ -19,6 +19,15 @@ import {
   type Helping,
 } from '../../shared/api/helpers'
 import { backUpNow, fetchBackup, type Backup } from '../../shared/api/backup'
+import {
+  checkStorage,
+  confirmStorage,
+  createStorageCode,
+  fetchHomeStorage,
+  keepOnlyAtHome,
+  removeStorage,
+  type StorageAgent,
+} from '../../shared/api/homeStorage'
 import { fetchNetworkAccess } from '../../shared/api/network'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ThemeProvider } from '../../shared/theme'
@@ -46,6 +55,15 @@ vi.mock('../../shared/api/backup', async (original) => ({
   ...(await original<object>()),
   backUpNow: vi.fn(),
   fetchBackup: vi.fn(),
+}))
+vi.mock('../../shared/api/homeStorage', async (original) => ({
+  ...(await original<object>()),
+  checkStorage: vi.fn(),
+  confirmStorage: vi.fn(),
+  createStorageCode: vi.fn(),
+  fetchHomeStorage: vi.fn(),
+  keepOnlyAtHome: vi.fn(),
+  removeStorage: vi.fn(),
 }))
 vi.mock('../../shared/api/network', () => ({ fetchNetworkAccess: vi.fn() }))
 vi.mock('../../shared/api/processing', () => ({ fetchOriginalsPlace: vi.fn() }))
@@ -142,6 +160,32 @@ const BACKUP: Backup = {
   late: false,
 }
 
+const NAS: StorageAgent = {
+  id: 's1',
+  name: 'NAS',
+  is_main: true,
+  state: 'connected',
+  words: null,
+  system: 'linux',
+  version: '1.0.0',
+  ip_address: null,
+  last_seen_at: '2026-12-24T03:00:00Z',
+  stored: 1200,
+  stored_bytes: 5_000_000_000,
+  only_there: 0,
+  waiting: 36,
+  free_bytes: 2_000_000_000_000,
+  total_bytes: 4_000_000_000_000,
+  limits: { read_bytes_a_day: 20e9, aside_a_day: 200, reserve_bytes: 5e9 },
+  must_agree: 0,
+  last_backup_at: new Date().toISOString(),
+  problems: [],
+}
+const homeHas = (...agents: StorageAgent[]) =>
+  vi
+    .mocked(fetchHomeStorage)
+    .mockResolvedValue({ only_at_home: false, server_nearly_full: false, agents })
+
 const show = (path = '/devices') =>
   render(
     <ThemeProvider>
@@ -159,6 +203,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   user.is_owner = true
   vi.mocked(fetchHelpers).mockResolvedValue(OVERVIEW)
+  homeHas()
   vi.mocked(fetchBackup).mockResolvedValue(BACKUP)
   vi.mocked(fetchHelping).mockResolvedValue({ ...HELPING, available: false })
   vi.mocked(fetchOriginalsPlace).mockResolvedValue({
@@ -445,7 +490,15 @@ describe('the backup', () => {
     show()
     expect(await screen.findByText('Did not work')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(/too little free space.*still there/)
-    expect(screen.getByText(/on the same disk as Arciva/)).toBeInTheDocument()
+    expect(await screen.findByText(/on the same disk as Arciva/)).toBeInTheDocument()
+  })
+
+  it('does not warn about one disk if the storage at home has a copy', async () => {
+    vi.mocked(fetchBackup).mockResolvedValue({ ...BACKUP, same_disk: true })
+    homeHas(NAS)
+    show()
+    expect(await screen.findByText(/NAS has a copy at home/)).toBeInTheDocument()
+    expect(screen.queryByText(/on the same disk as Arciva/)).not.toBeInTheDocument()
   })
 
   it('is only for the owner', async () => {
@@ -453,5 +506,69 @@ describe('the backup', () => {
     show()
     await screen.findByText('Phones and browsers')
     expect(fetchBackup).not.toHaveBeenCalled()
+  })
+})
+
+describe('the storage at home', () => {
+  it('is connected with a code, and only after somebody has compared the words', async () => {
+    vi.mocked(createStorageCode).mockResolvedValue({
+      code: 'ABCD-EFGH',
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    })
+    vi.mocked(confirmStorage).mockResolvedValue()
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a storage' }))
+    const own = await screen.findByLabelText(/password/i)
+    fireEvent.change(own, { target: { value: 'secret' } })
+    homeHas({ ...NAS, state: 'unconfirmed', words: 'one two three four five six' })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
+    expect(await screen.findByText(/--code ABCD-EFGH/)).toBeVisible()
+    expect(createStorageCode).toHaveBeenCalledWith('secret', undefined)
+    const words = await screen.findByText('one two three four five six', {}, { timeout: 7_000 })
+    expect(words).toBeVisible()
+    homeHas(NAS)
+    fireEvent.click(screen.getByRole('button', { name: 'They are the same' }))
+    await waitFor(() => expect(confirmStorage).toHaveBeenCalledWith('s1'))
+    expect(await screen.findByText(/1,200 photos at home/)).toBeVisible()
+  }, 15_000)
+
+  it('is removed if the words differ', async () => {
+    vi.mocked(removeStorage).mockResolvedValue()
+    homeHas({ ...NAS, state: 'unconfirmed', words: 'one two three four five six' })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare the words' }))
+    fireEvent.click(await screen.findByRole('button', { name: /They are different/ }))
+    await waitFor(() => expect(removeStorage).toHaveBeenCalledWith('s1'))
+    expect(confirmStorage).not.toHaveBeenCalled()
+  })
+
+  it('says what is wrong there', async () => {
+    homeHas({
+      ...NAS,
+      state: 'away',
+      must_agree: 900,
+      last_backup_at: '2026-01-01T00:00:00Z',
+      problems: [{ asset_id: 'a', name: 'IMG_1.JPG', problem: 'damaged' }],
+    })
+    show()
+    expect(await screen.findByText(/900 photos were deleted/)).toBeVisible()
+    expect(screen.getByText(/IMG_1.JPG \(damaged\)/)).toBeVisible()
+    expect(screen.getByText(/New photos wait on this server/)).toBeVisible()
+    expect(screen.getByText(/No new backup of this server/)).toBeVisible()
+    vi.mocked(checkStorage).mockResolvedValue()
+    fireEvent.click(screen.getByRole('button', { name: 'More for NAS' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Check all files' }))
+    await waitFor(() => expect(checkStorage).toHaveBeenCalledWith('s1'))
+  })
+
+  it('becomes the only place of the originals after a warning', async () => {
+    vi.mocked(keepOnlyAtHome).mockResolvedValue({ only_at_home: true })
+    homeHas(NAS)
+    show()
+    fireEvent.click(await screen.findByRole('switch', { name: /Keep originals only at home/ }))
+    expect(keepOnlyAtHome).not.toHaveBeenCalled()
+    expect(await screen.findByText(/then the only place of your originals/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep only at home' }))
+    await waitFor(() => expect(vi.mocked(keepOnlyAtHome).mock.lastCall?.[0]).toBe(true))
   })
 })

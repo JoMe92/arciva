@@ -38,6 +38,7 @@ export const SECTIONS = [
       { source: 'backup.md', path: 'backup/', nav: 'Backup and taking over' },
       { source: 'helpers.md', path: 'helpers/', nav: 'Several computers in detail' },
       { source: 'network-storage.md', path: 'network-storage/', nav: 'Originals on a NAS' },
+      { source: 'home-storage.md', path: 'home-storage/', nav: 'Arciva online, originals at home' },
     ],
   },
 ]

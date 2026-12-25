@@ -138,7 +138,15 @@ Until the list of a project is complete, the project SHALL say so. It SHALL NOT 
 
 #### Scenario: Photos cannot be loaded
 - **WHEN** the first answer fails
-- **THEN** the project says that the photos could not be loaded, and not that there are none
+- **THEN** the project says that the photos could not be loaded and offers to try again, and not that there are none
+
+#### Scenario: Project that does not exist
+- **WHEN** a user opens the link of a project that was deleted, belongs to another account or never existed
+- **THEN** the page says that the project does not exist, does not tell which of these is the case, and leads to the projects and the library
+
+#### Scenario: Name that is not known yet
+- **WHEN** the details of a project are still loading
+- **THEN** the header and the title of the window do not show its ID
 
 ### Requirement: Nothing works on a part unnoticed
 What applies to all photos of a project SHALL wait until all are known, or say that some are missing.

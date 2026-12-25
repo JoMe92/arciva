@@ -38,6 +38,8 @@ ABOUT = "about.json"
 DATABASE = "database.db.gz"
 #: Folders with files that edits need: masks and repairs, and lookup tables.
 EDITS, TABLES = "edits", "lookup-tables"
+#: Of films, for each account.
+MUSIC = "sounds"
 _GONE = "gone.json"
 #: In a folder that somebody chose, so that an empty mount point does not count.
 _MARK = ".arciva-backups"
@@ -210,11 +212,20 @@ def _files(folder: Path) -> dict[str, Path]:
     return {
         path.relative_to(folder).as_posix(): path
         for path in folder.rglob("*")
-        if path.is_file() and not path.name.startswith(".")
+        # Not while it is still written.
+        if path.is_file() and not path.name.startswith(".") and path.suffix != _PART
     }
 
 
-def copy_edits(source: Path, target: Path, today: datetime) -> int:
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        # Nobody needs it since a moment ago.
+        return 0
+
+
+def copy_files(source: Path, target: Path, today: datetime) -> int:
     """All files are in one folder for all backups, as they never change.
 
     What the server has deleted goes only when no backup needs it any more.
@@ -222,11 +233,14 @@ def copy_edits(source: Path, target: Path, today: datetime) -> int:
     here, there = _files(source), _files(target)
     note = target / _GONE
     there.pop(_GONE, None)
+    sizes = {name: _size(path) for name, path in here.items()}
+    new = [n for n in here if n not in there or _size(there[n]) != sizes[n]]
+    if new:
+        _need(target, sum(sizes[name] for name in new), "on the drive")
     copied = 0
-    for name, path in here.items():
+    for name in new:
+        path = here[name]
         try:
-            if name in there and there[name].stat().st_size == path.stat().st_size:
-                continue
             copy = target / name
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy_checked(path, copy)
@@ -234,7 +248,6 @@ def copy_edits(source: Path, target: Path, today: datetime) -> int:
         except FileNotFoundError:
             if path.exists():
                 raise
-            # Nobody needs it since a moment ago.
     try:
         gone: dict[str, str] = json.loads(note.read_text("utf-8"))
     except (OSError, ValueError):
@@ -263,10 +276,11 @@ def _finish(raw: Path, rows: dict[str, int], target: Place, made_at: datetime) -
     part.mkdir()
     copy_checked(packed, part / DATABASE)
     copied = 0
-    for name in (EDITS, TABLES):
+    # Music can be large, and a second copy on the same disk would protect nothing.
+    for name in (EDITS, TABLES) if target.same_disk else (EDITS, TABLES, MUSIC):
         (target.folder / name).mkdir(exist_ok=True)
         source = PosixStorage.from_env().root / name
-        copied += copy_edits(source, target.folder / name, made_at)
+        copied += copy_files(source, target.folder / name, made_at)
     about = {
         "made_at": made_at.isoformat(),
         "version": VERSION,

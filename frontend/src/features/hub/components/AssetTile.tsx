@@ -6,6 +6,7 @@ import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
+import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { photoDateLabel } from '../utils'
 
 type AssetTileProps = {
@@ -18,6 +19,8 @@ type AssetTileProps = {
   disabled?: boolean
   /** Shows a placeholder instead of loading the photo. */
   passing?: boolean
+  /** Not yet on the storage at home, so only this server has it. */
+  goesHome?: boolean
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
@@ -100,6 +103,7 @@ export default function AssetTile({
   selected,
   disabled,
   passing,
+  goesHome,
   width = compact ? 128 : 256,
   onClick,
   onSelect,
@@ -122,10 +126,16 @@ export default function AssetTile({
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
 
+  const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
   const typeBadge =
-    type === 'JPEG' ? null : (
-      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-        {type}
+    type === 'JPEG' && !goesHome ? null : (
+      <span className="absolute left-1.5 top-1.5 flex gap-1">
+        {type === 'JPEG' ? null : <span className={badge}>{type}</span>}
+        {goesHome ? (
+          <span className={`${badge} flex items-center`} title="On its way home">
+            <GoesHomeIcon className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
       </span>
     )
 
@@ -150,7 +160,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${goesHome ? ', not at home yet' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'

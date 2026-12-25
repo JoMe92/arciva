@@ -22,7 +22,7 @@ from .. import models, schemas
 from ..db import SessionLocal
 from ..files import replace_patiently
 from ..storage import PosixStorage
-from . import helpers, leases
+from . import helpers, home_files, leases
 from .leases import Held
 from .raw_development import originals_are_there
 from .storage_space import RESERVED_BYTES
@@ -98,7 +98,7 @@ async def input_files(db: AsyncSession, held: Held) -> dict[str, Path] | None:
     if row is None or asset is None:
         return None
     storage = PosixStorage.from_env()
-    original = storage.path_from_key(asset.storage_uri)
+    original = await home_files.bring(storage, asset.storage_uri)
     if original is None:
         return None
     images = storage.edit_images(UUID(row.details["edited"]))

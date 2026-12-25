@@ -16,6 +16,7 @@ final class AppTests: XCTestCase {
     override func setUp() async throws {
         Server.forget()
         Offline.shared.forgetAll()
+        UserDefaults.standard.removeObject(forKey: "app-lock")
         changes = 0
         key = P256.Signing.PrivateKey()
         server = try FakeServer()
@@ -30,6 +31,8 @@ final class AppTests: XCTestCase {
             case "/v1/echo":
                 let cookie = request.headers["cookie"] ?? "none", origin = request.headers["origin"] ?? "none"
                 answer.body = Data("\(cookie)|\(origin)|".utf8) + request.body
+            case "/v1/agent":
+                answer.body = Data((request.headers["user-agent"] ?? "none").utf8)
             case "/v1/size":
                 answer.body = Data("\(request.body.count)".utf8)
             case "/v1/part":
@@ -146,6 +149,9 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(echo, "session=secret|\(server.origin)|hello")
         let missing = try await run("const r = await fetch('/v1/other'); return r.status + (await r.json()).detail") as? String
         XCTAssertEqual(missing, "404From the server")
+        // The server can say in the list of devices that this is the app.
+        let agent = try await run("return await (await fetch('/v1/agent')).text()") as? String
+        XCTAssertTrue(agent?.hasSuffix("ArcivaApp (iPhone)") == true, agent ?? "none")
         let part = try await run("return await (await fetch('/v1/part', {headers: {Range: 'bytes=2-4'}})).text()") as? String
         XCTAssertEqual(part, "bytes=2-4")
         for request in server.requests where !request.path.hasPrefix("/health?nonce=") {
@@ -216,6 +222,79 @@ final class AppTests: XCTestCase {
             "origin": "arciva://server", "hash": "function", "wasm": "true", "canvas": "function",
             "database": "ok", "kept": "1",
         ])
+    }
+
+    func testASmuggledScriptDoesNotRun() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let ran = try await run("""
+            const script = document.createElement('script')
+            script.textContent = 'window.smuggled = true'
+            document.head.append(script)
+            return Boolean(window.smuggled)
+            """) as? Bool
+        XCTAssertEqual(ran, false)
+    }
+
+    func testHidesThePageUntilItIsUnlocked() async throws {
+        let lock = AppLock.shared
+        var questions = 0, isOwner = true
+        lock.owner = AppLock.Owner(isKnown: { true }, isHere: { questions += 1; return isOwner })
+        var time = ContinuousClock.now
+        lock.state = LockState { time }
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let change = { (on: Bool) in
+            try await self.run("return (await Capacitor.nativePromise('ArcivaLock', 'change', {enabled: \(on)})).enabled") as? Bool
+        }
+        let turnedOn = try await change(true)
+        XCTAssertEqual(turnedOn, true)
+        XCTAssertEqual(questions, 1)
+        XCTAssertFalse(lock.isCovered)
+
+        // The overview of open apps shows the cover, but nobody is asked after a short time.
+        let scene = window.windowScene!
+        lock.leave(scene)
+        XCTAssertTrue(lock.isCovered)
+        time += .seconds(10)
+        lock.comeBack()
+        XCTAssertFalse(lock.isCovered)
+
+        isOwner = false
+        lock.leave(scene)
+        time += .seconds(61)
+        lock.comeBack()
+        lock.becomeActive()
+        for _ in 0..<40 where questions < 2 { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(lock.isCovered)
+        // Somebody else cannot turn it off either.
+        let stillOn = try await change(false)
+        XCTAssertEqual(stillOn, true)
+        XCTAssertTrue(lock.isCovered)
+        photographTop(of: scene, "locked")
+
+        isOwner = true
+        lock.leave(scene)
+        lock.comeBack()
+        lock.becomeActive()
+        for _ in 0..<40 where lock.isCovered { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertFalse(lock.isCovered)
+        let turnedOff = try await change(false)
+        XCTAssertEqual(turnedOff, false)
+        lock.owner = .ofDevice
+        lock.state = LockState()
+    }
+
+    /// What lies above the page.
+    private func photographTop(of scene: UIWindowScene, _ name: String) {
+        let top = scene.windows.max { $0.windowLevel < $1.windowLevel }!
+        let picture = UIGraphicsImageRenderer(bounds: top.bounds).image { _ in
+            top.drawHierarchy(in: top.bounds, afterScreenUpdates: true)
+        }
+        let kept = XCTAttachment(image: picture)
+        kept.name = name
+        kept.lifetime = .keepAlways
+        add(kept)
     }
 
     func testPassesFilesToTheApp() async throws {

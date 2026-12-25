@@ -56,6 +56,7 @@ export type OutboxEvent =
   | { type: 'merged'; projectId: string; assetIds: string[] }
 
 const PAUSE_MS = 800
+const STORE_MS = 1000
 const RETRY_MS = [2000, 5000, 15_000, 30_000, 60_000]
 const BATCH = 50
 const TIMEOUT_MS = 60_000
@@ -132,7 +133,11 @@ function publish(patch: Partial<OutboxState> = {}) {
   listeners.forEach((listener) => listener())
 }
 
+let storing: ReturnType<typeof setTimeout> | undefined
+
 function store() {
+  clearTimeout(storing)
+  storing = undefined
   if (!owner) return
   const key = `${STORAGE_KEY}${owner}:${PAGE}`
   try {
@@ -143,6 +148,15 @@ function store() {
     // Full, or switched off. Then the page asks before it is closed.
     stored = false
   }
+}
+
+/**
+ * After something was sent. All that waits is written at once, which takes long for
+ * thousands of photos. Sent twice, a change is still the same.
+ */
+function storeSoon() {
+  if (!entries.size) store()
+  else storing ??= setTimeout(store, STORE_MS)
 }
 
 /** What this account left behind on this device, the newest state of every photo. */
@@ -235,7 +249,7 @@ function settle(sent: Entry[]) {
     else if (newer?.kind === 'marks' && entry.kind === 'marks')
       newer.base &&= { ...newer.base, ...marksNow(entry.marks, newer.base) }
   }
-  store()
+  storeSoon()
 }
 
 /** Only what the user changed. */
@@ -433,6 +447,7 @@ export async function sendNow(): Promise<boolean> {
 
 /** The browser still finishes these requests when the page is gone. */
 function sendWhileClosing() {
+  if (storing !== undefined) store()
   if (!owner || sending) return
   const edits = [...entries.values()].filter((entry) => entry.kind === 'edits' && !isLate(entry))
   const projects = new Set(edits.map((entry) => entry.projectId))

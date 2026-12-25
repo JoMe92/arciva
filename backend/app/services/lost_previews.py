@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
+from ..originals import OriginalAtHome
 from ..storage import PosixStorage
-from . import modern_photos, videos
+from . import home_files, modern_photos, videos
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import (
     DERIVATIVE_SIZES,
@@ -55,7 +56,7 @@ async def make_again(
     """False if they are there. Raises OSError or ValueError."""
     if await asyncio.to_thread(find_preview, asset, storage):
         return False
-    source = storage.path_from_key(asset.storage_uri)
+    source = await home_files.bring(storage, asset.storage_uri)
     if source is None or not source.is_file():
         return False
     pictures, whole = await _pictures(asset, source)
@@ -130,6 +131,8 @@ async def make_all_again(is_quiet: Callable[[], bool]) -> None:
                 storage = PosixStorage.from_env()
                 try:
                     await asyncio.to_thread(storage.location.check_now)
+                    if isinstance(exc, OriginalAtHome):
+                        raise exc
                 except OSError:
                     # The drive is gone, so this photo comes again.
                     await asyncio.sleep(_PAUSE_SECONDS)

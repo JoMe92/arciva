@@ -240,8 +240,9 @@ async def test_photos_of_a_period(client, library, period):
 async def test_statistics_are_gathered_once_the_library_has_grown(
     client, library, TestSessionLocal, monkeypatch
 ):
-    async with TestSessionLocal() as db:
-        engine = db.bind
+    engine = TestSessionLocal.kw["bind"]
+    if engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL gathers its own")
     monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(statistics, "engine", engine)
     assert not await statistics.refresh()

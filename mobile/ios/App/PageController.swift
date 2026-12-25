@@ -19,12 +19,15 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         files = FilesPlugin()
         phone = PhonePlugin(files: files)
         super.init(nibName: nil, bundle: nil)
-        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin(), cards])
+        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin(), cards, LockPlugin()])
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(source, forURLScheme: PageRequest.scheme)
         settings.userContentController.addUserScript(bridge.script(origin: origin))
         settings.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: Bridge.handler)
         settings.allowsInlineMediaPlayback = true
+        // The list of devices then says that this is the app, see `devices.py`. An iPad calls
+        // itself a Mac otherwise.
+        settings.applicationNameForUserAgent = "ArcivaApp (\(UIDevice.current.model))"
         settings.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: settings)
         files.owner = self

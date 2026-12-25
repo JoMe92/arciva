@@ -24,7 +24,7 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     queryKey: ['ai-search', projectId, asked, without],
     queryFn: () => searchByMeaning(asked, projectId, without),
     enabled: active,
-    // Without one of the conditions, the photos stay until the others are here.
+    // Without one of the conditions, the others stay in their place until the answer is here.
     placeholderData: without.length ? keepPreviousData : undefined,
     // New photos do not change results somebody is looking at. Where the AI gave no answer,
     // it may next time.
@@ -33,6 +33,9 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     refetchOnReconnect: false,
     retry: false,
   })
+  // Without a network, the question waits and nothing is fetched yet.
+  const pending = active && (isFetching || (!data && !error))
+  const answer = active && !pending && !error ? data : undefined
   const ask = useCallback(() => {
     if (active && (error || data?.problem)) void refetch()
     else setWithout([])
@@ -61,11 +64,13 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     unknown: data?.missed ?? 0,
     available,
     active,
-    pending: active && isFetching,
+    pending,
     /** The best first, or null while there is no answer. */
-    photos: active && data ? data.photos : null,
+    photos: answer?.photos ?? null,
+    /** Asked, but there is no answer: `MeaningSearchState` takes the place of the photos. */
+    unanswered: active && !answer,
     error:
-      active && !isFetching && error
+      active && !pending && error
         ? withReset(error.message, (error as RequestError).retryAt)
         : null,
     /** What the question says about date, rating or people. */

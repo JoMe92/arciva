@@ -169,7 +169,8 @@ export function MobileGridToolbar({
   onImport,
   sort,
 }: {
-  count: number
+  /** Null while a search has no answer. */
+  count: number | null
   /** False while more photos may come. */
   complete?: boolean
   /** Shown while nothing is being selected. */
@@ -188,9 +189,11 @@ export function MobileGridToolbar({
     ? selectedCount
       ? t('{value} selected', { value: selectedCount })
       : t('Tap photos to select')
-    : !count && !complete
-      ? t('Loading…')
-      : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
+    : count === null
+      ? null
+      : !count && !complete
+        ? t('Loading…')
+        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
     <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
       <span
@@ -219,7 +222,7 @@ export function MobileGridToolbar({
           <button
             type="button"
             onClick={onSelectAll}
-            disabled={complete && selectedCount >= count}
+            disabled={complete && selectedCount >= (count ?? 0)}
             className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
           >
             {t('Select all')}

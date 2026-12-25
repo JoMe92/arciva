@@ -23,6 +23,9 @@ export function photoMonth(photo: Photo) {
   return date ? MONTH.format(new Date(date)) : t('Unknown date')
 }
 
+/** While the search by meaning has no answer. Without matches, all photos would be shown. */
+const NOTHING: ReadonlySet<string> = new Set()
+
 /** Order, search, camera and lens of the photos in a project. The server knows them best. */
 export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   const [order, setOrderState] = useState(storedPhotoOrder)
@@ -57,12 +60,13 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   })
   const none = Boolean(words && !meaning.active && data && !data.length && !isPlaceholderData)
   if (none && noneFor !== words) setNoneFor(words)
-  const found = meaning.photos
-  const matches = useMemo(() => {
+  const { photos: found, unanswered } = meaning
+  const matches = useMemo<ReadonlySet<string> | null>(() => {
+    if (unanswered) return NOTHING
     const matching = active && data ? new Set(data) : null
     if (!found) return matching
     return new Set(matching ? found.filter((id) => matching.has(id)) : found)
-  }, [active, data, found])
+  }, [active, data, found, unanswered])
   /** Places of the photos, the best first. */
   const ranks = useMemo(
     () => (found ? new Map(found.map((id, place) => [id, place])) : null),

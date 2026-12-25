@@ -94,7 +94,7 @@ A pick SHALL only be suggested for photos fit for a portfolio: with a high score
 - **THEN** photos that no longer belong to the best lose the suggestion, while picks of the user stay
 
 ### Requirement: Search by meaning
-Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and either only the look of the photos counts, or a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words.
+Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and either only the look of the photos counts, or a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words. While there is no answer, library and projects MUST NOT show photos or a number of photos, and MUST NOT load the list of all photos.
 
 #### Scenario: Other language, other words
 - **WHEN** a user searches by meaning for "Schmiererei an der Wand"
@@ -115,6 +115,14 @@ Library and projects SHALL find photos for a question in any language, by what t
 #### Scenario: No photo has the words
 - **WHEN** a search for words finds nothing
 - **THEN** the empty page offers the search by meaning
+
+#### Scenario: The search runs
+- **WHEN** a search by meaning has no answer yet, in the library or in a project
+- **THEN** the middle of the page says so in place of the photos, and offers to cancel it
+
+#### Scenario: The search fails
+- **WHEN** a search by meaning ends with an error
+- **THEN** the middle of the page names the reason, and offers to try again and to search for words, instead of showing all photos
 
 ### Requirement: Search by the look
 While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.

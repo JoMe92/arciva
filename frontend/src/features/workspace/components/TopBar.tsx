@@ -729,12 +729,14 @@ export function FiltersDialog({
       onClick={onClose}
       className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
     >
-      {controls.resultCount
-        ? t('Show {value}{value2}', {
-            value: countLabel(controls.resultCount),
-            value2: controls.resultsSoFar ?? '',
-          })
-        : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })}
+      {controls.resultCount === null
+        ? t('Show photos')
+        : controls.resultCount
+          ? t('Show {value}{value2}', {
+              value: countLabel(controls.resultCount),
+              value2: controls.resultsSoFar ?? '',
+            })
+          : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })}
     </button>
   )
   return (

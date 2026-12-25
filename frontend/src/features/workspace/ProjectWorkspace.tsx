@@ -177,6 +177,7 @@ import {
 import { useOutboxEvents } from '../../shared/saving/useOutbox'
 import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
+import MeaningSearchState from '../ai/MeaningSearchState'
 import {
   moveToTrash,
   removeFromProject,
@@ -1798,7 +1799,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     dateFilterActive: Boolean(selectedDayKey),
     clearDateFilter,
     finder,
-    resultCount: visible.length,
+    resultCount: finder.meaning.unanswered ? null : visible.length,
     resultsSoFar: soFar,
   }
   const currentFilters = activeFilters(filterControls)
@@ -1808,6 +1809,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
+
+  const filterSummary = !finder.meaning.unanswered
+    ? t('{value} of {value2}', {
+        value: visible.length,
+        value2: countLabel(unfilteredCount),
+      }) + soFar
+    : finder.meaning.pending
+      ? t('Searching…')
+      : t('No answer')
 
   // Back to the photo that was open the last time.
   const lastPhotoRef = useRef(wantedPhotoId ? null : (visit?.photoId ?? null))
@@ -3529,6 +3539,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </EmptyState>
         )}
       </div>
+    ) : finder.meaning.unanswered ? (
+      <MeaningSearchState meaning={finder.meaning} />
     ) : visible.length === 0 ? (
       <div className="flex h-full items-center justify-center overflow-auto p-6">
         <NoResults
@@ -3735,12 +3747,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' && !isShortLayout ? (
                     <ActiveFilters
                       filters={currentFilters}
-                      summary={
-                        t('{value} of {value2}', {
-                          value: visible.length,
-                          value2: countLabel(unfilteredCount),
-                        }) + soFar
-                      }
+                      summary={filterSummary}
                       onClear={resetFilters}
                       className="mx-2 mt-2"
                     />
@@ -3749,7 +3756,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={visible.length}
+                        count={finder.meaning.unanswered ? null : visible.length}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
@@ -3838,12 +3845,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               {photoOnly || cropping ? null : (
                 <ActiveFilters
                   filters={currentFilters}
-                  summary={
-                    t('{value} of {value2}', {
-                      value: visible.length,
-                      value2: countLabel(unfilteredCount),
-                    }) + soFar
-                  }
+                  summary={filterSummary}
                   onClear={resetFilters}
                   className="m-3"
                 />
@@ -3852,9 +3854,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <>
                   <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
                     <p className="flex items-center gap-1.5">
-                      {countLabel(visible.length)}
-                      {soFar}
-                      {hiddenRejects ? (
+                      {finder.meaning.unanswered ? null : countLabel(visible.length) + soFar}
+                      {hiddenRejects && !finder.meaning.unanswered ? (
                         <>
                           {' · '}
                           <HiddenRejects count={hiddenRejects} onShow={showRejects} />

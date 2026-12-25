@@ -4,6 +4,7 @@ import MeaningSearchBar from '../ai/MeaningSearchBar'
 import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
 import { useAi } from '../ai/useAi'
+import MeaningSearchState from '../ai/MeaningSearchState'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -338,7 +339,7 @@ export default function ImageHubBrowser({
   // Set below, as the search by meaning decides whether words are searched.
   const [noneFor, setNoneFor] = useState('')
   const meaning = useMeaningSearch(search, undefined, noneFor !== search.trim() || !noneFor)
-  const found = meaning.photos
+  const { photos: found, unanswered } = meaning
   const alike = filters.alike
   const listed = useMemo(
     () => (found && alike ? found.filter((id) => alike.includes(id)) : (found ?? alike)),
@@ -380,7 +381,8 @@ export default function ImageHubBrowser({
   const assetQueryKey = [
     'imagehub-assets',
     source,
-    filtersPayload,
+    // Without filters, this would be the list with all photos.
+    unanswered ? 'unanswered' : filtersPayload,
     // The answer for a long list says which photos are in this project.
     ...(currentProjectId ? [currentProjectId] : []),
   ]
@@ -389,7 +391,7 @@ export default function ImageHubBrowser({
   const assetQuery = useInfiniteQuery({
     queryKey: assetQueryKey,
     initialPageParam: null as string | null,
-    enabled: tab !== 'project' || !!activeProjectId,
+    enabled: !unanswered && (tab !== 'project' || !!activeProjectId),
     queryFn: async ({ pageParam }): Promise<ImageHubAssetsPage> => {
       if (!pageParam?.startsWith(COMPACT))
         return fetchImageHubAssets({
@@ -433,6 +435,7 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
+  const totalLabel = !unanswered ? countLabel(total) : meaning.pending ? t('Searching…') : t('No answer')
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -1134,7 +1137,7 @@ export default function ImageHubBrowser({
           : ''}
         {/* On a phone, both numbers would leave no room for the name of the source. */}
         {selectedIds?.size && !compact ? ' · ' : ''}
-        {picked || (selectedIds?.size && compact) ? null : countLabel(total)}
+        {picked || (selectedIds?.size && compact) ? null : totalLabel}
       </span>
       {picking ? (
         <button
@@ -1204,7 +1207,13 @@ export default function ImageHubBrowser({
 
   // Nothing to search or filter.
   const libraryEmpty =
-    !!onImport && tab === 'all' && !filtersPayload && !loading && !assetQuery.error && !tiles.length
+    !!onImport &&
+    tab === 'all' &&
+    !filtersPayload &&
+    !unanswered &&
+    !loading &&
+    !assetQuery.error &&
+    !tiles.length
 
   const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
 
@@ -1275,7 +1284,9 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {libraryEmpty ? null : <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />}
+        {libraryEmpty || unanswered ? null : (
+          <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />
+        )}
         {short && compact ? null : <AnalysisPaused className="px-2" />}
 
         {/* The open panel shows its filters itself. */}
@@ -1286,8 +1297,8 @@ export default function ImageHubBrowser({
               loading
                 ? t('Loading…')
                 : compact && tab === 'all' && activeAlbum
-                  ? `${activeAlbum.name} · ${countLabel(total)}`
-                  : countLabel(total)
+                  ? `${activeAlbum.name} · ${totalLabel}`
+                  : totalLabel
             }
             onClear={clearAll}
           />
@@ -1501,7 +1512,7 @@ export default function ImageHubBrowser({
                   onClick={() => setFiltersOpen(false)}
                   className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
                 >
-                  {assetQuery.isFetching && !tiles.length
+                  {unanswered || (assetQuery.isFetching && !tiles.length)
                     ? t('Show photos')
                     : t('Show {total}', { total: countLabel(total) })}
                 </button>
@@ -1529,6 +1540,9 @@ export default function ImageHubBrowser({
                   onLoadMore={() => projectQuery.fetchNextPage()}
                   isFetchingMore={projectQuery.isFetchingNextPage}
                 />
+              ) : unanswered ? (
+                // The numbers beside dates and folders would be those of all photos.
+                <p className="p-4 text-caption text-text-muted">{totalLabel}</p>
               ) : tab === 'folder' ? (
                 <>
                   <button
@@ -1595,7 +1609,7 @@ export default function ImageHubBrowser({
                 )}
                 {summaryOnTop ? (
                   <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)] sm:hidden">
-                    {countLabel(total)}
+                    {totalLabel}
                   </span>
                 ) : (
                   summary
@@ -1604,7 +1618,9 @@ export default function ImageHubBrowser({
             ) : null}
 
             <div className="min-h-0 flex-1">
-              {assetQuery.error && !tiles.length ? (
+              {unanswered ? (
+                <MeaningSearchState meaning={meaning} />
+              ) : assetQuery.error && !tiles.length ? (
                 message(
                   <>
                     <p role="alert">

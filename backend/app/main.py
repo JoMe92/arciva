@@ -40,7 +40,9 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    color_profiles,
     creations,
+    sounds,
     device_changes,
     moves,
     trash,
@@ -62,7 +64,7 @@ from .routers import (
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
-from .originals import OriginalsUnavailable
+from .originals import OriginalLost, OriginalsUnavailable
 from .services import annotations, home_orders, identity, jobs, setup_code
 from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
@@ -237,6 +239,7 @@ def create_app() -> FastAPI:
             exports.cancel()
             home.cancel()
             await annotations.finish_writing()
+            await jobs.close()
             return
         from backend.worker.local import LocalJobs
 
@@ -290,6 +293,10 @@ def create_app() -> FastAPI:
     async def originals_unavailable(_request, exc: OriginalsUnavailable):
         return JSONResponse({"detail": str(exc)}, status_code=503)
 
+    @app.exception_handler(OriginalLost)
+    async def original_lost(_request, exc: OriginalLost):
+        return JSONResponse({"detail": str(exc)}, status_code=404)
+
     app.include_router(auth.router)
     app.include_router(project_backups.router)
     app.include_router(projects.router)
@@ -299,7 +306,11 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(color_profiles.router)
+    app.include_router(color_profiles.photos_router)
+    app.include_router(color_profiles.tables_router)
     app.include_router(creations.router)
+    app.include_router(sounds.router)
     app.include_router(device_changes.router)
     app.include_router(edit_versions.router)
     app.include_router(smart_albums.router)

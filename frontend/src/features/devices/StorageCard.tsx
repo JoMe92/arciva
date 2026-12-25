@@ -8,7 +8,6 @@ import {
   removeStorage,
   renameStorage,
   type StorageAgent,
-  type StorageState,
 } from '../../shared/api/homeStorage'
 import { formatBytes } from '../../shared/formatBytes'
 import { formatTime } from '../auth/formatTime'
@@ -16,33 +15,8 @@ import { useNow } from '../../shared/hooks/useNow'
 import CompareWords from './CompareWords'
 import { DriveIcon } from './icons'
 import StateSign from './StateSign'
-import { photos, systemName, type Tone } from './words'
+import { photos, STORAGE_STATES, systemName } from './words'
 
-const STATES: Record<StorageState, { word: string; tone: Tone; hint?: string }> = {
-  unconfirmed: {
-    word: 'Waits for you',
-    tone: 'warning',
-    hint: 'It gets nothing until you have compared the words.',
-  },
-  connected: { word: 'Connected', tone: 'good' },
-  away: { word: 'Not there', tone: 'warning' },
-  drive_gone: {
-    word: 'Drive is missing',
-    tone: 'warning',
-    hint: 'The program runs at home, but its folder is empty or cannot be written to.',
-  },
-  taken_over: {
-    word: 'Used by another server',
-    tone: 'warning',
-    hint: 'Another Arciva has taken over the folder. It accepts nothing from this server any more.',
-  },
-  full: {
-    word: 'Full',
-    tone: 'warning',
-    hint: 'There is too little free space at home. New photos stay on this server.',
-  },
-  stopped: { word: 'Off', tone: 'quiet' },
-}
 const TWO_DAYS_MS = 2 * 24 * 3600_000
 const SHOWN_NAMES = 5
 
@@ -67,7 +41,7 @@ export default function StorageCard({
   })
   const remove = useMutation({ mutationFn: () => removeStorage(agent.id), ...settled })
   const check = useMutation({ mutationFn: () => checkStorage(agent.id) })
-  const { word, tone, hint } = STATES[agent.state]
+  const { word, tone, hint } = STORAGE_STATES[agent.state]
   const isNew = agent.state === 'unconfirmed'
   const lateBackup =
     !isNew &&

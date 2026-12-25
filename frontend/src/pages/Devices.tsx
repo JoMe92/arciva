@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import { useAuth } from '../features/auth/AuthContext'
 import LoggedIn from '../features/auth/Devices'
 import BackupCard from '../features/devices/BackupCard'
@@ -83,8 +84,8 @@ export default function Devices() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title="Devices" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-4xl flex-col gap-8 px-3 py-4 lg:px-6 lg:py-8">
-          {compact ? null : <h1 className="text-title">Devices</h1>}
+        <div className="page page--reading flex flex-col gap-8">
+          <PageTitle>Devices</PageTitle>
           {invited ? (
             <p role="status" className="message">
               This link connects a computer. Paste it into the desktop application of Arciva there,

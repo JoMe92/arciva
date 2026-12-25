@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..files import replace_patiently
+from ..originals import OriginalAtHome
 from ..storage import PosixStorage
 from . import home_files, modern_photos, videos
 from .raw_reader import RawReaderService
@@ -138,6 +139,17 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
     return path if path and path.exists() else None
+
+
+async def bring_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """Like `find_full_size`, also if the original has to come from home.
+
+    That takes a while, so the database must be closed.
+    Raises OriginalsUnavailable and OriginalLost."""
+    try:
+        return find_full_size(asset, storage)
+    except OriginalAtHome:
+        return await home_files.bring(storage, asset.storage_uri)
 
 
 def replace_file(path: Path, data: bytes) -> None:

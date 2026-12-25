@@ -178,7 +178,7 @@ async def test_what_cannot_be_exported(
     async with TestSessionLocal() as db:
         (await db.get(models.Asset, asset.id)).format = "MP4"
         await db.commit()
-    assert "Videos" in await refused(_photo(asset.id))
+    assert "Videos can only be in films" in await refused(_photo(asset.id))
 
 
 @pytest.mark.asyncio

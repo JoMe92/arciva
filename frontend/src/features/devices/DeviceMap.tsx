@@ -5,7 +5,7 @@ import { fetchHomeStorage, HOME_KEY } from '../../shared/api/homeStorage'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ComputerIcon, DriveIcon, ServerIcon } from './icons'
 import StateSign from './StateSign'
-import type { Tone } from './words'
+import { STORAGE_STATES, type Tone } from './words'
 
 type Part = {
   Icon: ComponentType<SVGProps<SVGSVGElement>>
@@ -39,7 +39,6 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
   })
   const { data: home, isPending } = useQuery({ queryKey: HOME_KEY, queryFn: fetchHomeStorage })
   const nas = home?.agents.find(({ is_main, state }) => is_main && state !== 'unconfirmed')
-  const isHome = nas?.state === 'connected' || nas?.state === 'full'
   const isThere = !place || place.state === 'connected'
   const word = place?.state === 'taken_over' ? 'Used by another server' : 'Not connected'
   const works = data.work.some((work) => work.in_work_here)
@@ -56,8 +55,8 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
         Icon: DriveIcon,
         role: 'Photos at home',
         name: nas.name,
-        word: isHome ? 'Connected' : 'Not connected',
-        tone: isHome ? 'good' : 'warning',
+        word: STORAGE_STATES[nas.state].word,
+        tone: STORAGE_STATES[nas.state].tone,
       }
     : {
         Icon: DriveIcon,

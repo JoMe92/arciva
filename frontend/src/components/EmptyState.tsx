@@ -18,7 +18,6 @@ export default function EmptyState({
   secondAction?: EmptyStateAction
   extra?: React.ReactNode
 }) {
-  const button = 'h-11 rounded-full border px-5 text-sm font-semibold'
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 p-6 text-center short:py-2">
       <span
@@ -32,20 +31,12 @@ export default function EmptyState({
       {action || secondAction ? (
         <div className="mt-1 flex flex-wrap justify-center gap-2">
           {action ? (
-            <button
-              type="button"
-              onClick={action.onSelect}
-              className={`${button} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]`}
-            >
+            <button type="button" onClick={action.onSelect} className="btn btn--primary">
               {action.label}
             </button>
           ) : null}
           {secondAction ? (
-            <button
-              type="button"
-              onClick={secondAction.onSelect}
-              className={`${button} border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] hover:border-[var(--text-muted,#6B645B)]`}
-            >
+            <button type="button" onClick={secondAction.onSelect} className="btn btn--secondary">
               {secondAction.label}
             </button>
           ) : null}

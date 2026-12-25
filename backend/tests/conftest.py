@@ -45,6 +45,14 @@ def own_lock_for_names(monkeypatch):
     monkeypatch.setattr(shared_work, "_handing_out", asyncio.Lock())
 
 
+@pytest.fixture(autouse=True)
+def own_connection_for_jobs(monkeypatch):
+    # Otherwise, a test gets the replacement for Redis of an earlier one.
+    from backend.app.services import jobs
+
+    monkeypatch.setattr(jobs, "_pool", None)
+
+
 @pytest.fixture(scope="session")
 def temp_fs_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("filestore")
@@ -82,6 +90,7 @@ def test_settings(temp_fs_root):
         max_catalog_mb = 5
         worker_concurrency = 1
         logs_dir = str(temp_fs_root / "logs")
+        exiftool_path = "exiftool"
         edit_models_dir = str(temp_fs_root / "models")
         export_retention_hours = 24
         trash_retention_days = 30

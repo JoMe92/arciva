@@ -33,6 +33,7 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   selection: false,
   selection_limit: null,
   selection_sent_at: null,
+  selection_new: false,
   chosen: 0,
   ...patch,
 })
@@ -94,6 +95,13 @@ describe('Galleries', () => {
         selection_limit: null,
       })
     )
+  })
+
+  it('leads to a selection that was sent without photos', async () => {
+    const sent = { selection_sent_at: '2026-12-24T13:00:00Z', selection_new: true }
+    show([gallery(), gallery({ id: 'two', title: 'Alps', ...sent })])
+    expect(await screen.findByRole('button', { name: 'Selection of Alps' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Selection of Norway' })).toBeNull()
   })
 
   it('asks before it deletes', async () => {

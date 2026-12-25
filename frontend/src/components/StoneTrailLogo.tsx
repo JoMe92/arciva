@@ -37,7 +37,7 @@ export function StoneTrailLogo({
         >
           <span className="font-semibold">{title}</span>
           {slogan ? (
-            <span className="stone-trail-logo__slogan text-[10px] font-normal uppercase tracking-[0.2em] leading-tight text-[var(--text-muted,#6B645B)]">
+            <span className="stone-trail-logo__slogan text-[11px] font-normal uppercase tracking-[0.2em] leading-tight text-[var(--text-muted,#6B645B)]">
               {slogan}
             </span>
           ) : null}

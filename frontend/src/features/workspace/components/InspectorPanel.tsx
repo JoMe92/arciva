@@ -49,6 +49,7 @@ type QuickFixControlsProps = {
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
   onApplyLook?: (look: QuickFixState) => void
+  onUseChart?: () => void
   versions?: VersionsOf
   previewBusy: boolean
   onAdjustingChange?: (adjusting: boolean) => void
@@ -324,7 +325,7 @@ export function InspectorPanel({
                   aria-label="Collapse photo panel"
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -426,7 +427,7 @@ export function InspectorPanel({
                       <ul className="space-y-1 rounded-[12px] border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] px-3 py-2 text-[11px] text-[var(--warning-text,#92400E)]">
                         {metadataWarnings.map((warning) => (
                           <li key={warning} className="flex items-start gap-2">
-                            <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[10px]">
+                            <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[11px]">
                               !
                             </span>
                             <span className="flex-1 break-words">{warning}</span>
@@ -507,6 +508,7 @@ export function InspectorPanel({
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => {})}
                 onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => {})}
                 onApplyLook={quickFixControls?.onApplyLook}
+                onUseChart={quickFixControls?.onUseChart}
                 versions={quickFixControls?.versions}
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 onLiveStateChange={handleLiveQuickFixState}

@@ -21,5 +21,6 @@ If an app shows web pages of its own, they usually have an address such as `http
 - The interface opens without a connection.
 - Data that the interface stores on the device belongs to one server. Changing the server starts with an empty one.
 - The app and the server can have different versions. The API has to stay compatible with older apps.
-- New paths of the API outside `/v1` have to be added to `ServerRequests.kt`.
+- New paths of the API outside `/v1` have to be added to `ServerRequests.kt` and `PageRequest.swift`.
+- iOS does not let an app answer for a web address. There, the interface has the address `arciva://server`, and the app passes its requests on to the server and keeps the login. This needs little code, so the app for iPhone works without Capacitor and gives the interface the same functions itself.
 - HTTP is allowed, because many servers at home have no HTTPS. The app tries it on its own only for addresses in a home network.

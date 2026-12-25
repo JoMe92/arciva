@@ -1,0 +1,241 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import ModalShell from '../../components/modals/ModalShell'
+import {
+  addColorProfile,
+  changeColorProfile,
+  fetchColorProfiles,
+  type Triple,
+} from '../../shared/api/colorProfiles'
+import type { CalibrationValues } from '../../shared/api/profiles'
+import { ChartFinder } from './ChartFinder'
+import {
+  calibrationForEdits,
+  kelvinText,
+  lightName,
+  neutralForEdits,
+  PROFILES_KEY,
+  withLight,
+} from './colorValues'
+import { useColorChart } from './useColorChart'
+
+const FORM_ID = 'color-chart-form'
+const NEW = 'new'
+
+/** The photos that get what was measured. */
+export type ChartScope = 'photo' | 'selection' | 'camera'
+export type ChartChange = {
+  /** Undefined if the photos keep theirs. */
+  calibration?: CalibrationValues
+  neutral?: Triple
+}
+
+/** Calibrates a camera with a photo of a color chart. */
+export function ChartDialog({
+  photo,
+  src,
+  selectionCount,
+  onApply,
+  onClose,
+}: {
+  photo: { id: string; name: string }
+  src: string
+  /** RAW photos that are selected together with this one. */
+  selectionCount: number
+  /** Rejects with the reason if the photos could not be changed. */
+  onApply: (change: ChartChange, scope: ChartScope, camera: string | null) => Promise<void>
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const state = useColorChart(photo.id, 'camera')
+  const { chart, edition } = state
+  const { data: profiles = [] } = useQuery({
+    queryKey: PROFILES_KEY,
+    queryFn: fetchColorProfiles,
+  })
+  const own = profiles.filter(
+    (profile) => profile.kind === 'calibration' && profile.camera === (chart?.camera ?? null)
+  )
+
+  const [calibrates, setCalibrates] = useState(true)
+  const [balances, setBalances] = useState(true)
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [name, setName] = useState<string | null>(null)
+  const [label, setLabel] = useState<string | null>(null)
+  const [scope, setScope] = useState<ChartScope>(selectionCount > 1 ? 'selection' : 'photo')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // A second photo of the same camera usually adds another light.
+  const target = own.find(({ id }) => id === (chosen ?? own[0]?.id))
+  const wantedLabel = label ?? lightName(chart?.kelvin ?? null)
+  const wantedName = name ?? chart?.camera ?? 'My camera'
+  const usable = Boolean(chart?.raw && chart.reading && !state.busy)
+  const ready = usable && (calibrates || balances) && Boolean(target || wantedName.trim())
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!ready || saving || !chart) return
+    setSaving(true)
+    setError(null)
+    try {
+      const change: ChartChange = {}
+      if (calibrates) {
+        const calibration = withLight(target?.calibration, chart, wantedLabel, edition)
+        const saved = target
+          ? await changeColorProfile(target.id, { calibration })
+          : await addColorProfile({
+              kind: 'calibration',
+              name: wantedName.trim(),
+              camera: chart.camera,
+              calibration,
+            })
+        void queryClient.invalidateQueries({ queryKey: PROFILES_KEY })
+        // If applying it fails, trying again must not make a second one.
+        setChosen(saved.id)
+        change.calibration = calibrationForEdits(saved)
+      }
+      if (balances && chart.neutral) change.neutral = neutralForEdits(chart.neutral)
+      await onApply(change, scope, chart.camera)
+      onClose()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The calibration could not be saved.')
+      setSaving(false)
+    }
+  }
+
+  const scopes: { value: ChartScope; label: string }[] = [
+    { value: 'photo', label: 'Only this photo' },
+    ...(selectionCount > 1
+      ? [{ value: 'selection' as const, label: `The ${selectionCount} selected RAW photos` }]
+      : []),
+    ...(chart?.camera
+      ? [
+          {
+            value: 'camera' as const,
+            label: `All RAW photos of the ${chart.camera} in this project`,
+          },
+        ]
+      : []),
+  ]
+
+  return (
+    <ModalShell
+      title="Use a color chart"
+      subtitle={photo.name}
+      wide
+      onClose={onClose}
+      closeDisabled={saving}
+      formId={FORM_ID}
+      primaryLabel={saving ? 'Applying…' : calibrates ? 'Save and apply' : 'Apply'}
+      primaryDisabled={!ready || saving}
+    >
+      <ChartFinder src={src} state={state} shows="calibration">
+        {chart?.reading && !chart.raw ? (
+          <p className="message message--warning">
+            Only RAW photos that Arciva can develop calibrate a camera. In this file, the camera has
+            already changed the colors.
+          </p>
+        ) : null}
+        {chart?.reading && chart.raw ? (
+          <form id={FORM_ID} onSubmit={save} className="space-y-4">
+            <fieldset className="space-y-1">
+              <legend className="field-label">Take from the chart</legend>
+              <label className="flex min-h-control items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-primary"
+                  checked={calibrates}
+                  onChange={(event) => setCalibrates(event.target.checked)}
+                />
+                True colors of the camera
+              </label>
+              <label className="flex min-h-control items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-primary"
+                  checked={balances}
+                  onChange={(event) => setBalances(event.target.checked)}
+                />
+                <span>
+                  White balance
+                  <span className="field-hint block">Suits photos in the same light only.</span>
+                </span>
+              </label>
+            </fieldset>
+            {calibrates ? (
+              <>
+                {own.length ? (
+                  <label className="field-label">
+                    Calibration
+                    <select
+                      className="field"
+                      value={target?.id ?? NEW}
+                      onChange={(event) => setChosen(event.target.value)}
+                    >
+                      {own.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          Add to {profile.name}
+                        </option>
+                      ))}
+                      <option value={NEW}>New calibration</option>
+                    </select>
+                  </label>
+                ) : null}
+                {target ? null : (
+                  <label className="field-label">
+                    Name
+                    <input
+                      className="field"
+                      value={wantedName}
+                      maxLength={80}
+                      autoComplete="off"
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </label>
+                )}
+                <label className="field-label">
+                  Light
+                  <input
+                    className="field"
+                    value={wantedLabel}
+                    maxLength={60}
+                    autoComplete="off"
+                    onChange={(event) => setLabel(event.target.value)}
+                  />
+                </label>
+                <p className="field-hint">
+                  {chart.kelvin ? `Measured: about ${kelvinText(chart.kelvin)}. ` : ''}
+                  With charts in daylight and lamp light, one calibration suits every light between
+                  them.
+                  {target?.calibration?.lights.some((light) => light.label === wantedLabel.trim())
+                    ? ' This replaces the light of the same name.'
+                    : ''}
+                </p>
+              </>
+            ) : null}
+            <label className="field-label">
+              Apply to
+              <select
+                className="field"
+                value={scope}
+                onChange={(event) => setScope(event.target.value as ChartScope)}
+              >
+                {scopes.map(({ value, label: text }) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {error ? (
+              <p role="alert" className="field-error">
+                {error}
+              </p>
+            ) : null}
+          </form>
+        ) : null}
+      </ChartFinder>
+    </ModalShell>
+  )
+}

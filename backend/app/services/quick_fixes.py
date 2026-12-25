@@ -14,6 +14,18 @@ from ..storage import PosixStorage
 from . import edit_images
 from .metadata_states import new_state
 
+#: Stay if they are not mentioned: a page from before an update does not know them and
+#: must not delete them.
+KEPT = (
+    "film",
+    "layers",
+    "retouch",
+    "lut",
+    "ownProfile",
+    "calibration",
+    "neutral",
+)
+
 
 def merged_edits(
     saved: dict[str, Any] | None, adjustments: schemas.QuickFixAdjustments
@@ -21,8 +33,7 @@ def merged_edits(
     """The edits of a photo with these adjustments in place of the earlier ones."""
     edits = dict(saved or {})
     payload = adjustments.model_dump(mode="json", exclude_none=True)
-    # A page from before an update does not know these and must not delete them.
-    for name in ("film", "layers", "retouch"):
+    for name in KEPT:
         if name not in adjustments.model_fields_set:
             payload[name] = (edits.get("quick_fix") or {}).get(name)
         if not payload.get(name):
@@ -74,7 +85,7 @@ async def save_many(
         if link is None:
             reason = "The photo is no longer in this project."
         elif edit_images.missing(storage, item.asset_id, item.adjustments):
-            reason = "An image of these edits is missing."
+            reason = "A file of these edits is missing."
         elif (
             item.age_seconds is not None
             and state is not None

@@ -41,6 +41,7 @@ export default function PhotoMap() {
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title="Map" />
       <main className="safe-x flex min-h-0 flex-1 flex-col lg:flex-row">
+        {compact ? null : <h1 className="sr-only">Map</h1>}
         {error && !places.data ? (
           <div className="m-auto text-center text-sm">
             <p role="alert">Could not load the map. {error.message}</p>

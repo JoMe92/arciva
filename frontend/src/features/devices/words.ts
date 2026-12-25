@@ -1,4 +1,5 @@
 import type { Helper, HelperState, Helping, WorkKind } from '../../shared/api/helpers'
+import type { StorageState } from '../../shared/api/homeStorage'
 import { formatTime } from '../auth/formatTime'
 
 export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
@@ -22,6 +23,33 @@ export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
 
 /** How much the state asks for: none, attention, or that all is well. */
 export type Tone = 'good' | 'quiet' | 'warning'
+
+/** The storage at home, on its card and in the overview. */
+export const STORAGE_STATES: Record<StorageState, { word: string; tone: Tone; hint?: string }> = {
+  unconfirmed: {
+    word: 'Waits for you',
+    tone: 'warning',
+    hint: 'It gets nothing until you have compared the words.',
+  },
+  connected: { word: 'Connected', tone: 'good' },
+  away: { word: 'Not there', tone: 'warning' },
+  drive_gone: {
+    word: 'Drive is missing',
+    tone: 'warning',
+    hint: 'The program runs at home, but its folder is empty or cannot be written to.',
+  },
+  taken_over: {
+    word: 'Used by another server',
+    tone: 'warning',
+    hint: 'Another Arciva has taken over the folder. It accepts nothing from this server any more.',
+  },
+  full: {
+    word: 'Full',
+    tone: 'warning',
+    hint: 'There is too little free space at home. New photos stay on this server.',
+  },
+  stopped: { word: 'Off', tone: 'quiet' },
+}
 
 const STATES: Record<HelperState, { word: string; tone: Tone }> = {
   working: { word: 'Working', tone: 'good' },

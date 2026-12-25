@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm.exc import StaleDataError
@@ -13,7 +14,6 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..middleware import STREAMED
 from .. import models, schemas
-from ..originals import OriginalAtHome, OriginalLost
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
@@ -29,15 +29,17 @@ from ..services import (
     camera_profiles,
     derivatives,
     developing,
+    dust,
     edit_images,
     home_files,
     jobs,
     library,
+    lookup_tables,
     quick_fixes,
     suggestions,
     videos,
 )
-from ..services.raw_reader import RawReaderService
+from ..services.raw_reader import raw_file
 from ..services.storage_space import room_for
 from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
@@ -349,7 +351,7 @@ async def get_video(
         raise HTTPException(404, "This is no video.")
     # Playing takes a while and needs no connection to the database.
     await db.close()
-    path = await _bring(asset.storage_uri)
+    path = await home_files.bring(PosixStorage.from_env(), asset.storage_uri)
     if not path or not path.exists():
         raise HTTPException(404, "The original is not available.")
     return FileResponse(
@@ -361,20 +363,18 @@ async def get_video(
     )
 
 
-async def _bring(storage_key: str | None) -> Path | None:
-    """The original. It may have to come from home, so the database must be closed."""
-    try:
-        return await home_files.bring(PosixStorage.from_env(), storage_key)
-    except OriginalLost as exc:
-        raise HTTPException(404, str(exc)) from exc
+async def _all_pixels(
+    asset: models.Asset, storage: PosixStorage, profile: str | None
+) -> tuple[Path | None, str | None]:
+    """A file with all pixels, and the profile if it is a RAW file to develop.
 
-
-async def _raw_file(asset: models.Asset) -> Path | None:
-    """The RAW file of a photo, if it is one."""
-    if not RawReaderService().supports(Path(asset.original_filename or "")):
-        return None
-    path = await _bring(asset.storage_uri)
-    return path if path and path.exists() else None
+    It may have to come from home, so the database must be closed."""
+    source = await derivatives.bring_full_size(asset, storage)
+    if source is None and profile is None:
+        # Read at home, which does not send the large picture of a RAW photo.
+        profile = camera_profiles.STANDARD
+    sensor = await raw_file(asset, storage) if profile else None
+    return (sensor, profile) if sensor else (source, None)
 
 
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
@@ -386,7 +386,7 @@ async def list_profiles(
     """The camera profiles for a RAW photo, those of its camera first."""
     asset = await _ready_asset(db, asset_id, current_user)
     await db.close()
-    source = await _raw_file(asset)
+    source = await raw_file(asset, PosixStorage.from_env())
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
     photo = await developer.read(source)
@@ -414,16 +414,26 @@ async def get_developed(
     asset_id: UUID,
     profile: str,
     size: Literal["preview", "thumb"],
+    values: str | None = Query(default=None, max_length=6000),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    """A RAW photo with a camera profile, without its other edits."""
+    """A RAW photo with a camera profile, without its other edits. `values` is JSON with
+    what else belongs to the development: a profile of the user, a calibration, and what
+    is gray."""
     if profile not in camera_profiles.PROFILES:
         raise HTTPException(404, "This profile does not exist.")
+    if values:
+        try:
+            wanted = schemas.Development.model_validate_json(values)
+        except ValidationError:
+            raise HTTPException(422, "These values cannot be used.") from None
+        wanted.profile = profile
+        profile = camera_profiles.development(wanted) or profile
     asset = await _ready_asset(db, asset_id, current_user)
     # Reading a RAW file takes a while and needs no connection to the database.
     await db.close()
-    source = await _raw_file(asset)
+    source = await raw_file(asset, PosixStorage.from_env())
     if not source:
         raise HTTPException(404, "This photo has no RAW file.")
     try:
@@ -447,26 +457,17 @@ async def get_region(
     storage = PosixStorage.from_env()
     # Rendering takes a while and needs no connection to the database.
     await db.close()
-    try:
-        source = derivatives.find_full_size(asset, storage)
-    except OriginalAtHome:
-        source = await _bring(asset.storage_uri)
     # The standard is what the photo was imported with.
-    profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    profile = camera_profiles.development(body.adjustments)
     is_film = bool(body.adjustments and body.adjustments.film)
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
-    if source is None and profile is None:
-        # Read at home, which does not send the large picture of a RAW photo.
-        profile = camera_profiles.STANDARD
-    raw_file = await _raw_file(asset) if profile else None
-    if raw_file:
-        source = raw_file
+    source, developed_with = await _all_pixels(asset, storage, profile)
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
-        body.adjustments.model_dump_json(exclude_none=True, exclude={"profile"})
+        lookup_tables.for_renderer(storage, body.adjustments)
         if body.adjustments
         else None
     )
@@ -474,7 +475,7 @@ async def get_region(
         source,
         adjustments,
         asset.turn or 0,
-        profile if raw_file else None,
+        developed_with,
         storage.edit_images(asset.id),
         is_film,
     )
@@ -487,6 +488,51 @@ async def get_region(
         raise HTTPException(422, "This part cannot be shown.") from None
     return Response(
         jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
+
+
+@router.post(
+    "/assets/{asset_id}/dust",
+    response_model=schemas.FoundDustOut,
+    response_model_exclude_none=True,
+)
+async def find_dust(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.FoundDustOut:
+    """The dust on the sensor that is seen in a photo, as repairs that cover it."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    storage = PosixStorage.from_env()
+    # Looking takes a while and needs no connection to the database.
+    await db.close()
+    source, profile = await _all_pixels(asset, storage, None)
+    if not source:
+        raise HTTPException(404, "The original is not available.")
+    key = PhotoKey(source, None, asset.turn or 0, profile)
+    try:
+        photo = await full_photos.whole(key, dust.LONG_EDGE)
+        found = await dust.find(photo)
+    except (RawPyAdapterError, ValueError, OSError) as exc:
+        logger.warning("find_dust: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This photo cannot be searched.") from None
+    return schemas.FoundDustOut(
+        spots=[
+            schemas.DustSpot(
+                confidence=round(repair.confidence, 3),
+                repair=schemas.Repair(
+                    type="heal",
+                    strokes=[
+                        schemas.BrushStroke(
+                            points=repair.points, radius=repair.radius, hardness=0.7
+                        )
+                    ],
+                    offset=repair.offset,
+                    dust=True,
+                ),
+            )
+            for repair in found
+        ]
     )
 
 
@@ -994,7 +1040,7 @@ async def save_quick_fix(
         metadata = await ensure_state_for_link(db, link)
 
     if edit_images.missing(PosixStorage.from_env(), asset_id, body):
-        raise HTTPException(422, "An image of these edits is missing.")
+        raise HTTPException(422, "A file of these edits is missing.")
 
     try:
         metadata.edits = quick_fixes.merged_edits(metadata.edits, body)

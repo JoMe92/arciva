@@ -10,7 +10,7 @@ import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full bg-[var(--sand-100,#F3EBDD)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]${
+      className={`inline-flex items-center justify-center rounded-full bg-[var(--sand-100,#F3EBDD)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]${
         className ? ` ${className}` : ''
       }`}
     >
@@ -197,8 +197,8 @@ export type BadgeConfig = {
 }
 
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
-  success: 'bg-[var(--success,#34B37A)] text-white',
-  warning: 'bg-[var(--warning,#E4AD07)] text-[var(--text,#1F1E1B)]',
+  success: 'bg-success text-on-state',
+  warning: 'bg-warning text-on-state',
   danger: 'bg-[var(--danger-fill,#B42318)] text-white',
   muted: 'bg-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]',
   accent: 'bg-[var(--accent,#D7C5A6)] text-[var(--on-accent,#3A2F23)]',
@@ -217,7 +217,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[10px] font-semibold tracking-wide ${BADGE_TONE_STYLES[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[11px] font-semibold tracking-wide ${BADGE_TONE_STYLES[tone]}`}
       aria-label={ariaLabel ?? label}
     >
       {icon ? <span aria-hidden>{icon}</span> : null}

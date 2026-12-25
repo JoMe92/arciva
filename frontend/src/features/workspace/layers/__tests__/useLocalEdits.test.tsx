@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   exactMask: vi.fn(),
   storeEditImage: vi.fn(),
   renderColor: vi.fn(),
+  findDust: vi.fn(),
+}))
+vi.mock('../../../../shared/api/editTools', async (original) => ({
+  ...(await original<object>()),
+  findDust: mocks.findDust,
 }))
 vi.mock('../../models/objectModels', () => ({ findObject: mocks.findObject }))
 vi.mock('../../models/removal', () => ({ removeFromPhoto: mocks.removeFromPhoto }))
@@ -37,7 +42,7 @@ const open = () =>
   renderHook(() => {
     const [state, setState] = useState<QuickFixState>(createDefaultQuickFixState)
     const local = useLocalEdits({ source, state, onChange: setState, onLive: () => undefined })
-    return { state, local }
+    return { state, local, slide: setState }
   }).result
 
 beforeEach(() => {
@@ -141,5 +146,69 @@ describe('remove', () => {
     act(() => hook.current.local.remove(stroke))
     await waitFor(() => expect(hook.current.local.error).toBe(reason.message))
     expect(hook.current.state.retouch).toEqual([])
+  })
+})
+
+describe('dust', () => {
+  const spot = (x: number, confidence: number) => ({
+    confidence,
+    repair: {
+      type: 'heal',
+      strokes: [{ points: [x, 0.5], radius: 0.01, hardness: 0.7, opacity: 1, erase: false }],
+      offset: [0, 0.1],
+      opacity: 1,
+      dust: true,
+    },
+  })
+  const search = async () => {
+    const hook = open()
+    act(() => hook.current.local.selectTool({ type: 'dust' }))
+    act(() => hook.current.local.removeDust())
+    await waitFor(() => expect(hook.current.local.working).toBe(false))
+    return hook
+  }
+  const places = (hook: ReturnType<typeof open>) =>
+    hook.current.state.retouch.map((step) => step.type !== 'patch' && step.strokes[0].points[0])
+
+  it('is covered in one step, and can be brought back', async () => {
+    mocks.findDust.mockReset().mockResolvedValue([spot(0.1, 0.9), spot(0.3, 0.7), spot(0.6, 0.3)])
+    const hook = await search()
+    expect(mocks.findDust).toHaveBeenCalledWith('a')
+    expect(places(hook)).toEqual([0.1, 0.3])
+    act(() => hook.current.local.restoreDust())
+    expect(places(hook)).toEqual([])
+  })
+
+  it('does not come back after a spot was deleted', async () => {
+    mocks.findDust.mockReset().mockResolvedValue([spot(0.1, 0.9), spot(0.3, 0.7), spot(0.6, 0.3)])
+    const hook = await search()
+    act(() => hook.current.local.removeStep(0))
+    expect(places(hook)).toEqual([0.3])
+    act(() => hook.current.slide(hook.current.local.changeSensitivity(1)))
+    expect(places(hook)).toEqual([0.3, 0.6])
+  })
+
+  it('can be painted over spot by spot, without marks that are in the way', async () => {
+    const hook = open()
+    const paint = async (x: number) => {
+      const stroke = { points: [x, 0.5], radius: 0.01, hardness: 0.5, opacity: 1, erase: false }
+      act(() => hook.current.local.addRepair('heal', stroke))
+      await waitFor(() => expect(hook.current.local.working).toBe(false))
+    }
+    act(() => hook.current.local.selectTool({ type: 'dust' }))
+    await paint(0.2)
+    await paint(0.25)
+    expect(places(hook)).toEqual([0.2, 0.25])
+    expect(hook.current.local.step).toBeNull()
+    act(() => hook.current.local.selectTool({ type: 'heal' }))
+    await paint(0.7)
+    expect(hook.current.local.step).toBe(2)
+  })
+
+  it('says so if the server cannot search', async () => {
+    mocks.findDust.mockReset().mockRejectedValue(new Error('offline'))
+    const hook = await search()
+    expect(hook.current.local.error).toMatch(/^Removing dust did not work/)
+    expect(hook.current.local.dust).toBeNull()
   })
 })

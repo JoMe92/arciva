@@ -1394,6 +1394,11 @@ async def test_all_that_needs_originals_fetches_them(
         answer = await client.post(f"/v1/assets/{ids[1]}/region", json=part)
         assert answer.status_code == 200, answer.text
 
+        for tool in ("dust", "color-chart"):
+            await take_away()
+            answer = await client.post(f"/v1/assets/{ids[1]}/{tool}", json={})
+            assert answer.status_code == 200, (tool, answer.text)
+
         await take_away()
         job, picture = await _export(client, project, photos[0])
         assert picture is not None and picture.size == (900, 600), job

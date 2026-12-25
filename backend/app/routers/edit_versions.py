@@ -66,7 +66,7 @@ async def save_version(
 ) -> schemas.EditVersionOut:
     """Keep edits under a name, or replace the version of the same name."""
     if edit_images.missing(PosixStorage.from_env(), asset_id, body.adjustments):
-        raise HTTPException(422, "An image of these edits is missing.")
+        raise HTTPException(422, "A file of these edits is missing.")
     version = await db.scalar(
         select(models.EditVersion).where(
             models.EditVersion.link_id == link_id,

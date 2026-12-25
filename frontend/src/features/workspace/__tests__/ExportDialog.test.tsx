@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportDialog } from '../ExportDialog'
 import { exportAsImages, exportSelectedPhotos } from '../../../shared/api/exports'
@@ -248,5 +248,31 @@ describe('ExportDialog', () => {
     expect(await screen.findByText('broken.jpg')).toBeInTheDocument()
     expect(screen.getByText(/1 photo could not be read and was left/)).toBeInTheDocument()
     expect(screen.getByText('2 photos in a ZIP archive')).toBeInTheDocument()
+  })
+
+  it('makes the files on the device while there is no connection', async () => {
+    const connection = (connected: boolean) =>
+      act(
+        () =>
+          void window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected }))
+      )
+    const onDevice = vi.fn(async () => [new File(['x'], 'a.jpg', { type: 'image/jpeg' })])
+    render(
+      <ExportDialog
+        isOpen
+        photos={[photo('a'), photo('b')]}
+        projectId="project"
+        onClose={() => {}}
+        onDevice={onDevice}
+      />
+    )
+    expect(screen.queryByText(/Without a connection/)).toBeNull()
+    connection(false)
+    expect(screen.getByText(/Without a connection/)).toBeTruthy()
+    start()
+    await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('blob:x', 'a.jpg'))
+    expect(onDevice).toHaveBeenCalledOnce()
+    expect(exportSelectedPhotos).not.toHaveBeenCalled()
+    connection(true)
   })
 })

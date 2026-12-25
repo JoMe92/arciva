@@ -17,7 +17,7 @@ export default function AnalysisPaused({ className = '' }: { className?: string 
       </p>
       <button
         type="button"
-        onClick={() => setAgentSettings(true)}
+        onClick={() => setAgentSettings(true, 'ai')}
         className="min-h-11 font-semibold underline underline-offset-4 lg:min-h-8"
       >
         AI settings

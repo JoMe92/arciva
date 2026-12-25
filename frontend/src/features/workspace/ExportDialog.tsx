@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { SkippedPhotos } from './SkippedPhotos'
@@ -10,6 +10,7 @@ import {
 } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
+import { isConnected, subscribeConnection } from '../../shared/offline'
 import { canShare, prefersSharing } from '../../shared/share'
 import { CheckIcon, ChevronRightIcon } from './components/icons'
 import {
@@ -21,6 +22,7 @@ import {
   type ExportSettingsSnapshot,
 } from './exportPresets'
 import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
+import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 
 /** Share sheets take no more files than this at once. */
@@ -44,6 +46,11 @@ type ExportDialogProps = {
   /** Leads to the image for social media, if one can be made of these photos. */
   onSocialImage?: () => void
   onClose: () => void
+  /** Makes the files without the server, while there is no connection. */
+  onDevice?: (
+    settings: ExportSettingsSnapshot,
+    options: Parameters<typeof exportOnDevice>[3]
+  ) => Promise<File[]>
 }
 
 type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?: boolean }
@@ -66,8 +73,11 @@ function ExportContent({
   projectId,
   onSocialImage,
   onClose,
+  onDevice,
 }: Omit<ExportDialogProps, 'isOpen'>) {
   const formId = useId()
+  const connected = useSyncExternalStore(subscribeConnection, isConnected)
+  const make = connected ? undefined : onDevice
   const { presets, addPreset, removePreset } = useExportPresets()
   const [settings, setSettings] = useState(lastExportSettings)
   const [includeEdits, setIncludeEdits] = useState(true)
@@ -99,8 +109,8 @@ function ExportContent({
       : `Export ${counted}`
   const asImages =
     !toHome &&
-    !settings.contactSheetEnabled &&
-    (count === 1 || (count <= MAX_SHARED && prefersSharing()))
+    (Boolean(make) ||
+      (!settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))))
 
   const download = (files: Result['download']) =>
     files.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
@@ -125,7 +135,7 @@ function ExportContent({
     try {
       let next: Result
       if (asImages) {
-        const images = await exportAsImages(payload, options)
+        const images = await (make ? make(settings, options) : exportAsImages(payload, options))
         next = {
           count,
           images,
@@ -255,6 +265,13 @@ function ExportContent({
             {error}
           </p>
         ) : null}
+        {make ? (
+          <p className="message">
+            Without a connection, this phone makes JPEG files with your edits: from its own photos
+            with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE}{' '}
+            pixels. Watermarks and contact sheets need the server.
+          </p>
+        ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
           {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
             <span
@@ -273,7 +290,7 @@ function ExportContent({
           {[...EXPORT_PURPOSES, ...presets].map((item) => (
             <label
               key={item.id}
-              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"

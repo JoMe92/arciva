@@ -7,3 +7,6 @@ open file, gives back pixels, and cannot open files or connections itself.
 
 `pool.py` starts these processes and hands them the files.
 """
+
+#: Of sound that is given back: 16-bit stereo, as in most videos.
+SOUND_RATE = 48_000

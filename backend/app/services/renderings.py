@@ -32,6 +32,8 @@ logger = logging.getLogger("arciva.exports")
 LOOK_SECONDS = 0.5
 WAITING, DONE = "waiting", "done"
 RESULT = "result"
+#: The lookup table of the edits, for a helper.
+TABLE = "table"
 _STARTS = {
     schemas.ExportOutputFormat.JPEG: (b"\xff\xd8\xff",),
     schemas.ExportOutputFormat.PNG: (b"\x89PNG",),
@@ -55,14 +57,9 @@ class Photo(NamedTuple):
     metadata_bytes: int
 
 
-def _names_of_images(edits: dict[str, Any] | None) -> list[str]:
-    if not edits or not edits.get("quick_fix"):
-        return []
-    fix = schemas.QuickFixAdjustments.model_validate(edits["quick_fix"])
-    return sorted(fix.image_names())
-
-
 def _details(photo: Photo) -> dict[str, Any]:
+    quick_fix = (photo.edits or {}).get("quick_fix") or {}
+    fix = schemas.QuickFixAdjustments.model_validate(quick_fix)
     # The pages are put together by the server, and can be large.
     settings = photo.settings.model_copy(update={"creation": None, "print_pages": None})
     return {
@@ -70,7 +67,8 @@ def _details(photo: Photo) -> dict[str, Any]:
         "edits": photo.edits,
         "turn": photo.turn,
         "suffix": photo.source.suffix,
-        "images": _names_of_images(photo.edits),
+        "images": sorted(fix.image_names()),
+        "table": fix.lut.externalId if fix.lut else None,
         "edited": photo.images.name,
         "metadata_bytes": photo.metadata_bytes,
     }
@@ -104,10 +102,13 @@ async def input_files(db: AsyncSession, held: Held) -> dict[str, Path] | None:
     if original is None:
         return None
     images = storage.edit_images(UUID(row.details["edited"]))
-    return {
+    files = {
         "original": original,
         **{f"{name}.png": images / f"{name}.png" for name in row.details["images"]},
     }
+    if table := row.details["table"]:
+        files[TABLE] = storage.lookup_table(table)
+    return files
 
 
 async def details_of(db: AsyncSession, held: Held) -> dict[str, Any]:

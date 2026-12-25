@@ -1,0 +1,57 @@
+# The project for Xcode is made from this file: xcodegen generate
+name: Arciva
+options:
+  bundleIdPrefix: io.github.jome92
+  deploymentTarget:
+    iOS: '16.0'
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    # The version of the interface, see .github/workflows/ios.yml.
+    MARKETING_VERSION: '0.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    # Set your own team in Xcode to install it on an iPhone.
+    CODE_SIGN_STYLE: Automatic
+packages:
+  ArcivaCore:
+    path: Core
+targets:
+  Arciva:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      # The interface, built with `pnpm --filter ./frontend build`.
+      - path: ../../frontend/dist
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: ArcivaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.jome92.arciva
+        PRODUCT_NAME: Arciva
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: App/Info.plist
+  ArcivaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: Arciva
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.jome92.arciva.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Arciva:
+    build:
+      targets:
+        Arciva: all
+        ArcivaTests: [test]
+    test:
+      targets:
+        - ArcivaTests

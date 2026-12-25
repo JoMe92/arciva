@@ -102,9 +102,9 @@ def _close_file(database: Path) -> None:
         raise RestoreError("Arciva is running. Stop it first.")
 
 
-def _copy_edits(source: Path, target: Path) -> int:
+def _copy_edits(source: Path, target: Path, pattern: str) -> int:
     copied = 0
-    for path in source.glob("*/*"):
+    for path in source.glob(pattern):
         copy = target / path.relative_to(source)
         if path.is_file() and not path.name.startswith(".") and not copy.exists():
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -243,9 +243,15 @@ async def restore(
             kept = storage.root / f"{BEFORE}-{datetime.now():%Y%m%d-%H%M%S}.db"
             await backup_copy.copy_database(engine, kept)
             tell(f"What was here before is in {kept}")
-        edits = backup.folder.parent / backups.EDITS
-        masks = await asyncio.to_thread(_copy_edits, edits, storage.root / "edits")
-        tell(f"{masks} masks of edits")
+        for name, pattern, what in (
+            (backups.EDITS, "*/*", "masks of edits"),
+            (backups.TABLES, "*.lut", "lookup tables"),
+        ):
+            source = backup.folder.parent / name
+            copied = await asyncio.to_thread(
+                _copy_edits, source, storage.root / name, pattern
+            )
+            tell(f"{copied} {what}")
         await engine.dispose()
         if database:
             _close_file(database)

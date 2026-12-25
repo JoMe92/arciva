@@ -55,7 +55,7 @@ The library of the other computer, if it has one, stays as it is. The two are no
 
 If a helper is there when an export begins, it renders the photos, and the server puts them together. Print pages and originals without changes stay with the server. If the helper disappears, the server goes on.
 
-A film, an HDR photo or a panorama is one piece of work. A helper does it as a whole, and loads all photos of it for that. If no helper takes it within a minute, or if it fails there, the server makes it.
+A film, an HDR photo or a panorama is one piece of work. A helper does it as a whole, and loads all photos of it for that. If no helper takes it within a minute, or if it fails there, the server makes it. Films with videos or music are always made by the server.
 
 An export also goes on if the server is restarted in the middle of it. If that happens twice, it ends with an error, as the export itself may be the reason.
 

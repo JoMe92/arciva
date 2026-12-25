@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 import threading
+import wave
 from io import BytesIO
 from pathlib import Path
 
@@ -201,6 +202,18 @@ def test_endless_work_is_ended(raw_photo, monkeypatch):
     monkeypatch.setattr(pool, "_ANSWER_SECONDS", 0)
     with pytest.raises(RawPyAdapterError):
         RawDecoder().develop(raw_photo)
+
+
+def test_an_answer_in_parts_has_an_end(tmp_path, monkeypatch):
+    path = tmp_path / "song.wav"
+    with wave.open(str(path), "wb") as file:
+        file.setparams((2, 2, 48_000, 0, "NONE", ""))
+        file.writeframes(bytes(4 * 48_000 * 60))
+    request = {"operation": "sound", "start": 0, "seconds": 60}
+    assert len(list(pool.stream("sounds", path, request))) > 10
+    monkeypatch.setattr(pool, "_PARTS_SECONDS", 0)
+    with pytest.raises(pool.DecodingError):
+        list(pool.stream("sounds", path, request))
 
 
 def test_two_photos_at_once(raw_photo):

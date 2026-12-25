@@ -257,6 +257,10 @@ class PosixStorage:
     def remove_edit_images(self, asset_id: UUID) -> None:
         shutil.rmtree(self.edit_images(asset_id), ignore_errors=True)
 
+    def lookup_table(self, content: str) -> Path:
+        """See services/lookup_tables.py."""
+        return self.root / "lookup-tables" / f"{content}.lut"
+
     def has_original(self, storage_key: str | None) -> bool:
         """An original that cannot be reached now is not gone."""
         try:

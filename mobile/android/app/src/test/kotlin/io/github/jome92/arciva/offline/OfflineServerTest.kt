@@ -1,0 +1,370 @@
+package io.github.jome92.arciva.offline
+
+import io.github.jome92.arciva.Cookies
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private const val PHOTO = "3f0c8f0e-0000-4000-8000-000000000001"
+private const val PICTURE = "/v1/assets/$PHOTO/thumbs/256?v=abc-1"
+private const val DEVELOPED = "/v1/assets/$PHOTO/developed/provia/preview?v=abc-1"
+private const val TABLE = "/v1/lookup-tables/content/0a1b"
+private const val PROJECT = "/v1/projects/$PHOTO"
+
+class OfflineServerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val server = MockWebServer()
+    private var there = true
+    private var status = 200
+    private var type = "application/json"
+    /** What happens while the server answers. */
+    private var meanwhile = {}
+    private var user = "me"
+    private var text = "first"
+    private val asked = CopyOnWriteArrayList<String>()
+    private val changes = mutableListOf<Boolean>()
+    private var now = 1_000_000L
+    private val owner = object : Owner {
+        override var account: String? = null
+        override fun store(account: String) = AnswerStore(folder.root.resolve(account))
+    }
+    private var isOther = false
+    private lateinit var offline: OfflineServer
+
+    @Before
+    fun start() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path!!
+                asked += path
+                if (!there) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                meanwhile()
+                val answer = MockResponse().setResponseCode(status).setHeader("Content-Type", type)
+                return when {
+                    path == "/auth/me" -> answer.setBody("""{"id": "$user"}""")
+                    status != 200 -> answer.setBody("""{"detail": "No."}""")
+                    path == TABLE -> {
+                        answer.setHeader("Content-Type", "application/octet-stream").setBody(text)
+                        answer.setHeader("Cache-Control", "private, immutable")
+                    }
+                    path == DEVELOPED -> {
+                        answer.setHeader("Content-Type", "image/webp").setBody(text)
+                        answer.setHeader("Cache-Control", "private, no-cache")
+                    }
+                    path.startsWith("/v1/assets/$PHOTO/thumbs") -> {
+                        answer.setHeader("Content-Type", "image/jpeg").setBody(text)
+                        answer.setHeader("Cache-Control", if ("old" in path) "no-cache" else "private, immutable")
+                    }
+                    else -> answer.setBody("""["$text"]""")
+                }
+            }
+        }
+        server.start()
+        val cookies = object : Cookies {
+            override fun read() = "session=1"
+            override fun write(header: String) = Unit
+        }
+        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }) { changes += it }
+    }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private fun get(path: String) = offline.answer(path)!!.let { it.status to it.content.reader().readText() }
+
+    @Test
+    fun `shows the last answers without a connection, and new ones afterwards`() {
+        get("/auth/me")
+        get("$PROJECT/assets?sort=newest")
+        text = "second"
+        assertEquals(200 to "[\"second\"]", get("$PROJECT/assets?sort=newest"))
+
+        there = false
+        text = "third"
+        val answer = offline.answer("$PROJECT/assets?sort=newest")!!
+        assertEquals("$now", answer.headers["X-Arciva-Kept"])
+        assertEquals("[\"second\"]", answer.content.reader().readText())
+        assertFalse(offline.connected)
+        // Another question does not wait for the server again.
+        val questions = asked.size
+        assertEquals("""{"id": "me"}""", get("/auth/me").second)
+        assertEquals(questions, asked.size)
+        assertEquals(503, get("$PROJECT/assets?sort=name").first)
+
+        there = true
+        now += 11_000
+        assertEquals(200 to "[\"third\"]", get("$PROJECT/assets?sort=newest"))
+        assertEquals(listOf(false, true), changes)
+    }
+
+    @Test
+    fun `shows the last answer at once if the interface asks for it`() {
+        val list = "/v1/image-hub/assets/compact?mode=all&cursor=100"
+        val first = { path: String -> offline.answer(path, keptFirst = true)!!.content.reader().readText() }
+        // Nothing is kept yet, so it has to wait.
+        assertEquals("""{"id": "me"}""", first("/auth/me"))
+        assertEquals("[\"first\"]", first(list))
+        text = "second"
+        val questions = asked.size
+        assertEquals("[\"first\"]", first(list))
+        assertEquals(questions, asked.size)
+        assertEquals("[\"second\"]", get(list).second)
+        assertEquals("[\"second\"]", first(list))
+
+        // Nobody else sees it.
+        owner.account = "other"
+        text = "third"
+        assertEquals("[\"third\"]", first(list))
+    }
+
+    @Test
+    fun `another server with the same address gets no question`() {
+        get("/auth/me")
+        get("/v1/projects")
+        asked.clear()
+        isOther = true
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertEquals(503, get(PICTURE).first)
+        assertTrue(asked.isEmpty())
+        assertFalse(offline.connected)
+    }
+
+    @Test
+    fun `asks for a picture only once`() {
+        get("/auth/me")
+        assertEquals("first", get(PICTURE).second)
+        text = "second"
+        assertEquals("first", get(PICTURE).second)
+        assertEquals(1, asked.count { it == PICTURE })
+        // The address names an older version, so nobody knows how long this is right.
+        val old = PICTURE.replace("abc", "old")
+        get(old)
+        text = "third"
+        assertEquals("third", get(old).second)
+    }
+
+    @Test
+    fun `nobody sees the photos of somebody else`() {
+        get("/auth/me")
+        get("/v1/projects")
+        // The login has ended.
+        status = 401
+        assertEquals(401, get("/v1/projects").first)
+        assertNull(owner.account)
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        assertEquals(503, get("/auth/me").first)
+
+        there = true
+        status = 200
+        user = "other"
+        now += 11_000
+        get("/auth/me")
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        now += 11_000
+        // The first one comes back.
+        there = true
+        user = "me"
+        get("/auth/me")
+        there = false
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+    }
+
+    @Test
+    fun `an answer that comes after the logout is not kept`() {
+        get("/auth/me")
+        meanwhile = { offline.clear() }
+        get("/v1/projects")
+        owner.account = "me"
+        get(PICTURE)
+        owner.account = "me"
+        get("/auth/me")
+        // A late answer does not log in anybody.
+        assertNull(owner.account)
+        meanwhile = {}
+        owner.account = "me"
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        assertEquals(503, get(PICTURE).first)
+    }
+
+    @Test
+    fun `the logout deletes everything, also if the login has ended before`() {
+        val isThere = { owner.store("me").find(AnswerStore.Kind.LIST, "/v1/projects") != null }
+        get("/auth/me")
+        get("/v1/projects")
+        status = 401
+        get("/v1/projects")
+        assertNull(owner.account)
+        // The same user may log in again.
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        status = 200
+        get("/auth/me")
+        get("/v1/projects")
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        assertNull(owner.account)
+    }
+
+    @Test
+    fun `a late answer has no effect on who has logged in since`() {
+        get("/auth/me")
+        meanwhile = { owner.account = "other" }
+        get("/v1/projects")
+        owner.account = "me"
+        offline.load(PICTURE)
+        assertNull(owner.store("other").find(AnswerStore.Kind.PICTURE, PICTURE))
+        owner.account = "me"
+        get("/auth/me")
+        assertEquals("other", owner.account)
+        owner.account = "me"
+        status = 401
+        get("/v1/projects")
+        assertEquals("other", owner.account)
+        meanwhile = {}
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        assertEquals(503, get("/auth/me").first)
+    }
+
+    @Test
+    fun `asks for a developed photo each time, and keeps the last one`() {
+        get("/auth/me")
+        assertEquals("first", get(DEVELOPED).second)
+        text = "second"
+        assertEquals("second", get(DEVELOPED).second)
+        there = false
+        val answer = offline.answer(DEVELOPED)!!
+        assertEquals("second", answer.content.reader().readText())
+        // Otherwise the WebView would not ask for a newer one.
+        assertEquals("no-store", answer.headers["Cache-Control"])
+        assertEquals("second", get(DEVELOPED).second)
+    }
+
+    @Test
+    fun `keeps the lookup tables of edits`() {
+        get("/auth/me")
+        assertTrue(offline.load(TABLE))
+        there = false
+        assertEquals("first", get(TABLE).second)
+    }
+
+    @Test
+    fun `a proxy without its server counts as no connection`() {
+        get("/auth/me")
+        get("/v1/projects")
+        status = 502
+        type = "text/html"
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertFalse(offline.connected)
+        now += 11_000
+        assertEquals(503, get("/v1/looks").first)
+        assertEquals(listOf(false), changes)
+
+        status = 200
+        type = "application/json"
+        now += 11_000
+        get("/v1/looks")
+        assertEquals(listOf(false, true), changes)
+    }
+
+    @Test
+    fun `a server that cannot answer a question is still there`() {
+        get("/auth/me")
+        get("/v1/projects")
+        status = 503
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertEquals(503 to """{"detail": "No."}""", get("/v1/looks"))
+        assertTrue(offline.connected)
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `loads a picture again if only a part of it was kept`() {
+        get("/auth/me")
+        get(PICTURE)
+        val file = folder.root.resolve("me").walk().first { it.isFile && PICTURE in it.readText() }
+        file.writeBytes(file.readBytes().dropLast(1).toByteArray())
+        text = "second"
+        assertEquals("second", get(PICTURE).second)
+        there = false
+        assertEquals("second", get(PICTURE).second)
+    }
+
+    @Test
+    fun `leaves the last space on the phone to other things`() {
+        val store = AnswerStore(folder.root.resolve("me"), leastSpace = Long.MAX_VALUE)
+        store.keep(AnswerStore.Kind.LIST, "/v1/projects", "application/json", ByteArray(10))
+        assertNotNull(store.find(AnswerStore.Kind.LIST, "/v1/projects"))
+        assertThrows(IOException::class.java) {
+            store.keep(AnswerStore.Kind.PICTURE, PICTURE, "image/jpeg", ByteArray(10))
+        }
+        assertNull(store.find(AnswerStore.Kind.PICTURE, PICTURE))
+    }
+
+    @Test
+    fun `brings kept lists of a project up to date`() {
+        get("/auth/me")
+        get("$PROJECT/assets?sort=newest")
+        get("/v1/projects")
+        asked.clear()
+        text = "second"
+        offline.refresh("$PROJECT/assets")
+        assertEquals(listOf("$PROJECT/assets?sort=newest"), asked)
+        there = false
+        assertEquals("[\"second\"]", get("$PROJECT/assets?sort=newest").second)
+    }
+
+    @Test
+    fun `leaves everything else to the WebView`() {
+        for (path in listOf(
+            "/v1/image-hub/changes?since=1",
+            "$PROJECT/assets/changes",
+            "/v1/export-jobs/$PHOTO",
+            "/v1/assets/$PHOTO/video",
+            "/v1/assets/$PHOTO/preview",
+            "/v1/image-hub/originals.zip",
+        )) assertNull(path, offline.answer(path))
+        for (path in listOf("$PROJECT", "/v1/image-hub/assets?limit=9&cursor=2", "/v1/assets/$PHOTO?project_id=$PHOTO"))
+            assertNotNull(path, OfflineServer.kindOf(path))
+        for (path in listOf("/v1/assets/$PHOTO/edit-images/0a1b", "/v1/assets/$PHOTO/edit-images/0a1b?v=0a1b", DEVELOPED))
+            assertEquals(path, AnswerStore.Kind.PICTURE, OfflineServer.kindOf(path))
+    }
+
+    @Test
+    fun `makes place, but not with projects that are kept`() {
+        val store = AnswerStore(folder.root.resolve("me"))
+        val paths = (1..4).map { "/p/$it" }
+        paths.forEach { store.keep(AnswerStore.Kind.PICTURE, it, "image/jpeg", ByteArray(1_000)) }
+        store.setKept("one", listOf(paths[0], "/p/9"))
+        assertEquals(2 to 1, store.keptPictures("one"))
+        store.trim(2_200)
+        assertNotNull(store.find(AnswerStore.Kind.PICTURE, paths[0]))
+        assertEquals(2, paths.count { store.find(AnswerStore.Kind.PICTURE, it) != null })
+        store.setKept("one", null)
+        assertTrue(store.keptProjects().isEmpty())
+        store.trim(0)
+        assertEquals(0, paths.count { store.find(AnswerStore.Kind.PICTURE, it) != null })
+    }
+}

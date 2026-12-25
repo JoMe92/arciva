@@ -39,7 +39,8 @@ export const isMediaFile = (file: File) =>
 export function mediaLabel(names: string[]): string {
   const videos = names.filter(isVideoFile).length
   const photos = names.length - videos
-  const count = (number: number, word: string) => `${number} ${word}${number === 1 ? '' : 's'}`
+  const count = (number: number, word: string) =>
+    `${number.toLocaleString('en')} ${word}${number === 1 ? '' : 's'}`
   if (!videos) return count(photos, 'photo')
   return photos ? `${count(photos, 'photo')} and ${count(videos, 'video')}` : count(videos, 'video')
 }

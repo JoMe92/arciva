@@ -19,6 +19,9 @@
   --color-danger-fill: var(--danger-fill);
   --color-danger-surface: var(--danger-surface);
   --color-danger-border: var(--danger-border);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-on-state: var(--on-state);
   --color-warning-text: var(--warning-text);
   --color-warning-surface: var(--warning-surface);
   --color-warning-border: var(--warning-border);

@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: website-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build and check the website

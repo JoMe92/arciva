@@ -17,7 +17,7 @@ const API_BASE = (() => {
 
 export function withBase(path: string | null | undefined): string | null {
   if (!path) return null
-  if (/^https?:\/\//i.test(path)) return path
+  if (/^(https?|arciva):\/\//i.test(path)) return path
   const trimmedBase = API_BASE.replace(/\/+$/, '')
   const trimmedPath = path.startsWith('/') ? path : `/${path}`
   return `${trimmedBase}${trimmedPath}`

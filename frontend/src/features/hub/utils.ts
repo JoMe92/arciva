@@ -9,6 +9,7 @@ import type {
 } from '../../shared/api/hub'
 import { changedPhoto, isUnknown } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
+import { LOCALE } from '../../shared/language'
 
 export function createDefaultFilters(): HubFilterState {
   return {
@@ -220,13 +221,13 @@ export function photosNotInProject(tile: HubTile, projectId?: string | null): Im
   )
 }
 
-export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
   month: 'short',
   day: 'numeric',
 })
 
-const MONTH_FORMAT = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
+const MONTH_FORMAT = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
 
 /** Capture date, or the import date for photos without one. */
 export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {

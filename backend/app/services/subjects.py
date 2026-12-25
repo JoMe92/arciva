@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from . import thing_kinds
-from .photo_index import normalize
+from .photo_index import normalize, search_form
 from .recognition_models import FACE_MODEL, LOOK_MODEL
 from .thing_kinds import PERSON
 
@@ -661,11 +661,11 @@ async def search_words(
     """For the words of a search that mean a kind of thing or a name: the photos."""
     text = normalize(text)
     kinds = thing_kinds.mentioned(text)
-    names = [(id_, normalize(name)) for id_, name in await load_names(db, user_id)]
+    names = [(id_, search_form(name)) for id_, name in await load_names(db, user_id)]
     found: dict[str, ColumnElement[bool]] = {}
     for word in text.split():
         meant = [shows_kinds(kinds[word])] if word in kinds else []
-        if ids := [id_ for id_, name in names if word in name]:
+        if ids := [id_ for id_, name in names if search_form(word) in name]:
             meant.append(Thing.subject_id.in_(ids))
         if meant:
             found[word] = photos_with(or_(*meant), user_id)

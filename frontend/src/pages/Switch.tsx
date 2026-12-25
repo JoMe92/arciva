@@ -26,6 +26,7 @@ import {
 import { droppedFiles, pathOf } from '../shared/droppedFiles'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
+import { LOCALE } from '../shared/language'
 
 /** More would bury the projects of the user. */
 const MANY_FOLDERS = 50
@@ -359,7 +360,7 @@ export default function Switch() {
                         onClick={() => setCatalogId(entry.id)}
                         className={otherButton}
                       >
-                        {entry.name}, {new Date(entry.created_at).toLocaleDateString()}
+                        {entry.name}, {new Date(entry.created_at).toLocaleDateString(LOCALE)}
                       </button>
                     ))}
                   </div>

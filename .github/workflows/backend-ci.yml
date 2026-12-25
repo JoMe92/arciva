@@ -41,6 +41,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -50,17 +52,11 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       # The one of the distribution is not safe, so Arciva refuses to copy tags with it.
-      # The same file as in the Dockerfile.
       - name: Install exiftool
-        working-directory: ${{ runner.temp }}
+        working-directory: .
         run: |
-          curl -fsSL --retry 3 -o exiftool.tar.gz \
-            https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.70.tar.gz/download
-          echo "ccbdf91d0d1ce9e2178f543eade27fc68353b9ee9f69f153d97506a4705484b9  exiftool.tar.gz" \
-            | sha256sum --check
-          mkdir exiftool
-          tar xzf exiftool.tar.gz -C exiftool --strip-components=1
-          echo "$RUNNER_TEMP/exiftool" >> "$GITHUB_PATH"
+          python packaging/fetch_tools.py exiftool
+          echo "$PWD/packaging/tools/exiftool" >> "$GITHUB_PATH"
 
       - name: Install dependencies
         run: |

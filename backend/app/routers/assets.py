@@ -31,6 +31,7 @@ from ..services import (
     developing,
     dust,
     edit_images,
+    home_files,
     jobs,
     library,
     lookup_tables,
@@ -348,11 +349,11 @@ async def get_video(
     asset = await _ready_asset(db, asset_id, current_user)
     if not videos.supports(asset.original_filename):
         raise HTTPException(404, "This is no video.")
-    path = PosixStorage.from_env().path_from_key(asset.storage_uri)
-    if not path or not path.exists():
-        raise HTTPException(404, "The original is not available.")
     # Playing takes a while and needs no connection to the database.
     await db.close()
+    path = await home_files.bring(PosixStorage.from_env(), asset.storage_uri)
+    if not path or not path.exists():
+        raise HTTPException(404, "The original is not available.")
     return FileResponse(
         path,
         media_type=videos.media_type(asset.original_filename),
@@ -360,6 +361,20 @@ async def get_video(
         content_disposition_type="inline",
         headers={"Cache-Control": "private, no-cache"},
     )
+
+
+async def _all_pixels(
+    asset: models.Asset, storage: PosixStorage, profile: str | None
+) -> tuple[Path | None, str | None]:
+    """A file with all pixels, and the profile if it is a RAW file to develop.
+
+    It may have to come from home, so the database must be closed."""
+    source = await derivatives.bring_full_size(asset, storage)
+    if source is None and profile is None:
+        # Read at home, which does not send the large picture of a RAW photo.
+        profile = camera_profiles.STANDARD
+    sensor = await raw_file(asset, storage) if profile else None
+    return (sensor, profile) if sensor else (source, None)
 
 
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
@@ -370,7 +385,8 @@ async def list_profiles(
 ):
     """The camera profiles for a RAW photo, those of its camera first."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = raw_file(asset, PosixStorage.from_env())
+    await db.close()
+    source = await raw_file(asset, PosixStorage.from_env())
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
     photo = await developer.read(source)
@@ -415,11 +431,11 @@ async def get_developed(
         wanted.profile = profile
         profile = camera_profiles.development(wanted) or profile
     asset = await _ready_asset(db, asset_id, current_user)
-    source = raw_file(asset, PosixStorage.from_env())
-    if not source:
-        raise HTTPException(404, "This photo has no RAW file.")
     # Reading a RAW file takes a while and needs no connection to the database.
     await db.close()
+    source = await raw_file(asset, PosixStorage.from_env())
+    if not source:
+        raise HTTPException(404, "This photo has no RAW file.")
     try:
         name, path = await developer.image(asset, source, profile, size)
     except (RawPyAdapterError, OSError, ValueError) as exc:
@@ -439,16 +455,15 @@ async def get_region(
     """A part of the photo with all its pixels, for looking closely."""
     asset = await _ready_asset(db, asset_id, current_user)
     storage = PosixStorage.from_env()
-    source = derivatives.find_full_size(asset, storage)
+    # Rendering takes a while and needs no connection to the database.
+    await db.close()
     # The standard is what the photo was imported with.
     profile = camera_profiles.development(body.adjustments)
     is_film = bool(body.adjustments and body.adjustments.film)
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
-    sensor = raw_file(asset, storage) if profile else None
-    if sensor:
-        source = sensor
+    source, developed_with = await _all_pixels(asset, storage, profile)
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
@@ -460,12 +475,10 @@ async def get_region(
         source,
         adjustments,
         asset.turn or 0,
-        profile if sensor else None,
+        developed_with,
         storage.edit_images(asset.id),
         is_film,
     )
-    # Rendering takes a while and needs no connection to the database.
-    await db.close()
     try:
         jpeg = await full_photos.region(
             key, (body.x, body.y, body.width, body.height), body.photo_width
@@ -491,12 +504,12 @@ async def find_dust(
     """The dust on the sensor that is seen in a photo, as repairs that cover it."""
     asset = await _ready_asset(db, asset_id, current_user)
     storage = PosixStorage.from_env()
-    source = derivatives.find_full_size(asset, storage)
-    if not source:
-        raise HTTPException(404, "The original is not available.")
-    key = PhotoKey(source, None, asset.turn or 0)
     # Looking takes a while and needs no connection to the database.
     await db.close()
+    source, profile = await _all_pixels(asset, storage, None)
+    if not source:
+        raise HTTPException(404, "The original is not available.")
+    key = PhotoKey(source, None, asset.turn or 0, profile)
     try:
         photo = await full_photos.whole(key, dust.LONG_EDGE)
         found = await dust.find(photo)

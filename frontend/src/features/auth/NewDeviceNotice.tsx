@@ -6,7 +6,14 @@ import { devicesSeen } from '../../shared/api/auth'
 import { useAuth } from './AuthContext'
 import Devices from './Devices'
 
-/** Tells about a login from a device that was never used before, until somebody has looked. */
+const CHANGES: Record<string, string> = {
+  password_changed: 'Your password was changed',
+  password_reset: 'The owner has set a new password for you',
+  recovery_code_used: 'Somebody logged in with a recovery code',
+  second_factor_off: 'The second factor was turned off',
+}
+
+/** Tells once about a login from a new device, and about changes on other devices. */
 export default function NewDeviceNotice() {
   const { user, noteChange } = useAuth()
   const [error, setError] = useState<string | null>(null)
@@ -22,16 +29,18 @@ export default function NewDeviceNotice() {
       document.body
     )
   const count = user?.new_devices ?? 0
-  if (!count || later) return null
+  const news = (user?.login_changes ?? []).flatMap((kind) => CHANGES[kind] ?? [])
+  if (count) news.unshift(count === 1 ? 'New device logged in' : `${count} new devices logged in`)
+  if (!news.length || later) return null
   const dismiss = () =>
     devicesSeen().then(
-      () => noteChange({ new_devices: 0 }),
+      () => noteChange({ new_devices: 0, login_changes: [] }),
       (reason: Error) => setError(reason.message)
     )
   return (
     <PageNotice
       urgent
-      title={count === 1 ? 'New device logged in' : `${count} new devices logged in`}
+      title={news[0]}
       closeLabel="Ask me later"
       onClose={() => setLater(true)}
       actions={
@@ -53,6 +62,11 @@ export default function NewDeviceNotice() {
         </>
       }
     >
+      {news.slice(1).map((text) => (
+        <span key={text} className="block">
+          {text}.
+        </span>
+      ))}
       Was that you? If not, log it out and change your password.
       {error ? <p className="field-error">{error}</p> : null}
     </PageNotice>

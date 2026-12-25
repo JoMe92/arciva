@@ -49,6 +49,8 @@
 		<string>io.github.jome92.arciva.backup</string>
 		<string>io.github.jome92.arciva.new-photos</string>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlocks Arciva, if you turn on its lock.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Arciva saves exported photos and films in your photos.</string>
 	<key>NSCameraUsageDescription</key>

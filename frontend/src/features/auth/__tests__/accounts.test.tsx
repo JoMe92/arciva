@@ -15,6 +15,7 @@ const auth = vi.hoisted(() => ({
     is_owner: true,
     second_factor: false,
     new_devices: 0,
+    login_changes: [] as string[],
   },
   login: vi.fn(),
   signup: vi.fn(),
@@ -54,6 +55,7 @@ const failure = (status: number, detail: string) => () => Response.json({ detail
 
 beforeEach(() => {
   Object.assign(auth.user, { is_owner: true, second_factor: false, new_devices: 0 })
+  auth.user.login_changes = []
 })
 afterEach(() => {
   cleanup()
@@ -206,8 +208,11 @@ describe('own account', () => {
     auth.user.new_devices = 1
     show(<NewDeviceNotice />)
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
+    // The part Devices of the settings is about the computers that help the server.
+    expect(screen.getByRole('alert')).toHaveTextContent('Settings → Account')
     press('That was me')
-    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ new_devices: 0 }))
+    const seen = { new_devices: 0, login_changes: [] }
+    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith(seen))
     expect(sent[0].path).toBe('/auth/devices:seen')
   })
 
@@ -233,6 +238,12 @@ describe('own account', () => {
     expect(await screen.findByRole('button', { name: 'Log out Chrome on Android' })).toBeVisible()
     // Whoever has seen the list is not asked again.
     await waitFor(() => expect(sent[0].path).toBe('/auth/devices:seen'))
+  })
+
+  it('tells about changes of the login on another device', () => {
+    Object.assign(auth.user, { new_devices: 0, login_changes: ['password_changed', 'new kind'] })
+    show(<NewDeviceNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Your password was changedWas that you/)
   })
 })
 

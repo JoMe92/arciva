@@ -35,7 +35,10 @@ describe('Share', () => {
     vi.clearAllMocks()
     URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`)
     URL.revokeObjectURL = vi.fn()
-    vi.mocked(loadSharedPhotos).mockResolvedValue([shared('1.jpg'), shared('2.jpg')])
+    vi.mocked(loadSharedPhotos).mockResolvedValue({
+      photos: [shared('1.jpg'), shared('2.jpg')],
+      missing: 0,
+    })
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Old', true)])
     vi.mocked(createProject).mockResolvedValue(project('Baltic'))
     render(

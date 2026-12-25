@@ -101,6 +101,7 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
         on_status=tell,
         graphics=graphics,
         reason_to_wait=reason_to_wait,
+        originals=_originals(folder),
     )
     tell(helper.status)
     work = asyncio.create_task(helper.run())
@@ -123,6 +124,17 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
         logging.getLogger("arciva.helper").error("ended", exc_info=result)
         return 1
     return 0
+
+
+def _originals(folder: Path) -> Path | None:
+    """Chosen with `--originals`, or that of `arciva storage` on this computer."""
+    if chosen := helping.choices_of(folder).get("originals"):
+        return Path(chosen)
+    from backend.storage_agent import login as storage_login
+    from backend.storage_agent.__main__ import folder_of
+
+    known = storage_login.load(folder_of(folder.parent))
+    return Path(known.folder) if known else None
 
 
 def _log_to(folder: Path, background: bool) -> None:
@@ -163,11 +175,16 @@ def main(
     background: bool = False,
     graphics: str | None = None,
     hours: str | None = None,
+    originals: str | None = None,
 ) -> int:
     folder = helping.folder_of(data_dir)
     if hours:
         folder.mkdir(parents=True, exist_ok=True)
         helping.choices_of(folder).set("hours", None if hours == "always" else hours)
+    if originals:
+        folder.mkdir(parents=True, exist_ok=True)
+        chosen = None if originals == "none" else str(Path(originals).absolute())
+        helping.choices_of(folder).set("originals", chosen)
     if graphics:
         folder.mkdir(parents=True, exist_ok=True)
         helping.choices_of(folder).set("graphics", graphics == "on")

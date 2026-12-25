@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useDamagedPhotos } from '../damagedPhotos'
 import { forgetImport, resumeImport, retryImport, useImport } from '../importPhotos'
 import { haltText, showQueue, useQueueOpen, useServerState } from '../importProgress'
+import { useHomeWaiting } from '../../../shared/hooks/useHomeWaiting'
 import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import AnalysisStatus from '../../ai/AnalysisStatus'
+import { expectChanges } from '../../../shared/hooks/useChanges'
 import { AI_KEY, useAi } from '../../ai/useAi'
 import ImportBar from './ImportBar'
 import ImportQueueDialog from './ImportQueueDialog'
@@ -19,6 +21,32 @@ const READY_VISIBLE_MS = 8000
 const INTRO_MS = 7000
 
 type Phase = 'sending' | 'preparing' | 'failed' | 'done' | 'ready'
+
+/** Says when the memory card is not needed any more. */
+function HomeNote() {
+  const { ids, connected, there, updatedAt, refetch } = useHomeWaiting({ soon: true })
+  // An answer from before the import knows nothing about its photos.
+  const [since] = useState(Date.now)
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    let left = false
+    void refetch({ cancelRefetch: true }).then(({ isSuccess, isRefetchError }) => {
+      if (!left && isSuccess && !isRefetchError) setAsked(true)
+    })
+    return () => {
+      left = true
+    }
+  }, [refetch])
+  if (!connected || !(asked || updatedAt > since)) return null
+  if (!ids.size)
+    return <p className="text-xs font-medium">All photos are at home. You can erase the card.</p>
+  return (
+    <p className="text-xs font-medium">
+      {countLabel(ids.size)} on the way home. Keep the memory card until then.
+      {there ? '' : ' The storage at home is not connected at the moment.'}
+    </p>
+  )
+}
 
 function ImportCard() {
   const queryClient = useQueryClient()
@@ -46,8 +74,10 @@ function ImportCard() {
     if (!ready) return
     // After a reload, nothing else knows which photos were waiting.
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(imagehub-|projects$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) => /^(imagehub-(?!assets)|projects$)/.test(String(queryKey[0])),
     })
+    // The lists of the library only load what is new.
+    expectChanges()
     // It begins with the photos only now.
     void queryClient.invalidateQueries({ queryKey: AI_KEY })
     const timer = setTimeout(() => setReady(false), READY_VISIBLE_MS)
@@ -170,6 +200,7 @@ function ImportCard() {
             <p className="text-xs font-medium">{timeLeft[0].toUpperCase() + timeLeft.slice(1)}</p>
           ) : null}
           {note ? <p className="text-xs text-[var(--text-muted,#6B645B)]">{note}</p> : null}
+          {phase === 'done' ? <HomeNote key={round} /> : null}
         </div>
         <button
           type="button"

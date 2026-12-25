@@ -7,6 +7,7 @@ from datetime import datetime
 from io import BytesIO
 
 import pytest
+import time
 from sqlalchemy import select
 
 from backend.app import models
@@ -109,11 +110,24 @@ def test_ranges():
         "bytes=0-1,5-6": None,
         "bytes=-": None,
         "photos=1-2": None,
+        " bytes = 40 - 49 ": (40, 50),
+        "bytes=40": None,
+        "bytes=4 0-49": None,
+        "bytes=²-": None,
+        "": None,
     }
     assert {header: parse_range(header, 100) for header in expected} == expected
-    for header in ("bytes=100-", "bytes=-0"):
+    for header in ("bytes=100-", "bytes=-0", f"bytes={'9' * 5000}-"):
         with pytest.raises(ValueError):
             parse_range(header, 100)
+
+
+@pytest.mark.parametrize("start", ["", "bytes=", "bytes=1-", "bytes=-"])
+def test_long_header_does_not_stop_the_server(start):
+    began = time.perf_counter()
+    assert parse_range(f"{start}{' ' * 60_000}x", 100) is None
+    # It was minutes, in which nobody else got an answer.
+    assert time.perf_counter() - began < 1
 
 
 @pytest.mark.asyncio

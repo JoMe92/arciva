@@ -39,6 +39,18 @@ While the backup is on, the library shows photos that wait for it with **On phon
 
 **Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
 
+## Photos that other apps share
+
+Share photos or videos in the gallery and choose **Arciva**. The app asks where they should go, and imports them like chosen files. The code is in `mobile/android/…/share/`:
+
+| File | Task |
+| --- | --- |
+| `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharePlugin.kt` | Tells the page about them |
+
+- If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- Other apps can send any address. So the app takes only photos and videos, and never files of its own.
+
 ## Without a connection
 
 The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
@@ -71,6 +83,19 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 - **Copied first (Android 10 and later):** the card can be taken out after the copies. The backup sends them later, also if it is off for all other photos, and puts them into the project.
 - If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
 - Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
+
+## Security
+
+- **Lock:** the settings can lock the app with the fingerprint, the face or the code of the phone. It then asks at the start, and after more than a minute in the background. The overview of open apps shows no photos, and before Android 13 the app allows no screenshots either. Turning the lock on or off needs the same proof. The code is in `mobile/android/…/lock/`. The lock is for others who hold the unlocked phone. It does not encrypt anything itself, because Android does that for all apps.
+- **Scripts:** the page has a Content Security Policy, so scripts that somebody smuggles into it do not run. The build writes it into the page (`build.gradle.kts`), because Capacitor loads the first page before the app could add a header.
+- **Calls:** the page can only call the plugins that are listed in `MainActivity.kt`. Those that Capacitor brings itself could send photos to any server, or replace the interface.
+- **Login:** it is never part of a backup of the phone. How the app recognizes its server without HTTPS stands under [Backup of the phone](#backup-of-the-phone).
+
+## As users of Android expect it
+
+- **Back** closes the menu or dialog that is open, then ends a selection or a crop, and only then goes to the page before. The app asks the page with the event `arciva:back`, see `frontend/src/shared/back.ts`. New dialogs work by themselves if they have `role="dialog"` and close with `Escape`. What a page does besides, it tells with `useBack`.
+- **Light and dark** follow the phone, unless the settings of Arciva say otherwise.
+- **The size of the text** follows the phone as well. Check new pages with 150 %.
 
 ## Get it from GitHub
 

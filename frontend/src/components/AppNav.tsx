@@ -11,7 +11,7 @@ import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
+import SettingsDialog from './modals/SettingsDialog'
 import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
@@ -230,10 +230,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
         <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
       ) : null}
       {settingsOpen
-        ? createPortal(
-            <GeneralSettingsDialog open onClose={() => setSettingsOpen(false)} />,
-            document.body
-          )
+        ? createPortal(<SettingsDialog onClose={() => setSettingsOpen(false)} />, document.body)
         : null}
     </header>
   )

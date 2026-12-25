@@ -52,15 +52,15 @@ async def read_color_chart(
     if asset is None or asset.user_id != user.id:
         raise HTTPException(404, "asset not found")
     storage = PosixStorage.from_env()
-    path = raw_file(asset, storage)
-    source = path or derivatives.find_full_size(asset, storage)
+    # Reading a photo takes a while and needs no connection to the database.
+    await db.close()
+    path = await raw_file(asset, storage)
+    source = path or await derivatives.bring_full_size(asset, storage)
     if source is None:
         raise HTTPException(404, "The original is not available.")
     wanted = color_profiles.Source(
         source, path is not None, asset.turn or 0, asset.camera
     )
-    # Reading a photo takes a while and needs no connection to the database.
-    await db.close()
     try:
         async with _reading:
             # Every move of a corner asks again, and only the last answer is wanted.

@@ -8,6 +8,7 @@ import com.getcapacitor.BridgeWebViewClient
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
+import io.github.jome92.arciva.share.SharedPhotos
 import java.io.IOException
 import org.json.JSONObject
 
@@ -19,10 +20,13 @@ import org.json.JSONObject
 class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     private val context = bridge.context
     private val pictures = PhonePictures(context)
+    private val shared = SharedPhotos(context)
 
     /** Runs on a thread of its own, so waiting for the network is fine. */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val path = request.url.path.orEmpty()
+        // Capacitor would answer these with files of the phone, which the interface never asks for.
+        if (path.startsWith("/_capacitor_")) return answer(404, "Not Found", "There is nothing at this address.")
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
         if (origin == null || ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}") != origin) {
@@ -35,6 +39,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
                 val keptFirst = request.requestHeaders.any { it.key.equals(OfflineServer.KEPT, ignoreCase = true) }
                 Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
             } ?: refuse(origin)
+            path.startsWith(SharedPhotos.PATH) -> shared.answer(path)
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
             else -> super.shouldInterceptRequest(view, request)
         }

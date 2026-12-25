@@ -123,10 +123,12 @@ def _fail_config(message: str) -> None:
     raise RuntimeError(message)
 
 
-def without_password(database_url: str) -> str:
-    """For the log, which users send to others when they ask for help."""
+def address_for_log(database_url: str) -> str:
+    """Without secrets, as users send the log to others when they ask for help."""
     try:
-        return make_url(database_url).render_as_string(hide_password=True)
+        # A password can also be one of the options at the end.
+        address = make_url(database_url).set(query={})
+        return address.render_as_string(hide_password=True)
     except ArgumentError:
         return "<not a database address>"
 
@@ -288,7 +290,7 @@ def get_settings() -> Settings:
     db_url = (s.database_url or "").strip()
     if db_url:
         s.database_url = db_url
-        _config_logger.info("Using DATABASE_URL=%s", without_password(db_url))
+        _config_logger.info("Using DATABASE_URL=%s", address_for_log(db_url))
     else:
         db_path = _validate_db_path(s.app_db_path)
         _keep_from_others(db_path)

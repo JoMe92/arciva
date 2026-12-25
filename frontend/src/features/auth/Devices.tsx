@@ -20,7 +20,8 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
   const others = useMutation({ mutationFn: logOutOthers, onSettled: refresh })
   const problem = one.error ?? others.error ?? error
 
-  const unseen = Boolean(data && user?.new_devices)
+  // Changes of the login are not in this list, so the notice stays for them.
+  const unseen = Boolean(data && user?.new_devices && !user.login_changes?.length)
   useEffect(() => {
     if (!unseen) return
     // The list on the screen keeps its marks, only the notice goes.

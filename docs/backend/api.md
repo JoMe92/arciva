@@ -241,6 +241,23 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question, undo an answer |
 | `POST /v1/assets:find-turns` | Find photos that are not upright |
 
+## Storage at home
+
+The settings of a [storage at home](../home-storage.md). Only for the owner, except for `waiting`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/home-storage` | The storages, their state, limits, and photos with a problem |
+| `POST /v1/home-storage/code` | A code to connect one, or to replace one with `replaces`. Needs the password |
+| `POST /v1/home-storage/{id}/confirm` | The six words are the same |
+| `DELETE /v1/home-storage/{id}` | Ends the connection. The files at home stay |
+| `PUT /v1/home-storage/settings` | `only_at_home`: whether originals leave the server |
+| `GET /v1/home-storage/waiting` | The photos of the account that are not at home yet |
+
+`/v1/storage/*` is for the program at home. Each request is signed with its key as in RFC 9421, over method, path, query and content. A signature counts once and for some minutes. `POST /v1/storage/next` waits for the next order, which the server has signed. `POST /v1/storage/number` ends connecting: the storage shows the random number whose checksum it has sent with `/v1/storage/connect`, and the six words follow from it. The kinds are `store`, `read`, `move`, `note`, `put_aside`, `check`, `backup` and `export`. Files travel in pieces of 8 MB below `/v1/storage/orders/{id}/content`, and `/v1/storage/orders/{id}/done` tells the result. `/v1/storage/incoming` takes previews and data of photos that were copied into the folder at home. Its answers are signed as well.
+
+Requests that need an original that is only at home wait for it for up to 90 seconds. If the storage is away, they answer 503.
+
 ## Server
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.

@@ -12,7 +12,6 @@ import time
 from collections import defaultdict
 from io import BytesIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..files import unfinished_file
 from ..storage import PosixStorage
 
 MAX_BYTES = 48 * 1024 * 1024
@@ -66,9 +66,8 @@ def store(storage: PosixStorage, asset_id: UUID, data: bytes) -> str:
     if path.exists():
         os.utime(path)
         return name
-    with NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as file:
+    with unfinished_file(folder) as file:
         file.write(png)
-    os.chmod(file.name, 0o640)
     os.replace(file.name, path)
     return name
 

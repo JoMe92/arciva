@@ -26,6 +26,7 @@ from backend.app.services import (
     backups,
     lost_previews,
     original_places,
+    sounds,
 )
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.derivatives import find_preview
@@ -160,19 +161,37 @@ def test_a_failure_is_not_repeated_at_once():
     assert backups.is_due(hourly, NOON, timedelta(hours=1))
 
 
+def test_nothing_is_copied_that_does_not_fit(tmp_path, monkeypatch):
+    here, there = tmp_path / "here", tmp_path / "there"
+    here.mkdir(), there.mkdir()
+    (here / "song.flac").write_bytes(b"music")
+    # Somebody uploads it at the moment.
+    (here / "next.part").write_bytes(b"mus")
+    space = SimpleNamespace(free=backups.RESERVED_BYTES + 4)
+    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _: space)
+    with pytest.raises(backups.BackupProblem, match="too little free space"):
+        backups.copy_files(here, there, NOON)
+    space.free += 1
+    assert backups.copy_files(here, there, NOON) == 1
+    assert [path.name for path in there.iterdir()] == ["song.flac"]
+    # The space is only needed for what is new.
+    space.free = 0
+    assert backups.copy_files(here, there, NOON) == 0
+
+
 def test_masks_stay_as_long_as_a_backup_may_need_them(tmp_path):
     here, there = tmp_path / "here", tmp_path / "there"
     (here / "a").mkdir(parents=True)
     there.mkdir()
     (here / "a" / "one.png").write_bytes(b"one")
     (here / "a" / "two.png").write_bytes(b"two")
-    assert backups.copy_edits(here, there, NOON) == 2
-    assert backups.copy_edits(here, there, NOON) == 0
+    assert backups.copy_files(here, there, NOON) == 2
+    assert backups.copy_files(here, there, NOON) == 0
     (here / "a" / "one.png").unlink()
-    backups.copy_edits(here, there, NOON)
-    backups.copy_edits(here, there, NOON + 100 * DAY)
+    backups.copy_files(here, there, NOON)
+    backups.copy_files(here, there, NOON + 100 * DAY)
     assert (there / "a" / "one.png").read_bytes() == b"one"
-    backups.copy_edits(here, there, NOON + 200 * DAY)
+    backups.copy_files(here, there, NOON + 200 * DAY)
     assert not (there / "a" / "one.png").exists()
     assert (there / "a" / "two.png").exists()
 
@@ -203,6 +222,21 @@ async def test_a_backup_is_complete(servers):
     assert (folder / "edits" / mask.parent.name / "mask.png").read_bytes() == b"mask"
     assert not (old.storage.root / "backup-in-work").exists()
     assert not list(folder.glob("*.part"))
+
+
+@pytest.mark.asyncio
+async def test_no_second_copy_of_music_on_the_same_disk(servers, monkeypatch):
+    old, _ = servers
+    song = old.storage.root / "sounds" / str(old.anna) / "song.flac"
+    song.parent.mkdir(parents=True)
+    song.write_bytes(b"music")
+    folder = Path(old.settings.originals_dir) / backups.FOLDER
+    monkeypatch.setattr(backups, "_is_same_disk", lambda *_: True)
+    assert await backups.back_up()
+    assert not (folder / "sounds").exists()
+    monkeypatch.setattr(backups, "_is_same_disk", lambda *_: False)
+    assert await backups.back_up()
+    assert (folder / "sounds" / str(old.anna) / "song.flac").is_file()
 
 
 @pytest.mark.asyncio
@@ -293,7 +327,25 @@ async def test_another_computer_takes_over(servers):
     table = old.storage.lookup_table("0" * 64)
     table.parent.mkdir()
     table.write_bytes(b"table")
+    song = models.Sound(
+        id=uuid.uuid4(),
+        user_id=old.anna,
+        title="Song",
+        seconds=1,
+        suffix=".flac",
+        sha256="1" * 64,
+        size_bytes=5,
+    )
+    music = sounds.path_of(old.storage, song)
+    music.parent.mkdir(parents=True)
+    music.write_bytes(b"music")
+    # Deleted before the backup, but an earlier one may need it.
+    deleted = Path(old.settings.originals_dir, backups.FOLDER, backups.MUSIC)
+    deleted = deleted / str(old.anna) / f"{uuid.uuid4()}.mp3"
+    deleted.parent.mkdir(parents=True)
+    deleted.write_bytes(b"deleted")
     async with old.session() as db:
+        db.add(song)
         # Not the same as no value at all.
         await set_app_setting(db, "nothing", None)
         await set_app_setting(db, "number", 5)
@@ -315,6 +367,8 @@ async def test_another_computer_takes_over(servers):
     assert new.state() == LocationState.CONNECTED
     assert (new.storage.edit_images(photo.id) / "mask.png").read_bytes() == b"mask"
     assert new.storage.lookup_table("0" * 64).read_bytes() == b"table"
+    [found] = (new.storage.root / "sounds" / str(old.anna)).iterdir()
+    assert (found.name, found.read_bytes()) == (music.name, b"music")
     async with new.session() as db:
         found = await db.get(models.Asset, photo.id)
         assert found.metadata_json == {"Make": "Ünï"}

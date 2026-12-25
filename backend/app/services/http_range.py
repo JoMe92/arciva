@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 
 def parse_range(header: str, size: int) -> tuple[int, int] | None:
     """Start and end (exclusive) of the part.
@@ -11,10 +9,13 @@ def parse_range(header: str, size: int) -> tuple[int, int] | None:
     None if everything may be sent instead, which a server is always allowed to do. Raises
     ValueError if the file has no such part.
     """
-    match = re.fullmatch(r"\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*", header, re.ASCII)
-    if not match or not any(match.groups()):
+    # Without a regular expression: it took minutes for a header full of spaces.
+    unit, _, wanted = header.partition("=")
+    first, dash, last = (part.strip() for part in wanted.partition("-"))
+    if unit.strip() != "bytes" or not dash:
         return None
-    first, last = match.groups()
+    if not (first + last).isascii() or not (first + last).isdigit():
+        return None
     if not first:
         length = min(int(last), size)
         if not length:

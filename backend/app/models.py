@@ -275,13 +275,31 @@ class Asset(Base):
             text(f'({FILE_NAME} COLLATE "C")'),
             info={"dialect": "postgresql"},
         ).ddl_if(dialect="postgresql"),
-        # For lists of projects, which ask whether each of their photos is shown.
-        Index("ix_assets_shown", "id", "status", "trashed_at"),
+        # For everything that starts with the photos of a project: whether each of them
+        # is shown, and its place in the order of the library.
+        Index(
+            "ix_assets_dated",
+            "id",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+        ),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
         # Few photos at a time are in these, which open pages and the worker look for.
+        # Without the first one, SQLite reads all photos of the account for the trash.
+        Index(
+            "ix_assets_trashed",
+            "user_id",
+            "trashed_at",
+            "id",
+            sqlite_where=text("trashed_at IS NOT NULL"),
+            postgresql_where=text("trashed_at IS NOT NULL"),
+        ),
         Index(
             "ix_assets_undeveloped",
             "user_id",
@@ -552,6 +570,17 @@ class ProjectAsset(Base):
             "removed_at",
             "photo_date",
         ),
+        # The few covers that somebody chose. SQLite takes the index that fits the most
+        # columns, so this one has one more than the two above.
+        Index(
+            "ix_project_assets_covers",
+            "project_id",
+            "user_id",
+            "removed_at",
+            "is_preview",
+            sqlite_where=text("is_preview IS 1"),
+            postgresql_where=text("is_preview IS true"),
+        ),
         # All photos of a project in the order in which `ix_assets_row` has them, so that
         # a hard disk reads both from the start to the end.
         Index(
@@ -609,7 +638,16 @@ class Derivative(Base):
 
 class MetadataState(Base):
     __tablename__ = "asset_metadata_states"
-    __table_args__ = (Index("ix_metadata_states_changed", "updated_at"),)
+    __table_args__ = (
+        Index("ix_metadata_states_changed", "updated_at"),
+        # Which projects have picks, for their covers.
+        Index(
+            "ix_metadata_states_picked",
+            "link_id",
+            sqlite_where=text("picked IS 1"),
+            postgresql_where=text("picked IS true"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     link_id: Mapped[uuid.UUID] = mapped_column(

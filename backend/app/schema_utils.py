@@ -79,6 +79,7 @@ ADDED_COLUMNS = {
 #: choose one of them and read all photos of an account to find a few.
 REPLACED_INDEXES = (
     "ix_assets_library",
+    "ix_assets_shown",
     "ix_assets_user_id",
     "ix_project_assets_user_id",
     "ix_photo_analyses_user_id",
@@ -184,6 +185,26 @@ def _add_missing_indexes(conn: Connection) -> None:
             conn.execute(CreateIndex(index, if_not_exists=True))
 
 
+def _measure_new_indexes(conn: Connection) -> None:
+    """Complete the statistics that `services/statistics.py` gathered earlier.
+
+    SQLite believes that an index without them finds a few rows, prefers it to all
+    others, and so reads the photos of an account one by one.
+    """
+    if conn.dialect.name != "sqlite" or not inspect(conn).has_table("sqlite_stat1"):
+        return
+    # Tables without any statistics had no rows then. They wait for the next time.
+    names = conn.scalars(
+        text(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND tbl_name IN (SELECT tbl FROM sqlite_stat1) AND name NOT IN "
+            "(SELECT idx FROM sqlite_stat1 WHERE idx IS NOT NULL)"
+        )
+    ).all()
+    for name in names:
+        conn.execute(text(f'ANALYZE "{name}"'))
+
+
 def _repair_references(conn: Connection) -> None:
     """Apply deletions that SQLite did not pass on while it ignored references."""
     settings = Base.metadata.tables["app_settings"]
@@ -225,6 +246,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         # After the indexes, which make this fast.
         if await conn.run_sync(photo_date_triggers.create_missing):
             await conn.run_sync(photo_date_triggers.fill)
+        await conn.run_sync(_measure_new_indexes)
         await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 

@@ -28,7 +28,7 @@ The application moves to the cloud, the originals stay at home. A small program 
 
 ## State
 
-A concept. Nothing of it is built, and nothing was tried with Fly.io or a NAS.
+Built, except for what [tasks.md](tasks.md) leaves open. It was tested with automatic tests on one computer. **Nothing was tried with a real NAS, over a slow connection, or with Fly.io.**
 
 ## Limits
 

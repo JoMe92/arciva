@@ -1,0 +1,29 @@
+# The storage at home, on a NAS or on a computer beside it. See docs/home-storage.md.
+# Not for the computer on which the server itself runs.
+
+services:
+  storage:
+    image: ${ARCIVA_IMAGE:-ghcr.io/jome92/arciva:latest}
+    command: [ "storage" ]
+    environment:
+      # Who the photos belong to. This user needs to write to the folder.
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ${ARCIVA_PHOTOS:?Set the folder for the originals}:/photos
+      # The key of this storage, its limits, and its log.
+      - arciva_storage:/data
+    # It opens no port. All connections start here.
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop: [ ALL ]
+    cap_add: [ CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETPCAP, SETUID ]
+    security_opt: [ "no-new-privileges:true" ]
+    pids_limit: 512
+    mem_limit: ${ARCIVA_MEMORY:-2g}
+    restart: unless-stopped
+
+volumes:
+  arciva_storage:

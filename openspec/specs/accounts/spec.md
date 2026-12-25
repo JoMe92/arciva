@@ -122,11 +122,15 @@ The server SHALL limit wrong passwords for each account and for each address, wr
 - **THEN** the application still answers users who are logged in
 
 ### Requirement: Devices and events
-A user SHALL see the devices that are logged in, SHALL be able to log out each of them or all others, and SHALL be told about a login from a new device. The list SHALL tell the app for phones from a browser, and name the model of an Android phone. A user SHALL see what happened to the own account within 180 days, and the owner what happened to all.
+A user SHALL see the devices that are logged in, SHALL be able to log out each of them or all others, and SHALL be told about a login from a new device. The list SHALL tell the app for phones from a browser, and name the model of an Android phone. A user SHALL also be told about a changed password, a used recovery code and a second factor that was turned off, unless it happened on the same device. A user SHALL see what happened to the own account within 180 days, and the owner what happened to all.
 
 #### Scenario: New device
 - **WHEN** somebody logs in to the account from another device
 - **THEN** the devices of the user say so until the user has looked at the list
+
+#### Scenario: Password changed elsewhere
+- **WHEN** the password was changed on another device, and the user logs in on this one
+- **THEN** the application says so until the user confirms it
 
 #### Scenario: Lost phone
 - **WHEN** a user logs out the phone in the settings of the computer

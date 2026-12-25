@@ -16,7 +16,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
-from ..services import print_pages, render_slots, videos
+from ..services import home_storage, print_pages, render_slots, videos
 from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -67,6 +67,7 @@ def _serialize_job(job: models.ExportJob) -> schemas.ExportJobOut:
         artifact_filename=job.artifact_filename,
         error_message=job.error_message,
         skipped=job.skipped or [],
+        home_state=job.home_state,
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,
@@ -84,6 +85,8 @@ async def start_export_job(
     if body.settings.creation:
         raise HTTPException(422, "Drafts are exported with /v1/creations.")
     check_turn(current_user.id)
+    if body.settings.to_home and not await home_storage.is_connected(db):
+        raise HTTPException(409, "No storage at home is connected.")
     photo_ids = list(dict.fromkeys(body.photo_ids))
     if body.project_id:
         await ensure_project_access(

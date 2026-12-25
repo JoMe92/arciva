@@ -105,6 +105,7 @@ curl -s https://photos.example.com/auth/login -H 'Content-Type: application/json
 
 ## Afterwards
 
+- **Originals:** they can live on a NAS at home, see [Originals at home, Arciva somewhere else](home-storage.md).
 - **Backups outside of this server:** a volume or a snapshot at the same provider is not enough. See [Backup](self-hosting.md#backup), encrypt them, and try a restore once.
 - **Updates:** turn on **Settings → Updates** to hear of new versions. They also bring fixes for the libraries that read photos, so install them soon.
 - **People who do not know each other:** set `MAX_STORAGE_GB_PER_ACCOUNT` and `MAX_REQUESTS_PER_MINUTE`.

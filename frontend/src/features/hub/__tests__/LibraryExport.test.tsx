@@ -12,6 +12,7 @@ vi.mock('../../../shared/api/exports', () => ({
   exportAsImages: vi.fn(async () => [new File(['x'], 'a.jpg')]),
   exportSelectedPhotos: vi.fn(),
 }))
+vi.mock('../../../shared/hooks/useHomeWaiting', () => ({ useHomeWaiting: () => ({}) }))
 vi.mock('../../../shared/api/assets', () => ({ getAsset: vi.fn() }))
 vi.mock('../../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 
@@ -81,7 +82,14 @@ it('shows camera and exposure, and leads to the date', async () => {
   const onChangeDate = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PhotoDetailsDialog photo={asset([])} onChangeTexts={() => {}} onChangeFilmData={() => {}} onChangeDate={onChangeDate} onChangePlace={() => {}} onClose={() => {}} />
+      <PhotoDetailsDialog
+        photo={asset([])}
+        onChangeTexts={() => {}}
+        onChangeFilmData={() => {}}
+        onChangeDate={onChangeDate}
+        onChangePlace={() => {}}
+        onClose={() => {}}
+      />
     </QueryClientProvider>
   )
   expect(await screen.findAllByText('X-T5')).not.toHaveLength(0)

@@ -22,25 +22,20 @@ from sqlalchemy import func, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from .. import models
-from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
+from ..constants import PHOTO_EXTENSIONS
 from ..imaging import sha256_file
 from ..storage import ORIGINALS_KEY, PosixStorage, copy_checked
 from ..utils.assets import detect_asset_format
 from ..version import VERSION
 from . import backup_copy, backups, lost_previews
 from .app_settings import set_app_setting
+from .original_places import EXPORTS, INCOMING, REMOVED, TWICE
 
 logger = logging.getLogger("arciva.backups")
 
 INCLUDE_DELETED = {"include_deleted": True}
 #: What this server had before, in case somebody chose the wrong computer.
 BEFORE = "before-restore"
-_PHOTOS = (
-    JPEG_EXTENSIONS
-    | RAW_EXTENSIONS
-    | VIDEO_EXTENSIONS
-    | {".avif", ".gif", ".heic", ".heif", ".hif", ".png", ".tif", ".tiff", ".webp"}
-)
 
 Tell = Callable[[str], None]
 
@@ -121,12 +116,14 @@ def _copy_edits(source: Path, target: Path, pattern: str) -> int:
 def _photos_on_drive(folder: Path) -> dict[str, Path]:
     found = {}
     for path, folders, names in os.walk(folder):
-        if Path(path) == folder and backups.FOLDER in folders:
-            folders.remove(backups.FOLDER)
+        if Path(path) == folder:
+            # Those of the storage at home may have been here before this server.
+            others = (backups.FOLDER, REMOVED, INCOMING, TWICE, EXPORTS)
+            folders[:] = [name for name in folders if name not in others]
         folders[:] = [name for name in folders if not name.startswith(".")]
         for name in names:
             file = Path(path) / name
-            if name.startswith(".") or file.suffix.lower() not in _PHOTOS:
+            if name.startswith(".") or file.suffix.lower() not in PHOTO_EXTENSIONS:
                 continue
             if file.stat().st_size:
                 key = f"{ORIGINALS_KEY}/{file.relative_to(folder).as_posix()}"

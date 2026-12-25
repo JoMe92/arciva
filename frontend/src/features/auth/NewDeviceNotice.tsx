@@ -2,15 +2,24 @@ import { useState } from 'react'
 import { devicesSeen } from '../../shared/api/auth'
 import { useAuth } from './AuthContext'
 
-/** Tells once about a login from a device that was never used before. */
+const CHANGES: Record<string, string> = {
+  password_changed: 'Your password was changed',
+  password_reset: 'The owner has set a new password for you',
+  recovery_code_used: 'Somebody logged in with a recovery code',
+  second_factor_off: 'The second factor was turned off',
+}
+
+/** Tells once about a login from a new device, and about changes on other devices. */
 export default function NewDeviceNotice() {
   const { user, noteChange } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const count = user?.new_devices ?? 0
-  if (!count) return null
+  const news = (user?.login_changes ?? []).flatMap((kind) => CHANGES[kind] ?? [])
+  if (count) news.unshift(count === 1 ? 'New device logged in' : `${count} new devices logged in`)
+  if (!news.length) return null
   const dismiss = () =>
     devicesSeen().then(
-      () => noteChange({ new_devices: 0 }),
+      () => noteChange({ new_devices: 0, login_changes: [] }),
       (reason: Error) => setError(reason.message)
     )
   return (
@@ -19,9 +28,11 @@ export default function NewDeviceNotice() {
       className="fixed inset-x-4 top-[max(1rem,var(--safe-top))] z-[75] mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-4 text-text shadow-xl"
     >
       <p className="text-body">
-        <strong className="block">
-          {count === 1 ? 'New device logged in' : `${count} new devices logged in`}
-        </strong>
+        {news.map((text) => (
+          <strong key={text} className="block">
+            {text}
+          </strong>
+        ))}
         Was that you? If not, look under <strong>Settings → Account</strong>, log it out and change
         your password.
       </p>

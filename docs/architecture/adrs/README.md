@@ -20,3 +20,4 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0014](ADR-0014-lean-photo-list.md) | The List of a Project Is Read from Indexes | Accepted |
 | [ADR-0015](ADR-0015-values-in-edits.md) | Edits Contain the Values of Own Color Profiles | Accepted |
 | [ADR-0016](ADR-0016-small-base-image.md) | The Image Is Built on Wolfi | Accepted |
+| [ADR-0017](ADR-0017-storage-at-home.md) | The Storage at Home Does Not Trust the Server | Accepted |

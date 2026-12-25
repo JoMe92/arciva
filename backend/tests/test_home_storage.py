@@ -1528,6 +1528,47 @@ async def test_a_photo_is_imported_at_home(home, at_once, copy_of, TestSessionLo
 
 
 @pytest.mark.asyncio
+async def test_a_photo_from_home_finds_its_raw_file(
+    home, at_once, monkeypatch, TestSessionLocal
+):
+    user = uuid.UUID("12345678-1234-5678-1234-567812345678")
+    stem = uuid.uuid4().hex
+    async with TestSessionLocal() as db:
+        project = models.Project(user_id=user, title="Moved")
+        raw = models.Asset(
+            user_id=user,
+            original_filename=f"{stem}.CR3",
+            mime="image/x-raw",
+            size_bytes=1,
+            status=models.AssetStatus.READY,
+        )
+        db.add_all([project, raw])
+        await db.flush()
+        db.add(
+            models.ProjectAsset(user_id=user, project_id=project.id, asset_id=raw.id)
+        )
+        await db.commit()
+
+    async def in_project(db, asset, *_, **__):
+        # Another app had the photo in this project.
+        db.add(
+            models.ProjectAsset(user_id=user, project_id=project.id, asset_id=asset.id)
+        )
+        await db.commit()
+
+    monkeypatch.setattr(home_imports, "bring_over", in_project)
+    await home.connect()
+    path = _copy_there(home, f"{stem}.JPG", _picture())
+    await home.work_until(lambda: not path.exists())
+    async with TestSessionLocal() as db:
+        pair = models.ProjectAssetPair
+        found = await db.scalars(
+            select(pair.raw_asset_id).where(pair.project_id == project.id)
+        )
+        assert found.all() == [raw.id]
+
+
+@pytest.mark.asyncio
 async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLocal):
     await home.connect()
     name, content = f"{uuid.uuid4().hex}.jpg", _picture()

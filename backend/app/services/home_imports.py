@@ -39,6 +39,7 @@ from .dedup import content_keys, find_content_key
 from .derivatives import DERIVATIVE_SIZES, store_derivative
 from .folders import remember_folder
 from .moving.arrival import bring_over
+from .pairing import pair_photos
 from .photo_index import index_photo
 from .storage_space import room_for
 
@@ -97,6 +98,7 @@ async def _back_from_trash(db: AsyncSession, asset: models.Asset) -> None:
     if asset.trashed_at:
         asset.trashed_at = None
         await db.commit()
+        await pair_photos(db, [asset.id])
 
 
 def signed(
@@ -248,6 +250,8 @@ async def _take(
     await asyncio.to_thread(shutil.rmtree, folder, True)
     logger.info("home: asset=%s was read at home", asset.id)
     await bring_over(db, asset, storage, is_new=True)
+    # In the projects that another app had the photo in.
+    await pair_photos(db, [asset.id])
     try:
         await photo_analysis.queue_imported(db, asset)
         await photo_scan.queue_imported(db, asset)

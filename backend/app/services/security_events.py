@@ -50,6 +50,39 @@ async def delete_old(db: AsyncSession) -> None:
     await db.commit()
 
 
+#: Whoever has got into an account would do one of these.
+LOGIN_CHANGES = (
+    "password_changed",
+    "password_reset",
+    "recovery_code_used",
+    "second_factor_off",
+)
+#: Nobody remembers for longer whether that was them.
+_NEWS_FOR = timedelta(days=30)
+
+
+async def login_changes(
+    db: AsyncSession, user: models.User, request: Request
+) -> list[str]:
+    """What the user has not confirmed yet. Not what was done on this device."""
+    event = models.SecurityEvent
+    since = datetime.now(timezone.utc) - _NEWS_FOR
+    query = select(event).where(
+        event.user_id == user.id,
+        event.kind.in_(LOGIN_CHANGES),
+        event.created_at > since,
+    )
+    if user.devices_seen_at:
+        query = query.where(event.created_at > user.devices_seen_at)
+    here = describe(request), address_of(request)
+    kinds = [
+        row.kind
+        for row in await db.scalars(query.order_by(event.created_at))
+        if (row.device, row.ip_address) != here
+    ]
+    return list(dict.fromkeys(kinds))
+
+
 #: Failures of one account in an hour that are written down. The rest says nothing new.
 MAX_FAILURES = 20
 

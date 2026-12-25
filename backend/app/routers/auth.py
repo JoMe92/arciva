@@ -33,7 +33,7 @@ from ..services import (
     second_factor,
     setup_code,
 )
-from ..services.security_events import record, record_failure
+from ..services.security_events import login_changes, record, record_failure
 
 # Nothing here is longer than an email address and two passwords.
 router = APIRouter(prefix="/auth", tags=["auth"], max_body_size=64 * 1024)
@@ -250,7 +250,11 @@ async def get_me(
             _is_new(user, session_ctx.session),
         )
     )
-    return schemas.MeOut(**_out(user).model_dump(), new_devices=new_devices or 0)
+    return schemas.MeOut(
+        **_out(user).model_dump(),
+        new_devices=new_devices or 0,
+        login_changes=await login_changes(db, user, request),
+    )
 
 
 @router.get("/devices", response_model=list[schemas.DeviceOut])

@@ -58,8 +58,9 @@ async def test_each_step_is_in_the_log(
     assert len(answer.json()["photos"]) == 1
     assert set(searches()) == {
         "comparing the look took",
-        "preselection, reading the descriptions took",
-        "preselection, ordering 2 descriptions took",
+        "preselection, reading the words took",
+        "preselection, ordering 2 photos took",
+        "preselection, reading 1 descriptions took",
         "AI, understanding the question, by Claude Code took",
         "AI, choosing from 1 photos, by Claude Code took",
         "the whole search took",

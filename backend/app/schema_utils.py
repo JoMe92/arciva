@@ -7,7 +7,7 @@ from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.schema import CreateIndex
 
-from . import photo_date_triggers
+from . import photo_date_triggers, photo_word_triggers
 from .db import engine as async_engine, Base
 
 logger = logging.getLogger("arciva.schema")
@@ -253,6 +253,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         # After the indexes, which make this fast.
         if await conn.run_sync(photo_date_triggers.create_missing):
             await conn.run_sync(photo_date_triggers.fill)
+        await conn.run_sync(photo_word_triggers.create_missing)
         await conn.run_sync(_measure_new_indexes)
         await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)

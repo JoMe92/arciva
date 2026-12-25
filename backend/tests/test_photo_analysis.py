@@ -19,6 +19,7 @@ from backend.app.services import (
     photo_search,
     photo_suggestions,
     photo_vectors,
+    photo_words,
     search_answers,
     text_service,
     upright,
@@ -689,9 +690,12 @@ def test_ranking_prefers_photos_with_more_ideas():
     one = document("dog dog dog portrait of a dog")
     none = document("a house in the city")
     groups = [["dog", "puppy"], ["beach", "seaside", "beaches"]]
-    assert photo_search.rank([one, none, both], groups) == [
-        both.asset_id,
-        one.asset_id,
+    prepared = photo_words.Prepared.of(
+        (photo.asset_id.hex, photo.text) for photo in (one, none, both)
+    )
+    assert photo_words.rank(prepared, groups) == [
+        both.asset_id.hex,
+        one.asset_id.hex,
     ]
 
 

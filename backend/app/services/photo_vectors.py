@@ -5,20 +5,22 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from hashlib import sha256
+from collections.abc import Sequence
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
-from ..sql import one_of
+from ..sql import as_stored
 from . import search_settings, text_service
 from .photo_analysis import load_settings
-from .photo_search import Document, load_documents
+from .photo_search import load_documents
+from .photo_words import Key
 from .subjects import as_rows
+from .word_preparation import prepare_some
 
 logger = logging.getLogger("arciva.vectors")
 
@@ -33,18 +35,14 @@ _QUESTION = (
 )
 
 
-def _hash(text: str) -> str:
-    return sha256(text.encode()).hexdigest()
-
-
 async def nearest(
     db: AsyncSession,
     user_id: UUID,
     question: str,
-    documents: list[Document],
+    photos: Sequence[Key],
     key: str,
-) -> list[UUID] | None:
-    """The documents, the closest first, or ``None`` while many have no vector.
+) -> list[Key] | None:
+    """The photos, the closest first, or ``None`` while many have no vector.
 
     Raises ``Unavailable``.
     """
@@ -54,30 +52,25 @@ async def nearest(
         vector.model == text_service.embedding_model(),
     )
     join = (models.Asset, models.Asset.id == vector.asset_id)
-    hashes = select(vector.asset_id, vector.text_hash).join(*join).where(*own)
-    stored = {id_: hash_ for id_, hash_ in await db.execute(hashes)}
+    photo = as_stored(vector.asset_id).label("photo")
+    # Those of a changed text will do until the worker has made new ones.
+    stored = set(await db.scalars(select(photo).join(*join).where(*own)))
     await db.close()
-    known = [d for d in documents if d.asset_id in stored]
-    changed = [d.asset_id for d in known if stored[d.asset_id] != _hash(d.text)]
-    found = None
-    if known and len(known) >= 0.9 * len(documents):
-        asked = (await text_service.embed([_QUESTION + question], key, timeout=15))[0]
-        closeness: dict[UUID, float] = {}
-        # In parts, as those of a large library need hundreds of megabytes.
-        vectors = select(vector.asset_id, vector.vector).join(*join).where(*own)
-        result = await db.stream(vectors.execution_options(yield_per=_CHUNK))
-        async for rows in result.partitions():
-            part = as_rows([row.vector for row in rows]) @ asked
-            closeness.update(zip([row.asset_id for row in rows], part.tolist()))
-        ids = [d.asset_id for d in known if d.asset_id in closeness]
-        found = sorted(ids, key=closeness.__getitem__, reverse=True)
-    if changed:
-        # The worker makes new ones. For this question, the old ones will do.
-        await db.execute(delete(vector).where(one_of(vector.asset_id, changed)))
-        await db.commit()
+    known = [one for one in photos if one in stored]
+    if not known or len(known) < 0.9 * len(photos):
+        return None
+    asked = (await text_service.embed([_QUESTION + question], key, timeout=15))[0]
+    closeness: dict[Key, float] = {}
+    # In parts, as those of a large library need hundreds of megabytes.
+    vectors = select(photo, vector.vector).join(*join).where(*own)
+    result = await db.stream(vectors.execution_options(yield_per=_CHUNK))
+    async for rows in result.partitions():
+        part = as_rows([row.vector for row in rows]) @ asked
+        closeness.update(zip([row.photo for row in rows], part.tolist()))
     # An answer in words follows, which takes seconds and needs no connection.
     await db.close()
-    return found
+    found = [one for one in known if one in closeness]
+    return sorted(found, key=closeness.__getitem__, reverse=True)
 
 
 async def _store_some(user_id: UUID, key: str) -> bool:
@@ -103,7 +96,7 @@ async def _store_some(user_id: UUID, key: str) -> bool:
                     vector(
                         asset_id=document.asset_id,
                         model=model,
-                        text_hash=_hash(document.text),
+                        text_hash=document.text_hash,
                         vector=values.astype(np.float16).tobytes(),
                     )
                 )
@@ -154,6 +147,8 @@ _paused: dict[tuple[UUID, str], float] = {}
 
 async def store_missing() -> bool:
     """Embeds the next descriptions. Returns whether there were any."""
+    # Notices which texts have changed since.
+    await prepare_some()
     async with SessionLocal() as db:
         users = await search_settings.users_with_embeddings(db)
     now = time.monotonic()

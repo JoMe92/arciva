@@ -154,6 +154,17 @@ The log SHALL name the duration of each step of a search by meaning: comparing t
 - **WHEN** an AI gives no answer
 - **THEN** the log names the step and how long it took until then
 
+### Requirement: Fast preselection
+Finding and ordering the descriptions that a model reads SHALL take less than a second on the reference machine with 54,000 photos, without the time of an AI. The server SHALL prepare the words of each description once for this, in small steps beside the other work. A new or changed description, caption or metadata, a photo in the trash and a deleted photo SHALL count at once, also before the words are prepared. The order SHALL NOT depend on whether the words are prepared.
+
+#### Scenario: Update with a large library
+- **WHEN** a new version starts with descriptions that are not prepared
+- **THEN** a search finds the same photos as later, only slower, until all are prepared
+
+#### Scenario: Changed caption
+- **WHEN** a user changes the caption of a photo and searches for a word of it
+- **THEN** the photo is found, and no longer by the caption before
+
 ### Requirement: Search by the look
 While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.
 

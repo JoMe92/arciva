@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import re
 import secrets
 import time
@@ -25,14 +24,16 @@ from collections import Counter, OrderedDict
 from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date
+from hashlib import sha256
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
+from ..sql import as_stored, joined
 from . import (
     picture_search,
     search_conditions,
@@ -42,6 +43,7 @@ from . import (
 )
 from .assistants import NotReady
 from .photo_index import PHOTO_DATE, photo_description
+from .photo_words import VERSION, Key, Prepared, rank
 from .search_conditions import Condition
 from .search_choosers import Chooser, ServiceChooser, chooser_of, substitute_of
 from .search_settings import SearchSettings
@@ -56,6 +58,8 @@ MAX_RESULTS = 60
 MAX_FILTERED = 150
 #: Room for a detailed description, the search words and what a person wrote.
 _MAX_TEXT = 2400
+#: Photos of which the texts are read at once.
+_CHUNK = 500
 
 _UNDERSTAND = """\
 You prepare a search in the photo library of a photographer. The photos have English \
@@ -93,7 +97,6 @@ _CHOOSE_SCHEMA = {
 
 _NO_ANSWER = "The AI gave no answer."
 _EXCLUDES = re.compile(r"(?<!\w)(?:no|not|without|ohne|nicht|kein\w*)(?!\w)", re.I)
-_WORD = re.compile(r"[a-z0-9]+")
 _KNOWN_QUESTIONS = 200
 _understood: OrderedDict[str, list[list[str]]] = OrderedDict()
 
@@ -107,6 +110,10 @@ class Document(NamedTuple):
     text: str
     #: Date and rating, which are not part of the meaning.
     facts: str = ""
+
+    @property
+    def text_hash(self) -> str:
+        return sha256(self.text.encode()).hexdigest()
 
 
 class Found(NamedTuple):
@@ -122,51 +129,6 @@ class Found(NamedTuple):
     problem: str | None = None
     #: A model chose the photos, which takes long and may cost something.
     by_ai: bool = False
-
-
-def _stem(word: str) -> str:
-    """Only so far that "walking", "walks" and "walked" meet."""
-    for ending in ("ing", "ies", "es", "ed", "s", "y", "e"):
-        if word.endswith(ending) and len(word) - len(ending) >= 3:
-            return word[: -len(ending)]
-    return word
-
-
-def split_words(text: str) -> list[str]:
-    return [_stem(word) for word in _WORD.findall(text.lower())]
-
-
-def rank(documents: Sequence[Document], groups: Sequence[Sequence[str]]) -> list[UUID]:
-    """Documents with the words, by BM25. More ideas count more than more words."""
-    ideas = [set(split_words(" ".join(group))) for group in groups]
-    ideas = [idea for idea in ideas if idea]
-    if not ideas or not documents:
-        return []
-    wanted = set().union(*ideas)
-    texts = [split_words(document.text) for document in documents]
-    counts = [Counter(word for word in words if word in wanted) for words in texts]
-    seen_in = Counter(word for count in counts for word in count)
-    average = sum(map(len, texts)) / len(texts) or 1
-    weight = {
-        word: math.log(1 + (len(documents) - n + 0.5) / (n + 0.5))
-        for word, n in seen_in.items()
-    }
-    ranked = []
-    for document, words, count in zip(documents, texts, counts):
-        if not count:
-            continue
-        length = 1.2 * (0.25 + 0.75 * len(words) / average)
-        points = {w: weight[w] * n * 2.2 / (n + length) for w, n in count.items()}
-        # Synonyms say the same again, so of each idea only the best word counts in full.
-        score, met = 0.0, 0
-        for idea in ideas:
-            hits = sorted((points[w] for w in idea if w in points), reverse=True)
-            if hits:
-                met += 1
-                score += hits[0] + 0.2 * sum(hits[1:])
-        ranked.append((met / len(ideas) * score, document.asset_id))
-    ranked.sort(key=lambda entry: entry[0], reverse=True)
-    return [asset_id for _, asset_id in ranked]
 
 
 def _in_project(project_id: UUID) -> ColumnElement[bool]:
@@ -226,6 +188,50 @@ async def load_documents(
         stars = f", rated {rating} of 5" if rating else ""
         documents.append(Document(id_, text, f"{str(taken)[:10]}{stars}"))
     return documents
+
+
+def without_words() -> Select[tuple[UUID]]:
+    """Photos with a description whose words the worker has not prepared yet."""
+    asset, analysis, words = models.Asset, models.PhotoAnalysis, models.PhotoWords
+    prepared = (words.asset_id == analysis.asset_id) & (words.version == VERSION)
+    # Apart from the photos, so that two small indexes answer it: each search asks.
+    missing = (
+        select(analysis.asset_id)
+        .outerjoin(words, prepared)
+        # SQLite prefers to read the whole table.
+        .with_hint(analysis, "INDEXED BY ix_photo_analyses_described", "sqlite")
+        .where(analysis.description.is_not(None), words.asset_id.is_(None))
+    )
+    return select(asset.id).where(
+        asset.status == models.AssetStatus.READY, asset.id.in_(missing)
+    )
+
+
+async def load_prepared(
+    db: AsyncSession, user_id: UUID, conditions: Sequence[ColumnElement[bool]] = ()
+) -> Prepared:
+    """The words of all photos with a description."""
+    asset, words = models.Asset, models.PhotoWords
+    limits = (asset.user_id == user_id, *conditions)
+    # Without its index, SQLite reads the words from the start to the end.
+    query = (
+        select(joined(as_stored(asset.id)), joined(words.sizes), joined(words.words))
+        .select_from(words)
+        .join(asset, asset.id == words.asset_id)
+        .with_hint(words, "NOT INDEXED", "sqlite")
+        .where(
+            asset.status == models.AssetStatus.READY, words.version == VERSION, *limits
+        )
+    )
+    ids, sizes, numbers = (await db.execute(query)).one()
+    photos = Prepared(ids, sizes, numbers) if ids else Prepared()
+    missing = list(await db.scalars(without_words().where(*limits)))
+    for first in range(0, len(missing), _CHUNK):
+        some = missing[first : first + _CHUNK]
+        documents = await load_documents(db, user_id, asset_ids=some)
+        texts = [(document.asset_id.hex, document.text) for document in documents]
+        photos = photos.and_more(await asyncio.to_thread(Prepared.of, texts))
+    return photos
 
 
 class Timer:
@@ -296,9 +302,7 @@ class _Search:
         with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
             return await self._chooser.ask(**question)
 
-    async def nearest(
-        self, question: str, documents: list[Document]
-    ) -> list[UUID] | None:
+    async def nearest(self, question: str, keys: list[Key]) -> list[Key] | None:
         from .photo_vectors import nearest
 
         if not self.embedding_key:
@@ -306,7 +310,7 @@ class _Search:
         try:
             with self.timer.step("AI, comparing the meaning"):
                 found = await nearest(
-                    self.db, self.user_id, question, documents, self.embedding_key
+                    self.db, self.user_id, question, keys, self.embedding_key
                 )
         except text_service.Unavailable as exc:
             self.service_failed(exc)
@@ -340,42 +344,48 @@ async def _understand(search: _Search, question: str) -> list[list[str]]:
     return groups
 
 
-def join_rankings(*rankings: Sequence[UUID]) -> list[UUID]:
+def join_rankings(*rankings: Sequence[Key]) -> list[Key]:
     """Reciprocal rank fusion: what several rankings have near the top comes first."""
-    points: Counter[UUID] = Counter()
+    if len(rankings) == 1:
+        return list(rankings[0])
+    points: Counter[Key] = Counter()
     for ranking in rankings:
         for place, id_ in enumerate(ranking, 1):
             points[id_] += 1 / (60 + place)
     return sorted(points, key=points.__getitem__, reverse=True)
 
 
-async def _rank(
-    search: _Search, documents: list[Document], groups: Sequence[Sequence[str]]
+async def _best(
+    search: _Search, question: str, photos: Prepared, alike: Sequence[UUID]
 ) -> list[UUID]:
-    with search.timer.step(f"preselection, ordering {len(documents)} descriptions"):
-        return await asyncio.to_thread(rank, documents, groups)
+    """`alike` has the photos that look like the question, the closest first."""
+    near = await search.nearest(question, photos.keys())
+    # The question itself may contain a name, or already be English.
+    if near is not None:
+        groups = [[word] for word in question.split()]
+    else:
+        groups = [*await search.understand(question), [question]]
+    with search.timer.step(f"preselection, ordering {photos.count} photos"):
+        ranking = await asyncio.to_thread(rank, photos, groups)
+        known = set(photos.keys()) if alike else ()
+        seen = [id_.hex for id_ in alike if id_.hex in known]
+        best = join_rankings(*filter(None, (near, ranking, seen)))
+        return [UUID(key) for key in best[:CANDIDATES]]
 
 
 async def _candidates(
-    search: _Search,
-    question: str,
-    documents: list[Document],
-    alike: Sequence[UUID] = (),
+    search: _Search, question: str, photos: Prepared, alike: Sequence[UUID]
 ) -> list[Document]:
-    """`alike` has the photos that look like the question, the closest first."""
-    if len(documents) <= CANDIDATES:
-        return documents
-    near = await search.nearest(question, documents)
-    # The question itself may contain a name, or already be English.
-    if near is not None:
-        words = [[word] for word in question.split()]
-        rankings = [near, await _rank(search, documents, words)]
+    if photos.count > CANDIDATES:
+        ids = await _best(search, question, photos, alike)
     else:
-        groups = [*await search.understand(question), [question]]
-        rankings = [await _rank(search, documents, groups)]
-    by_id = {document.asset_id: document for document in documents}
-    ranked = join_rankings(*rankings, [id_ for id_ in alike if id_ in by_id])
-    return [by_id[id_] for id_ in ranked[:CANDIDATES]]
+        ids = [UUID(key) for key in photos.keys()]
+    with search.timer.step(f"preselection, reading {len(ids)} descriptions"):
+        documents = await load_documents(search.db, search.user_id, asset_ids=ids)
+        # The answer takes seconds and needs no connection to the database.
+        await search.db.close()
+    place = {id_: n for n, id_ in enumerate(ids)}
+    return sorted(documents, key=lambda document: place[document.asset_id])
 
 
 def _chosen(answer: dict[str, Any], candidates: list[Document]) -> list[UUID]:
@@ -438,11 +448,11 @@ async def _count_described(
 
 
 async def _choose(
-    search: _Search, question: str, documents: list[Document], alike: Sequence[UUID]
+    search: _Search, question: str, found: Prepared, alike: Sequence[UUID]
 ) -> list[UUID]:
     """Raises ``NotReady`` or ``ValueError``."""
     try:
-        candidates = await _candidates(search, question, documents, alike)
+        candidates = await _candidates(search, question, found, alike)
         if not candidates:
             return []
         photos = "\n".join(
@@ -516,23 +526,23 @@ async def _find_idea(
     if pictures is None and not search:
         raise NotSwitchedOn("Please switch on the AI functions first.")
     fitting, compared = pictures or ([], [])
-    documents = []
+    described = Prepared()
     if search:
-        with timer.step("preselection, reading the descriptions"):
-            documents = await load_documents(db, user_id, conditions=where)
-    known = {document.asset_id for document in documents}
-    searched = len(known.union(compared))
+        with timer.step("preselection, reading the words"):
+            described = await load_prepared(db, user_id, where)
+    known = set(described.keys())
+    searched = len(known.union(id_.hex for id_ in compared))
     missed = max(0, await _count_photos(db, user_id, where) - searched)
     problem = None
     # Nobody has read about these. The model does not understand what must not be there.
-    seen_only = [id_ for id_ in fitting if id_ not in known]
-    if documents and _EXCLUDES.search(asked.idea):
+    seen_only = [id_ for id_ in fitting if id_.hex not in known]
+    if known and _EXCLUDES.search(asked.idea):
         seen_only = []
-    if search and documents:
+    if search and known:
         # The answers take seconds and need no connection to the database.
         await db.close()
         try:
-            chosen = await _choose(search, asked.idea, documents, compared)
+            chosen = await _choose(search, asked.idea, described, compared)
         except (NotReady, OSError, ValueError, asyncio.TimeoutError) as exc:
             if not fitting:
                 raise

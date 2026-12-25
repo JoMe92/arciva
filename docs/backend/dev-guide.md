@@ -75,6 +75,14 @@ This one does the same for the pages of one large project, with RAW and JPEG pai
 python -m backend.tools.benchmark_project --folder /tmp/arciva-project
 ```
 
+This one measures the preselection of the search by meaning, which finds and orders descriptions before an AI reads the best ones. `--unprepared` shows how long it takes before the worker has prepared the words:
+
+```bash
+python -m backend.tools.benchmark_search --folder /tmp/arciva-search --photos 54000
+```
+
+The words of each description are in the table `photo_words`, as numbers that NumPy counts for all photos at once. This is no full-text index: common words are in most descriptions, so an index leads to nearly all photos anyway, and both databases need one of their own. Triggers delete the words when a text changes, and the worker prepares them again. If you change how a text is split or put together, raise `VERSION` in `photo_words.py`.
+
 A request goes on after the browser has ended it: the server creates the whole list and only then finds nobody to send it to. In a test with a project of 10,900 files, the browser left after 20 ms, and the server still built the answer of 5.9 MB. So the frontend must not ask for a list again while it waits for one, see `useListRequests` in the workspace.
 
 How much memory a connection to SQLite gets (`_CACHE_KB` in `db.py`) hardly matters, because SQLite reads up to 1 GB of the file as part of the memory that all connections share. Pages of 4 KB that a second look at the lists of a project with 10,900 files read again, and the memory of six connections:

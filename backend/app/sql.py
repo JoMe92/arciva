@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, Integer, String, TypeDecorator, bindparam
+from sqlalchemy import DateTime, Integer, LargeBinary, String, TypeDecorator, bindparam
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.compiler import SQLCompiler
@@ -58,6 +58,34 @@ def _converted(element: as_stored, compiler: SQLCompiler, **kw: Any) -> str:
         return value
     text = f"CAST({value} AS TEXT)"
     return f"replace({text}, '-', '')" if isinstance(column.type, GUID) else text
+
+
+class joined(FunctionElement[Any]):  # noqa: N801  used like a function
+    """The texts or bytes of all rows, one after the other, as a single value.
+
+    For thousands of rows, this takes a fraction of the time of an answer with as many.
+    Several of them in one query have the rows in the same order.
+    """
+
+    name = "joined"
+    inherit_cache = True
+
+    def __init__(self, column: Any) -> None:
+        super().__init__(column)
+        self.type = column.type
+
+
+@compiles(joined)
+def _group(element: joined, compiler: SQLCompiler, **kw: Any) -> str:
+    text = f"group_concat({compiler.process(element.clauses, **kw)}, '')"
+    is_bytes = isinstance(element.type, LargeBinary)
+    return f"CAST({text} AS BLOB)" if is_bytes else text
+
+
+@compiles(joined, "postgresql")
+def _aggregate(element: joined, compiler: SQLCompiler, **kw: Any) -> str:
+    nothing = "''::bytea" if isinstance(element.type, LargeBinary) else "''"
+    return f"string_agg({compiler.process(element.clauses, **kw)}, {nothing})"
 
 
 class by_bytes(FunctionElement[str]):  # noqa: N801  used like a function

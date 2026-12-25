@@ -26,9 +26,11 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
-            // The interface leaves room for the system bars itself. On a quick start, the WebView
-            // would hear of them too late, and the clock would cover the page.
-            .setPluginsConfiguration(JSONObject("""{"SystemBars": {"initialViewportFitValueHint": "cover"}}"""))
+            // The WebView does not always tell the page about the system bars, and the clock would
+            // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
+            .setPluginsConfiguration(
+                JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
+            )
             .create()
         registerPlugins(
             listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java),

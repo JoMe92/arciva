@@ -6,15 +6,14 @@ import type { LocalEdits } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
 
-const BUTTON =
-  'min-h-9 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1.5 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60'
-const CHOSEN = 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
+const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
+const CHOSEN = 'border-text bg-surface-muted'
 const ICON_BUTTON =
-  'touch-compact inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-35'
+  'touch-compact inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-35'
 const HEADING = 'text-xs font-medium text-[var(--text-muted,#6B645B)]'
 
 const PARTS: MaskType[] = ['image', 'brush', 'linear', 'radial', 'luma', 'color']
-const OPERATIONS = { add: 'Add', subtract: 'Subtract', intersect: 'Intersect' } as const
+const OPERATIONS = { add: 'Add area', subtract: 'Subtract', intersect: 'Intersect' } as const
 
 function Icon({ path }: { path: string }) {
   return (
@@ -221,7 +220,7 @@ function ChosenLayer({
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
-          className="h-9 min-w-0 flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 text-[13px]"
+          className="field min-w-0 flex-1"
         />
         {actions.map(([label, path, off, run]) => (
           <button

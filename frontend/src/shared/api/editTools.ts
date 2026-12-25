@@ -1,6 +1,8 @@
+import type { Repair } from '../../features/workspace/layers/types'
 import { decodePng, encodePng } from '../png'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 /** Fractions of the upright photo. */
 export type ObjectPoint = { x: number; y: number; keep: boolean }
@@ -36,7 +38,7 @@ export async function fillOnServer(
   width: number,
   height: number
 ): Promise<Uint8Array> {
-  const res = await fetch(requireBase('/v1/edit-tools/fill'), {
+  const res = await send(requireBase('/v1/edit-tools/fill'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'image/png' },
@@ -44,4 +46,15 @@ export async function fillOnServer(
   })
   if (!res.ok) throw await errorFrom(res)
   return (await decodePng(await res.arrayBuffer())).data
+}
+
+/** A spot of dust, with what covers it. */
+export type FoundDust = { confidence: number; repair: Repair }
+
+/** The dust on the sensor that is seen in a photo, the most certain spots first. */
+export async function findDust(assetId: string): Promise<FoundDust[]> {
+  const found = await request<{ spots: FoundDust[] }>(`/v1/assets/${assetId}/dust`, {
+    method: 'POST',
+  })
+  return found.spots
 }

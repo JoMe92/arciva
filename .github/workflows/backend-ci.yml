@@ -20,6 +20,11 @@ permissions:
 env:
   SERVER: postgresql+asyncpg://postgres:test@localhost/postgres
 
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: backend-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Install and run pytest (${{ matrix.database }})
@@ -35,7 +40,7 @@ jobs:
           POSTGRES_PASSWORD: test
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 2s --health-timeout 5s
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s
           --health-retries 30
     defaults:
       run:

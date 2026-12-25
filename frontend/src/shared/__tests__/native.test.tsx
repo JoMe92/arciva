@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ConnectServer from '../../pages/ConnectServer'
 import { triggerBrowserDownload } from '../downloads'
-import { addSharing, isNative, needsServer } from '../native'
+import { addSharing, hasPlugin, isNative, needsServer, serverOrigin } from '../native'
 import { primeTheme } from '../theme'
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>]
@@ -33,11 +33,25 @@ afterEach(() => {
 const methods = () => calls.map(([, method]) => method)
 
 describe('app for phones', () => {
+  it('knows what the app can do and where the server is', () => {
+    // The app for Android has every part, and the address of the server.
+    expect(hasPlugin('ArcivaCard')).toBe(true)
+    expect(serverOrigin()).toBe(window.location.origin)
+    Object.assign(app.Capacitor!, {
+      plugins: ['ArcivaFiles'],
+      server: 'https://photos.example.com',
+    })
+    expect([hasPlugin('ArcivaFiles'), hasPlugin('ArcivaCard')]).toEqual([true, false])
+    expect(serverOrigin()).toBe('https://photos.example.com')
+  })
+
   it('changes nothing in a browser', () => {
     delete app.Capacitor
     addSharing()
     expect(isNative()).toBe(false)
     expect(needsServer()).toBe(false)
+    expect(hasPlugin('ArcivaFiles')).toBe(false)
+    expect(serverOrigin()).toBe(window.location.origin)
     expect('share' in navigator).toBe(false)
   })
 

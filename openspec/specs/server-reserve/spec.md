@@ -6,7 +6,7 @@ Define how the database is kept safe from the loss of the server, and how anothe
 ## Requirements
 
 ### Requirement: Backup every night
-The server SHALL copy its database and the masks of edits to the drive with the originals every night, or to a chosen folder, SHALL check the copy before it counts, and SHALL show the owner when the last good one was made. The copy SHALL be able to be restored on another computer, also with another processor or another kind of database. Earlier copies SHALL become fewer with their age.
+The server SHALL copy its database, the masks of edits and the lookup tables to the drive with the originals every night, or to a chosen folder, SHALL check the copy before it counts, and SHALL show the owner when the last good one was made. The copy SHALL be able to be restored on another computer, also with another processor or another kind of database. Earlier copies SHALL become fewer with their age.
 
 #### Scenario: Backup is old
 - **WHEN** no good backup was made for two days

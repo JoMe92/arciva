@@ -214,7 +214,6 @@ function KeyStatus({ state }: { state: SearchState }) {
             aria-label="Prepared descriptions"
             max={state.described}
             value={state.prepared}
-            className="ai-progress block h-1.5 w-full"
           />
         </>
       ) : null}

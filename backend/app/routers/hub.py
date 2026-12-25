@@ -10,6 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import ColumnElement, Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -143,8 +144,10 @@ async def list_hub_projects(
 
 def _parse_day(value: str) -> datetime:
     try:
-        return datetime.fromisoformat(value)
-    except ValueError as exc:
+        day = datetime.fromisoformat(value)
+        day + timedelta(days=1)  # A period ends on the next day.
+        return day
+    except (ValueError, OverflowError) as exc:
         raise HTTPException(422, f"invalid date: {value}") from exc
 
 
@@ -179,10 +182,16 @@ def _needs_links(filters: dict) -> bool:
 def _filter_values(filters: str | None) -> dict:
     try:
         data = json.loads(filters) if filters else {}
-    except json.JSONDecodeError as exc:
+    # A number with thousands of digits is a ValueError, deep lists a RecursionError.
+    except (ValueError, RecursionError) as exc:
         raise HTTPException(422, "filters must be valid JSON") from exc
     if not isinstance(data, dict):
         raise HTTPException(422, "filters must be a JSON object")
+    try:
+        schemas.LibraryFilters.model_validate(data)
+    except ValidationError as exc:
+        name = exc.errors()[0]["loc"][0]
+        raise HTTPException(422, f"filters: {name} has a wrong value") from exc
     return data
 
 

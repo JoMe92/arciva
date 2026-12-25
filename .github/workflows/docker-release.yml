@@ -14,42 +14,17 @@ permissions:
   contents: read
 
 jobs:
-  # Runs the code of many packages, so it may not publish anything.
-  frontend:
-    name: Build the interface
-    runs-on: ubuntu-latest
+  # Each build gets the newest packages, so the last check in develop says too little. This
+  # also builds the interface, in a job that may not publish anything.
+  check:
+    name: Try the image
     permissions:
       contents: read
       packages: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - name: Install packages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          pnpm config set @JoMe92:registry https://npm.pkg.github.com
-          pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
-          pnpm install --frozen-lockfile --filter ./frontend
-          pnpm config delete //npm.pkg.github.com/:_authToken
-      - name: Build
-        run: pnpm --filter ./frontend build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: frontend-dist
-          path: frontend/dist
-          if-no-files-found: error
-          retention-days: 1
+    uses: ./.github/workflows/docker-check.yml
 
   publish:
-    needs: frontend
+    needs: check
     outputs:
       image: ${{ steps.published.outputs.image }}
     permissions:

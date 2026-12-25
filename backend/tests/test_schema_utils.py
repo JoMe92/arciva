@@ -114,6 +114,42 @@ async def test_links_of_an_earlier_version_are_encrypted_and_still_work(tmp_path
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_selections_of_an_earlier_version_are_no_news(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    columns = "id, user_id, title, token, downloads, total, photos, selection_sent_at"
+    seen = text("SELECT selection_seen_at FROM galleries ORDER BY id")
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("ALTER TABLE galleries DROP COLUMN selection_seen_at")
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash) "
+                    "VALUES ('u', 'me@example.com', 'x')"
+                )
+            )
+            await conn.execute(
+                text(
+                    f"INSERT INTO galleries ({columns}) VALUES "
+                    "('a', 'u', 'Trip', 'one', 0, 0, '[]', '2026-10-01 10:00:00'), "
+                    "('b', 'u', 'Party', 'two', 0, 0, '[]', NULL)"
+                )
+            )
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            assert list(await conn.scalars(seen)) == ["2026-10-01 10:00:00", None]
+            # Those that arrive from now on stay new.
+            await conn.execute(text("UPDATE galleries SET selection_seen_at = NULL"))
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            assert list(await conn.scalars(seen)) == [None, None]
+    finally:
+        await engine.dispose()
+
+
 def test_sealed_secrets_need_the_same_key(monkeypatch):
     from types import SimpleNamespace
 

@@ -66,5 +66,5 @@ export function useRoomBesideAgent(): number | null {
 /** Whether a header beside the chat has no room for all of its names. */
 export function useNarrowPage(): boolean {
   const room = useRoomBesideAgent()
-  return room !== null && room < 1040
+  return room !== null && room < 1180
 }

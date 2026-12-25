@@ -8,7 +8,6 @@ import {
   getTurns,
   undoTurn,
   type AgentAnswer,
-  type AgentContext,
   type AgentPlace,
   type AgentTurn,
 } from '../../shared/api/agent'
@@ -19,8 +18,12 @@ import {
   agentChangedSomething,
   isAgentOpen,
   setAgentNews,
+  dropUnsent,
+  putUnsent,
   setAgentSettings,
   setPointAt,
+  useUnsent,
+  type Unsent,
 } from './agentStore'
 
 const KEY = ['agent-turns']
@@ -42,9 +45,9 @@ export function useOpenPlace() {
   const navigate = useNavigate()
   const { setPreference } = useTheme()
   return useCallback(
-    ({ page, project_id, photo_id, point_at, theme }: AgentPlace) => {
+    ({ page, section, project_id, photo_id, point_at, theme }: AgentPlace) => {
       if (theme) setPreference(theme)
-      setAgentSettings(page === 'settings')
+      setAgentSettings(page === 'settings', section ?? undefined)
       if (project_id) {
         const workspace = { panel: 'photos', photoOpen: Boolean(photo_id) }
         const state = { workspace, photo: photo_id ?? undefined }
@@ -125,17 +128,22 @@ export function useAgent() {
   const { client, turns, working, loadError, put, refreshPages } = useChat(true)
 
   const ask = useMutation({
-    mutationFn: ({
-      text,
-      context,
-      pictures,
-    }: {
-      text: string
-      context: AgentContext
-      pictures: string[]
-    }) => askAgent(text, context, pictures),
-    onSuccess: (turn) =>
-      client.setQueryData<Chat>(KEY, (old) => ({ turns: [...(old?.turns ?? []), turn] })),
+    mutationFn: ({ id, text, context, pictures }: Unsent) => askAgent(id, text, context, pictures),
+    // The user sees it at once, as in every chat, and learns there if it did not arrive.
+    onMutate: (request) => putUnsent({ ...request, problem: null }),
+    onSuccess: (turn, request) => {
+      client.setQueryData<Chat>(KEY, (old) => ({
+        turns: [...(old?.turns ?? []).filter(({ id }) => id !== turn.id), turn],
+      }))
+      dropUnsent(({ id }) => id === request.id)
+      // It had arrived before, and nobody followed what it did.
+      if (turn.state !== 'working') refreshPages()
+    },
+    onError: (error, request) => {
+      putUnsent({ ...request, problem: error.message })
+      // Maybe only the answer got lost, and the server is at work.
+      void client.invalidateQueries({ queryKey: KEY })
+    },
   })
   const undo = useMutation({
     mutationFn: undoTurn,
@@ -146,7 +154,12 @@ export function useAgent() {
   })
   const forget = useMutation({
     mutationFn: forgetTurns,
-    onSuccess: () => client.setQueryData<Chat>(KEY, { turns: [] }),
+    onSuccess: () => {
+      client.setQueryData<Chat>(KEY, { turns: [] })
+      dropUnsent(({ problem }) => problem !== null)
+    },
   })
-  return { turns, loadError, working, ask, undo, forget }
+  const unsent = useUnsent().filter(({ id }) => !turns?.some((turn) => turn.id === id))
+  const sending = unsent.some(({ problem }) => problem === null)
+  return { turns, loadError, working, ask: ask.mutate, unsent, sending, undo, forget }
 }

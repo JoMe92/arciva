@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
@@ -65,23 +66,53 @@ def use_local_queue(queue: JobQueue | None) -> None:
     _local = queue
 
 
+# Opening a connection takes longer than handing over a job, and an import has thousands.
+_pool: tuple[asyncio.AbstractEventLoop, ArqRedis] | None = None
+
+
+async def _shared_pool() -> ArqRedis:
+    global _pool
+    loop = asyncio.get_running_loop()
+    # A connection belongs to the loop in which it was opened.
+    if _pool is None or _pool[0] is not loop:
+        redis = await connect()
+        if _pool is not None and _pool[0] is loop:
+            # Another request was faster.
+            await redis.close()
+        else:
+            _pool = (loop, redis)
+    return _pool[1]
+
+
+async def close() -> None:
+    """Before the process ends, or if the connection broke."""
+    global _pool
+    pool, _pool = _pool, None
+    if pool is not None and pool[0] is asyncio.get_running_loop():
+        await pool[1].close()
+
+
 async def enqueue(function: str, *args: str, first: bool = False) -> None:
     """`first` is for single tasks somebody waits for. They overtake hundreds of
     imported photos, but no job that is already running."""
     if _local is not None:
         await _local.enqueue_job(function, *args, first=first)
         return
-    redis = await connect()
+    # Without its own limit, arq would count it from the earlier time.
+    options = {"_defer_until": FIRST, "_expires": KEEP_JOB} if first else {}
+    # If only the answer got lost, the second try finds the job.
+    options["_job_id"] = uuid4().hex
+    redis = await _shared_pool()
     try:
-        if first:
-            # Without its own limit, arq would count it from the earlier time.
-            await redis.enqueue_job(
-                function, *args, _defer_until=FIRST, _expires=KEEP_JOB
-            )
-        else:
-            await redis.enqueue_job(function, *args)
-    finally:
-        await redis.close()
+        await redis.enqueue_job(function, *args, **options)
+    except (RedisError, OSError):
+        logger.warning("The connection to Redis broke, trying again")
+        # Unless another request was faster.
+        if _pool is not None and _pool[1] is redis:
+            await close()
+        # Redis may be starting again. Only a new connection waits some seconds for it.
+        redis = await _shared_pool()
+        await redis.enqueue_job(function, *args, **options)
 
 
 async def worker_is_running() -> bool:

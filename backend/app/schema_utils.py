@@ -49,6 +49,7 @@ ADDED_COLUMNS = {
         "selection_limit",
         "selection_sent_at",
         "selection_message",
+        "selection_seen_at",
         "project_id",
     ),
     "projects": ("tags", "archived_at", "moved_from"),
@@ -112,6 +113,11 @@ def _add_missing_columns(conn: Connection) -> None:
                 conn.execute(text("UPDATE assets SET search_terms = NULL"))
             if (table, name) == ("galleries", "sealed_token"):
                 _seal_gallery_links(conn)
+            if (table, name) == ("galleries", "selection_seen_at"):
+                # What was sent before this version is no news.
+                conn.execute(
+                    text("UPDATE galleries SET selection_seen_at = selection_sent_at")
+                )
             if (table, name) == ("users", "is_owner"):
                 # Whoever set up the server created the first account.
                 conn.execute(

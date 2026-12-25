@@ -1,4 +1,4 @@
-"""Backups of what is not on the drive with the originals: database and masks of edits.
+"""Backups of what is not on the drive with the originals: database and files of edits.
 
 They go to that drive, or to a folder that somebody chose. A backup counts only after it
 was read again. `backup_restore` brings one back.
@@ -36,7 +36,8 @@ logger = logging.getLogger("arciva.backups")
 
 ABOUT = "about.json"
 DATABASE = "database.db.gz"
-EDITS = "edits"
+#: Folders with files that edits need: masks and repairs, and lookup tables.
+EDITS, TABLES = "edits", "lookup-tables"
 _GONE = "gone.json"
 #: In a folder that somebody chose, so that an empty mount point does not count.
 _MARK = ".arciva-backups"
@@ -214,7 +215,7 @@ def _files(folder: Path) -> dict[str, Path]:
 
 
 def copy_edits(source: Path, target: Path, today: datetime) -> int:
-    """All masks are in one folder for all backups, as they never change.
+    """All files are in one folder for all backups, as they never change.
 
     What the server has deleted goes only when no backup needs it any more.
     """
@@ -261,9 +262,11 @@ def _finish(raw: Path, rows: dict[str, int], target: Place, made_at: datetime) -
     part = target.folder / f"{made_at.strftime(_NAME)}{_PART}"
     part.mkdir()
     copy_checked(packed, part / DATABASE)
-    edits = target.folder / EDITS
-    edits.mkdir(exist_ok=True)
-    copied = copy_edits(PosixStorage.from_env().root / "edits", edits, made_at)
+    copied = 0
+    for name in (EDITS, TABLES):
+        (target.folder / name).mkdir(exist_ok=True)
+        source = PosixStorage.from_env().root / name
+        copied += copy_edits(source, target.folder / name, made_at)
     about = {
         "made_at": made_at.isoformat(),
         "version": VERSION,
@@ -278,7 +281,7 @@ def _finish(raw: Path, rows: dict[str, int], target: Place, made_at: datetime) -
     # Until it has this name, it does not count.
     part.rename(part.with_suffix(""))
     _remove_old(target)
-    logger.info("backups: made %s bytes=%s masks=%s", part.stem, size, copied)
+    logger.info("backups: made %s bytes=%s files=%s", part.stem, size, copied)
     return part.stem
 
 

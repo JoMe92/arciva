@@ -54,7 +54,7 @@ Not with one library. There is always one server, see [what does not work](devic
 ## Account and access
 
 **I forgot my password.**
-There is no email for this. The owner of the server can [set a new one](../self-hosting.md#accounts-and-passwords).
+There is no email for this. The owner of the server can [set a new one](../self-hosting.md#accounts-and-passwords): for others in the settings, and for the own account with a command on the server.
 
 **I log in, but land on the login page again.**
 You probably use an `http://` address. The server needs [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).

@@ -22,7 +22,7 @@ import pytest_asyncio
 from httpx import ASGITransport
 from sqlalchemy import delete, select, update
 
-from backend.app import models
+from backend.app import files, models
 from backend.app.originals import OriginalAtHome
 from backend.app.routers import storage_work
 from backend.app.services import (
@@ -1356,6 +1356,23 @@ def test_only_orders_of_the_right_server_count_and_only_once():
     ):
         with pytest.raises(orders.WrongOrder):
             reader.read(*wrong)
+
+
+def test_counting_waits_for_whoever_looks_at_the_file(tmp_path, monkeypatch):
+    """Windows does not replace a file that somebody reads at that moment."""
+    looks = [PermissionError("Access is denied")] * 2
+    replace = os.replace
+
+    def like_windows(source, target):
+        if looks:
+            raise looks.pop()
+        replace(source, target)
+
+    monkeypatch.setattr(files, "REPLACE_ATTEMPTS", 3)
+    monkeypatch.setattr(os, "replace", like_windows)
+    limits.change_limits(tmp_path, read_gb_a_day=0.000001)
+    limits.Counter(tmp_path).note_read(10**9)
+    assert not limits.Counter(tmp_path).may_read(1)
 
 
 def test_limits_are_kept_over_a_restart(tmp_path):

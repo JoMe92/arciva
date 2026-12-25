@@ -53,6 +53,7 @@
   - [ ] The films of Live Photos, and photos as they were edited on the iPhone
   - [x] Work without a connection
   - [x] Cards and drives
+  - [x] Lock with Face ID, Touch ID or the code, and limits for the page
   - [ ] Checked on a device
 - [ ] 5.4 Stores
   - [x] Signed app for Android with each GitHub release

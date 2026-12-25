@@ -16,6 +16,7 @@ final class AppTests: XCTestCase {
     override func setUp() async throws {
         Server.forget()
         Offline.shared.forgetAll()
+        UserDefaults.standard.removeObject(forKey: "app-lock")
         changes = 0
         key = P256.Signing.PrivateKey()
         server = try FakeServer()
@@ -210,6 +211,79 @@ final class AppTests: XCTestCase {
             "origin": "arciva://server", "hash": "function", "wasm": "true", "canvas": "function",
             "database": "ok", "kept": "1",
         ])
+    }
+
+    func testASmuggledScriptDoesNotRun() async throws {
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let ran = try await run("""
+            const script = document.createElement('script')
+            script.textContent = 'window.smuggled = true'
+            document.head.append(script)
+            return Boolean(window.smuggled)
+            """) as? Bool
+        XCTAssertEqual(ran, false)
+    }
+
+    func testHidesThePageUntilItIsUnlocked() async throws {
+        let lock = AppLock.shared
+        var questions = 0, isOwner = true
+        lock.owner = AppLock.Owner(isKnown: { true }, isHere: { questions += 1; return isOwner })
+        var time = ContinuousClock.now
+        lock.state = LockState { time }
+        open(server.origin)
+        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        let change = { (on: Bool) in
+            try await self.run("return (await Capacitor.nativePromise('ArcivaLock', 'change', {enabled: \(on)})).enabled") as? Bool
+        }
+        let turnedOn = try await change(true)
+        XCTAssertEqual(turnedOn, true)
+        XCTAssertEqual(questions, 1)
+        XCTAssertFalse(lock.isCovered)
+
+        // The overview of open apps shows the cover, but nobody is asked after a short time.
+        let scene = window.windowScene!
+        lock.leave(scene)
+        XCTAssertTrue(lock.isCovered)
+        time += .seconds(10)
+        lock.comeBack()
+        XCTAssertFalse(lock.isCovered)
+
+        isOwner = false
+        lock.leave(scene)
+        time += .seconds(61)
+        lock.comeBack()
+        lock.becomeActive()
+        for _ in 0..<40 where questions < 2 { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(lock.isCovered)
+        // Somebody else cannot turn it off either.
+        let stillOn = try await change(false)
+        XCTAssertEqual(stillOn, true)
+        XCTAssertTrue(lock.isCovered)
+        photographTop(of: scene, "locked")
+
+        isOwner = true
+        lock.leave(scene)
+        lock.comeBack()
+        lock.becomeActive()
+        for _ in 0..<40 where lock.isCovered { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertFalse(lock.isCovered)
+        let turnedOff = try await change(false)
+        XCTAssertEqual(turnedOff, false)
+        lock.owner = .ofDevice
+        lock.state = LockState()
+    }
+
+    /// What lies above the page.
+    private func photographTop(of scene: UIWindowScene, _ name: String) {
+        let top = scene.windows.max { $0.windowLevel < $1.windowLevel }!
+        let picture = UIGraphicsImageRenderer(bounds: top.bounds).image { _ in
+            top.drawHierarchy(in: top.bounds, afterScreenUpdates: true)
+        }
+        let kept = XCTAttachment(image: picture)
+        kept.name = name
+        kept.lifetime = .keepAlways
+        add(kept)
     }
 
     func testPassesFilesToTheApp() async throws {

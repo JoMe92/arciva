@@ -96,7 +96,8 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
             return answer(task, url, status: 404, type: "text/plain", Data())
         }
-        answer(task, url, status: 200, type: PageRequest.type(ofFile: path), data)
+        let content = path.hasSuffix(".html") ? PageRequest.withRules(data) : data
+        answer(task, url, status: 200, type: PageRequest.type(ofFile: path), content)
     }
 
     /// What can be kept on the device goes another way, because it also works without a connection.

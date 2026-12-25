@@ -20,6 +20,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `Backup/` | The photos of the device, and the backup |
 | `Card/` | The import from memory cards and drives |
 | `Offline/` | What the app keeps for times without a connection |
+| `Lock/` | The lock of the app |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
 - WebKit loses files that a page sends to an app. So the interface sends their bytes instead, and large files in parts of 8 MB.
@@ -45,6 +46,14 @@ The user chooses a folder of the card in the view of the app Files. The photos a
 ## Without a connection
 
 The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. Whoever logs out leaves nothing behind. An export uses the original if the device still has it, with up to 24 megapixels.
+
+## Security
+
+- **Lock:** it works as in the [app for Android](android.md#security), with Face ID, Touch ID or the code of the device. While it is on, a cover lies above the page before iOS takes the picture for the overview of open apps.
+- **Scripts:** `PageRequest.withRules` writes the same Content Security Policy into the page.
+- **Calls:** the page can only call the plugins that are listed in `PageController.swift`.
+- **Files:** iOS encrypts them. After a start, nothing can read them before somebody has entered the code of the device.
+- **Login:** the app keeps it and adds it to the requests. The page never sees it.
 
 ## Build it
 

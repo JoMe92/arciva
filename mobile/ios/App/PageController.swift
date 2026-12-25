@@ -19,7 +19,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         files = FilesPlugin()
         phone = PhonePlugin(files: files)
         super.init(nibName: nil, bundle: nil)
-        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin(), cards])
+        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin(), cards, LockPlugin()])
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(source, forURLScheme: PageRequest.scheme)
         settings.userContentController.addUserScript(bridge.script(origin: origin))

@@ -10,6 +10,8 @@ use std::path::PathBuf;
 /// Colors per side of tables that are made from edits. 255 / 51 is a whole number, so
 /// that 8 bits hold the colors that go in exactly.
 const EDITS_SIDE: usize = 52;
+/// Pixels per side of a HaldCLUT with 256 colors per side. No table that is read has more.
+const LARGEST_HALD: u32 = 4096;
 
 /// The part of the edits that belongs to this module. The server adds the file.
 #[derive(Deserialize)]
@@ -50,8 +52,12 @@ pub fn in_edits(adjustments: Option<&str>) -> Result<Option<Table>, String> {
 pub fn read(file: &[u8]) -> Result<Vec<u8>, String> {
     let is_picture = image::guess_format(file).is_ok();
     let table = if is_picture {
+        // Before it is decoded: a small file can contain a picture that fills the memory.
+        let (width, height) = photo::dimensions(file)?;
+        if width != height || width > LARGEST_HALD {
+            return Err(message(Fault::Unknown));
+        }
         let picture = photo::open(file, 0)?.image.into_rgb32f();
-        let (width, height) = picture.dimensions();
         let pixels = picture.pixels().map(|p| p.0).collect();
         Table::from_hald(width as usize, height as usize, pixels)
     } else {
@@ -150,6 +156,23 @@ mod tests {
         let bright = of_edits("{\"exposure\": {\"exposure\": 0.5}}").unwrap();
         let bright = Table::from_bytes(&bright).unwrap().at([0.4; 3]);
         assert!(bright[1] > 0.45, "{bright:?}");
+    }
+
+    #[test]
+    fn huge_pictures_are_refused_before_they_are_decoded() {
+        // Only the header is right.
+        let mut file = Vec::new();
+        image::RgbImage::new(1, 1)
+            .write_to(
+                &mut std::io::Cursor::new(&mut file),
+                image::ImageFormat::Bmp,
+            )
+            .unwrap();
+        for side in [18, 22] {
+            file[side..side + 4].copy_from_slice(&14_000i32.to_le_bytes());
+        }
+        assert_eq!(photo::dimensions(&file).unwrap(), (14_000, 14_000));
+        assert_eq!(read(&file).unwrap_err(), "unknown kind of file");
     }
 
     #[test]

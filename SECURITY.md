@@ -6,6 +6,8 @@ Please do not open a public issue for something that others could misuse. Use **
 
 Fixes go into the latest version. Older ones get none, so keep your server [up to date](docs/self-hosting.md).
 
+Every release comes with a list of all packages in it (SBOM, as CycloneDX and SPDX). A workflow [checks them for known vulnerabilities](docs/contributing/conventions.md#sbom-and-vulnerabilities).
+
 ## What Arciva protects
 
 - **Photos of an account:** nobody else gets them, except for visitors of a gallery that the user shared. Whoever runs the server can open the files on its disk.

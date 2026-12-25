@@ -69,3 +69,7 @@ ux-audit-output/
 # Changes of one server, see docs/installation.md
 deploy/docker-compose.local.yml
 deploy/Caddyfile
+
+# Written by tools/sbom
+/sbom/
+/mobile/android/**/*.lockfile

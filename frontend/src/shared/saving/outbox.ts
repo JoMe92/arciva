@@ -352,7 +352,7 @@ async function sendLate(list: Entry[]) {
     const refused = (assetIds: string[], reason: string) =>
       assetIds.length && tell({ type: 'refused', projectId, assetIds, reason })
     refused(gone, 'The photo is no longer in this project.')
-    refused(incomplete, 'An image of these edits is missing.')
+    refused(incomplete, 'A file of these edits is missing.')
     if (merged.length) tell({ type: 'merged', projectId, assetIds: merged })
     // Its photos come with the next question for changes.
     tell({ type: 'saved', projectId, items: [] })

@@ -1,8 +1,9 @@
 import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
-import { read } from './early'
+import { isKept, read } from './early'
 import { errorFrom, request } from './request'
 import type { PhotoChanges } from '../hooks/useChanges'
+import { send } from './send'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -92,6 +93,8 @@ export type AssetDetail = {
   /** Where the file was when it was imported. */
   folders?: string[]
   exported?: boolean
+  /** From the phone. The list of the project may know newer edits. */
+  kept?: boolean
 }
 
 export type MetadataState = {
@@ -151,9 +154,9 @@ export const projectAssetsPath = (projectId: string, sort: PhotoOrder, limit?: n
 export async function listProjectAssets(
   projectId: string,
   sort: PhotoOrder,
-  limit?: number
+  { limit, signal }: { limit?: number; signal?: AbortSignal } = {}
 ): Promise<AssetListItem[]> {
-  const res = await read(projectAssetsPath(projectId, sort, limit))
+  const res = await read(projectAssetsPath(projectId, sort, limit), { signal })
   if (!res.ok) {
     throw await errorFrom(res)
   }
@@ -167,14 +170,25 @@ export type ProjectChanges = PhotoChanges & {
   items: AssetListItem[]
 }
 
-export const fetchProjectChanges = (projectId: string, sort: PhotoOrder, since?: string) =>
+export const fetchProjectChanges = (
+  projectId: string,
+  sort: PhotoOrder,
+  since?: string,
+  signal?: AbortSignal
+) =>
   request<ProjectChanges>(
-    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`
+    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`,
+    { signal }
   )
 
-export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
+export async function fetchPhotoOrder(
+  projectId: string,
+  sort: PhotoOrder,
+  signal?: AbortSignal
+): Promise<string[]> {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
     credentials: 'include',
+    signal,
   })
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as string[]
@@ -199,7 +213,7 @@ export async function linkAssetsToProject(
       body.inheritance = Object.fromEntries(entries)
     }
   }
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:link`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets:link`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -216,13 +230,14 @@ export async function getAsset(
   options: { projectId?: string } = {}
 ): Promise<AssetDetail> {
   const query = options.projectId ? `?project_id=${encodeURIComponent(options.projectId)}` : ''
-  const res = await fetch(withBase(`/v1/assets/${assetId}${query}`)!, {
+  const res = await send(withBase(`/v1/assets/${assetId}${query}`)!, {
     credentials: 'include',
   })
   if (!res.ok) {
     throw await errorFrom(res)
   }
-  return (await res.json()) as AssetDetail
+  const detail = (await res.json()) as AssetDetail
+  return isKept(res) ? { ...detail, kept: true } : detail
 }
 
 export async function updateAssetPreview(
@@ -231,7 +246,7 @@ export async function updateAssetPreview(
   isPreview: boolean,
   options: { makePrimary?: boolean } = {}
 ): Promise<AssetListItem> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/preview`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/${assetId}/preview`)!, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -249,7 +264,7 @@ export async function turnPhotos(
   assetIds: string[],
   quarters: 1 | 2 | 3
 ): Promise<AssetListItem[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -281,7 +296,7 @@ export async function updateAssetInteractions(
   if (typeof payload.picked === 'boolean') body.picked = payload.picked
   if (typeof payload.rejected === 'boolean') body.rejected = payload.rejected
 
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
     ...init,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -295,7 +310,7 @@ export async function updateAssetInteractions(
 }
 
 export async function listAssetProjects(assetId: string): Promise<AssetProjectUsage[]> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/projects`)!, {
+  const res = await send(withBase(`/v1/assets/${assetId}/projects`)!, {
     credentials: 'include',
   })
   if (!res.ok) {
@@ -371,6 +386,17 @@ export type SavedEdits = {
   refused: { asset_id: string; reason: string }[]
 }
 
+/** The server keeps these if they are not mentioned, as older pages do not know them. */
+const REMOVED = {
+  film: null,
+  layers: [],
+  retouch: [],
+  lut: null,
+  ownProfile: null,
+  calibration: null,
+  neutral: null,
+}
+
 /** Saves the edits of up to 100 photos. One that is refused does not hold up the others. */
 export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: RequestInit) =>
   request<SavedEdits>(`/v1/projects/${projectId}/assets/quick-fix:batch`, {
@@ -379,8 +405,7 @@ export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: Re
     body: JSON.stringify({
       items: items.map(({ assetId, adjustments, ageSeconds }) => ({
         asset_id: assetId,
-        // The server keeps film, layers and repairs that are not mentioned.
-        adjustments: { film: null, layers: [], retouch: [], ...adjustments },
+        adjustments: { ...REMOVED, ...adjustments },
         age_seconds: ageSeconds,
       })),
     }),
@@ -402,7 +427,7 @@ export async function suggestAdjustments(
   projectId: string,
   assetIds: string[]
 ): Promise<Record<string, SuggestedAdjustments>> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -433,7 +458,7 @@ export async function analyzeFilm(
   assetIds: string[],
   kind: FilmStart['kind'] | null
 ): Promise<Record<string, FilmAnalysis>> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -456,7 +481,7 @@ export async function fetchPhotoPart(
   },
   signal: AbortSignal
 ): Promise<Blob> {
-  const res = await fetch(requireBase(`/v1/assets/${assetId}/region`), {
+  const res = await send(requireBase(`/v1/assets/${assetId}/region`), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },

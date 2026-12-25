@@ -71,7 +71,12 @@ async def room_for(
             query = query.where(models.Asset.id != without)
         # Photos in the trash need space, too.
         used = await db.scalar(query, execution_options={"include_deleted": True})
-        left = int(limit * 1024**3) - int(used or 0)
+        music = await db.scalar(
+            select(func.sum(models.Sound.size_bytes)).where(
+                models.Sound.user_id == user_id
+            )
+        )
+        left = int(limit * 1024**3) - int(used or 0) - int(music or 0)
     return Room(PosixStorage.from_env().uploads, left)
 
 

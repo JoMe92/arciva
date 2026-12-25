@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { captureTime } from '../../shared/captureTime'
 import { expectChanges } from '../../shared/hooks/useChanges'
-import { isNative } from '../../shared/native'
+import { hasPlugin } from '../../shared/native'
 import { fetchPhonePhotos, PHONE_KEY, phonePicture, type PhonePhoto } from '../../shared/phone'
 import { useAuth } from '../auth/AuthContext'
 import type { HubTile } from './types'
@@ -16,7 +16,7 @@ export function usePhonePhotos(): PhonePhoto[] {
   const { data } = useQuery({
     queryKey: PHONE_KEY,
     queryFn: fetchPhonePhotos,
-    enabled: isNative(),
+    enabled: hasPlugin('ArcivaPhone'),
     refetchInterval: ({ state }) => (state.data?.photos.length ? WAITING_MS : IDLE_MS),
   })
   // Whoever else logs in on this phone does not get its photos into the library.

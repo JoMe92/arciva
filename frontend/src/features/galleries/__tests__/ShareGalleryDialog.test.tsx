@@ -27,6 +27,7 @@ const CREATED = {
   selection: false,
   selection_limit: null,
   selection_sent_at: null,
+  selection_new: false,
   chosen: 0,
 }
 const open = (count = 2, title = 'Norway') =>

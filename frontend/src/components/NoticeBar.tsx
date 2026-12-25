@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import WarningIcon from '../shared/icons/WarningIcon'
 
 const VISIBLE_MS = 6000
 /** Long enough to read it, decide and reach the button. */
@@ -43,6 +44,7 @@ export default function NoticeBar({
       onBlur={() => setHeld(false)}
       className="beside-agent fixed inset-x-4 bottom-[7.5rem] short:bottom-16 z-[75] mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
     >
+      {notice.failed ? <WarningIcon className="mr-2 h-5 w-5 flex-none" /> : null}
       <span className="flex-1 py-2">{notice.message}</span>
       {onUndo ? (
         <button

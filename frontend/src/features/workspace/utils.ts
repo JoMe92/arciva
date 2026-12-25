@@ -5,13 +5,13 @@ export function cssVar(name: string, fallback: string) {
 }
 
 import { profilePreviewUrl } from '../../shared/api/profiles'
-import type { QuickFixState } from './quickFixState'
+import { developmentOf, type QuickFixState } from './quickFixState'
 import { ColorTag, type Photo } from './types'
 
-/** The preview of a photo with its camera profile, before all other edits. */
+/** The preview of a photo as its RAW file is developed, before all other edits. */
 export const developedPreview = (photo: Photo, state: QuickFixState | null | undefined) =>
   photo.type === 'RAW'
-    ? profilePreviewUrl(photo.previewSrc, state?.profile.id)
+    ? profilePreviewUrl(photo.previewSrc, developmentOf(state))
     : (photo.previewSrc ?? null)
 
 export const TOKENS = {

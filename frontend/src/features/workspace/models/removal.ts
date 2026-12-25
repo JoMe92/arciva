@@ -110,6 +110,7 @@ async function readPart(
         ...createDefaultQuickFixState(),
         film: state.film,
         profile: state.profile,
+        calibration: state.calibration,
         retouch: state.retouch,
       }),
     },

@@ -1,4 +1,5 @@
 import type { CropRect } from './types'
+import type { CalibrationValues, Development, OwnProfile } from '../../shared/api/profiles'
 import { mirrorCrop, type MirrorAxis } from './cropUtils'
 import type { FilmKind, FilmPaper, FilmState, Rgb } from './film/types'
 import { combineLayers } from './layers/layerState'
@@ -148,12 +149,25 @@ export type QuickFixGeometryState = {
 export type QuickFixProfileState = {
   /** Null for the standard profile. */
   id: string | null
+  /** A profile that the user made, which counts instead of `id`. */
+  own?: OwnProfile
 }
+
+/** What was measured with a color chart. It belongs to the camera and to the light. */
+export type QuickFixCalibrationState = {
+  camera: CalibrationValues | null
+  /** What the sensor saw for gray, which replaces the white balance of the camera. */
+  neutral: Rgb | null
+}
+
+/** A table that gives each of the finished colors another one. */
+export type QuickFixLutState = { content: string; name: string; intensity: number }
 
 export type QuickFixState = {
   /** Develops a scan of film, before all other edits. Null for other photos. */
   film: FilmState | null
   profile: QuickFixProfileState
+  calibration: QuickFixCalibrationState
   crop: QuickFixCropState
   exposure: QuickFixExposureState
   color: QuickFixColorState
@@ -164,6 +178,7 @@ export type QuickFixState = {
   blackWhite: QuickFixBlackWhiteState
   colorGrading: QuickFixColorGradingState
   splitToning: QuickFixSplitToningState
+  lut: QuickFixLutState | null
   detail: QuickFixDetailState
   grain: QuickFixGrainState
   vignette: QuickFixVignetteState
@@ -445,6 +460,7 @@ function sanitizeFilm(payload: any): FilmState | null {
 const DEFAULT_STATE: QuickFixState = {
   film: null,
   profile: { id: null },
+  calibration: { camera: null, neutral: null },
   crop: { rotation: 0, aspectRatio: null, rect: null },
   exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0, whites: 0, blacks: 0, brightness: 0 },
   color: { temperature: 0, tint: 0, saturation: 0, vibrance: 0 },
@@ -499,6 +515,7 @@ const DEFAULT_STATE: QuickFixState = {
     highlightSat: 0,
     balance: 0,
   },
+  lut: null,
   detail: {
     sharpenAmount: 0,
     sharpenRadius: 1.0,
@@ -656,7 +673,9 @@ export function areQuickFixStatesEqual(
   if (!a || !b) return false
   return (
     deepEqual(a.film, b.film) &&
-    a.profile.id === b.profile.id &&
+    deepEqual(a.profile, b.profile) &&
+    deepEqual(a.calibration, b.calibration) &&
+    deepEqual(a.lut, b.lut) &&
     cropEqual(a.crop, b.crop) &&
     exposureEqual(a.exposure, b.exposure) &&
     colorEqual(a.color, b.color) &&
@@ -681,7 +700,11 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
     case 'film':
       return !state.film
     case 'profile':
-      return state.profile.id === null
+      return state.profile.id === null && !state.profile.own
+    case 'calibration':
+      return !state.calibration.camera && !state.calibration.neutral
+    case 'lut':
+      return !state.lut
     case 'crop':
       return cropEqual(state.crop, cropDefaults)
     case 'exposure':
@@ -722,6 +745,8 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
   return (
     !isQuickFixGroupDefault(state, 'film') ||
     !isQuickFixGroupDefault(state, 'profile') ||
+    !isQuickFixGroupDefault(state, 'calibration') ||
+    !isQuickFixGroupDefault(state, 'lut') ||
     !isQuickFixGroupDefault(state, 'crop') ||
     !isQuickFixGroupDefault(state, 'exposure') ||
     !isQuickFixGroupDefault(state, 'color') ||
@@ -789,16 +814,17 @@ export function copyChangedGroups(
 }
 
 /**
- * The look of `look` with what belongs to the photo of `framing`: film, crop, geometry, repairs,
- * and layers that were painted or found in it. A look without a camera profile suits all of
+ * The look of `look` with what belongs to the photo of `framing`: film, calibration, crop, geometry,
+ * repairs, and layers that were painted or found in it. A look without a camera profile suits all of
  * them, so the one of `framing` stays.
  */
 export function withFraming(look: QuickFixState, framing: QuickFixState): QuickFixState {
-  const profile = look.profile.id ? look.profile : framing.profile
+  const profile = isQuickFixGroupDefault(look, 'profile') ? framing.profile : look.profile
   return cloneQuickFixState({
     ...look,
     profile,
     film: framing.film,
+    calibration: framing.calibration,
     crop: framing.crop,
     geometry: framing.geometry,
     retouch: framing.retouch,
@@ -810,6 +836,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
 const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'film', title: 'Film development' },
   { group: 'profile', title: 'Profile' },
+  { group: 'calibration', title: 'Calibration' },
   { group: 'exposure', title: 'Exposure' },
   { group: 'color', title: 'Color' },
   { group: 'levels', title: 'Levels' },
@@ -820,6 +847,7 @@ const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'colorGrading', title: 'Color Grading' },
   { group: 'detail', title: 'Detail & Denoise' },
   { group: 'splitToning', title: 'Split Toning' },
+  { group: 'lut', title: 'Lookup Table' },
   { group: 'grain', title: 'Grain' },
   { group: 'vignette', title: 'Vignette' },
   { group: 'layers', title: 'Layers' },
@@ -851,6 +879,7 @@ export function copyGroups(
 export const withoutLook = (state: QuickFixState): QuickFixState => ({
   ...withFraming(createDefaultQuickFixState(), state),
   profile: { id: null },
+  calibration: { camera: null, neutral: null },
   retouch: [],
   layers: [],
 })
@@ -871,6 +900,19 @@ export const hasPortableLook = (state: QuickFixState | null | undefined): state 
 
 // --- Payload Conversion ---
 
+/** How the server develops the RAW file, or null for the standard. */
+export function developmentOf(state: QuickFixState | null | undefined): Development | null {
+  if (!state) return null
+  const { profile, calibration } = state
+  const development: Development = {
+    ...(profile.id && !profile.own && { profile: profile.id }),
+    ...(profile.own && { ownProfile: profile.own }),
+    ...(calibration.camera && { calibration: calibration.camera }),
+    ...(calibration.neutral && { neutral: calibration.neutral }),
+  }
+  return Object.keys(development).length ? development : null
+}
+
 export function quickFixStateToPayload(state: QuickFixState): any | null { // Returning 'any' to match adjustments expected structure
   if (!hasQuickFixAdjustments(state)) return null
 
@@ -881,7 +923,11 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
     payload.film = { ...film, ...(profile && { profile }), ...(paper && { paper }) }
   }
 
-  if (state.profile.id) payload.profile = state.profile.id
+  Object.assign(payload, developmentOf(state))
+  if (state.lut) {
+    const { content, name, intensity } = state.lut
+    payload.lut = { externalId: content, name, intensity }
+  }
 
   // Crop
   if (!isQuickFixGroupDefault(state, 'crop')) {
@@ -1003,9 +1049,13 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
   return Object.keys(payload).length ? payload : null
 }
 
-/** The edits that the browser renders. The server applies the camera profile before. */
+/** The edits that the browser renders. The server develops the RAW file before. */
 export function renderedPayload(state: QuickFixState): any | null {
-  return quickFixStateToPayload({ ...state, profile: { id: null } })
+  return quickFixStateToPayload({
+    ...state,
+    profile: { id: null },
+    calibration: { camera: null, neutral: null },
+  })
 }
 
 // --- Sanitization (from API) ---
@@ -1022,6 +1072,15 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
 
   if (p.film) next.film = sanitizeFilm(p.film)
   if (typeof p.profile === 'string' && p.profile) next.profile = { id: p.profile }
+  if (p.ownProfile?.look) next.profile = { id: null, own: p.ownProfile }
+  if (p.calibration?.lights?.length) next.calibration.camera = p.calibration
+  if (isRgb(p.neutral)) next.calibration.neutral = p.neutral
+  if (typeof p.lut?.externalId === 'string')
+    next.lut = {
+      content: p.lut.externalId,
+      name: typeof p.lut.name === 'string' ? p.lut.name : 'Lookup table',
+      intensity: sanitizeNumber(p.lut.intensity, 1),
+    }
 
   // Crop
   if (p.crop) {

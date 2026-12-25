@@ -1,5 +1,5 @@
 import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
-import { requestEarly } from '../shared/api/early'
+import { requestEarly, requestKept } from '../shared/api/early'
 import { libraryStartPath } from '../shared/api/hub'
 import { storedPhotoOrder } from '../shared/photoOrder'
 
@@ -18,7 +18,10 @@ export const pages = {
   devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
   creations: () => import('../pages/Creations'),
+  colorProfiles: () => import('../pages/ColorProfiles'),
+  filmProfile: () => import('../pages/FilmProfile'),
   creationEditor: () => import('../pages/CreationEditor'),
+  notFound: () => import('../pages/NotFound'),
   sharedGallery: () => import('../pages/SharedGallery'),
 }
 
@@ -32,7 +35,7 @@ export function startPage(pathname: string) {
     return
   }
   // Nobody can have logged in since, so "not logged in" shows the login at once.
-  requestEarly('/auth/me', ({ ok, status }) => ok || status === 401)
+  requestKept('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
   let code = pages.projects
   if (project) {
@@ -40,9 +43,9 @@ export function startPage(pathname: string) {
     requestEarly(`/v1/projects/${project}`)
     requestEarly(projectAssetsPath(project, storedPhotoOrder(), FIRST_PHOTOS))
   } else if (pathname === '/' || pathname === '/archive') {
-    requestEarly('/v1/projects')
+    requestKept('/v1/projects')
   } else if (pathname === '/library' || pathname === '/hub') {
-    requestEarly(libraryStartPath())
+    requestKept(libraryStartPath())
     code = pages.library
   } else if (pathname === '/share') {
     code = pages.share
@@ -69,6 +72,13 @@ export function startPage(pathname: string) {
   } else if (pathname === '/creations') {
     requestEarly('/v1/creations')
     code = pages.creations
+  } else if (pathname === '/color-profiles') {
+    requestEarly('/v1/color-profiles')
+    requestEarly('/v1/lookup-tables')
+    code = pages.colorProfiles
+  } else if (pathname.startsWith('/color-profiles/')) {
+    requestEarly('/v1/color-profiles')
+    code = pages.filmProfile
   } else if (pathname.startsWith('/creations/')) {
     code = pages.creationEditor
   }

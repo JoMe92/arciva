@@ -24,7 +24,9 @@ export default function Agent() {
   return (
     <>
       {useAi().data?.enabled ? <EnabledAgent /> : null}
-      {settings ? <SettingsDialog onClose={() => setAgentSettings(false)} /> : null}
+      {settings ? (
+        <SettingsDialog section={settings.section} onClose={() => setAgentSettings(false)} />
+      ) : null}
     </>
   )
 }
@@ -81,7 +83,7 @@ export function AgentButton({
     return (
       <button
         type="button"
-        onClick={() => setAgentSettings(true)}
+        onClick={() => setAgentSettings(true, 'ai')}
         aria-label="Set up the assistant"
         title="Set up the assistant"
         className="icon-button text-[var(--text-muted,#6B645B)]"

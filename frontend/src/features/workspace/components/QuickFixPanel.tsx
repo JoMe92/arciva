@@ -8,6 +8,7 @@ import {
   areQuickFixStatesEqual,
   cloneQuickFixState,
   createDefaultQuickFixState,
+  developmentOf,
   focusLayer,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
@@ -24,6 +25,8 @@ import { LayersTool } from './LayersTool'
 import { LooksTool } from './LooksTool'
 import { VersionsTool, type VersionsOf } from './VersionsTool'
 import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
+import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
+import { TableTool } from '../../color/TableTool'
 import { RetouchTool } from './RetouchTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
@@ -46,6 +49,7 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
   { group: 'blackWhite', title: 'Black & White', label: 'B&W' },
   { group: 'colorGrading', title: 'Color Grading', label: 'Grading' },
   { group: 'splitToning', title: 'Split Toning', label: 'Split tone' },
+  { group: 'lut', title: 'Lookup Table', label: 'LUT' },
   { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
   { group: 'layers', title: 'Layers', label: 'Layers' },
   { group: 'retouch', title: 'Retouch', label: 'Retouch' },
@@ -56,6 +60,10 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
 ]
 const isLayerTool = (group: QuickFixGroupKey | null) =>
   group === 'layers' || (LAYER_GROUPS as readonly (string | null)[]).includes(group)
+/** The tool for profiles has the calibration as well. */
+const isChanged = (state: QuickFixState, group: QuickFixGroupKey) =>
+  !isQuickFixGroupDefault(state, group) ||
+  (group === 'profile' && !isQuickFixGroupDefault(state, 'calibration'))
 /** Kept while the panel is closed. */
 let lastTool = 'Exposure'
 
@@ -81,6 +89,8 @@ type QuickFixPanelProps = {
   onQuickFixGlobalReset: () => void
   /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
   onApplyLook?: (look: QuickFixState) => void
+  /** Reads a color chart in the open photo. Without it, this is not offered. */
+  onUseChart?: () => void
   /** Whose versions to offer. Without it, there are none. */
   versions?: VersionsOf
   previewBusy: boolean
@@ -126,6 +136,7 @@ function QuickFixPanelComponent({
   onQuickFixGroupReset: onPhotoGroupReset,
   onQuickFixGlobalReset,
   onApplyLook,
+  onUseChart,
   versions,
   previewBusy,
   onLiveStateChange,
@@ -345,6 +356,12 @@ function QuickFixPanelComponent({
     [onAdjustingChange, onLiveStateChange]
   )
 
+  // The calibration changes the small pictures of the profiles as well.
+  const measured = useMemo(
+    () => developmentOf({ ...quickFix, profile: { id: null } }) ?? undefined,
+    [quickFix]
+  )
+
   const historyButtons =
     onUndo || onRedo ? (
       <div
@@ -357,7 +374,7 @@ function QuickFixPanelComponent({
             onClick={onUndo}
             aria-label="Undo"
             title="Undo (Ctrl+Z)"
-            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded-full hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
           >
             <UndoIcon className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -369,7 +386,7 @@ function QuickFixPanelComponent({
             onClick={onRedo}
             aria-label="Redo"
             title="Redo (Ctrl+Shift+Z)"
-            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
+            className="inline-flex h-8 w-8 min-w-11 items-center justify-center rounded-full hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-40"
           >
             <UndoIcon className="h-5 w-5 -scale-x-100" aria-hidden="true" />
           </button>
@@ -396,7 +413,7 @@ function QuickFixPanelComponent({
               <div className="flex-1">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-[var(--text,#1F1E1B)]">
-                    {selectionCount} images selected
+                    {selectionCount} photos selected
                   </p>
                   {onApplyToSelectionChange ? (
                     <label className="flex items-center gap-2">
@@ -404,14 +421,15 @@ function QuickFixPanelComponent({
                         type="checkbox"
                         checked={applyToSelection}
                         onChange={(e) => onApplyToSelectionChange(e.target.checked)}
-                        className="h-4 w-4 rounded border-[var(--border,#EDE1C6)] text-[var(--focus-ring,#1A73E8)] focus:ring-[var(--focus-ring,#1A73E8)]"
                       />
-                      <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">Batch</span>
+                      <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">
+                        Edit all
+                      </span>
                     </label>
                   ) : null}
                 </div>
                 <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                  Changes will be applied to {selectionCount} selected images.
+                  Changes will be applied to {selectionCount} selected photos.
                 </p>
               </div>
             ) : (
@@ -644,7 +662,7 @@ function QuickFixPanelComponent({
             ref={firstControlRef}
             disabled={controlsDisabled || cropping}
             onClick={onStartCrop}
-            className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+            className="btn btn--secondary btn--compact flex-1"
           >
             {cropped ? 'Change crop' : 'Crop photo'}
           </button>
@@ -653,7 +671,7 @@ function QuickFixPanelComponent({
               type="button"
               disabled={controlsDisabled || cropping}
               onClick={() => onQuickFixGroupReset('crop')}
-              className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              className="btn btn--secondary btn--compact"
             >
               Reset
             </button>
@@ -662,7 +680,7 @@ function QuickFixPanelComponent({
               type="button"
               disabled={controlsDisabled || cropping}
               onClick={() => onAuto('auto_crop')}
-              className="flex-1 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+              className="btn btn--secondary btn--compact flex-1"
             >
               Straighten
             </button>
@@ -677,7 +695,7 @@ function QuickFixPanelComponent({
                 title={quarters === 1 ? 'R' : 'Shift + R'}
                 disabled={controlsDisabled || cropping}
                 onClick={() => onTurn(quarters)}
-                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+                className="btn btn--secondary btn--compact"
               >
                 <TurnIcon left={quarters === 3} className="h-4 w-4" />
                 {quarters === 1 ? 'Turn right' : 'Turn left'}
@@ -698,7 +716,7 @@ function QuickFixPanelComponent({
                 }
                 disabled={controlsDisabled || cropping}
                 onClick={() => onMirror(axis)}
-                className="inline-flex items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+                className="btn btn--secondary btn--compact"
               >
                 <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
                 {axis === 'horizontal' ? 'Mirror' : 'Flip'}
@@ -725,15 +743,43 @@ function QuickFixPanelComponent({
       {hasProfiles && !onLayer ? (
         <QuickFixGroup
           title="Profile"
-          subtitle={profileTitle(quickFix.profile.id)}
+          subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
         >
-          <ProfileTool
-            key={photo.id}
-            photo={photo}
-            value={quickFix.profile.id}
-            disabled={controlsDisabled}
-            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
-          />
+          <div className="space-y-4">
+            <OwnFilms
+              previewSrc={photo.previewSrc}
+              value={quickFix.profile.own}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(own) =>
+                handleQuickFixValueChange((prev) => ({ ...prev, profile: { id: null, own } }))
+              }
+            />
+            <ProfileTool
+              key={photo.id}
+              photo={photo}
+              value={quickFix.profile.id}
+              replaced={Boolean(quickFix.profile.own)}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+            />
+            <div className="border-t border-border pt-4">
+              <CalibrationTool
+                photoId={photo.id}
+                calibration={quickFix.calibration.camera}
+                neutral={quickFix.calibration.neutral}
+                disabled={controlsDisabled}
+                onChange={(change) =>
+                  handleQuickFixValueChange((prev) => ({
+                    ...prev,
+                    calibration: { ...prev.calibration, ...change },
+                  }))
+                }
+                onUseChart={onUseChart}
+              />
+            </div>
+          </div>
         </QuickFixGroup>
       ) : null}
 
@@ -815,6 +861,19 @@ function QuickFixPanelComponent({
         onReset={() => onQuickFixGroupReset('splitToning')}
         sliderEvents={sliderEvents}
       />
+
+      {onLayer ? null : (
+        <QuickFixGroup title="Lookup Table" subtitle={quickFix.lut?.name}>
+          <TableTool
+            state={wholeState}
+            photo={photo}
+            disabled={controlsDisabled}
+            onChange={(lut) => handleQuickFixValueChange((prev) => ({ ...prev, lut }))}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+          />
+        </QuickFixGroup>
+      )}
 
       <QuickFixGroup title={onLayer ? 'Detail' : 'Detail & Denoise'}>
         <div className="space-y-4">
@@ -1055,11 +1114,7 @@ function QuickFixPanelComponent({
                         grain: { ...prev.grain, size },
                       }))
                     }
-                    className={`rounded border px-2 py-1.5 text-xs font-medium ${
-                      selected
-                        ? 'border-[var(--text,#1F1E1B)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)]'
-                        : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] hover:border-[var(--text-muted,#6B645B)]'
-                    } ${controlsDisabled ? 'opacity-60' : ''}`}
+                    className={`btn btn--secondary btn--compact min-w-0 px-2 ${selected ? 'border-text bg-surface-muted' : ''}`}
                   >
                     {label}
                   </button>
@@ -1239,7 +1294,7 @@ function QuickFixPanelComponent({
             type="button"
             onClick={onQuickFixGlobalReset}
             disabled={controlsDisabled || !hasAdjustments}
-            className="rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1 font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60"
+            className="btn btn--secondary btn--compact"
           >
             Reset all
           </button>
@@ -1251,7 +1306,7 @@ function QuickFixPanelComponent({
   )
 
   const changedTitles = TOOLS.filter(
-    ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
+    ({ group }) => group && quickFixState && isChanged(displayedState, group)
   ).map(({ title }) => (onLayer && title === 'Detail & Denoise' ? 'Detail' : title))
 
   if (!compact)
@@ -1273,7 +1328,7 @@ function QuickFixPanelComponent({
             if (group === 'profile' && !hasProfiles) return null
             if (!local && (group === 'layers' || group === 'retouch')) return null
             if (onLayer && !isLayerTool(group)) return null
-            const changed = group && quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
+            const changed = group && quickFixState ? isChanged(displayedState, group) : false
             return (
               <button
                 key={title}

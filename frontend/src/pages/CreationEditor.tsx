@@ -26,6 +26,8 @@ import Stage from '../features/creations/Stage'
 import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
 import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
+import { pageSeconds } from '../features/creations/videoLength'
+import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
 import {
   createCreation,
@@ -35,8 +37,12 @@ import {
 } from '../shared/api/creations'
 import { withBase } from '../shared/api/base'
 import type { ImageHubAsset } from '../shared/api/hub'
+import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTyping } from '../shared/keyboard'
+
+/** Leaves room for the sound of the videos. */
+const USUAL_VOLUME = 0.8
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: 'Saved',
@@ -100,7 +106,11 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const [exporting, setExporting] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [allShown, setAllShown] = useState(false)
+  const [choosingMusic, setChoosingMusic] = useState(false)
   const film = doc.film ?? null
+  const sounds = useQuery({ queryKey: SOUNDS_KEY, queryFn: fetchSounds, enabled: !!film?.music })
+  /** Undefined until it is known, and null if it was deleted. */
+  const music = sounds.data && (sounds.data.find(({ id }) => id === film?.music?.sound_id) ?? null)
 
   // Undo can take pages and items away.
   const current = Math.min(pageShown, pages.length - 1)
@@ -120,6 +130,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     draft.photos.map(({ id, width, height }) => [id, width && height ? width / height : undefined])
   )
   const names = Object.fromEntries(draft.photos.map(({ id, name }) => [id, name]))
+  const isVideo = (item: CreationItem) =>
+    item.type === 'photo' && !!draft.photos.find(({ id }) => id === item.asset_id)?.video
   const missingHere = page.items.some(
     (item) => item.type === 'photo' && draft.missing.includes(item.asset_id)
   )
@@ -155,12 +167,17 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     setPage(arrange(page, size, ratios, next), step)
   }
 
-  const addPhotos = (photos: ImageHubAsset[]) => {
+  const addPhotos = async (photos: ImageHubAsset[]) => {
+    // The dialog stays open meanwhile, so that nothing else can be changed.
+    const seconds = await pageSeconds(
+      photos.filter(({ type }) => type === 'VIDEO').map(({ asset_id }) => asset_id)
+    )
     draft.addPhotos(
       photos.map((photo) => ({
         id: photo.asset_id,
         name: photo.original_filename,
         raw: photo.type === 'RAW',
+        video: photo.type === 'VIDEO',
         width: photo.width ?? null,
         height: photo.height ?? null,
         thumb_url: withBase(photo.thumb_url),
@@ -185,7 +202,11 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     if (film) {
       // Every photo is a scene of its own. An empty page takes the first one.
       const begun = page.items.length ? current + 1 : current
-      const scenes = added.map((item) => ({ background: page.background, items: [item] }))
+      const scenes = added.map((item) => ({
+        background: page.background,
+        items: [item],
+        seconds: seconds[item.asset_id] ?? null,
+      }))
       setPages([...pages.slice(0, begun), ...scenes, ...pages.slice(current + 1)])
       showPage(begun)
     } else {
@@ -468,6 +489,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             <ItemPanel
               key={`${current} ${chosen}`}
               item={page.items[chosen]}
+              video={isVideo(page.items[chosen])}
               size={size}
               place={chosen}
               count={page.items.length}
@@ -500,7 +522,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                   }
                   className="btn btn--secondary btn--compact"
                 >
-                  Add photos
+                  {film ? 'Add photos or videos' : 'Add photos'}
                 </button>
                 <button
                   type="button"
@@ -514,6 +536,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
               {film ? (
                 <FilmPanel
                   film={film}
+                  music={music}
+                  onChooseMusic={() => setChoosingMusic(true)}
                   pages={pages}
                   current={current}
                   onFilm={(next, step) => change({ document: { ...doc, film: next } }, step)}
@@ -539,8 +563,23 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       {adding ? (
         <AddPhotosDialog
           most={film ? room : MAX_ITEMS - page.items.length}
+          videos={film !== null}
           onAdd={addPhotos}
           onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {choosingMusic && film ? (
+        <MusicDialog
+          chosenId={music?.id ?? null}
+          onChoose={(next) => {
+            const volume = film.music?.volume ?? USUAL_VOLUME
+            const start = film.music?.sound_id === next.id ? film.music.start : 0
+            change({
+              document: { ...doc, film: { ...film, music: { sound_id: next.id, start, volume } } },
+            })
+            setChoosingMusic(false)
+          }}
+          onClose={() => setChoosingMusic(false)}
         />
       ) : null}
       {allShown ? (
@@ -565,6 +604,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           film={film}
           photos={draft.photos}
           first={current}
+          hasMusic={!!music}
           onClose={() => setPlaying(false)}
         />
       ) : null}

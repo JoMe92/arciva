@@ -35,7 +35,7 @@ The websites of both makers refuse automatic reading. The list therefore comes f
 
 ## Already there
 
-Layers and masks (object, brush, gradients, brightness, colour), removing, healing and cloning, curves, HSL, split toning, noise reduction, dehaze, vignette, grain, geometry, camera profiles, own looks, batch editing, ratings and labels, comparing, similar photos, descriptions and search by meaning, contact sheets, collages, photo books, films, galleries in which visitors choose photos, developing scans of negatives, and reading catalogs of both programs.
+Layers and masks (object, brush, gradients, brightness, colour), removing, healing and cloning, curves, HSL, split toning, noise reduction, dehaze, vignette, grain, geometry, camera profiles, calibration with a color chart, lookup tables, own looks, batch editing, ratings and labels, comparing, similar photos, descriptions and search by meaning, contact sheets, collages, photo books, films, galleries in which visitors choose photos, developing scans of negatives, and reading catalogs of both programs.
 
 ## Sources
 

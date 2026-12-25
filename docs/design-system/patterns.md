@@ -14,6 +14,10 @@
 | Controls | 44 px | 44 px | 36 px in bars |
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
+- **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
+- **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
+- **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
+- **Empty or loading:** in the middle of the free room (`m-auto`), below the title.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
@@ -27,6 +31,7 @@ A dialog interrupts. Ask first whether it is needed:
 - To show what happened: a [notice](components.md#notice).
 - To show an error: a [message](components.md#message) where it happened.
 - For a task with several steps or much content: a page.
+- For many settings: parts with a row that leads to them, `SectionNav.tsx`. A button that is about one of them opens the dialog there. What is for the whole server is a part of its own, which only its owner sees.
 
 There is only one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks.
 
@@ -53,10 +58,26 @@ There is only one dialog at a time. It does not open by itself, and never when t
 
 - Every press is visible at once, below 100 ms.
 - What takes longer than about a second shows progress; what takes longer than about ten can be cancelled or goes on in the background.
-- Show the result at once and correct it if the server refuses. The user then learns why.
-- An error says what did not work, why if it is known, and what helps: "Could not load the photos. The server does not answer." with "Try again". Never codes alone, never blame.
-- What the user has entered stays after an error.
+- News that somebody else has caused, such as the selection of a client, is announced where the user is: `.badge--news` with a number on the way there, on every page, until it was looked at.
 - `window.alert` and `window.confirm` are not used.
+
+## Sending and saving
+
+Who sends a message trusts that it arrives, and goes on. Arciva works the same way:
+
+| Step | What the user sees |
+| --- | --- |
+| Pressed | The result, at once: the star is set, the message is in the chat, the field is empty |
+| On its way | Nothing, or a quiet word: "Saving…", "Sending…". Nobody has to wait for it |
+| Arrived | The quiet word goes, or says "Saved" |
+| Not arrived | It stays where it was put, says "Not sent." or "Could not …", and has "Try again" |
+
+- **Never lose anything.** What was written, chosen or selected is still there after an error. If something had disappeared already, it comes back, and so does the selection.
+- **Never fail silently**, and never only in the console. A failure is a `NoticeBar.tsx` with `failed`, or stands where it happened. It stays until it is closed.
+- **Without a connection, fail at once.** No change waits for the connection by itself, because then nobody can say what became of it. `queryClient.ts` sees to that for every `useMutation`. If sending again could do something twice, the request gets an id from `newId.ts` that the server knows again.
+- **Say it in words.** What did not work, why, and what helps: "Could not move the photos to the trash. No connection to Arciva." Requests go through `send` or `request` in `shared/api`, which have the words for a missing connection. Never codes alone, never the text of the browser, never blame.
+- **Changes save themselves.** A "Save" button is only for forms that are sent as a whole. Where changes save themselves, the last button is "Done", and the state of saving is visible.
+- **Wait for the server** only with what cannot be taken back, costs money or time, or goes to other people: deleting for good, exporting, creating a link. The button then says "Creating…".
 
 ## Photos
 
@@ -96,7 +117,7 @@ There is only one dialog at a time. It does not open by itself, and never when t
 
 | Write | Not |
 | --- | --- |
-| Photo | Image, asset, picture |
+| Photo | Image, asset, picture (an image is only what is made of photos, for example for social media) |
 | Project | Album, collection |
 | Library | Hub, image hub |
 | Edit, edits | Quick fix, adjustments |
@@ -107,3 +128,5 @@ There is only one dialog at a time. It does not open by itself, and never when t
 | Log in, Log out | Sign in, logout |
 | Suggestion | Prediction, AI result |
 | Auto | Auto enhance |
+| Edit all (of the selected photos) | Batch |
+| Selection (what a client has chosen) | Choices, feedback |

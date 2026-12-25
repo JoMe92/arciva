@@ -7,7 +7,7 @@ How the interface of Arciva looks and behaves. Read this before you build or cha
 | [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
 | [Components](components.md) | Which element for which purpose, and how is it built? |
 | [Patterns](patterns.md) | How do elements work together: layout, dialogs, selection, undo, photos, AI, wording? |
-| [Open points](open-points.md) | Where does the interface not follow this yet? |
+| [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
 
 To see every element with the real code, in both themes, start the development server and open <http://localhost:5173/design-system.html>. The page needs no API and no login, and is not part of a build.
 
@@ -38,6 +38,8 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 4. **Undo instead of asking.** Only what cannot be undone asks first.
 5. **The user decides, the AI suggests.** Both can always be told apart.
 6. **Never by colour alone.** A state also has a shape, an icon, a word or a weight.
+7. **It is done when the user has done it.** What was pressed, written or sent is there at once. The app takes care that it arrives, and only speaks up when it does not. [How](patterns.md#sending-and-saving)
+8. **The user always knows where they are.** The same frame on every page, and a way back.
 
 ## Building an element
 
@@ -56,9 +58,20 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 - [ ] Fits at 360, 390, 844×390 (phone on its side), 1024 and 1440 px
 - [ ] Still works with text at 200 % and with reduced motion
 - [ ] Wording follows [the rules](patterns.md#wording)
+- [ ] Was tried without a connection and with a slow one: nothing is lost, and the message helps
+- [ ] Does not repeat one of the [findings](findings.md)
+
+## When you find something
+
+Whoever notices that something looks or behaves differently than here, in a review, in use or in the code:
+
+1. Enter it in the [findings](findings.md), also if it is repaired at once.
+2. Ask which rule would have prevented it. If there is none, add it to [Patterns](patterns.md), [Components](components.md) or [Foundations](foundations.md).
+3. Repair it at the source: the component, class or base style that all places use.
+4. Add a guard: a test that fails when it comes back. If a computer cannot see it, add a line to the checklist above.
 
 ## Changing the design system
 
 Values are in [index.css](../../frontend/src/index.css) (colours), [tokens.css](../../frontend/src/design-system/tokens.css) (everything else) and [components.css](../../frontend/src/design-system/components.css) (classes). Change them there, and in the same pull request these pages and the gallery.
 
-The test `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist.
+Two tests guard it. `rules.test.ts` counts what is [not allowed any more](findings.md#limits). `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist.

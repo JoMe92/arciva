@@ -9,19 +9,20 @@ import {
   type BackupChange,
   type BackupStatus,
 } from '../shared/backup'
-import { isNative } from '../shared/native'
+import { hasPlugin, isApple } from '../shared/native'
 import FreeSpaceDialog from './FreeSpaceDialog'
 
-const PROBLEMS: Record<string, string> = {
-  'not-permitted':
-    'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.',
+const problems = (): Record<string, string> => ({
+  'not-permitted': isApple()
+    ? 'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.'
+    : 'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.',
   'other-account':
     'The backup belongs to another account of this server. Turn it off and on again to use yours.',
   'signed-out': 'You were logged out. The backup goes on after the next login.',
   'other-server':
     'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.',
   'no-connection': 'The server does not answer. The backup tries it again later.',
-}
+})
 
 const photos = (count: number) => (count === 1 ? '1 photo' : `${count} photos`)
 
@@ -40,7 +41,7 @@ export default function BackupSettings() {
   const { data, error } = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
-    enabled: isNative(),
+    enabled: hasPlugin('ArcivaBackup'),
     refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
   })
   const save = {
@@ -50,7 +51,7 @@ export default function BackupSettings() {
     mutationFn: async (wanted: BackupChange) => {
       if (wanted.enabled) {
         const status = await allowBackup()
-        if (!status.permitted) throw new Error(PROBLEMS['not-permitted'])
+        if (!status.permitted) throw new Error(problems()['not-permitted'])
       }
       return changeBackup(wanted)
     },
@@ -69,7 +70,7 @@ export default function BackupSettings() {
   const albums = data.albums ?? []
   const failed = data.failed ?? []
   const status = summary(data)
-  const problem = enabled && data.problem ? (PROBLEMS[data.problem] ?? data.problem) : null
+  const problem = enabled && data.problem ? (problems()[data.problem] ?? data.problem) : null
   const failure = change.error ?? run.error
 
   const choose = (id: string, chosen: boolean) =>
@@ -96,6 +97,9 @@ export default function BackupSettings() {
       <p className="field-hint">
         They go to your library, also while the app is closed. Until then, you see them there with
         “On phone”. Photos you delete in Arciva stay on the phone and are not sent again.
+        {isApple()
+          ? ' iOS decides how often this happens in the background. Open Arciva now and then to be sure.'
+          : null}
       </p>
       {enabled ? (
         <>

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID, uuid4
 
+import arciva_imaging
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
@@ -30,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, jobs
+from . import edit_images, jobs, lookup_tables
 from .dedup import find_content_key
 from .folders import remember_folder
 from .pairing import sync_project_pairs
@@ -96,6 +97,12 @@ class SavedPhoto(BaseModel):
         edits = [self.adjustments, *(version.adjustments for version in self.versions)]
         return {name for entry in edits if entry for name in entry.image_names()}
 
+    def lookup_tables(self) -> dict[str, str]:
+        """The names of the tables in the edits, by their content."""
+        edits = [self.adjustments, *(version.adjustments for version in self.versions)]
+        tables = [entry.lut for entry in edits if entry and entry.lut]
+        return {table.externalId: table.name or "Lookup table" for table in tables}
+
 
 class SavedProject(schemas.ProjectCreate):
     archived: bool = False
@@ -113,6 +120,10 @@ class Manifest(BaseModel):
 
 def _image_file(photo_id: UUID, name: str) -> str:
     return f"edits/{photo_id}/{name}.png"
+
+
+def _table_file(content: str) -> str:
+    return f"lookup-tables/{content}.lut"
 
 
 def _quick_fix(edits: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -224,6 +235,7 @@ def find_members(
     """The files of the backup. Raises BackupError if one is missing."""
     members: list[Member] = []
     gone: list[str] = []
+    tables: set[str] = set()
     for photo, (file, key, time) in zip(manifest["photos"], files):
         path = storage.path_from_key(key)
         try:
@@ -234,6 +246,7 @@ def find_members(
             continue
         members.append(Member(file, time, stat.st_size, path, stat.st_mtime_ns))
         saved = SavedPhoto.model_validate(photo)
+        tables |= saved.lookup_tables().keys()
         folder = storage.edit_images(saved.id)
         for name in sorted(saved.image_names()):
             image = folder / f"{name}.png"
@@ -257,6 +270,11 @@ def find_members(
         # A backup that silently lacks photos is worse than none.
         names = ", ".join(gone[:5]) + (" and others" if gone[5:] else "")
         raise BackupError(f"The files of these photos are missing: {names}.")
+    for content in sorted(tables):
+        table = storage.lookup_table(content)
+        if table.is_file():
+            size = table.stat().st_size
+            members.append(Member(_table_file(content), _NO_TIME, size, table, 0))
     text = json.dumps(manifest, ensure_ascii=False, indent=1).encode()
     if len(text) > _READABLE_BYTES:
         text = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
@@ -349,6 +367,33 @@ def _edit_image(archive: zipfile.ZipFile, photo_id: UUID, name: str) -> bytes | 
     return data
 
 
+#: 65 colors per side, with three numbers of 4 bytes.
+MAX_TABLE_BYTES = 65**3 * 12
+
+
+def _unpack_tables(
+    archive: zipfile.ZipFile, storage: PosixStorage, photos: list[SavedPhoto]
+) -> None:
+    """Nothing has to be undone: the worker deletes tables that no edits need."""
+    contents = {name for photo in photos for name in photo.lookup_tables()}
+    for content in contents:
+        try:
+            info = archive.getinfo(_table_file(content))
+        except KeyError:
+            continue
+        if info.file_size > MAX_TABLE_BYTES:
+            raise BackupError("The backup is damaged.")
+        table = archive.read(info)
+        # Files are named after their content.
+        if hashlib.sha256(table).hexdigest() != content:
+            raise BackupError("The backup is damaged.")
+        try:
+            arciva_imaging.cube_file(table, "")
+        except ValueError as exc:
+            raise BackupError("The backup is damaged.") from exc
+        lookup_tables.store(storage, table)
+
+
 def unpack(
     file: Path, storage: PosixStorage, max_photo_bytes: int
 ) -> tuple[Manifest, list[_Arrived]]:
@@ -389,6 +434,7 @@ def unpack(
                     # They stay in memory until the photos are known.
                     raise BackupError("The masks of this backup are too large.")
                 arrived.append(_Arrived(photo, new_id, sha, size, images))
+            _unpack_tables(archive, storage, manifest.photos)
         return manifest, arrived
     except BaseException as exc:
         for new_id in started:
@@ -550,6 +596,7 @@ async def restore(
                 )
                 for version in photo.versions
             )
+        await _list_tables(db, storage, user_id, manifest.photos)
         _restack(arrived, assets, links)
         await db.flush()
         for asset in assets.values():
@@ -576,6 +623,25 @@ async def restore(
         "restore: project=%s photos=%s new=%s", project.id, len(arrived), len(waiting)
     )
     return project
+
+
+async def _list_tables(
+    db: AsyncSession, storage: PosixStorage, user_id: UUID, photos: list[SavedPhoto]
+) -> None:
+    """Offers the lookup tables of the photos, unless the account has them already."""
+    wanted = {c: name for photo in photos for c, name in photo.lookup_tables().items()}
+    known = set(
+        await db.scalars(
+            select(models.LookupTable.content).where(
+                models.LookupTable.user_id == user_id
+            )
+        )
+    )
+    db.add_all(
+        models.LookupTable(user_id=user_id, name=name, content=content, source="file")
+        for content, name in wanted.items()
+        if content not in known and storage.lookup_table(content).is_file()
+    )
 
 
 def _restack(

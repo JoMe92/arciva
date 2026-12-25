@@ -1149,6 +1149,12 @@ class StorageAgent(Base):
     folder_mark: Mapped[str] = mapped_column(String(64), nullable=False)
     #: The first one, which the originals are fetched from. Others only have copies.
     is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: What the storage has fixed before it knew `number`, see `services/home_words.py`.
+    commitment: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Of this server, made for this connection.
+    number: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Null until the storage has shown its own number.
+    words: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     #: When the owner has compared the words. Nothing is sent before.
     confirmed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -1179,6 +1185,9 @@ class HomeCopy(Base):
     __table_args__ = (
         Index("ix_home_copies_checked", "agent_id", "checked_at"),
         Index("ix_home_copies_here", "agent_id", "here", "stored_at"),
+        # A new photo must not get a name that a file there still has.
+        Index("ix_home_copies_key", text("lower(key)")),
+        Index("ix_home_copies_target", text("lower(target)")),
     )
 
     agent_id: Mapped[uuid.UUID] = mapped_column(

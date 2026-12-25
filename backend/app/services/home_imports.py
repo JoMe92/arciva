@@ -14,6 +14,7 @@ import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import HTTPException
 from PIL import Image
@@ -22,9 +23,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..constants import PHOTO_EXTENSIONS
+from ..deps import get_settings
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import home_files, home_orders, original_places, photo_analysis, photo_scan
+from . import (
+    home_files,
+    home_orders,
+    identity,
+    original_places,
+    photo_analysis,
+    photo_scan,
+)
 from .accounts import find_owner
 from .dedup import content_keys, find_content_key
 from .derivatives import DERIVATIVE_SIZES, store_derivative
@@ -52,7 +61,12 @@ def _folder(storage: PosixStorage, sha256: str) -> Path:
 
 
 def forget_old(storage: PosixStorage) -> None:
-    """Pictures of imports that nobody has gone on with."""
+    """What nobody has gone on with: pictures of imports, and files of orders whose
+    end was not heard. The last ones grow or are asked for while they are used."""
+    for path in home_files.arriving(storage).iterdir():
+        if path.suffix in (".part", ".xmp"):
+            if time.time() - path.stat().st_mtime > 4 * home_orders.LIFETIME:
+                path.unlink(missing_ok=True)
     for folder in home_files.arriving(storage).glob("in-*"):
         if time.time() - folder.stat().st_mtime > _FORGET_SECONDS:
             shutil.rmtree(folder, ignore_errors=True)
@@ -83,6 +97,24 @@ async def _back_from_trash(db: AsyncSession, asset: models.Asset) -> None:
     if asset.trashed_at:
         asset.trashed_at = None
         await db.commit()
+
+
+def signed(
+    agent_id: UUID, photo: schemas.IncomingPhoto, answer: schemas.IncomingAnswer
+) -> schemas.SignedAnswer:
+    """Like an order, as it moves a file at home."""
+    text = json.dumps(
+        {
+            "agent": str(agent_id),
+            "photo": photo.sha256,
+            "until": int(time.time() + home_orders.LIFETIME),
+            **answer.model_dump(),
+        }
+    )
+    secret = get_settings().secret_key
+    return schemas.SignedAnswer(
+        answer=text, signature=identity.sign_text(secret, "incoming", text)
+    )
 
 
 def _is_placed_now(agent: models.StorageAgent, asset: models.Asset) -> None:

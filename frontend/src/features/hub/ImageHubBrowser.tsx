@@ -234,12 +234,17 @@ type ImageHubBrowserProps = {
 function LoadedTile({
   tile,
   projectId,
+  notAtHome,
   ...props
-}: React.ComponentProps<typeof AssetTile> & { projectId?: string }) {
+}: React.ComponentProps<typeof AssetTile> & {
+  projectId?: string
+  /** One set for all tiles, as each one would ask the server for it again. */
+  notAtHome?: ReadonlySet<string>
+}) {
   const known = useKnownTile(tile, { projectId, passing: props.passing })
-  const { ids } = useHomeWaiting()
-  const goesHome =
-    ids.has(tile.primary.asset_id) || Boolean(tile.secondary && ids.has(tile.secondary.asset_id))
+  const goesHome = [tile.primary, tile.secondary].some(
+    (photo) => photo && notAtHome?.has(photo.asset_id)
+  )
   return <AssetTile {...props} tile={known} goesHome={goesHome} />
 }
 
@@ -257,6 +262,7 @@ export default function ImageHubBrowser({
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { ids: notAtHome } = useHomeWaiting()
   const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
@@ -1566,6 +1572,7 @@ export default function ImageHubBrowser({
                     <LoadedTile
                       projectId={source.projectId}
                       tile={tile}
+                      notAtHome={notAtHome}
                       passing={passing}
                       viewMode={viewMode}
                       compact={compact}

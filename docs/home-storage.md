@@ -77,7 +77,7 @@ Now all originals go home, the newest first. **Settings → Devices** shows how 
 
 At first, the server keeps all originals as well. That is the safest way, but needs the space twice.
 
-With **Keep originals only at home**, an original leaves the server a day after it has arrived at home. It comes back when somebody needs all of its pixels, and leaves again a day after its last use. If less than a fifth of the disk is free, this happens after 10 minutes.
+With **Keep originals only at home**, an original leaves the server a day after it has arrived at home, once the storage has read its file again. While the storage is away, nothing leaves. It comes back when somebody needs all of its pixels, and leaves again a day after its last use. If less than a fifth of the disk is free, this happens after 10 minutes.
 
 **The drive at home is then the only place of your originals.** Turn on the snapshots of your NAS, and make a copy of it, best in another house.
 
@@ -120,6 +120,8 @@ The storage does not trust the server. If somebody breaks into the server, your 
 If you delete more photos than that, the rest waits. The settings say so, and `arciva storage status` as well. If it was you, allow it for a day: `arciva storage agree`. If it was not, turn off the storage and look at **Settings → Account → Recent activity**.
 
 **What this does not prevent:** whoever takes over the server sees all previews and accounts, and can read originals within the limit.
+
+**Protect the storage as well.** Its backups have the whole database: accounts, places and faces. So only you should be able to open the folders `arciva-backups` and `storage`.
 
 ## Commands
 
@@ -189,5 +191,6 @@ A [helper](helpers.md) on the same computer as the storage takes originals direc
 | Another server uses this folder now | Somebody has run `arciva restore` or `--take-over` with it. If that was wrong, disconnect and connect again with `--take-over` |
 | Too little free space | Nothing is stored any more. Free some space, or change `--reserve-gb` |
 | A photo is missing or damaged at home | The settings name it. If the server still has it, it sends it again. Otherwise copy it from your backup into `arciva-incoming` |
+| The log says that another file has this name | The server knows an older state, for example after it was restored. Nothing at home was changed. Copy the photo into `arciva-incoming` if it is missing in the library |
 | It needs an update | Update the older side |
 | Something else | `storage/storage.log` in the data folder |

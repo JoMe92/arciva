@@ -17,12 +17,12 @@ import shutil
 import time
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, delete, exists, func, or_, select, update
+from sqlalchemy import and_, delete, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -32,6 +32,7 @@ from ..imaging import sha256_file
 from ..originals import OriginalLost, OriginalsUnavailable
 from ..storage import ORIGINALS_KEY, PosixStorage, placeholder
 from . import backups, home_files, home_storage, identity, original_places
+from .known_files import content_keys
 from .leases import now
 from .storage_space import RESERVED_BYTES
 
@@ -54,6 +55,9 @@ QUIET_SECONDS = 15.0
 CHECK_AFTER = timedelta(days=90)
 #: How long a file stays here after it was used or stored.
 KEEP_HERE = timedelta(hours=24)
+#: Before that, the file at home was read again within this time. So a drive that has
+#: lost what was just written does not take the only copy with it.
+FRESH = timedelta(hours=24)
 #: The same while the disk is nearly full.
 KEEP_HERE_AT_LEAST = timedelta(minutes=10)
 FREE_EVERY_SECONDS = 60
@@ -105,6 +109,8 @@ class Book:
         #: Photos that did not work: until when, and how long the pause was.
         self.later: dict[tuple[UUID, UUID], tuple[float, float]] = {}
         self.lock = asyncio.Lock()
+        #: Whether the files beside the originals say what is at home.
+        self.has_notes = False
 
     def alive(self) -> list[Order]:
         moment = time.time()
@@ -176,7 +182,12 @@ async def _wished(
             continue
         copy = await db.get(models.HomeCopy, (agent.id, asset_id))
         if copy is not None:
-            return _read(agent, copy)
+            if await asyncio.to_thread(_has_space, storage, RESERVED_BYTES + copy.size):
+                return _read(agent, copy)
+            home_files.cannot_fulfil(
+                storage, asset_id, "This server has too little free space for it."
+            )
+            continue
         asset = await db.get(
             models.Asset, asset_id, execution_options=home_storage.INCLUDE_DELETED
         )
@@ -184,6 +195,10 @@ async def _wished(
         if asset is None:
             home_files.cannot_fulfil(storage, asset_id, "This photo is gone.")
     return None
+
+
+def _has_space(storage: PosixStorage, size: int) -> bool:
+    return shutil.disk_usage(storage.root).free >= size
 
 
 def _place(copy: models.HomeCopy) -> dict[str, Any]:
@@ -399,15 +414,22 @@ async def _back(
     """The owner wants the originals on the server again."""
     if not agent.is_main or await home_storage.only_at_home(db):
         return None
-    copy = models.HomeCopy
-    query = select(copy).where(
-        copy.agent_id == agent.id, copy.here.is_(False), copy.problem.is_(None)
+    copy, asset = models.HomeCopy, models.Asset
+    query = (
+        select(copy)
+        # Not those that were deleted for good. They wait to be put aside.
+        .join(asset, asset.id == copy.asset_id).where(
+            copy.agent_id == agent.id, copy.here.is_(False), copy.problem.is_(None)
+        )
     )
-    found = await db.scalar(_rows(query, busy, copy.asset_id).limit(1))
+    found = await db.scalar(
+        _rows(query, busy, copy.asset_id).limit(1),
+        execution_options=home_storage.INCLUDE_DELETED,
+    )
     if found is None:
         return None
-    free = await asyncio.to_thread(lambda: shutil.disk_usage(storage.root).free)
-    if free < 5 * RESERVED_BYTES + found.size:
+    size = 5 * RESERVED_BYTES + found.size
+    if not await asyncio.to_thread(_has_space, storage, size):
         return None
     return _read(agent, found)
 
@@ -417,12 +439,17 @@ async def _old(
 ) -> Order | None:
     copy = models.HomeCopy
     day = timedelta(days=1)
+    # Those that could leave this server are read once more before.
+    could_go = false()
+    if agent.is_main and await home_storage.only_at_home(db):
+        could_go = copy.here.is_(True) & (copy.checked_at < now() - FRESH)
     query = (
         select(copy)
         .where(
             copy.agent_id == agent.id,
             copy.target.is_(None),
             or_(
+                could_go,
                 copy.checked_at < now() - CHECK_AFTER,
                 copy.problem.is_not(None) & (copy.checked_at < now() - day),
             ),
@@ -579,7 +606,24 @@ async def _stored(
         order.details["sha256"],
     ):
         raise WrongAnswer("The file there differs from the original.")
+    if order.kind == CHECK and not await _is_photo(db, order.subject, sha256):
+        home_files.cannot_fulfil(
+            PosixStorage.from_env(),
+            order.subject,
+            "At home, another file has the name of this photo.",
+        )
+        raise WrongAnswer("Another file has the name of this photo.")
     await note_stored(db, agent, order.subject, order.details["key"], size, sha256)
+
+
+async def _is_photo(db: AsyncSession, asset_id: UUID, sha256: str) -> bool:
+    """Nobody knows of this file yet, for example after a restore."""
+    asset = await db.get(
+        models.Asset, asset_id, execution_options=home_storage.INCLUDE_DELETED
+    )
+    if asset is None:
+        return False
+    return asset.sha256 in (None, *content_keys(sha256, asset.user_id))
 
 
 async def note_stored(
@@ -736,6 +780,17 @@ async def _is_missing(
     await db.commit()
 
 
+async def _is_other(db: AsyncSession, agent: models.StorageAgent, order: Order) -> None:
+    """There is a file, but not the one this server means. It was not touched."""
+    logger.error("home: %s %s: another file is there", order.kind, order.subject)
+    if order.kind == PUT_ASIDE:
+        # Probably the database is older than the folder. The file stays there.
+        await _aside_done(db, agent, order, {})
+    elif copy := await _copy_of(db, order):
+        copy.problem, copy.checked_at, copy.target = "damaged", now(), None
+        await db.commit()
+
+
 async def finish(
     db: AsyncSession, agent: models.StorageAgent, order: Order, answer: dict[str, Any]
 ) -> str | None:
@@ -748,6 +803,9 @@ async def finish(
             return None
         if state == "missing":
             await _is_missing(db, agent, order)
+            return None
+        if state == "other" and order.kind in (PUT_ASIDE, MOVE):
+            await _is_other(db, agent, order)
             return None
         if state == "taken" and order.kind in (STORE, MOVE):
             # Another file has the name there, which this server does not know.
@@ -786,47 +844,87 @@ def _tidy(order: Order) -> None:
 # --- giving space back ---
 
 
-async def free_some(db: AsyncSession) -> int:
-    """Originals that are at home leave this server, if the owner wants that."""
-    if not await home_storage.only_at_home(db):
-        return 0
-    agent = await home_storage.main_agent(db)
-    if agent is None or agent.confirmed_at is None:
-        return 0
-    storage = PosixStorage.from_env()
-    disk = await asyncio.to_thread(shutil.disk_usage, storage.root)
-    is_tight = disk.free < 0.2 * disk.total
-    keep = KEEP_HERE_AT_LEAST if is_tight else KEEP_HERE
-    copy, asset = models.HomeCopy, models.Asset
-    before = now() - keep
+async def _may_go(
+    db: AsyncSession, agent: models.StorageAgent, before: datetime
+) -> list[tuple[UUID, str]]:
     rows = await db.execute(
-        select(copy, asset.storage_uri)
+        _leaving(agent, before).order_by(models.HomeCopy.stored_at).limit(2000),
+        execution_options=home_storage.INCLUDE_DELETED,
+    )
+    return [(row.asset_id, row.storage_uri) for row in rows]
+
+
+def _leaving(agent: models.StorageAgent, before: datetime):
+    """Originals that are certainly at home, so that this server may delete its file."""
+    copy, asset = models.HomeCopy, models.Asset
+    return (
+        select(copy.asset_id, asset.storage_uri)
         .join(asset, asset.id == copy.asset_id)
         .where(
             copy.agent_id == agent.id,
             copy.here.is_(True),
             copy.problem.is_(None),
+            copy.target.is_(None),
             copy.stored_at < before,
+            copy.checked_at > now() - FRESH,
+            # What another computer has said does not count for this one.
+            copy.checked_at > agent.confirmed_at,
             copy.key == asset.storage_uri,
             asset.status == models.AssetStatus.READY,
             # A RAW photo that still waits for its development needs its file.
             or_(asset.developed.is_(None), asset.developed.is_(True)),
         )
-        .order_by(copy.stored_at)
-        .limit(2000),
-        execution_options=home_storage.INCLUDE_DELETED,
     )
+
+
+async def free_some(db: AsyncSession) -> int:
+    """Originals that are at home leave this server, if the owner wants that."""
+    if not await home_storage.only_at_home(db):
+        return 0
+    agent = await home_storage.main_agent(db)
+    if agent is None or home_storage.state_of(agent) not in ("connected", "full"):
+        return 0
+    storage = PosixStorage.from_env()
+    disk = await asyncio.to_thread(shutil.disk_usage, storage.root)
+    is_tight = disk.free < 0.2 * disk.total
+    before = now() - (KEEP_HERE_AT_LEAST if is_tight else KEEP_HERE)
+    copy = models.HomeCopy
     freed = 0
-    for found, key in rows.all():
+    for asset_id, key in await _may_go(db, agent, before):
+        # The storage may have said something else since the list was made.
+        still = _leaving(agent, before).where(copy.asset_id == asset_id)
+        row = (
+            await db.execute(still, execution_options=home_storage.INCLUDE_DELETED)
+        ).one_or_none()
+        works = any(order.subject == asset_id for order in book.alive())
+        if row is None or row.storage_uri != key or works:
+            continue
         if await asyncio.to_thread(
             home_files.free, storage, key, unused_since=before.timestamp()
         ):
-            found.here = False
+            await db.execute(
+                update(copy)
+                .where(copy.agent_id == agent.id, copy.asset_id == asset_id)
+                .values(here=False)
+                .execution_options(synchronize_session=False)
+            )
             freed += 1
-    await db.commit()
+        # Also ends what this has read, so that the next look sees the newest.
+        await db.commit()
     if freed:
         logger.info("home: originals=%s are only at home now", freed)
     return freed
+
+
+async def main_has_changed(db: AsyncSession) -> None:
+    """After a storage was removed. Without any, all is as before the first one."""
+    agent = await home_storage.main_agent(db)
+    if agent is None:
+        storage = PosixStorage.from_env()
+        await asyncio.to_thread(shutil.rmtree, storage.home, True)
+    elif agent.confirmed_at:
+        # The files that say what is at home now speak of another one.
+        book.has_notes = False
 
 
 async def write_missing_notes(db: AsyncSession) -> int:
@@ -835,7 +933,7 @@ async def write_missing_notes(db: AsyncSession) -> int:
     Also corrects what an interruption has left: a file that is here, but not noted.
     """
     agent = await home_storage.main_agent(db)
-    if agent is None:
+    if agent is None or agent.confirmed_at is None:
         return 0
     storage = PosixStorage.from_env()
     await asyncio.to_thread(home_files.prepare, storage)
@@ -874,15 +972,14 @@ async def look_after_forever() -> None:
     """Runs in the process that answers requests."""
     from . import home_imports  # which needs this module
 
-    first = True
     while True:
         try:
-            if home_files.is_used(PosixStorage.from_env()) or first:
+            if home_files.is_used(PosixStorage.from_env()) or not book.has_notes:
                 async with SessionLocal() as db:
-                    if first:
+                    if not book.has_notes:
                         written = await write_missing_notes(db)
                         logger.info("home: files that say so=%s", written)
-                        first = False
+                        book.has_notes = True
                     await free_some(db)
                     await asyncio.to_thread(
                         home_imports.forget_old, PosixStorage.from_env()

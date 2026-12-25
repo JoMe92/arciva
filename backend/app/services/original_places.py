@@ -91,6 +91,8 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
         return str(user_id)
     if user.originals_folder is None:
         base = safe_name(user.email.partition("@")[0].lower())
+        # Windows has a second name like ARCIVA~1 for some folders.
+        base = base.replace("~", "_")
         taken = set(await db.scalars(select(models.User.originals_folder)))
         taken |= {BACKUPS, REMOVED, INCOMING, TWICE, EXPORTS}
         number, folder = 1, base
@@ -158,17 +160,34 @@ async def _choose(
                 stem, taken_at, other_name, other_date
             ):
                 blocked.add(candidates.get(used))
+        at_home = await _used_at_home(db, asset_id, candidates)
         for candidate in stems:
             chosen = f"{folder}/{candidate}{extension}"
-            if candidate not in blocked and await asyncio.to_thread(
-                _reserve, storage, chosen
-            ):
+            if candidate in blocked or chosen.lower() in at_home:
+                continue
+            if await asyncio.to_thread(_reserve, storage, chosen):
                 return chosen
         number += _NUMBERS
 
 
+async def _used_at_home(
+    db: AsyncSession, asset_id: UUID, keys: Iterable[str]
+) -> set[str]:
+    """Names that files of other photos still have there. An order for a photo that was
+    deleted or moved here would otherwise meet the new one."""
+    copy, found = models.HomeCopy, set()
+    for column in (copy.key, copy.target):
+        name = func.lower(column)
+        found |= set(
+            await db.scalars(
+                select(name).where(name.in_(keys), copy.asset_id != asset_id)
+            )
+        )
+    return found
+
+
 def _reserve(storage: PosixStorage, key: str) -> bool:
-    path = storage.path_from_key(key)
+    path = storage.place_of(key)
     path.parent.mkdir(parents=True, exist_ok=True)
     if sidecar_path(path).exists() or placeholder(path).exists():
         # Left over from another photo, or its file is at home. Must not count for this.
@@ -302,9 +321,8 @@ async def _finish(
             )
             if exists is None:
                 # Deleted for good just now, when the file was here already.
-                path = storage.path_from_key(new)
-                sidecar_path(path).unlink(missing_ok=True)
-                path.unlink(missing_ok=True)
+                sidecar_path(storage.place_of(new)).unlink(missing_ok=True)
+                storage.remove_original(new)
     else:
         logger.warning("arrange: asset=%s has no file at %s", asset_id, old)
     note.unlink(missing_ok=True)

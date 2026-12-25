@@ -826,7 +826,12 @@ async def test_a_helper_beside_the_storage_takes_the_original_there(
     moment = datetime.now(timezone.utc)
     async with TestSessionLocal() as db:
         agent = models.StorageAgent(
-            name="NAS", public_key="", folder_mark="0" * 32, confirmed_at=moment
+            name="NAS",
+            public_key="",
+            folder_mark="0" * 32,
+            commitment="",
+            number="",
+            confirmed_at=moment,
         )
         db.add(agent)
         await db.flush()

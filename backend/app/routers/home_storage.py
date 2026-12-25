@@ -86,9 +86,10 @@ async def confirm(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """The words are the same on both sides."""
-    if agent.public_key and agent.confirmed_at is None:
-        agent.confirmed_at = datetime.now(timezone.utc)
-        await db.commit()
+    try:
+        await home_storage.confirm(db, agent)
+    except home_storage.Refused as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.patch("/{agent_id}", status_code=204)
@@ -135,3 +136,4 @@ async def remove(
     )
     await db.commit()
     home_orders.book.forget(agent_id)
+    await home_orders.main_has_changed(db)

@@ -3017,6 +3017,8 @@ class StorageConnect(BaseModel):
     public_key: str = Field(min_length=80, max_length=400)
     #: Of the folder with the originals, see `originals.MARKER`.
     folder_mark: str = Field(pattern=r"^[0-9a-f]{32}$")
+    #: Of a random number that it only shows after it knows the one of the server.
+    commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
     version: str = Field(max_length=40)
     system: str = Field(max_length=20)
     protocol: int
@@ -3027,8 +3029,12 @@ class StorageLogin(BaseModel):
     name: str
     #: Public key of this server. The storage talks to no other one.
     identity: str
-    #: Both sides show them, so that somebody can compare them.
-    words: str
+    #: Random. Both numbers and keys give the words that somebody compares.
+    number: str
+
+
+class StorageNumber(BaseModel):
+    number: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class HomeLimits(BaseModel):
@@ -3080,7 +3086,8 @@ class StorageOrder(BaseModel):
 
 
 class StorageAnswer(BaseModel):
-    state: Literal["done", "missing", "taken", "refused"]
+    #: `other`: the file with this name is not the one of the order.
+    state: Literal["done", "missing", "taken", "other", "refused"]
     reason: Optional[str] = Field(default=None, max_length=300)
     size: Optional[int] = Field(default=None, ge=0)
     sha256: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
@@ -3190,6 +3197,12 @@ class IncomingAnswer(BaseModel):
     state: Literal["new", "take", "known", "refused"]
     key: Optional[str] = None
     reason: Optional[str] = None
+
+
+class SignedAnswer(BaseModel):
+    #: JSON as a text, as exactly this was signed.
+    answer: str
+    signature: str
 
 
 class IncomingStored(BaseModel):

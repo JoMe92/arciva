@@ -30,20 +30,29 @@ from backend.app.services import (
     backups,
     derivatives,
     home_files,
+    home_imports,
     home_orders,
     home_storage,
     home_words,
     identity,
     original_places,
     signed_requests,
+    trash,
 )
-from backend.app.storage import PosixStorage
+from backend.app.storage import PosixStorage, placeholder
 from backend.helper.login import ConnectError
 from backend.storage_agent import incoming, limits, login, orders
 from backend.storage_agent import program as program_module
 from backend.storage_agent.program import StorageProgram
 from backend.storage_agent.server_backups import ServerBackups
-from backend.storage_agent.vault import Missing, NotThere, Refused, Taken, Vault
+from backend.storage_agent.vault import (
+    Missing,
+    NotThere,
+    Other,
+    Refused,
+    Taken,
+    Vault,
+)
 
 from backend.worker import worker
 
@@ -79,7 +88,7 @@ async def library(
 ):
     """A server that has no photos of other tests."""
     # Imported above, so before the app fixture has replaced it.
-    for module in (home_orders, home_storage, storage_work, backups):
+    for module in (home_orders, home_storage, home_imports, storage_work, backups):
         monkeypatch.setattr(module, "get_settings", lambda: test_settings)
     monkeypatch.setattr(home_orders, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(original_places, "SessionLocal", TestSessionLocal)
@@ -243,6 +252,9 @@ async def _free(TestSessionLocal, home, *assets) -> int:
     """As if a day had passed."""
     async with TestSessionLocal() as db:
         await db.execute(update(models.HomeCopy).values(stored_at=OLD))
+        # The program that has just ended.
+        seen = datetime.now(timezone.utc)
+        await db.execute(update(models.StorageAgent).values(last_seen_at=seen))
         await home_storage.set_only_at_home(db, True)
     for asset in assets:
         path = PosixStorage.from_env().place_of(asset.storage_uri)
@@ -257,8 +269,10 @@ async def _free(TestSessionLocal, home, *assets) -> int:
 
 def test_words_are_enough_and_different():
     assert len(home_words.WORDS) == len(set(home_words.WORDS)) == 256
-    assert home_words.words("a", "b") != home_words.words("a", "c")
-    assert len(home_words.words("a", "b").split()) == 6
+    first = home_words.words("a", "b", "c", "d")
+    assert len(first.split()) == 6
+    for other in ("xbcd", "axcd", "abxd", "abcx"):
+        assert home_words.words(*other) != first
 
 
 def test_a_signature_covers_everything_that_matters(monkeypatch):
@@ -314,6 +328,44 @@ async def test_a_code_connects_once_and_waits_for_the_owner(home, photo):
             )
     with pytest.raises(ConnectError, match="wrong or too old"):
         await home.connect(code=code)
+
+
+@pytest.mark.asyncio
+async def test_the_words_follow_from_numbers_that_were_fixed_before(
+    home, library, TestSessionLocal
+):
+    class Curious(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            if request.url.path.endswith("/number"):
+                return httpx.Response(500, json={"detail": "cut"})
+            return await good.handle_async_request(request)
+
+    good, home.transport = home.transport, Curious()
+    with pytest.raises(ConnectError, match="cut"):
+        await home.connect(confirm=False)
+    home.transport = good
+    (agent,) = (await home.seen())["agents"]
+    assert agent["words"] is None
+    url = f"/v1/home-storage/{agent['id']}"
+    assert (await home.owner.post(f"{url}/confirm")).status_code == 409
+    async with TestSessionLocal() as db:
+        known = await db.get(models.StorageAgent, uuid.UUID(agent["id"]))
+        with pytest.raises(home_storage.Refused):
+            home_storage.show_number(known, home_words.new_number())
+        assert known.words is None
+    assert (await home.owner.delete(url)).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_without_a_storage_all_is_as_before(home, library):
+    # Edits of all accounts are only written for a storage that somebody has confirmed.
+    await home.connect(confirm=False)
+    assert not library.storage.home.exists()
+    url = f"/v1/home-storage/{home.known.id}"
+    assert (await home.owner.post(f"{url}/confirm")).status_code == 204
+    assert library.storage.home.is_dir()
+    assert (await home.owner.delete(url)).status_code == 204
+    assert not library.storage.home.exists()
 
 
 @pytest.mark.asyncio
@@ -677,6 +729,230 @@ async def test_a_new_computer_with_the_same_folder(
     assert len(agents) == 1 and agents[0]["stored"] == 1
 
 
+async def _import(TestSessionLocal, content, name) -> models.Asset:
+    """As the worker does it with an upload."""
+    storage, taken_at = PosixStorage.from_env(), datetime(2024, 7, 1, 12)
+    async with TestSessionLocal() as db:
+        asset = models.Asset(
+            user_id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
+            original_filename=name,
+            mime="image/jpeg",
+            size_bytes=len(content),
+            status=models.AssetStatus.PROCESSING,
+            sha256=hashlib.sha256(content).hexdigest(),
+            taken_at=taken_at,
+        )
+        db.add(asset)
+        await db.commit()
+        received = storage.root / f"{uuid.uuid4()}.upload"
+        received.write_bytes(content)
+        await original_places.store_new(db, storage, asset, received, taken_at)
+        asset.status = models.AssetStatus.READY
+        await db.commit()
+    asset.content = content
+    return asset
+
+
+async def _delete_for_good(TestSessionLocal, asset) -> None:
+    async with TestSessionLocal() as db:
+        found = await db.get(models.Asset, asset.id)
+        await trash.delete_for_good(db, [found], PosixStorage.from_env())
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_is_deleted_and_imported_again_survives(
+    home, library, copy_of, TestSessionLocal
+):
+    content, name = os.urandom(5000), f"{uuid.uuid4().hex}.jpg"
+    first = await _import(TestSessionLocal, content, name)
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [first]))
+    # The order to put it aside has to wait.
+    limits.change_limits(home.data, aside_a_day=0, aside_percent=0)
+    await _delete_for_good(TestSessionLocal, first)
+    again = await _import(TestSessionLocal, content, name)
+    assert again.storage_uri != first.storage_uri
+    await home.work_until(lambda: _all_copied(copy_of, [again]))
+    limits.agree(home.data, 1)
+
+    async def is_aside():
+        return await copy_of(first) is None
+
+    await home.work_until(is_aside)
+    assert await _free(TestSessionLocal, home, again) == 1
+    assert home.path(again).read_bytes() == content
+    assert not home.path(first).exists()
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_is_only_at_home_is_deleted_everywhere(
+    home, library, copy_of, TestSessionLocal
+):
+    content, name = os.urandom(5000), f"{uuid.uuid4().hex}.jpg"
+    asset, storage = await _import(TestSessionLocal, content, name), library.storage
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    assert await _free(TestSessionLocal, home, asset) == 1
+    edits = storage.edit_images(asset.id)
+    edits.mkdir(parents=True)
+    await _delete_for_good(TestSessionLocal, asset)
+    assert not placeholder(storage.place_of(asset.storage_uri)).exists()
+    assert not edits.exists()
+    again = await _import(TestSessionLocal, content, name)
+
+    async def is_done():
+        return await copy_of(asset) is None and await copy_of(again)
+
+    await home.work_until(is_done)
+    assert home.path(again).read_bytes() == content
+
+
+@pytest.mark.asyncio
+async def test_nothing_leaves_before_a_new_computer_has_read_its_folder(
+    home, photo, copy_of, library, TestSessionLocal
+):
+    asset = await photo()
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    # The folder comes from a copy of last week, which does not have this photo.
+    home.path(asset).unlink()
+    await home.connect(replaces=home.known.id)
+    assert await _free(TestSessionLocal, home, asset) == 0
+    place = library.storage.place_of(asset.storage_uri)
+    assert place.read_bytes() == asset.content
+    # It notices that, and gets the photo again.
+    await home.work_until(home.path(asset).exists)
+    assert home.path(asset).read_bytes() == asset.content
+
+
+@pytest.mark.asyncio
+async def test_a_file_is_read_again_at_home_before_the_one_here_goes(
+    home, photo, copy_of, TestSessionLocal
+):
+    asset = await photo()
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    async with TestSessionLocal() as db:
+        values = {"checked_at": OLD, "stored_at": OLD}
+        await db.execute(update(models.HomeCopy).values(**values))
+        await db.execute(update(models.StorageAgent).values(confirmed_at=OLD))
+        await db.commit()
+    assert await _free(TestSessionLocal, home, asset) == 0
+
+    async def is_read():
+        return (await copy_of(asset)).checked_at.year == datetime.now().year and (
+            await _free(TestSessionLocal, home, asset)
+        )
+
+    await home.work_until(is_read)
+    assert not (await copy_of(asset)).here
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gone", ["last_seen_at", "drive"])
+async def test_nothing_leaves_while_home_is_away(
+    home, photo, copy_of, TestSessionLocal, gone
+):
+    asset = await photo()
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    await _free(TestSessionLocal, home)
+    values = (
+        {"last_seen_at": OLD}
+        if gone != "drive"
+        else {"status": {"state": "drive_gone"}}
+    )
+    place = PosixStorage.from_env().place_of(asset.storage_uri)
+    os.utime(place, (OLD.timestamp(), place.stat().st_mtime))
+    async with TestSessionLocal() as db:
+        await db.execute(update(models.StorageAgent).values(**values))
+        await db.commit()
+    async with TestSessionLocal() as db:
+        assert await home_orders.free_some(db) == 0
+    assert place.exists()
+
+
+@pytest.mark.asyncio
+async def test_an_older_database_does_not_touch_newer_photos(
+    home, photo, copy_of, library, TestSessionLocal
+):
+    deleted, unknown = await photo("a.jpg"), await photo("b.jpg")
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [deleted, unknown]))
+    for asset in (deleted, unknown):
+        home.path(asset).write_bytes(b"a newer photo")
+    await _delete_for_good(TestSessionLocal, deleted)
+    library.storage.place_of(unknown.storage_uri).unlink()
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.HomeCopy).where(models.HomeCopy.asset_id == unknown.id)
+        )
+        await db.commit()
+
+    async def is_dropped():
+        return await copy_of(deleted) is None
+
+    await home.work_until(is_dropped)
+    program = home.program()
+    asked = asyncio.create_task(
+        home_files.bring(library.storage, unknown.storage_uri, seconds=60)
+    )
+    await home.work_until(asked.done, program)
+    with pytest.raises(OriginalAtHome):
+        await asked
+    assert await copy_of(unknown) is None
+    for asset in (deleted, unknown):
+        assert home.path(asset).read_bytes() == b"a newer photo"
+
+
+@pytest.mark.asyncio
+async def test_deleted_photos_are_not_fetched(home, photo, copy_of, TestSessionLocal):
+    deleted, kept = await photo("a.jpg"), await photo("b.jpg")
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [deleted, kept]))
+    assert await _free(TestSessionLocal, home, deleted, kept) == 2
+    await _delete_for_good(TestSessionLocal, deleted)
+    limits.change_limits(home.data, aside_a_day=0, aside_percent=0)
+    async with TestSessionLocal() as db:
+        await home_storage.set_only_at_home(db, False)
+
+    async def is_back():
+        return (await copy_of(kept)).here
+
+    await home.work_until(is_back)
+    agent = uuid.UUID(home.known.id)
+    async with TestSessionLocal() as db:
+        found = await db.get(models.StorageAgent, agent)
+        storage = PosixStorage.from_env()
+        assert await home_orders._back(db, found, storage, set()) is None
+
+
+@pytest.mark.asyncio
+async def test_a_full_server_does_not_fetch(
+    home, photo, copy_of, library, monkeypatch, TestSessionLocal
+):
+    asset = await photo()
+    await home.connect()
+    await home.work_until(lambda: _all_copied(copy_of, [asset]))
+    assert await _free(TestSessionLocal, home, asset) == 1
+    monkeypatch.setattr(home_orders, "_has_space", lambda *_: False)
+    asked = asyncio.create_task(home_files.bring(library.storage, asset.storage_uri))
+    await home.work_until(asked.done)
+    with pytest.raises(OriginalAtHome, match="too little free space"):
+        await asked
+
+
+def test_what_nobody_goes_on_with_is_removed(library):
+    home_files.prepare(library.storage)
+    folder = home_files.arriving(library.storage)
+    old, new = folder / "a.part", folder / "b.xmp"
+    for path in (old, new):
+        path.write_bytes(b"x")
+    os.utime(old, (OLD.timestamp(), OLD.timestamp()))
+    home_imports.forget_old(library.storage)
+    assert not old.exists() and new.exists()
+
+
 @pytest.mark.asyncio
 async def test_a_second_storage_gets_copies(home, photo, copy_of, tmp_path):
     asset = await photo()
@@ -823,6 +1099,8 @@ def test_only_files_of_backups_are_fetched(vault, name, path):
         "originals/a /b.jpg",
         "originals/arciva-removed/2024-01-01/a.jpg",
         "originals/ARCIVA-Backups/a.jpg",
+        # On Windows, a second name of the folder with what was put aside.
+        "originals/ARCIVA~1/2024-01-01/a.jpg",
         "originals/a\nb.jpg",
         f"originals/{'a/' * 600}a.jpg",
         None,
@@ -851,6 +1129,10 @@ def _part(vault, content) -> Path:
     return part
 
 
+def _known(content: bytes) -> tuple[int, str]:
+    return len(content), hashlib.sha256(content).hexdigest()
+
+
 def test_nothing_is_ever_replaced(vault):
     vault.store(_part(vault, b"one"), "originals/u/a.jpg")
     for key in ("originals/u/a.jpg", "originals/u/A.JPG"):
@@ -858,11 +1140,19 @@ def test_nothing_is_ever_replaced(vault):
             vault.store(_part(vault, b"two"), key)
     vault.store(_part(vault, b"two"), "originals/u/b.jpg")
     with pytest.raises(Taken):
-        vault.move("originals/u/b.jpg", "originals/u/a.jpg", 3, "0" * 64)
+        vault.move("originals/u/b.jpg", "originals/u/a.jpg", *_known(b"two"))
     assert (vault.folder / "u/a.jpg").read_bytes() == b"one"
     assert (vault.folder / "u/b.jpg").read_bytes() == b"two"
     with pytest.raises(Missing):
-        vault.put_aside("originals/u/c.jpg")
+        vault.put_aside("originals/u/c.jpg", *_known(b"one"))
+    # An older server means the photo that had this name before.
+    with pytest.raises(Other):
+        vault.put_aside("originals/u/a.jpg", *_known(b"two"))
+    with pytest.raises(Other):
+        vault.move("originals/u/a.jpg", "originals/u/c.jpg", *_known(b"six"))
+    # Here only the answer got lost, and another photo has the name already.
+    vault.move("originals/u/a.jpg", "originals/u/b.jpg", *_known(b"two"))
+    assert (vault.folder / "u/a.jpg").read_bytes() == b"one"
 
 
 def test_drives_without_links(vault, monkeypatch):
@@ -876,7 +1166,7 @@ def test_drives_without_links(vault, monkeypatch):
 def test_what_was_put_aside_stays_for_30_days(vault):
     for content in (b"one", b"two"):
         vault.store(_part(vault, content), "originals/u/a.jpg")
-        vault.put_aside("originals/u/a.jpg")
+        vault.put_aside("originals/u/a.jpg", *_known(content))
     day = vault.folder / "arciva-removed" / date.today().isoformat() / "u"
     assert sorted(p.read_bytes() for p in day.iterdir()) == [b"one", b"two"]
     assert not (vault.folder / "u").exists()
@@ -1394,7 +1684,20 @@ async def test_a_bad_server_cannot_take_new_photos_away(home, at_once):
         class Bad(httpx.AsyncBaseTransport):
             async def handle_async_request(self, request):
                 if request.url.path.endswith("/incoming"):
-                    return httpx.Response(200, json={"state": state, "key": key})
+                    # Somebody has taken over the server, and with it its key.
+                    text = json.dumps(
+                        {
+                            "agent": home.known.id,
+                            "photo": hashlib.sha256(content).hexdigest(),
+                            "until": int(time.time()) + 60,
+                            "state": state,
+                            "key": key,
+                        }
+                    )
+                    secret = home_imports.get_settings().secret_key
+                    signature = identity.sign_text(secret, "incoming", text)
+                    signed = {"answer": text, "signature": signature}
+                    return httpx.Response(200, json=signed)
                 return await home.transport.handle_async_request(request)
 
         program = home.program(Bad())
@@ -1404,6 +1707,26 @@ async def test_a_bad_server_cannot_take_new_photos_away(home, at_once):
         if not path.exists():
             path = home.folder / "arciva-twice" / path.name
         assert path.read_bytes() == content, (state, key)
+
+
+@pytest.mark.asyncio
+async def test_nobody_in_between_can_answer_about_a_copied_photo(home, at_once):
+    await home.connect()
+    path = _copy_there(home, "a.jpg", _picture())
+
+    class Between(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            answer = await home.transport.handle_async_request(request)
+            if not request.url.path.endswith("/incoming"):
+                return answer
+            given = json.loads(await answer.aread())
+            given["answer"] = given["answer"].replace('"new"', '"known"')
+            return httpx.Response(200, json=given)
+
+    program = home.program(Between())
+    await home.work_until(lambda: program.status.incoming_problem, program)
+    assert "not from the server" in program.status.incoming_problem
+    assert path.exists()
 
 
 @pytest.mark.asyncio
@@ -1421,10 +1744,10 @@ async def test_pictures_from_home_are_checked(home, at_once, TestSessionLocal):
                     data = _jpeg(size) if size else b"no picture"
                     path = f"/incoming/{digest}/{name}"
                     await program._request(client, "PUT", path, data)
-            answer = await program._post(client, "/incoming", {**photo, "reading": {}})
+            answer = await program._ask_about(client, photo, {"reading": {}})
             assert answer["state"] == "refused", answer
         text = {"name": "a.exe", "size": 1, "sha256": digest}
-        assert (await program._post(client, "/incoming", text))["state"] == "refused"
+        assert (await program._ask_about(client, text, {}))["state"] == "refused"
         stored = {"key": "originals/a/b.jpg", "size": 1, "sha256": digest}
         assert (await program._post(client, "/incoming/stored", stored))["problem"]
     assert not await _named(TestSessionLocal, "bad.jpg")

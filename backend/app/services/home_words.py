@@ -1,11 +1,17 @@
 """Six words that both sides of a connection show, so that people can compare them.
 
-They follow from the keys of both. Somebody in between has other keys, so the words
-differ. 256 words, each of them eight bits.
+They follow from the keys of both, so they differ if somebody is in between. 256 words,
+each of them eight bits.
+
+Six words alone would not be enough: with a fast computer, somebody in between finds two
+keys that give the same words. So both sides add a random number. The storage first sends
+only the checksum of its own, then gets the one of the server, and shows its own last.
+Whoever is in between has to decide before knowing both, and has one attempt.
 """
 
 from __future__ import annotations
 
+import secrets
 from hashlib import sha256
 
 WORDS = """
@@ -32,6 +38,16 @@ whistle willow window winter wizard yellow zebra zipper
 """.split()
 
 
-def words(identity: str, public_key: str) -> str:
-    digest = sha256(f"arciva-words-1\n{identity}\n{public_key}".encode()).digest()
+def new_number() -> str:
+    return secrets.token_hex(32)
+
+
+def commitment(number: str) -> str:
+    return sha256(f"arciva-commitment-1\n{number}".encode()).hexdigest()
+
+
+def words(identity: str, public_key: str, theirs: str, ours: str) -> str:
+    """``theirs`` is the number of the storage, and ``ours`` the one of the server."""
+    text = f"arciva-words-2\n{identity}\n{public_key}\n{theirs}\n{ours}"
+    digest = sha256(text.encode()).digest()
     return " ".join(WORDS[number] for number in digest[:6])

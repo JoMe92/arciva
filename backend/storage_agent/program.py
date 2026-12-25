@@ -30,7 +30,7 @@ from .limits import Counter, read_json, write_json
 from .login import Login, detail_of, program
 from .orders import Order, Reader, WrongOrder
 from .server_backups import ServerBackups
-from .vault import Missing, NotThere, Refused, Taken, Vault, checksum, put
+from .vault import Missing, NotThere, Other, Refused, Taken, Vault, checksum, put
 
 logger = logging.getLogger("arciva.storage")
 #: What was done with which photo, for somebody who has to put things right again.
@@ -340,9 +340,17 @@ class StorageProgram:
         self._tell(incoming_problem=f"{path.name}: {problem}"[:300])
         return False
 
+    async def _ask_about(
+        self, client: httpx.AsyncClient, photo: dict[str, Any], more: dict[str, Any]
+    ) -> dict[str, Any]:
+        given = await self._post(client, "/incoming", {**photo, **more})
+        return self._reader.about_photo(
+            given.get("answer"), given.get("signature"), photo["sha256"]
+        )
+
     async def _import(self, client: httpx.AsyncClient, path: Path) -> None:
         photo = await asyncio.to_thread(self._incoming.describe, path)
-        answer = await self._post(client, "/incoming", photo)
+        answer = await self._ask_about(client, photo, {})
         if answer["state"] == "new":
             reading = await asyncio.to_thread(self._incoming.read, path)
             if reading is None:
@@ -351,9 +359,7 @@ class StorageProgram:
                 await self._request(
                     client, "PUT", f"/incoming/{photo['sha256']}/{name}", data
                 )
-            answer = await self._post(
-                client, "/incoming", {**photo, "reading": reading.facts}
-            )
+            answer = await self._ask_about(client, photo, {"reading": reading.facts})
         state, key = answer["state"], answer.get("key")
         size, sha256 = photo["size"], photo["sha256"]
         if state not in ("take", "known"):
@@ -458,6 +464,8 @@ class StorageProgram:
             answer = {"state": "taken", "reason": str(exc)}
         except Missing as exc:
             answer = {"state": "missing", "reason": str(exc)}
+        except Other as exc:
+            answer = {"state": "other", "reason": str(exc)}
         except Refused as exc:
             answer = {"state": "refused", "reason": str(exc)}
         except httpx.HTTPStatusError as exc:
@@ -519,7 +527,9 @@ class StorageProgram:
                         "More than usual. Somebody at home has to agree first."
                     )
                 key = await self._place_of(order)
-                await asyncio.to_thread(self.vault.put_aside, key)
+                await asyncio.to_thread(
+                    self.vault.put_aside, key, order.size, order.sha256
+                )
                 await asyncio.to_thread(self.counter.note_aside)
             journal.info("put aside %r", key)
         elif order.kind == orders.CHECK:

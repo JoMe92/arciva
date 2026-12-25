@@ -88,11 +88,10 @@ class Reader:
         self._server, self._agent = server, agent
         self._seen: dict[str, float] = {}
 
-    def read(self, text: Any, signature: Any) -> Order:
-        """Raises `WrongOrder`."""
+    def _signed(self, purpose: str, text: Any, signature: Any) -> dict[str, Any]:
         if not isinstance(text, str) or not isinstance(signature, str):
             raise WrongOrder("This is not an order.")
-        if not identity.is_signed(self._server, "order", text, signature):
+        if not identity.is_signed(self._server, purpose, text, signature):
             raise WrongOrder("The order is not from the server that was confirmed.")
         try:
             given = json.loads(text)
@@ -103,6 +102,19 @@ class Reader:
         now, until = time.time(), given.get("until")
         if not isinstance(until, int) or not now - _CLOCK < until < now + _LONGEST:
             raise WrongOrder("The order is too old, or the clocks differ.")
+        return given
+
+    def about_photo(self, text: Any, signature: Any, sha256: str) -> dict[str, Any]:
+        """What the server says about a photo that somebody has copied here."""
+        given = self._signed("incoming", text, signature)
+        if given.get("photo") != sha256 or not isinstance(given.get("state"), str):
+            raise WrongOrder("The answer is about another photo.")
+        return given
+
+    def read(self, text: Any, signature: Any) -> Order:
+        """Raises `WrongOrder`."""
+        given = self._signed("order", text, signature)
+        now, until = time.time(), given["until"]
         try:
             number = str(UUID(_text(given, "id")))
         except ValueError as exc:

@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from backend.app.services import signed_requests
-from backend.app.services.home_words import words
+from backend.app.services.home_words import commitment, new_number, words
 from backend.app.version import VERSION
 from backend.helper.login import ConnectError, address_of, identity_of
 
@@ -45,6 +45,8 @@ class Login:
     private_key: str
     folder: str
     folder_mark: str
+    #: The server shows them as well.
+    words: str
     #: Somebody has compared the words.
     confirmed: bool
     since: str
@@ -55,10 +57,6 @@ class Login:
         if not isinstance(key, ec.EllipticCurvePrivateKey):
             raise ValueError("another kind of key")
         return key
-
-    @property
-    def words(self) -> str:
-        return words(self.identity, signed_requests.public_text(self.key.public_key()))
 
 
 def load(folder: Path) -> Login | None:
@@ -119,7 +117,7 @@ async def connect(
     """Raises `ConnectError`."""
     server = safe_address(typed)
     key = ec.generate_private_key(ec.SECP256R1())
-    public = signed_requests.public_text(key.public_key())
+    public, number = signed_requests.public_text(key.public_key()), new_number()
     path = "/v1/storage/connect"
     content = json.dumps(
         {
@@ -127,9 +125,18 @@ async def connect(
             "name": name,
             "public_key": public,
             "folder_mark": folder_mark,
+            "commitment": commitment(number),
             **program(),
         }
     ).encode("utf-8")
+
+    async def send(
+        client: httpx.AsyncClient, key_id: str, path: str, content: bytes
+    ) -> httpx.Response:
+        headers = signed_requests.sign(key, key_id, "POST", path, "", content)
+        headers["Content-Type"] = "application/json"
+        return await client.post(path, content=content, headers=headers)
+
     try:
         async with httpx.AsyncClient(
             base_url=server, timeout=15, transport=transport
@@ -140,28 +147,28 @@ async def connect(
                     "There is another program at this address, or an Arciva that is "
                     "too old."
                 )
-            answer = await client.post(
-                path,
-                content=content,
-                headers={
-                    "Content-Type": "application/json",
-                    **signed_requests.sign(key, _NOBODY, "POST", path, "", content),
-                },
-            )
+            answer = await send(client, _NOBODY, path, content)
+            if answer.status_code != 201:
+                raise ConnectError(detail_of(answer))
+            given = answer.json()
+            known_as, given_name = str(UUID(given["id"])), str(given["name"])
+            theirs = given["number"]
+            if given["identity"] != identity:
+                raise ConnectError("Another server has answered. Try it again.")
+            if not isinstance(theirs, str):
+                raise TypeError
+            # Only now, see `home_words`.
+            content = json.dumps({"number": number}).encode("utf-8")
+            answer = await send(client, known_as, "/v1/storage/number", content)
+            if answer.status_code != 204:
+                raise ConnectError(detail_of(answer))
     except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as exc:
         raise ConnectError("The server does not answer. Is the address right?") from exc
-    if answer.status_code != 201:
-        raise ConnectError(detail_of(answer))
-    try:
-        given = answer.json()
-        number, given_name = str(UUID(given["id"])), str(given["name"])
-        if given["identity"] != identity:
-            raise ConnectError("Another server has answered. Try it again.")
     except (ValueError, KeyError, TypeError) as exc:
         raise ConnectError("The answer of the server makes no sense.") from exc
     return Login(
         server=server,
-        id=number,
+        id=known_as,
         name=given_name,
         identity=identity,
         private_key=key.private_bytes(
@@ -169,6 +176,7 @@ async def connect(
         ).decode("ascii"),
         folder=str(folder),
         folder_mark=folder_mark,
+        words=words(identity, public, number, theirs),
         confirmed=False,
         since=since,
     )

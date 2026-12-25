@@ -56,6 +56,8 @@ _FORGET_PARTS = 3 * 24 * 3600.0
 # What some file system does not accept, or reads as something else.
 _FORBIDDEN = re.compile(r'[<>:"\\|?*\x00-\x1f\x7f]')
 _RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
+#: On Windows, ARCIVA~1 can be a second name of `arciva-removed`.
+_SHORT = re.compile(r"~\d")
 _LONGEST = 1000
 _CHUNK = 1024 * 1024
 
@@ -70,6 +72,10 @@ class Taken(Refused):
 
 class Missing(Refused):
     """There is no such file."""
+
+
+class Other(Refused):
+    """There is a file with this name, but it is not the one that is meant."""
 
 
 class NotThere(Exception):
@@ -203,7 +209,7 @@ class Vault:
             raise Refused("This is not in the folder of the originals.")
         for part in parts[1:]:
             _check_name(part)
-        if _same_name(parts[1]).startswith("arciva-"):
+        if _same_name(parts[1]).startswith("arciva-") or _SHORT.search(parts[1]):
             raise Refused("This folder is not for photos.")
         if Path(parts[-1]).suffix.lower() not in PHOTO_EXTENSIONS:
             raise Refused("This is not a kind of file that Arciva stores.")
@@ -233,10 +239,18 @@ class Vault:
 
     def find_moved(self, key: str, target: str, size: int, sha256: str) -> str:
         """Where the photo is, if nobody knows whether it was moved."""
-        if target and not self.place_of(key).is_file():
+        if target and not self.has(key, size, sha256):
             if self.has(target, size, sha256):
                 return target
         return key
+
+    def _find_same(self, key: str, size: int, sha256: str) -> Path:
+        """Raises `Missing`, or `Other`. The server may be older than this folder, for
+        example after a restore, and then mean a photo that is not there any more."""
+        path = self.find(key)
+        if not self.has(key, size, sha256):
+            raise Other("This is another file than the server means.")
+        return path
 
     @staticmethod
     def _is_taken(path: Path) -> bool:
@@ -369,12 +383,13 @@ class Vault:
 
     def move(self, key: str, target: str, size: int, sha256: str) -> None:
         self.check()
-        source = self.place_of(key)
-        if not source.is_file():
+        if not self.has(key, size, sha256):
             if self.has(target, size, sha256):
                 # Only the answer got lost.
                 return
-            raise Missing("There is no such file.")
+            self.find(key)
+            raise Other("This is another file than the server means.")
+        source = self.place_of(key)
         same = self._same_file(source, target)
         place = self.place_of(target) if same else self._new(target)
         note = self.note_of(source)
@@ -443,9 +458,9 @@ class Vault:
         below = path.relative_to(self.folder / INCOMING).parts
         put(path, self._free_place([*folders, *below]))
 
-    def put_aside(self, key: str) -> None:
+    def put_aside(self, key: str, size: int, sha256: str) -> None:
         self.check()
-        path = self.find(key)
+        path = self._find_same(key, size, sha256)
         target = self._free_place(
             [REMOVED, date.today().isoformat(), *self._parts(key)]
         )

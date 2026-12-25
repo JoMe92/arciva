@@ -168,8 +168,23 @@ async def connect(
         id=agent.id,
         name=agent.name,
         identity=identity.public_key(get_settings().secret_key),
-        words=home_storage.words_of(agent),
+        number=agent.number,
     )
+
+
+@router.post("/number", status_code=204, max_body_size=_MOST_JSON)
+async def take_number(
+    body: schemas.StorageNumber,
+    agent: models.StorageAgent = Depends(get_agent),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> Response:
+    """Shown last, so that nobody in between could choose keys that fit."""
+    try:
+        home_storage.show_number(agent, body.number)
+    except home_storage.Refused as exc:
+        raise HTTPException(409, str(exc)) from exc
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/hello", response_model=schemas.StorageWelcome, max_body_size=_MOST_JSON)
@@ -311,21 +326,24 @@ async def finish(
 
 @router.post(
     "/incoming",
-    response_model=schemas.IncomingAnswer,
+    response_model=schemas.SignedAnswer,
     max_body_size=home_imports.MOST_READING_BYTES,
 )
 async def look_at_incoming(
     body: schemas.IncomingPhoto,
     agent: models.StorageAgent = Depends(get_confirmed),
     db: AsyncSession = Depends(get_db, scope="function"),
-) -> schemas.IncomingAnswer:
+) -> schemas.SignedAnswer:
     """A photo that somebody has copied to the storage. Asked twice: first whether it is
     new, then with its reading, once its pictures are here."""
+    # Not known any more after a rollback.
+    agent_id = agent.id
     try:
-        return await home_imports.look_at(db, agent, body)
+        answer = await home_imports.look_at(db, agent, body)
     except home_imports.NotTaken as exc:
         await db.rollback()
-        return schemas.IncomingAnswer(state="refused", reason=str(exc))
+        answer = schemas.IncomingAnswer(state="refused", reason=str(exc))
+    return home_imports.signed(agent_id, body, answer)
 
 
 @router.put(

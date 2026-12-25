@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import shutil
 from datetime import datetime, timedelta
 from typing import Any
@@ -22,7 +23,7 @@ from ..deps import get_settings
 from ..storage import ORIGINALS_KEY, PosixStorage, placeholder
 from . import helpers, home_files, identity, signed_requests
 from .app_settings import get_app_setting, set_app_setting
-from .home_words import words
+from .home_words import commitment, new_number, words
 from .leases import aware, now
 
 logger = logging.getLogger("arciva.home")
@@ -128,17 +129,33 @@ async def connect(
     agent.name = " ".join(given.name.split())[:50] or "Storage"
     agent.public_key = given.public_key
     agent.folder_mark = given.folder_mark
+    agent.commitment, agent.number = given.commitment, new_number()
+    agent.words = None
     agent.system, agent.version = given.system, given.version
     agent.ip_address = address
     agent.confirmed_at = None
     agent.last_seen_at = now()
     await db.flush()
-    await asyncio.to_thread(home_files.prepare, PosixStorage.from_env())
     return agent
 
 
-def words_of(agent: models.StorageAgent) -> str:
-    return words(identity.public_key(get_settings().secret_key), agent.public_key)
+def show_number(agent: models.StorageAgent, number: str) -> None:
+    """The last step of connecting, which gives the words. Raises ``Refused``."""
+    if not secrets.compare_digest(commitment(number), agent.commitment):
+        raise Refused("This is another number than before. Connect it again.")
+    server = identity.public_key(get_settings().secret_key)
+    agent.words = words(server, agent.public_key, number, agent.number)
+
+
+async def confirm(db: AsyncSession, agent: models.StorageAgent) -> None:
+    """Somebody has compared the words. Raises ``Refused``."""
+    if agent.words is None:
+        raise Refused("This storage has not finished connecting. Connect it again.")
+    if agent.confirmed_at is None:
+        # Not before, as edits of all accounts are written for it from now on.
+        await asyncio.to_thread(home_files.prepare, PosixStorage.from_env())
+        agent.confirmed_at = now()
+        await db.commit()
 
 
 async def note_seen(
@@ -196,7 +213,7 @@ async def remove(db: AsyncSession, agent: models.StorageAgent) -> None:
 # --- what the owner sees ---
 
 
-def _state(agent: models.StorageAgent) -> str:
+def state_of(agent: models.StorageAgent) -> str:
     seen = aware(agent.last_seen_at)
     if agent.confirmed_at is None:
         return "unconfirmed"
@@ -232,8 +249,8 @@ async def _agent_out(
         id=agent.id,
         name=agent.name,
         is_main=agent.is_main,
-        state=_state(agent),
-        words=words_of(agent) if agent.confirmed_at is None else None,
+        state=state_of(agent),
+        words=agent.words if agent.confirmed_at is None else None,
         system=agent.system,
         version=agent.version,
         ip_address=agent.ip_address,
@@ -303,7 +320,7 @@ async def waiting_of(db: AsyncSession, user_id: UUID) -> schemas.HomeWaiting:
     rows = await db.scalars(query.limit(MOST_WAITING))
     return schemas.HomeWaiting(
         connected=True,
-        there=_state(main) != "away",
+        there=state_of(main) != "away",
         last_seen_at=aware(main.last_seen_at),
         asset_ids=list(rows),
     )

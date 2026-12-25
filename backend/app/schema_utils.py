@@ -84,6 +84,7 @@ REPLACED_INDEXES = (
     "ix_assets_user_id",
     "ix_project_assets_user_id",
     "ix_photo_analyses_user_id",
+    "ix_photo_scans_user_id",
 )
 
 _REPAIRED = "references_repaired"

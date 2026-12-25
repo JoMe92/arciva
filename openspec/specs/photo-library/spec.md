@@ -220,6 +220,14 @@ An open list SHALL ask for the photos that changed instead of loading itself aga
 - **WHEN** photos are imported while a library with 30,000 photos is open
 - **THEN** only the new photos are loaded, and they appear in their place
 
+#### Scenario: One question for everything
+- **WHEN** a page stays open
+- **THEN** it regularly asks one question, whose answer has the changed photos and the state of the import and of the assistant
+
+#### Scenario: Large library
+- **WHEN** a page asks for changes in a library with 50,000 photos
+- **THEN** the server finds the answer in indexes, and does not read each photo or the text of each analysis
+
 #### Scenario: Very many changes
 - **WHEN** more photos changed than one answer can name
 - **THEN** the answer says so, and the list is loaded again

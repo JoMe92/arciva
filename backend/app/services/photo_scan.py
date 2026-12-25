@@ -25,7 +25,6 @@ from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
-    case,
     delete,
     func,
     not_,
@@ -40,7 +39,14 @@ from ..constants import VIDEO_FORMATS
 from ..db import SessionLocal
 from ..sql import one_of
 from ..storage import PosixStorage
-from . import helpers, leases, recognition_models, subjects, thing_kinds
+from . import (
+    helpers,
+    leases,
+    recognition_models,
+    shown_records,
+    subjects,
+    thing_kinds,
+)
 from .derivatives import find_preview
 from .leases import Held
 from .model_files import ModelUnavailable
@@ -53,6 +59,7 @@ from .recognition_settings import (
     load_settings,
     save_settings,
 )
+from .shown_records import count_records
 
 logger = logging.getLogger("arciva.scan")
 
@@ -198,27 +205,21 @@ async def count_photos(
     db: AsyncSession, user_id: UUID, settings: ScanSettings
 ) -> Counts:
     scan = models.PhotoScan
-    states = {
-        "waiting": scan.status == models.AnalysisStatus.WAITING,
-        "done": _done(settings),
-        "failed": scan.status == models.AnalysisStatus.FAILED,
-    }
-    row = (
-        await db.execute(
-            select(
-                func.count().label("all"),
-                *(
-                    func.count(case((condition, 1))).label(name)
-                    for name, condition in states.items()
-                ),
-            )
-            .select_from(models.Asset)
-            .outerjoin(scan, scan.asset_id == models.Asset.id)
-            .where(models.Asset.user_id == user_id, *_can_be_scanned())
-        )
-    ).one()
-    known = {name: getattr(row, name) for name in states}
-    return Counts(new=row.all - sum(known.values()), **known)
+    found = await count_records(
+        db, user_id, scan, (scan.status, scan.with_things, scan.with_people)
+    )
+    waiting = done = failed = 0
+    for (status, things, people), count in found.items():
+        if status == models.AnalysisStatus.WAITING:
+            waiting += count
+        elif status == models.AnalysisStatus.FAILED:
+            failed += count
+        # Otherwise something was turned on since then.
+        elif things >= settings.things and people >= settings.people:
+            done += count
+    photos = await shown_records.count_photos(db, user_id, *_can_be_scanned())
+    new = max(0, photos - waiting - done - failed)
+    return Counts(new=new, waiting=waiting, done=done, failed=failed)
 
 
 async def forget_people(db: AsyncSession, user_id: UUID) -> None:

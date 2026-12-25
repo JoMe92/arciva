@@ -128,7 +128,8 @@ async def test_projects_list_includes_picked_previews(client, TestSessionLocal):
     listing = r.json()
     entry = next(item for item in listing if item["id"] == proj_id)
     assert entry["preview_images"]
-    assert entry["preview_images"][0]["asset_id"] == asset_id
+    # Cards show one photo, and only the settings of a project the others.
+    assert [image["asset_id"] for image in entry["preview_images"]] == [asset_id]
 
     r = await client.get(f"/v1/projects/{proj_id}")
     assert r.status_code == 200

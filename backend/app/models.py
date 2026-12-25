@@ -214,6 +214,24 @@ FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
 #: SQLite is told to read these, see `_photos_query` in services/assets.py.
 LISTED_ASSETS = "ix_assets_row"
 LISTED_LINKS = "ix_project_assets_listed"
+BROKEN_ASSETS = "ix_assets_broken"
+UNEXPLAINED_ANALYSES = "ix_photo_analyses_unexplained"
+CHOSEN_COVERS = "ix_project_assets_chosen"
+PICKED_STATES = "ix_metadata_states_picked"
+
+#: Conditions of indexes with few photos. A query finds them only with the same words.
+BROKEN = (
+    "(assets.status IN ('ERROR', 'MISSING_SOURCE')"
+    " OR assets.metadata_warnings LIKE '%DERIVATIVES_FAILED%'"
+    " OR assets.metadata_warnings LIKE '%INCOMPLETE_FILE%')"
+)
+#: Judged by the assistant of an earlier version, which kept no reasons.
+UNEXPLAINED = (
+    "(photo_analyses.status = 'done' AND photo_analyses.score IS NOT NULL"
+    " AND CAST(photo_analyses.details AS TEXT) NOT LIKE '%\"reasons\"%')"
+)
+CHOSEN = "project_assets.is_preview"
+PICKED = "asset_metadata_states.picked"
 
 
 class Asset(Base):
@@ -304,6 +322,13 @@ class Asset(Base):
             "longitude",
             sqlite_where=text("latitude IS NOT NULL"),
             postgresql_where=text("latitude IS NOT NULL"),
+        ),
+        Index(
+            BROKEN_ASSETS,
+            "user_id",
+            "completed_at",
+            sqlite_where=text(BROKEN),
+            postgresql_where=text(BROKEN),
         ),
         # The import asks for every photo whether the account has the same picture.
         Index("ix_assets_pixels", "user_id", "pixel_hash"),
@@ -554,6 +579,12 @@ class ProjectAsset(Base):
             "removed_at",
             "photo_date",
         ),
+        Index(
+            CHOSEN_COVERS,
+            "project_id",
+            sqlite_where=text(CHOSEN),
+            postgresql_where=text(CHOSEN),
+        ),
         # All photos of a project in the order in which `ix_assets_row` has them, so that
         # a hard disk reads both from the start to the end.
         Index(
@@ -611,7 +642,15 @@ class Derivative(Base):
 
 class MetadataState(Base):
     __tablename__ = "asset_metadata_states"
-    __table_args__ = (Index("ix_metadata_states_changed", "updated_at"),)
+    __table_args__ = (
+        Index("ix_metadata_states_changed", "updated_at"),
+        Index(
+            PICKED_STATES,
+            "link_id",
+            sqlite_where=text(PICKED),
+            postgresql_where=text(PICKED),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     link_id: Mapped[uuid.UUID] = mapped_column(
@@ -982,8 +1021,19 @@ class PhotoAnalysis(Base):
     """What the AI found in a photo, or that it still has to look at it."""
 
     __tablename__ = "photo_analyses"
-    # Finds the best photos of an account.
-    __table_args__ = (Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),)
+    __table_args__ = (
+        # Finds the best photos of an account.
+        Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),
+        # Open pages ask all the time how many photos wait.
+        Index("ix_photo_analyses_state", "user_id", "status"),
+        Index(
+            UNEXPLAINED_ANALYSES,
+            "user_id",
+            "asset_id",
+            sqlite_where=text(UNEXPLAINED),
+            postgresql_where=text(UNEXPLAINED),
+        ),
+    )
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
@@ -1041,13 +1091,18 @@ class PhotoScan(Base):
     """What the models on this computer did with a photo, or that it still waits."""
 
     __tablename__ = "photo_scans"
-    __table_args__ = (Index("ix_photo_scans_waiting", "status", "queued_at"),)
+    __table_args__ = (
+        Index("ix_photo_scans_waiting", "status", "queued_at"),
+        Index(
+            "ix_photo_scans_state", "user_id", "status", "with_things", "with_people"
+        ),
+    )
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[AnalysisStatus] = mapped_column(
         SAEnum(

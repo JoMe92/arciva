@@ -35,6 +35,7 @@ import ProjectSettingsDialog from '../components/modals/ProjectSettingsDialog'
 import {
   createProject,
   deleteProject,
+  getProject,
   listProjects,
   updateProject,
   type ProjectApiResponse,
@@ -506,50 +507,29 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     },
   })
 
+  // The list only has the cover, not the photos to choose another one from.
+  const edited = editOpen && editProject?.source === 'api' ? editProject : null
+  const { data: editedDetail } = useQuery({
+    queryKey: ['project', edited?.id],
+    queryFn: () => getProject(edited!.id),
+    enabled: Boolean(edited),
+    staleTime: 0,
+  })
+  const projectToEdit = useMemo(
+    () =>
+      editProject && editedDetail?.id === editProject.id
+        ? { ...editProject, previewImages: projectFromApi(editedDetail).previewImages }
+        : editProject,
+    [editProject, editedDetail]
+  )
+
   const handleSelectPrimary = useCallback(
     async (projectId: string, assetId: string) => {
-      const project = baseProjects.find((p) => p.id === projectId)
-      if (!project) return
-      const previews = (project.previewImages ?? []).slice().sort((a, b) => a.order - b.order)
-      const index = previews.findIndex((img) => img.assetId === assetId)
-      if (index <= 0) return
-
       await previewMutation.mutateAsync({ projectId, assetId })
-
-      const reordered = previews.slice()
-      const [selected] = reordered.splice(index, 1)
-      reordered.unshift({ ...selected })
-      const normalized = reordered.map((img, order) => ({ ...img, order }))
-      const primaryUrl = normalized[0]?.url ?? null
-
-      setEditProject((prev) =>
-        prev && prev.id === projectId
-          ? { ...prev, previewImages: normalized, image: primaryUrl }
-          : prev
-      )
-
-      queryClient.setQueryData<ProjectApiResponse[] | undefined>(['projects'], (old) => {
-        if (!old) return old
-        const idx = old.findIndex((p) => p.id === projectId)
-        if (idx === -1) return old
-        const next = old.slice()
-        const existing = next[idx].preview_images ?? []
-        const srcIdx = existing.findIndex((img) => img.asset_id === assetId)
-        if (srcIdx > 0) {
-          const clone = existing.slice()
-          const [entry] = clone.splice(srcIdx, 1)
-          clone.unshift({ ...entry })
-          next[idx] = {
-            ...next[idx],
-            preview_images: clone.map((img, order) => ({ ...img, order })),
-          }
-        }
-        return next
-      })
-
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      await queryClient.invalidateQueries({ queryKey: ['project', projectId] })
     },
-    [baseProjects, previewMutation, queryClient]
+    [previewMutation, queryClient]
   )
 
   const allTags = useMemo(() => unique(baseProjects.flatMap((p) => p.tags || [])), [baseProjects])
@@ -974,7 +954,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       ) : null}
       <ProjectSettingsDialog
         open={editOpen}
-        project={editProject}
+        project={projectToEdit}
         onClose={closeEditor}
         onSave={handleSave}
         archived={archiveMode}

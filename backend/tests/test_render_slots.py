@@ -69,4 +69,4 @@ async def test_exports_leave_space_on_the_disk(
     assert job["total_photos"] == 1
     done = (await client.get(f"/v1/export-jobs/{job['id']}")).json()
     assert done["status"] == "failed"
-    assert done["error_message"] == "The server has too little free space."
+    assert done["error_message"] == "The disk of the server is full."

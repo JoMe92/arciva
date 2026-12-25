@@ -22,8 +22,8 @@ const LARGE_PIXELS: u64 = 60_000_000;
 static MAX_PIXELS: AtomicU64 = AtomicU64::new(210_000_000);
 /// All images of the edits of a photo together, which are in memory at the same time.
 const MAX_NAMED_PIXELS: u64 = 200_000_000;
-/// Pixels. The memory for sharpening grows with the radius.
-const MAX_SHARPEN_RADIUS: f32 = 100.0;
+/// Pixels. The memory and time for sharpening grow with the radius.
+const MAX_SHARPEN_RADIUS: f32 = 40.0;
 static LARGE_PHOTO: Mutex<()> = Mutex::new(());
 
 pub fn limit_pixels(pixels: u64) {

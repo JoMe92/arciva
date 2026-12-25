@@ -691,7 +691,7 @@ def _render_if_room(source: Path, target: Path, *args: Any) -> bool:
 def check_room(folder: Path) -> None:
     """Uploads leave this space free, and exports must not use it up either."""
     if shutil.disk_usage(folder).free < RESERVED_BYTES:
-        raise ExportFailed("The server has too little free space.")
+        raise ExportFailed("The disk of the server is full.")
 
 
 def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:

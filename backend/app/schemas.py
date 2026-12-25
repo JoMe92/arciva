@@ -1929,7 +1929,7 @@ class VignetteSettings(BaseModel):
 class SharpenSettings(BaseModel):
     amount: Amount = 0.0
     #: Pixels. The renderer needs memory for each of them.
-    radius: Annotated[float, Field(ge=0, le=100)] = 1.0
+    radius: Annotated[float, Field(ge=0, le=40)] = 1.0
     threshold: Amount = 0.0
     #: From 0 (everything) to 1 (only strong edges).
     masking: Share = 0.0

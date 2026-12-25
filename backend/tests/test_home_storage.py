@@ -1009,6 +1009,9 @@ async def test_a_full_server_does_not_fetch(
 
 
 def test_what_nobody_goes_on_with_is_removed(library):
+    # A new server without a storage has no such folder, and gets none.
+    home_imports.forget_old(library.storage)
+    assert not library.storage.home.exists()
     home_files.prepare(library.storage)
     folder = home_files.arriving(library.storage)
     old, new = folder / "a.part", folder / "b.xmp"

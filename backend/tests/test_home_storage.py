@@ -7,10 +7,13 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import time
 import uuid
+import zipfile
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 
 import httpx
@@ -23,6 +26,7 @@ from backend.app import models
 from backend.app.originals import OriginalAtHome
 from backend.app.routers import storage_work
 from backend.app.services import (
+    annotations,
     backups,
     home_files,
     home_orders,
@@ -39,6 +43,8 @@ from backend.storage_agent.program import StorageProgram
 from backend.storage_agent.server_backups import ServerBackups
 from backend.storage_agent.vault import Missing, NotThere, Refused, Taken, Vault
 
+from backend.worker import worker
+
 from test_accounts import (  # noqa: F401
     OWNER_PASSWORD,
     _login,
@@ -46,6 +52,7 @@ from test_accounts import (  # noqa: F401
     browser,
     owner,
 )
+from test_image_pipeline import _export, _jpeg, add_photo  # noqa: F401
 from test_originals_location import drive  # noqa: F401
 
 SERVER = "http://localhost"
@@ -237,7 +244,8 @@ async def _free(TestSessionLocal, home, *assets) -> int:
         await home_storage.set_only_at_home(db, True)
     for asset in assets:
         path = PosixStorage.from_env().place_of(asset.storage_uri)
-        os.utime(path, (OLD.timestamp(), path.stat().st_mtime))
+        if path.exists():
+            os.utime(path, (OLD.timestamp(), path.stat().st_mtime))
     async with TestSessionLocal() as db:
         return await home_orders.free_some(db)
 
@@ -1002,3 +1010,89 @@ async def test_the_drive_at_home_is_gone(home, photo, copy_of):
     home.folder.rmdir()
     away.rename(home.folder)
     await home.work_until(lambda: _all_copied(copy_of, [asset]))
+
+
+@pytest.mark.asyncio
+async def test_all_that_needs_originals_fetches_them(
+    home, client, add_photo, TestSessionLocal, monkeypatch, tmp_path  # noqa: F811
+):
+    """Whatever somebody does with a photo that is only at home."""
+    photos = [await add_photo(_jpeg((900, 600), (90 + n, 80, 70))) for n in range(2)]
+    contents = [_original(photo) for photo in photos]
+    await home.connect()
+    project, ids = add_photo.project_id, [str(photo.id) for photo in photos]
+    program = home.program()
+    work = asyncio.create_task(program.run())
+    storage = PosixStorage.from_env()
+
+    async def take_away():
+        for photo in photos:
+            place = storage.place_of(photo.storage_uri)
+            end = time.monotonic() + 20
+            while home_files.read_note(place) is None:
+                assert time.monotonic() < end, program.status
+                await asyncio.sleep(0.05)
+        await _free(TestSessionLocal, home, *photos)
+        assert not any(storage.place_of(p.storage_uri).exists() for p in photos)
+        shutil.rmtree(storage.derivatives, ignore_errors=True)
+        storage.derivatives.mkdir()
+
+    try:
+        await take_away()
+        monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+        async with TestSessionLocal() as db:
+            asset = await db.get(models.Asset, photos[0].id)
+            asset.status = models.AssetStatus.QUEUED
+            await db.commit()
+        done = await worker.ingest_asset({}, ids[0])
+        assert done.get("ok"), done
+
+        await take_away()
+        part = {"x": 0, "y": 0, "width": 1, "height": 1, "photo_width": 900}
+        answer = await client.post(f"/v1/assets/{ids[1]}/region", json=part)
+        assert answer.status_code == 200, answer.text
+
+        await take_away()
+        job, picture = await _export(client, project, photos[0])
+        assert picture is not None and picture.size == (900, 600), job
+
+        await take_away()
+        answer = await client.get("/v1/image-hub/originals.zip")
+        with zipfile.ZipFile(BytesIO(answer.content)) as archive:
+            assert {archive.read(n) for n in archive.namelist()} >= set(contents)
+
+        await take_away()
+        answer = await client.get(f"/v1/projects/{project}/backup.zip")
+        assert answer.status_code == 200, answer.text
+        with zipfile.ZipFile(BytesIO(answer.content)) as archive:
+            assert {archive.read(n) for n in archive.namelist()} >= set(contents)
+
+        await take_away()
+        body = {"title": "Norway", "photo_ids": ids}
+        answer = await client.post("/v1/galleries", json=body)
+        assert answer.status_code == 201, answer.text
+        galleries = (await client.get("/v1/galleries")).json()
+        found = next(g for g in galleries if g["id"] == answer.json()["id"])
+        assert found["status"] == "ready", found
+
+        # Ratings go beside the photo, and not into another version of it.
+        await take_away()
+        async with TestSessionLocal() as db:
+            asset = await db.get(models.Asset, photos[0].id)
+            await annotations.write_photo_metadata(
+                asset, models.MetadataState(rating=4), "By the sea"
+            )
+        note = home.path(photos[0]).with_name(f"{home.path(photos[0]).name}.xmp")
+        end = time.monotonic() + 20
+        while not note.exists():
+            assert time.monotonic() < end, program.status
+            await asyncio.sleep(0.05)
+        assert "By the sea" in note.read_text()
+        assert home.path(photos[0]).read_bytes() == contents[0]
+    finally:
+        work.cancel()
+        await asyncio.gather(work, return_exceptions=True)
+
+
+def _original(asset) -> bytes:
+    return PosixStorage.from_env().place_of(asset.storage_uri).read_bytes()

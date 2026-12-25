@@ -490,7 +490,15 @@ describe('the backup', () => {
     show()
     expect(await screen.findByText('Did not work')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(/too little free space.*still there/)
-    expect(screen.getByText(/on the same disk as Arciva/)).toBeInTheDocument()
+    expect(await screen.findByText(/on the same disk as Arciva/)).toBeInTheDocument()
+  })
+
+  it('does not warn about one disk if the storage at home has a copy', async () => {
+    vi.mocked(fetchBackup).mockResolvedValue({ ...BACKUP, same_disk: true })
+    homeHas(NAS)
+    show()
+    expect(await screen.findByText(/NAS has a copy at home/)).toBeInTheDocument()
+    expect(screen.queryByText(/on the same disk as Arciva/)).not.toBeInTheDocument()
   })
 
   it('is only for the owner', async () => {

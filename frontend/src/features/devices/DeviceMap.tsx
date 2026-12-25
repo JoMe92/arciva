@@ -37,12 +37,20 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
     // Somebody may be plugging in the drive.
     refetchInterval: 10_000,
   })
-  const { data: home } = useQuery({ queryKey: HOME_KEY, queryFn: fetchHomeStorage })
+  const { data: home, isPending } = useQuery({ queryKey: HOME_KEY, queryFn: fetchHomeStorage })
   const nas = home?.agents.find(({ is_main, state }) => is_main && state !== 'unconfirmed')
   const isHome = nas?.state === 'connected' || nas?.state === 'full'
   const isThere = !place || place.state === 'connected'
   const word = place?.state === 'taken_over' ? 'Used by another server' : 'Not connected'
   const works = data.work.some((work) => work.in_work_here)
+  // Not "On the server" for a moment, although the photos are at home.
+  const unknown: Part = {
+    Icon: DriveIcon,
+    role: 'Photos',
+    name: '…',
+    word: 'Loading',
+    tone: 'quiet',
+  }
   const originals: Part = nas
     ? {
         Icon: DriveIcon,
@@ -59,7 +67,7 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
         tone: isThere ? 'good' : 'warning',
       }
   const parts: Part[] = [
-    originals,
+    isPending ? unknown : originals,
     {
       Icon: ServerIcon,
       role: 'Server',

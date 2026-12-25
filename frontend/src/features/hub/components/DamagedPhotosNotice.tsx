@@ -22,6 +22,27 @@ function useOnThisPage(photos: DamagedPhoto[]) {
   return project ? photos.filter(({ projects }) => projects?.includes(project)) : []
 }
 
+/** Without a picture as well, but the file is just as it should be. */
+const INTACT = ['TOO_LARGE', 'MAC_FILE', 'NOT_A_PHOTO']
+/** For these, a look at the memory card changes nothing. */
+const NO_LOSS = ['TOO_LARGE', 'MAC_FILE']
+const hasNoneOf =
+  (codes: string[]) =>
+  ({ warnings = [] }: DamagedPhoto) =>
+    !warnings.some((code) => codes.includes(code))
+
+/** For example "2 photos damaged, 1 file cannot be shown". */
+function describe(photos: DamagedPhoto[]) {
+  const damaged = photos.filter(hasNoneOf(INTACT)).length
+  const others = photos.length - damaged
+  return [
+    damaged ? `${countLabel(damaged)} damaged` : '',
+    others ? `${countLabel(others, 'file')} cannot be shown` : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** Names photos that arrived with a file that could not be read, and why. */
 export default function DamagedPhotosNotice() {
   const { photos, waiting, close } = useDamagedPhotos()
@@ -36,7 +57,7 @@ export default function DamagedPhotosNotice() {
   return (
     <>
       <PageNotice
-        title={`${countLabel(here.length)} damaged`}
+        title={describe(here)}
         onClose={close}
         actions={
           <button
@@ -50,7 +71,8 @@ export default function DamagedPhotosNotice() {
       >
         <span className="break-words">
           {names.join(', ')}
-          {more ? ` and ${more} more` : ''}. Do not erase the memory card yet.
+          {more ? ` and ${more} more` : ''}.
+          {here.some(hasNoneOf(NO_LOSS)) ? ' Do not erase the memory card yet.' : ''}
         </span>
       </PageNotice>
       {open
@@ -80,7 +102,7 @@ function DamagedPhotosDialog({ photos, onClose }: { photos: DamagedPhoto[]; onCl
   })
   return (
     <ModalShell
-      title={`${countLabel(photos.length)} damaged`}
+      title={describe(photos)}
       onClose={onClose}
       primaryLabel={again.isPending ? 'Trying again…' : 'Try all again'}
       primaryDisabled={again.isPending}
@@ -88,8 +110,10 @@ function DamagedPhotosDialog({ photos, onClose }: { photos: DamagedPhoto[]; onCl
     >
       <div className="space-y-4">
         <p className="text-body">
-          All other photos are ready. If a photo looks right on the memory card or computer, keep it
-          there and import it again.
+          All other photos are ready.
+          {photos.some(hasNoneOf(NO_LOSS))
+            ? ' If a photo looks right on the memory card or computer, keep it there and import it again.'
+            : ''}
         </p>
         <ul className="divide-y divide-border rounded-card border border-border">
           {photos.map((photo) => (

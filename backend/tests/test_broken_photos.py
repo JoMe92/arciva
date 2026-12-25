@@ -11,7 +11,11 @@ import pytest
 from PIL import Image
 
 from backend.app import models
-from backend.app.services.broken_photos import ends_too_early, why_unreadable
+from backend.app.services.broken_photos import (
+    ends_too_early,
+    projects_of,
+    why_unreadable,
+)
 from backend.tests.test_image_pipeline import USER_ID, add_photo  # noqa: F401  fixture
 
 
@@ -82,6 +86,48 @@ async def test_the_news_say_why_and_where(client, TestSessionLocal):
             "projects": [str(project.id)],
         }
     assert wanted in (await client.get("/v1/processing")).json()["broken"]
+
+
+@pytest.mark.asyncio
+async def test_projects_of_others_stay_unknown(TestSessionLocal):
+    async with TestSessionLocal() as db:
+        stranger = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="x"
+        )
+        db.add(stranger)
+        await db.flush()
+        photo = _asset("theirs.jpg", stranger.id)
+        project = models.Project(user_id=stranger.id, title="Theirs")
+        db.add_all([photo, project])
+        await db.flush()
+        db.add(
+            models.ProjectAsset(
+                project_id=project.id, asset_id=photo.id, user_id=stranger.id
+            )
+        )
+        await db.flush()
+        assert await projects_of(db, stranger.id, [photo]) == {photo.id: [project.id]}
+        assert await projects_of(db, USER_ID, [photo]) == {}
+
+
+@pytest.mark.parametrize(
+    ("data", "why"),
+    [
+        ("Einkaufsliste: Brot, Käse, Äpfel\n".encode("latin-1"), "NOT_A_PHOTO"),
+        ("Список покупок: хлеб\n".encode() * 200, "NOT_A_PHOTO"),
+        (b"%PDF-1.7\n\x00\x01", "NOT_A_PHOTO"),
+        # What a faulty memory card returns is no text, but a damaged photo.
+        (b"\xff" * 5000, None),
+        (b"\x00" * 5000, None),
+        (b"U" * 5000, None),
+        (b"\xff\xfe" * 2500, None),
+        (bytes(range(128, 256)) * 40, None),
+    ],
+)
+def test_only_real_text_is_no_photo(tmp_path, data, why):
+    path = tmp_path / "photo.jpg"
+    path.write_bytes(data)
+    assert why_unreadable(path, ValueError("no picture")) == why
 
 
 @pytest.mark.asyncio

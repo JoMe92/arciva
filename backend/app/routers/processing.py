@@ -42,7 +42,9 @@ async def get_processing_state(
         )
     )
     broken = await broken_photos.recently_broken(db, current_user.id)
-    projects = await broken_photos.projects_of(db, broken) if broken else {}
+    projects = (
+        await broken_photos.projects_of(db, current_user.id, broken) if broken else {}
+    )
     return schemas.ProcessingState(
         running=await jobs.worker_is_running(),
         waiting=waiting or 0,

@@ -287,7 +287,8 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 #### Scenario: Reason of a damaged file
 - **WHEN** a file is empty, is a text or document, holds the notes of macOS, or has more pixels than the server accepts
 - **THEN** the message, the info of the photo and the large view say exactly this
-- **AND** a photo with too many pixels is not called damaged
+- **AND** a file is only called damaged if it is: one with too many pixels, the notes of macOS and a text "cannot be shown"
+- **AND** the message only warns of erasing the memory card if one of the files could still be right there
 
 #### Scenario: Try again
 - **WHEN** a user presses "Try again" for a photo that could not be read

@@ -69,6 +69,22 @@ it('waits until the import is over', () => {
   expect(show([photo('a')], '/library', { waiting: 3 }).container).toBeEmptyDOMElement()
 })
 
+it.each([
+  [['TOO_LARGE'], '1 file cannot be shown', false],
+  [['TOO_LARGE', 'MAC_FILE'], '2 files cannot be shown', false],
+  [['NOT_A_PHOTO'], '1 file cannot be shown', true],
+  [['EMPTY_FILE', 'INCOMPLETE_FILE'], '2 photos damaged', true],
+  [['EMPTY_FILE', 'TOO_LARGE', 'MAC_FILE'], '1 photo damaged, 2 files cannot be shown', true],
+])('only calls those damaged that are: %s', (codes, title, keepCard) => {
+  show(codes.map((code) => photo(code, { warnings: ['DERIVATIVES_FAILED', code] })))
+  const news = screen.getByRole('status')
+  expect(within(news).getByText(title)).toBeInTheDocument()
+  expect(Boolean(within(news).queryByText(/memory card/))).toBe(keepCard)
+  fireEvent.click(screen.getByRole('button', { name: 'What is wrong?' }))
+  const dialog = screen.getByRole('dialog', { name: title })
+  expect(Boolean(within(dialog).queryByText(/memory card or computer/))).toBe(keepCard)
+})
+
 it('says what is wrong with each photo and lets the server try again', async () => {
   vi.mocked(reprocessAsset).mockResolvedValue({} as Awaited<ReturnType<typeof reprocessAsset>>)
   show([

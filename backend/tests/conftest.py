@@ -101,6 +101,8 @@ def test_settings(temp_fs_root):
         ai_config_root = str(temp_fs_root / "ai")
         setup_code = SecretStr("")
         allowed_hosts = ""
+        client_address_header = ""
+        require_second_factor = False
         max_requests_per_minute = 0
         max_storage_gb_per_account = 0
         max_megapixels = 250

@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     setup_code: SecretStr = SecretStr("")
     # The names this server answers to, separated by commas. Empty: all of them.
     allowed_hosts: str = ""
+    # The header in which the proxy names the visitor, such as Fly-Client-IP. Only if
+    # nobody can reach the server without this proxy.
+    client_address_header: str = ""
+    # Accounts without a second factor can only set one up.
+    require_second_factor: bool = False
     # Limits for each account, for servers with users who do not know each other.
     max_requests_per_minute: int = 0
     max_storage_gb_per_account: float = 0
@@ -160,6 +165,17 @@ def _check_secrets(s: Settings) -> None:
         )
 
 
+def _hide_from_other_programs() -> None:
+    """Programs of the same user cannot read the secrets in the environment or in the
+    memory of this one, such as exiftool after a prepared photo took it over."""
+    if sys.platform != "linux":
+        return
+    import ctypes
+
+    pr_set_dumpable = 4
+    ctypes.CDLL(None).prctl(pr_set_dumpable, ctypes.c_ulong(0), 0, 0, 0)
+
+
 def _normalize_path(raw: str, *, name: str) -> Path:
     candidate = Path(raw).expanduser()
     if not candidate.is_absolute():
@@ -259,6 +275,8 @@ def _subdir(root: Path, name: str) -> Path:
 def get_settings() -> Settings:
     s = Settings()
     _check_secrets(s)
+    if s.app_env.lower() == "prod":
+        _hide_from_other_programs()
     if os.name == "posix":
         # For all files that this process creates from now on.
         os.umask(0o027)

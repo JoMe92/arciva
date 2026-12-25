@@ -19,10 +19,12 @@ from ..security import (
     create_session,
     delete_session,
     hash_password,
+    lacks_second_factor,
     remember_device,
     renew_session,
     require_owner,
     require_session,
+    requires_second_factor,
     set_session_cookie,
 )
 from ..services import (
@@ -54,6 +56,7 @@ def _out(user: models.User) -> schemas.UserOut:
         email=user.email,
         is_owner=bool(user.is_owner),
         second_factor=user.totp_enabled_at is not None,
+        second_factor_missing=lacks_second_factor(user),
     )
 
 
@@ -385,6 +388,8 @@ async def turn_off_second_factor(
     user = session_ctx.user
     if not user.totp_enabled_at:
         raise HTTPException(409, "The second factor is off already.")
+    if requires_second_factor():
+        raise HTTPException(409, "This server requires a second factor.")
     await check_password(db, user, body.own_password)
     attempts.codes.count(str(user.id))
     if not await second_factor.use_code(db, user, body.code):

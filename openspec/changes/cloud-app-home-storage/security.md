@@ -167,6 +167,8 @@ Behind Caddy with the file from [Configuration](../../../docs/configuration.md#h
 1. The documentation says when `*` is right. Done with this concept.
 2. A setting for the header that the proxy sets itself, for example `CLIENT_ADDRESS_HEADER=Fly-Client-IP`, and a test with an invented address. Part 0.
 
+Both are there now. In the container, `*` only trusts private networks and takes the last address outside of them, and `CLIENT_ADDRESS_HEADER` names the header of the proxy. The table above shows how it was before.
+
 ## What is there and what is missing
 
 What has to be done **before** a server is public, also without the rest of this concept:

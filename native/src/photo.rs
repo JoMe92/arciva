@@ -1,9 +1,12 @@
 use crate::film;
 use crate::jpeg;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
-use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
+use image::{
+    imageops, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage,
+};
 use jpeg_encoder::SamplingFactor;
-use quickfix_renderer::masks::{self, named_image, Images};
+use quickfix_renderer::masks::{self, named_image, Images, MaskShape, Stroke};
+use quickfix_renderer::retouch::Retouch;
 use quickfix_renderer::{operations, QuickFixAdjustments};
 use std::collections::BTreeSet;
 use std::io::Cursor;
@@ -16,6 +19,10 @@ const DERIVATIVE_QUALITY: u8 = 85;
 const REGION_QUALITY: u8 = 90;
 /// Enough for 200 megapixels at 8 bit and 50 megapixels at 16 bit.
 const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
+/// Far more than any color profile needs. A small file can contain a huge one.
+const MAX_PROFILE_BYTES: usize = 16 * 1024 * 1024;
+/// For everything in a PNG file except its pixels.
+const MAX_PNG_EXTRA_BYTES: u64 = 64 * 1024 * 1024;
 /// More pixels need so much memory that a small computer reads one such photo at a time.
 const LARGE_PIXELS: u64 = 60_000_000;
 /// A small file can claim any size. The application sets its own limit at the start.
@@ -24,6 +31,13 @@ static MAX_PIXELS: AtomicU64 = AtomicU64::new(210_000_000);
 const MAX_NAMED_PIXELS: u64 = 200_000_000;
 /// Pixels. The memory and time for sharpening grow with the radius.
 const MAX_SHARPEN_RADIUS: f32 = 40.0;
+/// The largest place that can be healed at once, which needs 40 bytes for each pixel.
+const MAX_HEALED_PIXELS: u64 = 64_000_000;
+/// Pixels that strokes and repairs may visit in total. This takes a minute or two, and far
+/// less for everything that is drawn by hand.
+const MAX_EFFORT: u64 = 20_000_000_000;
+/// Long edge of the masks that the renderer draws.
+const MASK_EDGE: u32 = 2048;
 static LARGE_PHOTO: Mutex<()> = Mutex::new(());
 
 pub fn limit_pixels(pixels: u64) {
@@ -88,7 +102,12 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let mut limits = Limits::default();
-    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    let is_png = reader.format() == Some(ImageFormat::Png);
+    limits.max_alloc = Some(if is_png {
+        MAX_PNG_EXTRA_BYTES
+    } else {
+        MAX_DECODED_BYTES
+    });
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let (width, height) = decoder.dimensions();
@@ -103,7 +122,12 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
             most / 1_000_000
         ));
     }
+    // Not every decoder looks at its limit.
+    if decoder.total_bytes() > MAX_DECODED_BYTES {
+        return Err("the photo needs too much memory".into());
+    }
     let icc = decoder.icc_profile().ok().flatten();
+    let icc = icc.filter(|profile| profile.len() <= MAX_PROFILE_BYTES);
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
     image.apply_orientation(orientation);
@@ -269,6 +293,101 @@ fn parse(adjustments: &str) -> Result<QuickFixAdjustments, String> {
     Ok(adjustments)
 }
 
+/// The part of a frame that a brush touches between two points, in pixels.
+fn brushed(from: &[f32], to: &[f32], radius: f32, (width, height): (u32, u32)) -> [f64; 4] {
+    let reach = (radius as f64 * width.max(height) as f64).max(0.5) + 2.0;
+    let range = |axis: usize, size: u32| {
+        let (a, b) = (from[axis] as f64, to[axis] as f64);
+        let limit = |value: f64| value.clamp(0.0, size as f64);
+        let size = size as f64;
+        (
+            limit(a.min(b) * size - reach),
+            limit(a.max(b) * size + reach),
+        )
+    };
+    let ((left, right), (top, bottom)) = (range(0, width), range(1, height));
+    [left, top, right, bottom]
+}
+
+fn pixels_in([left, top, right, bottom]: [f64; 4]) -> u64 {
+    ((right - left).max(0.0) * (bottom - top).max(0.0)) as u64
+}
+
+/// How many pixels are visited to draw the strokes, and how many lie around all of them.
+fn strokes_effort(strokes: &[Stroke], size: (u32, u32)) -> (u64, u64) {
+    let join = |a: [f64; 4], b: [f64; 4]| {
+        [
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[2].max(b[2]),
+            a[3].max(b[3]),
+        ]
+    };
+    let mut visited = 0u64;
+    let mut all: Option<[f64; 4]> = None;
+    for stroke in strokes {
+        let points = stroke.points.as_chunks::<2>().0;
+        let mut around: Option<[f64; 4]> = None;
+        for (index, from) in points.iter().enumerate() {
+            let to = points.get(index + 1).unwrap_or(from);
+            let part = brushed(from, to, stroke.radius, size);
+            visited = visited.saturating_add(pixels_in(part));
+            around = Some(around.map_or(part, |around| join(around, part)));
+        }
+        if let Some(around) = around {
+            visited = visited.saturating_add(pixels_in(around));
+            all = Some(all.map_or(around, |all| join(all, around)));
+        }
+    }
+    (visited, all.map_or(0, pixels_in))
+}
+
+/// Refuses edits that would keep the computer busy for hours or need all its memory. A few
+/// bytes are enough for that, as each point of a line can stand for the whole photo.
+fn check_effort(
+    adjustments: &QuickFixAdjustments,
+    (width, height): (u32, u32),
+) -> Result<(), String> {
+    let mut effort = 0u64;
+    for step in adjustments.retouch.iter().flatten() {
+        effort = effort.saturating_add(match step {
+            Retouch::Clone(repair) => {
+                let (visited, around) = strokes_effort(&repair.strokes, (width, height));
+                visited.saturating_add(around * 4)
+            }
+            Retouch::Heal(repair) => {
+                let (visited, around) = strokes_effort(&repair.strokes, (width, height));
+                if around > MAX_HEALED_PIXELS {
+                    return Err("the healed place is too large".into());
+                }
+                visited.saturating_add(around * 30)
+            }
+            Retouch::Patch { rect, .. } => {
+                let share = |start: f32, length: f32| {
+                    let end = (start + length).clamp(0.0, 1.0);
+                    (end - start.clamp(0.0, 1.0)).max(0.0) as f64
+                };
+                let part = share(rect[0], rect[2]) * share(rect[1], rect[3]);
+                (part * width as f64 * height as f64 * 8.0) as u64
+            }
+        });
+    }
+    // Masks of small photos are enlarged to this size.
+    let scale = MASK_EDGE as f64 / width.max(height).max(1) as f64;
+    let side = |value: u32| ((value as f64 * scale).round() as u32).max(1);
+    let mask_size = (side(width), side(height));
+    let layers = adjustments.layers.iter().flatten();
+    for part in layers.flat_map(|layer| &layer.mask) {
+        if let MaskShape::Brush { strokes } = &part.shape {
+            effort = effort.saturating_add(strokes_effort(strokes, mask_size).0);
+        }
+    }
+    if effort > MAX_EFFORT {
+        return Err("the edits take too long".into());
+    }
+    Ok(())
+}
+
 /// The PNG files in `folder` that the adjustments refer to.
 fn named_images(
     adjustments: &QuickFixAdjustments,
@@ -343,6 +462,7 @@ pub fn render(
     }
 
     if let Some(adjustments) = adjustments {
+        check_effort(&adjustments, (width, height))?;
         let rgba = if has_alpha {
             pixels
         } else {
@@ -386,6 +506,7 @@ pub fn layer_mask(
     }
     let rgba = photo.into_rgb().0.into_rgba8();
     let (width, height) = rgba.dimensions();
+    check_effort(&adjustments, (width, height))?;
     let (mask, width, height) =
         pipeline.layer_mask(rgba.as_raw(), width, height, &adjustments, 0)?;
     Ok((width, height, mask))
@@ -520,7 +641,86 @@ mod tests {
         assert!(error.contains("too many images"), "{error}");
     }
 
-    /// The first part of a PNG file: 20000 x 20000 pixels, without any data.
+    #[test]
+    fn edits_have_a_limit_for_time_and_memory() {
+        let check = |json: String, size| check_effort(&parse(&json).unwrap(), size);
+        let step = |kind: &str, points: &str, radius: f32| {
+            format!(
+                r#"{{"retouch":[{{"type":"{kind}","offset":[0.1,0.1],
+                "strokes":[{{"points":[{points}],"radius":{radius}}}]}}]}}"#
+            )
+        };
+        let mask = |points: &str, radius: f32| {
+            format!(
+                r#"{{"layers":[{{"mask":[{{"type":"brush",
+                "strokes":[{{"points":[{points}],"radius":{radius}}}]}}]}}]}}"#
+            )
+        };
+        let long = vec!["0,0,1,1"; 5000].join(",");
+        let large = (17_000, 12_000);
+        assert!(check(step("heal", "0.5,0.5", 1.0), large).is_err());
+        assert!(check(step("clone", &long, 1.0), (6000, 4000)).is_err());
+        assert!(check(mask(&long, 1.0), (6000, 4000)).is_err());
+
+        // What somebody draws by hand is far below.
+        let line: Vec<String> = (0..2000)
+            .map(|i| format!("{},0.5", i as f32 / 2e3))
+            .collect();
+        let line = line.join(",");
+        for size in [(9500, 6300), large] {
+            assert!(check(step("heal", "0.5,0.5", 0.05), size).is_ok());
+            assert!(check(step("clone", &line, 0.02), size).is_ok());
+            assert!(check(mask(&line, 0.1), size).is_ok());
+        }
+        // A wire across the whole photo.
+        assert!(check(step("heal", "0,0,1,1", 0.002), (9500, 6300)).is_ok());
+    }
+
+    #[test]
+    fn huge_edits_are_refused_before_they_are_rendered() {
+        let points = vec!["0,0,1,1"; 5000].join(",");
+        let edits = format!(
+            r#"{{"layers":[{{"mask":[{{"type":"brush",
+            "strokes":[{{"points":[{points}],"radius":1}}]}}]}}]}}"#
+        );
+        let photo = || open(&jpeg(2048, 1536), 0).unwrap();
+        assert!(render(photo(), Some(&edits), None, None).is_err());
+        assert!(layer_mask(photo(), &edits, None).is_err());
+    }
+
+    #[test]
+    fn pixels_and_profiles_have_a_limit_for_memory() {
+        use image::codecs::png::PngEncoder;
+        use image::ImageEncoder;
+        let png = |profile: usize| {
+            let mut bytes = Vec::new();
+            let mut encoder = PngEncoder::new(&mut bytes);
+            encoder.set_icc_profile(vec![0; profile]).unwrap();
+            let pixels = [0; 4 * 4 * 8];
+            encoder
+                .write_image(&pixels, 4, 4, image::ExtendedColorType::Rgba16)
+                .unwrap();
+            bytes
+        };
+        assert_eq!(decode(&png(3000)).unwrap().icc.unwrap().len(), 3000);
+        assert!(decode(&png(MAX_PROFILE_BYTES + 1)).unwrap().icc.is_none());
+
+        // 200 megapixels with 8 bytes each. The pixels themselves are missing.
+        let mut deep = png(10);
+        deep[16..20].copy_from_slice(&20_000u32.to_be_bytes());
+        deep[20..24].copy_from_slice(&10_000u32.to_be_bytes());
+        let mut crc = !0u32;
+        for byte in &deep[12..29] {
+            crc ^= *byte as u32;
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+            }
+        }
+        deep[29..33].copy_from_slice(&(!crc).to_be_bytes());
+        let error = decode(&deep).err().unwrap();
+        assert!(error.contains("too much memory"), "{error}");
+    }
+
     fn claiming_png() -> Vec<u8> {
         let mut png = Vec::new();
         image::codecs::png::PngEncoder::new(&mut png)

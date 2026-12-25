@@ -60,8 +60,9 @@ const post = <T>(url: string, body: unknown = {}) =>
   request<T>(url, { method: 'POST', body: JSON.stringify(body) })
 
 export const getTurns = () => request<{ turns: AgentTurn[] }>(path)
-export const askAgent = (text: string, context: AgentContext, pictures: string[]) =>
-  post<AgentTurn>(path, { text, context, pictures })
+/** Sent again with the same id, a request that had arrived is not done twice. */
+export const askAgent = (id: string, text: string, context: AgentContext, pictures: string[]) =>
+  post<AgentTurn>(path, { id, text, context, pictures })
 export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
 /** Sends an example picture. It stays out of the library. */
 export async function addPicture(file: File): Promise<{ id: string }> {

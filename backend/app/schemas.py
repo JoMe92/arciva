@@ -411,6 +411,9 @@ class AgentContext(BaseModel):
 
 
 class AgentRequest(BaseModel):
+    # Chosen by the page. If the answer to a request got lost, the page sends it again
+    # with the same id, and nothing is done twice.
+    id: Optional[UUID] = None
     text: str = Field(min_length=1, max_length=4000)
     context: AgentContext = Field(default_factory=AgentContext)
     pictures: List[UUID] = Field(default_factory=list, max_length=4)

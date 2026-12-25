@@ -9,6 +9,7 @@ import {
 } from '../../shared/api/agent'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { newId } from '../../shared/newId'
 import { trapTab } from '../../shared/trapTab'
 import { withReset } from '../ai/limitReset'
 import { SparkIcon } from '../ai/SparkIcon'
@@ -155,7 +156,7 @@ export default function AgentPanel() {
     // What somebody has begun to write is for another request.
     const draftStays = wanted === CONTINUE
     const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
-    ask({ key: Date.now(), text: request, context: seen, pictures: sent, problem: null })
+    ask({ id: newId(), text: request, context: seen, pictures: sent, problem: null })
     if (draftStays) return
     setDraft('')
     clear()
@@ -163,7 +164,7 @@ export default function AgentPanel() {
   const editAgain = (request: Unsent) => {
     setDraft([request.text, text].filter(Boolean).join('\n\n'))
     if (request.pictures.length) restore(request.pictures)
-    dropUnsent(({ key }) => key === request.key)
+    dropUnsent(({ id }) => id === request.id)
     inputRef.current?.focus()
   }
   const failure =
@@ -281,7 +282,7 @@ export default function AgentPanel() {
           ))}
           {unsent.map((request) => (
             <UnsentTurn
-              key={request.key}
+              key={request.id}
               request={request}
               onRetry={working || sending ? undefined : () => ask(request)}
               onEdit={() => editAgain(request)}

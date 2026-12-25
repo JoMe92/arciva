@@ -9,7 +9,8 @@ export type PageContext = AgentContext & {
 
 /** A request that the server does not have yet. */
 export type Unsent = {
-  key: number
+  /** The turn gets the same one, so that the request is known if only the answer got lost. */
+  id: string
   text: string
   context: AgentContext
   /** What the server calls the example pictures. */
@@ -63,12 +64,18 @@ export function setDraft(text: string) {
  *  the chat, which can be closed in the meantime. */
 export const useUnsent = () => useSyncExternalStore(subscribe, () => unsent)
 export function putUnsent(next: Unsent) {
-  const known = unsent.some(({ key }) => key === next.key)
-  unsent = known ? unsent.map((old) => (old.key === next.key ? next : old)) : [...unsent, next]
+  const known = unsent.some(({ id }) => id === next.id)
+  unsent = known ? unsent.map((old) => (old.id === next.id ? next : old)) : [...unsent, next]
   tell()
 }
 export function dropUnsent(gone: (request: Unsent) => boolean) {
   unsent = unsent.filter((request) => !gone(request))
+  tell()
+}
+/** For the next account on this device. */
+export function forgetRequests() {
+  draft = ''
+  unsent = []
   tell()
 }
 /** Changes whenever the page leads somebody to the field for the request. */

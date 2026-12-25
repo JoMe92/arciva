@@ -171,6 +171,14 @@ A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost 
 - **WHEN** a request does not reach the server
 - **THEN** it stays in the chat, marked as not sent, with "Try again" and "Edit"
 
+#### Scenario: Only the answer gets lost
+- **WHEN** a request reaches the server, but the connection ends before the server confirms it
+- **THEN** the chat follows it as soon as it can reach the server again, and "Try again" does not do it a second time
+
+#### Scenario: Another account on the same device
+- **WHEN** a user logs out with a request that was not sent, or a text that was begun
+- **THEN** the next account does not see it
+
 ### Requirement: Undo of an answer
 All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
 

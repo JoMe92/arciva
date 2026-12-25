@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
+import { forgetRequests } from '../agent/agentStore'
 import { forgetImport } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
@@ -99,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await forgetSharedPhotos().catch(() => undefined)
     forgetImport()
     forgetVisits()
+    forgetRequests()
     queryClient.clear()
     setUser(null)
   }, [queryClient])

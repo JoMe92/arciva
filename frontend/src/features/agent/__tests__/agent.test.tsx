@@ -11,12 +11,18 @@ import '../AgentPanel'
 import { DEFAULT_WIDTH, setAgentFull, setAgentWidth } from '../agentSize'
 import {
   askInAgent,
+  forgetRequests,
   setAgentOpen,
+  setAgentSettings,
   setDraft,
   setPointAt,
   useAgentChanges,
   useTellAgent,
 } from '../agentStore'
+
+vi.mock('../../../components/modals/GeneralSettingsDialog', () => ({
+  default: ({ section }: { section?: string }) => <p>Settings from {section ?? 'the top'}</p>,
+}))
 
 const ANSWER: AgentAnswer = {
   state: 'working',
@@ -37,13 +43,13 @@ const ANSWER: AgentAnswer = {
 }
 const PLACE: AgentPlace = {
   page: null,
+  section: null,
   project_id: null,
   photo_id: null,
   point_at: [],
   theme: null,
 }
 const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
-  section: null,
   ...ANSWER,
   id: 't1',
   request: 'Brighter, please',
@@ -123,7 +129,8 @@ describe('Assistant', () => {
   afterEach(() => {
     cleanup()
     act(() => setPointAt(null))
-    act(() => setDraft(''))
+    act(() => forgetRequests())
+    act(() => setAgentSettings(false))
     act(() => setAgentFull(false))
     act(() => setAgentWidth(DEFAULT_WIDTH))
     vi.unstubAllGlobals()
@@ -161,6 +168,7 @@ describe('Assistant', () => {
       [
         'POST /v1/agent/turns',
         {
+          id: expect.any(String),
           text: 'Brighter, please',
           context: { project_id: 'p1', photo_id: 'a1' },
           pictures: [],
@@ -201,6 +209,53 @@ describe('Assistant', () => {
     expect(screen.queryByText(/^Not sent/)).toBeNull()
   })
 
+  it('sends a request again with the same id, so that it is not done twice', async () => {
+    const calls = show()
+    const field = await screen.findByLabelText('Your request')
+    const online = fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await online(url, init)
+      if (init?.method !== 'POST') return response
+      throw new TypeError('Failed to fetch')
+    })
+    fireEvent.change(field, { target: { value: 'Create a project' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    vi.stubGlobal('fetch', online)
+    fireEvent.click(again)
+    await screen.findByRole('button', { name: 'Stop' })
+    const [first, second] = calls.map(([, body]) => body as { id: string })
+    expect(first.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+    expect(second).toEqual(first)
+  })
+
+  it('finds a request that had arrived although its answer got lost', async () => {
+    const turns: AgentTurn[] = []
+    show(turns)
+    const field = await screen.findByLabelText('Your request')
+    const online = fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return online(url, init)
+      const { id, text } = JSON.parse(init.body as string) as { id: string; text: string }
+      turns.push(turn({ id, request: text }))
+      throw new TypeError('Failed to fetch')
+    })
+    fireEvent.change(field, { target: { value: 'Create a project' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    expect(screen.getAllByText('Create a project')).toHaveLength(1)
+    expect(screen.queryByText(/^Not sent/)).toBeNull()
+  })
+
+  it('opens the settings at the part that the answer is about', async () => {
+    show([turn({ state: 'done', open: { ...PLACE, page: 'settings', section: 'photos' } })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Open settings' }))
+    expect(await screen.findByText('Settings from photos')).toBeInTheDocument()
+    act(() => setAgentSettings(false))
+    act(() => setAgentSettings(true))
+    expect(await screen.findByText('Settings from the top')).toBeInTheDocument()
+  })
+
   it('sends example pictures, also without any words', async () => {
     URL.createObjectURL = () => 'blob:preview'
     URL.revokeObjectURL = () => undefined
@@ -219,6 +274,7 @@ describe('Assistant', () => {
     expect(calls.at(-1)).toEqual([
       'POST /v1/agent/turns',
       {
+        id: expect.any(String),
         text: 'Give my photo the look of this picture',
         context: { project_id: 'p1', photo_id: 'a1' },
         pictures: ['e1'],

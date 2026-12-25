@@ -128,14 +128,22 @@ export function useAgent() {
   const { client, turns, working, loadError, put, refreshPages } = useChat(true)
 
   const ask = useMutation({
-    mutationFn: ({ text, context, pictures }: Unsent) => askAgent(text, context, pictures),
+    mutationFn: ({ id, text, context, pictures }: Unsent) => askAgent(id, text, context, pictures),
     // The user sees it at once, as in every chat, and learns there if it did not arrive.
     onMutate: (request) => putUnsent({ ...request, problem: null }),
-    onSuccess: (turn, { key }) => {
-      client.setQueryData<Chat>(KEY, (old) => ({ turns: [...(old?.turns ?? []), turn] }))
-      dropUnsent((request) => request.key === key)
+    onSuccess: (turn, request) => {
+      client.setQueryData<Chat>(KEY, (old) => ({
+        turns: [...(old?.turns ?? []).filter(({ id }) => id !== turn.id), turn],
+      }))
+      dropUnsent(({ id }) => id === request.id)
+      // It had arrived before, and nobody followed what it did.
+      if (turn.state !== 'working') refreshPages()
     },
-    onError: (error, request) => putUnsent({ ...request, problem: error.message }),
+    onError: (error, request) => {
+      putUnsent({ ...request, problem: error.message })
+      // Maybe only the answer got lost, and the server is at work.
+      void client.invalidateQueries({ queryKey: KEY })
+    },
   })
   const undo = useMutation({
     mutationFn: undoTurn,
@@ -151,7 +159,7 @@ export function useAgent() {
       dropUnsent(({ problem }) => problem !== null)
     },
   })
-  const unsent = useUnsent()
+  const unsent = useUnsent().filter(({ id }) => !turns?.some((turn) => turn.id === id))
   const sending = unsent.some(({ problem }) => problem === null)
   return { turns, loadError, working, ask: ask.mutate, unsent, sending, undo, forget }
 }

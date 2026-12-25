@@ -30,6 +30,20 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Arciva connects with your server in the home network.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Arciva backs up your photos on your own server, and shows here which ones are still missing there.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.github.jome92.arciva.backup</string>
+		<string>io.github.jome92.arciva.new-photos</string>
+	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Arciva saves exported photos and films in your photos.</string>
 	<key>NSCameraUsageDescription</key>

@@ -1,4 +1,5 @@
 import ArcivaCore
+import Photos
 import WebKit
 
 /// Answers all requests of the interface: with files of the app, or with what the server says.
@@ -6,6 +7,7 @@ import WebKit
 final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     private let origin: String?
     private var running: [ObjectIdentifier: URLSessionDataTask] = [:]
+    private var pictures: [ObjectIdentifier: PHImageRequestID] = [:]
     private var waiting: [Int: WKURLSchemeTask] = [:]
     private lazy var session = URLSession(configuration: Server.session.configuration, delegate: self, delegateQueue: .main)
 
@@ -31,6 +33,8 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             running[ObjectIdentifier(task)] = load
             waiting[load.taskIdentifier] = task
             load.resume()
+        case .phone(let id, let size):
+            answer(task, url, withPhoto: id, size: size)
         case .unknown:
             answer(task, url, status: 404, type: "text/plain", Data())
         }
@@ -38,6 +42,9 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
         // An answer after this would end the app.
+        if let picture = pictures.removeValue(forKey: ObjectIdentifier(task)) {
+            return PHImageManager.default().cancelImageRequest(picture)
+        }
         guard let load = running.removeValue(forKey: ObjectIdentifier(task)) else { return }
         waiting[load.taskIdentifier] = nil
         load.cancel()
@@ -49,6 +56,32 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             return answer(task, url, status: 404, type: "text/plain", Data())
         }
         answer(task, url, status: 200, type: PageRequest.type(ofFile: path), data)
+    }
+
+    /// A photo of this device that the server does not have yet.
+    private func answer(_ task: WKURLSchemeTask, _ url: URL, withPhoto id: String, size: Int) {
+        guard PhoneLibrary.isPermitted, let photo = PhoneLibrary.photo(id) else {
+            return answer(task, url, status: 404, type: "text/plain", Data())
+        }
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = true
+        let key = ObjectIdentifier(task)
+        // iOS may answer before it returns the number of the request.
+        pictures[key] = PHInvalidImageRequestID
+        let number = PHImageManager.default().requestImage(
+            for: photo.asset, targetSize: CGSize(width: size, height: size), contentMode: .aspectFit, options: options
+        ) { [weak self] picture, _ in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let data = picture?.jpegData(compressionQuality: 0.85)
+                DispatchQueue.main.async {
+                    guard let self, self.pictures.removeValue(forKey: key) != nil else { return }
+                    self.answer(task, url, status: data == nil ? 404 : 200, type: "image/jpeg", data ?? Data())
+                }
+            }
+        }
+        if pictures[key] != nil { pictures[key] = number }
     }
 
     private func answer(_ task: WKURLSchemeTask, _ url: URL, status: Int, type: String, _ data: Data) {

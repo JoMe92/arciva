@@ -32,9 +32,21 @@ enum Server {
         }.find(input)
     }
 
+    /// What the app itself asks the server, with the same login.
+    static func api(_ origin: String, mobileData: Bool) -> ArcivaApi {
+        ArcivaApi(origin: origin) { request in
+            var request = request
+            request.allowsExpensiveNetworkAccess = mobileData
+            let (data, answer) = try await session.data(for: request)
+            guard let answer = answer as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            return (data, answer)
+        }
+    }
+
     /// Another server must not get anything of this one.
     static func forget() {
         saved = nil
+        BackupSettings.forget()
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         session.configuration.urlCache?.removeAllCachedResponses()
     }

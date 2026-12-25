@@ -24,8 +24,11 @@ export const hasPlugin = (name: string) => {
 /** The address of the server, as others have to type it. */
 export const serverOrigin = () => bridge()?.server ?? window.location.origin
 
+/** The app for iPhone and iPad, whose interface has an address of its own. */
+export const isApple = () => window.location.protocol === 'arciva:'
+
 /** WebKit gives an app the content of a request only as a whole, so large files go in parts. */
-export const sendsInParts = () => window.location.protocol === 'arciva:'
+export const sendsInParts = isApple
 
 /** Calls the app. Only for what is shown nowhere else. */
 export const callNative = <T>(plugin: string, method: string, options: object = {}) => {

@@ -56,9 +56,15 @@ jobs:
           set -o pipefail
           device=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and contains("Pro"))] | last | .udid')
           version=$(jq -r .version ../../frontend/package.json)
-          xcodebuild test -project Arciva.xcodeproj -scheme Arciva \
-            -destination "id=$device" -resultBundlePath results.xcresult \
+          build=(-project Arciva.xcodeproj -scheme Arciva -destination "id=$device" -derivedDataPath build)
+          xcodebuild build-for-testing "${build[@]}" \
             MARKETING_VERSION="$version" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+          # Nobody can answer the question of iOS here.
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Arciva.app
+          xcrun simctl privacy "$device" grant photos io.github.jome92.arciva
+          xcodebuild test-without-building "${build[@]}" \
+            -resultBundlePath results.xcresult | xcbeautify --renderer github-actions
 
       - name: Collect the pictures of the tests
         if: always()

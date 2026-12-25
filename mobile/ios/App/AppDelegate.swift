@@ -6,7 +6,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        true
+        Backup.shared.prepare()
+        return true
     }
 }
 
@@ -20,6 +21,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         open()
         window.makeKeyAndVisible()
     }
+
+    func sceneDidBecomeActive(_ scene: UIScene) { Backup.shared.start() }
+
+    func sceneDidEnterBackground(_ scene: UIScene) { Backup.shared.leave() }
 
     /// Shows the interface for the server that is chosen now.
     func open() {

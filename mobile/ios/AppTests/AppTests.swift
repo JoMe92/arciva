@@ -1,3 +1,5 @@
+import ArcivaCore
+import Photos
 import WebKit
 import XCTest
 @testable import Arciva
@@ -196,5 +198,97 @@ final class AppTests: XCTestCase {
         let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         let texts = files.filter { $0.lastPathComponent == "photo.jpg" }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
         XCTAssertTrue(texts.contains("hello world"), "\(files)")
+    }
+
+    /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.
+    func testBacksUpThePhotos() async throws {
+        XCTAssertTrue(PhoneLibrary.isPermitted, "Allow it with `simctl privacy`.")
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
+        }.jpegData(compressionQuality: 0.9)!
+        var id: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: picture, options: nil)
+            id = request.placeholderForCreatedAsset?.localIdentifier
+        }
+        let key = try XCTUnwrap(id)
+
+        let uploads = FakeUploads()
+        let others = server.answer
+        server.answer = { uploads.answer(to: $0) ?? others($0) }
+        open(server.origin)
+        try await wait(for: "page", "document.querySelector('#root')?.childElementCount")
+        // The page knows a photo of the phone before the server has it.
+        let shown = try await run("""
+            const answer = await fetch('/_phone/\(key)?size=128')
+            const picture = await createImageBitmap(await answer.blob())
+            return answer.headers.get('content-type') + ' ' + Math.max(picture.width, picture.height)
+            """) as? String
+        XCTAssertEqual(shown?.hasPrefix("image/jpeg "), true, shown ?? "nothing")
+
+        let call = "Capacitor.nativePromise"
+        let account = try await run("return (await \(call)('ArcivaBackup', 'change', {enabled: true})).enabled") as? Bool
+        XCTAssertEqual(account, true)
+        let waiting = try await run("""
+            const { account, photos } = await \(call)('ArcivaPhone', 'photos')
+            return account + ' ' + photos.some((photo) => photo.id === '\(key)')
+            """) as? String
+        XCTAssertTrue(waiting?.hasPrefix("7 ") == true, waiting ?? "nothing")
+        for _ in 0..<240 where Backup.shared.isRunning { try await Task.sleep(nanoseconds: 250_000_000) }
+
+        let status = try await run("return await \(call)('ArcivaBackup', 'status')") as? [String: Any]
+        XCTAssertEqual(status?["problem"] as? NSNull, NSNull(), "\(status ?? [:])")
+        XCTAssertEqual(status?["done"] as? Int, status?["photos"] as? Int, "\(status ?? [:])")
+        XCTAssertEqual((status?["failed"] as? [Any])?.count, 0, "\(status ?? [:])")
+        XCTAssertTrue(uploads.stored.contains(picture), "The picture must arrive as it is.")
+        XCTAssertTrue(uploads.names.allSatisfy { $0.contains(".") }, "\(uploads.names)")
+
+        let left = try await run("return (await \(call)('ArcivaPhone', 'photos')).photos.length") as? Int
+        XCTAssertEqual(left, 0)
+        let space = try await run("const { photos, bytes } = await \(call)('ArcivaPhone', 'backedUp', {days: 0}); return photos && bytes") as? Int
+        XCTAssertGreaterThanOrEqual(space ?? 0, picture.count)
+
+        // Another run has nothing to send.
+        let before = uploads.stored.count
+        Backup.shared.start(anew: true)
+        for _ in 0..<240 where Backup.shared.isRunning { try await Task.sleep(nanoseconds: 250_000_000) }
+        XCTAssertEqual(uploads.stored.count, before)
+    }
+}
+
+/// The uploads of Arciva, as far as the backup needs them.
+private final class FakeUploads {
+    private var parts: [String: Data] = [:]
+    private(set) var stored: [Data] = []
+    private(set) var names: [String] = []
+
+    func answer(to request: FakeServer.Request) -> FakeServer.Answer? {
+        let json = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+        switch (request.method, request.path) {
+        case ("GET", "/auth/me"):
+            return body(["id": "7", "email": "test@example.com"])
+        case ("POST", "/v1/uploads/check"):
+            let sums = json["checksums"] as? [String] ?? []
+            return body(["files": sums.map { ["sha256": $0, "state": "new"] }])
+        case ("POST", "/v1/uploads/init"):
+            names.append(json["filename"] as? String ?? "")
+            let id = String(names.count)
+            parts[id] = Data()
+            return body(["asset_id": id, "upload_token": "t"])
+        case ("POST", "/v1/uploads/complete"):
+            stored.append(parts.removeValue(forKey: json["asset_id"] as? String ?? "") ?? Data())
+            return body(["status": "QUEUED"])
+        case ("PUT", _) where request.path.hasPrefix("/v1/uploads/"):
+            parts[String(request.path.dropFirst("/v1/uploads/".count)), default: Data()] += request.body
+            return body(["complete": true])
+        default:
+            return nil
+        }
+    }
+
+    private func body(_ json: [String: Any]) -> FakeServer.Answer {
+        FakeServer.Answer(body: (try? JSONSerialization.data(withJSONObject: json)) ?? Data())
     }
 }

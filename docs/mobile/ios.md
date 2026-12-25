@@ -1,6 +1,6 @@
 # App for iPhone
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It runs on iOS 16 and later, also on an iPad. It cannot back up photos yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, shares and saves exported files, and backs up the photos of the device. It runs on iOS 16 and later, also on an iPad. It does not work without a connection yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built, and what is different from the [app for Android](android.md).
 
@@ -8,7 +8,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | --- | --- |
 | `frontend/` | The interface, the same as in the browser |
 | `frontend/src/shared/native.ts` | What the interface uses of the app |
-| `mobile/ios/Core/` | What does not need iOS: the address of the server, and which request goes where |
+| `mobile/ios/Core/` | What does not need iOS: the address of the server, which request goes where, and how files are sent |
 | `mobile/ios/App/` | The app |
 | `mobile/ios/project.yml` | The project for Xcode is made from it |
 
@@ -17,9 +17,19 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `PageController.swift` | Shows the interface. Links to other pages open in the browser, files of the server are downloaded and shared. |
 | `PageSource.swift` | Answers all requests of the interface: with files of the app, or with what the server says |
 | `Bridge.swift` | Passes calls of the interface to the plugins |
+| `Backup/` | The photos of the device, and the backup |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
 - WebKit loses files that a page sends to an app. So the interface sends their bytes instead, and large files in parts of 8 MB.
+
+## Backup
+
+It follows the rules of the [app for Android](android.md): only what the server does not know is sent, a break costs at most 8 MB, and what the user deleted in Arciva is not sent again.
+
+- It runs while the app is open, for a moment after it was closed, and when iOS gives it time. iOS decides when that is, usually at night while the device charges. If the user closes the app by swiping it away, iOS does not start it in the background.
+- Files are sent as they were taken. If a photo has a RAW file as well, both are sent. Photos that are only in iCloud are loaded first.
+- **Live Photos and edited photos:** the server gets the original picture, without the film and without the changes. So **Free up space** never deletes these photos.
+- `BackupLog` keeps what was sent as lines in a file, because iOS may end the app at any time.
 
 ## Build it
 

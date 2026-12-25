@@ -19,6 +19,7 @@ final class ServerPlugin: Plugin {
                 throw PluginError(problem.text)
             }
         case "disconnect":
+            Backup.shared.stop()
             Server.forget()
             // What the interface keeps on the device belongs to the server.
             await WKWebsiteDataStore.default().removeData(

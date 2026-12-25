@@ -10,12 +10,16 @@ public enum PageRequest: Equatable {
     case file(String)
     /// The server has to answer.
     case server(String)
+    /// A photo of this device, not larger than this.
+    case phone(String, size: Int)
     case unknown
 
     /// The address of the interface. The frontend knows the second name, see `native.ts`.
     public static let scheme = "arciva"
     public static let connected = "arciva://server"
     public static let withoutServer = "arciva://arciva.invalid"
+    private static let phone = "/_phone/"
+    private static let large = 2048
 
     public static func isForServer(_ path: String) -> Bool {
         path.hasPrefix("/v1/") || path.hasPrefix("/auth/") || path == "/health"
@@ -30,6 +34,13 @@ public enum PageRequest: Equatable {
         if Self.isForServer(path) {
             // As it was written: a slash in a name must stay what it is.
             self = .server(parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?\($0)" } ?? ""))
+            return
+        }
+        if path.hasPrefix(Self.phone) {
+            let id = path.dropFirst(Self.phone.count)
+            let size = parts.queryItems?.first { $0.name == "size" }?.value.flatMap(Int.init)
+            let isKnown = !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "/") }
+            self = isKnown ? .phone(String(id), size: min(max(size ?? Self.large, 64), Self.large)) : .unknown
             return
         }
         let names = path.split(separator: "/")

@@ -76,7 +76,7 @@ final class FilesPlugin: Plugin {
         (owner.presentedViewController ?? owner).present(sheet, animated: true)
     }
 
-    private func newPlace(_ name: String) throws -> URL {
+    func newPlace(_ name: String) throws -> URL {
         let own = folder.appendingPathComponent(UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)

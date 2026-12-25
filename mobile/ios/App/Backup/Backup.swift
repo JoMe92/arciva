@@ -1,0 +1,168 @@
+import ArcivaCore
+import BackgroundTasks
+import Network
+import UIKit
+
+/// Sends the photos that the server does not have yet: while the app is open, for a moment after
+/// it was closed, and whenever iOS gives it time in the background.
+@MainActor
+final class Backup {
+    struct Progress {
+        let name: String
+        let sent: Int64
+        let size: Int64
+    }
+
+    static let shared = Backup()
+    // Info.plist has them as well.
+    private nonisolated static let longTask = "io.github.jome92.arciva.backup"
+    private nonisolated static let shortTask = "io.github.jome92.arciva.new-photos"
+
+    private(set) var progress: Progress?
+    private var run: (id: UUID, task: Task<Void, Never>)?
+    private var logs: [String: BackupLog] = [:]
+    private let monitor = NWPathMonitor()
+    private var network: NWPath?
+
+    var isRunning: Bool { run != nil }
+
+    /// Has to be called before the app has finished its launch.
+    func prepare() {
+        for name in [Self.longTask, Self.shortTask] {
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: name, using: .main) { task in
+                MainActor.assumeIsolated { self.work(in: task) }
+            }
+        }
+        monitor.pathUpdateHandler = { path in
+            Task { @MainActor in
+                self.network = path
+                self.start()
+            }
+        }
+        monitor.start(queue: .main)
+    }
+
+    func log(of account: String) throws -> BackupLog {
+        let owner = "\(Server.saved ?? "") \(account)"
+        if let log = logs[owner] { return log }
+        let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let log = try BackupLog(folder: folder, account: owner)
+        logs[owner] = log
+        return log
+    }
+
+    /// Goes on with what waits. `anew` is for changed settings, which a run does not know yet.
+    func start(anew: Bool = false, tryAgain: Bool = false) {
+        PhoneLibrary.shared.watch { Task { @MainActor in self.start() } }
+        guard let origin = Server.saved, let account = BackupSettings.account else { return stop() }
+        guard PhoneLibrary.isPermitted else {
+            BackupSettings.problem = "not-permitted"
+            return stop()
+        }
+        if run != nil, !anew { return }
+        let before = run?.task
+        before?.cancel()
+        run = nil
+        // Without a word: the photos wait until the device is in a network that costs nothing.
+        guard network?.status == .satisfied, BackupSettings.mobileData || network?.isExpensive == false else { return }
+        let id = UUID()
+        run = (id, Task {
+            await before?.value
+            await self.send(to: origin, account, tryAgain: tryAgain)
+            guard self.run?.id == id else { return }
+            self.run = nil
+            self.progress = nil
+        })
+    }
+
+    func stop() {
+        run?.task.cancel()
+        run = nil
+        progress = nil
+    }
+
+    private func send(to origin: String, _ account: String, tryAgain: Bool) async {
+        do {
+            let api = Server.api(origin, mobileData: BackupSettings.mobileData)
+            guard try await api.account() == account else {
+                BackupSettings.problem = "other-account"
+                return
+            }
+            let log = try log(of: account)
+            let albums = BackupSettings.albums
+            var again: [PhonePhoto] = []
+            if tryAgain {
+                again = await Self.photos(in: albums, log) { $0.problem != nil }
+                try log.forgetFailures()
+            }
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sending")
+            let sender = Sender(api: api, log: log, folder: folder) { file, sent, size in
+                Task { @MainActor in
+                    if self.isRunning { self.progress = Progress(name: file.name, sent: sent, size: size) }
+                }
+            }
+            while true {
+                // Photos may have been taken in the meantime, so it looks until there is nothing left.
+                let waiting = again + (await Self.photos(in: albums, log, where: \.isWaiting))
+                again = []
+                if waiting.isEmpty { break }
+                try await sender.send(waiting.lazy.flatMap(\.files).map { $0 as SourceFile })
+            }
+            try Task.checkCancellation()
+            BackupSettings.problem = nil
+            BackupSettings.completedAt = (Date().timeIntervalSince1970 * 1_000).rounded()
+        } catch {
+            if Task.isCancelled { return }
+            switch error {
+            case let error as ApiError where error.status == 401: BackupSettings.problem = "signed-out"
+            case let error as ApiError: BackupSettings.problem = error.text
+            case is NoSpace: BackupSettings.problem = "This device has not enough free space for the backup."
+            default: BackupSettings.problem = "no-connection"
+            }
+        }
+    }
+
+    /// Not on the main thread, because there may be many.
+    nonisolated static func photos(
+        in albums: Set<String>?, _ log: BackupLog, where wanted: (BackupState) -> Bool
+    ) async -> [PhonePhoto] {
+        let entries = log.entries
+        return PhoneLibrary.shared.photos(in: albums).filter { wanted(BackupState($0, entries)) }
+    }
+
+    // MARK: In the background
+
+    /// iOS stops the app soon after it was closed. It gets a little time for the current file,
+    /// and more later.
+    func leave() {
+        guard BackupSettings.enabled else { return }
+        schedule()
+        guard let task = run?.task else { return }
+        var time = UIBackgroundTaskIdentifier.invalid
+        time = UIApplication.shared.beginBackgroundTask { task.cancel() }
+        Task {
+            await task.value
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
+    private func schedule() {
+        let long = BGProcessingTaskRequest(identifier: Self.longTask)
+        long.requiresNetworkConnectivity = true
+        try? BGTaskScheduler.shared.submit(long)
+        try? BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: Self.shortTask))
+    }
+
+    private func work(in task: BGTask) {
+        schedule()
+        // The app may have been started only for this, and does not know the network yet.
+        network = monitor.currentPath
+        start()
+        let current = run?.task
+        task.expirationHandler = { current?.cancel() }
+        Task {
+            await current?.value
+            task.setTaskCompleted(success: BackupSettings.problem == nil)
+        }
+    }
+}

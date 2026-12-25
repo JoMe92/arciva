@@ -45,7 +45,8 @@
   - [x] Photo books: cover, pages, overview, extra paper for the print shop
 - [ ] 5.3 iPhone
   - [x] App with the existing interface, connection with a server, sharing and saving
-  - [ ] Backup, photos of the phone, free space
+  - [x] Backup, photos of the phone, free space
+  - [ ] The films of Live Photos, and photos as they were edited on the iPhone
   - [ ] Work without a connection, cards and drives
   - [ ] Checked on a device
 - [ ] 5.4 Stores

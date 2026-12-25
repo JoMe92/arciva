@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BACKUP_KEY } from '../shared/backup'
 import { formatBytes } from '../shared/formatBytes'
+import { isApple } from '../shared/native'
 import { BACKED_UP_KEY, fetchBackedUp, freeSpace } from '../shared/phone'
 import ModalShell from './modals/ModalShell'
 
@@ -45,6 +46,9 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
         <p className="text-body">
           Photos that were backed up are deleted from this phone, and stay in Arciva. Right before,
           Arciva checks that the server still has each file.
+          {isApple()
+            ? ' Live Photos and photos that you edited in the Photos app stay, because the server has only the original picture of them. iOS keeps deleted photos for 30 days under Recently Deleted, and frees the space afterwards.'
+            : null}
         </p>
         <label className="field-label">
           Photos
@@ -83,8 +87,8 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
             {result.kept ? (
               <p className="text-text-muted">
                 {photos(result.kept)} {result.kept === 1 ? 'stays' : 'stay'}, because the server
-                does not have {result.kept === 1 ? 'it' : 'them'} any more, or Android does not
-                allow it.
+                does not have {result.kept === 1 ? 'it' : 'them'} any more, or{' '}
+                {isApple() ? 'iOS' : 'Android'} does not allow it.
               </p>
             ) : null}
           </div>

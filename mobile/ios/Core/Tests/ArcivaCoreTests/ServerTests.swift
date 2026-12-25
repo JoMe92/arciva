@@ -85,6 +85,9 @@ final class PageRequestTests: XCTestCase {
         XCTAssertEqual(kind("arciva://server/v1/hub?q=a%20b%2Fc"), .server("/v1/hub?q=a%20b%2Fc"))
         XCTAssertEqual(kind("arciva://server/auth/me"), .server("/auth/me"))
         XCTAssertEqual(kind("arciva://server/health"), .server("/health"))
+        XCTAssertEqual(kind("arciva://server/_phone/AB-1/L0/001?size=512"), .phone("AB-1/L0/001", size: 512))
+        XCTAssertEqual(kind("arciva://server/_phone/AB-1/L0/001"), .phone("AB-1/L0/001", size: 2048))
+        XCTAssertEqual(kind("arciva://server/_phone/../secret"), .unknown)
         XCTAssertEqual(kind("https://example.com/v1/x"), .unknown)
     }
 

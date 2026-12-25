@@ -7,15 +7,18 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private let origin: String?
     private let source: PageSource
     private let bars = SystemBarsPlugin()
-    private let files = FilesPlugin()
+    private let files: FilesPlugin
+    private let phone: PhonePlugin
     private(set) var webView: WKWebView!
 
     /// `onServerChanged` shows the interface anew, because it belongs to the server.
     init(origin: String?, onServerChanged: @escaping () -> Void) {
         self.origin = origin
         source = PageSource(origin: origin)
+        files = FilesPlugin()
+        phone = PhonePlugin(files: files)
         super.init(nibName: nil, bundle: nil)
-        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars])
+        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone])
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(source, forURLScheme: PageRequest.scheme)
         settings.userContentController.addUserScript(bridge.script(origin: origin))
@@ -24,6 +27,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         settings.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: settings)
         files.owner = self
+        phone.owner = self
         bars.owner = self
     }
 

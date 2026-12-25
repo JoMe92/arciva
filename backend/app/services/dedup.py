@@ -14,6 +14,7 @@ from .folders import take_over_folders
 from .known_files import content_keys, hand_over_files
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
+from .pairing import match_again, pair_photos, places_of
 
 logger = logging.getLogger("arciva.dedup")
 
@@ -69,6 +70,7 @@ async def adopt_duplicate_asset(
         return
 
     ts = timestamp or datetime.now(timezone.utc)
+    places = await places_of(db, [duplicate_asset.id])
     # Importing a photo again takes it out of the trash.
     existing_asset.trashed_at = None
     link_rows = (
@@ -145,3 +147,5 @@ async def adopt_duplicate_asset(
     )
     if existing_asset.status == models.AssetStatus.READY:
         await bring_over(db, existing_asset, storage, is_new=False)
+    await match_again(db, places)
+    await pair_photos(db, [existing_asset.id])

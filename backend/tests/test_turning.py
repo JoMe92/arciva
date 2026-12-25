@@ -151,7 +151,6 @@ async def test_raw_photo_keeps_its_turn_when_its_jpeg_is_exported(
     jpeg = await add_photo(_photo(), "DSC1.jpg")
     raw = await add_photo(_photo(), "DSC1.raf")
     project = add_photo.project_id
-    await client.get(f"/v1/projects/{project}/assets")  # Finds the pair.
 
     async def turn(asset, turn: int):
         async with TestSessionLocal() as db:

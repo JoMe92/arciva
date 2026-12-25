@@ -16,6 +16,11 @@ updates:
     schedule:
       interval: "weekly"
     target-branch: "develop"
+    ignore:
+      # Its preview of Direct3D 12 needs the developer mode of Windows, see
+      # packaging/requirements.in.
+      - dependency-name: "onnxruntime-ep-webgpu"
+        versions: [">=0.6.0"]
 
   # Maintain Node.js dependencies
   - package-ecosystem: "npm"

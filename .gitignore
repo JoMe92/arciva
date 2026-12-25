@@ -70,6 +70,9 @@ ux-audit-output/
 deploy/docker-compose.local.yml
 deploy/Caddyfile
 
+# Keys that sign the app for Android
+*.keystore
+
 # Written by tools/sbom
 /sbom/
 /mobile/android/**/*.lockfile

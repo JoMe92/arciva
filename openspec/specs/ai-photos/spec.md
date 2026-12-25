@@ -124,6 +124,25 @@ Library and projects SHALL find photos for a question in any language, by what t
 - **WHEN** a search by meaning ends with an error
 - **THEN** the middle of the page names the reason, and offers to try again and to search for words, instead of showing all photos
 
+### Requirement: A search outlasts the connection
+A search by meaning SHALL go on when the connection of whoever asked ends. The server SHALL remember an answer that a model chose for ten minutes, for the same account, question, project, conditions taken back, settings of the search and day. The same question at the same time SHALL only be searched once. Failures, and answers that say why no model chose, MUST NOT be remembered. The apps SHALL ask again by themselves when the connection ended, once they are in front again and have a network.
+
+#### Scenario: Another app in between
+- **WHEN** a user leaves the app on a phone during a search, and returns
+- **THEN** the search goes on, and its answer is shown without asking the AI again
+
+#### Scenario: Twice at once
+- **WHEN** the same question of an account arrives a second time while the search runs
+- **THEN** both get the answer of the one search
+
+#### Scenario: Another account
+- **WHEN** another account asks the same question
+- **THEN** it gets an answer from its own photos
+
+#### Scenario: Failed search
+- **WHEN** a search failed and the user tries again
+- **THEN** it is searched again
+
 ### Requirement: Search by the look
 While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.
 

@@ -117,6 +117,8 @@ class Found(NamedTuple):
     conditions: Sequence[Condition] = ()
     #: Why no model chose the photos, so that only their look counts.
     problem: str | None = None
+    #: A model chose the photos, which takes long and may cost something.
+    by_ai: bool = False
 
 
 def _stem(word: str) -> str:
@@ -449,4 +451,11 @@ async def find_photos(
     else:
         chosen = []
     ids = [*chosen, *seen_only][:MAX_RESULTS]
-    return Found(ids, searched, missed, conditions=asked.conditions, problem=problem)
+    return Found(
+        ids,
+        searched,
+        missed,
+        conditions=asked.conditions,
+        problem=problem,
+        by_ai=bool(known) and problem is None,
+    )

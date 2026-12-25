@@ -6,6 +6,14 @@ import { withReset } from './limitReset'
 import { useAi } from './useAi'
 import { fromServer } from '../../shared/i18n'
 
+/** What a proxy answers when it does not want to wait any longer. */
+const GAVE_UP = [504, 524]
+/** A phone ends the connection each time somebody looks at another app. */
+const MAX_BREAKS = 5
+
+/** The server goes on searching, so asking again does not begin a new search. */
+const connectionEnded = ({ status }: Partial<RequestError>) => !status || GAVE_UP.includes(status)
+
 /** Long enough that nobody is still typing. */
 const PAUSE_MS = 600
 
@@ -20,7 +28,7 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
   const question = search.trim()
   // Typing on goes back to the search for words.
   const active = Boolean(question) && question === asked
-  const { data, error, isFetching, refetch } = useQuery({
+  const { data, error, fetchStatus, refetch } = useQuery({
     queryKey: ['ai-search', projectId, asked, without],
     queryFn: () => searchByMeaning(asked, projectId, without),
     enabled: active,
@@ -31,9 +39,11 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     staleTime: ({ state }) => (state.data?.problem ? 0 : Infinity),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    retry: false,
+    // Waits until the page is seen again and there is a network.
+    retry: (breaks, error) => breaks < MAX_BREAKS && connectionEnded(error as RequestError),
   })
-  // Without a network, the question waits and nothing is fetched yet.
+  // Also while it waits for the page to be seen again, or for a network.
+  const isFetching = fetchStatus !== 'idle'
   const pending = active && (isFetching || (!data && !error))
   const answer = active && !pending && !error ? data : undefined
   const ask = useCallback(() => {

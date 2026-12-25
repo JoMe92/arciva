@@ -15,6 +15,7 @@ from backend.app.services import (
     assistants,
     photo_search,
     photo_vectors,
+    search_answers,
     search_settings,
     text_service,
 )
@@ -255,6 +256,7 @@ async def test_refused_key_is_reported_and_the_program_answers(
     assert not await photo_vectors.store_missing()
 
     # For example after new credit.
+    search_answers.forget_all()
     await client.post("/v1/ai/search", json=question)
     assert (await client.get(SETTINGS)).json()["problem"] is None
 

@@ -486,8 +486,11 @@ async def ensure_asset_metadata_populated(
             changed = True
         cached_warnings = cache_payload.get("warnings")
         if isinstance(cached_warnings, list) and not asset.metadata_warnings:
-            asset.metadata_warnings = "\n".join(str(w) for w in cached_warnings if w)
-            changed = True
+            # Most photos have none. Saving that would make each look at a photo wait
+            # for whoever writes to the database.
+            if warnings := "\n".join(str(w) for w in cached_warnings if w):
+                asset.metadata_warnings = warnings
+                changed = True
     if changed:
         await db.commit()
         await db.refresh(asset)

@@ -65,3 +65,12 @@ The details SHALL show the description of a photo above its data. A long descrip
 #### Scenario: Long description
 - **WHEN** a photo has a description of several sentences
 - **THEN** its beginning is shown, the capture date stays in sight, and the rest can be opened
+
+### Requirement: Reading waits for nobody
+
+Looking at a photo SHALL NOT change anything in the database, unless something the import could not read is found out then. So it does not wait while an import or a large edit is saved.
+
+#### Scenario: Look at a photo during a large edit
+
+- **WHEN** the user opens a photo with known capture data while something else writes to the database
+- **THEN** its details appear at once

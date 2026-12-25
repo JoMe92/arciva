@@ -43,6 +43,10 @@ The server SHALL hand out each piece of work to one computer at a time, for a li
 - **WHEN** a user turns or deletes a photo while a helper works on it
 - **THEN** the change of the user counts
 
+#### Scenario: Wrong answer
+- **WHEN** a helper sends the fingerprint of another photo
+- **THEN** both photos and their originals stay, as only fingerprints of the server count for duplicates
+
 ### Requirement: The least busy helper
 Helpers SHALL ask for work when they have a free place. The owner SHALL be able to choose which kinds of work a helper does.
 

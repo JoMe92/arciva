@@ -38,7 +38,7 @@ RUN case "$TARGETARCH" in \
     && PATH="/opt/maturin/bin:$PATH" maturin build --release --locked --zig \
         --target "$target" --compatibility manylinux_2_28 --out /wheels
 
-FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS runtime
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

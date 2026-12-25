@@ -23,6 +23,7 @@ The image was built on `python:3.12-slim`, which is Debian. A scan found 2 criti
 ## Consequences
 
 - The scan of 25 December 2026 found nothing critical and 12 high vulnerabilities, all in filters of FFmpeg and in the full-text search of SQLite, which Arciva does not use. The image is about 120 MB smaller.
-- Wolfi has no fixed releases. Two builds of the same commit can contain different versions of the packages; the SBOM of each image tells which.
+- Wolfi has no fixed releases. Two builds of the same commit can contain different versions of the packages; the SBOM of each image tells which. So `tools/image/check.sh` reads photos in each image and starts it, also before a release publishes it.
 - Commands in the image are those of BusyBox where no other package is installed, `tar` for example.
+- No library asks for more than an ARMv8.0 processor has, as in a Raspberry Pi 4. This was checked in the machine code of the image, not on such a computer.
 - If Wolfi ends its package `python-3.12`, Arciva has to move to a newer Python.

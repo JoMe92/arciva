@@ -24,6 +24,7 @@ from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..originals import OriginalsUnavailable
 from ..decoding.pool import DecodingError
+from ..resources import RENDERED_AT_ONCE
 from ..storage import PosixStorage
 from .export_metadata import (
     ExportedFile,
@@ -52,10 +53,6 @@ from .storage_space import RESERVED_BYTES
 from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
-
-# Decoding uses one core, everything after it all cores. More than two photos at once
-# are no faster and take 250 MB each.
-PARALLEL_PHOTOS = 2
 
 SHARPENING = {
     schemas.ExportSharpening.NONE: 0.0,
@@ -514,14 +511,14 @@ async def _process(job_id: UUID) -> None:
         skipped: list[str] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
-        pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
+        pool = ThreadPoolExecutor(RENDERED_AT_ONCE, thread_name_prefix="export")
 
         def render_here(photo: Photo, target: Path) -> asyncio.Future[bool]:
             return asyncio.get_running_loop().run_in_executor(
                 pool, _render_if_room, photo.source, target, *photo[2:]
             )
 
-        renderer = Renderer(job.id, render_here, PARALLEL_PHOTOS)
+        renderer = Renderer(job.id, render_here, RENDERED_AT_ONCE)
 
         try:
             waiting = []

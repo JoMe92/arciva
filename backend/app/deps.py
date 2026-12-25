@@ -61,7 +61,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 200
     # Catalogs of other programs. Those of professionals have several GB.
     max_catalog_mb: int = 20_000
-    worker_concurrency: int = 2
+    #: 0 for as many as the computer can do.
+    worker_concurrency: int = Field(default=0, ge=0)
     logs_dir: str = "logs"
     exiftool_path: str = "exiftool"
     # The program for the AI functions, which each user signs in to.

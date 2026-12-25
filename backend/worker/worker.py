@@ -56,6 +56,7 @@ from backend.app.services import (
     videos,
     waking,
 )
+from backend.app.resources import RENDERED_AT_ONCE
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
@@ -1011,7 +1012,7 @@ class WorkerSettings:
     ]
     job_serializer = jobs.pack
     job_deserializer = jobs.unpack
-    max_jobs = SETTINGS.worker_concurrency
+    max_jobs = SETTINGS.worker_concurrency or RENDERED_AT_ONCE
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their

@@ -63,6 +63,7 @@ from .routers import (
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalsUnavailable
+from .resources import RENDERED_AT_ONCE
 from .services import annotations, identity, jobs, setup_code
 from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
@@ -239,7 +240,7 @@ def create_app() -> FastAPI:
             return
         from backend.worker.local import LocalJobs
 
-        local_jobs = LocalJobs(s.worker_concurrency)
+        local_jobs = LocalJobs(s.worker_concurrency or RENDERED_AT_ONCE)
         jobs.use_local_queue(local_jobs)
         await local_jobs.start()
         try:

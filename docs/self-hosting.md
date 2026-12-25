@@ -157,6 +157,18 @@ Arciva keeps photos and the database as normal files. The login does not protect
 - [Tracing](learning/jaeger.md) shows how long each step takes. It is off, and has no login if you turn it on.
 - The logs name photos and accounts by their ID, not by their names.
 
+## Larger servers
+
+Arciva decides by itself how much it does at the same time: one RAW photo to develop and two photos to import or export for every 4 cores and 6 GB of memory, up to four times as much. A Raspberry Pi 5 is the smallest step.
+
+With Docker, `app` and `worker` get at most 6 GB each, so a server with more cores does not do more by itself. Raise the limit in `.env`, for example for 16 cores and 64 GB:
+
+```bash
+ARCIVA_MEMORY=24g
+```
+
+`WORKER_CONCURRENCY` sets the number of photos to import yourself. An `.env` file from an earlier version contains `WORKER_CONCURRENCY=2`: remove the line, so that Arciva decides. To use other computers as well, connect them as [helpers](helpers.md).
+
 ## Security
 
 The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0011-isolated-decoding.md), because prepared photos are the usual way to attack them.
@@ -201,7 +213,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |
-| The machine runs out of memory during an import | Lower `WORKER_CONCURRENCY` to 1, and `AI_PHOTOS_AT_ONCE` to 2 if the AI functions are on. |
+| The machine runs out of memory during an import | Set `WORKER_CONCURRENCY` to 1, and `AI_PHOTOS_AT_ONCE` to 2 if the AI functions are on. |
 | All photos are missing after a change | The app started with other folders. Stop it, and compare `ARCIVA_MEDIA`, `ARCIVA_DB` and `docker-compose.local.yml`. The old data is still in the old place, see [From version 0.49 or older](#from-version-049-or-older). |
 
 If this does not help, open an [issue](https://github.com/JoMe92/arciva/issues) with the version, the relevant log lines and what you did. Remove passwords and email addresses first.

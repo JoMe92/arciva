@@ -15,7 +15,7 @@ from httpx import ASGITransport
 from PIL import Image
 from sqlalchemy import delete, select, update
 
-from backend.app import models
+from backend.app import models, resources
 from backend.app.services import helpers, leases, photo_scan, raw_development
 from backend.app.services import recognition_models, shared_work
 from backend.app.services.model_files import ModelUnavailable
@@ -792,10 +792,22 @@ def test_addresses():
 
 def test_as_many_photos_as_the_computer_can_take():
     gib = 1024**3
-    assert tasks.photos_at_once(4, 8 * gib) == 1
-    assert tasks.photos_at_once(16, 32 * gib) == 4
-    assert tasks.photos_at_once(16, 8 * gib) == 2
-    assert tasks.photos_at_once(2, 0) == 1
+    assert resources.photos_at_once(4, 8 * gib) == 1
+    assert resources.photos_at_once(16, 32 * gib) == 4
+    assert resources.photos_at_once(16, 8 * gib) == 2
+    assert resources.photos_at_once(2, 0) == 1
+
+
+def test_a_container_can_have_less_than_the_computer(tmp_path, monkeypatch):
+    monkeypatch.setattr(resources, "_CONTROL_GROUP", tmp_path)
+    cores, memory = resources.core_count(), resources.memory_bytes()
+    assert cores >= 1 and memory > 0
+    (tmp_path / "cpu.max").write_text("max 100000\n")
+    (tmp_path / "memory.max").write_text("max\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (cores, memory)
+    (tmp_path / "cpu.max").write_text("50000 100000\n")
+    (tmp_path / "memory.max").write_text("1048576\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (1, 1048576)
 
 
 def test_only_this_user_reads_the_login(tmp_path):

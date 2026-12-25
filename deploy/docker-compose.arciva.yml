@@ -21,7 +21,7 @@ x-arciva: &arciva
     REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1000}
     MAX_CATALOG_MB: ${MAX_CATALOG_MB:-20000}
-    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-0}
     LOGS_DIR: ${LOGS_DIR:-/data/logs}
     PORT: 8000
     # Empty: no traces. See the service `jaeger`.

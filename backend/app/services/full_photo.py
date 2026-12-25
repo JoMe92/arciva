@@ -11,6 +11,7 @@ import arciva_imaging
 
 from ..adapters.raw_py import RawPyAdapterError
 from ..decoding.raw import RawDecoder
+from ..resources import RENDERED_AT_ONCE
 
 #: Moving around in a photo takes a few seconds, reading it again half of one.
 KEEP_SECONDS = 60
@@ -41,9 +42,7 @@ class FullPhotos:
             PhotoKey, asyncio.Task[arciva_imaging.FinishedPhoto]
         ] = OrderedDict()
         self._timers: dict[PhotoKey, asyncio.TimerHandle] = {}
-        # Reading a photo needs one processor core and adjusting it all of them. On a
-        # Raspberry Pi 5, two at a time are fastest; more only need more memory.
-        self._rendering = asyncio.Semaphore(2)
+        self._rendering = asyncio.Semaphore(RENDERED_AT_ONCE)
 
     async def region(
         self,

@@ -5,6 +5,8 @@ import WebKit
 /// Answers all requests of the interface: with files of the app, or with what the server says.
 /// WebKit calls it on the main thread and wants its answers there.
 final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
+    private static let largestTile: CGFloat = 1024
+
     private let origin: String?
     /// Requests that wait until it is clear which server answers.
     private var checks: [ObjectIdentifier: Task<Void, Never>] = [:]
@@ -12,6 +14,12 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     private var pictures: [ObjectIdentifier: PHImageRequestID] = [:]
     private var questions: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var waiting: [Int: WKURLSchemeTask] = [:]
+    /// Tiles that were shown. Whoever scrolls back does not wait until they are made again.
+    private let tiles: NSCache<NSURL, NSData> = {
+        let cache = NSCache<NSURL, NSData>()
+        cache.totalCostLimit = 16 * 1024 * 1024
+        return cache
+    }()
     private lazy var session = URLSession(configuration: Server.session.configuration, delegate: self, delegateQueue: .main)
 
     init(origin: String?) {
@@ -116,6 +124,13 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
         guard let photo else {
             return answer(task, url, status: 404, type: "text/plain", Data())
         }
+        // A photo that was edited on the device is another picture.
+        let changed = Int(photo.asset.modificationDate?.timeIntervalSince1970 ?? 0)
+        let isTile = !isOriginal && size.width <= Self.largestTile
+        let tile = URL(string: "\(url.absoluteString)#\(changed)").map { $0 as NSURL }
+        if isTile, let tile, let data = tiles.object(forKey: tile) {
+            return answer(task, url, status: 200, type: "image/jpeg", data as Data)
+        }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.resizeMode = isOriginal ? .exact : .fast
@@ -131,7 +146,9 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             DispatchQueue.global(qos: .userInitiated).async {
                 let data = picture?.jpegData(compressionQuality: isOriginal ? 0.97 : 0.85)
                 DispatchQueue.main.async {
-                    guard let self, self.pictures.removeValue(forKey: key) != nil else { return }
+                    guard let self else { return }
+                    if isTile, let tile, let data { self.tiles.setObject(data as NSData, forKey: tile, cost: data.count) }
+                    guard self.pictures.removeValue(forKey: key) != nil else { return }
                     self.answer(task, url, status: data == nil ? 404 : 200, type: "image/jpeg", data ?? Data())
                 }
             }

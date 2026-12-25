@@ -21,8 +21,13 @@ export async function loadSharedPhotos(): Promise<SharedPhoto[]> {
   return photos.filter((photo) => photo !== null)
 }
 
-export async function forgetSharedPhotos(keys: string[]) {
+/** Without keys, all of them. */
+export async function forgetSharedPhotos(keys?: string[]) {
   if (!('caches' in window)) return
+  if (!keys) {
+    await caches.delete(CACHE_NAME)
+    return
+  }
   const cache = await caches.open(CACHE_NAME)
   await Promise.all(keys.map((key) => cache.delete(key)))
 }

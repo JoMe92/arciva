@@ -115,6 +115,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
@@ -222,4 +223,6 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /health` answers without login. `/v1/settings/*` holds settings of the account.
+`GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
+
+An account can have ten exports and galleries that are not finished. More are refused with 409. `/v1/settings/*` holds settings of the account.

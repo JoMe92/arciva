@@ -11,7 +11,8 @@ export function usePhotoPlaces({
   notify,
   pushStep,
 }: {
-  refresh: () => Promise<unknown> | void
+  /** Gets the photos that changed. */
+  refresh: (ids: string[]) => Promise<unknown> | void
   notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
@@ -39,7 +40,7 @@ export function usePhotoPlaces({
               place: undo ? previous : place,
             }))
           )
-          await refresh()
+          await refresh([...changedIds])
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
@@ -52,7 +53,7 @@ export function usePhotoPlaces({
         redo: put(false, `Place of ${photos(count)} changed.`),
       }
       pushStep?.(step)
-      await refresh()
+      await refresh([...changedIds])
       const same = change.track ? ids.length - chosen : 0
       const missed = same > 0 && chosen ? ` ${photos(same)} stayed the same.` : ''
       notify({ message: `Place of ${photos(count)} changed.${missed}`, step })

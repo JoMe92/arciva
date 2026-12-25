@@ -6,7 +6,7 @@ import { linkAssetsToProject } from '../../../shared/api/assets'
 import { createProject, type ProjectApiResponse } from '../../../shared/api/projects'
 import { getImageHubSettings } from '../../../shared/api/settings'
 import type { HubTile } from '../types'
-import { countLabel, photosNotInProject } from '../utils'
+import { countLabel, mayHaveProjects, photosNotInProject } from '../utils'
 import ProjectPicker from './ProjectPicker'
 
 const SETTINGS_QUERY = {
@@ -31,9 +31,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
   const { data: settings, isPending: settingsPending } = useQuery(SETTINGS_QUERY)
   const [chosenKeep, setKeep] = useState<boolean | null>(null)
   const keep = chosenKeep ?? settings?.metadata_inheritance !== 'never'
-  const inProjects = tiles.some((tile) =>
-    photosNotInProject(tile).some((photo) => photo.projects?.length)
-  )
+  const inProjects = tiles.some((tile) => photosNotInProject(tile).some(mayHaveProjects))
 
   const add = async (destination: () => Promise<ProjectApiResponse>) => {
     setBusy(true)

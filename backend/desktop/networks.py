@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import re
 import socket
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -29,9 +30,44 @@ def _address_towards(target: str) -> str | None:
 
 def tailscale_address() -> str | None:
     address = _address_towards(_TAILSCALE_SERVER)
-    if address and ipaddress.ip_address(address) in _TAILNET:
-        return address
-    return None
+    if address is None or ipaddress.ip_address(address) not in _TAILNET:
+        return None
+    # Some providers and hotels give out the same addresses, but encrypt nothing.
+    return address if _belongs_to_tailscale(address) else None
+
+
+def _belongs_to_tailscale(address: str) -> bool:
+    if sys.platform == "linux":
+        return _address_of_interface("tailscale0") == address
+    if sys.platform == "win32":
+        return "tailscale" in _adapter_of(address, _output("ipconfig")).lower()
+    # Those of programs for private networks, unlike `en0` for Wi-Fi and cables.
+    return _adapter_of(address, _output("ifconfig")).startswith("utun")
+
+
+def _address_of_interface(name: str) -> str | None:
+    """Only on Linux."""
+    import fcntl
+
+    get_address = 0x8915
+    request = struct.pack("256s", name.encode("ascii"))
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            answer = fcntl.ioctl(sock.fileno(), get_address, request)
+    except OSError:
+        return None
+    return socket.inet_ntoa(answer[20:24])
+
+
+def _adapter_of(address: str, listing: str) -> str:
+    """The headline above an address in the list of `ipconfig` or `ifconfig`."""
+    headline = ""
+    for line in listing.splitlines():
+        if line and not line[0].isspace():
+            headline = line
+        elif address in re.split(r"[\s:()]+", line):
+            return headline
+    return ""
 
 
 def home_address() -> str | None:

@@ -227,7 +227,7 @@ Monthly cost, with prices for the US from December 2026. Europe is somewhat high
 | Traffic out, 50 GB | $1.00 | $1.00 |
 | **Together** | **about $20** | **about $37** |
 
-Whether 2 GB are enough for recognition was not measured. Developing and recognition can be left to a helper at home.
+Tried in a virtual machine with the settings of `deploy/fly.toml` and 24 photos of 17 megapixels, see [research.md](research.md#what-was-tried): 4 GB are enough for everything, with 1.8 GB to spare. 2 GB are enough without recognition. With it, only 0.2 GB were left, and in one of three runs the system ended the server. So choose 4 GB, or leave recognition to a helper at home.
 
 20,000 photos need about 10 GB of previews without the large picture of RAW photos, which is only in the cache.
 

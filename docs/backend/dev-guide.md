@@ -81,6 +81,12 @@ This one measures the preselection of the search by meaning, which finds and ord
 python -m backend.tools.benchmark_search --folder /tmp/arciva-search --photos 54000
 ```
 
+This one starts a server with the same library and an AI that only waits, asks two questions at a time, and opens previews on 60 connections meanwhile. It fails if a request gets no answer, for example because all connections to the database were busy for 30 seconds:
+
+```bash
+python -m backend.tools.benchmark_load --folder /tmp/arciva-search
+```
+
 The words of each description are in the table `photo_words`, as numbers that NumPy counts for all photos at once. This is no full-text index: common words are in most descriptions, so an index leads to nearly all photos anyway, and both databases need one of their own. Triggers delete the words when a text changes, and the worker prepares them again. If you change how a text is split or put together, raise `VERSION` in `photo_words.py`.
 
 A request goes on after the browser has ended it: the server creates the whole list and only then finds nobody to send it to. In a test with a project of 10,900 files, the browser left after 20 ms, and the server still built the answer of 5.9 MB. So the frontend must not ask for a list again while it waits for one, see `useListRequests` in the workspace.

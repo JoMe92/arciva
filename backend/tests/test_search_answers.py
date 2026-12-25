@@ -7,7 +7,12 @@ import pytest_asyncio
 from sqlalchemy import delete
 
 from backend.app import models
-from backend.app.services import assistants, search_answers, search_settings
+from backend.app.services import (
+    assistants,
+    photo_search,
+    search_answers,
+    search_settings,
+)
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_photo_analysis import (  # noqa: F401
@@ -48,7 +53,7 @@ class SlowAi:
         await self.may_answer.wait()
         if self.error:
             raise self.error
-        return {"photos": [1]}
+        return {"groups": [["woman"]], "photos": [1]}
 
 
 @pytest.fixture
@@ -209,3 +214,31 @@ async def test_answers_with_a_problem_are_not_remembered(
     ai.error = None
     assert (await _ask(client, question)).json()["problem"] is None
     assert ai.asked == 2
+
+
+@pytest.mark.asyncio
+async def test_no_search_holds_a_connection_while_an_ai_thinks(
+    client, ai, question, add_photo, db_session, monkeypatch, test_engine  # noqa: F811
+):
+    """Otherwise a few slow searches leave none for the previews of all others."""
+    other = await add_photo(_photo((820, 300)))
+    await _analyzed(db_session, other.id, 50, "A woman in a boat.")
+    # So the AI also has to turn the question into words.
+    monkeypatch.setattr(photo_search, "CANDIDATES", 1)
+    await db_session.close()
+    count = 20
+    searches = [
+        asyncio.create_task(_ask(client, question, question=f"Women on a cliff {n}"))
+        for n in range(count)
+    ]
+    for answer in ("the words", "the choice"):
+        for _ in range(200):
+            waiting = ai.asked == count and not test_engine.pool.checkedout()
+            if waiting:
+                break
+            await asyncio.sleep(0.05)
+        assert waiting, (answer, ai.asked, test_engine.pool.checkedout())
+        ai.asked = 0
+        done, ai.may_answer = ai.may_answer, asyncio.Event()
+        done.set()
+    assert {(await search).status_code for search in searches} == {200}

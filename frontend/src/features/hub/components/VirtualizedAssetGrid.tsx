@@ -1,12 +1,4 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HubViewMode, VirtualMetrics } from '../types'
 import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'

@@ -18,6 +18,8 @@ export const pages = {
   devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
   creations: () => import('../pages/Creations'),
+  colorProfiles: () => import('../pages/ColorProfiles'),
+  filmProfile: () => import('../pages/FilmProfile'),
   creationEditor: () => import('../pages/CreationEditor'),
   notFound: () => import('../pages/NotFound'),
   sharedGallery: () => import('../pages/SharedGallery'),
@@ -70,6 +72,13 @@ export function startPage(pathname: string) {
   } else if (pathname === '/creations') {
     requestEarly('/v1/creations')
     code = pages.creations
+  } else if (pathname === '/color-profiles') {
+    requestEarly('/v1/color-profiles')
+    requestEarly('/v1/lookup-tables')
+    code = pages.colorProfiles
+  } else if (pathname.startsWith('/color-profiles/')) {
+    requestEarly('/v1/color-profiles')
+    code = pages.filmProfile
   } else if (pathname.startsWith('/creations/')) {
     code = pages.creationEditor
   }

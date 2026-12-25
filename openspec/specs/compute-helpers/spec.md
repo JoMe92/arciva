@@ -146,6 +146,10 @@ Helpers SHALL render the photos of an export if one is there when it begins, and
 - **WHEN** the only helper disappears during an export
 - **THEN** the server renders what is left, and the export completes
 
+#### Scenario: Photo with a lookup table
+- **WHEN** a photo of the export has a lookup table
+- **THEN** the helper gets the table together with the photo
+
 #### Scenario: Helper cannot render a photo
 - **WHEN** a helper fails with a photo or sends something that is not a picture of the chosen format
 - **THEN** another computer or the server renders it

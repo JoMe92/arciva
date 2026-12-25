@@ -5,10 +5,13 @@ The looks themselves are in native/src/profiles.json.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Mapping, NamedTuple
 
 import arciva_imaging
+
+from .. import schemas
 
 STANDARD = "arciva-standard"
 
@@ -315,12 +318,32 @@ def known(profile: str | None) -> str | None:
     return profile if profile in PROFILES and profile != STANDARD else None
 
 
+def development(wanted: schemas.Development | None) -> str | None:
+    """What the RAW reader needs to develop a photo as wanted: the id of a profile, or
+    JSON with the values of the user. `None` for the standard."""
+    if wanted is None:
+        return None
+    if not (wanted.ownProfile or wanted.calibration or wanted.neutral):
+        return known(wanted.profile)
+    values: dict[str, Any] = {"profile": known(wanted.profile)}
+    if wanted.ownProfile:
+        values = {"look": wanted.ownProfile.look.model_dump(exclude_none=True)}
+    if wanted.calibration:
+        lights = wanted.calibration.lights
+        values["calibration"] = [light.model_dump() for light in lights]
+    if wanted.neutral:
+        values["neutral"] = list(wanted.neutral)
+    return json.dumps(values, sort_keys=True)
+
+
 def is_film(edits: Mapping[str, Any] | None) -> bool:
     """Whether the photo is a scan of film that is developed."""
     return bool(((edits or {}).get("quick_fix") or {}).get("film"))
 
 
 def chosen(edits: Mapping[str, Any] | None) -> str | None:
-    """The profile in the edits of a photo."""
-    value = ((edits or {}).get("quick_fix") or {}).get("profile")
-    return known(value) if isinstance(value, str) else None
+    """How to develop a photo with these edits, see `development`."""
+    names = schemas.Development.model_fields
+    quick_fix = (edits or {}).get("quick_fix") or {}
+    values = {name: quick_fix[name] for name in names if name in quick_fix}
+    return development(schemas.Development.model_validate(values))

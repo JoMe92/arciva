@@ -33,6 +33,7 @@ Scans of negatives and slides have their own tools, which come before these: see
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
+| **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
 | **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |

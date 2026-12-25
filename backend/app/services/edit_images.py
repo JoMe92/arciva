@@ -104,9 +104,14 @@ def for_screen(path: Path) -> bytes:
 def missing(
     storage: PosixStorage, asset_id: UUID, adjustments: schemas.QuickFixAdjustments
 ) -> set[str]:
+    """The images that the edits refer to and that do not exist, and their lookup table."""
     folder = storage.edit_images(asset_id)
     names = adjustments.image_names()
-    return {name for name in names if not (folder / f"{name}.png").is_file()}
+    gone = {name for name in names if not (folder / f"{name}.png").is_file()}
+    if table := adjustments.lut and adjustments.lut.externalId:
+        if not storage.lookup_table(table).is_file():
+            gone.add(table)
+    return gone
 
 
 def _names(quick_fix: dict[str, Any]) -> set[str]:

@@ -44,6 +44,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Editing](editing.md)
 - [RAW photos](raw.md)
 - [Film studio](film.md)
+- [Color charts and lookup tables](color-profiles.md)
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
 - [Arciva on the phone](phone.md)

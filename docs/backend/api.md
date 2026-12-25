@@ -189,6 +189,22 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 - `result` is `saved`, `gone` (not in the project any more) or `images_missing`. In that case nothing was changed: upload the `images` with `POST /v1/assets/{id}/edit-images`, and send the photo again.
 - The same request can be sent again.
 
+## Color profiles and lookup tables
+
+| Request | Purpose |
+| --- | --- |
+| `POST /v1/assets/{id}/color-chart` | Find a ColorChecker Classic in a photo and read it. Takes `corners` (from 0 to 1, clockwise from dark skin) if it is known where the chart is, `closer` for small ones, `edition` (`current` or `before2014`), and as `role` either `camera` for what the sensor saw or `picture` for the finished picture. Answers with the patches, the calculated calibration, warnings, or why there is no chart (`miss`). Nothing is saved |
+| `GET`, `POST /v1/color-profiles`, `PATCH`, `DELETE /v1/color-profiles/{id}` | List, save, change and delete calibrations and film profiles. Photos keep the values they were given |
+| `POST /v1/color-profiles/film:fit` | Calculate a film profile from pairs of charts. Nothing is saved |
+| `GET /v1/color-profiles/{id}/file?format=` | Download as `cube` (finished pictures), `footage` (ACEScct) or `dcp` (calibrations) |
+| `POST /v1/color-profiles/{id}/lookup-table` | Make a lookup table of a film profile |
+| `GET /v1/lookup-tables`, `POST /v1/lookup-tables?name=` | List them, import a `.cube`, `.3dl` or HaldCLUT file (the body is the file) |
+| `POST /v1/lookup-tables/of-edits` | Make one of the tones and colors of edits |
+| `PATCH`, `DELETE /v1/lookup-tables/{id}`, `GET /v1/lookup-tables/{id}/file` | Rename, delete, download as `.cube` |
+| `GET /v1/lookup-tables/content/{sha256}` | The numbers of a table that edits refer to, as 32 bit floats |
+
+The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
+
 ## Drafts
 
 Collages, posts, photo books and films made of photos. `/docs` on a development server shows the format of the document.

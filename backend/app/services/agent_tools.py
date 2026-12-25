@@ -41,7 +41,7 @@ from pydantic import (
 
 from .. import schemas
 from ..imaging import common_jpeg
-from . import camera_profiles, knowledge, look_match, series
+from . import camera_profiles, knowledge, look_match, quick_fixes, series
 from .contact_sheet import contact_sheet
 from .guide import TOPICS
 from .selections import with_grid
@@ -72,9 +72,13 @@ _AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
 #: They move the content, and places are those before that.
 _PLACED = ("crop", "geometry", "distortion")
 #: These depend on the single photo.
-_FRAMING = ("film", "crop", "geometry", "distortion", "retouch")
+_LIGHT = ("calibration", "neutral")
+_FRAMING = ("film", *_LIGHT, "crop", "geometry", "distortion", "retouch")
+_PROFILES = ("profile", "ownProfile")
 #: What the edits of the look build on. The profile develops a RAW photo.
-_BASIS = (*_FRAMING, "profile", "layers")
+_BASIS = (*_FRAMING, *_PROFILES, "layers")
+#: They only make sense as a whole.
+_WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *_PROFILES)
 #: Pictures to compare, side by side.
 _COMPARED = (512, 512)
 #: Some results are enough to judge many photos by.
@@ -194,8 +198,8 @@ class Api:
         self, photo_id: str, project_id: str, adjustments: _Adjustments
     ) -> _Adjustments:
         path = f"/v1/projects/{project_id}/assets/{photo_id}/quick-fix"
-        # The API keeps layers and repairs that are not mentioned.
-        exact = {"layers": [], "retouch": [], **adjustments}
+        # The API keeps some groups that are not mentioned.
+        exact = {**dict.fromkeys(quick_fixes.KEPT), **adjustments}
         return adjustments_of(await self.json("PATCH", path, json=exact))
 
 
@@ -1075,7 +1079,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         places = await in_projects(photos, project)
         if original:
             doing, asking, done = "Resetting", "Reset", "Reset {}"
-            edit: Any = lambda *_: {}  # noqa: E731
+            edit: Any = _without_edits
         elif from_photo:
             [source] = await in_projects([await one(from_photo)], project)
             places = [place for place in places if place != source]
@@ -1883,8 +1887,11 @@ def put_advanced(adjustments: _Adjustments, advanced: _Adjustments) -> None:
     for group, settings in advanced.items():
         if settings is None:
             adjustments.pop(group, None)
-        elif group in ("crop", "profile", "pointColors"):
+        elif group in _WHOLE:
             adjustments[group] = settings
+            if group == "profile":
+                # An own one counts first.
+                adjustments.pop("ownProfile", None)
         else:
             adjustments[group] = {**(adjustments.get(group) or {}), **settings}
 
@@ -1933,6 +1940,11 @@ def _call(turn: Turn, method: str, path: str, body: Any = None) -> None:
     turn.can_undo(kind="call", method=method, path=path, json=body)
 
 
+def _without_edits(_: str, adjustments: _Adjustments) -> _Adjustments:
+    """Without its film, a negative would be all that is left."""
+    return {k: v for k, v in adjustments.items() if k == "film"}
+
+
 def _with_style(
     style: _Adjustments,
 ) -> Callable[[str, _Adjustments], _Adjustments]:
@@ -1946,8 +1958,8 @@ def _with_style(
         layers += filter(schemas.is_drawn, adjustments.get("layers", []))
         if layers:
             copied["layers"] = layers[-schemas.MAX_LAYERS :]
-        if "profile" in adjustments:
-            copied.setdefault("profile", adjustments["profile"])
+        if not any(name in copied for name in _PROFILES):
+            copied |= {k: v for k, v in adjustments.items() if k in _PROFILES}
         return {**copied, **framing}
 
     return edit

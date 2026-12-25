@@ -80,14 +80,20 @@ def _raw(most_pixels: int) -> dict[str, Operation]:
             "size": photo.linear.size,
             "colors_known": photo.colors_known,
             "pixels": len(pixels),
+            "light": photo.light,
         }
         return info, pixels + (photo.reference or b"")
+
+    def chart(file: BinaryIO, options: dict[str, Any]) -> Answer:
+        found, light = adapter.chart(file, options["wanted"])
+        return {"light": light}, found.encode()
 
     return {
         "read": read,
         "develop": develop,
         "white_balance": white_balance,
         "small": small,
+        "chart": chart,
     }
 
 

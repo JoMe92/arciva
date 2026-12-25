@@ -1,6 +1,7 @@
 import { QuickFixClient } from '@JoMe92/quickfix-renderer/client.js'
 import type { QuickFixAdjustments as RendererAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 import { fetchEditImage } from '../../../shared/api/editImages'
+import { fetchTableContent } from '../../../shared/api/lookupTables'
 import { decodePng } from '../../../shared/png'
 import { needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
@@ -14,17 +15,22 @@ export type QuickFixAdjustments = RendererAdjustments & { film?: FilmState }
 export type PhotoSource = { url: string; assetId: string; film?: FilmState | null }
 
 let instance: QuickFixClient | null = null
+let worker: Worker | null = null
 let ready: Promise<QuickFixClient> | null = null
 // The worker holds one source image, so its state is shared by every caller.
 let loadedUrl: string | null = null
 /** Masks and patches in the worker. */
 const loadedImages = new Set<string>()
+/** Lookup tables in the worker, the last used one at the end. */
+const loadedTables = new Set<string>()
+const MAX_TABLES = 12
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Resolves once the WASM renderer can accept work; a failed start is retried on the next call. */
 export function getQuickFixClient(): Promise<QuickFixClient> {
   if (!ready) {
-    const client = new QuickFixClient(new QuickFixWorker())
+    worker = new QuickFixWorker()
+    const client = new QuickFixClient(worker)
     instance = client
     ready = client.init({}).then(
       () => client,
@@ -63,6 +69,21 @@ async function rehearse() {
 function imageNames({ retouch = [], layers = [] }: QuickFixAdjustments): Set<string> {
   const steps = [...retouch, ...layers.flatMap((layer) => layer.mask ?? [])]
   return new Set(steps.flatMap((step) => ('image' in step ? step.image : [])))
+}
+
+/** Loads the lookup table of `adjustments`. The client of the renderer only takes files. */
+async function loadTable({ lut }: QuickFixAdjustments, signal: AbortSignal) {
+  const name = lut?.externalId
+  if (!name) return
+  if (!loadedTables.delete(name)) {
+    const data = await fetchTableContent(name, signal)
+    worker?.postMessage({ type: 'SET_TABLE', payload: { name, data } }, [data])
+  }
+  loadedTables.add(name)
+  if (loadedTables.size <= MAX_TABLES) return
+  const [oldest] = loadedTables
+  loadedTables.delete(oldest)
+  worker?.postMessage({ type: 'REMOVE_TABLE', payload: { name: oldest } })
 }
 
 /** Loads the masks and patches that `adjustments` need, and forgets those of other photos. */
@@ -120,6 +141,7 @@ function withPhoto<T>(
         loadedUrl = wanted
       }
       await loadImages(client, assetId, adjustments, otherPhoto, signal)
+      await loadTable(adjustments, signal)
       return await work(client)
     } catch (error) {
       // Reload the source next time in case the worker lost its image.
@@ -169,6 +191,7 @@ export function renderPixels(
     signal.throwIfAborted()
     const client = await getQuickFixClient()
     await loadImages(client, assetId, adjustments, loadedImages.size > MAX_THUMB_IMAGES, signal)
+    await loadTable(adjustments, signal)
     // A copy, because the worker takes it over.
     const { buffer } = pixels.data.slice()
     return toImageData(
@@ -244,6 +267,8 @@ function disposeQuickFixClient() {
   ready = null
   loadedUrl = null
   loadedImages.clear()
+  loadedTables.clear()
+  worker = null
 }
 
 if (import.meta.hot) {

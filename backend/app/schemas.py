@@ -2336,10 +2336,104 @@ class FilmAnalysis(BaseModel):
     crop: Optional[CropSettings] = None
 
 
-class QuickFixAdjustments(BaseModel):
-    film: Optional[FilmSettings] = None
-    #: Camera profile of a RAW photo, see services/camera_profiles.py.
+def _limited_to(most: float) -> Any:
+    return Field(ge=-most, le=most, allow_inf_nan=False)
+
+
+#: Values of a profile. The native module accepts no others.
+Shares = Annotated[List[Annotated[float, _limited_to(5)]], Field(max_length=6)]
+Waves = Annotated[
+    List[Annotated[float, _limited_to(5)]], Field(min_length=9, max_length=9)
+]
+SixShares = Annotated[Shares, Field(min_length=6)]
+
+
+class LookValues(BaseModel):
+    """What a profile does to colors. See `Look` in the crate color-profiles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    curve: Annotated[List[Share], Field(min_length=15, max_length=15)]
+    cast: Annotated[
+        List[Annotated[float, _limited_to(6)]], Field(min_length=2, max_length=2)
+    ] = Field(default_factory=lambda: [0.0, 0.0])
+    matrix: SixShares = Field(default_factory=lambda: [0.0] * 6)
+    mix: Optional[Annotated[Shares, Field(min_length=3, max_length=3)]] = None
+    chroma: Waves = Field(default_factory=lambda: [0.0] * 9)
+    chroma_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
+    hue: Waves = Field(default_factory=lambda: [0.0] * 9)
+    hue_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
+    light: Waves = Field(default_factory=lambda: [0.0] * 9)
+    toning: Annotated[
+        List[Annotated[float, _limited_to(1)]], Field(min_length=6, max_length=6)
+    ] = Field(default_factory=lambda: [0.0] * 6)
+
+    @field_validator("curve")
+    @classmethod
+    def _rises(cls, value: List[float]) -> List[float]:
+        if any(a > b for a, b in zip(value, value[1:])):
+            raise ValueError("A tone curve must not fall")
+        return value
+
+
+Kelvin = Annotated[float, Field(ge=1000, le=30000, allow_inf_nan=False)]
+ProfileName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+
+
+class OwnProfile(BaseModel):
+    """A profile that the user made. Its values are here, so that the photo stays as it
+    is when the profile is deleted. The id and the name only show which one it was."""
+
+    id: Optional[UUID] = None
+    name: ProfileName
+    look: LookValues
+
+
+class CalibrationLight(BaseModel):
+    kelvin: Kelvin
+    #: Shares of the other two channels, so that gray stays gray.
+    matrix: SixShares
+
+
+class CalibrationSettings(BaseModel):
+    """The true colors of a camera. Like `OwnProfile`, with its values."""
+
+    id: Optional[UUID] = None
+    name: ProfileName
+    #: The one that suits the light in the photo is used, or a mix of two.
+    lights: List[CalibrationLight] = Field(min_length=1, max_length=8)
+
+
+Neutral = Annotated[float, Field(ge=0.001, le=1000, allow_inf_nan=False)]
+
+
+class Development(BaseModel):
+    """How a RAW photo is developed, before all other edits."""
+
+    #: One of those in services/camera_profiles.py.
     profile: Optional[str] = Field(default=None, max_length=80)
+    #: Counts instead of `profile`.
+    ownProfile: Optional[OwnProfile] = None
+    calibration: Optional[CalibrationSettings] = None
+    #: What the sensor measured for gray, from a color chart in the same light.
+    neutral: Optional[Tuple[Neutral, Neutral, Neutral]] = None
+
+
+class LookupTableSettings(BaseModel):
+    """A lookup table over the finished colors."""
+
+    #: The content of a table, see services/lookup_tables.py.
+    externalId: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    intensity: Share = 1.0
+    #: Only to show which one was chosen.
+    name: Optional[ProfileName] = None
+
+
+class QuickFixAdjustments(Development):
+    film: Optional[FilmSettings] = None
+    lut: Optional[LookupTableSettings] = None
     crop: Optional[CropSettings] = None
     exposure: Optional[ExposureSettings] = None
     color: Optional[ColorSettings] = None
@@ -2522,6 +2616,205 @@ class PhotoProfilesOut(BaseModel):
     profiles: List[CameraProfileOut]
 
 
+ChartEdition = Literal["current", "before2014"]
+_Number = Annotated[float, Field(allow_inf_nan=False, ge=-1000, le=1000)]
+ChartColor = Tuple[_Number, _Number, _Number]
+ChartColors = Annotated[List[ChartColor], Field(min_length=24, max_length=24)]
+PatchesUsed = Annotated[List[bool], Field(min_length=24, max_length=24)]
+
+
+class ColorChartIn(BaseModel):
+    """Looks for a ColorChecker Classic in a photo."""
+
+    #: The colors changed in November 2014.
+    edition: ChartEdition = "current"
+    #: The outer corners of the 24 patches in the upright photo, clockwise from dark
+    #: skin, if the user knows better where the chart is.
+    corners: Optional[Tuple[Place, Place, Place, Place]] = None
+    #: Look for a small chart, which takes longer.
+    closer: bool = False
+    #: "camera" for what the sensor saw, "picture" for the finished photo, for example a
+    #: scan of film.
+    role: Literal["camera", "picture"] = "camera"
+    #: Develops the scan of a negative first.
+    film: Optional[FilmSettings] = None
+
+
+class ChartWarning(BaseModel):
+    kind: Literal[
+        "too-bright", "too-dark", "too-small", "uneven", "reflections", "covered"
+    ]
+    #: Which ones, from 0 for dark skin.
+    patches: List[int] = Field(default_factory=list)
+    stops: Optional[float] = None
+
+
+class ChartReading(BaseModel):
+    """The patches of a chart. All lists begin with dark skin."""
+
+    #: Linear Rec. 2020 as in the photo.
+    colors: List[ChartColor]
+    #: Linear Rec. 2020 with calibration and white balance, as bright as the chart.
+    calibrated: List[ChartColor]
+    #: False for patches that are covered or too bright.
+    used: List[bool]
+    #: Shares of the other two channels, see `CalibrationLight`.
+    matrix: List[float]
+    #: Differences to the chart as CIEDE2000, None for patches that were not used.
+    differences: List[Optional[float]]
+    average: float
+    worst: float
+    #: The average with the white balance alone.
+    before: float
+    warnings: List[ChartWarning]
+    #: Encoded sRGB, to show the chart as it should be, as it is, and calibrated.
+    shown_wanted: List[ChartColor]
+    shown_measured: List[ChartColor]
+    shown_calibrated: List[ChartColor]
+
+
+class ColorChartOut(BaseModel):
+    #: Why no chart was found. "other-chart": there is one of another kind.
+    miss: Optional[Literal["nothing", "other-chart"]] = None
+    corners: Optional[List[Tuple[float, float]]] = None
+    #: None if there is no chart, or the corners do not fit one.
+    reading: Optional[ChartReading] = None
+    #: Whether it was read in a RAW file. Only these can calibrate a camera.
+    raw: bool
+    camera: Optional[str] = None
+    #: Of the light on the chart, in kelvin.
+    kelvin: Optional[float] = None
+    #: For `Development.neutral`.
+    neutral: Optional[ChartColor] = None
+    #: For `CalibrationDocument`.
+    from_xyz: Optional[List[ChartColor]] = None
+    to_rec2020: Optional[List[ChartColor]] = None
+
+
+class SavedLight(CalibrationLight):
+    label: Optional[Annotated[str, Field(max_length=60)]] = None
+    edition: ChartEdition = "current"
+    average: Optional[float] = Field(default=None, ge=0, le=1000)
+    worst: Optional[float] = Field(default=None, ge=0, le=1000)
+    before: Optional[float] = Field(default=None, ge=0, le=1000)
+
+
+_ThreeRows = Annotated[List[ChartColor], Field(min_length=3, max_length=3)]
+
+
+class CalibrationDocument(BaseModel):
+    lights: List[SavedLight] = Field(min_length=1, max_length=8)
+    #: How the RAW reader sees the camera, for camera profiles of other programs.
+    from_xyz: Optional[_ThreeRows] = None
+    to_rec2020: Optional[_ThreeRows] = None
+
+
+class ChartPair(BaseModel):
+    """The same chart in the same light, once by the camera and once on film."""
+
+    #: Linear Rec. 2020, `ChartReading.calibrated` of the camera.
+    camera: Optional[ChartColors] = None
+    #: Linear Rec. 2020, `ChartReading.colors` of the finished picture.
+    picture: Optional[ChartColors] = None
+    #: False for patches that are covered or too bright.
+    camera_used: PatchesUsed = Field(default_factory=lambda: [True] * 24)
+    picture_used: PatchesUsed = Field(default_factory=lambda: [True] * 24)
+    #: The photos, to find them again.
+    camera_photo: Optional[UUID] = None
+    picture_photo: Optional[UUID] = None
+
+
+class FilmDocument(BaseModel):
+    """A profile of a film. Without `look`, it is not finished yet."""
+
+    film: Annotated[str, Field(max_length=80)] = ""
+    light: Annotated[str, Field(max_length=80)] = ""
+    #: "raw" profiles develop RAW photos. "picture" compares finished pictures, and is
+    #: only useful as a lookup table.
+    source: Literal["raw", "picture"] = "raw"
+    charts: List[ChartPair] = Field(default_factory=list, max_length=30)
+    look: Optional[LookValues] = None
+    #: How many stops brighter the film was exposed than the camera.
+    exposure: float = Field(default=0.0, ge=-12, le=12)
+    color: bool = True
+    average: Optional[float] = Field(default=None, ge=0, le=1000)
+    worst: Optional[float] = Field(default=None, ge=0, le=1000)
+    before: Optional[float] = Field(default=None, ge=0, le=1000)
+
+
+class FilmFitIn(BaseModel):
+    charts: List[ChartPair] = Field(min_length=1, max_length=30)
+    source: Literal["raw", "picture"] = "raw"
+    #: Whether the film has colors. Found out if missing.
+    color: Optional[bool] = None
+
+
+class FilmFitOut(BaseModel):
+    look: LookValues
+    color: bool
+    average: float
+    worst: float
+    #: With the standard profile instead.
+    before: float
+    #: Of each chart, relative to what the camera saw.
+    exposures: List[float]
+    exposure: float
+    #: Encoded sRGB per chart and used patch: the film, and what the profile makes.
+    wanted: List[List[ChartColor]]
+    shown: List[List[ChartColor]]
+
+
+class ColorProfileIn(BaseModel):
+    name: ProfileName
+    kind: Literal["calibration", "film"]
+    camera: Optional[str] = Field(default=None, max_length=200)
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+
+    @model_validator(mode="after")
+    def _has_its_document(self) -> "ColorProfileIn":
+        wanted, other = self.calibration, self.film
+        if self.kind == "film":
+            wanted, other = other, wanted
+        if wanted is None or other is not None:
+            raise ValueError("Give the document of this kind of profile")
+        return self
+
+
+class ColorProfilePatch(BaseModel):
+    name: Optional[ProfileName] = None
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+
+
+class ColorProfileOut(BaseModel):
+    id: UUID
+    name: str
+    kind: Literal["calibration", "film"]
+    camera: Optional[str] = None
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+    created_at: datetime
+
+
+class LookupTableOut(BaseModel):
+    id: UUID
+    name: str
+    #: For `LookupTableSettings.externalId`.
+    content: str
+    source: Literal["file", "edits", "film"]
+    created_at: datetime
+
+
+class LookupTableOfEdits(BaseModel):
+    name: ProfileName
+    adjustments: QuickFixAdjustments
+
+
+class LookupTableName(BaseModel):
+    name: ProfileName
+
+
 class PhotoRegionIn(BaseModel):
     """A part of a photo, as fractions of the finished photo."""
 
@@ -2544,6 +2837,8 @@ class LookAdjustments(QuickFixAdjustments):
         if not isinstance(value, dict):
             return value
         framing = {"film", "crop", "geometry", "distortion", "retouch"}
+        # And these on the camera and the light.
+        framing |= {"calibration", "neutral"}
         return {key: item for key, item in value.items() if key not in framing}
 
     @field_validator("layers")

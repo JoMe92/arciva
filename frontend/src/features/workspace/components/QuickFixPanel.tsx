@@ -8,6 +8,7 @@ import {
   areQuickFixStatesEqual,
   cloneQuickFixState,
   createDefaultQuickFixState,
+  developmentOf,
   focusLayer,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
@@ -24,6 +25,8 @@ import { LayersTool } from './LayersTool'
 import { LooksTool } from './LooksTool'
 import { VersionsTool, type VersionsOf } from './VersionsTool'
 import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
+import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
+import { TableTool } from '../../color/TableTool'
 import { RetouchTool } from './RetouchTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
@@ -46,6 +49,7 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
   { group: 'blackWhite', title: 'Black & White', label: 'B&W' },
   { group: 'colorGrading', title: 'Color Grading', label: 'Grading' },
   { group: 'splitToning', title: 'Split Toning', label: 'Split tone' },
+  { group: 'lut', title: 'Lookup Table', label: 'LUT' },
   { group: 'detail', title: 'Detail & Denoise', label: 'Detail' },
   { group: 'layers', title: 'Layers', label: 'Layers' },
   { group: 'retouch', title: 'Retouch', label: 'Retouch' },
@@ -56,6 +60,10 @@ const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] 
 ]
 const isLayerTool = (group: QuickFixGroupKey | null) =>
   group === 'layers' || (LAYER_GROUPS as readonly (string | null)[]).includes(group)
+/** The tool for profiles has the calibration as well. */
+const isChanged = (state: QuickFixState, group: QuickFixGroupKey) =>
+  !isQuickFixGroupDefault(state, group) ||
+  (group === 'profile' && !isQuickFixGroupDefault(state, 'calibration'))
 /** Kept while the panel is closed. */
 let lastTool = 'Exposure'
 
@@ -81,6 +89,8 @@ type QuickFixPanelProps = {
   onQuickFixGlobalReset: () => void
   /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
   onApplyLook?: (look: QuickFixState) => void
+  /** Reads a color chart in the open photo. Without it, this is not offered. */
+  onUseChart?: () => void
   /** Whose versions to offer. Without it, there are none. */
   versions?: VersionsOf
   previewBusy: boolean
@@ -126,6 +136,7 @@ function QuickFixPanelComponent({
   onQuickFixGroupReset: onPhotoGroupReset,
   onQuickFixGlobalReset,
   onApplyLook,
+  onUseChart,
   versions,
   previewBusy,
   onLiveStateChange,
@@ -343,6 +354,12 @@ function QuickFixPanelComponent({
       onAdjustingChange?.(false)
     },
     [onAdjustingChange, onLiveStateChange]
+  )
+
+  // The calibration changes the small pictures of the profiles as well.
+  const measured = useMemo(
+    () => developmentOf({ ...quickFix, profile: { id: null } }) ?? undefined,
+    [quickFix]
   )
 
   const historyButtons =
@@ -726,15 +743,43 @@ function QuickFixPanelComponent({
       {hasProfiles && !onLayer ? (
         <QuickFixGroup
           title="Profile"
-          subtitle={profileTitle(quickFix.profile.id)}
+          subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
         >
-          <ProfileTool
-            key={photo.id}
-            photo={photo}
-            value={quickFix.profile.id}
-            disabled={controlsDisabled}
-            onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
-          />
+          <div className="space-y-4">
+            <OwnFilms
+              previewSrc={photo.previewSrc}
+              value={quickFix.profile.own}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(own) =>
+                handleQuickFixValueChange((prev) => ({ ...prev, profile: { id: null, own } }))
+              }
+            />
+            <ProfileTool
+              key={photo.id}
+              photo={photo}
+              value={quickFix.profile.id}
+              replaced={Boolean(quickFix.profile.own)}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+            />
+            <div className="border-t border-border pt-4">
+              <CalibrationTool
+                photoId={photo.id}
+                calibration={quickFix.calibration.camera}
+                neutral={quickFix.calibration.neutral}
+                disabled={controlsDisabled}
+                onChange={(change) =>
+                  handleQuickFixValueChange((prev) => ({
+                    ...prev,
+                    calibration: { ...prev.calibration, ...change },
+                  }))
+                }
+                onUseChart={onUseChart}
+              />
+            </div>
+          </div>
         </QuickFixGroup>
       ) : null}
 
@@ -816,6 +861,19 @@ function QuickFixPanelComponent({
         onReset={() => onQuickFixGroupReset('splitToning')}
         sliderEvents={sliderEvents}
       />
+
+      {onLayer ? null : (
+        <QuickFixGroup title="Lookup Table" subtitle={quickFix.lut?.name}>
+          <TableTool
+            state={wholeState}
+            photo={photo}
+            disabled={controlsDisabled}
+            onChange={(lut) => handleQuickFixValueChange((prev) => ({ ...prev, lut }))}
+            onSlide={updateWholeState}
+            sliderEvents={sliderEvents}
+          />
+        </QuickFixGroup>
+      )}
 
       <QuickFixGroup title={onLayer ? 'Detail' : 'Detail & Denoise'}>
         <div className="space-y-4">
@@ -1248,7 +1306,7 @@ function QuickFixPanelComponent({
   )
 
   const changedTitles = TOOLS.filter(
-    ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
+    ({ group }) => group && quickFixState && isChanged(displayedState, group)
   ).map(({ title }) => (onLayer && title === 'Detail & Denoise' ? 'Detail' : title))
 
   if (!compact)
@@ -1270,7 +1328,7 @@ function QuickFixPanelComponent({
             if (group === 'profile' && !hasProfiles) return null
             if (!local && (group === 'layers' || group === 'retouch')) return null
             if (onLayer && !isLayerTool(group)) return null
-            const changed = group && quickFixState ? !isQuickFixGroupDefault(displayedState, group) : false
+            const changed = group && quickFixState ? isChanged(displayedState, group) : false
             return (
               <button
                 key={title}

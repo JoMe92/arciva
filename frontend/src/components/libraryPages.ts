@@ -2,6 +2,7 @@ import CollageIcon from '../shared/icons/CollageIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
 import MapIcon from '../shared/icons/MapIcon'
+import PaletteIcon from '../shared/icons/PaletteIcon'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
@@ -14,6 +15,7 @@ export const LIBRARY_PAGES = [
   { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
   { to: '/creations', label: 'Collages', Icon: CollageIcon },
   { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
+  { to: '/color-profiles', label: 'Color profiles', Icon: PaletteIcon },
   { to: '/trash', label: 'Trash', Icon: TrashIcon },
 ]
 

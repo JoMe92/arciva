@@ -372,6 +372,17 @@ export type SavedEdits = {
   refused: { asset_id: string; reason: string }[]
 }
 
+/** The server keeps these if they are not mentioned, as older pages do not know them. */
+const REMOVED = {
+  film: null,
+  layers: [],
+  retouch: [],
+  lut: null,
+  ownProfile: null,
+  calibration: null,
+  neutral: null,
+}
+
 /** Saves the edits of up to 100 photos. One that is refused does not hold up the others. */
 export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: RequestInit) =>
   request<SavedEdits>(`/v1/projects/${projectId}/assets/quick-fix:batch`, {
@@ -380,8 +391,7 @@ export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: Re
     body: JSON.stringify({
       items: items.map(({ assetId, adjustments, ageSeconds }) => ({
         asset_id: assetId,
-        // The server keeps film, layers and repairs that are not mentioned.
-        adjustments: { film: null, layers: [], retouch: [], ...adjustments },
+        adjustments: { ...REMOVED, ...adjustments },
         age_seconds: ageSeconds,
       })),
     }),

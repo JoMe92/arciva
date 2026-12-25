@@ -6,13 +6,18 @@ backup is always a SQLite file.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, Integer, String, TypeDecorator, bindparam
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.compiler import SQLCompiler
 from sqlalchemy.sql.functions import FunctionElement
+from sqlalchemy.types import Boolean
 
 from .db import ON_SERVER_CLOCK
 from .models import GUID
@@ -97,3 +102,49 @@ def _as_text(element: on_server_clock, compiler: SQLCompiler, **kw: Any) -> str:
 @compiles(on_server_clock, "postgresql")
 def _shifted(element: on_server_clock, compiler: SQLCompiler, **kw: Any) -> str:
     return ON_SERVER_CLOCK.format(time=compiler.process(element.clauses, **kw))
+
+
+class _Ids(TypeDecorator[Iterable[UUID]]):
+    impl = String
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect: Any) -> Any:
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(
+                postgresql.ARRAY(postgresql.UUID(as_uuid=True))
+            )
+        return dialect.type_descriptor(String())
+
+    def process_bind_param(self, value: Any, dialect: Any) -> Any:
+        if dialect.name == "postgresql":
+            return list(value)
+        return json.dumps([id_.hex for id_ in value])
+
+
+class one_of(FunctionElement[bool]):  # noqa: N801  used like a function
+    """Whether an id is among others, of which there may be any number.
+
+    `in_()` sends each of them as its own value, and both databases take no more than
+    32,766 in one statement.
+    """
+
+    name = "one_of"
+    inherit_cache = True
+    type = Boolean()
+    # Without this, SQLite gets "… = 1" and does not use the index.
+    _is_implicitly_boolean = True
+
+    def __init__(self, column: Any, ids: Iterable[UUID]) -> None:
+        super().__init__(column, bindparam(None, ids, type_=_Ids(), unique=True))
+
+
+@compiles(one_of)
+def _in_json(element: one_of, compiler: SQLCompiler, **kw: Any) -> str:
+    column, ids = (compiler.process(clause, **kw) for clause in element.clauses)
+    return f"({column} IN (SELECT value FROM json_each({ids})))"
+
+
+@compiles(one_of, "postgresql")
+def _in_array(element: one_of, compiler: SQLCompiler, **kw: Any) -> str:
+    column, ids = (compiler.process(clause, **kw) for clause in element.clauses)
+    return f"({column} = ANY ({ids}))"

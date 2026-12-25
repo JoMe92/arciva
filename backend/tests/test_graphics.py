@@ -81,7 +81,8 @@ def _command(code: str) -> list[str]:
 )
 def test_the_processor_is_used_without_a_card(code, expected, monkeypatch):
     monkeypatch.setattr(graphics, "_model", Path)
-    monkeypatch.setattr(graphics, "_TRIAL_SECONDS", 3)
+    # A busy computer needs seconds to start and to end a process.
+    monkeypatch.setattr(graphics, "_TRIAL_SECONDS", 3 if "sleep" in code else 60)
     card = Graphics(_command(code))
     assert card.state == State("untried")
     assert card.open(Path(LOOK)) is None

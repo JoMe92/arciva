@@ -17,7 +17,6 @@ from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
-from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
 # Reading the metadata of all covers takes longer than everything else.
@@ -240,7 +239,6 @@ async def list_projects(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("list_projects: fetching projects")
-    await ensure_preview_columns(db)
     rows = (
         await db.execute(
             select(
@@ -279,7 +277,6 @@ async def get_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("get_project: id=%s", project_id)
-    await ensure_preview_columns(db)
     proj = (
         await db.execute(
             select(models.Project).where(
@@ -319,7 +316,6 @@ async def update_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("update_project: id=%s", project_id)
-    await ensure_preview_columns(db)
     proj = (
         await db.execute(
             select(models.Project).where(

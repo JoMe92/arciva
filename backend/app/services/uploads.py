@@ -20,7 +20,6 @@ from starlette.requests import ClientDisconnect
 
 from .. import models, schemas
 from ..imaging import sha256_file
-from ..schema_utils import ensure_preview_columns
 from ..files import replace_patiently
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
@@ -132,7 +131,6 @@ async def begin(
     db.add_all(assets)
     await db.flush()
     if project_id:
-        await ensure_preview_columns(db)
         links = [
             models.ProjectAsset(
                 project_id=project_id, asset_id=asset.id, user_id=user_id

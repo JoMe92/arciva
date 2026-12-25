@@ -28,7 +28,7 @@ arciva up -d --no-build
 | `MAX_STORAGE_GB_PER_ACCOUNT` | `0` (no limit) | How much space the originals of an account may take. |
 | `MAX_REQUESTS_PER_MINUTE` | `0` (no limit) | For servers whose users do not know each other. A project with many photos needs several hundred. |
 | `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
-| `WORKER_CONCURRENCY` | `2` | How many photos are processed at the same time. More is faster, but needs more memory. |
+| `WORKER_CONCURRENCY` | `0` | How many photos are imported at the same time. With `0`, Arciva decides it from the processor and the memory: two on a Raspberry Pi, up to eight on a larger server. See [Larger servers](self-hosting.md#larger-servers). |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
 | `TRASH_RETENTION_DAYS` | `30` | After how many days photos and drafts in the trash are deleted for good. |
 | `ARCIVA_IMAGE` | – | The image to run: `ghcr.io/jome92/arciva:latest`, a fixed version, or your own `arciva:local`. Always set it. |
@@ -43,7 +43,7 @@ Only for the supplied Compose file.
 | `APP_BIND` | `127.0.0.1` | Who reaches it: only this computer. `0.0.0.0` opens it to the network **without encryption**. [HTTPS](#https) does not need it. |
 | `ARCIVA_MEDIA`, `ARCIVA_LOGS`, `ARCIVA_DB` | Docker volumes | Folders for photos, logs and the SQLite file, see [Where data is stored](#where-data-is-stored). |
 | `PUID`, `PGID` | `1000` | The user and the group that own these files. Arciva runs as this user, without the rights of root. At the first start, existing files get this owner. |
-| `ARCIVA_MEMORY` | `6g` | The most memory for each of `app` and `worker`. If less than 4 GB, photos with many megapixels can fail. |
+| `ARCIVA_MEMORY` | `6g` | The most memory for each of `app` and `worker`. If less than 4 GB, photos with many megapixels can fail. With more, a [larger server](self-hosting.md#larger-servers) does more at the same time. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. In the container, `*` means all private networks, and the last address that is not in one of them is the visitor. Without this setting, all visitors share one limit for wrong passwords. A proxy with a public address needs its networks here, separated by commas, or the next setting. |
 
 ### Database and queue

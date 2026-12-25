@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID
 
-from .. import photo_owner
+from .. import photo_owner, resources
 from ..child_environment import without_secrets
 from ..deps import get_settings
 from . import protocol
@@ -23,7 +23,7 @@ from . import protocol
 logger = logging.getLogger("arciva.decoding")
 
 #: Of each kind. More would only take turns with the processor.
-_MOST_PROCESSES = 2
+_MOST_PROCESSES = resources.RENDERED_AT_ONCE
 #: Whose processes stay for the next photo. With one, two imports at the same time would
 #: start a new process for most of their photos.
 _MOST_ACCOUNTS = 2
@@ -179,12 +179,11 @@ class _Process:
                 pass
 
 
-#: One RAW photo at a time. They use all cores and a lot of memory.
-_developing = threading.BoundedSemaphore(1)
+_developing = threading.BoundedSemaphore(resources.DEVELOPED_AT_ONCE)
 
 
 def develop_at_once(photos: int) -> None:
-    """For computers with many cores and much memory. Before the first photo only."""
+    """For a program that does nothing else. Before the first photo only."""
     global _developing, _MOST_PROCESSES
     _developing = threading.BoundedSemaphore(photos)
     _MOST_PROCESSES = max(_MOST_PROCESSES, photos)

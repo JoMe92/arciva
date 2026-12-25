@@ -23,6 +23,7 @@ from .. import models, photo_owner
 from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
+from ..resources import DEVELOPED_AT_ONCE
 from ..storage import PosixStorage
 from . import fresh_originals, helpers, home_files, leases
 from .dedup import adopt_duplicate_asset
@@ -43,8 +44,10 @@ POLL_SECONDS = 2
 # Seen when a photo is magnified, and the source for the smaller sizes.
 DEVELOPED_QUALITY = 92
 
-# One thread, which gives way to imports and requests.
-_thread = ThreadPoolExecutor(1, "develop", initializer=pool.work_in_background)
+# They give way to imports and requests.
+_threads = ThreadPoolExecutor(
+    DEVELOPED_AT_ONCE, "develop", initializer=pool.work_in_background
+)
 
 
 class Developed(NamedTuple):
@@ -245,7 +248,7 @@ async def develop_next() -> bool:
         async with leases.kept(held):
             with photo_owner.photos_of(source.user_id):
                 photo = await asyncio.get_running_loop().run_in_executor(
-                    _thread,
+                    _threads,
                     photo_owner.for_thread(develop_file),
                     *source[:3],
                     storage.location.check_now,
@@ -266,6 +269,12 @@ async def develop_next() -> bool:
 
 async def develop_forever(is_quiet: Callable[[], bool]) -> None:
     """Runs beside the jobs of the worker, whenever no photo is imported."""
+    async with asyncio.TaskGroup() as group:
+        for _ in range(DEVELOPED_AT_ONCE):
+            group.create_task(_develop_one_by_one(is_quiet))
+
+
+async def _develop_one_by_one(is_quiet: Callable[[], bool]) -> None:
     while True:
         busy = False
         try:

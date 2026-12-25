@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, photo_owner, schemas
 from ..db import SessionLocal
+from ..resources import RENDERED_AT_ONCE
 from ..storage import PosixStorage
 from . import export_jobs, home_files, render_slots
 
@@ -94,7 +95,7 @@ async def _render_now(
     gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
 ) -> None:
     storage = PosixStorage.from_env()
-    pool = ThreadPoolExecutor(export_jobs.PARALLEL_PHOTOS, thread_name_prefix="gallery")
+    pool = ThreadPoolExecutor(RENDERED_AT_ONCE, thread_name_prefix="gallery")
     try:
         async with SessionLocal() as db:
             await _render(db, storage, pool, gallery_id, project_id, photo_ids)

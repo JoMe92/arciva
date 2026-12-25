@@ -10,12 +10,13 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import Text, cast, delete, func, select, update
+from sqlalchemy import Text, cast, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
 from ..deps import get_settings
+from ..sql import one_of
 from ..storage import PosixStorage
 from . import assistants
 from .annotations import write_photo_metadata
@@ -72,21 +73,21 @@ async def queue_photos(
     query = select(models.Asset.id).where(
         models.Asset.user_id == user_id,
         models.Asset.status == models.AssetStatus.READY,
-        models.Asset.id.not_in(
-            select(models.PhotoAnalysis.asset_id).where(
-                models.PhotoAnalysis.status != models.AnalysisStatus.FAILED
-            )
+        # Not `not_in`, which reads all photos that were seen for each imported one.
+        ~exists().where(
+            models.PhotoAnalysis.asset_id == models.Asset.id,
+            models.PhotoAnalysis.status != models.AnalysisStatus.FAILED,
         ),
     )
     if asset_ids is not None:
-        query = query.where(models.Asset.id.in_(asset_ids))
+        query = query.where(one_of(models.Asset.id, asset_ids))
     wanted = list(await db.scalars(query))
     if wanted:
         await db.execute(
             delete(models.PhotoAnalysis).where(
                 models.PhotoAnalysis.user_id == user_id,
                 models.PhotoAnalysis.status == models.AnalysisStatus.FAILED,
-                models.PhotoAnalysis.asset_id.in_(wanted),
+                one_of(models.PhotoAnalysis.asset_id, wanted),
             )
         )
         db.add_all(
@@ -126,7 +127,7 @@ async def _with_partners(
     """Both files of a RAW and JPEG pair have the same result."""
     assets = await db.scalars(
         select(models.Asset).where(
-            models.Asset.user_id == user_id, models.Asset.id.in_(asset_ids)
+            models.Asset.user_id == user_id, one_of(models.Asset.id, asset_ids)
         )
     )
     partners = [await find_partner(db, asset) for asset in assets.all()]
@@ -154,7 +155,7 @@ async def judge_again(
             (
                 _unexplained()
                 if asset_ids is None
-                else analysis.asset_id.in_(list(asset_ids))
+                else one_of(analysis.asset_id, asset_ids)
             ),
         )
         .values(

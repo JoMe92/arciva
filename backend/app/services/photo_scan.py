@@ -11,8 +11,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
 from uuid import UUID
@@ -26,6 +28,7 @@ from sqlalchemy import (
     case,
     delete,
     func,
+    not_,
     or_,
     select,
     update,
@@ -35,14 +38,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..db import SessionLocal
+from ..sql import one_of
 from ..storage import PosixStorage
 from . import helpers, leases, recognition_models, subjects, thing_kinds
-from .app_settings import get_app_setting, set_app_setting
 from .derivatives import find_preview
 from .leases import Held
 from .model_files import ModelUnavailable
 from .pairing import find_partner
 from .recognition_models import FACE_MODEL, LOOK_MODEL, Box, Face, Found
+from .recognition_settings import (
+    PREFIX,
+    ScanSettings,
+    hold_settings,
+    load_settings,
+    save_settings,
+)
 
 logger = logging.getLogger("arciva.scan")
 
@@ -62,21 +72,12 @@ CLEAR_FACE_SCORE = 0.8
 _SAME_PLACE = 0.5
 #: What the user marks is one that was found already.
 _SAME_THING = 0.75
+#: Whoever stored the faces of a photo is no longer busy with them after this.
+GROUPED_WITHIN = timedelta(minutes=10)
 #: What `kind` is for the photo as a whole.
 WHOLE = "photo"
 
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="photo-scan")
-
-
-class ScanSettings(NamedTuple):
-    things: bool = False
-    people: bool = False
-    #: Why the photos wait, for the settings page.
-    problem: str | None = None
-
-    @property
-    def enabled(self) -> bool:
-        return self.things or self.people
 
 
 class Seen(NamedTuple):
@@ -88,23 +89,6 @@ class Seen(NamedTuple):
     face_box: Box | None = None
     face: np.ndarray | None = None
     face_clear: bool = False
-
-
-_SETTINGS = "photo_scan"
-
-
-def _key(user_id: UUID) -> str:
-    return f"{_SETTINGS}:{user_id}"
-
-
-async def load_settings(db: AsyncSession, user_id: UUID) -> ScanSettings:
-    return ScanSettings(**await get_app_setting(db, _key(user_id), {}))
-
-
-async def save_settings(
-    db: AsyncSession, user_id: UUID, settings: ScanSettings
-) -> None:
-    await set_app_setting(db, _key(user_id), settings._asdict())
 
 
 def turned(box: Sequence[float], quarters: int | None) -> Box:
@@ -142,26 +126,26 @@ async def queue_photos(
     """Have these photos looked at, or all that were not yet."""
     settings = await load_settings(db, user_id)
     scan = models.PhotoScan
-    left_out = select(scan.asset_id).where(
-        scan.user_id == user_id,
-        or_(scan.status == models.AnalysisStatus.WAITING, _done(settings)),
-    )
-    query = select(models.Asset.id).where(
-        models.Asset.user_id == user_id,
-        *_can_be_scanned(),
-        models.Asset.id.not_in(left_out),
+    # Joined, as this runs for each imported photo: a list of all photos that were
+    # looked at takes a second in a large library.
+    query = (
+        select(models.Asset.id, scan.asset_id)
+        .outerjoin(scan, scan.asset_id == models.Asset.id)
+        .where(
+            models.Asset.user_id == user_id,
+            *_can_be_scanned(),
+            or_(
+                scan.asset_id.is_(None),
+                and_(
+                    scan.status != models.AnalysisStatus.WAITING, not_(_done(settings))
+                ),
+            ),
+        )
     )
     if asset_ids is not None:
         query = query.where(models.Asset.id.in_(asset_ids))
-    wanted = list(await db.scalars(query))
-    known = set(
-        await db.scalars(
-            select(scan.asset_id).where(
-                scan.user_id == user_id, scan.status != models.AnalysisStatus.WAITING
-            )
-        )
-    )
-    again = [{"asset_id": id_} for id_ in wanted if id_ in known]
+    wanted = (await db.execute(query)).all()
+    again = [{"asset_id": known} for _, known in wanted if known]
     if again:
         await db.execute(
             update(scan),
@@ -171,7 +155,7 @@ async def queue_photos(
             ],
         )
     db.add_all(
-        [scan(asset_id=id_, user_id=user_id) for id_ in wanted if id_ not in known]
+        [scan(asset_id=id_, user_id=user_id) for id_, known in wanted if not known]
     )
     return len(wanted)
 
@@ -267,7 +251,7 @@ async def forget_people(db: AsyncSession, user_id: UUID) -> None:
     await db.execute(
         update(models.PhotoScan)
         .where(models.PhotoScan.user_id == user_id)
-        .values(with_people=False)
+        .values(with_people=False, faces_wait_since=None)
         .execution_options(synchronize_session=False)
     )
 
@@ -542,7 +526,7 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
         scan = await db.get(models.PhotoScan, asset_id)
         asset = await db.get(models.Asset, asset_id)
         # Turned off, or deleted in the meantime.
-        now = await load_settings(db, scan.user_id) if scan else ScanSettings()
+        now = await hold_settings(db, scan.user_id) if scan else ScanSettings()
         if scan is None or asset is None or not now.enabled:
             await db.commit()
             return True
@@ -568,9 +552,61 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
         scan.with_things = settings.things and now.things
-        await subjects.group_faces(db, asset.user_id, faces)
+        scan.faces_wait_since = datetime.now(timezone.utc) if faces else None
+        user_id = asset.user_id
         await db.commit()
+        if faces:
+            # Afterwards, as others cannot write to SQLite until this is stored.
+            try:
+                await _group(db, user_id, [asset_id], faces)
+            except Exception:
+                # The photo is done, and `group_waiting` tries this again.
+                logger.exception("store: faces of asset=%s not grouped", asset_id)
     return True
+
+
+async def _group(
+    db: AsyncSession, user_id: UUID, photos: Sequence[UUID], faces: Sequence[UUID]
+) -> None:
+    if not await subjects.group_faces(db, user_id, faces):
+        return
+    scan = models.PhotoScan
+    await db.execute(
+        update(scan)
+        .where(one_of(scan.asset_id, photos))
+        .values(faces_wait_since=None)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+
+
+async def group_waiting() -> None:
+    """Groups faces for which that failed, or was interrupted by the end of a process.
+
+    Other new faces would not bring them along: they only look for their own person.
+    """
+    scan, thing = models.PhotoScan, models.PhotoThing
+    query = (
+        select(scan.user_id, scan.asset_id, thing.id)
+        .outerjoin(
+            thing,
+            and_(
+                thing.asset_id == scan.asset_id,
+                thing.kind == thing_kinds.PERSON,
+                thing.subject_id.is_(None),
+            ),
+        )
+        .where(scan.faces_wait_since < datetime.now(timezone.utc) - GROUPED_WITHIN)
+    )
+    photos: dict[UUID, set[UUID]] = defaultdict(set)
+    faces: dict[UUID, list[UUID]] = defaultdict(list)
+    async with SessionLocal() as db:
+        for user_id, asset_id, thing_id in (await db.execute(query)).all():
+            photos[user_id].add(asset_id)
+            if thing_id:
+                faces[user_id].append(thing_id)
+        for user_id, waiting_photos in photos.items():
+            await _group(db, user_id, list(waiting_photos), faces[user_id])
 
 
 async def scan_photo(held: Held) -> None:
@@ -620,6 +656,9 @@ async def mark(
 ) -> models.PhotoThing:
     """Remembers what the user marked in an upright photo, or finds what is known there.
 
+    It is not committed yet, so that nothing stays if the user has turned this off
+    meanwhile. Afterwards, `subjects.group_faces` finds out who it is.
+
     Raises ``ModelUnavailable``.
     """
     scan = await holder_of(db, asset)
@@ -662,9 +701,6 @@ async def mark(
     await db.flush()
     _add_vectors(db, row, seen)
     await db.flush()
-    if seen.face is not None:
-        await subjects.group_faces(db, asset.user_id, [row.id])
-        await db.refresh(row)
     return row
 
 
@@ -696,10 +732,13 @@ async def hand_over(db: AsyncSession, asset_ids: Sequence[UUID]) -> None:
 
 async def _set_problem(user_id: UUID, problem: str | None) -> None:
     async with SessionLocal() as db:
-        settings = await load_settings(db, user_id)
-        if settings.enabled and settings.problem != problem:
+        if (await load_settings(db, user_id)).problem == problem:
+            return
+        # Read again, as the user may have turned it off since.
+        settings = await hold_settings(db, user_id)
+        if settings.enabled:
             await save_settings(db, user_id, settings._replace(problem=problem))
-            await db.commit()
+        await db.commit()
 
 
 def waiting() -> Select[tuple[UUID]]:
@@ -760,7 +799,7 @@ async def _prepare_searches() -> None:
     async with SessionLocal() as db:
         setting = models.AppSetting
         rows = await db.scalars(
-            select(setting.value).where(setting.key.startswith(f"{_SETTINGS}:"))
+            select(setting.value).where(setting.key.startswith(PREFIX))
         )
         wanted = any(ScanSettings(**value).things for value in rows)
     if not wanted:

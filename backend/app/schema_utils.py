@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Iterable
 
 from sqlalchemy import Connection, func, inspect, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.schema import CreateIndex
 
 from . import photo_date_triggers
@@ -14,10 +12,6 @@ from .db import engine as async_engine, Base
 
 logger = logging.getLogger("arciva.schema")
 
-_preview_columns_ready = False
-_preview_columns_lock = asyncio.Lock()
-_asset_metadata_ready = False
-_asset_metadata_lock = asyncio.Lock()
 _base_schema_ready = False
 _base_schema_lock = asyncio.Lock()
 
@@ -54,6 +48,7 @@ ADDED_COLUMNS = {
     ),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
+        "metadata_json",
         "trashed_at",
         "camera",
         "lens",
@@ -69,9 +64,16 @@ ADDED_COLUMNS = {
         "developed",
         "changed_at",
     ),
-    "project_assets": ("removed_at", "stack_id", "photo_date"),
+    "project_assets": (
+        "is_preview",
+        "preview_order",
+        "removed_at",
+        "stack_id",
+        "photo_date",
+    ),
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
+    "photo_scans": ("faces_wait_since",),
 }
 
 
@@ -108,6 +110,8 @@ def _add_missing_columns(conn: Connection) -> None:
             column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
             logger.info("ensure_base_schema: added %s.%s", table, name)
+            if (table, name) == ("project_assets", "is_preview"):
+                conn.execute(text("UPDATE project_assets SET is_preview = FALSE"))
             if (table, name) == ("assets", "latitude"):
                 # The worker then reads the known metadata of all photos again.
                 conn.execute(text("UPDATE assets SET search_terms = NULL"))
@@ -245,123 +249,3 @@ async def ensure_base_schema(engine: AsyncEngine | None = None) -> None:
             _base_schema_ready = True
         return
     await _create_base_schema(target_engine)
-
-
-def _build_statements(existing: Iterable[str]) -> list[str]:
-    present = set(existing)
-    statements: list[str] = []
-    if "is_preview" not in present:
-        statements.append(
-            "ALTER TABLE project_assets ADD COLUMN IF NOT EXISTS "
-            "is_preview BOOLEAN NOT NULL DEFAULT FALSE"
-        )
-    if "preview_order" not in present:
-        statements.append(
-            "ALTER TABLE project_assets ADD COLUMN IF NOT EXISTS "
-            "preview_order INTEGER"
-        )
-        statements.append(
-            "UPDATE project_assets SET preview_order = 0 "
-            "WHERE is_preview = TRUE AND preview_order IS NULL"
-        )
-    return statements
-
-
-async def ensure_preview_columns(_: AsyncSession | None = None) -> None:
-    """
-    Lazily ensure the optional preview columns exist.
-
-    The session argument is accepted for convenience so the helper can
-    be awaited from request handlers without additional plumbing.
-    """
-    global _preview_columns_ready
-    if _preview_columns_ready:
-        return
-
-    async with _preview_columns_lock:
-        if _preview_columns_ready:
-            return
-
-        try:
-            async with async_engine.begin() as conn:
-                if conn.dialect.name == "sqlite":
-                    pragma = await conn.execute(
-                        text("PRAGMA table_info('project_assets')")
-                    )
-                    existing = (row[1] for row in pragma)
-                else:
-                    result = await conn.execute(
-                        text(
-                            """
-                            SELECT column_name
-                            FROM information_schema.columns
-                            WHERE table_name = 'project_assets'
-                              AND column_name IN (
-                                'is_preview', 'preview_order'
-                              )
-                            """
-                        )
-                    )
-                    existing = (row[0] for row in result)
-
-                statements = _build_statements(existing)
-                for stmt in statements:
-                    logger.info("ensure_preview_columns: applying %s", stmt)
-                    await conn.execute(text(stmt))
-        except SQLAlchemyError:
-            logger.exception("ensure_preview_columns: failed to apply schema patch")
-            raise
-
-        _preview_columns_ready = True
-        logger.info("ensure_preview_columns: preview columns ready")
-
-
-async def ensure_asset_metadata_column(_: AsyncSession | None = None) -> None:
-    """
-    Lazily ensure the optional metadata_json column exists on assets.
-    """
-    global _asset_metadata_ready
-    if _asset_metadata_ready:
-        return
-
-    async with _asset_metadata_lock:
-        if _asset_metadata_ready:
-            return
-
-        try:
-            async with async_engine.begin() as conn:
-                column_present = False
-                if conn.dialect.name == "sqlite":
-                    pragma = await conn.execute(text("PRAGMA table_info('assets')"))
-                    column_present = any(row[1] == "metadata_json" for row in pragma)
-                else:
-                    result = await conn.execute(
-                        text(
-                            """
-                            SELECT column_name
-                            FROM information_schema.columns
-                            WHERE table_name = 'assets'
-                              AND column_name = 'metadata_json'
-                            """
-                        )
-                    )
-                    column_present = result.first() is not None
-
-                if not column_present:
-                    stmt = (
-                        "ALTER TABLE assets ADD COLUMN IF NOT EXISTS "
-                        "metadata_json JSON"
-                        if conn.dialect.name == "sqlite"
-                        else "ALTER TABLE assets ADD COLUMN IF NOT EXISTS "
-                        "metadata_json JSONB"
-                    )
-                    logger.info("ensure_asset_metadata_column: applying %s", stmt)
-                    await conn.execute(text(stmt))
-        except SQLAlchemyError:
-            logger.exception(
-                "ensure_asset_metadata_column: failed to apply schema patch"
-            )
-            raise
-
-        _asset_metadata_ready = True
-        logger.info("ensure_asset_metadata_column: metadata column ready")

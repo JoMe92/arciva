@@ -45,7 +45,7 @@ CI uses `black` 24.3.0.
 | `frontend-ci.yml` | Lint, tests and build |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`) |
-| `codeql.yml` | Security analysis |
+| `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
@@ -59,13 +59,17 @@ You can run a workflow on your machine with [act](https://github.com/nektos/act)
 pixi run act -W .github/workflows/backend-ci.yml
 ```
 
+### Findings in our own code
+
+`codeql.yml` shows its findings at the pull request and under **Security → Code scanning**. A new one that is at least high makes the check **Code scanning results** fail. Fix it, or close it there as a false positive with a reason. Do not merge with an open one.
+
 ### SBOM and vulnerabilities
 
 `sbom.yml` creates two lists, each as CycloneDX and SPDX: `source` with the packages of the lockfiles (interface, backend, native module, desktop, Android app, website, actions), and `image` with what is installed in the Docker image for amd64. [Grype](https://github.com/anchore/grype) compares them with the known vulnerabilities.
 
-It runs for pull requests that change packages, for every push to `develop` and `main`, and every Monday for `main` and the published image. All findings are in the summary of the run and, except for pull requests, under **Security → Code scanning**. The run fails if a finding is **high or critical and has a fix**:
+It runs for pull requests that change packages, for every push to `develop` and `main`, every Monday for `main`, and every night for the published image. All findings are in the summary of the run and, except for pull requests, under **Security → Code scanning**. The run fails if a finding is **high or critical and has a fix**:
 
-1. Update the package. For the system packages of the image, build and publish it again.
+1. Update the package. The system packages of the image are new with every build. If one of them has such a finding at night, `sbom.yml` starts `docker-release.yml` for the newest version by itself, which publishes the same version with fixed packages.
 2. If Arciva is not affected, add the vulnerability to `.grype.yaml`, with the reason.
 
 On your machine, with [Syft](https://github.com/anchore/syft), Grype, `jq` and Java:
@@ -83,7 +87,7 @@ tools/sbom/check.sh source
 2. Publish the GitHub release with the tag `vX.Y.Z`.
 3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
-5. `docker-release.yml` also attaches the SBOMs of the source code and the image. If its check finds a vulnerability with a fix, the release is still out: update the package, and publish a new version.
+5. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.
 
 ## Decisions
 

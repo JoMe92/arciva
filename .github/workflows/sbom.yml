@@ -18,8 +18,10 @@ on:
   push:
     branches: [ main, develop ]
   schedule:
-    # Vulnerabilities become known without a change here.
-    - cron: '17 4 * * 1'
+    # Vulnerabilities become known without a change here. The published image every night,
+    # as people run it on servers in the internet, and the source code on Mondays.
+    - cron: '17 4 * * *'
+    - cron: '47 4 * * 1'
   workflow_dispatch:
   # The release checks the image that it has published.
   workflow_call:
@@ -39,6 +41,7 @@ permissions:
 jobs:
   source:
     name: Packages of the source code
+    if: github.event.schedule != '17 4 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -90,8 +93,11 @@ jobs:
 
   image:
     name: Packages of the image
+    if: github.event.schedule != '47 4 * * 1'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      rebuild: ${{ steps.rebuild.outputs.helps }}
     permissions:
       contents: read
       packages: read
@@ -105,7 +111,7 @@ jobs:
       - id: grype
         uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
 
-      # Every week it is the published image that counts: this is what people run.
+      # Every night it is the published image that counts: this is what people run.
       - name: Choose the image
         id: image
         env:
@@ -150,6 +156,19 @@ jobs:
           GRYPE: ${{ steps.grype.outputs.cmd }}
         run: tools/sbom/check.sh image
 
+      # Those of Wolfi are new with every build. Others need a new version of Arciva.
+      - name: See whether a new build has fixed packages
+        id: rebuild
+        if: failure() && github.event_name == 'schedule'
+        run: |
+          fixed=$(jq '[.matches[]
+              | select(.artifact.type == "apk" and .vulnerability.fix.state == "fixed")
+              | select(.vulnerability.severity | IN("High", "Critical"))] | length' \
+              sbom/image.vulnerabilities.json)
+          if [[ "$fixed" -gt 0 ]]; then
+            echo "helps=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -189,3 +208,21 @@ jobs:
             cp "$file" "files/arciva-$TAG-$(basename "$file")"
           done
           gh release upload "$TAG" files/* --clobber
+
+  rebuild:
+    name: Build the published image again
+    needs: image
+    if: ${{ failure() && needs.image.outputs.rebuild }}
+    runs-on: ubuntu-latest
+    permissions:
+      # To start the workflow that may publish.
+      actions: write
+      contents: read
+    steps:
+      - name: Start the build of the newest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh workflow run docker-release.yml --ref "$tag" -f version="${tag#v}"

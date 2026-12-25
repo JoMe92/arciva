@@ -609,7 +609,8 @@ async def test_after_a_restore_the_photos_at_home_are_found(
     library.storage.remove_original(asset.storage_uri)
     async with TestSessionLocal() as db:
         await db.execute(delete(models.HomeCopy))
-        await db.commit()
+        # Otherwise it is fetched at once.
+        await home_storage.set_only_at_home(db, True)
     await home.work_until(lambda: _all_copied(copy_of, [asset]))
     assert not (await copy_of(asset)).here
     asked = asyncio.create_task(home_files.bring(library.storage, asset.storage_uri))
@@ -1182,6 +1183,9 @@ async def _named(TestSessionLocal, name) -> list[models.Asset]:
 @pytest.mark.asyncio
 async def test_a_photo_is_imported_at_home(home, at_once, copy_of, TestSessionLocal):
     await home.connect()
+    async with TestSessionLocal() as db:
+        # Otherwise the original is fetched at once.
+        await home_storage.set_only_at_home(db, True)
     name, content = f"{uuid.uuid4().hex}.jpg", _picture()
     path = _copy_there(home, f"Card/100_FUJI/{name}", content)
     sent = []

@@ -54,7 +54,7 @@ jobs:
         working-directory: mobile/ios
         run: |
           set -o pipefail
-          device=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          device=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and contains("Pro"))] | last | .udid')
           version=$(jq -r .version ../../frontend/package.json)
           xcodebuild test -project Arciva.xcodeproj -scheme Arciva \
             -destination "id=$device" -resultBundlePath results.xcresult \

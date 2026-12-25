@@ -68,20 +68,32 @@ final class AppTests: XCTestCase {
         XCTFail("No \(what). Page: \(text ?? "none")", line: line)
     }
 
-    private func photograph(_ name: String) {
-        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
+    private func photograph(_ name: String) async throws {
+        // Otherwise there may be nothing on it yet.
+        _ = try await run("await document.fonts.ready; await new Promise((done) => setTimeout(done, 1000))")
+        let picture = try await page.webView.takeSnapshot(configuration: nil)
+        XCTAssertGreaterThan(colours(of: picture), 8, "The page is empty.")
         let kept = XCTAttachment(image: picture)
         kept.name = name
         kept.lifetime = .keepAlways
         add(kept)
     }
 
+    private func colours(of picture: UIImage) -> Int {
+        let width = 64, height = 64
+        var pixels = [UInt32](repeating: 0, count: width * height)
+        let context = CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        context?.draw(picture.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return Set(pixels).count
+    }
+
     func testChoosesAServer() async throws {
         open(nil)
         try await wait(for: "form for the address", "document.querySelector('input[name=address]')")
-        photograph("connect")
+        try await photograph("connect")
         let refused = try await run("""
             return await Capacitor.nativePromise('ArcivaServer', 'connect', {address: 'http://127.0.0.1:1'})
               .then(() => 'ok', (error) => error.message)
@@ -103,7 +115,7 @@ final class AppTests: XCTestCase {
     func testInterfaceComesFromTheAppAndDataFromTheServer() async throws {
         open(server.origin)
         try await wait(for: "login", "document.querySelector('input[type=password]')")
-        photograph("login")
+        try await photograph("login")
         let shown = try await run("return document.body.innerText") as? String ?? ""
         XCTAssertTrue(shown.contains(server.origin.replacingOccurrences(of: "http://", with: "")), shown)
 

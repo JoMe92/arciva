@@ -13,6 +13,7 @@ import {
 import { useChanges, type AboutChanges } from '../../shared/hooks/useChanges'
 import { useAi } from '../ai/useAi'
 import { useImporting } from './importPhotos'
+import { LightPhoto } from './lightPhotos'
 
 type Pages = InfiniteData<ImageHubAssetsPage>
 type Source = Pick<
@@ -38,6 +39,24 @@ function sortValue(asset: ImageHubAsset, { mode, projectId }: Source): number {
   return time ? Date.parse(time) : 0
 }
 
+/** Two sorted lists as one. The first one may be very long, so most of it is only copied. */
+function mergeSorted<T>(long: T[], short: T[], compare: (a: T, b: T) => number): T[] {
+  const merged: T[] = []
+  let copied = 0
+  for (const item of short) {
+    let start = copied
+    let end = long.length
+    while (start < end) {
+      const middle = (start + end) >> 1
+      if (compare(long[middle], item) > 0) end = middle
+      else start = middle + 1
+    }
+    for (; copied < start; copied += 1) merged.push(long[copied])
+    merged.push(item)
+  }
+  return merged.concat(long.slice(copied))
+}
+
 /**
  * Loaded pages with the present state of the photos `ids`. `found` has those of them that
  * belong to the list.
@@ -52,20 +71,22 @@ export function withChanged(
 ): Pages {
   const news = new Map(found.map((asset) => [asset.asset_id, asset]))
   let removed = 0
-  const pages = data.pages.map((page) => ({
-    ...page,
-    assets: page.assets.flatMap((asset) => {
-      if (!ids.has(asset.asset_id)) return [asset]
-      const next = news.get(asset.asset_id)
-      const stays = next && (keepOrder || sortValue(next, source) === sortValue(asset, source))
-      if (stays) {
-        news.delete(asset.asset_id)
-        return [next]
+  const pages = data.pages.map((page) => {
+    // The library may have hundreds of thousands of photos, of which only a few changed.
+    const assets: ImageHubAsset[] = []
+    for (const asset of page.assets) {
+      if (!ids.has(asset.asset_id)) {
+        assets.push(asset)
+        continue
       }
-      removed += 1
-      return []
-    }),
-  }))
+      const next = news.get(asset.asset_id)
+      if (next && (keepOrder || sortValue(next, source) === sortValue(asset, source))) {
+        news.delete(asset.asset_id)
+        assets.push(next)
+      } else removed += 1
+    }
+    return { ...page, assets }
+  })
 
   let added = 0
   const last = pages[pages.length - 1]
@@ -82,7 +103,8 @@ export function withChanged(
       added += 1
       perPage.set(page ?? last, [...(perPage.get(page ?? last) ?? []), asset])
     }
-    for (const [page, assets] of perPage) page.assets = [...page.assets, ...assets].sort(compare)
+    for (const [page, assets] of perPage)
+      page.assets = mergeSorted(page.assets, assets.sort(compare), compare)
   }
 
   // The cursor is the number of photos that were listed.
@@ -102,6 +124,15 @@ async function load(ids: string[], source: Source, filters?: ImageHubAssetFilter
     )
   )
   return pages.flatMap((page) => page.assets)
+}
+
+const hasLightPhotos = (data: Pages) =>
+  data.pages.some(({ assets }) => assets.at(-1) instanceof LightPhoto)
+
+function allListed(data: Pages, photos: ImageHubAsset[]): boolean {
+  const missing = new Set(photos.map((photo) => photo.asset_id))
+  for (const page of data.pages) for (const asset of page.assets) missing.delete(asset.asset_id)
+  return !missing.size
 }
 
 /**
@@ -126,11 +157,17 @@ export async function updateLists(queryClient: QueryClient, ids: string[]): Prom
       const wanted = only ? ids.filter((id) => only.has(id)) : ids
       if (!wanted.length) return true
       const found = await load(wanted, source, filters)
+      const ordered = source.mode !== 'project' || !hasLightPhotos(before)
+      if (!ordered && !allListed(before, found)) {
+        // Only the server knows their place among photos without a date of being added.
+        void queryClient.invalidateQueries({ queryKey: list.queryKey, exact: true })
+        return true
+      }
       // A page that arrived or a photo that was removed meanwhile must not get lost.
       if (list.state.fetchStatus !== 'idle' || list.state.data !== before) return false
       queryClient.setQueryData(
         list.queryKey,
-        withChanged(before, new Set(wanted), found, source, Boolean(only))
+        withChanged(before, new Set(wanted), found, source, Boolean(only) || !ordered)
       )
       return true
     })

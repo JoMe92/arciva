@@ -1,0 +1,46 @@
+# For Fly.io, see docs/public-server.md. Replace the name and the region.
+app = "my-arciva"
+primary_region = "fra"
+
+[env]
+  APP_ENV = "prod"
+  # SQLite and no queue of its own: everything is on the one volume.
+  DATABASE_URL = ""
+  REDIS_URL = ""
+  ALLOWED_HOSTS = "my-arciva.fly.dev"
+  # X-Forwarded-For ends with an address of Fly.io and not with that of the visitor.
+  CLIENT_ADDRESS_HEADER = "Fly-Client-IP"
+  REQUIRE_SECOND_FACTOR = "true"
+  MAX_UPLOAD_MB = "1000"
+
+[mounts]
+  source = "arciva_data"
+  destination = "/data"
+  initial_size = "50gb"
+  snapshot_retention = 14
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Photos are processed after the last request, and the database is on one volume. So
+  # there is exactly one machine, and it never sleeps.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "10s"
+    grace_period = "60s"
+    [http_service.checks.headers]
+      # Always accepted, whatever ALLOWED_HOSTS has.
+      Host = "localhost"
+
+[[vm]]
+  size = "shared-cpu-4x"
+  memory = "4gb"
+
+[deploy]
+  strategy = "immediate"

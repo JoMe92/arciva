@@ -12,6 +12,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.app import models
+from backend.app.decoding import films
 from backend.app.services import jobs, videos
 from backend.app.services.folders import clean_folder, is_export_folder
 from backend.app.services.pairing import sync_project_pairs
@@ -411,3 +412,15 @@ async def test_library_pairs_leave_out_exports(client, TestSessionLocal):
         pairs = await library_pairs(db, USER_ID, ids)
         assert pairs == {jpeg: raw, raw: raw}
         await db.rollback()
+
+
+@pytest.mark.parametrize(
+    "suffix", ["mp4", "mov", "3gp", "matroska", "avi", "mpegts", "asf"]
+)
+def test_formats_of_videos(suffix):
+    assert films.picture(BytesIO(_video(suffix=suffix)), 10**6)[:2] == b"\xff\xd8"
+
+
+def test_other_formats_with_the_name_of_a_video_are_refused():
+    with pytest.raises(av.error.FFmpegError):
+        films.picture(BytesIO(_video(suffix="nut")), 10**6)

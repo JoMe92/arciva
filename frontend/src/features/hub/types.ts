@@ -22,6 +22,8 @@ export type HubFilterState = {
   origin?: 'original' | 'export'
   /** Chosen on the map. */
   area?: MapArea
+  /** Photos that look like one of them, the closest first. */
+  alike?: string[]
 }
 
 export type HubTile = {

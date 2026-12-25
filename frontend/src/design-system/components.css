@@ -237,6 +237,69 @@
     color: var(--success-text);
   }
 
+  .state-sign {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--text);
+    font-size: var(--text-footnote);
+    line-height: var(--text-footnote--line-height);
+  }
+
+  .state-sign__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--success);
+  }
+
+  /* Hollow, so that it differs without its colour as well. */
+  .state-sign--quiet .state-sign__dot {
+    border: 1.5px solid var(--text-muted);
+    background-color: transparent;
+  }
+
+  .state-sign--warning .state-sign__dot {
+    border-radius: 1px;
+    background-color: var(--warning);
+    transform: rotate(45deg);
+  }
+
+  .device-map {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .device-map > li {
+    position: relative;
+  }
+
+  /* The line to the next one: down on a phone, to the right on a desktop. */
+  .device-map > li + li::before {
+    position: absolute;
+    top: -1.3125rem;
+    left: 1.875rem;
+    width: 2px;
+    height: 1.25rem;
+    background-color: var(--border-strong);
+    content: '';
+  }
+
+  @media (min-width: 640px) {
+    .device-map {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    .device-map > li + li::before {
+      top: calc(50% - 1px);
+      left: -1.5625rem;
+      width: 1.5rem;
+      height: 2px;
+    }
+  }
+
   .badge {
     display: inline-flex;
     align-items: center;

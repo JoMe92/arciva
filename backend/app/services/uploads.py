@@ -21,6 +21,7 @@ from starlette.requests import ClientDisconnect
 from .. import models, schemas
 from ..imaging import sha256_file
 from ..schema_utils import ensure_preview_columns
+from ..files import replace_patiently
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from .dedup import adopt_duplicate_asset, find_content_key
@@ -236,7 +237,7 @@ async def receive(
         part.unlink(missing_ok=True)
         raise UploadError(404, "asset not found")
     whole = storage.temp_path_for(sid)
-    part.replace(whole)
+    replace_patiently(part, whole)
     duplicate = await _store_key(db, storage, current, sha, whole, total)
     logger.info("upload received: asset=%s bytes=%s", sid, total)
     return _received(total, complete=True, sha256=sha, duplicate=duplicate)
@@ -284,7 +285,7 @@ def _hand_over(storage: PosixStorage, received: Path, existing: models.Asset) ->
     if storage.has_original(existing.storage_uri):
         received.unlink(missing_ok=True)
     else:
-        received.replace(storage.temp_path_for(str(existing.id)))
+        replace_patiently(received, storage.temp_path_for(str(existing.id)))
 
 
 async def finish(

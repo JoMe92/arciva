@@ -1,0 +1,263 @@
+"""Lists that are fast with hundreds of thousands of photos."""
+
+import base64
+import json
+import uuid
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+import pytest_asyncio
+from sqlalchemy import delete, select, text
+
+from backend.app import models
+from backend.app.services import pairing, statistics
+
+USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
+OTHER = uuid.UUID("99999999-1234-5678-1234-567812345678")
+
+
+def _photo(name: str, taken: datetime | None, user=USER, **fields) -> models.Asset:
+    values = {"format": "JPEG", "status": models.AssetStatus.READY, **fields}
+    return models.Asset(
+        id=uuid.uuid4(),
+        user_id=user,
+        original_filename=name,
+        mime="image/jpeg",
+        size_bytes=1,
+        taken_at=taken,
+        **values,
+    )
+
+
+@pytest_asyncio.fixture
+async def library(client, TestSessionLocal):
+    """Photos of two accounts, some without a date, some in the trash."""
+    start = datetime(2020, 1, 1, 12)
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.Asset))
+        if not await db.get(models.User, OTHER):
+            db.add(models.User(id=OTHER, email="other@example.com", password_hash="-"))
+            await db.flush()
+        photos = [
+            _photo(f"IMG_{n}.jpg", start + timedelta(days=20 * n)) for n in range(30)
+        ]
+        photos += [
+            _photo(f"scan_{n}.jpg", None, created_at=start + timedelta(days=77 * n))
+            for n in range(6)
+        ]
+        raw = _photo("IMG_3.arw", photos[3].taken_at, format="RAW")
+        video = _photo("clip.mp4", start + timedelta(days=5), format="MP4")
+        trashed = _photo("gone.jpg", start, trashed_at=start)
+        waiting = _photo("new.jpg", start, status=models.AssetStatus.QUEUED)
+        foreign = _photo("foreign.jpg", start + timedelta(days=1), user=OTHER)
+        db.add_all([*photos, raw, video, trashed, waiting, foreign])
+        await db.commit()
+    yield {"photos": photos, "raw": raw, "video": video, "foreign": foreign}
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.Asset))
+        await db.commit()
+
+
+def _unpacked(answer: dict) -> dict:
+    data = {
+        name: base64.b64decode(value)
+        for name, value in answer.items()
+        if isinstance(value, str)
+    }
+
+    def ids(packed: bytes) -> list[str]:
+        parts = (packed[at : at + 16] for at in range(0, len(packed), 16))
+        return [str(uuid.UUID(bytes=part)) for part in parts]
+
+    return {
+        "ids": ids(data["ids"]),
+        "times": np.frombuffer(data["times"], "<f8"),
+        "kinds": list(data["kinds"]),
+        "paired": np.frombuffer(data["paired"], "<u4").tolist(),
+        "pairs": ids(data["pairs"]),
+        "members": np.frombuffer(data["members"], "<u4").tolist(),
+    }
+
+
+async def _all(client, **params) -> list[dict]:
+    params = {"mode": "all", "limit": 500, **params}
+    answer = await client.get("/v1/image-hub/assets", params=params)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["assets"]
+
+
+async def _compact(client, **params) -> dict:
+    answer = await client.get(
+        "/v1/image-hub/assets/compact", params={"mode": "all", **params}
+    )
+    assert answer.status_code == 200, answer.text
+    return {**answer.json(), **_unpacked(answer.json())}
+
+
+@pytest.mark.asyncio
+async def test_pages_of_the_whole_library_are_in_one_order(client, library):
+    everything = await _all(client)
+    dates = [photo.get("taken_at") or photo["created_at"] for photo in everything]
+    assert len(everything) == 38
+    assert [date[:10] for date in dates] == sorted(
+        (d[:10] for d in dates), reverse=True
+    )
+    paged: list[dict] = []
+    cursor = None
+    while cursor or not paged:
+        answer = await client.get(
+            "/v1/image-hub/assets",
+            params={
+                "mode": "all",
+                "limit": 7,
+                **({"cursor": cursor} if cursor else {}),
+            },
+        )
+        assert answer.json()["total"] == 38
+        paged += answer.json()["assets"]
+        cursor = answer.json()["next_cursor"]
+    assert [p["asset_id"] for p in paged] == [p["asset_id"] for p in everything]
+    # The same as with a filter that matches everything.
+    types = json.dumps({"origin": "original"})
+    assert [p["asset_id"] for p in await _all(client, filters=types)] == [
+        p["asset_id"] for p in everything
+    ]
+
+
+@pytest.mark.asyncio
+async def test_compact_list_has_the_order_of_the_pages(client, library):
+    everything = await _all(client)
+    compact = await _compact(client)
+    assert compact["total"] == compact["count"] == 38
+    assert compact["ids"] == [photo["asset_id"] for photo in everything]
+    assert str(library["foreign"].id) not in compact["ids"]
+    for photo, time, kind in zip(everything, compact["times"], compact["kinds"]):
+        date = photo.get("taken_at") or photo["created_at"]
+        assert time == datetime.fromisoformat(date).timestamp() * 1000
+        assert bool(kind & 4) == (photo.get("taken_at") is None)
+        assert {0: "JPEG", 1: "RAW", 2: "VIDEO"}[kind & 3] == photo["type"]
+
+    rest = await _compact(client, cursor="30")
+    assert (rest["total"], rest["count"]) == (38, 8)
+    assert rest["ids"] == compact["ids"][30:]
+
+
+@pytest.mark.asyncio
+async def test_compact_list_knows_pairs_and_the_photos_of_a_project(
+    client, library, TestSessionLocal
+):
+    photos, raw = library["photos"], library["raw"]
+    async with TestSessionLocal() as db:
+        project = models.Project(user_id=USER, title="Trip")
+        db.add(project)
+        await db.flush()
+        for photo in photos[:2]:
+            db.add(
+                models.ProjectAsset(
+                    user_id=USER, project_id=project.id, asset_id=photo.id
+                )
+            )
+        await pairing.set_stacks_pairs(db, USER, True)
+        await db.commit()
+    try:
+        compact = await _compact(client, member_of=str(project.id))
+        in_project = {compact["ids"][place] for place in compact["members"]}
+        assert in_project == {str(photo.id) for photo in photos[:2]}
+        pairs = zip(
+            (compact["ids"][place] for place in compact["paired"]), compact["pairs"]
+        )
+        listed = {p["asset_id"]: p.get("pair_id") for p in await _all(client)}
+        assert dict(pairs) == {id_: pair for id_, pair in listed.items() if pair}
+        assert set(listed[str(id_)] for id_ in (photos[3].id, raw.id)) == {str(raw.id)}
+
+        only = await _compact(client, mode="project", project_id=str(project.id))
+        assert set(only["ids"]) == in_project
+    finally:
+        async with TestSessionLocal() as db:
+            await pairing.set_stacks_pairs(db, USER, False)
+            await db.execute(delete(models.Project))
+            await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_other_accounts_are_not_in_the_compact_list(
+    client, library, TestSessionLocal
+):
+    """Not even if somebody asks for the project of another account."""
+    async with TestSessionLocal() as db:
+        project = models.Project(user_id=OTHER, title="Private")
+        db.add(project)
+        await db.flush()
+        foreign = library["foreign"].id
+        db.add(
+            models.ProjectAsset(user_id=OTHER, project_id=project.id, asset_id=foreign)
+        )
+        await db.commit()
+    try:
+        answer = await _compact(client, member_of=str(project.id))
+        assert answer["members"] == []
+        answer = await _compact(client, mode="project", project_id=str(project.id))
+        assert answer["ids"] == []
+        named = json.dumps({"ids": [str(foreign)]})
+        assert (await _compact(client, filters=named))["ids"] == []
+        assert await _all(client, filters=named) == []
+    finally:
+        async with TestSessionLocal() as db:
+            await db.execute(delete(models.Project))
+            await db.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "period", [(2020, None, None), (2020, 12, None), (2020, 1, 21), (2021, 2, 30)]
+)
+async def test_photos_of_a_period(client, library, period):
+    year, month, day = period
+    params = {
+        name: value
+        for name, value in (("year", year), ("month", month), ("day", day))
+        if value
+    }
+    expected = {
+        photo["asset_id"]
+        for photo in await _all(client)
+        if (photo.get("taken_at") or photo["created_at"]).startswith(
+            "-".join(
+                [
+                    f"{year}",
+                    *(f"{part:02d}" for part in (month, day) if part is not None),
+                ]
+            )
+        )
+    }
+    found = await _all(client, mode="date", **params)
+    assert {photo["asset_id"] for photo in found} == expected
+    assert bool(expected) == (day != 30)
+
+
+@pytest.mark.asyncio
+async def test_statistics_are_gathered_once_the_library_has_grown(
+    client, library, TestSessionLocal, monkeypatch
+):
+    async with TestSessionLocal() as db:
+        engine = db.bind
+    monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(statistics, "engine", engine)
+    assert not await statistics.refresh()
+
+    monkeypatch.setattr(statistics, "MIN_PHOTOS", 10)
+    assert await statistics.refresh()
+    async with TestSessionLocal() as db:
+        rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
+        known = dict(tuple(row) for row in rows)
+        assert known["ix_assets_listed"].startswith("41 ")
+        # Nothing to do until there are many more photos.
+        assert not await statistics.refresh()
+        setting = await db.scalar(
+            select(models.AppSetting).where(models.AppSetting.key == "statistics")
+        )
+        await db.delete(setting)
+        for table in ("sqlite_stat1",):
+            await db.execute(text(f"DELETE FROM {table}"))
+        await db.commit()

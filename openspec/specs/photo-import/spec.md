@@ -364,7 +364,7 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 - **THEN** it is new
 
 ### Requirement: Files cannot harm the server
-Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows SHALL be refused before it needs memory for them.
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
 
 #### Scenario: Prepared file
 - **WHEN** a file makes the library that reads it crash or hang

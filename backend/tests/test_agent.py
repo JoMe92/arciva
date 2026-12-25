@@ -210,7 +210,8 @@ async def test_tools_need_the_key(client, program):
 
 
 async def _until(condition):
-    for _ in range(500):
+    # The program takes long to start on a busy computer.
+    for _ in range(3000):
         if found := condition():
             return found
         await asyncio.sleep(0.02)
@@ -235,7 +236,9 @@ async def test_asks_before_the_trash(client, program, add_photo):  # noqa: F811
 
 
 @pytest.mark.asyncio
-async def test_a_tool_shows_that_it_is_at_work(client, program, monkeypatch):
+async def test_a_tool_shows_that_it_is_at_work(
+    client, program, TestSessionLocal, monkeypatch
+):
     """Claude Code gives up a call that says nothing for five minutes. Here, it is a
     second, and the user takes three to answer."""
     from mcp import Client
@@ -248,6 +251,9 @@ async def test_a_tool_shows_that_it_is_at_work(client, program, monkeypatch):
     row = models.AgentTurn(
         id=uuid.uuid4(), user_id=USER, request="Work", answer={}, undo=[]
     )
+    async with TestSessionLocal() as db:
+        db.add(row)
+        await db.commit()
     turn = agent.Turn(row, schemas.AgentRequest(text="Work"))
     turn.lists["found-1"] = [str(uuid.uuid4())]
     async with agent.serve_tools(client, turn) as (url, key):

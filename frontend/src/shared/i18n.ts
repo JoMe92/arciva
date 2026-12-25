@@ -53,6 +53,17 @@ export function t(text: string, values?: Values, context?: string): string {
   return put(known ?? texts[text] ?? text, values)
 }
 
+/** The server writes 6,128, which is another number in German. */
+const inOwnDigits = (values: Values = {}): Values =>
+  Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [
+      name,
+      /^\d{1,3}(,\d{3})+$/.test(String(value))
+        ? Number(String(value).replaceAll(',', '')).toLocaleString(LOCALE)
+        : value,
+    ])
+  )
+
 /**
  * A sentence of the server, which only knows English. If it is not known here, for example
  * because the server is newer than this page, it stays as it is.
@@ -61,7 +72,7 @@ export function fromServer(sentence: string): string {
   if (texts[sentence]) return texts[sentence]
   for (const { pattern, text } of sentences) {
     const found = pattern.exec(sentence)
-    if (found) return put(text, found.groups)
+    if (found) return put(text, inOwnDigits(found.groups))
   }
   return sentence
 }

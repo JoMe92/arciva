@@ -183,6 +183,25 @@ async def test_selections_of_an_earlier_version_are_no_news(tmp_path):
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_answers_of_an_earlier_version_get_what_large_orders_need(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP TABLE agent_order_photos"))
+            await conn.execute(text("DROP TABLE agent_orders"))
+            await conn.execute(text("ALTER TABLE agent_turns DROP COLUMN memory"))
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            for name in ("agent_orders", "agent_order_photos"):
+                assert await conn.scalar(text(f"SELECT count(*) FROM {name}")) == 0
+            columns = await conn.execute(text("PRAGMA table_info('agent_turns')"))
+            assert "memory" in [row[1] for row in columns]
+    finally:
+        await engine.dispose()
+
+
 def test_sealed_secrets_need_the_same_key(monkeypatch):
     from types import SimpleNamespace
 

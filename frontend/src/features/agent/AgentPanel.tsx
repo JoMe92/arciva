@@ -32,8 +32,6 @@ import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
 import { fromServer, count, t } from '../../shared/i18n'
 
-/** The assistant knows the earlier requests and what it has changed for them. */
-const CONTINUE = t('Continue with my last request where you stopped')
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
 const pill =
   'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
@@ -90,7 +88,7 @@ function useRoomAboveKeyboard() {
 }
 
 export default function AgentPanel() {
-  const { turns, loadError, working, ask, unsent, sending, undo, forget } = useAgent()
+  const { turns, loadError, working, ask, unsent, sending, undo, goOn, forget } = useAgent()
   const ai = useAi().data
   const context = usePageContext()
   const text = useDraft()
@@ -157,11 +155,8 @@ export default function AgentPanel() {
     if (!request || arriving || working || sending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
-    // What somebody has begun to write is for another request.
-    const draftStays = wanted === CONTINUE
-    const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
+    const sent = pictures.flatMap(({ id }) => id ?? [])
     ask({ id: newId(), text: request, context: seen, pictures: sent, problem: null })
-    if (draftStays) return
     setDraft('')
     clear()
   }
@@ -172,7 +167,9 @@ export default function AgentPanel() {
     inputRef.current?.focus()
   }
   const failure =
-    undo.error?.message ?? forget.error?.message ?? problem ?? (turns ? null : loadError?.message)
+    undo.error?.message ??
+    goOn.error?.message ??
+    forget.error?.message ?? problem ?? (turns ? null : loadError?.message)
 
   return (
     <aside
@@ -280,7 +277,9 @@ export default function AgentPanel() {
               turn={turn}
               newest={index === turns.length - 1}
               undoing={undo.isPending && undo.variables === turn.id}
-              onContinue={working || sending ? undefined : () => send(CONTINUE)}
+              onContinue={
+                working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
+              }
               onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
             />
           ))}
@@ -606,8 +605,11 @@ function Turn({
           {withReset(turn.problem, turn.resets_at)}
         </p>
       ) : null}
+      {!working && turn.outcome.length > 0 ? (
+        <p className="text-[14px] leading-relaxed">{turn.outcome.map(fromServer).join(' ')}</p>
+      ) : null}
       {/* Never by itself: hours later, nobody would watch what it changes. */}
-      {newest && turn.state === 'failed' && turn.undo !== 'done' ? (
+      {newest && !working && turn.undo !== 'done' && (turn.state !== 'done' || turn.left > 0) ? (
         <button
           type="button"
           disabled={!onContinue}
@@ -730,17 +732,28 @@ function Question({
   question: NonNullable<AgentAnswer['question']>
 }) {
   const [sent, setSent] = useState(false)
-  const answer = (agreed: boolean) => {
+  const answer = (agreed: boolean, choice?: string) => {
     setSent(true)
-    decide(turnId, question.id, agreed).catch(() => setSent(false))
+    decide(turnId, question.id, agreed, choice).catch(() => setSent(false))
   }
   return (
     <Card label={question.text}>
-      <AgentPhotos photos={question.photos} count={question.photos.length} />
+      <AgentPhotos photos={question.photos} count={question.photo_count} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={sent} onClick={() => answer(true)}>
           {question.button}
         </button>
+        {question.choices.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={pill}
+            disabled={sent}
+            onClick={() => answer(true, id)}
+          >
+            {label}
+          </button>
+        ))}
         <button type="button" className={pill} disabled={sent} onClick={() => answer(false)}>
           {t('No')}
         </button>

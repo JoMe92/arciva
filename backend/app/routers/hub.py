@@ -236,7 +236,11 @@ async def _filter_conditions(
         conditions.append(origin_condition(origin))
 
     if ratings := data.get("ratings"):
-        conditions.append(stars_condition(user_id, min(ratings), project_id))
+        if data.get("ratedBy") == "user":
+            rating = func.coalesce(models.MetadataState.rating, 0)
+            conditions.append(rating >= min(ratings))
+        else:
+            conditions.append(stars_condition(user_id, min(ratings), project_id))
     if data.get("aiPicks"):
         conditions.append(await pick_condition(db, user_id))
     if only := data.get("only"):

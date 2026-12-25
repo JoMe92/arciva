@@ -94,6 +94,14 @@ async def test_finds_the_right_photos(database, monkeypatch):  # noqa: F811
                     search_conditions._has_stars(user, minimum)
                 )
                 assert set(await db.scalars(asked)) == expected
+                # Without those that only have a suggestion.
+                filters["ratedBy"] = "user"
+                own = await _matching_photos(db, user, filters, None, True)
+                assert set(await db.scalars(own)) == {
+                    photo
+                    for photo in expected
+                    if any(p["rating"] >= minimum for p in known[photo]["links"])
+                }
 
 
 @pytest.mark.asyncio

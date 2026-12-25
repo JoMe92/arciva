@@ -275,7 +275,9 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
     monkeypatch.setattr(statistics, "engine", engine)
     assert not await statistics.refresh()
 
-    monkeypatch.setattr(statistics, "MIN_ROWS", 10)
+    # More than what other tests leave in small tables, such as the settings. Those grow
+    # while the statistics are noted there.
+    monkeypatch.setattr(statistics, "MIN_ROWS", 40)
     assert await statistics.refresh()
     async with TestSessionLocal() as db:
         rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
@@ -300,7 +302,7 @@ async def test_statistics_follow_each_table(library, TestSessionLocal, monkeypat
         pytest.skip("PostgreSQL gathers its own")
     monkeypatch.setattr(statistics, "engine", engine)
     monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
-    monkeypatch.setattr(statistics, "MIN_ROWS", 20)
+    monkeypatch.setattr(statistics, "MIN_ROWS", 30)
 
     async def known() -> dict[str, str]:
         async with TestSessionLocal() as db:

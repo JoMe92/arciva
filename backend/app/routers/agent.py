@@ -142,8 +142,27 @@ async def decide(
 ) -> None:
     """Answers a question of the application."""
     turn = agent.running(row.id, row.user_id)
-    if not turn or not turn.decide(body.question_id, body.agreed):
+    if not turn or not turn.decide(body.question_id, body.agreed, body.choice):
         raise HTTPException(409, "This question is no longer open.")
+
+
+@router.post(
+    "/turns/{turn_id}:continue", response_model=schemas.AgentTurnOut, status_code=202
+)
+async def go_on(
+    request: Request,
+    row: models.AgentTurn = Depends(_own_turn),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AgentTurnOut:
+    """Goes on with an answer that was interrupted. Photos that are done stay as they
+    are, and the others are not searched again."""
+    await _require_enabled(db, user)
+    try:
+        cookie = session_cookie(request)
+        return agent.out(await agent.go_on(db, row, request.app, cookie))
+    except agent.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.post("/turns/{turn_id}:undo", response_model=schemas.AgentTurnOut)

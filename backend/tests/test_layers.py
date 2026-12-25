@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from backend.app import models, schemas
 from backend.app.services import edit_images
-from backend.app.services.agent_tools import _with_style
+from backend.app.services.agent_orders import _with_style
 from backend.app.services.turning import turn_edits
 from backend.app.storage import PosixStorage
 
@@ -264,6 +264,6 @@ def test_looks_leave_out_what_belongs_to_one_photo():
 
     # The assistant copies them the same way.
     target = {"layers": [_layer(), {**painted, "id": "own"}], "retouch": ["own"]}
-    result = _with_style({"layers": [sky, painted], "retouch": retouch})("", target)
+    result = _with_style({"layers": [sky, painted], "retouch": retouch}, target)
     assert result["retouch"] == ["own"]
     assert [layer["id"] for layer in result["layers"]] == ["a", "own"]

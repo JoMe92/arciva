@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { count, fromServer, rich, setTexts, t } from '../i18n'
 import { languageOfDevice } from '../language'
 
@@ -59,6 +59,16 @@ describe('fromServer', () => {
     setTexts({}, server)
     expect(fromServer('Wrong email or password.')).toBe('E-Mail oder Passwort ist falsch.')
     expect(fromServer('You can have 50 albums (of 7).')).toBe('Es gibt 7, möglich sind 50.')
+  })
+
+  it('writes large numbers as the language does', async () => {
+    localStorage.setItem('arciva-language', 'de')
+    vi.resetModules()
+    const german = await import('../i18n')
+    localStorage.removeItem('arciva-language')
+    german.setTexts({}, { '{n} photos are left.': '{n} Fotos sind noch offen.' })
+    expect(german.fromServer('6,128 photos are left.')).toBe('6.128 Fotos sind noch offen.')
+    expect(german.fromServer('1,5 photos are left.')).toBe('1,5 Fotos sind noch offen.')
   })
 
   it('shows an unknown sentence as it is', () => {

@@ -18,6 +18,17 @@ export type AgentPlace = {
   theme: 'light' | 'dark' | 'system' | null
 }
 
+export type AgentQuestion = {
+  id: string
+  text: string
+  button: string
+  /** Other ways to say yes, such as only a part of the photos. */
+  choices: { id: string; label: string }[]
+  /** The first ones. */
+  photos: AgentPhoto[]
+  photo_count: number
+}
+
 export type AgentAnswer = {
   state: 'working' | 'done' | 'stopped' | 'failed'
   text: string
@@ -30,13 +41,18 @@ export type AgentAnswer = {
   /** With those that are not in the list. */
   photo_count: number
   /** Something only the user decides. */
-  question: { id: string; text: string; button: string; photos: AgentPhoto[] } | null
+  question: AgentQuestion | null
   open: AgentPlace | null
   files: { url: string; name: string }[]
   /** Pages that what it said about photography was checked against. */
   sources: { title: string; urls: string[] }[]
   /** Example pictures the user attached to the request. */
   pictures: string[]
+  /** Photos that were changed, and those that "Continue" goes on with. */
+  changed: number
+  left: number
+  /** What became of the photos, said by the application and not by the assistant. */
+  outcome: string[]
   /** Counts up whenever photos or projects were changed. */
   changes: number
   undo: 'none' | 'possible' | 'done'
@@ -79,8 +95,10 @@ export async function addPicture(file: File): Promise<{ id: string }> {
 export const forgetTurns = () => request<void>(path, { method: 'DELETE' })
 export const stopTurn = (id: string) => post<void>(`${path}/${id}:stop`)
 export const undoTurn = (id: string) => post<AgentTurn>(`${path}/${id}:undo`)
-export const decide = (id: string, questionId: string, agreed: boolean) =>
-  post<void>(`${path}/${id}:decide`, { question_id: questionId, agreed })
+/** Goes on with an answer that was interrupted. What is done is not done again. */
+export const continueTurn = (id: string) => post<AgentTurn>(`${path}/${id}:continue`)
+export const decide = (id: string, questionId: string, agreed: boolean, choice?: string) =>
+  post<void>(`${path}/${id}:decide`, { question_id: questionId, agreed, choice })
 
 /** Reports the whole answer after every change. Returns how to end it. */
 export function followTurn(

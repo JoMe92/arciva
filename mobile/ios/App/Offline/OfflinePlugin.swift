@@ -4,7 +4,6 @@ import Foundation
 /// Lets the interface say whose photos are kept on this device, and which projects.
 final class OfflinePlugin: Plugin {
     private static let atOnce = 3
-    private static let leastSpace = 500_000_000
 
     let name = "ArcivaOffline"
     /// The projects whose pictures are still being loaded.
@@ -18,15 +17,19 @@ final class OfflinePlugin: Plugin {
         case "use":
             // Somebody has logged in.
             Offline.shared.owner?.account = options["account"] as? String
+            lookWhoIsThere()
         case "clear":
             // Somebody has logged out. Whoever comes next does not find anything here.
             for project in loading.keys { stop(project) }
-            Offline.shared.store?.clear()
-            Offline.shared.owner?.account = nil
+            refreshing?.cancel()
+            Offline.shared.server?.clear()
+            Server.session.configuration.urlCache?.removeAllCachedResponses()
+            lookWhoIsThere()
         case "keep":
             guard let project = options["project"] as? String else { throw PluginError("Which project?") }
             guard let store = Offline.shared.store else { throw PluginError("Nobody is logged in.") }
-            let pictures = NSOrderedSet(array: options["pictures"] as? [String] ?? []).array as? [String] ?? []
+            let wanted = (options["pictures"] as? [String] ?? []).map(OfflineServer.key)
+            let pictures = NSOrderedSet(array: wanted).array as? [String] ?? []
             do { try store.setKept(project, pictures) } catch { throw PluginError("There is not enough free space.") }
             load(project, (options["lists"] as? [String] ?? []) + pictures)
             return status()
@@ -48,6 +51,14 @@ final class OfflinePlugin: Plugin {
             throw PluginError("Unknown method")
         }
         return [:]
+    }
+
+    /// The backup and the import of a card look only at their start who is logged in. Without a
+    /// new start, they would send the photos to whoever logs in next.
+    @MainActor
+    private func lookWhoIsThere() {
+        Backup.shared.start(anew: true)
+        CardImporter.shared.start(anew: true)
     }
 
     @MainActor
@@ -74,18 +85,12 @@ final class OfflinePlugin: Plugin {
             await withTaskGroup(of: Void.self) { group in
                 for (index, path) in paths.enumerated() {
                     if index >= Self.atOnce { await group.next() }
-                    if Task.isCancelled || !Self.hasSpace { break }
+                    if Task.isCancelled || !Offline.hasSpace() { break }
                     // The interface asks again when the project is opened the next time.
                     group.addTask { try? await server.load(path) }
                 }
             }
             if loading[project]?.id == id { loading[project] = nil }
         })
-    }
-
-    private static var hasSpace: Bool {
-        let folder = FileManager.default.temporaryDirectory
-        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey])
-        return values?.volumeAvailableCapacity ?? .max > leastSpace
     }
 }

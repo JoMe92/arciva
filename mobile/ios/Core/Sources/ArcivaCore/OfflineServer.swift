@@ -26,6 +26,8 @@ public final class OfflineServer: @unchecked Sendable {
         let type: String
         let isFixed: Bool
         let content: Data
+        /// Who was logged in when the question was asked.
+        let account: String?
 
         func answer(_ caching: String) -> Answer {
             Answer(status: status, headers: ["Content-Type": type, "Cache-Control": caching], content: content)
@@ -36,28 +38,37 @@ public final class OfflineServer: @unchecked Sendable {
     private static let pause: TimeInterval = 10
     private static let forever = "private, max-age=31536000, immutable"
     private static let never = "no-store"
+    /// What a proxy answers for a server that is not there.
+    private static let gateways: Set = [502, 503, 504]
 
     private let origin: String
     private let owner: Owner
     private let load: (URLRequest) async throws -> (Data, HTTPURLResponse)
+    private let hasSpace: () -> Bool
     private let clock: () -> Date
     private let onChange: (Bool) -> Void
     private let lock = NSLock()
     private var isConnected = true
     /// Until then, nobody waits for a server that has just not answered.
     private var nextTry = Date.distantPast
+    /// So that nothing is written after a logout. It also guards `ended`.
+    private let keeping = NSLock()
+    /// The account whose login has ended on the server, until the user logs out here as well.
+    private var ended: String?
 
     public var connected: Bool { lock.withLock { isConnected } }
 
-    /// `load` adds the login and must not follow redirects. `onChange` says that the connection
-    /// is gone, or that it is back.
+    /// `load` adds the login and must not follow redirects. Without `hasSpace`, no pictures are
+    /// kept. `onChange` says that the connection is gone, or that it is back.
     public init(
         origin: String, owner: Owner, load: @escaping (URLRequest) async throws -> (Data, HTTPURLResponse),
-        clock: @escaping () -> Date = Date.init, onChange: @escaping (_ connected: Bool) -> Void = { _ in }
+        hasSpace: @escaping () -> Bool = { true }, clock: @escaping () -> Date = Date.init,
+        onChange: @escaping (_ connected: Bool) -> Void = { _ in }
     ) {
         self.origin = origin
         self.owner = owner
         self.load = load
+        self.hasSpace = hasSpace
         self.clock = clock
         self.onChange = onChange
     }
@@ -72,7 +83,7 @@ public final class OfflineServer: @unchecked Sendable {
     /// again for the present one.
     public func answer(_ path: String, keptFirst: Bool = false) async -> Answer? {
         switch Self.kind(of: path) {
-        case .picture: return await picture(path)
+        case .picture: return await picture(Self.key(of: path))
         case .list: return await list(path, keptFirst)
         case nil: return nil
         }
@@ -83,7 +94,7 @@ public final class OfflineServer: @unchecked Sendable {
         guard mayTry() else { return unavailable() }
         do {
             let got = try await ask(path, isQuick: false)
-            if got.status == 200 { keep(.picture, path, got) }
+            if got.status == 200 { keep(.picture, path, got, for: got.account) }
             return got.answer(got.status == 200 && got.isFixed ? Self.forever : Self.never)
         } catch {
             lost()
@@ -98,11 +109,9 @@ public final class OfflineServer: @unchecked Sendable {
         do {
             let got = try await ask(path, isQuick: stored != nil)
             if got.status == 200 {
-                if path == Self.me { learnOwner(got) }
-                keep(.list, path, got)
+                keep(.list, path, got, for: path == Self.me ? learnOwner(got) : got.account)
             }
-            // A proxy answers for a server that is not there.
-            if [502, 503, 504].contains(got.status), let stored { return answer(stored, Self.never) }
+            if Self.gateways.contains(got.status), let stored { return answer(stored, Self.never) }
             return got.answer(Self.never)
         } catch {
             lost()
@@ -122,9 +131,19 @@ public final class OfflineServer: @unchecked Sendable {
     /// Loads something, so that it is here later.
     public func load(_ path: String) async throws {
         guard let kind = Self.kind(of: path), let store else { return }
-        if kind == .picture, store.has(kind, path) { return }
-        let got = try await ask(path, isQuick: false)
-        if got.status == 200 { keep(kind, path, got) }
+        let key = Self.key(of: path)
+        if kind == .picture, store.has(kind, key) { return }
+        let got = try await ask(key, isQuick: false)
+        if got.status == 200 { keep(kind, key, got, for: got.account) }
+    }
+
+    /// Somebody has logged out. Nothing stays here, also not what is still on its way.
+    public func clear() {
+        keeping.withLock {
+            if let account = owner.account ?? ended { owner.store(account).clear() }
+            owner.account = nil
+            ended = nil
+        }
     }
 
     private func mayTry() -> Bool {
@@ -154,26 +173,45 @@ public final class OfflineServer: @unchecked Sendable {
 
     private func ask(_ path: String, isQuick: Bool) async throws -> Got {
         guard let url = URL(string: origin + path) else { throw URLError(.badURL) }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: isQuick ? 10 : 60)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: isQuick ? 20 : 60)
+        let account = owner.account
         let (content, answer) = try await load(request)
         // The login page of a hotel, for example. It is not the server.
         if (300..<400).contains(answer.statusCode) { throw URLError(.cannotParseResponse) }
-        if answer.statusCode == 401 { owner.account = nil }
-        set(connected: true)
+        if answer.statusCode == 401, let account {
+            ifStillThere(account) {
+                ended = account
+                owner.account = nil
+            }
+        }
+        let type = answer.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
+        // Arciva itself says in JSON what is wrong, for example that a drive is missing.
+        set(connected: !Self.gateways.contains(answer.statusCode) || type.hasPrefix("application/json"))
         return Got(
             status: answer.statusCode,
-            type: answer.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream",
+            type: type,
             isFixed: answer.value(forHTTPHeaderField: "Cache-Control")?.contains("immutable") == true,
-            content: content
+            content: content,
+            account: account
         )
     }
 
-    private func learnOwner(_ got: Got) {
-        struct Account: Decodable { let id: String }
-        owner.account = try? JSONDecoder().decode(Account.self, from: got.content).id
+    /// A late answer says nothing about somebody who has logged in since the question.
+    private func ifStillThere(_ account: String?, _ action: () -> Void) {
+        keeping.withLock {
+            guard owner.account == account else { return }
+            action()
+        }
     }
 
-    private func keep(_ kind: AnswerStore.Kind, _ path: String, _ got: Got) {
+    private func learnOwner(_ got: Got) -> String? {
+        struct Account: Decodable { let id: String }
+        let id = try? JSONDecoder().decode(Account.self, from: got.content).id
+        ifStillThere(got.account) { owner.account = id }
+        return id
+    }
+
+    private func keep(_ kind: AnswerStore.Kind, _ path: String, _ got: Got, for account: String?) {
         let isExpected: Bool
         switch kind {
         case .list: isExpected = got.type.hasPrefix("application/json")
@@ -181,7 +219,8 @@ public final class OfflineServer: @unchecked Sendable {
         case .picture: isExpected = got.type.hasPrefix("image/") && got.isFixed
         }
         // If the device is full, everything still works with a connection.
-        if isExpected { try? store?.keep(kind, path, type: got.type, got.content, now: clock()) }
+        guard isExpected, let account, kind == .list || hasSpace() else { return }
+        ifStillThere(account) { try? owner.store(account).keep(kind, path, type: got.type, got.content, now: clock()) }
     }
 
     private func answer(_ stored: StoredAnswer, _ caching: String) -> Answer {
@@ -208,7 +247,7 @@ public final class OfflineServer: @unchecked Sendable {
         "/v1/assets/\(id)/(thumbs|derivatives)/\\w+\\?(.*&)?v=.+",
         "/v1/assets/\(id)/developed/[\\w.-]+/\\w+\\?(.*&)?v=.+",
         "/v1/assets/\(id)/preview\\?(.*&)?v=.+",
-        "/v1/assets/\(id)/edit-images/\\w+",
+        "/v1/assets/\(id)/edit-images/\\w+(\\?v=\\w+)?",
     ].joined(separator: "|")
 
     /// What the interface needs to show photos and projects. All others need the server.
@@ -220,6 +259,12 @@ public final class OfflineServer: @unchecked Sendable {
         "/v1/settings/(image-hub|pairs)", "/v1/looks", "/v1/smart-albums", "/v1/subjects",
         "/v1/creations(/\(id))?",
     ].joined(separator: "|")
+
+    /// The address under which a picture is kept. The name of a mask or patch says which one it is,
+    /// and the interface asks for it with and without a version.
+    public static func key(of path: String) -> String {
+        path.contains("/edit-images/") ? String(path.prefix { $0 != "?" }) : path
+    }
 
     public static func kind(of path: String) -> AnswerStore.Kind? {
         func matches(_ text: Substring, _ pattern: String) -> Bool {

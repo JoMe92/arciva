@@ -19,12 +19,14 @@ private final class Somebody: Owner {
 final class OfflineTests: XCTestCase {
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     private lazy var owner = Somebody(folder)
-    private var isThere = true, status = 200, user = "me", text = "first"
+    private var isThere = true, hasSpace = true, status = 200, user = "me", text = "first"
+    /// What happens while a question is on its way.
+    private var meanwhile: () -> Void = {}
     private var asked: [String] = [], changes: [Bool] = []
     private var now = Date(timeIntervalSince1970: 1_000_000)
     private lazy var offline = OfflineServer(
         origin: "http://pi.local", owner: owner, load: { [unowned self] in try answer($0) },
-        clock: { [unowned self] in now }, onChange: { [unowned self] in changes.append($0) }
+        hasSpace: { [unowned self] in hasSpace }, clock: { [unowned self] in now }, onChange: { [unowned self] in changes.append($0) }
     )
 
     override func tearDown() { try? FileManager.default.removeItem(at: folder) }
@@ -32,6 +34,7 @@ final class OfflineTests: XCTestCase {
     private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
         let path = String(request.url!.absoluteString.dropFirst("http://pi.local".count))
         asked.append(path)
+        meanwhile()
         if !isThere { throw URLError(.cannotConnectToHost) }
         var headers = ["Content-Type": "application/json"], body = #"["\#(text)"]"#
         if path == "/auth/me" { body = #"{"id": "\#(user)"}"# }
@@ -39,6 +42,8 @@ final class OfflineTests: XCTestCase {
             headers = ["Content-Type": "image/jpeg", "Cache-Control": path.contains("old") ? "no-cache" : "private, immutable"]
             body = text
         }
+        if path.contains("/edit-images/") { headers = ["Content-Type": "image/png", "Cache-Control": "private, immutable"] }
+        if status == 502 { headers = ["Content-Type": "text/html"] }
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
     }
 
@@ -147,8 +152,80 @@ final class OfflineTests: XCTestCase {
         await get("/v1/projects")
         status = 502
         await check("/v1/projects", #"200 ["first"]"#)
+        XCTAssertFalse(offline.connected)
+        // Nobody waits for it again at once.
+        let questions = asked.count
         let looks = await get("/v1/looks")
-        XCTAssertTrue(looks.hasPrefix("502"))
+        XCTAssertTrue(looks.hasPrefix("503"), looks)
+        XCTAssertEqual(asked.count, questions)
+
+        // Arciva is there, and says itself what is wrong.
+        now += 11
+        status = 503
+        await get("/v1/looks")
+        XCTAssertTrue(offline.connected)
+        XCTAssertEqual(changes, [false, true])
+    }
+
+    func testALateAnswerBelongsToWhoeverAsked() async {
+        await get("/auth/me")
+        // Somebody else logs in while the question is on its way.
+        meanwhile = { [unowned self] in owner.account = "other" }
+        await get("/v1/projects")
+        XCTAssertNil(AnswerStore(folder.appendingPathComponent("other")).find(.list, "/v1/projects"))
+        owner.account = "me"
+        await get("/auth/me")
+        XCTAssertEqual(owner.account, "other")
+        // Nor does it log out the other one.
+        owner.account = "me"
+        status = 401
+        await get("/v1/projects")
+        XCTAssertEqual(owner.account, "other")
+    }
+
+    func testNothingStaysAfterTheLogout() async {
+        let mine = folder.appendingPathComponent("me").path
+        await get("/auth/me")
+        await get("/v1/projects")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: mine))
+        meanwhile = { [unowned self] in offline.clear() }
+        for path in [picture, "/v1/looks", "/auth/me"] {
+            owner.account = "me"
+            await get(path)
+            XCTAssertNil(owner.account, path)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: mine), path)
+        }
+
+        // The server may say that the login has ended before the logout arrives here.
+        meanwhile = {}
+        await get("/auth/me")
+        status = 401
+        await get("/v1/projects")
+        await get("/v1/projects")
+        XCTAssertNil(owner.account)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: mine))
+        offline.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: mine))
+    }
+
+    func testLeavesSpaceForThePhotosOfTheUser() async {
+        await get("/auth/me")
+        hasSpace = false
+        await check(picture, "200 first")
+        await get("/v1/projects")
+        isThere = false
+        let missing = await get(picture)
+        XCTAssertTrue(missing.hasPrefix("503"), missing)
+        await check("/v1/projects", #"200 ["first"]"#)
+    }
+
+    func testKeepsAMaskWithAndWithoutAVersion() async throws {
+        await get("/auth/me")
+        let mask = "/v1/assets/\(photo)/edit-images/ab12"
+        try await offline.load(mask)
+        isThere = false
+        await check("\(mask)?v=ab12", #"200 ["first"]"#)
+        await check(mask, #"200 ["first"]"#)
     }
 
     func testWhoeverStopsWaitingDoesNotLoseTheConnection() async {
@@ -181,7 +258,9 @@ final class OfflineTests: XCTestCase {
         for path in [project, "/v1/image-hub/assets?limit=9&cursor=2", "/v1/assets/\(photo)?project_id=\(photo)"] {
             XCTAssertEqual(OfflineServer.kind(of: path), .list, path)
         }
-        XCTAssertEqual(OfflineServer.kind(of: picture), .picture)
+        for path in [picture, "/v1/assets/\(photo)/edit-images/ab12", "/v1/assets/\(photo)/edit-images/ab12?v=ab12"] {
+            XCTAssertEqual(OfflineServer.kind(of: path), .picture, path)
+        }
     }
 
     func testMakesPlaceButNotWithProjectsThatAreKept() throws {

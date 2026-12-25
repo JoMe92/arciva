@@ -40,6 +40,8 @@ class UserOut(BaseModel):
     email: EmailStr
     is_owner: bool = False
     second_factor: bool = False
+    # The server requires one, so nothing else works before it is set up.
+    second_factor_missing: bool = False
 
 
 class MeOut(UserOut):

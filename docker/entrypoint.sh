@@ -7,6 +7,12 @@ export APP_MEDIA_ROOT="${APP_MEDIA_ROOT:-/data/media}"
 export LOGS_DIR="${LOGS_DIR:-/data/logs}"
 # Nobody but this user, and its group, can read new files.
 umask 027
+# With "*", uvicorn believes the first address in X-Forwarded-For, which visitors can write
+# themselves if the proxy only adds theirs. With these networks, in which proxies are, the
+# last address that is not a proxy counts.
+if [[ "${FORWARDED_ALLOW_IPS:-}" == "*" ]]; then
+  export FORWARDED_ALLOW_IPS="127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7"
+fi
 
 folders=("$(dirname "$APP_DB_PATH")" "$APP_MEDIA_ROOT" "$LOGS_DIR")
 if [[ "${1:-}" == helper ]]; then

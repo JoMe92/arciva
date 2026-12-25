@@ -84,6 +84,24 @@ A user SHALL be able to protect the account with the codes of an authenticator a
 - **WHEN** somebody at an open device turns the second factor off without the password and a code
 - **THEN** it stays on
 
+### Requirement: Required second factor
+The operator SHALL be able to require a second factor. An account without one SHALL then only be able to set it up and to log out, and SHALL NOT be able to turn it off.
+
+#### Scenario: Account without a second factor
+- **WHEN** a user without a second factor logs in to such a server
+- **THEN** the application shows only how to set one up, and the server refuses requests for photos
+
+#### Scenario: Set up
+- **WHEN** the user has entered the first right code and has kept the recovery codes
+- **THEN** the application opens
+
+### Requirement: Address of the visitor
+Limits and events SHALL use the address that the nearest proxy saw. A visitor SHALL NOT be able to choose it with a header. If the address is not clear, that of the proxy SHALL count.
+
+#### Scenario: Invented address
+- **WHEN** a visitor sends an own `X-Forwarded-For`, and the proxy adds the real address to it
+- **THEN** the real address counts
+
 ### Requirement: Limited attempts
 The server SHALL limit wrong passwords for each account and for each address, wrong codes and wrong setup codes. Strangers SHALL NOT be able to lock a user out of a device on which the account was used before. Checking passwords SHALL NOT block other requests, and the answer SHALL NOT tell whether an account exists.
 

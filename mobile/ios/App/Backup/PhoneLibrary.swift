@@ -9,15 +9,17 @@ struct PhonePhoto {
 
     var key: String { asset.localIdentifier }
     /// Some photos of a camera have a RAW file as well.
-    var rawKey: String { key + "#raw" }
+    var rawKey: String { BackupLog.rawKey(of: key) }
     var version: String { String(Int(asset.modificationDate?.timeIntervalSince1970 ?? 0)) }
     /// In milliseconds.
     var taken: Double { ((asset.creationDate ?? .distantPast).timeIntervalSince1970 * 1_000).rounded() }
     var isFilm: Bool { asset.mediaType == .video }
 
     /// The server gets the picture as it was taken. It has no place for the film of a Live Photo,
-    /// or for what the user has changed in the app of Apple.
-    var isWholeOnServer: Bool { !asset.mediaSubtypes.contains(.photoLive) && !asset.hasAdjustments }
+    /// or for what the user has changed in the app of Apple. Of a burst, it has only one picture.
+    var isWholeOnServer: Bool {
+        !asset.mediaSubtypes.contains(.photoLive) && !asset.hasAdjustments && asset.burstIdentifier == nil
+    }
 
     /// The main file is the last one: if the server has it, it has all.
     var files: [PhoneFile] {

@@ -5,6 +5,10 @@ import Foundation
 /// Each change adds a line to a file, and the last line about a file counts. So nothing is lost
 /// if iOS ends the app in the middle of a run.
 public final class BackupLog: SentLog, @unchecked Sendable {
+    /// A photo can have a RAW file as well. Its key is the one of the main file with this ending.
+    private static let raw = "#raw"
+    public static func rawKey(of key: String) -> String { key + raw }
+
     public enum State: String, Codable { case open, done, failed }
 
     public struct Entry: Codable, Equatable {
@@ -51,10 +55,14 @@ public final class BackupLog: SentLog, @unchecked Sendable {
         lock.withLock { known.values.first { $0.assetId == id && $0.state == .done } }.map { ($0.file, $0.version) }
     }
 
-    /// Tries files again that did not work.
+    /// Tries files again that did not work. With a RAW file, the main file waits again as well:
+    /// it stands for the whole photo, and this run may end before it gets there.
     public func forgetFailures() throws {
         try lock.withLock {
-            known = known.filter { $0.value.state != .failed }
+            for file in known.filter({ $0.value.state == .failed }).keys {
+                known[file] = nil
+                if file.hasSuffix(Self.raw) { known[String(file.dropLast(Self.raw.count))]?.state = .open }
+            }
             try rewrite()
         }
     }

@@ -544,6 +544,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
     pixelWidth: item.width ?? existing?.pixelWidth ?? null,
+    turn: item.turn ?? existing?.turn,
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'

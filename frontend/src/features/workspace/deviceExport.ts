@@ -42,8 +42,8 @@ export async function toFile(canvas: HTMLCanvasElement, name: string, quality = 
 
 /** In full size if the phone still has the file that was backed up, otherwise from the preview. */
 async function loadLarge(photo: Photo, adjustments: QuickFixState | null, signal: AbortSignal) {
-  // Only the server develops RAW files.
-  if (photo.type !== 'RAW' && isNative()) {
+  // Only the server develops RAW files, and the edits are for the turned photo.
+  if (photo.type !== 'RAW' && !photo.turn && isNative()) {
     try {
       const original = phoneOriginal(photo.id, DEVICE_MEGAPIXELS * 1_000_000)
       return await loadPhoto(photo, adjustments, signal, original)

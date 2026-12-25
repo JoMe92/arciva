@@ -41,10 +41,20 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "helper", "restore", "database", "menu"],
+        choices=[
+            "window",
+            "serve",
+            "helper",
+            "storage",
+            "restore",
+            "database",
+            "menu",
+        ],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
         "helper: work on the photos of an Arciva on another computer. "
+        "storage: keep the originals of an Arciva that runs somewhere else, see "
+        "`arciva storage --help`. "
         "restore: bring back the last backup, or take over from another server. "
         "database: show where the database is, or move it to a faster disk. "
         "menu: add Arciva to the menu of a Linux desktop.",
@@ -80,6 +90,11 @@ def _parser() -> argparse.ArgumentParser:
     helper.add_argument(
         "--hours",
         help='when it helps, such as "22:00-07:00", or "always". It is remembered',
+    )
+    helper.add_argument(
+        "--originals",
+        help="the folder of the storage at home, if this computer can open it, or "
+        '"none". It is remembered',
     )
     helper.add_argument("--try-graphics", action="store_true", help=argparse.SUPPRESS)
     helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
@@ -227,6 +242,18 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
     return 0
 
 
+def _storage(arguments: list[str]) -> int:
+    """Has actions of its own, see `backend/storage_agent`."""
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--data-dir", type=Path)
+    known, _ = early.parse_known_args(arguments)
+    data_dir = (known.data_dir or default_data_dir()).expanduser().absolute()
+    prepare(data_dir / "storage")
+    from backend.storage_agent.__main__ import main as keep_originals
+
+    return keep_originals(arguments, data_dir)
+
+
 def _tell(message: str, *, in_window: bool) -> None:
     print(message, file=sys.stderr)
     if in_window and sys.platform == "win32" and getattr(sys, "frozen", False):
@@ -241,6 +268,9 @@ def main(arguments: list[str] | None = None) -> int:
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    given = sys.argv[1:] if arguments is None else arguments
+    if given[:1] == ["storage"]:
+        return _storage(given[1:])
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.mode == "menu":
@@ -275,6 +305,7 @@ def main(arguments: list[str] | None = None) -> int:
             background=options.background,
             graphics=options.graphics,
             hours=options.hours,
+            originals=options.originals,
         )
     if options.mode == "database":
         return database.run(data_dir, options.move_to, options.forget)

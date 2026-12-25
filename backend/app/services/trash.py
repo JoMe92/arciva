@@ -183,7 +183,8 @@ def _remove_files(
     for asset_id, sha256, key in photos:
         storage.remove_temp(asset_id)
         try:
-            original = storage.path_from_key(key)
+            # Also if the file is only at home. It is put aside there, too.
+            original = storage.place_of(key)
         except ValueError:
             original = None
         if original:

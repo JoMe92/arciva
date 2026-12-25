@@ -99,6 +99,17 @@ public enum PageRequest: Equatable {
         return kept
     }
 
+    /// The server sends such rules with its pages, but this page comes from the app. So nobody can
+    /// smuggle in a script. The app for Android has the same rules in `build.gradle.kts`.
+    public static func withRules(_ page: Data) -> Data {
+        let rules = "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
+            + "object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
+        let head = "<head>"
+        return Data(String(decoding: page, as: UTF8.self).replacingOccurrences(
+            of: head, with: "\(head)<meta http-equiv=\"Content-Security-Policy\" content=\"\(rules)\">"
+        ).utf8)
+    }
+
     public static func type(ofFile path: String) -> String {
         let types = [
             "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",

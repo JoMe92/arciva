@@ -748,6 +748,9 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
 ):
     monkeypatch.setenv("TZ", "Europe/Berlin")
     time.tzset()
+    # Connections to PostgreSQL learn the zone when they are made.
+    engine = TestSessionLocal.kw["bind"]
+    await engine.dispose()
     try:
         async with TestSessionLocal() as db:
             db.add(
@@ -776,6 +779,7 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
     finally:
         monkeypatch.undo()
         time.tzset()
+        await engine.dispose()
 
 
 @pytest.mark.asyncio

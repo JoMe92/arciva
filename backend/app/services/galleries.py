@@ -23,7 +23,7 @@ from .. import models, schemas
 from ..db import SessionLocal
 from ..resources import RENDERED_AT_ONCE
 from ..storage import PosixStorage
-from . import export_jobs, render_slots
+from . import export_jobs, home_files, render_slots
 
 logger = logging.getLogger("arciva.galleries")
 
@@ -137,7 +137,7 @@ async def _render(
     loop = asyncio.get_running_loop()
     copies = []
     for number, (photo_id, asset_id) in enumerate(zip(photo_ids, sources), start=1):
-        source = storage.path_from_key(assets[asset_id].storage_uri)
+        source = await home_files.bring(storage, assets[asset_id].storage_uri)
         if source is None or not source.is_file():
             raise RuntimeError(f"The file of {asset_id} is missing")
         edited_id, photo_edits, turn = export_jobs.edits_to_render(

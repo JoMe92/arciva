@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import sys
 import uuid
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -798,6 +799,26 @@ def test_as_many_photos_as_the_computer_can_take():
     assert resources.photos_at_once(2, 0) == 1
 
 
+@pytest.mark.asyncio
+async def test_a_larger_server_develops_several_photos(monkeypatch):
+    # Two that develop, and this test.
+    meeting = asyncio.Barrier(3)
+
+    async def develop_next() -> bool:
+        await meeting.wait()
+        return True
+
+    monkeypatch.setattr(raw_development, "DEVELOPED_AT_ONCE", 2)
+    monkeypatch.setattr(raw_development, "develop_next", develop_next)
+    work = asyncio.create_task(raw_development.develop_forever(lambda: True))
+    async with asyncio.timeout(10):
+        await meeting.wait()
+    work.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await work
+    assert len(asyncio.all_tasks()) == 1
+
+
 def test_a_container_can_have_less_than_the_computer(tmp_path, monkeypatch):
     monkeypatch.setattr(resources, "_CONTROL_GROUP", tmp_path)
     cores, memory = resources.core_count(), resources.memory_bytes()
@@ -819,3 +840,60 @@ def test_only_this_user_reads_the_login(tmp_path):
         assert (tmp_path / "new" / "login.json").stat().st_mode & 0o077 == 0
     helper_login.forget(tmp_path / "new")
     assert helper_login.load(tmp_path / "new") is None
+
+
+@pytest.mark.asyncio
+async def test_a_helper_beside_the_storage_takes_the_original_there(
+    run, raw_photo, load, tmp_path, TestSessionLocal
+):
+    photo = await raw_photo(0.595)
+    # As it is after the import.
+    photo = await load(models.Asset, photo.id)
+    original = PosixStorage.from_env().path_from_key(photo.storage_uri)
+    # The storage has the names of today, which photos of tests lack.
+    key = f"originals/a/2024/{original.stem}.dng"
+    there = tmp_path / "nas" / "a/2024" / f"{original.stem}.dng"
+    there.parent.mkdir(parents=True)
+    there.write_bytes(original.read_bytes())
+    moment = datetime.now(timezone.utc)
+    async with TestSessionLocal() as db:
+        agent = models.StorageAgent(
+            name="NAS",
+            public_key="",
+            folder_mark="0" * 32,
+            commitment="",
+            number="",
+            confirmed_at=moment,
+        )
+        db.add(agent)
+        await db.flush()
+        db.add(
+            models.HomeCopy(
+                agent_id=agent.id,
+                asset_id=photo.id,
+                key=key,
+                size=there.stat().st_size,
+                sha256=hashlib.sha256(there.read_bytes()).hexdigest(),
+                stored_at=moment,
+                checked_at=moment,
+            )
+        )
+        await db.commit()
+    try:
+        async with run(originals=tmp_path / "nas") as helper:
+            await _until(lambda: helper.status.done == 1)
+            loaded = [p for p in helper.server.requests if p.endswith("/original")]
+            assert not loaded
+        assert (await load(models.Asset, photo.id)).developed is None
+        # Another file with this name is not used.
+        there.write_bytes(b"x" * there.stat().st_size)
+        other = program.HelperProgram(None, tmp_path, originals=tmp_path / "nas")
+        known = {"key": key, "size": there.stat().st_size, "sha256": "0" * 64}
+        assert not other._take_from_home(known, tmp_path / "out")
+        assert not other._take_from_home({**known, "key": "../x"}, tmp_path / "out")
+        assert not other._take_from_home(None, tmp_path / "out")
+    finally:
+        async with TestSessionLocal() as db:
+            await db.execute(delete(models.HomeCopy))
+            await db.execute(delete(models.StorageAgent))
+            await db.commit()

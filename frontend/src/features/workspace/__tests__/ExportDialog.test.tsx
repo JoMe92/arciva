@@ -9,6 +9,8 @@ vi.mock('../../../shared/api/exports', () => ({
   exportAsImages: vi.fn(),
   exportSelectedPhotos: vi.fn(),
 }))
+const home = vi.hoisted(() => ({ connected: false, there: true }))
+vi.mock('../../../shared/hooks/useHomeWaiting', () => ({ useHomeWaiting: () => home }))
 vi.mock('../../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 
 const photo = (id: string) => ({ id, name: `${id}.jpg`, type: 'JPEG' }) as unknown as Photo
@@ -84,6 +86,24 @@ describe('ExportDialog', () => {
     expect(screen.getByRole('dialog', { name: 'Export all 2 photos' })).toBeTruthy()
     expect(screen.getByText(/ZIP archive/)).toBeTruthy()
     expect(purpose(/Full size/).checked).toBe(true)
+  })
+
+  it('stores the photos at home, if there is a storage', async () => {
+    const choice = () => screen.queryByRole('checkbox', { name: /Store on the storage at home/ })
+    open([photo('a')])
+    expect(choice()).toBeNull()
+    cleanup()
+    home.connected = true
+    try {
+      open([photo('a')])
+      fireEvent.click(choice()!)
+      start()
+      expect(await screen.findByText(/It goes to the folder arciva-exports/)).toBeTruthy()
+      expect(vi.mocked(exportSelectedPhotos).mock.calls[0][0].toHome).toBe(true)
+      expect(triggerBrowserDownload).not.toHaveBeenCalled()
+    } finally {
+      home.connected = false
+    }
   })
 
   it('hands several photos to the share sheet of a phone without a download', async () => {

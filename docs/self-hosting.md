@@ -186,15 +186,16 @@ A server with a public address is found within hours, and passwords are tried al
 5. Let the system install its updates itself, for example with `unattended-upgrades`, and log in to the server with SSH keys only.
 6. Look at **Activity of all accounts** from time to time.
 
-There are three ways to combine a server at home with the internet. There is always one server, as two cannot share a library:
+There are four ways to combine your home with the internet. There is always one server, as two cannot share a library:
 
 | Way | Good for | Keep in mind |
 | --- | --- | --- |
 | Server at home, reached with Tailscale | Your own devices. **Recommended** | Nobody else can open your galleries |
 | Server at home, with a small proxy or tunnel on a rented computer | Galleries for others | Works only while the server and your connection are on. Your upload sets the speed |
 | Server on a rented computer, your computers at home as [helpers](helpers.md) | A slow or changing connection at home | All photos are with the provider. You pay for the space, and originals go up and down again. You need a backup somewhere else |
+| Server on a rented computer, [originals at home](home-storage.md) | The same, with your own NAS | New. Full size and exports need your connection at home |
 
-Arciva has no instructions for a certain provider, and the last two ways were not tried with one. App and worker need the same media folder, so both have to run on the same computer.
+How to set up a rented server is in [A server on the internet](public-server.md). The last three ways were not tried with a provider yet. App and worker need the same media folder, so both have to run on the same computer.
 
 Do not offer Arciva to the public, where anybody can get an account. It is not made for that, and nobody independent has examined its security.
 

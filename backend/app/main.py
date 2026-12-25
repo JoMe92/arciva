@@ -51,6 +51,7 @@ from .routers import (
     galleries,
     helper_work,
     helpers,
+    home_storage,
     helping,
     auth,
     ai,
@@ -58,13 +59,14 @@ from .routers import (
     network,
     processing,
     storage_space,
+    storage_work,
     things,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
-from .originals import OriginalsUnavailable
+from .originals import OriginalLost, OriginalsUnavailable
 from .resources import RENDERED_AT_ONCE
-from .services import annotations, identity, jobs, setup_code
+from .services import annotations, home_orders, identity, jobs, setup_code
 from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
 from .version import VERSION
@@ -232,9 +234,11 @@ def create_app() -> FastAPI:
         async with db.SessionLocal() as session:
             await setup_code.announce(session)
         exports = asyncio.create_task(export_jobs_service.continue_unfinished())
+        home = asyncio.create_task(home_orders.look_after_forever())
         if s.redis_url:
             yield
             exports.cancel()
+            home.cancel()
             await annotations.finish_writing()
             await jobs.close()
             return
@@ -247,6 +251,7 @@ def create_app() -> FastAPI:
             yield
         finally:
             exports.cancel()
+            home.cancel()
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
@@ -289,6 +294,10 @@ def create_app() -> FastAPI:
     async def originals_unavailable(_request, exc: OriginalsUnavailable):
         return JSONResponse({"detail": str(exc)}, status_code=503)
 
+    @app.exception_handler(OriginalLost)
+    async def original_lost(_request, exc: OriginalLost):
+        return JSONResponse({"detail": str(exc)}, status_code=404)
+
     app.include_router(auth.router)
     app.include_router(project_backups.router)
     app.include_router(projects.router)
@@ -319,6 +328,8 @@ def create_app() -> FastAPI:
     app.include_router(helpers.router)
     app.include_router(backups.router)
     app.include_router(helper_work.router)
+    app.include_router(home_storage.router)
+    app.include_router(storage_work.router)
     app.include_router(helping.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)

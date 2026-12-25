@@ -8,7 +8,7 @@ Arciva backs up its database by itself every night. While photos are imported, i
 | --- | --- |
 | Projects, ratings, edits, people, galleries and accounts | Yes |
 | Masks of edits, and lookup tables | Yes |
-| Music for films | **No**, only its title. Upload the same file again, and your films have it back |
+| Music for films | Yes, if the backups are on another drive or you have a [storage at home](home-storage.md). Otherwise only its title: upload the same file again, and your films have it back |
 | Photos | **No.** Back up their drive yourself, for example with the backup of the NAS |
 | Previews | No. Arciva makes them again |
 | `SECRET_KEY` | No. [Keep it yourself](#keep-the-key) |
@@ -20,12 +20,14 @@ A backup counts only after it was copied, compared and checked. If an attempt fa
 ## Where backups are
 
 - **With [a drive for the originals](network-storage.md):** in the folder `arciva-backups` on it. There is nothing to set.
-- **Without one:** in `backups` in the media folder, on the same disk as Arciva. This helps against mistakes, but not when the disk breaks. The page warns about it.
+- **Without one:** in `backups` in the media folder, on the same disk as Arciva. This helps against mistakes, but not when the disk breaks. The page warns about it, unless a [storage at home](home-storage.md) has a copy.
 - **Another folder:** set `BACKUP_DIR`, see [Configuration](configuration.md#files). The folder has to exist. With Docker, add it to `app` and `worker` like the folder for the originals.
 
 On another drive, Arciva keeps the last backup of 7 days, 4 weeks and 6 months. On its own disk it keeps 3.
 
 The backups are not encrypted, and contain all accounts. Give nobody else access to the folder. Also keep a copy in another place, see [Operations](self-hosting.md#backup).
+
+If the [originals are at home](home-storage.md), the storage there also fetches each backup and decides itself which ones it keeps, so nobody can delete them from the server.
 
 ## Keep the key
 

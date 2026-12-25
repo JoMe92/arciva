@@ -118,6 +118,8 @@ docker run --rm -it -v arciva-helper:/data ghcr.io/jome92/arciva:VERSION \
 docker run -d --restart unless-stopped -v arciva-helper:/data ghcr.io/jome92/arciva:VERSION helper
 ```
 
+If the [originals are at home](home-storage.md) and this computer can open their folder, add `--originals /mnt/photos` once. The helper then takes them from there. On the computer of the storage itself, it does so without being told.
+
 ## Security
 
 - A helper sees photos of **all accounts** of the server. Only connect computers that belong to you.

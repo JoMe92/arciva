@@ -1233,6 +1233,82 @@ class Lease(Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class StorageAgent(Base):
+    """A storage at another place that has the originals, such as a NAS at home."""
+
+    __tablename__ = "storage_agents"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Its private part never leaves the other place.
+    public_key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Of its folder. The same folder can be connected again, another one cannot.
+    folder_mark: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The first one, which the originals are fetched from. Others only have copies.
+    is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: What the storage has fixed before it knew `number`, see `services/home_words.py`.
+    commitment: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Of this server, made for this connection.
+    number: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Null until the storage has shown its own number.
+    words: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    #: When the owner has compared the words. Nothing is sent before.
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    system: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    version: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: What it says about itself: free space, its limits, what waits for somebody.
+    status: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    #: Name of the last backup of the database that it has, and when it got it.
+    last_backup: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    last_backup_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class HomeCopy(Base):
+    """An original as a storage at home has it. Stays when the photo is deleted, until
+    the file there has been put aside."""
+
+    __tablename__ = "home_copies"
+    __table_args__ = (
+        Index("ix_home_copies_checked", "agent_id", "checked_at"),
+        Index("ix_home_copies_here", "agent_id", "here", "stored_at"),
+        # A new photo must not get a name that a file there still has.
+        Index("ix_home_copies_key", text("lower(key)")),
+        Index("ix_home_copies_target", text("lower(target)")),
+    )
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("storage_agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: On purpose without a foreign key.
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True)
+    #: Where it is there. Differs from the photo until it was moved there as well.
+    key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Where it may be as well, while nobody knows whether it was moved.
+    target: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Of the file as it was sent, which can differ from that of the photo.
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: Whether this server has the file as well. Only kept for the main storage.
+    here: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Whether its .xmp file there is as new as the one here.
+    noted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: missing or damaged, as the last check has found.
+    problem: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
+
 class WorkTrouble(Base):
     """Work that did not succeed at once. Gone as soon as it does."""
 
@@ -1307,6 +1383,8 @@ class ExportJob(Base):
     artifact_filename: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     artifact_size: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: "waiting" or "done", if it goes to the storage at home.
+    home_state: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     # Names of photos that could not be read and are missing in the export.
     skipped: Mapped[Optional[list[str]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=True

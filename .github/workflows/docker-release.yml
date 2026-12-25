@@ -22,6 +22,9 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/docker-check.yml
+    with:
+      # A new build of an old version is better than the old one, even with a finding.
+      scan: ${{ github.event_name == 'release' }}
 
   publish:
     needs: check
@@ -37,6 +40,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Get the interface
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

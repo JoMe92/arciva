@@ -214,7 +214,8 @@ async def logout(
 ):
     await delete_session(db, session_ctx.session)
     await db.commit()
-    response = Response(status_code=204)
+    # The browser keeps previews for a day, also for the next person at this computer.
+    response = Response(status_code=204, headers={"Clear-Site-Data": '"cache"'})
     clear_session_cookie(response)
     return response
 

@@ -105,7 +105,7 @@ async def add(
                 await asyncio.to_thread(file.write, chunk)
         sha256 = digest.hexdigest()
         if known := await _with_checksum(db, user_id, sha256):
-            # A backup has only the entry, and not the file.
+            # A backup on the disk of the server has only the entry, and not the file.
             if not path_of(storage, known).exists():
                 replace_patiently(part, path_of(storage, known))
             return known

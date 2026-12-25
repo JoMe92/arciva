@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import unicodedata
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,9 +102,16 @@ def _close_file(database: Path) -> None:
         raise RestoreError("Arciva is running. Stop it first.")
 
 
-def _copy_edits(source: Path, target: Path, pattern: str) -> int:
+def _music(raw: Path) -> list[str]:
+    """The folder also has what was deleted before the backup. Nobody would count that."""
+    with closing(sqlite3.connect(raw)) as db:
+        rows = db.execute("SELECT user_id, id, suffix FROM sounds").fetchall()
+    return [f"{UUID(user)}/{UUID(sound)}{suffix}" for user, sound, suffix in rows]
+
+
+def _copy_files(source: Path, target: Path, wanted: Iterable[Path]) -> int:
     copied = 0
-    for path in source.glob(pattern):
+    for path in wanted:
         copy = target / path.relative_to(source)
         if path.is_file() and not path.name.startswith(".") and not copy.exists():
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -243,13 +250,17 @@ async def restore(
             kept = storage.root / f"{BEFORE}-{datetime.now():%Y%m%d-%H%M%S}.db"
             await backup_copy.copy_database(engine, kept)
             tell(f"What was here before is in {kept}")
-        for name, pattern, what in (
-            (backups.EDITS, "*/*", "masks of edits"),
-            (backups.TABLES, "*.lut", "lookup tables"),
+        edits, tables, music = (
+            backup.folder.parent / name
+            for name in (backups.EDITS, backups.TABLES, backups.MUSIC)
+        )
+        for source, files, what in (
+            (edits, edits.glob("*/*"), "masks of edits"),
+            (tables, tables.glob("*.lut"), "lookup tables"),
+            (music, [music / name for name in _music(raw)], "files with music"),
         ):
-            source = backup.folder.parent / name
             copied = await asyncio.to_thread(
-                _copy_edits, source, storage.root / name, pattern
+                _copy_files, source, storage.root / source.name, files
             )
             tell(f"{copied} {what}")
         await engine.dispose()

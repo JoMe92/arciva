@@ -290,6 +290,12 @@ class Asset(Base):
             postgresql_where=text("developed IS false"),
         ),
         Index(
+            "ix_assets_turn_due",
+            "id",
+            sqlite_where=text("turn_due IS 1"),
+            postgresql_where=text("turn_due IS true"),
+        ),
+        Index(
             "ix_assets_not_indexed",
             "status",
             sqlite_where=text("search_terms IS NULL"),
@@ -389,6 +395,12 @@ class Asset(Base):
     )
     # False while a new RAW photo is shown with the picture of the camera.
     developed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # True until the worker has looked whether a new photo lies on its side.
+    turn_due: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # Last time a maintenance job found nothing to work with, see `given_up`.
+    given_up_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Lets open pages ask for what is new. NULL for photos of earlier versions.
     changed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, default=_now, onupdate=_now

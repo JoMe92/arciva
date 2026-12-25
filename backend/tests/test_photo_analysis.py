@@ -252,7 +252,7 @@ async def test_older_photo_is_turned_here_before_it_is_sent(
 
     monkeypatch.setattr(analysis, "look_at", look_at)
     monkeypatch.setattr(upright, "is_available", lambda: True)
-    monkeypatch.setattr(upright, "find_turn", lambda _: 1)
+    monkeypatch.setattr(upright, "find_turn", lambda *_: 1)
     await analysis.analyze_waiting({})
     detail = (await client.get(f"/v1/assets/{asset.id}")).json()
     assert (seen, detail["width"], detail["height"]) == ([True], 404, 643)

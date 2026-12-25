@@ -24,17 +24,36 @@ class LocalJobs:
         self._concurrency = max(1, concurrency)
         self._functions = {f.__name__: f for f in worker.WorkerSettings.functions}
         # Within the same rank, the number keeps the order.
-        self._queue: asyncio.PriorityQueue[tuple[int, int, str, tuple[str, ...]]] = (
-            asyncio.PriorityQueue()
-        )
+        self._queue: asyncio.PriorityQueue[
+            tuple[int, int, str, tuple[str | None, ...]]
+        ] = asyncio.PriorityQueue()
         self._numbers = itertools.count()
         self._tasks: list[asyncio.Task[None]] = []
+        self._later: set[asyncio.Task[None]] = set()
         self._context: dict[str, Any] = {"redis": self}
 
-    async def enqueue_job(self, function: str, *args: str, first: bool = False) -> None:
+    async def enqueue_job(
+        self,
+        function: str,
+        *args: str | None,
+        first: bool = False,
+        _defer_by: float = 0,
+    ) -> None:
+        """Like that of arq, so that jobs need not know which one they have."""
         if function not in self._functions:
             raise ValueError(f"unknown job: {function}")
+        if _defer_by:
+            later = asyncio.create_task(self._enqueue_later(_defer_by, function, *args))
+            self._later.add(later)
+            later.add_done_callback(self._later.discard)
+            return
         self._queue.put_nowait((0 if first else 1, next(self._numbers), function, args))
+
+    async def _enqueue_later(
+        self, seconds: float, function: str, *args: str | None
+    ) -> None:
+        await asyncio.sleep(seconds)
+        await self.enqueue_job(function, *args)
 
     async def start(self) -> None:
         for asset_id in await worker.waiting_photos():
@@ -51,9 +70,10 @@ class LocalJobs:
             self._tasks.append(asyncio.create_task(repeating))
 
     async def stop(self) -> None:
-        for task in self._tasks:
+        tasks = [*self._tasks, *self._later]
+        for task in tasks:
             task.cancel()
-        await asyncio.gather(*self._tasks, return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
         self._tasks = []
         await worker.shutdown(self._context)
 

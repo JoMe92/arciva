@@ -5,7 +5,7 @@ import logging
 import os
 from datetime import datetime, timedelta
 from typing import Dict, Iterable, List, NamedTuple, Sequence, Tuple
-from uuid import UUID
+from uuid import UUID, uuid4
 from weakref import WeakValueDictionary
 
 from sqlalchemy import (
@@ -290,6 +290,23 @@ async def pair_photos(
 
 async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
     """Match all photos of a project."""
+    link, asset = models.ProjectAsset, models.Asset
+    photos = await db.execute(
+        select(asset.id, asset.original_filename)
+        .join(link, link.asset_id == asset.id)
+        .where(link.project_id == project_id)
+    )
+    raws = [
+        photo
+        for photo, name in photos
+        # Other names need a look at all photos, which comes at the end anyway.
+        if name.isascii() and _split(name)[1] == "raw"
+    ]
+    # In a large project, nobody else could save anything until all pairs are saved.
+    if len(raws) > _MOST_NAMES:
+        for start in range(0, len(raws), _MOST_NAMES):
+            await pair_photos(db, raws[start : start + _MOST_NAMES], project_id)
+    # Finds what is left, like pairs that are none any more.
     await _sync(db, project_id, None)
 
 
@@ -321,9 +338,11 @@ async def _sync(db: AsyncSession, project_id: UUID, changed: Changed | None) -> 
                         raise
 
 
-def _name_condition(names: set[str], dialect: str) -> ColumnElement[bool] | None:
-    """Photos with one of the names and any extension, None if only a look at all
-    photos can tell.
+def _name_condition(
+    user_id: UUID, names: set[str], dialect: str
+) -> ColumnElement[bool] | None:
+    """Photos of the user with one of the names and any extension, None if only a look
+    at all photos can tell.
 
     Spaces around a name do not count, but only those of the changed photos are seen.
     """
@@ -344,9 +363,14 @@ def _name_condition(names: set[str], dialect: str) -> ColumnElement[bool] | None
     column: ColumnElement[str] = literal_column(models.FILE_NAME, String)
     if dialect == "postgresql":
         column = column.collate("C")
-    # "/" is the character after ".".
+    owner = models.Asset.user_id == user_id
+    # "/" is the character after ".". SQLite only looks each name up in the index if the
+    # user is in each part. Otherwise it compares every photo with every name.
     return or_(
-        *(and_(column >= f"{stem}.", column < f"{stem}/") for stem in sorted(stems))
+        *(
+            and_(owner, column >= f"{stem}.", column < f"{stem}/")
+            for stem in sorted(stems)
+        )
     )
 
 
@@ -354,15 +378,13 @@ async def _possible_photos(
     db: AsyncSession, project_id: UUID, changed: Changed
 ) -> set[UUID] | None:
     """All photos whose pair may be another one now, None for the whole project."""
-    names = _name_condition(changed.names, db.get_bind().dialect.name)
-    if names is None:
+    photos = _name_condition(changed.user_id, changed.names, db.get_bind().dialect.name)
+    if photos is None:
         return None
     found = set(changed.asset_ids)
     found.update(
         await db.scalars(
-            select(models.Asset.id).where(
-                models.Asset.user_id == changed.user_id, names
-            ),
+            select(models.Asset.id).where(photos),
             execution_options=_WITH_REMOVED,
         )
     )
@@ -495,14 +517,15 @@ async def _update_pairs(
             jpeg_asset.original_filename or raw_asset.original_filename or key,
         )
         if pair is None:
+            # Saved together at the end. One by one, others could not write for long.
             pair = models.ProjectAssetPair(
+                id=uuid4(),
                 project_id=project_id,
                 basename=basename,
                 jpeg_asset_id=jpeg_asset.id,
                 raw_asset_id=raw_asset.id,
             )
             db.add(pair)
-            await db.flush()
             existing_by_key[key] = pair
             existing_by_asset[jpeg_asset.id] = pair
             existing_by_asset[raw_asset.id] = pair
@@ -544,6 +567,7 @@ async def _update_pairs(
 
     await _share_ratings(db, new_pairs)
     if links:
+        await db.flush()
         await _set_pairs(db, links)
         changed = True
 

@@ -28,6 +28,7 @@ from ..originals import LocationState
 from ..storage import ORIGINALS_KEY, PosixStorage, placeholder
 from . import fresh_originals
 from .annotations import sidecar_path
+from .given_up import may_be_tried, note_given_up
 
 logger = logging.getLogger("arciva.places")
 
@@ -386,6 +387,7 @@ async def _move(db: AsyncSession, storage: PosixStorage, asset_id: UUID) -> bool
             return False
         await asyncio.to_thread(storage.location.check_now)
         if not storage.has_original(row.storage_uri):
+            await note_given_up(db, [asset_id])
             return False
         new = await _choose(
             db, storage, asset_id, folder, row.original_filename, row.taken_at
@@ -432,6 +434,9 @@ async def _misplaced(
             )
             if since:
                 query = query.where(asset.changed_at > since)
+            elif not earlier_too:
+                # Those that a user changes are always looked at.
+                query = query.where(may_be_tried(datetime.now(timezone.utc)))
             if last:
                 query = query.where(asset.id > last)
             rows = (await db.execute(query, execution_options=INCLUDE_DELETED)).all()
@@ -474,11 +479,14 @@ async def arrange(
     return moved
 
 
-async def arrange_forever() -> None:
+async def arrange_forever(is_quiet: Callable[[], bool]) -> None:
     """Runs beside the jobs of the worker. Dates change in many ways."""
     since: datetime | None = None
     while True:
         await asyncio.sleep(WATCH_SECONDS)
+        if since is None and not is_quiet():
+            # The first look goes through all photos, and an import would wait for it.
+            continue
         try:
             storage = PosixStorage.from_env()
             if await asyncio.to_thread(storage.location.state) == (

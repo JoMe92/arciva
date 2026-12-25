@@ -556,6 +556,8 @@ class BegunUploadOut(BaseModel):
     existing_id: Optional[UUID] = None
     # Why this file cannot be sent. The others can.
     error: Optional[str] = None
+    # 413 if the file is too large, 507 if there is no space left for it.
+    status: Optional[int] = None
 
 
 class UploadsBeginOut(BaseModel):

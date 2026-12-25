@@ -152,10 +152,14 @@ async def begin_uploads(
     answer = []
     for error in errors:
         if error:
-            answer.append(schemas.BegunUploadOut(error=error))
+            answer.append(schemas.BegunUploadOut(error=error, status=413))
             continue
         one = next(begun)
-        if one.upload.duplicate_id:
+        if isinstance(one, HTTPException):
+            answer.append(
+                schemas.BegunUploadOut(error=one.detail, status=one.status_code)
+            )
+        elif one.upload.duplicate_id:
             done = await _finish(db, storage, uploads.OpenUpload(one.upload, one.asset))
             answer.append(
                 schemas.BegunUploadOut(existing_id=done.get("asset_id", one.asset.id))

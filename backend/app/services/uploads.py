@@ -7,7 +7,7 @@ import hashlib
 import hmac
 import logging
 import secrets
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -65,6 +65,34 @@ class Begun(NamedTuple):
     asset: models.Asset
 
 
+async def _refuse_too_much(
+    db: AsyncSession,
+    user_id: UUID,
+    files: Sequence[schemas.UploadInitIn],
+    existing: Mapping[str, UUID | None],
+) -> dict[int, HTTPException]:
+    """Why files do not fit, by their place in the list.
+
+    What is announced takes its space at once. If all files were announced although only
+    some fit, each of them would find the space of the others taken, and none arrived.
+    """
+    new = [at for at, info in enumerate(files) if info.sha256 not in existing]
+    if not new:
+        return {}
+    try:
+        room = await room_for(db, user_id)
+    except HTTPException as exc:
+        return dict.fromkeys(new, exc)
+    refused = {}
+    for at in new:
+        try:
+            room.check(files[at].size_bytes)
+            room.take(files[at].size_bytes)
+        except HTTPException as exc:
+            refused[at] = exc
+    return refused
+
+
 async def begin(
     db: AsyncSession,
     storage: PosixStorage,
@@ -72,8 +100,11 @@ async def begin(
     files: Sequence[schemas.UploadInitIn],
     *,
     project_id: UUID | None = None,
-) -> list[Begun]:
-    """Announce files, in one transaction. The answer has the same order."""
+) -> list[Begun | HTTPException]:
+    """Announce files, in one transaction. The answer has the same order.
+
+    Files without space get an error in it. It is raised if that is so for all of them.
+    """
     checksums = [info.sha256 for info in files if info.sha256]
     existing = {
         known.sha256: known.asset_id
@@ -81,10 +112,10 @@ async def begin(
         # Somebody who imports a photo from the trash wants it back.
         if known.state in (FileState.PRESENT, FileState.TRASHED)
     }
-    new = [info.size_bytes for info in files if info.sha256 not in existing]
-    if new:
-        # Whether all of them fit is checked while they arrive.
-        (await room_for(db, user_id)).check(max(new))
+    refused = await _refuse_too_much(db, user_id, files, existing)
+    if len(refused) == len(files):
+        raise refused[0]
+    accepted = [info for at, info in enumerate(files) if at not in refused]
 
     assets = [
         models.Asset(
@@ -95,7 +126,7 @@ async def begin(
             status=models.AssetStatus.UPLOADING,
             format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
         )
-        for info in files
+        for info in accepted
     ]
     db.add_all(assets)
     await db.flush()
@@ -112,7 +143,7 @@ async def begin(
         db.add_all(new_state(link) for link in links)
 
     begun = []
-    for info, asset in zip(files, assets, strict=True):
+    for info, asset in zip(accepted, assets, strict=True):
         if folder := remember_folder(asset, info.folder):
             db.add(folder)
         token = secrets.token_urlsafe(24)
@@ -134,7 +165,8 @@ async def begin(
             asset.mime,
             upload.duplicate_id,
         )
-    return begun
+    answers = iter(begun)
+    return [refused.get(at) or next(answers) for at in range(len(files))]
 
 
 async def find(db: AsyncSession, asset_id: UUID, user_id: UUID) -> OpenUpload | None:

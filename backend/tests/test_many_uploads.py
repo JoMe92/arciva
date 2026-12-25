@@ -12,6 +12,8 @@ from backend.app import models
 from backend.app.services import jobs
 from backend.app.storage import PosixStorage
 
+from test_broken_uploads import space_left  # noqa: F401
+
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 
 
@@ -135,7 +137,7 @@ async def test_known_files_are_finished_and_large_ones_named(
     project = (await client.post("/v1/projects", json={"title": "Again"})).json()["id"]
     huge = {**_info(b""), "size_bytes": 10**12}
     answers = await begin([huge, _info(known), _info(new)], project)
-    assert "larger than" in answers[0]["error"]
+    assert "larger than" in answers[0]["error"] and answers[0]["status"] == 413
     assert answers[1]["existing_id"] == str(asset_id)
     assert answers[1]["upload"] is None
     assert answers[2]["upload"]["known"] is False
@@ -146,6 +148,38 @@ async def test_known_files_are_finished_and_large_ones_named(
             )
         )
         assert set(links) == {asset_id, uuid.UUID(answers[2]["upload"]["asset_id"])}
+
+
+@pytest.mark.asyncio
+async def test_what_fits_into_the_space_of_the_account_arrives(
+    client, begin, put, queued, space_left  # noqa: F811
+):
+    photos = [_photo() for _ in range(3)]
+    size = max(len(data) for data in photos)
+    video = {**_info(b"", "a.mp4"), "size_bytes": 10 * size}
+    video.pop("sha256")
+    await space_left(2 * size)
+
+    answers = await begin([video, *map(_info, photos)])
+    # Neither a file that is too large stops the others, nor the last of the photos.
+    assert [answer["status"] for answer in answers] == [507, None, None, 507]
+    assert "space for this account is used up" in answers[0]["error"]
+    for answer, data in zip(answers[1:3], photos, strict=False):
+        assert (await put(answer["upload"], data))["status"] == "QUEUED"
+
+    body = {"files": [_info(photos[2])]}
+    assert (await client.post("/v1/uploads/begin", json=body)).status_code == 507
+
+
+@pytest.mark.asyncio
+async def test_known_files_need_no_space(begin, put, queued, space_left):  # noqa: F811
+    known = _photo()
+    [first] = await begin([_info(known)])
+    await put(first["upload"], known)
+    await space_left(-1)
+    answers = await begin([_info(_photo()), _info(known)])
+    assert answers[0]["status"] == 507
+    assert answers[1]["existing_id"] == first["upload"]["asset_id"]
 
 
 @pytest.mark.asyncio

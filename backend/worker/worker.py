@@ -425,8 +425,10 @@ async def _ingest_asset(asset_id: str):
                 and raw_result.can_be_shown
             )
 
+            why_unreadable: str | None = None
+
             async def _pixels():
-                nonlocal raw_preview_bytes, develop_later
+                nonlocal raw_preview_bytes, develop_later, why_unreadable
                 try:
                     if develop_later:
                         photo = await _process_photo_async(raw_preview_bytes)
@@ -460,6 +462,9 @@ async def _ingest_asset(asset_id: str):
                 except ValueError as exc:
                     logger.warning(
                         "ingest_asset: cannot decode asset=%s error=%s", asset_id, exc
+                    )
+                    why_unreadable = await asyncio.to_thread(
+                        broken_photos.why_unreadable, source_path, exc
                     )
                     return None
 
@@ -514,7 +519,9 @@ async def _ingest_asset(asset_id: str):
                     # Not comparable to those of other RAW photos.
                     pixel_hash = None
             else:
-                warnings.append("DERIVATIVES_FAILED")
+                warnings.append(broken_photos.NO_PICTURE)
+                if why_unreadable:
+                    warnings.append(why_unreadable)
             if processed and await asyncio.to_thread(
                 broken_photos.ends_too_early, source_path
             ):

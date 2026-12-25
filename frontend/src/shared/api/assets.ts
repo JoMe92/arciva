@@ -240,6 +240,10 @@ export async function getAsset(
   return isKept(res) ? { ...detail, kept: true } : detail
 }
 
+/** Reads the file of a photo again, like after the import. */
+export const reprocessAsset = (assetId: string) =>
+  request<AssetDetail>(`/v1/assets/${assetId}/reprocess`, { method: 'POST' })
+
 export async function updateAssetPreview(
   projectId: string,
   assetId: string,

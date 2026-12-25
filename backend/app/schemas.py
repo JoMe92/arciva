@@ -907,6 +907,9 @@ class PhotosTurn(BaseModel):
 class BrokenPhoto(BaseModel):
     asset_id: UUID
     name: str
+    # Codes that say what is wrong.
+    warnings: list[str]
+    projects: list[UUID]
 
 
 class ProcessingState(BaseModel):

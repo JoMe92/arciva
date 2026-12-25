@@ -118,7 +118,7 @@ export function InspectorPanel({
   about,
   metadataSummary,
   metadataRows,
-  metadataWarnings,
+  warnings,
   metadataLoading,
   metadataError,
   mode = 'sidebar',
@@ -147,7 +147,8 @@ export function InspectorPanel({
   about?: React.ReactNode
   metadataSummary: MetadataSummary | null
   metadataRows: InspectorField[]
-  metadataWarnings: string[]
+  /** What is wrong with the file. */
+  warnings?: React.ReactNode
   metadataLoading: boolean
   metadataError: string | null
   mode?: 'sidebar' | 'mobile'
@@ -423,18 +424,7 @@ export function InspectorPanel({
                     {metadataError ? (
                       <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p>
                     ) : null}
-                    {metadataWarnings.length ? (
-                      <ul className="space-y-1 rounded-[12px] border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] px-3 py-2 text-[11px] text-[var(--warning-text,#92400E)]">
-                        {metadataWarnings.map((warning) => (
-                          <li key={warning} className="flex items-start gap-2">
-                            <span className="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--warning-border,#F1C27D)] text-[11px]">
-                              !
-                            </span>
-                            <span className="flex-1 break-words">{warning}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
+                    {warnings}
                   </div>
                   {hasSelection && description ? (
                     <Description key={description} text={description} />

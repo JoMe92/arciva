@@ -16,6 +16,7 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
 import io.github.jome92.arciva.phone.PhonePlugin
+import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +26,9 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // The interface leaves room for the system bars itself. On a quick start, the WebView
+            // would hear of them too late, and the clock would cover the page.
+            .setPluginsConfiguration(JSONObject("""{"SystemBars": {"initialViewportFitValueHint": "cover"}}"""))
             .create()
         registerPlugins(
             listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java),

@@ -297,6 +297,29 @@ class AppTest {
     }
 
     @Test
+    fun closesWhatIsOpenBeforeItGoesBack() {
+        Server.save(context, origin)
+        open()
+        waitFor("page", "document.readyState", "\"complete\"")
+        run(
+            """(() => {
+                const dialog = document.createElement('div')
+                dialog.setAttribute('role', 'dialog')
+                dialog.textContent = 'open'
+                dialog.addEventListener('keydown', () => dialog.remove())
+                document.body.append(dialog)
+            })()""",
+        )
+        shell("input keyevent KEYCODE_BACK")
+        waitFor("closed dialog", "document.querySelector('[role=dialog]') === null")
+        // Then there is nothing left, and only an app in front answers.
+        shell("input keyevent KEYCODE_BACK")
+        val end = System.currentTimeMillis() + 30_000
+        while (run("1") != null && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertNull(run("1"))
+    }
+
+    @Test
     fun followsTheModeOfThePhone() {
         val dark = "matchMedia('(prefers-color-scheme: dark)').matches"
         try {

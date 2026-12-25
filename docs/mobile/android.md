@@ -77,6 +77,12 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 - **Calls:** the page can only call the plugins that are listed in `MainActivity.kt`. Those that Capacitor brings itself could send photos to any server, or replace the interface.
 - **Login:** it is never part of a backup of the phone. How the app recognizes its server without HTTPS stands under [Backup of the phone](#backup-of-the-phone).
 
+## As users of Android expect it
+
+- **Back** closes the menu or dialog that is open, then ends a selection or a crop, and only then goes to the page before. The app asks the page with the event `arciva:back`, see `frontend/src/shared/back.ts`. New dialogs work by themselves if they have `role="dialog"` and close with `Escape`. What a page does besides, it tells with `useBack`.
+- **Light and dark** follow the phone, unless the settings of Arciva say otherwise.
+- **The size of the text** follows the phone as well. Check new pages with 150 %.
+
 ## Get it from GitHub
 
 The workflow `android.yml` builds the app for every pull request that changes it. Open its run and download `arciva-debug-apk`. Each run signs with another key, so remove an older one from the device first.

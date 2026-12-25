@@ -41,6 +41,8 @@ class AppLock(private val activity: ComponentActivity, private val page: View) :
         hideFromOverview()
     }
 
+    val isLocked get() = cover != null
+
     /** Without a code, a phone has nothing to ask for. */
     val isPossible get() = activity.getSystemService(KeyguardManager::class.java).isDeviceSecure
     val isOn get() = isWanted(activity) && isPossible

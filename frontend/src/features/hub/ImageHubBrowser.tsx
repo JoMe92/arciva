@@ -85,6 +85,7 @@ import ContextMenu from '../../components/ContextMenu'
 import type { MenuItem } from '../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import { useBack } from '../../shared/back'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import {
   CalendarIcon,
@@ -494,6 +495,7 @@ export default function ImageHubBrowser({
       : null
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
+  useBack(picking && mode === 'page', () => setPicked(null))
   // Photos that are still loading would be missing without a notice.
   const selectable = useMemo(
     () =>

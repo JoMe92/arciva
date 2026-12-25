@@ -228,3 +228,25 @@ The page in the app SHALL only run scripts of the interface, and SHALL only call
 #### Scenario: Functions of the framework
 - **WHEN** the page calls a plugin that the interface does not use, such as requests to any address
 - **THEN** the app refuses
+
+### Requirement: Way back
+The button and the gesture "back" of the phone SHALL first close what lies above the page, then end what the page is busy with, and only then go to the page before.
+
+#### Scenario: Open settings
+- **WHEN** the settings are open, and the user goes back
+- **THEN** only the settings close
+
+#### Scenario: Selected photos
+- **WHEN** a user is selecting photos and goes back
+- **THEN** the selection ends, and the page stays
+
+#### Scenario: Dialog that is busy
+- **WHEN** a dialog cannot be closed because it is still working, and the user goes back
+- **THEN** it stays open
+
+### Requirement: Look of the phone
+Without another choice in the settings, the app SHALL be light or dark as the phone is, also when that changes while it is open.
+
+#### Scenario: Dark in the evening
+- **WHEN** the phone becomes dark while the app is open
+- **THEN** the app becomes dark, and the clock can still be read

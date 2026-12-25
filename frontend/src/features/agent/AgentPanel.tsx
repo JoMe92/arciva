@@ -8,6 +8,7 @@ import {
   type AgentTurn,
 } from '../../shared/api/agent'
 import { withBase } from '../../shared/api/base'
+import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../shared/trapTab'
 import { withReset } from '../ai/limitReset'
@@ -99,6 +100,8 @@ export default function AgentPanel() {
   const { compact } = useCompactLayout()
   const width = useAgentWidth()
   const full = useAgentFull()
+  // On a phone, the chat covers the page.
+  useBack(compact && !full, () => setAgentOpen(false))
 
   useEffect(() => {
     document.body.dataset.agent = 'open'

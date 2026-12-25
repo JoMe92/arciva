@@ -14,7 +14,7 @@ final class ServerPlugin: Plugin {
         switch method {
         case "connect":
             do {
-                Server.saved = try await Server.find(options["address"] as? String ?? "")
+                Server.save(try await Server.find(options["address"] as? String ?? ""))
             } catch let problem as ServerFinder.Problem {
                 throw PluginError(problem.text)
             }

@@ -6,7 +6,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        true
+        Server.watchNetwork()
+        return true
     }
 }
 
@@ -20,6 +21,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         open()
         window.makeKeyAndVisible()
     }
+
+    /// The device may have moved while the app was not running.
+    func sceneWillEnterForeground(_ scene: UIScene) { Server.networkMayHaveChanged() }
 
     /// Shows the interface for the server that is chosen now.
     func open() {

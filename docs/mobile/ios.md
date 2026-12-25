@@ -20,6 +20,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
 - WebKit loses files that a page sends to an app. So the interface sends their bytes instead, and large files in parts of 8 MB.
+- Without HTTPS, the app asks the server who it is before it sends the login, as the [app for Android](android.md) does (`ServerIdentity.swift`).
 
 ## Build it
 

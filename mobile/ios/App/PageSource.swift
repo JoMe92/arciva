@@ -5,6 +5,8 @@ import WebKit
 /// WebKit calls it on the main thread and wants its answers there.
 final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     private let origin: String?
+    /// Requests that wait until it is clear which server answers.
+    private var checks: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var running: [ObjectIdentifier: URLSessionDataTask] = [:]
     private var waiting: [Int: WKURLSchemeTask] = [:]
     private lazy var session = URLSession(configuration: Server.session.configuration, delegate: self, delegateQueue: .main)
@@ -27,10 +29,15 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             guard let origin, let request = PageRequest.forServer(task.request, origin: origin) else {
                 return answer(task, url, status: 503, type: "application/json", Data(#"{"detail": "No server is chosen."}"#.utf8))
             }
-            let load = session.dataTask(with: request)
-            running[ObjectIdentifier(task)] = load
-            waiting[load.taskIdentifier] = task
-            load.resume()
+            let check = Server.check(origin)
+            if check.isTrusted { return send(request, for: task) }
+            let key = ObjectIdentifier(task)
+            checks[key] = Task { @MainActor in
+                var problem: Error?
+                do { try await check.check() } catch { problem = error }
+                guard checks.removeValue(forKey: key) != nil else { return }
+                if let problem { refuse(task, url, problem) } else { send(request, for: task) }
+            }
         case .unknown:
             answer(task, url, status: 404, type: "text/plain", Data())
         }
@@ -38,9 +45,25 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
         // An answer after this would end the app.
+        if let check = checks.removeValue(forKey: ObjectIdentifier(task)) { return check.cancel() }
         guard let load = running.removeValue(forKey: ObjectIdentifier(task)) else { return }
         waiting[load.taskIdentifier] = nil
         load.cancel()
+    }
+
+    private func send(_ request: URLRequest, for task: WKURLSchemeTask) {
+        let load = session.dataTask(with: request)
+        running[ObjectIdentifier(task)] = load
+        waiting[load.taskIdentifier] = task
+        load.resume()
+    }
+
+    private func refuse(_ task: WKURLSchemeTask, _ url: URL, _ problem: Error) {
+        let isOther = problem as? ServerQuestion.Problem == .otherServer
+        let detail = isOther
+            ? "Another server answers at this address. If yours was set up anew, choose it again."
+            : "The server does not answer."
+        answer(task, url, status: isOther ? 502 : 504, type: "application/json", Data(#"{"detail": "\#(detail)"}"#.utf8))
     }
 
     private func answer(_ task: WKURLSchemeTask, _ url: URL, withFile path: String) {

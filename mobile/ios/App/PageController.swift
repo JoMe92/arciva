@@ -112,6 +112,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard let origin, let sent = PageRequest.forServer(request, origin: origin) else { return }
         Task { @MainActor in
             do {
+                try await Server.check(origin).check()
                 let (place, answer) = try await Server.session.download(for: sent)
                 guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 let file = try files.keep(place, name: answer.suggestedFilename ?? "file")

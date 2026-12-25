@@ -5,11 +5,17 @@ on:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
   push:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
 
 permissions:

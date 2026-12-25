@@ -288,6 +288,9 @@ async def mark_thing(
     settings = await photo_scan.load_settings(db, user.id)
     if not (settings.people if body.kind == thing_kinds.PERSON else settings.things):
         raise HTTPException(409, "Please turn on the recognition first.")
+    if thing.face_box and thing.subject_id is None:
+        await subjects.group_faces(db, user.id, [thing.id])
+        await db.refresh(thing)
     out = await _one_out(db, thing, asset.turn)
     await db.commit()
     return out

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import Text, cast, delete, func, select, update
+from sqlalchemy import Text, cast, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -72,10 +72,10 @@ async def queue_photos(
     query = select(models.Asset.id).where(
         models.Asset.user_id == user_id,
         models.Asset.status == models.AssetStatus.READY,
-        models.Asset.id.not_in(
-            select(models.PhotoAnalysis.asset_id).where(
-                models.PhotoAnalysis.status != models.AnalysisStatus.FAILED
-            )
+        # Not `not_in`, which reads all photos that were seen for each imported one.
+        ~exists().where(
+            models.PhotoAnalysis.asset_id == models.Asset.id,
+            models.PhotoAnalysis.status != models.AnalysisStatus.FAILED,
         ),
     )
     if asset_ids is not None:

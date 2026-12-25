@@ -6,7 +6,7 @@ import asyncio
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, List, Optional, Sequence, Tuple
 from uuid import UUID
@@ -15,6 +15,7 @@ import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app import models
@@ -120,6 +121,8 @@ logger.info("worker process started")
 PREVIEW_BACKFILL_BATCH = 25
 INDEX_BATCH = 500
 WATCH_SECONDS = 15
+#: After the time limit of a job, until its photo counts as lost.
+LOST_MARGIN = timedelta(minutes=5)
 
 RAW_READER = RawReaderService()
 
@@ -152,6 +155,16 @@ async def _process_photo_async(
     )
 
 
+def _reason(exc: Exception) -> str:
+    """What the user reads about a failed import."""
+    name = type(exc).__name__
+    if isinstance(exc, SQLAlchemyError):
+        # The text has the statement with its values.
+        return name
+    # The text of a system error has a folder of the server.
+    return f"{name}: {exc.strerror if isinstance(exc, OSError) else exc}"
+
+
 def _is_wide(size: Sequence[Any]) -> bool:
     return size[0] > size[1]
 
@@ -163,12 +176,6 @@ def _same_shape(a: tuple[int, int], b: tuple[int, int]) -> bool:
 def _warnings_to_text(warnings: Iterable[str]) -> str | None:
     filtered = [w for w in warnings if w]
     return "\n".join(filtered) if filtered else None
-
-
-def _warnings_from_text(data: str | None) -> List[str]:
-    if not data:
-        return []
-    return [entry for entry in data.split("\n") if entry]
 
 
 def _merge_metadata(
@@ -680,19 +687,59 @@ async def _ingest_asset(asset_id: str):
                 await db.rollback()
             return {"ok": True, "sha256": sha}
 
-        except Exception as exc:  # pragma: no cover - protection
-            if isinstance(exc, OSError) and not await _originals_answer(storage):
-                await db.rollback()
-                await db.refresh(asset)
-                return await _wait_for_originals(db, asset)
+        except Exception as exc:
             logger.exception("ingest_asset: asset=%s failed", asset_id)
+            # After an error of the database, nothing can be written before this.
+            await db.rollback()
+            asset = await db.scalar(
+                select(models.Asset)
+                .where(models.Asset.id == asset_uuid)
+                .execution_options(include_deleted=True, populate_existing=True)
+            )
+            if asset is None or asset.status == models.AssetStatus.READY:
+                # It was merged into another photo, or only what follows went wrong.
+                return {"error": str(exc)}
+            if isinstance(exc, OSError) and not await _originals_answer(storage):
+                return await _wait_for_originals(db, asset)
             asset.status = models.AssetStatus.ERROR
-            # The text of a system error has a folder of the server.
-            reason = exc.strerror if isinstance(exc, OSError) else exc
-            asset.last_error = f"{exc.__class__.__name__}: {reason}"
+            asset.last_error = _reason(exc)
             asset.completed_at = datetime.now(timezone.utc)
             await db.commit()
             return {"error": str(exc)}
+
+
+async def give_up_lost(ctx) -> None:
+    """Photos whose job ended without a word, because it reached its time limit.
+
+    They would be shown as in work until the next start. A job that is interrupted by the
+    end of the worker is still in the queue.
+    """
+    limit = timedelta(seconds=WorkerSettings.job_timeout) + LOST_MARGIN
+    asset = models.Asset
+    async with SessionLocal() as db:
+        old = await db.scalars(
+            select(asset.id).where(
+                asset.status == models.AssetStatus.PROCESSING,
+                asset.processing_started_at < datetime.now(timezone.utc) - limit,
+            ),
+            execution_options={"include_deleted": True},
+        )
+        lost = await jobs.without_job(ctx["redis"], list(old))
+        for asset_id in lost:
+            await db.execute(
+                update(asset)
+                .where(
+                    asset.id == asset_id, asset.status == models.AssetStatus.PROCESSING
+                )
+                .values(
+                    status=models.AssetStatus.ERROR,
+                    last_error="Processing took too long.",
+                    completed_at=datetime.now(timezone.utc),
+                )
+            )
+        await db.commit()
+    if lost:
+        logger.warning("give_up_lost: photos=%s", len(lost))
 
 
 async def create_missing_previews(ctx, after: str | None = None):
@@ -972,6 +1019,7 @@ class WorkerSettings:
         cron(delete_expired_photos, hour=4, minute=0),
         # A large import can multiply the library within hours.
         cron(refresh_statistics, minute=30),
+        cron(give_up_lost, minute={5, 25, 45}),
     ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS

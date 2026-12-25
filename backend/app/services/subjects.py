@@ -6,17 +6,29 @@ stays as it is.
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import numpy as np
-from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..sql import as_stored
 from . import thing_kinds
 from .photo_index import normalize
 from .recognition_models import FACE_MODEL, LOOK_MODEL
@@ -84,141 +96,192 @@ async def _refused(db: AsyncSession, user_id: UUID) -> dict[UUID, set[UUID]]:
 # --- faces ---
 
 
-def _closeness(scores: np.ndarray) -> float:
-    """How close a face is to a person: not only to one odd photo of them."""
-    return float(np.sort(scores)[-3:].mean())
+class _Faces(NamedTuple):
+    """The faces of an account, in the same order in all lists. Ids stay text, as there
+    can be a hundred thousand of them."""
+
+    ids: list[str]
+    photos: list[str]
+    #: None for faces that belong to nobody yet.
+    owners: list[str | None]
+    clear: list[bool]
+    vectors: np.ndarray
 
 
-async def group_faces(
-    db: AsyncSession, user_id: UUID, new: Sequence[UUID] | None = None
-) -> None:
-    """Finds out whose faces these are, or all those that belong to nobody yet."""
-    if new is not None and not new:
-        return
+async def _load_faces(
+    db: AsyncSession, user_id: UUID, *conditions: ColumnElement[bool]
+) -> _Faces | None:
+    vector = models.ThingVector
     rows = (
         await db.execute(
             select(
-                Thing.id,
-                Thing.asset_id,
-                Thing.subject_id,
+                as_stored(Thing.id),
+                as_stored(Thing.asset_id),
+                as_stored(Thing.subject_id),
                 Thing.face_clear,
-                models.ThingVector.vector,
+                vector.vector,
             )
-            .join(models.ThingVector, models.ThingVector.thing_id == Thing.id)
+            .join(vector, vector.thing_id == Thing.id)
             .where(
                 Thing.user_id == user_id,
                 Thing.kind == PERSON,
                 Thing.hidden.is_(False),
-                models.ThingVector.model == FACE_MODEL,
+                vector.model == FACE_MODEL,
+                *conditions,
             )
             .order_by(Thing.id)
         )
     ).all()
     if not rows:
-        return
-    refused = await _refused(db, user_id)
-    vectors = as_rows([row.vector for row in rows])
-    place = {row.id: index for index, row in enumerate(rows)}
-    owner: list[UUID | None] = [row.subject_id for row in rows]
-    members: dict[UUID, list[int]] = defaultdict(list)
-    for index, subject_id in enumerate(owner):
-        if subject_id:
-            members[subject_id].append(index)
-    wanted = [id_ for id_ in (new or place) if id_ in place]
+        return None
+    ids, photos, owners, clear, vectors = map(list, zip(*rows))
+    return _Faces(ids, photos, owners, clear, as_rows(vectors))
+
+
+def _find_owners(
+    faces: _Faces, refused: dict[UUID, set[UUID]], new: Sequence[UUID] | None
+) -> dict[UUID, list[UUID]]:
+    """Whose the new faces are, or all those that belong to nobody yet.
+
+    Several faces nobody is known for become somebody with an id that is new as well.
+    """
+    ids, photos, clear, vectors = faces.ids, faces.photos, faces.clear, faces.vectors
+    owners = list(faces.owners)
+    members: dict[str, list[int]] = defaultdict(list)
+    in_photo: dict[str, list[int]] = defaultdict(list)
+    for index, (photo, owner) in enumerate(zip(photos, owners)):
+        in_photo[photo].append(index)
+        if owner:
+            members[owner].append(index)
+    place = {id_: index for index, id_ in enumerate(ids)}
+    names = ids if new is None else [id_.hex for id_ in new]
     joined: dict[UUID, list[UUID]] = defaultdict(list)
 
-    def join(index: int, subject_id: UUID) -> None:
-        owner[index] = subject_id
-        members[subject_id].append(index)
-        joined[subject_id].append(rows[index].id)
+    def join(index: int, owner: str) -> None:
+        owners[index] = owner
+        members[owner].append(index)
+        joined[UUID(owner)].append(UUID(ids[index]))
 
-    for thing_id in wanted:
-        index = place[thing_id]
-        if owner[index]:
+    for name in names:
+        index = place.get(name)
+        if index is None or owners[index]:
             continue
         scores = vectors @ vectors[index]
-        asset_id = rows[index].asset_id
         # Nobody is in a photo twice.
-        in_photo = {
-            subject_id
-            for subject_id in members
-            if any(rows[i].asset_id == asset_id for i in members[subject_id])
-        }
+        others_in_photo = {owners[i] for i in in_photo[photos[index]]}
+        # Whoever has no single face that is close enough is not close enough either.
+        near = {owners[i] for i in np.flatnonzero(scores >= JOIN_FACE)}
         close = [
-            (_closeness(scores[indexes]), subject_id)
-            for subject_id, indexes in members.items()
-            if subject_id not in in_photo and thing_id not in refused[subject_id]
+            # Not only close to one odd photo of them.
+            (float(np.sort(scores[members[owner]])[-3:].mean()), owner)
+            for owner in near - others_in_photo
+            if owner and UUID(ids[index]) not in refused.get(UUID(owner), ())
         ]
-        best = max(close, default=(0.0, None), key=lambda found: found[0])
-        if best[1] and best[0] >= JOIN_FACE:
-            join(index, best[1])
+        closest, owner = max(close, default=(0.0, None))
+        if owner and closest >= JOIN_FACE:
+            join(index, owner)
             continue
-        if not rows[index].face_clear:
+        if not clear[index]:
             continue
-        others: dict[UUID, int] = {}
-        for other in np.argsort(-scores):
-            row = rows[other]
-            if scores[other] < FORM_GROUP:
-                break
-            if owner[other] or not row.face_clear or row.asset_id == asset_id:
+        same: dict[str, int] = {}
+        alike = np.flatnonzero(scores >= FORM_GROUP)
+        for other in alike[np.argsort(-scores[alike], kind="stable")].tolist():
+            if owners[other] or not clear[other] or photos[other] == photos[index]:
                 continue
-            others.setdefault(row.asset_id, int(other))
-        if len(others) + 1 < GROUP_SIZE:
+            same.setdefault(photos[other], other)
+        if len(same) + 1 < GROUP_SIZE:
             continue
-        subject = Subject(user_id=user_id, kind=PERSON)
-        db.add(subject)
-        await db.flush()
-        for member in (index, *others.values()):
-            join(member, subject.id)
-    for subject_id, ids in joined.items():
-        for batch in _batches(ids):
-            await db.execute(
-                update(Thing)
-                .where(Thing.id.in_(batch))
-                .values(subject_id=subject_id, confirmed=False)
-                .execution_options(synchronize_session=False)
+        group = uuid4().hex
+        for member in (index, *same.values()):
+            join(member, group)
+    return joined
+
+
+async def _join(db: AsyncSession, subject_id: UUID, faces: Sequence[UUID]) -> int:
+    """How many joined. Not those for which the user said something meanwhile."""
+    count = 0
+    for batch in _batches(faces):
+        result = await db.execute(
+            update(Thing)
+            .where(
+                Thing.id.in_(batch),
+                Thing.subject_id.is_(None),
+                exists().where(Subject.id == subject_id),
             )
+            .values(subject_id=subject_id, confirmed=False)
+            .execution_options(synchronize_session=False)
+        )
+        count += result.rowcount
+    return count
+
+
+async def group_faces(
+    db: AsyncSession, user_id: UUID, new: Sequence[UUID] | None = None
+) -> None:
+    """Finds out whose faces these are, or all those that belong to nobody yet.
+
+    Commits. Comparing takes a while in a large library, and nobody else could write to
+    SQLite until then.
+    """
+    if new is not None and not new:
+        return
+    faces = await _load_faces(db, user_id)
+    refused = await _refused(db, user_id) if faces else {}
+    await db.commit()
+    if faces is None:
+        return
+    joined = await asyncio.to_thread(_find_owners, faces, refused, new)
+    known = set(faces.owners)
+    for subject_id, ids in joined.items():
+        if subject_id.hex not in known:
+            db.add(Subject(id=subject_id, user_id=user_id, kind=PERSON))
+            await db.flush()
+        if not await _join(db, subject_id, ids) and subject_id.hex not in known:
+            # Somebody else has grouped the same faces.
+            await db.execute(delete(Subject).where(Subject.id == subject_id))
+    await db.commit()
+
+
+def _find_missing(faces: _Faces, refused: set[UUID]) -> list[UUID]:
+    """The faces of nobody that are close to those of the one other person."""
+    own = [index for index, owner in enumerate(faces.owners) if owner]
+    if not own:
+        return []
+    examples = faces.vectors[own].T
+    third = max(0, len(own) - 3)
+    closest = np.concatenate(
+        [
+            np.partition(faces.vectors[i : i + _CHUNK] @ examples, third, axis=1)[
+                :, third:
+            ].mean(1)
+            for i in range(0, len(faces.ids), _CHUNK)
+        ]
+    )
+    taken = {faces.photos[index] for index in own}
+    joining = []
+    for index in np.argsort(-closest, kind="stable").tolist():
+        if closest[index] < JOIN_FACE:
+            break
+        face, photo = UUID(faces.ids[index]), faces.photos[index]
+        if faces.owners[index] or face in refused or photo in taken:
+            continue
+        taken.add(photo)
+        joining.append(face)
+    return joining
 
 
 async def gather_faces(db: AsyncSession, subject: models.Subject) -> None:
     """The faces that belong to nobody yet join somebody who just got a name."""
-    vector = models.ThingVector
-    rows = (
-        await db.execute(
-            select(Thing.id, Thing.asset_id, Thing.subject_id, vector.vector)
-            .join(vector, vector.thing_id == Thing.id)
-            .where(
-                Thing.user_id == subject.user_id,
-                Thing.kind == PERSON,
-                Thing.hidden.is_(False),
-                vector.model == FACE_MODEL,
-                or_(Thing.subject_id == subject.id, Thing.subject_id.is_(None)),
-            )
-        )
-    ).all()
-    own = [index for index, row in enumerate(rows) if row.subject_id]
-    if not own:
+    faces = await _load_faces(
+        db,
+        subject.user_id,
+        or_(Thing.subject_id == subject.id, Thing.subject_id.is_(None)),
+    )
+    if faces is None:
         return
-    vectors = as_rows([row.vector for row in rows])
-    closest = np.sort(vectors @ vectors[own].T, axis=1)[:, -3:].mean(1)
-    taken = {rows[index].asset_id for index in own}
     refused = (await _refused(db, subject.user_id)).get(subject.id, set())
-    joining = []
-    for index in np.argsort(-closest):
-        row = rows[index]
-        if closest[index] < JOIN_FACE:
-            break
-        if row.subject_id or row.id in refused or row.asset_id in taken:
-            continue
-        taken.add(row.asset_id)
-        joining.append(row.id)
-    for batch in _batches(joining):
-        await db.execute(
-            update(Thing)
-            .where(Thing.id.in_(batch))
-            .values(subject_id=subject.id, confirmed=False)
-            .execution_options(synchronize_session=False)
-        )
+    joining = await asyncio.to_thread(_find_missing, faces, refused)
+    await _join(db, subject.id, joining)
 
 
 # --- where else ---

@@ -119,12 +119,17 @@ async def _queued_photos(redis: ArqRedis) -> set[str]:
     return photos
 
 
+async def without_job(redis: ArqRedis, photos: list[UUID]) -> list[UUID]:
+    """Those that nobody processes, and that do not wait for it either."""
+    queued = await _queued_photos(redis) if photos else set()
+    return [asset_id for asset_id in photos if str(asset_id) not in queued]
+
+
 async def enqueue_lost(redis: ArqRedis, waiting: list[UUID]) -> int:
     """Queue photos again whose job is gone. Redis drops jobs after a day."""
-    queued = await _queued_photos(redis) if waiting else set()
-    lost = [str(asset_id) for asset_id in waiting if str(asset_id) not in queued]
+    lost = await without_job(redis, waiting)
     for asset_id in lost:
-        await redis.enqueue_job("ingest_asset", asset_id)
+        await redis.enqueue_job("ingest_asset", str(asset_id))
     if lost:
         logger.info("queued again: photos=%s", len(lost))
     return len(lost)

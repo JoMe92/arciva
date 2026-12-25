@@ -26,6 +26,7 @@ from sqlalchemy import (
     case,
     delete,
     func,
+    not_,
     or_,
     select,
     update,
@@ -142,26 +143,26 @@ async def queue_photos(
     """Have these photos looked at, or all that were not yet."""
     settings = await load_settings(db, user_id)
     scan = models.PhotoScan
-    left_out = select(scan.asset_id).where(
-        scan.user_id == user_id,
-        or_(scan.status == models.AnalysisStatus.WAITING, _done(settings)),
-    )
-    query = select(models.Asset.id).where(
-        models.Asset.user_id == user_id,
-        *_can_be_scanned(),
-        models.Asset.id.not_in(left_out),
+    # Joined, as this runs for each imported photo: a list of all photos that were
+    # looked at takes a second in a large library.
+    query = (
+        select(models.Asset.id, scan.asset_id)
+        .outerjoin(scan, scan.asset_id == models.Asset.id)
+        .where(
+            models.Asset.user_id == user_id,
+            *_can_be_scanned(),
+            or_(
+                scan.asset_id.is_(None),
+                and_(
+                    scan.status != models.AnalysisStatus.WAITING, not_(_done(settings))
+                ),
+            ),
+        )
     )
     if asset_ids is not None:
         query = query.where(models.Asset.id.in_(asset_ids))
-    wanted = list(await db.scalars(query))
-    known = set(
-        await db.scalars(
-            select(scan.asset_id).where(
-                scan.user_id == user_id, scan.status != models.AnalysisStatus.WAITING
-            )
-        )
-    )
-    again = [{"asset_id": id_} for id_ in wanted if id_ in known]
+    wanted = (await db.execute(query)).all()
+    again = [{"asset_id": known} for _, known in wanted if known]
     if again:
         await db.execute(
             update(scan),
@@ -171,7 +172,7 @@ async def queue_photos(
             ],
         )
     db.add_all(
-        [scan(asset_id=id_, user_id=user_id) for id_ in wanted if id_ not in known]
+        [scan(asset_id=id_, user_id=user_id) for id_, known in wanted if not known]
     )
     return len(wanted)
 
@@ -568,8 +569,14 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
         scan.with_things = settings.things and now.things
-        await subjects.group_faces(db, asset.user_id, faces)
+        user_id = asset.user_id
         await db.commit()
+        # Afterwards, as others cannot write to SQLite until this is stored.
+        try:
+            await subjects.group_faces(db, user_id, faces)
+        except Exception:
+            # The photo is done. Later faces of the same person find these.
+            logger.exception("store: faces of asset=%s not grouped", asset_id)
     return True
 
 
@@ -620,6 +627,9 @@ async def mark(
 ) -> models.PhotoThing:
     """Remembers what the user marked in an upright photo, or finds what is known there.
 
+    It is not committed yet, so that nothing stays if the user has turned this off
+    meanwhile. Afterwards, `subjects.group_faces` finds out who it is.
+
     Raises ``ModelUnavailable``.
     """
     scan = await holder_of(db, asset)
@@ -662,9 +672,6 @@ async def mark(
     await db.flush()
     _add_vectors(db, row, seen)
     await db.flush()
-    if seen.face is not None:
-        await subjects.group_faces(db, asset.user_id, [row.id])
-        await db.refresh(row)
     return row
 
 

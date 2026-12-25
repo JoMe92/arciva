@@ -429,7 +429,7 @@ class Upload(Base):
     sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     # The photo of the account that already has this file.
     duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 
@@ -462,10 +462,10 @@ class ProjectAssetPair(Base):
     )
     basename: Mapped[str] = mapped_column(Text, nullable=False)
     jpeg_asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     raw_asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -545,6 +545,8 @@ class ProjectAsset(Base):
         Index(
             "ix_project_assets_shown", "project_id", "user_id", "removed_at", "added_at"
         ),
+        # Without it, deleting a pair looks at the links of all projects.
+        Index("ix_project_assets_pair", "pair_id"),
         Index(
             "ix_project_assets_dated",
             "project_id",
@@ -635,7 +637,7 @@ class MetadataState(Base):
         JSON(none_as_null=True), nullable=True
     )
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # When stars, label or flag were changed, and when the edits, on whatever device.
     # NULL before these columns existed.
@@ -759,7 +761,7 @@ class Creation(Base):
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     # The project whose edits the photos have.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
     #: Same format as schemas.CreationDocument.
     document: Mapped[dict[str, Any]] = mapped_column(
@@ -1198,7 +1200,7 @@ class ExportJob(Base):
     )
     # NULL for photos of the library.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
     )
     photo_ids: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"),

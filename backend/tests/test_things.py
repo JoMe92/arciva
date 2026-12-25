@@ -1,5 +1,6 @@
 """People and things in photos. The models are replaced, as they are large."""
 
+import asyncio
 import uuid
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
@@ -524,6 +525,98 @@ async def test_a_name_gathers_faces(client, scan, seen, people):
     assert other["subject"]["name"] == "Anna" and not other["confirmed"]
 
 
+async def _mark_person(client, asset):
+    body = {"box": list(PERSON_BOX), "kind": "person"}
+    return await client.post(f"/v1/assets/{asset.id}/things", json=body)
+
+
+@pytest.mark.asyncio
+async def test_a_marked_face_joins(client, scan, seen, people):
+    await _switch(client, people=True)
+    for _ in range(2):
+        await scan(whose=people[0])
+    seen.found, seen.faces = [], []
+    overlooked = await scan()
+    seen.faces = [FACE]
+    marked = await _mark_person(client, overlooked)
+    assert marked.status_code == 201, marked.text
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert marked.json()["subject"]["id"] == group["id"]
+    assert group["asset_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_no_face_is_kept_if_the_consent_ends_meanwhile(
+    client, scan, seen, people, monkeypatch, TestSessionLocal
+):
+    await _switch(client, people=True)
+    seen.found, seen.faces = [], []
+    photo = await scan(whose=people[0])
+    seen.faces = [FACE]
+    loop = asyncio.get_running_loop()
+
+    def describe_face(_image, _face):
+        # While the photo is looked at, in a thread of its own.
+        ending = _switch(client, people=False)
+        asyncio.run_coroutine_threadsafe(ending, loop).result(30)
+        return people[0]
+
+    monkeypatch.setattr(recognition_models, "describe_face", describe_face)
+    assert (await _mark_person(client, photo)).status_code == 409
+    thing = models.PhotoThing
+    marked = (thing.asset_id == photo.id, thing.kind == thing_kinds.PERSON)
+    assert not await _count(TestSessionLocal, thing, *marked)
+
+
+def test_faces_find_the_closest_person():
+    """Compared with a search that looks at everybody."""
+    random = np.random.default_rng(7)
+    centers = random.normal(size=(12, 128))
+    whose = random.integers(0, 12, 160)
+    vectors = centers[whose] + random.normal(scale=0.85, size=(160, 128))
+    vectors = (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).astype("f4")
+    ids = sorted(uuid.uuid4().hex for _ in range(160))
+    photos = [uuid.UUID(int=n // 3).hex for n in range(160)]
+    subject_ids = [uuid.uuid4() for _ in range(12)]
+    # Half of the people are known, by some of their faces.
+    owners = [
+        subject_ids[who].hex if who < 6 and n % 3 == 0 else None
+        for n, who in enumerate(whose)
+    ]
+    refused = {subject_ids[0]: {uuid.UUID(id_) for id_ in ids[::2]}}
+    faces = subjects._Faces(ids, photos, owners, [True] * 160, vectors)
+    joined = subjects._find_owners(faces, refused, None)
+
+    known = {place: UUID_ for place, UUID_ in enumerate(owners) if UUID_}
+    for index in range(160):
+        if owners[index]:
+            continue
+        scores = vectors @ vectors[index]
+        best = (0.0, None)
+        for owner in dict.fromkeys(known.values()):
+            theirs = [i for i, one in known.items() if one == owner]
+            if any(photos[i] == photos[index] for i in theirs):
+                continue
+            if uuid.UUID(ids[index]) in refused.get(uuid.UUID(owner), ()):
+                continue
+            best = max(best, (float(np.sort(scores[theirs])[-3:].mean()), owner))
+        if index in known:
+            continue
+        found = [s for s, own in joined.items() if uuid.UUID(ids[index]) in own]
+        if best[0] >= subjects.JOIN_FACE:
+            assert found == [uuid.UUID(best[1])]
+            known[index] = best[1]
+        elif found:
+            # The first face of a new group brings the others.
+            for face in joined[found[0]]:
+                known.setdefault(ids.index(face.hex), found[0].hex)
+    assert len(joined) > 6
+    for subject_id, own in joined.items():
+        assert len(own) == len(set(own))
+        everywhere = [photos[ids.index(face.hex)] for face in own]
+        assert len(everywhere) == len(set(everywhere)), subject_id
+
+
 @pytest.mark.asyncio
 async def test_unclear_faces_start_no_group(client, scan, seen, people):
     await _switch(client, people=True)
@@ -658,6 +751,11 @@ async def test_things_of_others(client, scan, seen, as_other, TestSessionLocal):
         '{"search": "rosi"}',
     ):
         assert await _library(client, filters) == set()
+
+    # They do not wait for a look by mistake either.
+    async with TestSessionLocal() as db:
+        assert await photo_scan.queue_photos(db, other.id, [photo.id]) == 0
+        assert await photo_scan.queue_photos(db, other.id) == 0
 
     # Turning it off deletes nothing of others.
     await _switch(client, things=False)

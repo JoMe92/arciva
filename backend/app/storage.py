@@ -178,6 +178,10 @@ class PosixStorage:
         Raises OriginalsUnavailable, or OSError if the copy fails.
         """
         self.location.check_now()
+        # Without this, the file can be empty after a power failure, although the
+        # library knows the photo.
+        with received.open("rb+") as file:
+            os.fsync(file.fileno())
         try:
             os.replace(received, target)
         except OSError as exc:

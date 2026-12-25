@@ -112,26 +112,27 @@ async def _load_faces(
     db: AsyncSession, user_id: UUID, *conditions: ColumnElement[bool]
 ) -> _Faces | None:
     vector = models.ThingVector
-    rows = (
-        await db.execute(
-            select(
-                as_stored(Thing.id),
-                as_stored(Thing.asset_id),
-                as_stored(Thing.subject_id),
-                Thing.face_clear,
-                vector.vector,
-            )
-            .join(vector, vector.thing_id == Thing.id)
-            .where(
-                Thing.user_id == user_id,
-                Thing.kind == PERSON,
-                Thing.hidden.is_(False),
-                vector.model == FACE_MODEL,
-                *conditions,
-            )
-            .order_by(Thing.id)
+    query = (
+        select(
+            as_stored(Thing.id),
+            as_stored(Thing.asset_id),
+            as_stored(Thing.subject_id),
+            Thing.face_clear,
+            vector.vector,
         )
-    ).all()
+        .join(vector, vector.thing_id == Thing.id)
+        .where(
+            Thing.user_id == user_id,
+            Thing.kind == PERSON,
+            Thing.hidden.is_(False),
+            vector.model == FACE_MODEL,
+            *conditions,
+        )
+        .order_by(Thing.id)
+    )
+    # In parts, so that others get their turn meanwhile.
+    result = await db.stream(query.execution_options(yield_per=_CHUNK))
+    rows = [row async for row in result]
     if not rows:
         return None
     ids, photos, owners, clear, vectors = map(list, zip(*rows))

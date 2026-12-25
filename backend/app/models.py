@@ -214,6 +214,24 @@ FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
 #: SQLite is told to read these, see `_photos_query` in services/assets.py.
 LISTED_ASSETS = "ix_assets_row"
 LISTED_LINKS = "ix_project_assets_listed"
+BROKEN_ASSETS = "ix_assets_broken"
+UNEXPLAINED_ANALYSES = "ix_photo_analyses_unexplained"
+CHOSEN_COVERS = "ix_project_assets_chosen"
+PICKED_STATES = "ix_metadata_states_picked"
+
+#: Conditions of indexes with few photos. A query finds them only with the same words.
+BROKEN = (
+    "(assets.status IN ('ERROR', 'MISSING_SOURCE')"
+    " OR assets.metadata_warnings LIKE '%DERIVATIVES_FAILED%'"
+    " OR assets.metadata_warnings LIKE '%INCOMPLETE_FILE%')"
+)
+#: Judged by the assistant of an earlier version, which kept no reasons.
+UNEXPLAINED = (
+    "(photo_analyses.status = 'done' AND photo_analyses.score IS NOT NULL"
+    " AND CAST(photo_analyses.details AS TEXT) NOT LIKE '%\"reasons\"%')"
+)
+CHOSEN = "project_assets.is_preview"
+PICKED = "asset_metadata_states.picked"
 
 
 class Asset(Base):
@@ -275,13 +293,31 @@ class Asset(Base):
             text(f'({FILE_NAME} COLLATE "C")'),
             info={"dialect": "postgresql"},
         ).ddl_if(dialect="postgresql"),
-        # For lists of projects, which ask whether each of their photos is shown.
-        Index("ix_assets_shown", "id", "status", "trashed_at"),
+        # For everything that starts with the photos of a project: whether each of them
+        # is shown, and its place in the order of the library.
+        Index(
+            "ix_assets_dated",
+            "id",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+        ),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
         # Few photos at a time are in these, which open pages and the worker look for.
+        # Without the first one, SQLite reads all photos of the account for the trash.
+        Index(
+            "ix_assets_trashed",
+            "user_id",
+            "trashed_at",
+            "id",
+            sqlite_where=text("trashed_at IS NOT NULL"),
+            postgresql_where=text("trashed_at IS NOT NULL"),
+        ),
         Index(
             "ix_assets_undeveloped",
             "user_id",
@@ -310,6 +346,13 @@ class Asset(Base):
             "longitude",
             sqlite_where=text("latitude IS NOT NULL"),
             postgresql_where=text("latitude IS NOT NULL"),
+        ),
+        Index(
+            BROKEN_ASSETS,
+            "user_id",
+            "completed_at",
+            sqlite_where=text(BROKEN),
+            postgresql_where=text(BROKEN),
         ),
         # The import asks for every photo whether the account has the same picture.
         Index("ix_assets_pixels", "user_id", "pixel_hash"),
@@ -441,7 +484,7 @@ class Upload(Base):
     sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     # The photo of the account that already has this file.
     duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 
@@ -474,10 +517,10 @@ class ProjectAssetPair(Base):
     )
     basename: Mapped[str] = mapped_column(Text, nullable=False)
     jpeg_asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     raw_asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -557,12 +600,20 @@ class ProjectAsset(Base):
         Index(
             "ix_project_assets_shown", "project_id", "user_id", "removed_at", "added_at"
         ),
+        # Without it, deleting a pair looks at the links of all projects.
+        Index("ix_project_assets_pair", "pair_id"),
         Index(
             "ix_project_assets_dated",
             "project_id",
             "user_id",
             "removed_at",
             "photo_date",
+        ),
+        Index(
+            CHOSEN_COVERS,
+            "project_id",
+            sqlite_where=text(CHOSEN),
+            postgresql_where=text(CHOSEN),
         ),
         # All photos of a project in the order in which `ix_assets_row` has them, so that
         # a hard disk reads both from the start to the end.
@@ -621,7 +672,15 @@ class Derivative(Base):
 
 class MetadataState(Base):
     __tablename__ = "asset_metadata_states"
-    __table_args__ = (Index("ix_metadata_states_changed", "updated_at"),)
+    __table_args__ = (
+        Index("ix_metadata_states_changed", "updated_at"),
+        Index(
+            PICKED_STATES,
+            "link_id",
+            sqlite_where=text(PICKED),
+            postgresql_where=text(PICKED),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     link_id: Mapped[uuid.UUID] = mapped_column(
@@ -647,7 +706,7 @@ class MetadataState(Base):
         JSON(none_as_null=True), nullable=True
     )
     source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # When stars, label or flag were changed, and when the edits, on whatever device.
     # NULL before these columns existed.
@@ -846,7 +905,7 @@ class Creation(Base):
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     # The project whose edits the photos have.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
     #: Same format as schemas.CreationDocument.
     document: Mapped[dict[str, Any]] = mapped_column(
@@ -992,8 +1051,19 @@ class PhotoAnalysis(Base):
     """What the AI found in a photo, or that it still has to look at it."""
 
     __tablename__ = "photo_analyses"
-    # Finds the best photos of an account.
-    __table_args__ = (Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),)
+    __table_args__ = (
+        # Finds the best photos of an account.
+        Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),
+        # Open pages ask all the time how many photos wait.
+        Index("ix_photo_analyses_state", "user_id", "status"),
+        Index(
+            UNEXPLAINED_ANALYSES,
+            "user_id",
+            "asset_id",
+            sqlite_where=text(UNEXPLAINED),
+            postgresql_where=text(UNEXPLAINED),
+        ),
+    )
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
@@ -1051,13 +1121,18 @@ class PhotoScan(Base):
     """What the models on this computer did with a photo, or that it still waits."""
 
     __tablename__ = "photo_scans"
-    __table_args__ = (Index("ix_photo_scans_waiting", "status", "queued_at"),)
+    __table_args__ = (
+        Index("ix_photo_scans_waiting", "status", "queued_at"),
+        Index(
+            "ix_photo_scans_state", "user_id", "status", "with_things", "with_people"
+        ),
+    )
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[AnalysisStatus] = mapped_column(
         SAEnum(
@@ -1080,6 +1155,10 @@ class PhotoScan(Base):
     )
     queued_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    # Set until it is known whose the new faces are.
+    faces_wait_since: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 
@@ -1365,7 +1444,7 @@ class ExportJob(Base):
     )
     # NULL for photos of the library.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
     )
     photo_ids: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"),

@@ -1,5 +1,9 @@
 # backend/app/db.py
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, UnaryExpression, event
 from sqlalchemy.ext.asyncio import (
@@ -62,7 +66,74 @@ def configure_sqlite(target: AsyncEngine) -> None:
         cursor.close()
 
 
-configure_sqlite(engine)
+#: PostgreSQL counts microseconds from here.
+_FIRST_TICK = datetime(2000, 1, 1, tzinfo=timezone.utc)
+_TICK = timedelta(microseconds=1)
+
+
+def _to_ticks(time: datetime) -> tuple[int]:
+    if time.tzinfo is None:
+        time = time.replace(tzinfo=timezone.utc)
+    return ((time - _FIRST_TICK) // _TICK,)
+
+
+def _from_ticks(ticks: tuple[int]) -> datetime:
+    return _FIRST_TICK + timedelta(microseconds=ticks[0])
+
+
+def server_zone() -> str:
+    """The time zone of this computer, by a name that PostgreSQL knows."""
+    name = os.environ.get("TZ", "").removeprefix(":")
+    if not name:
+        _, _, name = str(Path("/etc/localtime").resolve()).partition("/zoneinfo/")
+    try:
+        return ZoneInfo(name).key
+    except (ValueError, OSError, KeyError):
+        return "UTC"
+
+
+#: A time in UTC as the clock of this server showed it, also for the triggers of the
+#: database. PostgreSQL may run on another computer, so each connection names the zone.
+ON_SERVER_CLOCK = (
+    "timezone('UTC', timezone("
+    "coalesce(nullif(current_setting('arciva.zone', true), ''), 'UTC'), {time}))"
+)
+
+
+async def _keep_clock(connection: Any) -> None:
+    await connection.set_type_codec(
+        "timestamptz",
+        schema="pg_catalog",
+        encoder=_to_ticks,
+        decoder=_from_ticks,
+        format="tuple",
+    )
+    await connection.execute("SET TIME ZONE 'UTC'")
+    await connection.execute(
+        "SELECT set_config('arciva.zone', $1, false)", server_zone()
+    )
+
+
+def configure_postgresql(target: AsyncEngine) -> None:
+    """Keep times without a zone as they are, as SQLite does.
+
+    A capture date is the time on the clock of the camera, and nobody knows its zone. The
+    driver would take it for the time of this computer, and store it shifted.
+    """
+    if target.dialect.name != "postgresql":
+        return
+
+    @event.listens_for(target.sync_engine, "connect")
+    def _set_up(connection, _record):
+        connection.run_async(_keep_clock)
+
+
+def configure(target: AsyncEngine) -> None:
+    configure_sqlite(target)
+    configure_postgresql(target)
+
+
+configure(engine)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
 

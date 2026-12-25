@@ -38,6 +38,9 @@ def _lets_others_read(rules: str) -> bool:
     for rule in re.findall(r"\(([^()]*)", rules):
         # Kind, flags, rights, two for other things than files, and who it is about.
         parts = rule.split(";")
+        if len(parts) < 6:
+            # The brackets of a condition inside of a rule.
+            continue
         kind, rights, who = parts[0], parts[2], parts[5]
         if kind not in _ALLOWS or who not in _OTHERS:
             continue

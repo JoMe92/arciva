@@ -197,6 +197,14 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a user opens a library with 300,000 photos on a Raspberry Pi 5
 - **THEN** the first photos are shown within about a second, and all others follow with one request that only has what a grid needs to lay them out
 
+#### Scenario: Covers and trash
+- **WHEN** a user opens the overview of projects or the trash
+- **THEN** the server finds the chosen covers, the picks and the deleted photos without reading all others
+
+#### Scenario: Update of a large library
+- **WHEN** a new version adds an index to a library that has statistics of its tables
+- **THEN** the index gets its statistics with the update, so that no list becomes slower
+
 #### Scenario: Scroll through a grid
 - **WHEN** a user scrolls through the library or a project
 - **THEN** only tiles that come near the screen are rendered, and those that are there already stay as they are
@@ -219,6 +227,14 @@ An open list SHALL ask for the photos that changed instead of loading itself aga
 #### Scenario: Import with an open library
 - **WHEN** photos are imported while a library with 30,000 photos is open
 - **THEN** only the new photos are loaded, and they appear in their place
+
+#### Scenario: One question for everything
+- **WHEN** a page stays open
+- **THEN** it regularly asks one question, whose answer has the changed photos and the state of the import and of the assistant
+
+#### Scenario: Large library
+- **WHEN** a page asks for changes in a library with 50,000 photos
+- **THEN** the server finds the answer in indexes, and does not read each photo or the text of each analysis
 
 #### Scenario: Very many changes
 - **WHEN** more photos changed than one answer can name
@@ -264,6 +280,18 @@ The search SHALL cover file name, project name, project tags, camera, lens, keyw
 #### Scenario: Camera and month
 - **WHEN** a user searches for "fujifilm may 2024"
 - **THEN** only photos taken with a Fujifilm camera in May 2024 are shown
+
+#### Scenario: Name of a month
+- **WHEN** a user searches for "Mai 2024", "May 2024" or "März"
+- **THEN** the photos of this month are shown, whatever the language of the interface is
+
+#### Scenario: Accents
+- **WHEN** a user searches for "umlaut" or "ümläut"
+- **THEN** a photo named "Ümläut.jpg" is found both times, also if an earlier version imported it
+
+#### Scenario: Dates in one language
+- **WHEN** the browser speaks another language than the interface
+- **THEN** all dates are in the language of the interface
 
 #### Scenario: Project and file name
 - **WHEN** a user searches for a word of a project name and a part of a file name

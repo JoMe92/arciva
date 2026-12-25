@@ -19,8 +19,9 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..db import SessionLocal
+from ..resources import RENDERED_AT_ONCE
 from ..storage import PosixStorage
 from . import export_jobs, home_files, render_slots
 
@@ -66,8 +67,9 @@ def remove_files(storage: PosixStorage, gallery_id: UUID) -> None:
 
 
 def _render_photo(source: Path, preview: Path, thumb: Path, *edits: Any) -> tuple:
-    export_jobs.check_room(preview.parent)
-    export_jobs.render_image(source, preview, _SETTINGS, *edits)
+    with render_slots.one_photo:
+        export_jobs.check_room(preview.parent)
+        export_jobs.render_image(source, preview, _SETTINGS, *edits)
     with Image.open(preview) as image:
         size = image.size
         profile = image.info.get("icc_profile")
@@ -86,14 +88,15 @@ async def render(
         _rendering.discard(gallery_id)
         return
     async with render_slots.slot(user_id):
-        await _render_now(gallery_id, project_id, photo_ids)
+        with photo_owner.photos_of(user_id):
+            await _render_now(gallery_id, project_id, photo_ids)
 
 
 async def _render_now(
     gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
 ) -> None:
     storage = PosixStorage.from_env()
-    pool = ThreadPoolExecutor(export_jobs.PARALLEL_PHOTOS, thread_name_prefix="gallery")
+    pool = ThreadPoolExecutor(RENDERED_AT_ONCE, thread_name_prefix="gallery")
     try:
         async with SessionLocal() as db:
             await _render(db, storage, pool, gallery_id, project_id, photo_ids)
@@ -131,6 +134,8 @@ async def _render(
     )
     assets, sources = await export_jobs.load_assets_for_job(db, job, _SETTINGS)
     edits = await export_jobs.load_edits(db, job, set(assets))
+    # Originals may have to come from home, and need no connection meanwhile.
+    await db.commit()
     folder(storage, gallery_id).mkdir(parents=True, exist_ok=True)
 
     loop = asyncio.get_running_loop()
@@ -145,7 +150,7 @@ async def _render(
         copies.append(
             loop.run_in_executor(
                 pool,
-                _render_photo,
+                photo_owner.for_thread(_render_photo),
                 source,
                 file(storage, gallery_id, number, PREVIEW),
                 file(storage, gallery_id, number, THUMB),

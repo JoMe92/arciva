@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import ProjectIndex from '../ProjectIndex'
 import {
   createProject,
+  getProject,
   listProjects,
   updateProject,
   type ProjectApiResponse,
@@ -19,6 +20,7 @@ import { ThemeProvider } from '../../shared/theme'
 
 vi.mock('../../shared/api/projects', () => ({
   listProjects: vi.fn(),
+  getProject: vi.fn(),
   createProject: vi.fn(),
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
@@ -264,12 +266,18 @@ describe('ProjectIndex', () => {
       width: 600,
       height: 400,
     })
-    server[0].preview_images = [preview('a', 0), preview('b', 1)]
+    // The list only has the first one.
+    const show = (...previews: ReturnType<typeof preview>[]) => {
+      server[0].preview_images = previews.slice(0, 1)
+      vi.mocked(getProject).mockResolvedValue({ ...server[0], preview_images: previews })
+    }
+    show(preview('a', 0), preview('b', 1))
     renderPage()
     const dialog = await openSettings('p1')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
-    server[0].preview_images = [preview('b', 0), preview('a', 1)]
-    fireEvent.click(dialog.getByRole('button', { name: 'Preview image 2' }))
+    const other = await dialog.findByRole('button', { name: 'Preview image 2' })
+    show(preview('b', 0), preview('a', 1))
+    fireEvent.click(other)
     // Browsers drop the focus of a button that gets disabled.
     ;(document.activeElement as HTMLElement).blur()
     await waitFor(() =>
@@ -287,12 +295,8 @@ describe('ProjectIndex', () => {
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('Dolomites')).toBeInTheDocument()
-    expect(updateProject).toHaveBeenCalledWith('p1', {
-      title: 'Dolomites',
-      client: 'Client A',
-      note: '',
-      tags: [],
-    })
+    // Without the texts that stay: they may be longer than the server accepts by now.
+    expect(updateProject).toHaveBeenCalledWith('p1', { title: 'Dolomites', tags: [] })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

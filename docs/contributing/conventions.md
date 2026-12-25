@@ -54,7 +54,7 @@ CI uses `black` 24.3.0.
 | `desktop.yml` | Builds and tests the desktop application, and attaches it to a release |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 
-A new push to a pull request ends the checks of the commit before.
+A new commit ends the checks of the one before it, in a pull request and on `develop`. On `main`, every commit is checked to the end.
 
 You can run a workflow on your machine with [act](https://github.com/nektos/act), which is part of the Pixi environment and needs Docker:
 

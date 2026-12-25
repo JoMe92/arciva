@@ -247,7 +247,11 @@ async def store_new(
     The place is noted before the file moves, so that it is found after a crash.
     Raises OriginalsUnavailable, or OSError if the copy fails.
     """
-    key = await choose_place(db, storage, asset, taken_at)
+    # SQLite lets only one connection write. Who waits for a name must not be that one:
+    # the photo that chooses its name now could not note it, and both would wait.
+    await db.commit()
+    async with choosing():
+        key = await choose_place(db, storage, asset, taken_at)
     if key is None:
         received.unlink(missing_ok=True)
         return
@@ -256,29 +260,40 @@ async def store_new(
     await asyncio.to_thread(storage.move_to_originals, received, target)
 
 
+def choosing() -> asyncio.Lock:
+    """For those that write more than the place: they take it before they write.
+
+    SQLite has one writer at a time. If it waited here for somebody who wants to write
+    too, both would stand still.
+    """
+    return _choosing
+
+
 async def choose_place(
     db: AsyncSession,
     storage: PosixStorage,
     asset: models.Asset,
     taken_at: datetime | None,
 ) -> str | None:
-    """Reserves and notes a place, and commits. None if the photo has its file."""
-    async with _choosing:
-        await asyncio.to_thread(storage.location.check_now)
-        if asset.storage_uri:
-            if storage.has_original(asset.storage_uri):
-                return None
-            await asyncio.to_thread(_release, storage, asset.storage_uri)
-        folder = await _folder_for(db, asset.user_id, taken_at)
-        key = await _choose(
-            db, storage, asset.id, folder, asset.original_filename, taken_at
-        )
-        try:
-            asset.storage_uri = key
-            await db.commit()
-        except BaseException:
-            await asyncio.to_thread(_release, storage, key)
-            raise
+    """Reserves and notes a place, and commits. None if the photo has its file.
+
+    Needs `choosing()`.
+    """
+    await asyncio.to_thread(storage.location.check_now)
+    if asset.storage_uri:
+        if storage.has_original(asset.storage_uri):
+            return None
+        await asyncio.to_thread(_release, storage, asset.storage_uri)
+    folder = await _folder_for(db, asset.user_id, taken_at)
+    key = await _choose(
+        db, storage, asset.id, folder, asset.original_filename, taken_at
+    )
+    try:
+        asset.storage_uri = key
+        await db.commit()
+    except BaseException:
+        await asyncio.to_thread(_release, storage, key)
+        raise
     return key
 
 

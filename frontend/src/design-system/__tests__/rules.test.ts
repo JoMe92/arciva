@@ -64,6 +64,11 @@ describe('rules of the design system', () => {
       /window\.(alert|confirm)\(/g,
       (path: string) => !path.endsWith('shared/downloads.ts'),
     ],
+    [
+      'dates in the language of the browser instead of the interface',
+      /(DateTimeFormat|toLocale(Date|Time)?String)\((undefined|'default'|\))/g,
+      () => true,
+    ],
     ['texts below 11 px', /text-\[(\d|10)px\]/g, () => true],
     ['a look of its own for progress', /<progress[^>]*className/g, () => true],
     ['the pale focus ring', /(outline|ring)-\[var\(--focus-ring/g, () => true],

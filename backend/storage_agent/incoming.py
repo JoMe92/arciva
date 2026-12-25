@@ -11,7 +11,9 @@ import os
 import time
 from pathlib import Path
 from typing import Any, NamedTuple
+from uuid import NAMESPACE_URL, uuid5
 
+from backend.app import photo_owner
 from backend.app.constants import PHOTO_EXTENSIONS
 from backend.app.services import broken_photos
 
@@ -121,7 +123,11 @@ class Incoming:
         # Needs the decoders, which nobody else here does.
         from backend.app.services.photo_readings import read_photo
 
-        reading = read_photo(path)
+        # Only the name of the account is known here, and it is enough to tell them apart.
+        first = path.relative_to(self.folder).parts[0]
+        account = first if first.startswith(_ACCOUNT) else ""
+        with photo_owner.photos_of(uuid5(NAMESPACE_URL, account)):
+            reading = read_photo(path)
         is_whole = not {"DERIVATIVES_FAILED", broken_photos.INCOMPLETE}.intersection(
             reading.facts["warnings"]
         )

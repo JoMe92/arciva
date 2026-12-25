@@ -58,7 +58,9 @@ public struct ServerQuestion {
     func ask(_ origin: String) async throws -> Answer {
         let nonce = ServerIdentity.nonce()
         guard let url = URL(string: "\(origin)/health?nonce=\(nonce)") else { throw Problem.notArciva }
-        let (data, answer) = try await load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8))
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.sayWhoAsks()
+        let (data, answer) = try await load(request)
         if [301, 302, 303, 307, 308].contains(answer.statusCode) {
             return .redirect(answer.value(forHTTPHeaderField: "Location"))
         }

@@ -24,7 +24,7 @@ A user SHALL be able to restore a backup. It SHALL become a new project of this 
 - **THEN** this photo is used, keeps its date, texts and orientation, and the edits are turned to fit it
 
 ### Requirement: Only whole backups
-A file that is damaged, not complete, packed again, or no backup SHALL be refused with a message, and MUST NOT leave photos or a project behind.
+A file that is damaged, not complete, packed again, or no backup SHALL be refused with a message, and MUST NOT leave photos or a project behind. The same applies to a file with far more entries than a backup can have, before they are read.
 
 #### Scenario: Interrupted copy
 - **WHEN** a user chooses a file of which the end is missing

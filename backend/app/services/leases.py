@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -49,6 +50,12 @@ FAILURES_BEFORE_REST = 3
 SHORTEST_REST = timedelta(minutes=1)
 LONGEST_REST = timedelta(minutes=30)
 SERVER = "server"
+_WITH_DELETED = {"include_deleted": True}
+
+#: Sorting everything that waits can take longer than the work itself, so the next ones
+#: are remembered for a while. With fewer, sorting is fast and the order always right.
+_NEXT = 200
+_NEXT_SECONDS = 30
 
 #: Builds the query for the ids that wait, the first one first.
 Waiting = Callable[[], Select[tuple[UUID]]]
@@ -98,6 +105,38 @@ def _open_to(
     return and_(wanted, exists().where(of_subject)) if troubled else wanted
 
 
+#: By the kind of work, who asks, and whether only troubled work counts: until when
+#: they are remembered, and the ids.
+_next: dict[tuple[str, UUID | None, bool], tuple[float, list[UUID]]] = {}
+
+
+async def _first_of(
+    db: AsyncSession,
+    kind: str,
+    waiting: Waiting,
+    subject: ColumnElement[UUID],
+    helper_id: UUID | None,
+    troubled: bool,
+) -> UUID | None:
+    free = waiting().where(_open_to(kind, subject, helper_id, troubled))
+    who = (kind, helper_id, troubled)
+    end, known = _next.get(who, (0.0, []))
+    if time.monotonic() < end:
+        # Asked once more, as they may be done, taken or deleted by now.
+        found = await db.scalar(
+            free.where(subject.in_(known)).limit(1), execution_options=_WITH_DELETED
+        )
+        if found:
+            return found
+    rows = await db.scalars(free.limit(_NEXT), execution_options=_WITH_DELETED)
+    ids = list(rows)
+    if len(ids) == _NEXT:
+        _next[who] = (time.monotonic() + _NEXT_SECONDS, ids)
+    else:
+        _next.pop(who, None)
+    return ids[0] if ids else None
+
+
 async def take(
     db: AsyncSession,
     kind: str,
@@ -111,10 +150,7 @@ async def take(
     """The next work that is free, held for whoever asks."""
     await end_old(db)
     for _ in range(10):
-        found = await db.scalar(
-            waiting().where(_open_to(kind, subject, helper_id, only_troubled)).limit(1),
-            execution_options={"include_deleted": True},
-        )
+        found = await _first_of(db, kind, waiting, subject, helper_id, only_troubled)
         if found is None:
             return None
         start = now()
@@ -136,8 +172,7 @@ async def take(
             continue
         # It may have been finished between looking and taking.
         if await db.scalar(
-            waiting().where(subject == found).limit(1),
-            execution_options={"include_deleted": True},
+            waiting().where(subject == found).limit(1), execution_options=_WITH_DELETED
         ):
             await db.commit()
             return _held(row)
@@ -158,7 +193,7 @@ async def count_open(
     free = waiting().order_by(None).where(_open_to(kind, subject, helper_id, False))
     count = await db.scalar(
         select(func.count()).select_from(free.limit(most).subquery()),
-        execution_options={"include_deleted": True},
+        execution_options=_WITH_DELETED,
     )
     return count or 0
 

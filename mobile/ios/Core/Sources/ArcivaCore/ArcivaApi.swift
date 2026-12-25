@@ -100,6 +100,7 @@ public struct ArcivaApi {
         guard let url = URL(string: origin + path) else { throw URLError(.badURL) }
         // The server reads a large file again before it answers.
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
+        request.sayWhoAsks()
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { request.setValue(token, forHTTPHeaderField: "X-Upload-Token") }

@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -114,7 +114,7 @@ async def find_similar(
             asset.height,
             asset.size_bytes,
             func.max(state.rating).label("rating"),
-            func.max(func.coalesce(state.picked, False)).label("picked"),
+            func.max(case((state.picked, 1), else_=0)).label("picked"),
         )
         .outerjoin(models.ProjectAsset, models.ProjectAsset.asset_id == asset.id)
         .outerjoin(state, state.link_id == models.ProjectAsset.id)

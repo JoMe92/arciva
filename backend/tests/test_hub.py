@@ -748,6 +748,9 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
 ):
     monkeypatch.setenv("TZ", "Europe/Berlin")
     time.tzset()
+    # Connections to PostgreSQL learn the zone when they are made.
+    engine = TestSessionLocal.kw["bind"]
+    await engine.dispose()
     try:
         async with TestSessionLocal() as db:
             db.add(
@@ -776,17 +779,16 @@ async def test_import_day_is_in_the_time_zone_of_the_server(
     finally:
         monkeypatch.undo()
         time.tzset()
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
 async def test_fast_list_is_the_same_as_the_complete_one(
     client, library, TestSessionLocal
 ):
-    """The list is made in Rust for SQLite, and in Python for PostgreSQL."""
+    """Rust makes long lists, and Python the few photos of all others."""
     from backend.app import schemas
-    from backend.app.routers import hub
-    from backend.app.services.library import library_json
-    from backend.app.services.photo_suggestions import load_suggestions
+    from backend.app.services import library as service
     from backend.app.storage import PosixStorage
 
     projects = []
@@ -831,21 +833,23 @@ async def test_fast_list_is_the_same_as_the_complete_one(
             )
         await db.commit()
 
-        for first in (None, uuid.UUID(projects[0])):
-            fast = await library_json(db, ids, user_id=user_id, first=first)
-            refs, pairs = await hub._load_project_refs(db, ids, user_id, first)
-            suggestions = await load_suggestions(db, user_id, ids)
-            complete = [
-                hub.hub_asset(
-                    photo,
-                    refs.get(photo.id, []),
-                    pairs.get(photo.id),
-                    storage,
-                    suggestions.get(photo.id),
-                )
-                for photo in photos
-            ]
+        refs = await service.project_refs(db, ids, user_id)
+        for first in (None, *map(uuid.UUID, projects)):
+            fast = await service.library_json(db, ids, user_id=user_id, first=first)
             listed = [schemas.HubAsset.model_validate(p) for p in json.loads(fast)]
+            assert [(p.ai_rating, p.ai_pick) for p in listed] == [
+                (5, True),
+                (1, False),
+                (None, False),
+            ]
+            for photo in listed:
+                photo.ai_rating, photo.ai_pick = None, False
+            complete = []
+            for photo in photos:
+                shown = sorted(
+                    refs.get(photo.id, []), key=lambda ref: ref.project_id != first
+                )
+                complete.append(service.hub_asset(photo, storage, shown))
             assert [p.model_dump(mode="json") for p in listed] == [
                 p.model_dump(mode="json") for p in complete
             ]

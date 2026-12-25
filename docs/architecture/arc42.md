@@ -29,7 +29,7 @@ flowchart LR
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
 | **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
-| **Readers** | LibRaw, libheif and FFmpeg in processes without rights, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/` |
+| **Readers** | LibRaw, libheif, FFmpeg and exiftool in processes without rights, each for one account, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/`, `exiftool_guard.py` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |
@@ -93,7 +93,7 @@ The database changes its own schema at the start, see [Change the database](../b
 4. The worker calculates the checksum. If the account already has this photo, the existing one is used.
 5. In one pass, Rust decodes the photo and creates all previews, while exiftool reads the metadata.
 6. The file moves to its month in `originals/`, and the photo becomes `READY` (`backend/app/services/original_places.py`). If its capture date changes later, the worker moves the file. If the originals are on a [drive of their own](../network-storage.md) that is gone, the photo waits in the queue before step 4 (`backend/app/originals.py`).
-7. A RAW photo is `READY` with the picture of the camera. `backend/app/services/raw_development.py` develops it when no import waits, one at a time and with low priority. `assets.developed` says which photos still wait.
+7. A RAW photo is `READY` with the picture of the camera. `backend/app/services/raw_development.py` develops it when no import waits, with low priority. `assets.developed` says which photos still wait.
 
 Open pages ask for changes instead of loading their lists again (`GET …/changes`). `assets.changed_at`, `project_assets.added_at` and `asset_metadata_states.updated_at` say what is new.
 
@@ -129,6 +129,9 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 ## Rules that apply everywhere
 
+- **Load:** `backend/app/resources.py` decides from the cores and the memory how many photos are developed, imported and rendered at the same time. What costs time grows with the photos that are new, and not with those that are already there: a query for one photo must not read the whole library. What takes longer than a query, such as rendering, holds no connection to the database: there are only a few for all requests. More than one computer can give is the work of [helpers](#helpers), and not of more servers.
+- **Two databases:** SQLite and PostgreSQL give the same answers. Where they need different SQL, `backend/app/sql.py` has an expression for both.
+- **Regular work:** a job waits behind all photos that were imported before it, and a cron job as well. What must not wait for the end of a long import runs beside the queue, in a loop that `startup` in `backend/worker/worker.py` begins.
 - **Accounts:** every query is limited to the account of the user. Accounts never share files, even if the content is the same.
 - **Originals:** the image data is never changed. Turning, dates and edits are only in the database. Stars, labels and picks are an exception: they are also written as XMP into the file, or into an `.xmp` file for RAW.
 - **Colour:** previews and exports keep the colour profile of the original.
@@ -142,7 +145,7 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 ## Known limits
 
-- The API must run as **one process**: it keeps two requests from writing the same upload, and exports run in it. A restart ends exports. Uploads go on.
+- The API must run as **one process**: it keeps two requests from writing the same upload, and exports run in it. A restart interrupts exports, which begin once more. Uploads go on.
 - Besides the owner, there are no roles, and projects cannot be shared between accounts.
 - There is no password reset by email.
 - The attempts for logins are counted in memory, and forgotten at a restart.

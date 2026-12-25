@@ -27,6 +27,10 @@ Recognising people SHALL be turned on separately from things, next to a note tha
 - **WHEN** a photo shows a person, and only things are turned on
 - **THEN** the filter "Person" finds the photo, but nothing is stored that recognises the person
 
+#### Scenario: Turned off while photos are looked at
+- **WHEN** a user turns the recognition of people off while faces are searched, compared or named
+- **THEN** none of this work is stored afterwards, and the recognition stays off
+
 ### Requirement: Filter by what is in a photo
 The library and smart albums SHALL filter by kinds of things, and by named people, animals and things. Several names SHALL mean photos that show all of them. Other filters SHALL still count.
 
@@ -78,6 +82,14 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: New face
 - **WHEN** at least three photos show a clear face that is nobody known
 - **THEN** they become a group without a name, which the user can name, hide or let the system forget
+
+#### Scenario: Several photos at the same time
+- **WHEN** the server and helpers bring photos of the same new face at the same time
+- **THEN** they become one group
+
+#### Scenario: Interrupted
+- **WHEN** the server ends after the faces of a photo were stored, and before they were compared
+- **THEN** they are compared within half an hour after the next start
 
 #### Scenario: Two with one name
 - **WHEN** a user gives a person the name of another person

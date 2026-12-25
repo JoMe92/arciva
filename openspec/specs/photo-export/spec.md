@@ -267,11 +267,15 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 - **THEN** the export fails
 
 ### Requirement: Exports leave room for others
-The server SHALL make at most four exports and galleries at the same time, and two of one account. Others SHALL wait. An account with ten that are not finished SHALL get no more until one of them is. Exports SHALL leave 1 GB free on the disk.
+The server SHALL make at most four exports and galleries at the same time, and two of one account. Others SHALL wait. An account with ten that are not finished SHALL get no more until one of them is. All of them together SHALL NOT render more photos at the same time than the server has memory for. Exports SHALL leave 1 GB free on the disk.
 
 #### Scenario: Many exports of one account
 - **WHEN** one account starts five exports and another account starts one
 - **THEN** the one of the other account does not wait for all five
+
+#### Scenario: Small export beside a large one
+- **WHEN** an export of 1,000 photos runs and another account exports one photo
+- **THEN** that photo is rendered between those of the large export
 
 #### Scenario: Full disk
 - **WHEN** the disk has less than 1 GB left

@@ -18,6 +18,10 @@ Without a valid session, the answer is 401. After 10 wrong passwords for an acco
 
 Changes with an `Origin` that is neither the server itself nor in `ALLOWED_ORIGINS` get 403. Scripts that send no `Origin` are not affected.
 
+A server without `ALLOWED_HOSTS` answers 421 to a script that uses a public name, until a browser has opened this name over HTTPS or the script sends a session. A program of your own can send the header `Sec-Arciva-Client`, which no page in a browser can.
+
+Values outside of what a list or text can have get 422: a `cursor` or `limit` above 1,000,000,000, a `since` outside of the years 1900 to 9000, or a project title that is empty or longer than 200 characters.
+
 | Request | Purpose |
 | --- | --- |
 | `GET /auth/signup` | Is the first account still to be created, and does it need the setup code? |
@@ -119,7 +123,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
 | `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
-| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, how many are still being processed or developed, and the answers of `/v1/processing` and `/v1/ai`. Open pages only ask for this regularly |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |

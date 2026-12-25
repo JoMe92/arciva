@@ -213,6 +213,7 @@ import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
+import { LOCALE } from '../../shared/language'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -245,7 +246,7 @@ function clampDetailZoom(value: number): number {
 }
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
+const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return 'Unknown month'
@@ -783,6 +784,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
   const activeMobilePanel = compactNav.panel
   const view = isMobileLayout ? (compactNav.photoOpen ? 'detail' : 'grid') : desktopView
+  // "Edit" on a phone shows the photo with all tools, also if it was not opened in the grid.
+  const photoInWork = view === 'detail' || (isMobileLayout && activeMobilePanel === 'edit')
   const pushCompactNav = useCallback(
     (next: CompactNavState, replace = false) => {
       navigate(
@@ -2807,7 +2810,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const cropping = Boolean(
     cropDraft &&
     cropDraft.assetId === currentAssetId &&
-    view === 'detail' &&
+    photoInWork &&
     (!isMobileLayout || activeMobilePanel === 'edit')
   )
   useEffect(() => {
@@ -2837,7 +2840,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (localTool) setView('detail')
   }, [localTool, setView])
   useEffect(() => {
-    if (!localTool || view !== 'detail') return
+    if (!localTool || !photoInWork) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null
       if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
@@ -2846,8 +2849,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [localTool, selectLocalTool, view])
-  useBack(Boolean(localTool) && view === 'detail', () => selectLocalTool(null))
+  }, [localTool, photoInWork, selectLocalTool])
+  useBack(Boolean(localTool) && photoInWork, () => selectLocalTool(null))
 
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
@@ -2989,20 +2992,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
-    photo_id: view === 'detail' ? currentPhoto?.id : undefined,
+    photo_id: photoInWork ? currentPhoto?.id : undefined,
     selected: spokenOf.map((photo) => photo.id),
     label:
       spokenOf.length > 1
         ? `${spokenOf.length} selected photos`
-        : (spokenOf[0]?.name ??
-          (view === 'detail' ? currentPhoto?.name : undefined) ??
-          projectName),
+        : (spokenOf[0]?.name ?? (photoInWork ? currentPhoto?.name : undefined) ?? projectName),
   })
   const comparable =
-    view === 'detail' &&
+    photoInWork &&
     !cropping &&
     (hasLook(currentQuickFixState) || Boolean(filmStudio && currentFilm))
-  const aidsOffered = view === 'detail' && !cropping && Boolean(currentPhoto)
+  const aidsOffered = photoInWork && !cropping && Boolean(currentPhoto)
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1

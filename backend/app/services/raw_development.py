@@ -19,10 +19,11 @@ import arciva_imaging
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, photo_owner
 from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
+from ..resources import DEVELOPED_AT_ONCE
 from ..storage import PosixStorage
 from . import fresh_originals, helpers, home_files, leases
 from .dedup import adopt_duplicate_asset
@@ -43,8 +44,10 @@ POLL_SECONDS = 2
 # Seen when a photo is magnified, and the source for the smaller sizes.
 DEVELOPED_QUALITY = 92
 
-# One thread, which gives way to imports and requests.
-_thread = ThreadPoolExecutor(1, "develop", initializer=pool.work_in_background)
+# They give way to imports and requests.
+_threads = ThreadPoolExecutor(
+    DEVELOPED_AT_ONCE, "develop", initializer=pool.work_in_background
+)
 
 
 class Developed(NamedTuple):
@@ -196,6 +199,7 @@ class Source(NamedTuple):
     #: What the camera made, for photos that cannot be developed.
     picture: Path | None
     turn: int
+    user_id: UUID
 
 
 async def source_of(
@@ -213,6 +217,7 @@ async def source_of(
         await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),
         asset.turn or 0,
+        asset.user_id,
     )
 
 
@@ -241,9 +246,13 @@ async def develop_next() -> bool:
         if source is None:
             raise ValueError("the photo is gone")
         async with leases.kept(held):
-            photo = await asyncio.get_running_loop().run_in_executor(
-                _thread, develop_file, *source, storage.location.check_now
-            )
+            with photo_owner.photos_of(source.user_id):
+                photo = await asyncio.get_running_loop().run_in_executor(
+                    _threads,
+                    photo_owner.for_thread(develop_file),
+                    *source[:3],
+                    storage.location.check_now,
+                )
             await store(held, source.turn, photo)
     except OriginalsUnavailable:
         logger.info("develop_next: asset=%s waits for the originals", held.subject_id)
@@ -260,6 +269,12 @@ async def develop_next() -> bool:
 
 async def develop_forever(is_quiet: Callable[[], bool]) -> None:
     """Runs beside the jobs of the worker, whenever no photo is imported."""
+    async with asyncio.TaskGroup() as group:
+        for _ in range(DEVELOPED_AT_ONCE):
+            group.create_task(_develop_one_by_one(is_quiet))
+
+
+async def _develop_one_by_one(is_quiet: Callable[[], bool]) -> None:
     while True:
         busy = False
         try:

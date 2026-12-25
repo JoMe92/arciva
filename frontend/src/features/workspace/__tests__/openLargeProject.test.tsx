@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
+import { listenForBack } from '../../../shared/back'
 import { ThemeProvider } from '../../../shared/theme'
 import { forgetImport, startImport } from '../../hub/importPhotos'
 
@@ -324,4 +325,23 @@ it('says when the log out failed', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
   expect(await screen.findByText('Could not log out. No connection.')).toBeVisible()
+})
+
+listenForBack()
+it('crops a photo on a phone that was not opened in the grid before', async () => {
+  setPhone(true)
+  serve(2)
+  open()
+  await act(async () => first(files(2)))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Crop' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Crop photo' }))
+  expect(await screen.findByLabelText('Aspect ratio')).toBeInTheDocument()
+
+  // Back ends the crop, and does not leave the photo.
+  const back = new Event('arciva:back', { cancelable: true })
+  act(() => void window.dispatchEvent(back))
+  expect(back.defaultPrevented).toBe(true)
+  await waitFor(() => expect(screen.queryByLabelText('Aspect ratio')).toBeNull())
+  expect(screen.getByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
 })

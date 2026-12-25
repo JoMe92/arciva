@@ -1,10 +1,9 @@
 use crate::film;
 use crate::jpeg;
 use crate::table;
+use crate::turn;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
-use image::{
-    imageops, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage,
-};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage};
 use jpeg_encoder::SamplingFactor;
 use quickfix_renderer::masks::{self, named_image, Images, MaskShape, Stroke};
 use quickfix_renderer::retouch::Retouch;
@@ -138,31 +137,16 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     let icc = decoder.icc_profile().ok().flatten();
     let icc = icc.filter(|profile| profile.len() <= MAX_PROFILE_BYTES);
     let orientation = decoder.orientation().map_err(|e| e.to_string())?;
-    let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
-    image.apply_orientation(orientation);
+    let image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    let image = turn::upright(image, orientation);
     Ok(Decoded { image, icc })
 }
 
 /// Decodes to an upright image and turns it clockwise.
 pub fn open(bytes: &[u8], quarters: u8) -> Result<Decoded, String> {
     let mut photo = decode(bytes)?;
-    photo.image = match quarters % 4 {
-        1 => photo.image.rotate90(),
-        2 => photo.image.rotate180(),
-        3 => photo.image.rotate270(),
-        _ => photo.image,
-    };
+    photo.image = turn::turned_as_it_is(photo.image, quarters);
     Ok(photo)
-}
-
-/// Turns by quarters of a full turn, clockwise.
-pub fn turned(image: RgbImage, quarters: u8) -> RgbImage {
-    match quarters % 4 {
-        1 => imageops::rotate90(&image),
-        2 => imageops::rotate180(&image),
-        3 => imageops::rotate270(&image),
-        _ => image,
-    }
 }
 
 /// Size after limiting the long edge, without enlarging.
@@ -263,7 +247,7 @@ pub fn process(
         // Once, and only after the first resize, as there are far fewer pixels then.
         let (mut w, mut h) = (w, h);
         if quarters_left != 0 {
-            current = turned(current, quarters_left);
+            current = turn::turned(current, quarters_left);
             quarters_left = 0;
             if quarters % 2 == 1 {
                 (width, height) = (height, width);

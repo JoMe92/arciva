@@ -358,6 +358,22 @@ def test_rating_keeps_other_values_of_a_sidecar(tmp_path):
     assert metadata["XMP:Rating"] == 5
 
 
+@pytest.mark.parametrize("name", ["100% wool.arw", "%f.arw", "50%%-%e.arw"])
+def test_percent_signs_in_the_name_of_a_sidecar(tmp_path, name, caplog):
+    """exiftool would put a part of the name in their place, or a number."""
+    from backend.app.services.annotations import _write_annotations_sync, sidecar_path
+
+    raw = tmp_path / "100% %d" / name
+    raw.parent.mkdir()
+    raw.write_bytes(_photo())
+    for stars in (3, 4):
+        _write_annotations_sync(raw, models.MetadataState(rating=stars))
+        assert set(raw.parent.iterdir()) == {raw, sidecar_path(raw)}
+        assert read_exif(sidecar_path(raw))[2]["XMP:Rating"] == stars
+    # Otherwise Arciva writes a file with less in it.
+    assert "not written" not in caplog.text
+
+
 async def _analyzed(db, asset_id, score, description="A photo.", words=()):
     row = models.PhotoAnalysis(
         asset_id=asset_id,

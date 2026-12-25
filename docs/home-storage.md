@@ -109,6 +109,7 @@ The storage does not trust the server. If somebody breaks into the server, your 
 - It knows only eight orders: store, read, move, write an `.xmp` file, put aside, check, fetch a backup, store an export. It never runs a program that the server names.
 - It never replaces an original, and never leaves its folder.
 - Deleted photos go to `arciva-removed/<day>`. **The storage** deletes them after 30 days. The server cannot make this shorter.
+- Earlier versions of the `.xmp` files stay in `arciva-removed/xmp` for 30 days as well.
 - It works only within limits that can be changed at home only.
 
 | Limit | At first | Change it |
@@ -150,7 +151,9 @@ At home, you have all originals and the backups of the server in `arciva-backups
 1. Install Arciva there with the same `SECRET_KEY`, but do not start it.
 2. Copy the newest folder from `arciva-backups`, and the folders `edits`, `lookup-tables` and `sounds` beside it, into one new folder on the server. The last two are only there if you have used lookup tables or music.
 3. Bring it back with `--from` and this new folder, see [Backup](backup.md#take-over-with-another-computer). The command lists all originals as missing. That is right, as they are at home.
-4. Start Arciva, and connect the storage again with **Replace** in its menu, and with the same folder at home.
+4. Start Arciva, and log in with your old password. **Settings → Devices** shows the storage as **Not there**.
+   - If the new server has **the same address** as the old one, the storage connects again by itself. This can take a few minutes.
+   - With **a new address**, run `arciva storage disconnect` at home. It cannot tell the old server any more, which is fine. Then choose **Replace** in the menu of the storage on the page, and connect with the same folder. The program can keep running meanwhile.
 5. The server asks for each photo whether it is there, and makes the previews again. For this, all originals come up once, within the limit for reading. Raise it for this time.
 
 ## Move an existing server

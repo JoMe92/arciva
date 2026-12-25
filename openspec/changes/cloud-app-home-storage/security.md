@@ -87,7 +87,7 @@ A photo is a program for the one that reads it. Everybody with an account can up
 | --- | --- | --- |
 | LibRaw, libheif, FFmpeg | In processes of their own: no files, no network, no secrets, limited memory and time, see [ADR-0011](../../../docs/architecture/adrs/ADR-0011-isolated-decoding.md) | ✅ |
 | JPEG, PNG, WebP | In Rust, with a limit for pixels | ✅ |
-| **ExifTool** | Process of its own, without secrets and with limited memory. **But it can open all files and connections of the server** | 🟡 |
+| ExifTool | Process of its own, without secrets and with limited memory. No connections, and only the file it is asked about: Arciva opens it and hands it over | ✅ |
 | ONNX Runtime | In the server. It gets finished pixels, and only models whose SHA-256 is known | ✅ |
 | The same readers at home | The agent never opens a photo, it only moves bytes. A helper isolates like the server | ✅ |
 | Names and texts in photos | Shown as text. For AI functions they are **not** an order, see below | 🟡 |
@@ -176,7 +176,7 @@ What has to be done **before** a server is public, also without the rest of this
 | | Gap | Size |
 | --- | --- | --- |
 | 1 | Address of the visitor, see above | Small |
-| 2 | ExifTool may open only the file it is asked for, and no connections | Medium: it also writes, so a copy goes in and comes out |
+| 2 | ExifTool may open only the file it is asked for, and no connections. No process gets photos of two accounts | Built |
 | 3 | `REQUIRE_SECOND_FACTOR=1`: no account without one | Small |
 | 4 | Check of the image and all packages on every pull request and every night. Known serious errors with a fix stop a release. Debian brings fixes later than the source, so for readers of photos the version of the source counts | Small |
 | 5 | Results of CodeQL are shown at the pull request and stop it | Small |

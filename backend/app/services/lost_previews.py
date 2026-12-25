@@ -12,7 +12,7 @@ import arciva_imaging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, photo_owner
 from ..db import SessionLocal
 from ..storage import PosixStorage
 from . import modern_photos, videos
@@ -104,7 +104,8 @@ async def _one(asset_id: UUID) -> bool:
         if asset is None:
             return False
         try:
-            made = await make_again(db, asset, storage)
+            with photo_owner.photos_of(asset.user_id):
+                made = await make_again(db, asset, storage)
         except ValueError as exc:
             # A RAW photo without a picture of the camera is still developed later.
             logger.warning("lost_previews: asset=%s failed: %s", asset_id, exc)

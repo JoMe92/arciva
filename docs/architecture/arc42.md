@@ -29,7 +29,7 @@ flowchart LR
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
 | **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
-| **Readers** | LibRaw, libheif and FFmpeg in processes without rights, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/` |
+| **Readers** | LibRaw, libheif, FFmpeg and exiftool in processes without rights, each for one account, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/`, `exiftool_guard.py` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |

@@ -11,7 +11,7 @@ from sqlalchemy import Integer, Select, String, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
@@ -552,9 +552,10 @@ async def ensure_asset_metadata_populated(
         return
 
     try:
-        taken_at, (width, height), metadata, warnings = await asyncio.to_thread(
-            read_exif, source_path
-        )
+        with photo_owner.photos_of(asset.user_id):
+            taken_at, (width, height), metadata, warnings = await asyncio.to_thread(
+                read_exif, source_path
+            )
     except Exception:
         logger.exception(
             "ensure_asset_metadata_populated: read_exif failed asset=%s",

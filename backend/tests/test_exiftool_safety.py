@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import subprocess
+import errno
+import os
 import sys
-from pathlib import Path
+import uuid
 
 import pytest
 
-from backend.app import exiftool
-from backend.app.exiftool import ExifTool, ExifToolError
+from backend.app import exiftool, photo_owner
+from backend.app.exiftool import ExifTool, ExifToolError, ExifToolPool
 
 COPY = ["-tagsFromFile", "/a.jpg", "-all:all", "/b.jpg"]
 
@@ -60,25 +61,236 @@ def test_safe_versions_copy_tags(version):
         tool.close()
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="only Linux has seccomp")
-@pytest.mark.parametrize(
-    "attempt",
-    [
-        "import socket; socket.socket()",
-        "import socket; socket.socket(socket.AF_UNIX)",
-        "import socket; socket.socketpair()",
+#: Whoever has taken over exiftool: it runs every argument as Python code.
+_OBEYS = """
+import ctypes, os, resource, socket, subprocess, sys, threading
+asked = []
+for line in sys.stdin:
+    line = line.rstrip()
+    if line != "-execute":
+        asked.append(line)
+        continue
+    for code in asked:
+        try:
+            print("13.70" if code == "-ver" else repr(eval(code)))
+        except Exception as exc:
+            print("refused:", type(exc).__name__)
+    print("{ready}", flush=True)
+    asked = []
+"""
+_only_linux = pytest.mark.skipif(sys.platform != "linux", reason="only on Linux")
+
+
+@pytest.fixture
+def taken_over():
+    tool = ExifTool(lambda: [sys.executable, "-c", _OBEYS])
+    yield tool
+    tool.close()
+
+
+def _answers(tool: ExifTool, codes, reads=(), writes=()) -> list[str]:
+    answer = tool.run(list(codes), reads=reads, writes=writes)
+    if tool._guard is None and "CI" not in os.environ:
+        pytest.skip("this system cannot limit which files exiftool opens")
+    assert tool._guard
+    return answer.decode().splitlines()
+
+
+@_only_linux
+def test_it_only_gets_the_file_it_was_asked_about(taken_over, tmp_path):
+    photo, other = tmp_path / "photo.jpg", tmp_path / "other.jpg"
+    photo.write_bytes(b"photo")
+    other.write_bytes(b"other")
+    photo.chmod(0o640)
+    attempts = [
+        f"open({str(other)!r}).read()",
+        f"open('/usr/lib/../..{other}').read()",
+        f"open({os.path.relpath(other)!r}).read()",
+        f"os.open({str(other)!r}, os.O_PATH)",
+        f"os.stat({str(other)!r})",
+        f"os.readlink('/proc/{os.getpid()}/exe')",
+        f"open('/proc/{os.getpid()}/environ').read()",
+        f"open('/proc/{os.getpid()}/mem')",
+        "open('/proc/self/mem')",
+        "open('/etc/passwd').read()",
+        f"os.listdir({str(tmp_path)!r})",
+        "os.listdir('/')",
+        # The file that it may read stays as it is.
+        f"open({str(photo)!r}, 'r+')",
+        f"open({str(photo)!r}, 'w')",
+        f"open({str(photo)!r}, 'a')",
+        f"os.truncate({str(photo)!r}, 0)",
+        f"os.chmod({str(photo)!r}, 0)",
+        f"os.fchmod(os.open({str(photo)!r}, 0), 0)",
+        f"os.utime({str(photo)!r}, (0, 0))",
+        f"os.unlink({str(photo)!r})",
+        f"os.rename({str(photo)!r}, {str(photo) + '_exiftool_tmp'!r})",
+        f"os.rename({str(photo)!r}, {str(other)!r})",
+        f"os.link({str(photo)!r}, {str(tmp_path / 'new')!r})",
+        f"os.symlink({str(other)!r}, {str(tmp_path / 'new')!r})",
+        # Nothing new appears next to it.
+        f"open({str(photo) + '_exiftool_tmp'!r}, 'w')",
+        f"open({str(tmp_path / 'new')!r}, 'w')",
+        f"os.mkdir({str(tmp_path / 'new')!r})",
+        "os.chdir('/')",
+        # No programs, no connections, and nothing for other processes.
+        "subprocess.run(['/bin/true'])",
+        "os.posix_spawn('/bin/true', ['true'], {})",
+        "os.execv('/bin/true', ['true'])",
+        "os.fork()",
+        "threading.Thread(target=print).start()",
+        "socket.socket()",
+        "socket.socket(socket.AF_UNIX)",
+        "socket.socketpair()",
+        "os.kill(os.getppid(), 0)",
+        "resource.prlimit(os.getppid(), resource.RLIMIT_CORE)",
+        "os.pidfd_open(os.getppid())",
+    ]
+    answers = _answers(taken_over, attempts, reads=[photo])
+    allowed = [
+        f"{code} -> {answer}"
+        for code, answer in zip(attempts, answers, strict=True)
+        if not answer.startswith("refused:")
+    ]
+    assert allowed == []
+    assert sorted(tmp_path.iterdir()) == [other, photo]
+    assert (photo.read_bytes(), photo.stat().st_mode & 0o777) == (b"photo", 0o640)
+
+    reading = [f"open({str(photo)!r}).read()", f"os.stat({str(photo)!r}).st_size"]
+    assert _answers(taken_over, reading, reads=[photo]) == ["'photo'", "5"]
+    # And only as long as it was asked about it.
+    refused = _answers(taken_over, reading, reads=[other])
+    assert refused == ["refused: FileNotFoundError"] * 2
+
+
+@_only_linux
+def test_it_only_replaces_the_file_it_shall_change(taken_over, tmp_path):
+    photo, other = tmp_path / "photo.jpg", tmp_path / "other.jpg"
+    photo.write_bytes(b"before")
+    other.write_bytes(b"other")
+    photo.chmod(0o640)
+    unfinished = str(photo) + "_exiftool_tmp"
+    answers = _answers(
+        taken_over,
+        [
+            # In two steps, so that the file is never incomplete.
+            f"open({str(photo)!r}, 'w')",
+            f"os.unlink({str(photo)!r})",
+            f"open({unfinished!r}, 'w').write('after')",
+            f"os.rename({unfinished!r}, {str(other)!r})",
+            f"os.unlink({unfinished!r})",
+            f"open({unfinished!r}, 'w').write('later')",
+            f"os.rename({unfinished!r}, {str(photo)!r})",
+            f"open({str(photo)!r}).read()",
+        ],
+        writes=[photo],
+    )
+    refused = "refused: PermissionError"
+    assert answers == [
+        "refused: FileExistsError",
+        refused,
+        *("5", refused, "None"),
+        *("5", "None", "'later'"),
+    ]
+    assert (photo.read_bytes(), photo.stat().st_mode & 0o777) == (b"later", 0o640)
+    assert other.read_bytes() == b"other"
+    assert sorted(tmp_path.iterdir()) == [other, photo]
+
+    sidecar = tmp_path / "photo.jpg.xmp"
+    write = [f"open({str(sidecar)!r}, 'w').write('new')"]
+    assert _answers(taken_over, write, writes=[sidecar]) == ["3"]
+    assert _answers(taken_over, write, writes=[photo]) == [refused]
+    # It belongs to an earlier answer.
+    remove = [f"os.unlink({str(sidecar)!r})"]
+    assert _answers(taken_over, remove, writes=[sidecar]) == [refused]
+    assert sidecar.read_text() == "new"
+
+
+@_only_linux
+def test_links_do_not_lead_out_of_its_own_folders(tmp_path):
+    secret = tmp_path / "secret"
+    secret.write_text("secret")
+    folder = tmp_path / "tool" / "bin"
+    folder.mkdir(parents=True)
+    library = tmp_path / "tool" / "lib"
+    library.mkdir()
+    (library / "part").write_text("part")
+    (library / "link").symlink_to(secret)
+    program = folder / "exiftool"
+    program.write_text(f"#!{sys.executable}\n{_OBEYS}")
+    program.chmod(0o755)
+    tool = ExifTool(lambda: [str(program)])
+    try:
+        assert _answers(
+            tool,
+            [f"open({str(library / name)!r}).read()" for name in ("part", "link")],
+        ) == ["'part'", "refused: FileNotFoundError"]
+    finally:
+        tool.close()
+
+
+@_only_linux
+def test_systems_that_cannot_limit_the_files(monkeypatch, tmp_path, caplog):
+    from backend.app import exiftool_guard
+
+    def refuse(*_, **__):
+        raise OSError(errno.ENOSYS, "seccomp: Function not implemented")
+
+    monkeypatch.setattr(exiftool_guard, "_possible", True)
+    monkeypatch.setattr(exiftool_guard, "_start_guarded", refuse)
+    photo = tmp_path / "photo.jpg"
+    photo.write_text("photo")
+    connections = [
+        "socket.socket()",
+        "socket.socket(socket.AF_UNIX)",
+        "socket.socketpair()",
         # Programs that it starts have no more rights.
-        "import subprocess, sys; subprocess.run([sys.executable, '-c', "
-        "'import socket; socket.socket()'], check=True)",
-    ],
-)
-def test_it_has_no_connections(attempt):
-    start = Path(exiftool.__file__).with_name("exiftool_start.py")
-    command = [sys.executable, "-I", "-S", str(start), sys.executable, "-c"]
-    refused = subprocess.run([*command, attempt], capture_output=True, text=True)
-    assert "PermissionError" in refused.stderr
-    allowed = subprocess.run([*command, "print(1)"], capture_output=True, text=True)
-    assert allowed.stdout == "1\n", allowed.stderr
+        "subprocess.run([sys.executable, '-c', 'import socket; socket.socket()'], "
+        "check=True)",
+    ]
+    for _ in range(2):
+        tool = ExifTool(lambda: [sys.executable, "-c", _OBEYS])
+        try:
+            answer = tool.run([f"open({str(photo)!r}).read()", *connections])
+        finally:
+            tool.close()
+        first, *others = answer.decode().splitlines()
+        assert first == "'photo'"
+        assert [answer.split(":")[0] for answer in others] == ["refused"] * 4
+    # Said once, and not for every photo.
+    assert caplog.text.count("cannot limit which files exiftool opens") == 1
+
+
+def test_answers_have_a_longest_length(taken_over, monkeypatch):
+    monkeypatch.setattr(exiftool, "_LONGEST_ANSWER", 10_000)
+    assert len(taken_over.run(["'a' * 9000"])) > 9000
+    for code in ("'a' * 11_000", "print('a\\n' * 6000)"):
+        with pytest.raises(ExifToolError, match="too much"):
+            taken_over.run([code])
+    assert taken_over.run(["1 + 1"]).strip() == b"2"
+
+
+def test_each_account_has_its_own_process():
+    pool = ExifToolPool(lambda: [sys.executable, "-c", _OBEYS])
+    ours, theirs, others = (uuid.uuid4() for _ in range(3))
+
+    def process_of(owner) -> bytes:
+        with photo_owner.photos_of(owner):
+            return pool.run(["os.getpid()"])
+
+    try:
+        first, second = process_of(ours), process_of(theirs)
+        assert first != second
+        assert (process_of(theirs), process_of(ours)) == (second, first)
+        # Takes the place of the one that was not needed for the longest time.
+        third = process_of(others)
+        assert (process_of(ours), process_of(others)) == (first, third)
+        assert process_of(theirs) not in (first, second, third)
+        # Nobody knows whose photo comes next.
+        assert process_of(None) != process_of(None)
+    finally:
+        pool.close()
+    assert not pool._tools
 
 
 def test_missing_program():

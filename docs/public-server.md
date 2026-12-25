@@ -103,6 +103,14 @@ curl -s https://photos.example.com/auth/login -H 'Content-Type: application/json
 
 **Settings → Account → Recent activity** has to show your real address for this attempt, and neither `198.51.100.1` nor an address of the proxy.
 
+At last, import a RAW photo. Then look whether the programs that read it are locked in. This has to find nothing:
+
+```bash
+arciva logs app worker | grep -i "this system cannot"
+```
+
+On Fly.io, use `fly logs -a my-arciva --no-tail`. If there is such a line, a prepared photo could reach more than it should. Then only give accounts to people whose photos you trust, and [tell us](../SECURITY.md) which system it is.
+
 ## Afterwards
 
 - **Backups outside of this server:** a volume or a snapshot at the same provider is not enough. See [Backup](self-hosting.md#backup), encrypt them, and try a restore once.

@@ -19,7 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..db import SessionLocal
 from ..storage import PosixStorage
 from . import export_jobs, render_slots
@@ -86,7 +86,8 @@ async def render(
         _rendering.discard(gallery_id)
         return
     async with render_slots.slot(user_id):
-        await _render_now(gallery_id, project_id, photo_ids)
+        with photo_owner.photos_of(user_id):
+            await _render_now(gallery_id, project_id, photo_ids)
 
 
 async def _render_now(
@@ -145,7 +146,7 @@ async def _render(
         copies.append(
             loop.run_in_executor(
                 pool,
-                _render_photo,
+                photo_owner.for_thread(_render_photo),
                 source,
                 file(storage, gallery_id, number, PREVIEW),
                 file(storage, gallery_id, number, THUMB),

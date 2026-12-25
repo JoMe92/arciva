@@ -347,7 +347,7 @@ class HelperProgram:
             for name in task["files"]:
                 await self._load(running.client, f"{base}/files/{name}", folder / name)
             result = await asyncio.get_running_loop().run_in_executor(
-                self._threads[kind], work.run, folder, task["details"]
+                self._threads[kind], tasks.calculate, work, folder, task["details"]
             )
             if stays.done():
                 raise _Lost()

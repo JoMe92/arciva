@@ -381,11 +381,15 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 - **THEN** it is new
 
 ### Requirement: Files cannot harm the server
-Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. The program that reads and writes metadata SHALL only get the files it is asked about on Linux, and the log SHALL say if the system does not allow this limit. None of these processes SHALL get photos of two accounts. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
 
 #### Scenario: Prepared file
 - **WHEN** a file makes the library that reads it crash or hang
 - **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Process that was taken over
+- **WHEN** code from a prepared photo runs in the process that reads it
+- **THEN** it finds no other photo, and none of another account comes later
 
 #### Scenario: Photo without pixels
 - **WHEN** a file says that its photo has a width or height of 0

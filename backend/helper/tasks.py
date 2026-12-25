@@ -6,10 +6,11 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
+from uuid import UUID
 
 import arciva_imaging
 
-from backend.app import schemas
+from backend.app import photo_owner, schemas
 from backend.app.constants import RAW_EXTENSIONS
 from backend.app.decoding import pool
 from backend.app.services import helpers, photo_scan, raw_development, shared_work
@@ -113,6 +114,13 @@ class Work(NamedTuple):
     at_once: int
     #: Frees memory after a while without work.
     rest: Callable[[], None] = _nothing
+
+
+def calculate(work: Work, folder: Path, details: dict[str, Any]) -> Result:
+    # Older servers do not say whose photo it is.
+    owner = details.get("owner")
+    with photo_owner.photos_of(UUID(owner) if owner else None):
+        return work.run(folder, details)
 
 
 def memory_bytes() -> int:

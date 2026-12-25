@@ -284,8 +284,10 @@ async def test_earlier_database(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'old.db'}")
     async with engine.begin() as conn:
         await conn.run_sync(models.Base.metadata.create_all)
-        for index in ("library", "shown", "camera", "lens", "changed", "developed"):
+        names = "listed search shown camera lens changed developed undeveloped places"
+        for index in names.split():
             await conn.execute(text(f"DROP INDEX ix_assets_{index}"))
+        await conn.execute(text("CREATE INDEX ix_assets_user_id ON assets (user_id)"))
         for column in ("trashed_at", "changed_at", "developed"):
             await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {column}"))
         await conn.execute(text("DROP INDEX ix_project_assets_shown"))
@@ -316,6 +318,9 @@ async def test_earlier_database(tmp_path):
             ) == 0
         await conn.execute(select(models.Asset.__table__))
         indexes = "SELECT name FROM sqlite_master WHERE type = 'index'"
-        assert "ix_assets_library" in set(await conn.scalars(text(indexes)))
+        known = set(await conn.scalars(text(indexes)))
+        assert "ix_assets_listed" in known
+        # Others contain it.
+        assert "ix_assets_user_id" not in known
         assert (await conn.execute(text("PRAGMA foreign_key_check"))).all() == []
     await engine.dispose()

@@ -13,6 +13,7 @@ from sqlalchemy import case, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..db import belongs_to
 from ..storage import PosixStorage
 from .assets import raw_columns
 from .broken_photos import without_picture
@@ -67,7 +68,9 @@ async def library_json(
             case((without_picture(), 1), else_=0).label("broken"),
         )
         .outerjoin(analysis, analysis.asset_id == models.Asset.id)
-        .where(models.Asset.id.in_(asset_ids), models.Asset.user_id == user_id)
+        .where(
+            models.Asset.id.in_(asset_ids), belongs_to(models.Asset.user_id, user_id)
+        )
     )
     links = await db.execute(
         select(*_LINK_COLUMNS)
@@ -79,7 +82,7 @@ async def library_json(
         )
         .where(
             models.ProjectAsset.asset_id.in_(asset_ids),
-            models.ProjectAsset.user_id == user_id,
+            belongs_to(models.ProjectAsset.user_id, user_id),
         )
         .order_by(
             models.ProjectAsset.project_id != first, models.ProjectAsset.added_at.desc()

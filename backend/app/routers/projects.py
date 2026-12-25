@@ -6,12 +6,12 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func, and_
+from sqlalchemy import Row, Select, select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
 from .. import models, schemas
-from ..db import get_db
+from ..db import belongs_to, get_db
 from ..security import get_current_user
 from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
@@ -29,6 +29,57 @@ _COVER_COLUMNS = load_only(
     models.Asset.height,
     raiseload=True,
 )
+
+
+def _covers(user_id: UUID) -> Select:
+    """Photos that can be a cover although nobody chose them as one."""
+    link = models.ProjectAsset
+    return (
+        select(link, models.Asset)
+        .join(models.Asset, models.Asset.id == link.asset_id)
+        .where(
+            link.user_id == user_id,
+            link.is_preview.is_(False),
+            models.Asset.status == models.AssetStatus.READY,
+        )
+        .order_by(link.added_at.desc(), link.id)
+        .options(_COVER_COLUMNS)
+    )
+
+
+async def _find_covers(
+    db: AsyncSession, project_ids: list[UUID], user_id: UUID, count: int
+) -> list[Row]:
+    """Picks first, then the newest photos, up to ``count`` of each project."""
+    link, state = models.ProjectAsset, models.MetadataState
+    picks = (
+        select(link.project_id)
+        .join(state, state.link_id == link.id)
+        .where(belongs_to(link.user_id, user_id), state.picked.is_(True))
+        .distinct()
+    )
+    with_picks = set(await db.scalars(picks))
+    covers: list[Row] = []
+    # One question for each project: the index has its photos in this order, so only a
+    # few of them are read. Sorting the photos of all projects takes seconds.
+    for project_id in project_ids:
+        found = 0
+        for picked in (True, False) if project_id in with_picks else (False,):
+            query = (
+                _covers(user_id)
+                .outerjoin(state, state.link_id == link.id)
+                .where(
+                    link.project_id == project_id,
+                    func.coalesce(state.picked, False).is_(picked),
+                    func.coalesce(state.rejected, False).is_(False),
+                )
+            )
+            rows = (await db.execute(query.limit(count - found))).all()
+            covers += rows
+            found += len(rows)
+            if found == count:
+                break
+    return covers
 
 
 async def load_preview_map(
@@ -85,45 +136,8 @@ async def load_preview_map(
     fallback_targets = [pid for pid in project_ids if slots_remaining.get(pid, 0) > 0]
 
     if fallback_targets:
-        # Picks first, then the newest photos, so every project gets a cover.
-        rank = (
-            func.row_number()
-            .over(
-                partition_by=models.ProjectAsset.project_id,
-                order_by=(
-                    func.coalesce(models.MetadataState.picked, False).desc(),
-                    models.ProjectAsset.added_at.desc(),
-                    models.ProjectAsset.id,
-                ),
-            )
-            .label("rank")
-        )
-        ranked = (
-            select(models.ProjectAsset.id.label("link_id"), rank)
-            .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
-            .outerjoin(
-                models.MetadataState,
-                models.MetadataState.link_id == models.ProjectAsset.id,
-            )
-            .where(
-                models.ProjectAsset.project_id.in_(fallback_targets),
-                models.ProjectAsset.user_id == user_id,
-                models.ProjectAsset.is_preview.is_(False),
-                models.Asset.status == models.AssetStatus.READY,
-                func.coalesce(models.MetadataState.rejected, False).is_(False),
-            )
-            .subquery()
-        )
-        fallback_rows = (
-            await db.execute(
-                select(models.ProjectAsset, models.Asset)
-                .join(ranked, ranked.c.link_id == models.ProjectAsset.id)
-                .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
-                .where(ranked.c.rank <= count)
-                .order_by(models.ProjectAsset.project_id, ranked.c.rank)
-                .options(_COVER_COLUMNS)
-            )
-        ).all()
+        # Every project gets a cover, also if nobody chose one.
+        fallback_rows = await _find_covers(db, fallback_targets, user_id, count)
         for link, asset in fallback_rows:
             project_id = link.project_id
             if project_id not in slots_remaining:

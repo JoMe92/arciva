@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import {
+  fetchImageHubAssets,
+  type CompactPhotoList,
+  type ImageHubAsset,
+  type ImageHubAssetType,
+} from '../../shared/api/hub'
+import type { HubTile } from './types'
+
+/** They are part of the address, whose length is limited. */
+const IDS_PER_REQUEST = 100
+const REQUESTS_AT_ONCE = 2
+/** Tiles that appear together are asked for together. */
+const COLLECT_MS = 30
+const RETRY_AFTER_MS = 5_000
+
+const KINDS: ImageHubAssetType[] = ['JPEG', 'RAW', 'VIDEO']
+const IMPORT_DATE = 4
+
+/**
+ * A photo of a list with hundreds of thousands of them. The list knows only what it needs
+ * to lay out, group and select photos. `details` follow for photos that somebody looks at.
+ *
+ * Getters on the prototype keep an object small, however many there are.
+ */
+export class LightPhoto implements ImageHubAsset {
+  details?: ImageHubAsset
+
+  constructor(
+    readonly asset_id: string,
+    private readonly time: number,
+    private readonly kind: number,
+    readonly pair_id: string | null,
+    /** Only says whether the photo is in the project that photos are chosen for. */
+    readonly projects: ImageHubAsset['projects']
+  ) {}
+
+  get original_filename() {
+    return ''
+  }
+  get type() {
+    return KINDS[this.kind & 3]
+  }
+  get taken_at() {
+    return this.kind & IMPORT_DATE ? null : new Date(this.time).toISOString()
+  }
+  get created_at() {
+    return this.kind & IMPORT_DATE ? new Date(this.time).toISOString() : null
+  }
+  get is_paired() {
+    return this.pair_id !== null
+  }
+
+  /** Another object, so that whoever shows the photo notices. */
+  withDetails(details: ImageHubAsset): LightPhoto {
+    const photo = new LightPhoto(this.asset_id, this.time, this.kind, this.pair_id, this.projects)
+    photo.details = details
+    return photo
+  }
+}
+
+/** All that is known of a photo at the moment. */
+export const knownPhoto = (photo: ImageHubAsset): ImageHubAsset =>
+  photo instanceof LightPhoto ? (photo.details ?? photo) : photo
+
+/** Whether name, picture and projects of the photo are still missing. */
+export const isUnknown = (photo: ImageHubAsset): boolean =>
+  photo instanceof LightPhoto && !photo.details
+
+/** A photo as it is known, after a change of it. What is not known yet follows later. */
+export function changedPhoto(
+  photo: ImageHubAsset,
+  change: (known: ImageHubAsset) => ImageHubAsset
+): ImageHubAsset {
+  if (!(photo instanceof LightPhoto)) return change(photo)
+  return photo.details ? photo.withDetails(change(photo.details)) : photo
+}
+
+/** The tile with all that is known of its photos. */
+export function knownTile(tile: HubTile): HubTile {
+  const primary = knownPhoto(tile.primary)
+  const secondary = tile.secondary && knownPhoto(tile.secondary)
+  if (primary === tile.primary && secondary === tile.secondary) return tile
+  return { ...tile, primary, secondary }
+}
+
+function bytesOf(text: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < bytes.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+const HEX = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'))
+
+function idAt(bytes: Uint8Array, position: number): string {
+  let id = ''
+  for (let index = 0; index < 16; index += 1) {
+    if (index === 4 || index === 6 || index === 8 || index === 10) id += '-'
+    id += HEX[bytes[position * 16 + index]]
+  }
+  return id
+}
+
+export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): LightPhoto[] {
+  const ids = bytesOf(list.ids)
+  const times = new Float64Array(bytesOf(list.times).buffer)
+  const kinds = bytesOf(list.kinds)
+  const pairIds = bytesOf(list.pairs)
+  const pairs = new Map<number, string>()
+  new Uint32Array(bytesOf(list.paired).buffer).forEach((position, index) =>
+    pairs.set(position, idAt(pairIds, index))
+  )
+  const members = new Set(new Uint32Array(bytesOf(list.members).buffer))
+  const membership = memberOf ? [{ project_id: memberOf, title: '', linked_at: '' }] : undefined
+  return Array.from(
+    { length: list.count },
+    (_, position) =>
+      new LightPhoto(
+        idAt(ids, position),
+        times[position],
+        kinds[position],
+        pairs.get(position) ?? null,
+        members.has(position) ? membership : undefined
+      )
+  )
+}
+
+/** Photos that are shown without details, with the project whose ratings come first. */
+const wanted = new Map<LightPhoto, string | undefined>()
+const asked = new Set<LightPhoto>()
+const listeners = new Set<() => void>()
+let running = 0
+let timer: number | undefined
+
+function plan(delay: number) {
+  if (timer !== undefined) return
+  timer = window.setTimeout(() => {
+    timer = undefined
+    while (running < REQUESTS_AT_ONCE && askForSome());
+  }, delay)
+}
+
+function askForSome(): boolean {
+  const open = [...wanted].filter(([photo]) => !asked.has(photo))
+  if (!open.length) return false
+  // Those that came last are on the screen now.
+  const projectId = open[open.length - 1][1]
+  const photos = open
+    .filter(([, project]) => project === projectId)
+    .slice(-IDS_PER_REQUEST)
+    .map(([photo]) => photo)
+  photos.forEach((photo) => asked.add(photo))
+  running += 1
+  void loadDetails(photos, projectId)
+    .then(
+      () => {
+        photos.forEach((photo) => wanted.delete(photo))
+        return 0
+      },
+      () => RETRY_AFTER_MS
+    )
+    .then((delay) => {
+      photos.forEach((photo) => asked.delete(photo))
+      running -= 1
+      plan(delay)
+    })
+  return true
+}
+
+async function loadDetails(photos: LightPhoto[], projectId?: string) {
+  const ids = photos.map((photo) => photo.asset_id)
+  const { assets } = await fetchImageHubAssets({
+    mode: 'all',
+    projectId,
+    limit: ids.length,
+    filters: { ids },
+  })
+  const found = new Map(assets.map((asset) => [asset.asset_id, asset]))
+  for (const photo of photos) photo.details = found.get(photo.asset_id) ?? photo.details
+  listeners.forEach((listener) => listener())
+}
+
+/** The photos with their details, for those who cannot do without. */
+export async function withDetails(photos: ImageHubAsset[]): Promise<ImageHubAsset[]> {
+  const missing = photos.filter(
+    (photo): photo is LightPhoto => photo instanceof LightPhoto && !photo.details
+  )
+  for (let start = 0; start < missing.length; start += IDS_PER_REQUEST)
+    await loadDetails(missing.slice(start, start + IDS_PER_REQUEST))
+  return photos.map(knownPhoto)
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Loads the details of a tile as long as it is shown. */
+export function useKnownTile<T extends HubTile | undefined>(
+  tile: T,
+  { projectId, passing }: { projectId?: string; passing?: boolean } = {}
+): T {
+  const primary = useSyncExternalStore(subscribe, () => tile && knownPhoto(tile.primary))
+  const secondary = useSyncExternalStore(
+    subscribe,
+    () => tile?.secondary && knownPhoto(tile.secondary)
+  )
+  useEffect(() => {
+    if (passing) return
+    const missing = [tile?.primary, tile?.secondary].filter(
+      (photo): photo is LightPhoto => photo instanceof LightPhoto && !photo.details
+    )
+    if (!missing.length) return
+    missing.forEach((photo) => wanted.set(photo, projectId))
+    plan(COLLECT_MS)
+    return () => missing.forEach((photo) => wanted.delete(photo))
+  }, [passing, projectId, tile])
+  return useMemo(
+    () =>
+      !tile || (primary === tile.primary && secondary === tile.secondary)
+        ? tile
+        : { ...tile, primary, secondary },
+    [primary, secondary, tile]
+  )
+}

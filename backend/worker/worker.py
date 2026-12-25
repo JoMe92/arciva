@@ -44,8 +44,10 @@ from backend.app.services import (
     photo_merges,
     project_backup,
     security_events,
+    statistics,
     videos,
 )
+from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -727,6 +729,10 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+#: Setting that says that there is nothing left to correct.
+DATES_CORRECTED = "capture_dates_corrected"
+
+
 async def correct_capture_dates(ctx):
     """Photos imported before 0.15 may have the date of their last change."""
     tags = [
@@ -759,8 +765,17 @@ async def correct_capture_dates(ctx):
             )
             corrected += result.rowcount
         await db.commit()
+        # Photos imported since then have the right date. Without this note, every start
+        # of the worker would read the metadata of all photos.
+        await set_app_setting(db, DATES_CORRECTED, True)
+        await db.commit()
     if corrected:
         logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
+async def refresh_statistics(ctx):
+    """Keep the database fast while the library grows."""
+    await statistics.refresh()
 
 
 async def index_photos(ctx):
@@ -832,7 +847,11 @@ async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
-    await ctx["redis"].enqueue_job("correct_capture_dates")
+    async with SessionLocal() as db:
+        dates_corrected = await get_app_setting(db, DATES_CORRECTED)
+    if not dates_corrected:
+        await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
@@ -898,6 +917,7 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        refresh_statistics,
         delete_expired_photos,
         delete_accounts,
     ]
@@ -909,7 +929,11 @@ class WorkerSettings:
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
     # processing takes.
     poll_delay = 0.1
-    cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
+    cron_jobs = [
+        cron(delete_expired_photos, hour=4, minute=0),
+        # A large import can multiply the library within hours.
+        cron(refresh_statistics, minute=30),
+    ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS
     on_startup = startup_with_redis

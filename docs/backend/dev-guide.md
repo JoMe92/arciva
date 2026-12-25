@@ -59,6 +59,16 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 
 The SQL files in `backend/migrations/` are history and are not run.
 
+### Measure with many photos
+
+A query that is fast with your photos can take minutes with 300,000. This tool fills a database of its own with photos that do not exist, and measures the requests of the library:
+
+```bash
+python -m backend.tools.benchmark_library --folder /tmp/arciva-bench --photos 300000
+```
+
+SQLite chooses an index by its statistics, which the worker renews when the library has grown. Every index begins with `user_id`, and most servers have only a few accounts, so an index of `user_id` alone helps nobody. Use `belongs_to()` from `db.py` where SQLite should start with another column.
+
 ## Change a dependency
 
 `requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. Dependabot does this for updates.

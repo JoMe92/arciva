@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
+import OwnerQuestions from '../components/OwnerQuestions'
+import { PageNotices } from '../components/PageNotices'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
@@ -13,6 +15,7 @@ import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
+import DamagedPhotosNotice from '../features/hub/components/DamagedPhotosNotice'
 import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
@@ -41,6 +44,13 @@ const NotFound = lazy(pages.notFound)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
+    <PageNotices>
+      <NewDeviceNotice />
+      <TakenOverNotice />
+      <DamagedPhotosNotice />
+      <OwnerQuestions />
+      <NewVersion />
+    </PageNotices>
     <Suspense fallback={<div className="app-screen" />}>
       <Routes>
         <Route path="/" element={<ProjectIndex key="projects" />} />
@@ -91,12 +101,9 @@ const ProtectedApp: React.FC = () => {
       <AppRoutes />
       <ImportStatus />
       <CardStatus />
-      <NewVersion />
       <OfflineNotice />
       <LibraryUpdates />
       <PwaInstallPrompt />
-      <NewDeviceNotice />
-      <TakenOverNotice />
     </>
   )
 }

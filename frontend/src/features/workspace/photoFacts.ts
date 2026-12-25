@@ -179,11 +179,15 @@ export function buildMetadataRows(metadata: Metadata): InspectorField[] {
     .sort((a, b) => a.label.localeCompare(b.label))
 }
 
+/** The server still prepares the photo. */
+export const isInWork = (status?: string | null) =>
+  ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(status ?? '')
+
 /** Nothing can be shown of the photo, although the import has ended. */
 export const isBroken = ({
   status,
   metadataWarnings,
-}: Pick<Photo, 'status'> & Partial<Pick<Photo, 'metadataWarnings'>>) =>
+}: Partial<Pick<Photo, 'status' | 'metadataWarnings'>>) =>
   status === 'ERROR' ||
   status === 'MISSING_SOURCE' ||
   Boolean(metadataWarnings?.includes('DERIVATIVES_FAILED'))
@@ -196,9 +200,27 @@ export const problemOf = (photo: Parameters<typeof isBroken>[0]) =>
       ? 'file is incomplete'
       : null
 
-const WARNINGS: [RegExp, string][] = [
+/** Why nothing can be shown of a photo. The first one that fits is the most exact. */
+const REASONS: [RegExp, string][] = [
+  [/^EMPTY_FILE/, 'The file is empty. If you still have the photo, import it again.'],
+  [
+    /^MAC_FILE/,
+    'macOS makes such files next to photos for its own notes. There is no picture in it, so you can delete it.',
+  ],
+  [/^NOT_A_PHOTO/, 'This file is no photo or video, although its name looks like one.'],
+  [
+    /^TOO_LARGE/,
+    'The picture has more pixels than this server accepts. The file is not damaged. Whoever runs the server can raise the limit.',
+  ],
   [/^MISSING_ORIGINAL/, 'The original file is missing.'],
-  [/^DERIVATIVES_FAILED/, 'This photo could not be read. The file may be damaged.'],
+]
+const UNKNOWN_REASON =
+  'The file could not be read. It may be damaged. If you still have the photo, import it again.'
+
+export const reasonOf = (codes: string[]): string =>
+  REASONS.find(([code]) => codes.some((warning) => code.test(warning)))?.[1] ?? UNKNOWN_REASON
+
+const WARNINGS: [RegExp, string][] = [
   [
     /^INCOMPLETE_FILE/,
     'The file ends too early, so a part of the photo is missing. If you still have it on the memory card, import it again.',
@@ -207,8 +229,10 @@ const WARNINGS: [RegExp, string][] = [
 ]
 
 /** Only problems that a user can notice; a missing date is visible as such. */
-export function describeWarnings(codes: string[]): string[] {
-  return WARNINGS.filter(([code]) => codes.some((warning) => code.test(warning))).map(
-    ([, text]) => text
-  )
+export function describeWarnings(codes: string[], broken = false): string[] {
+  const has = (code: RegExp) => codes.some((warning) => code.test(warning))
+  return [
+    ...(broken ? [reasonOf(codes)] : []),
+    ...WARNINGS.filter(([code]) => has(code)).map(([, text]) => text),
+  ]
 }

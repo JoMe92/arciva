@@ -8,7 +8,8 @@ import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import { ChevronRightIcon } from '../../workspace/components/icons'
-import { buildMetadataRows, buildPhotoFacts, describeWarnings } from '../../workspace/photoFacts'
+import PhotoWarnings from '../../../components/PhotoWarnings'
+import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
 
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
@@ -31,6 +32,7 @@ export default function PhotoDetailsDialog({
   const { data, error } = useQuery({
     queryKey: ['asset-detail', photo.asset_id],
     queryFn: () => getAsset(photo.asset_id),
+    refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
   const facts = buildPhotoFacts(data, {
     name: photo.original_filename,
@@ -43,11 +45,11 @@ export default function PhotoDetailsDialog({
   return (
     <ModalShell title="Info" onClose={onClose}>
       <div className="space-y-4">
-        {describeWarnings(data?.metadata_warnings ?? []).map((warning) => (
-          <p key={warning} className="text-[13px] text-[var(--text-muted,#6B645B)]">
-            {warning}
-          </p>
-        ))}
+        <PhotoWarnings
+          assetId={photo.asset_id}
+          status={data?.status}
+          codes={data?.metadata_warnings ?? []}
+        />
         {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
         <KeyDataGrid
           rows={withChanges(facts, { 'Capture date': onChangeDate, Place: onChangePlace })}

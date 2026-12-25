@@ -256,35 +256,19 @@ it('shows the next import although the one before was hidden', async () => {
   expect(screen.getByText('Importing 1 of 1')).toBeInTheDocument()
 })
 
-it('names photos that could not be read until the user has closed it', async () => {
+it('does not say that all photos are ready when one is damaged', async () => {
   localStorage.clear()
-  const broken = [{ asset_id: 'x', name: 'IMG_7.jpg' }]
   vi.mocked(fetchProcessingState).mockResolvedValue({
     running: true,
     waiting: 0,
-    broken,
+    broken: [{ asset_id: 'x', name: 'IMG_7.jpg' }],
     originals: 'connected',
   })
-  const { unmount } = show()
-  expect(await screen.findByText('1 photo damaged')).toBeInTheDocument()
-  expect(screen.getByText('IMG_7.jpg')).toBeInTheDocument()
-  expect(screen.queryByText('All photos are ready')).toBeNull()
-
-  fireEvent.click(screen.getByRole('button', { name: 'Close import' }))
-  expect(screen.queryByRole('status')).toBeNull()
-  unmount()
-
-  // Only news is shown again.
-  vi.mocked(fetchProcessingState).mockResolvedValue({
-    running: true,
-    waiting: 0,
-    broken: [{ asset_id: 'y', name: 'IMG_8.jpg' }, ...broken],
-    originals: 'connected',
-  })
-  client.clear()
   show()
-  expect(await screen.findByText('IMG_8.jpg')).toBeInTheDocument()
-  expect(screen.queryByText(/IMG_7/)).toBeNull()
+  await start(['1.jpg'])
+  await act(async () => forgetImport())
+  await act(async () => void (await client.refetchQueries()))
+  expect(screen.queryByText('All photos are ready')).toBeNull()
 })
 
 it('shows the progress in the header, and more on request', async () => {

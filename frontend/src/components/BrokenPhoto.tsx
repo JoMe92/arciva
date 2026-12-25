@@ -1,8 +1,16 @@
 import React from 'react'
+import { reasonOf } from '../features/workspace/photoFacts'
 import WarningIcon from '../shared/icons/WarningIcon'
 
 /** Takes the place of a photo whose file could not be read. The caller names the photo. */
-export default function BrokenPhoto({ large = false }: { large?: boolean }) {
+export default function BrokenPhoto({
+  large = false,
+  codes = [],
+}: {
+  large?: boolean
+  /** What the server says about the file. */
+  codes?: string[]
+}) {
   return (
     <span className="@container flex h-full w-full items-center justify-center bg-surface-subtle text-danger">
       <span className="flex max-w-xs flex-col items-center gap-2 p-2 text-center">
@@ -11,12 +19,7 @@ export default function BrokenPhoto({ large = false }: { large?: boolean }) {
         <span className="hidden text-[12px] font-semibold @min-[8rem]:block">
           Could not be read
         </span>
-        {large ? (
-          <span className="text-[13px] text-text-muted">
-            The file is damaged or missing. If you still have it on the memory card, import it
-            again.
-          </span>
-        ) : null}
+        {large ? <span className="text-[13px] text-text-muted">{reasonOf(codes)}</span> : null}
       </span>
     </span>
   )

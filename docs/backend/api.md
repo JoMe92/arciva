@@ -38,6 +38,7 @@ Only for the owner, and changes need `own_password`:
 | `GET`, `POST /auth/accounts` | List, add |
 | `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
 | `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
+| `GET /v1/settings/questions` | What the owner has not decided yet, and folders that other accounts of a Windows computer can open. Only for the owner |
 
 ## Projects
 
@@ -127,7 +128,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
 | `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
 | `GET`, `POST`, `PATCH`, `DELETE /v1/helping` | This computer as a helper of another Arciva: its state, connecting, pause, hours and graphics card. Only in the desktop application |
-| `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |

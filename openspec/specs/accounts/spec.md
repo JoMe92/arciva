@@ -136,6 +136,10 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 - **WHEN** somebody logs in to the account from another device
 - **THEN** the devices of the user say so until the user has looked at the list
 
+#### Scenario: Not sure who it was
+- **WHEN** a user closes this message without an answer
+- **THEN** nothing is confirmed, the message covers nothing meanwhile, and the next visit shows it again
+
 #### Scenario: Password changed elsewhere
 - **WHEN** the password was changed on another device, and the user logs in on this one
 - **THEN** the application says so until the user confirms it

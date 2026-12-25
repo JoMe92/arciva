@@ -56,3 +56,11 @@ VIDEO_FORMATS: set[str] = {ext.lstrip(".").upper() for ext in VIDEO_EXTENSIONS}
 # DNG files support embedded XMP writes, so we treat them as RAW files that do
 # not require sidecar generation.
 EMBEDDED_RAW_EXTENSIONS: set[str] = {".dng"}
+
+#: All that Arciva stores as a photo or film.
+PHOTO_EXTENSIONS: set[str] = (
+    JPEG_EXTENSIONS
+    | RAW_EXTENSIONS
+    | VIDEO_EXTENSIONS
+    | {".avif", ".gif", ".heic", ".heif", ".hif", ".png", ".tif", ".tiff", ".webp"}
+)

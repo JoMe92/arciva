@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { NEWER_ANSWER } from '../api/early'
 
 /** Calls `reload` if the server knows something newer than the kept answer that is shown. */
 export function useNewerAnswer(path: string, reload: () => void) {
   const latest = useRef(reload)
-  useEffect(() => {
+  // Earlier than any event. A later effect would leave a moment in which the page already shows
+  // an account, but `reload` still believes that nobody is logged in.
+  useLayoutEffect(() => {
     latest.current = reload
   })
   useEffect(() => {

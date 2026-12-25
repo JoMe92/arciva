@@ -22,6 +22,10 @@
   - [x] The library shows photos of the phone that wait for the backup
   - [ ] Checked on a device with many photos
 
+- [x] 3.5 Lock with the fingerprint or the code, and limits for the page
+
+- [x] 3.6 Photos that other apps share
+
 ## 4. Android: offline
 - [x] 4.0 Rendering without Python: not needed as packages of their own, because the interface already renders with the same Rust code as WebAssembly
 - [ ] 4.1 Memory cards and drives
@@ -51,6 +55,7 @@
   - [ ] The films of Live Photos, and photos as they were edited on the iPhone
   - [x] Work without a connection
   - [x] Cards and drives
+  - [x] Lock with Face ID, Touch ID or the code, and limits for the page
   - [ ] Checked on a device
 - [ ] 5.4 Stores
   - [x] Signed app for Android with each GitHub release

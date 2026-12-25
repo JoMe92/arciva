@@ -56,22 +56,18 @@ COPY --from=native-builder /wheels /tmp/wheels
 RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl \
     && pip uninstall --yes pip
 
+FROM base AS exiftool
+COPY packaging/fetch_tools.py /packaging/
+RUN python3.12 -I /packaging/fetch_tools.py exiftool
+
 FROM base AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     LANG=C.UTF-8
 
-# Older versions run code from prepared photos (CVE-2026-151084). The same file as in
-# packaging/fetch_tools.py.
-ADD --checksum=sha256:ccbdf91d0d1ce9e2178f543eade27fc68353b9ee9f69f153d97506a4705484b9 \
-    https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.70.tar.gz/download \
-    /tmp/exiftool.tar.gz
-RUN mkdir /opt/exiftool \
-    && tar xzf /tmp/exiftool.tar.gz -C /opt/exiftool --strip-components=1 -o \
-        Image-ExifTool-13.70/exiftool Image-ExifTool-13.70/lib \
-    && rm /tmp/exiftool.tar.gz
+COPY --from=exiftool /packaging/tools/exiftool /opt/exiftool
 ENV PATH=/opt/python/bin:/opt/exiftool:$PATH
-RUN test "$(exiftool -ver)" = 13.70
+RUN exiftool -ver
 
 WORKDIR /app
 

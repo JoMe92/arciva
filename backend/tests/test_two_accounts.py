@@ -23,7 +23,7 @@ _OPEN = {
     "/auth/login",
     "/v1/creations/font.ttf",
 }
-_OWN_CHECK = ("/v1/shared/", "/v1/helper/")
+_OWN_CHECK = ("/v1/shared/", "/v1/helper/", "/v1/storage/")
 
 
 def _routes(router) -> list[tuple[str, APIRoute]]:
@@ -61,6 +61,17 @@ def test_every_route_asks_who_it_is(app):
         route.path for _, route in routes if not _needs(route.dependant) & checks
     }
     assert {p for p in unprotected if not p.startswith(_OWN_CHECK)} <= _OPEN
+
+
+def test_the_storage_at_home_signs_each_request(app):
+    routes = {
+        route.path: _needs(route.dependant)
+        for _, route in _routes(app)
+        if route.path.startswith("/v1/storage/")
+    }
+    unsigned = {path for path, needs in routes.items() if "get_signed" not in needs}
+    # This one needs a code of the owner.
+    assert len(routes) > 5 and unsigned == {"/v1/storage/connect"}
 
 
 @pytest.mark.asyncio

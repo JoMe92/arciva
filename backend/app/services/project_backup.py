@@ -37,9 +37,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, jobs, lookup_tables
+from . import edit_images, home_files, jobs, lookup_tables
 from .dedup import find_content_key
 from .folders import remember_folder
 from .pairing import sync_project_pairs
@@ -264,14 +265,15 @@ def find_members(
     gone: list[str] = []
     tables: set[str] = set()
     for photo, (file, key, time) in zip(manifest["photos"], files):
-        path = storage.path_from_key(key)
         try:
-            stat = path.stat()
+            found = home_files.measure(storage, key)
+        except OriginalsUnavailable:
+            raise
         except OSError:
-            logger.warning("backup: original is missing: %s", path)
+            logger.warning("backup: original is missing: %s", key)
             gone.append(photo["name"])
             continue
-        members.append(Member(file, time, stat.st_size, path, stat.st_mtime_ns))
+        members.append(Member(file, time, found.size, found.path, found.changed, key))
         saved = SavedPhoto.model_validate(photo)
         tables |= saved.lookup_tables().keys()
         folder = storage.edit_images(saved.id)

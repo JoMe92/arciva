@@ -16,6 +16,8 @@ An export creates new files with your edits. It works in a project and in the li
 
 One photo is delivered as an image file, several as a ZIP archive. On phones, up to ten photos are delivered as image files that you can pass on with **Share**. Finished exports can be downloaded for 24 hours, unless your server uses another time.
 
+If the [originals are at home](devices.md#originals-at-home), you can also choose **Store on the storage at home**. The files then go to the folder `arciva-exports` there, instead of a download.
+
 If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
 
 ## All settings

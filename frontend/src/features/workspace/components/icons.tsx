@@ -103,25 +103,6 @@ export function CameraIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-export function CalendarClockIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M4 2v2m8-2v2m-9 2h10" />
-      <rect x="2.5" y="3" width="11" height="10" rx="2" />
-      <circle cx="10.5" cy="10" r="2.25" />
-      <path d="M10.5 8.75V10l.8.8" />
-    </svg>
-  )
-}
-
 export function PlusIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg

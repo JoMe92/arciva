@@ -254,7 +254,7 @@ def test_traces_do_not_contain_links():
 
 
 def test_public_secrets_are_refused():
-    from backend.app.deps import Settings, _check_secrets, without_password
+    from backend.app.deps import Settings, _check_secrets, address_for_log
 
     url = "postgresql+asyncpg://arciva:{}@db:5432/arciva"
     good = {"app_env": "prod", "secret_key": "x" * 32, "database_url": url.format("k")}
@@ -270,7 +270,9 @@ def test_public_secrets_are_refused():
     ):
         with pytest.raises(RuntimeError):
             _check_secrets(Settings(**{**good, **bad}))
-    assert "geheim" not in without_password(url.format("geheim"))
+    for address in (url.format("geheim"), "postgresql://a@db/arciva?password=geheim"):
+        assert "geheim" not in address_for_log(address)
+        assert "@db" in address_for_log(address)
 
 
 async def _address_seen(app, headers, proxy="172.18.0.5"):

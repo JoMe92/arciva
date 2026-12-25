@@ -20,6 +20,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `Backup/` | The photos of the device, and the backup |
 | `Card/` | The import from memory cards and drives |
 | `Offline/` | What the app keeps for times without a connection |
+| `Lock/` | The lock of the app |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
 - WebKit loses files that a page sends to an app. So `Bridge.swift` sends their bytes instead, for `XMLHttpRequest` and `fetch`, and the interface sends large files in parts of 8 MB.
@@ -53,6 +54,14 @@ The app keeps what the server answered, and shows it again if the server does no
 - For a RAW photo with a camera profile, the server is asked first, as an update of Arciva may develop it in another way.
 - With less than 500 MB of free space, no more pictures are kept. They are still shown while there is a connection.
 - If there is an older answer, the app waits at most 20 seconds for the server. An error page of a proxy (502, 503 or 504) counts as no connection, but not an error that Arciva itself reports.
+
+## Security
+
+- **Lock:** it works as in the [app for Android](android.md#security), with Face ID, Touch ID or the code of the device. While it is on, a cover lies above the page before iOS takes the picture for the overview of open apps.
+- **Scripts:** `PageRequest.withRules` writes the same Content Security Policy into the page.
+- **Calls:** the page can only call the plugins that are listed in `PageController.swift`.
+- **Files:** iOS encrypts them. After a start, nothing can read them before somebody has entered the code of the device.
+- **Login:** the app keeps it and adds it to the requests. The page never sees it.
 
 ## Build it
 

@@ -28,19 +28,6 @@ export async function getImageHubSettings(): Promise<ImageHubSettings> {
   return (await res.json()) as ImageHubSettings
 }
 
-export async function updateImageHubSettings(payload: ImageHubSettings): Promise<ImageHubSettings> {
-  const res = await send(withBase('/v1/settings/image-hub')!, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) {
-    throw await errorFrom(res)
-  }
-  return (await res.json()) as ImageHubSettings
-}
-
 export type UpdateCheck = {
   enabled: boolean
   /** Only if it is newer than this server. */

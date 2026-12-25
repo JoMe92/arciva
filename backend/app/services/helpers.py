@@ -11,7 +11,7 @@ import logging
 import re
 import secrets
 from datetime import datetime, timedelta
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from uuid import UUID
 
 import arciva_imaging
@@ -64,20 +64,25 @@ def _hash(value: str) -> str:
 # --- connecting ---
 
 
-async def new_code(db: AsyncSession) -> tuple[str, datetime]:
-    """Replaces an earlier one. Valid once and for a short time."""
+async def new_code(
+    db: AsyncSession, key: str = _CODE_KEY, **details: Any
+) -> tuple[str, datetime]:
+    """Replaces an earlier one with the same key. Valid once and for a short time."""
     code = "".join(secrets.choice(_CODE_LETTERS) for _ in range(_CODE_LENGTH))
     until = now() + CODE_LIFETIME
     await set_app_setting(
-        db, _CODE_KEY, {"hash": _hash(code), "until": until.isoformat()}
+        db, key, {**details, "hash": _hash(code), "until": until.isoformat()}
     )
     await db.commit()
     return f"{code[:4]}-{code[4:]}", until
 
 
-async def _use_code(db: AsyncSession, typed: str) -> None:
+async def use_code(
+    db: AsyncSession, typed: str, key: str = _CODE_KEY
+) -> dict[str, Any]:
+    """What was noted with the code. Raises ``CodeRefused``."""
     setting = await db.get(
-        models.AppSetting, _CODE_KEY, with_for_update=True, populate_existing=True
+        models.AppSetting, key, with_for_update=True, populate_existing=True
     )
     known = setting.value if setting else {}
     given = _hash(re.sub(r"[^A-Z0-9]", "", typed.upper()))
@@ -89,18 +94,19 @@ async def _use_code(db: AsyncSession, typed: str) -> None:
         raise CodeRefused()
     used = await db.execute(
         delete(models.AppSetting)
-        .where(models.AppSetting.key == _CODE_KEY)
+        .where(models.AppSetting.key == key)
         .execution_options(synchronize_session=False)
     )
     if not used.rowcount:
         raise CodeRefused()
+    return known
 
 
 async def connect(
     db: AsyncSession, code: str, name: str, address: str | None
 ) -> tuple[models.Helper, str]:
     """A new helper and its login. Raises ``CodeRefused``."""
-    await _use_code(db, code)
+    await use_code(db, code)
     token = secrets.token_urlsafe(32)
     helper = models.Helper(
         name=await _free_name(db, name), token_hash=_hash(token), ip_address=address

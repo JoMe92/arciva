@@ -10,8 +10,8 @@ The image was built on `python:3.12-slim`, which is Debian. A scan found 2 criti
 
 - The base is `wolfi-base`, pinned by its digest. It uses glibc, so the wheels of PyPI work, and gets new versions of its packages within days.
 - Only what Arciva calls is installed: Python, Perl for ExifTool, `setpriv` and `bash` for the start, and the time zones. `pip` is only in the stage that builds the environment.
-- The build upgrades the packages, so a new image is not as old as the digest.
-- `.grype.yaml` lists what remains with a reason, and only as long as there is no fix. Afterwards the workflow `sbom.yml` fails until the image is built with the fix.
+- The build upgrades the packages, so a new image is not as old as the digest. Whoever builds it at home needs `--no-cache` for that.
+- `.grype.yaml` lists what remains with a reason, and only as long as there is no fix. Afterwards the workflow `sbom.yml` fails, and builds the newest version again.
 
 ## Alternatives
 

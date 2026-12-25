@@ -293,7 +293,7 @@ A Pi beside a workstation adds little speed, but gets slow for the person with t
 | --- | --- |
 | Start on Windows | With the login of the user, as a program in the notification area. Not as a service: [services cannot show anything](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services) to the user. The price: nobody works before somebody has logged in. |
 | Sleep | It [asks Windows to stay awake](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) only while it has work. The user can still send the computer to sleep. After waking up, old results are refused, and it asks for new work. |
-| Pause | "Pause" and "Only at these times" in the notification area, for games or video editing. It then gives its work back. |
+| Pause | "Pause" in the notification area, "Only at certain hours" in the window, for games or video editing. A photo in work is finished, as that takes seconds. |
 | Priority | Low, so that the user of the workstation notices little |
 | End | It takes no new work and gives back what it has. The server does not have to wait for the lease to expire. |
 | Another version | It gets no work, and says so in the notification area with a link to the right version. It does not install updates by itself at first, as that would allow a server to run programs on it. |
@@ -397,7 +397,7 @@ The address stays the same if it is a name (DNS or Tailscale) and not a number. 
 
 ### Two servers at the same time
 
-Sharing visitors between several APIs is something else than sharing work, and nobody needs it here: a Pi answers requests in milliseconds once the heavy work is gone. If it is wanted one day, this has to leave the memory of the process first:
+**Decided: the API does not run several times.** Sharing visitors between several APIs is something else than sharing work, and nobody needs it here: a Pi answers requests in milliseconds once the heavy work is gone. If it is wanted one day, this has to leave the memory of the process first:
 
 - exports and films (`BackgroundTasks`), running answers of the assistant (`_running` in `agent.py`)
 - who writes an upload (`_writers`), attempts for logins (`attempts.py`)
@@ -480,14 +480,16 @@ Measured with 2,000 RAW photos on the real computers:
 
 These limits are proposals, derived from calculated times. Task 0.4 may change them.
 
-## Open decisions
+## Decisions
 
-| Question | Recommendation |
+These were made with the building of this change. The first three depend on the devices of the user, and nothing in Arciva has to change for another answer.
+
+| Question | Answer |
 | --- | --- |
-| Is the storage a NAS of its own, or a disk at the Pi? | Both work. A NAS survives a broken Pi, but its traffic shares the port of the Pi with the helpers. |
-| Which graphics card has the workstation? | Decides whether the WebGPU addition is enough, or CUDA is worth it. Not needed for part 1. |
+| Is the storage a NAS of its own, or a disk at the Pi? | Both are supported. A NAS survives a broken Pi, but its traffic shares the port of the Pi with the helpers. |
+| Which graphics card has the workstation? | Any with Direct3D 12 or Vulkan can be tried with WebGPU. CUDA is left out until 2.4 shows that it is worth its size. |
 | Which computer becomes the server when the mini PC comes? | The mini PC, as it is faster for zoom and exports. The Pi becomes the reserve. |
-| How much work may be lost if the server breaks? | One day at first. 15 minutes with part 4. |
+| How much work may be lost if the server breaks? | One day, or one hour with `BACKUP_INTERVAL_HOURS=1`. New photos are found again on the drive. |
 | Does the helper start with Windows? | Yes, with a switch to turn it off |
 | Should the server help along while a helper is there? | No, so that the phone stays fast |
 

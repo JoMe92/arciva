@@ -54,7 +54,7 @@ async def connect(
 async def change(
     body: schemas.HelpingChange, helping: Any = Depends(_find)
 ) -> schemas.Helping:
-    await helping.change(body.active, body.with_computer, body.graphics)
+    await helping.change(**body.model_dump(exclude_unset=True))
     return await _state(helping)
 
 

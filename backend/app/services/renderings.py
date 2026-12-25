@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
 import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -19,9 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import SessionLocal
-from ..storage import PosixStorage, replace_patiently
+from ..files import replace_patiently
+from ..storage import PosixStorage
 from . import helpers, leases
 from .leases import Held
+from .raw_development import originals_are_there
+from .storage_space import RESERVED_BYTES
 
 logger = logging.getLogger("arciva.exports")
 
@@ -77,6 +81,13 @@ def waiting() -> Select[tuple[UUID]]:
     return (
         select(row.id).where(row.state == WAITING).order_by(row.created_at, row.number)
     )
+
+
+async def is_possible() -> bool:
+    """Whether helpers get any now. The server then has to do it, or say why not."""
+    folder = PosixStorage.from_env().uploads
+    free = await asyncio.to_thread(lambda: shutil.disk_usage(folder).free)
+    return free > RESERVED_BYTES and await originals_are_there()
 
 
 # --- for the requests of helpers ---
@@ -218,6 +229,7 @@ class Renderer:
     async def _one_here(self) -> bool:
         async with SessionLocal() as db:
             left = await helpers.leaves_to_helpers(db, helpers.RENDER)
+            left = left and await is_possible()
             held = await leases.take(
                 db,
                 helpers.RENDER,

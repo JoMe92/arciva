@@ -102,7 +102,7 @@ The browser renders the preview with the WASM build of `quickfix-renderer`. Only
 
 ### Export
 
-The export runs in the API process, see [Export service](../backend/export-service.md). `renderings.py` gives its photos to [helpers](../helpers.md) if one is there. Exports that ended together with the server are begun once more at its next start.
+The export runs in the API process, see [Export service](../backend/export-service.md). `renderings.py` gives its photos to [helpers](../helpers.md) if one is there, and `makings.py` does the same with films and merged photos. Exports that ended together with the server are begun once more at its next start.
 
 ### AI
 
@@ -114,7 +114,7 @@ Optional, for each account, and without any service. A loop in the worker (`back
 
 ### Helpers
 
-Developing and recognising can also happen on [other computers](../helpers.md). `leases.py` decides who works on which photo and until when, for the worker of the server as well. A helper (`backend/helper/`) asks for work at `/v1/helper` (`backend/app/routers/helper_work.py`), fetches the file, and sends the result back. `shared_work.py` says for each kind of work what waits, what a helper gets, and how its answer is checked and stored. `waking.py` wakes helpers that sleep. All models are opened by `model_sessions.py`, on the processor; only a helper can use its graphics card, after another process has tried it (`backend/helper/graphics.py`). In the desktop application, `backend/desktop/helping.py` starts and ends the helper as a process of its own. See the specification [compute-helpers](../../openspec/specs/compute-helpers/spec.md) and [ADR-0013](adrs/ADR-0013-one-server-with-helpers.md).
+Developing and recognising can also happen on [other computers](../helpers.md). `leases.py` decides who works on which photo and until when, for the worker of the server as well. A helper (`backend/helper/`) asks for work at `/v1/helper` (`backend/app/routers/helper_work.py`), fetches the file, and sends the result back. `shared_work.py` says for each kind of work what waits, what a helper gets, and how its answer is checked and stored. `waking.py` wakes helpers that sleep. While the originals are on another drive, `fresh_originals.py` keeps new RAW photos on the disk of the server until they are developed. All models are opened by `model_sessions.py`, on the processor; only a helper can use its graphics card, after another process has tried it (`backend/helper/graphics.py`). In the desktop application, `backend/desktop/helping.py` starts and ends the helper as a process of its own. See the specification [compute-helpers](../../openspec/specs/compute-helpers/spec.md) and [ADR-0013](adrs/ADR-0013-one-server-with-helpers.md).
 
 ### Deleting
 

@@ -31,7 +31,9 @@ logger = logging.getLogger("arciva.helpers")
 DEVELOP = "develop"
 RECOGNIZE = "recognize"
 RENDER = "render"
-KINDS = (DEVELOP, RECOGNIZE, RENDER)
+#: Films and merged photos.
+COMBINE = "combine"
+KINDS = (DEVELOP, RECOGNIZE, RENDER, COMBINE)
 
 #: Changes when server and helper would no longer understand each other.
 PROTOCOL = 1

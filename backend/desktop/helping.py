@@ -94,6 +94,10 @@ def write_status(folder: Path, status: dict[str, Any]) -> None:
         logger.info("status not written: %s", exc)
 
 
+def ask_to_stop(folder: Path) -> None:
+    (folder / _STOP).touch()
+
+
 async def wait_for_stop(folder: Path) -> None:
     """Until the window asks for the end, or the login is gone."""
     from backend.helper import login
@@ -123,13 +127,16 @@ class Helping:
             was_removed = status.get("state") == "removed"
             return {"connected": False, "removed": was_removed}
         runs = _runs(self._folder)
+        choices = choices_of(self._folder)
         return {
             "connected": True,
             "server": known.server,
             "name": known.name,
             "active": self.is_active,
             "with_computer": autostart.is_on(),
-            "graphics": choices_of(self._folder).get("graphics") is True,
+            "graphics": choices.get("graphics") is True,
+            "paused": choices.get("paused") is True,
+            "hours": choices.get("hours"),
             "graphics_state": status.get("graphics") if runs else None,
             "graphics_note": status.get("graphics_note") if runs else None,
             "state": status.get("state", "connecting") if runs else "stopped",
@@ -174,16 +181,26 @@ class Helping:
             await asyncio.to_thread(login.save, self._folder, new)
             (self._folder / _STATUS).unlink(missing_ok=True)
             self._preferences.set("helper_active", True)
+            # Of the connection before.
+            choices_of(self._folder).set("paused", False)
             await self._start_with_computer(with_computer)
             await self._start()
 
     async def change(
         self,
-        active: bool | None,
-        with_computer: bool | None,
+        active: bool | None = None,
+        with_computer: bool | None = None,
         graphics: bool | None = None,
+        paused: bool | None = None,
+        **hours: str | None,
     ) -> None:
+        """Without `hours`, they stay. With None, it helps at all hours."""
         async with self._changing:
+            # The helper looks at both again and again.
+            if paused is not None:
+                choices_of(self._folder).set("paused", paused)
+            if "hours" in hours:
+                choices_of(self._folder).set("hours", hours["hours"])
             if graphics is not None:
                 choices_of(self._folder).set("graphics", graphics)
                 if self.is_active and active is not False:
@@ -228,7 +245,7 @@ class Helping:
     async def _stop(self) -> None:
         if not await asyncio.to_thread(_runs, self._folder):
             return
-        (self._folder / _STOP).touch()
+        ask_to_stop(self._folder)
         await self._wait(lambda: not _runs(self._folder))
         (self._folder / _STOP).unlink(missing_ok=True)
 
@@ -241,6 +258,10 @@ class Helping:
 
 def start(data_dir: Path) -> None:
     """Goes on without this program."""
+    launch(autostart.command(data_dir))
+
+
+def launch(command: list[str]) -> None:
     options: dict[str, Any] = {}
     if sys.platform == "win32":
         options["creationflags"] = (
@@ -251,7 +272,7 @@ def start(data_dir: Path) -> None:
     # Otherwise, the built program takes itself for a part of this one.
     environment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
     subprocess.Popen(
-        autostart.command(data_dir),
+        command,
         cwd=resources_dir(),
         env=environment,
         stdin=subprocess.DEVNULL,

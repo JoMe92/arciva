@@ -10,6 +10,7 @@ import {
   type Helping,
 } from '../../shared/api/helpers'
 import { readConnectLink } from './connectLink'
+import HelpingHours from './HelpingHours'
 import StateSign from './StateSign'
 import { HELPING_STATES, photos } from './words'
 
@@ -168,6 +169,16 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
           </span>
         </p>
         {explanation ? <p className="field-hint mt-1">{explanation}</p> : null}
+        {data.active && data.paused ? (
+          <button
+            type="button"
+            className="btn btn--secondary btn--compact mt-2"
+            disabled={change.isPending}
+            onClick={() => change.mutate({ paused: false })}
+          >
+            Go on
+          </button>
+        ) : null}
       </div>
       {data.problem ? (
         <p className="message message--warning break-words">Last problem: {data.problem}</p>
@@ -192,6 +203,11 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
             />
           </label>
         ))}
+        <HelpingHours
+          hours={wanted.hours === undefined ? data.hours : wanted.hours}
+          disabled={change.isPending}
+          onChange={(hours) => change.mutate({ hours })}
+        />
       </div>
       {change.error ? (
         <p role="alert" className="field-error">

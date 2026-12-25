@@ -1196,6 +1196,24 @@ class Rendering(Base):
     )
 
 
+class Making(Base):
+    """A film or a merged photo while a helper could make it. Gone afterwards."""
+
+    __tablename__ = "makings"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    #: film or merge
+    task: Mapped[str] = mapped_column(String(10), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: Where the files are that it is made from.
+    files: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
+    target: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class BulkImageExport(Base):
     __tablename__ = "bulk_image_exports"
 

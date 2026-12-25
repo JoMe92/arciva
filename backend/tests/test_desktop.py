@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 from pathlib import Path
@@ -232,6 +233,10 @@ def test_one_computer_helps_another(start, tmp_path):
                 lambda: here.get("/v1/helping").json(),
                 lambda state: state["state"] == "ready",
             )
+            if sys.platform == "win32" and os.environ.get("ARCIVA_PROGRAM"):
+                # Only the package has the library for it.
+                log = tmp_path / "Jürgen Ä" / "helper" / "helper.log"
+                assert "the sign next to the clock is there" in log.read_text("utf-8")
             photo = _import(there, _raw(0.42), "raw.dng")
             assert photo["status"] == "READY", photo
             helpers = _wait_for(
@@ -255,7 +260,7 @@ def test_one_computer_helps_another(start, tmp_path):
             assert job["status"] == "completed", job
             picture = there.get(job["download_url"]).content
             assert max(Image.open(BytesIO(picture)).size) == 600
-            [_, _, render] = there.get("/v1/helpers").json()["work"]
+            [_, _, render, _] = there.get("/v1/helpers").json()["work"]
             assert (render["done_today"], render["done_today_here"]) == (1, 0)
 
             # The wish to use the graphics card starts it anew.
@@ -265,6 +270,28 @@ def test_one_computer_helps_another(start, tmp_path):
                 lambda: here.get("/v1/helping").json(),
                 lambda state: state["state"] == "ready"
                 and state["graphics_state"] == "untried",
+            )
+
+            # Between the times of a clock that never comes, and then again.
+            bad = here.patch("/v1/helping", json={"hours": "7:00-7:00"})
+            assert bad.status_code == 422
+            now = datetime.now()
+            period = [now + timedelta(hours=number) for number in (2, 3)]
+            hours = "-".join(f"{one:%H:%M}" for one in period)
+            here.patch("/v1/helping", json={"hours": hours}).raise_for_status()
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "off_hours",
+            )
+            _wait_for(
+                lambda: there.get("/v1/helpers").json()["helpers"][0],
+                lambda helper: helper["state"] == "away",
+            )
+            again = here.patch("/v1/helping", json={"hours": None}).json()
+            assert again["hours"] is None
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready",
             )
 
             # Paused here, it ends. The server sees that.

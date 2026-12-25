@@ -14,9 +14,12 @@ from pathlib import Path
 from backend.app.version import VERSION
 from backend.desktop import autostart, helping
 from backend.app.services import model_sessions
+from backend.desktop.linux import icon_path
+from backend.helper import hours as helping_hours
 from backend.helper import login
 from backend.helper.graphics import Graphics
 from backend.helper.program import HelperProgram, Removed, Status
+from backend.helper.tray import Tray
 
 _STATES = {
     "connecting": "Connecting",
@@ -28,13 +31,40 @@ _STATES = {
     "unreachable": "The server does not answer. Trying again",
     "foreign": "Another server answers at this address. Nothing is sent to it",
     "removed": "The server has removed this computer",
+    "paused_here": "Paused on this computer",
+    "off_hours": "Waits for the hours at which it helps",
 }
 #: A helper that has just been told to end may still need a moment.
 _LOCK_ATTEMPTS = 20
 
 
+def _show_tray(folder: Path) -> Tray | None:
+    """Only on Windows. Linux has no place for it that all desktops share."""
+    if sys.platform != "win32":
+        return None
+
+    def is_paused() -> bool:
+        return helping.choices_of(folder).get("paused") is True
+
+    try:
+        tray = Tray(
+            icon_path(),
+            is_paused=is_paused,
+            pause=lambda on: helping.choices_of(folder).set("paused", on),
+            open_window=lambda: helping.launch(autostart.window_command(folder.parent)),
+            stop=lambda: helping.ask_to_stop(folder),
+        )
+        tray.show()
+    except Exception as exc:
+        logging.getLogger("arciva.helper").warning("no sign next to the clock: %s", exc)
+        return None
+    logging.getLogger("arciva.helper").info("the sign next to the clock is there")
+    return tray
+
+
 async def _run(folder: Path, known: login.Login, background: bool) -> int:
     shown = ""
+    tray = _show_tray(folder) if background else None
 
     def tell(status: Status) -> None:
         nonlocal shown
@@ -48,6 +78,8 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
             text += f", with {status.graphics_note}"
         elif status.graphics == "unusable":
             text += f". {status.graphics_note}"
+        if tray:
+            tray.tell(text)
         if not background and text != shown:
             shown = text
             print(text, flush=True)
@@ -56,7 +88,19 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
     if helping.choices_of(folder).get("graphics") is True:
         graphics = Graphics(autostart.command(folder.parent, "--try-graphics"))
         model_sessions.card = graphics.open
-    helper = HelperProgram(known, folder, on_status=tell, graphics=graphics)
+
+    def reason_to_wait() -> str | None:
+        choices = helping.choices_of(folder)
+        wanted = choices.get("hours"), choices.get("paused")
+        return helping_hours.reason_to_wait(*wanted)
+
+    helper = HelperProgram(
+        known,
+        folder,
+        on_status=tell,
+        graphics=graphics,
+        reason_to_wait=reason_to_wait,
+    )
     tell(helper.status)
     work = asyncio.create_task(helper.run())
     stop = asyncio.create_task(helping.wait_for_stop(folder))
@@ -68,6 +112,8 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
     for task in (work, stop):
         task.cancel()
     result, _ = await asyncio.gather(work, stop, return_exceptions=True)
+    if tray:
+        tray.hide()
     if isinstance(result, Removed):
         login.forget(folder)
         autostart.turn_off()
@@ -117,8 +163,12 @@ def main(
     disconnect: bool = False,
     background: bool = False,
     graphics: str | None = None,
+    hours: str | None = None,
 ) -> int:
     folder = helping.folder_of(data_dir)
+    if hours:
+        folder.mkdir(parents=True, exist_ok=True)
+        helping.choices_of(folder).set("hours", None if hours == "always" else hours)
     if graphics:
         folder.mkdir(parents=True, exist_ok=True)
         helping.choices_of(folder).set("graphics", graphics == "on")

@@ -3,7 +3,7 @@
 A small server that is always on, such as a Raspberry Pi, is good at keeping your photos. Developing 2,000 RAW photos takes it long. A faster computer can do that work whenever it is on, and nobody has to think about it.
 
 - **One Arciva is the server.** It has the photos and the database, and you open it on all your devices.
-- **Other computers are helpers.** They develop RAW photos, [recognise people and things](user-guide/suggestions.md#people-and-things) and render the photos of an export. They get each photo only for as long as they work on it, and keep nothing.
+- **Other computers are helpers.** They develop RAW photos, [recognise people and things](user-guide/suggestions.md#people-and-things) render the photos of an export, make films and merge photos. They get each photo only for as long as they work on it, and keep nothing.
 - **Nothing depends on a helper.** If it is switched off in the middle, another computer or the server does the photo again.
 
 Only the owner of the server sees and connects helpers.
@@ -44,7 +44,9 @@ The library of the other computer, if it has one, stays as it is. The two are no
 
 ## Exports
 
-If a helper is there when an export begins, it renders the photos, and the server puts them together. Films, print pages and originals without changes stay with the server. If the helper disappears, the server goes on.
+If a helper is there when an export begins, it renders the photos, and the server puts them together. Print pages and originals without changes stay with the server. If the helper disappears, the server goes on.
+
+A film, an HDR photo or a panorama is one piece of work. A helper does it as a whole, and loads all photos of it for that. If no helper takes it within a minute, or if it fails there, the server makes it.
 
 An export also goes on if the server is restarted in the middle of it. If that happens twice, it ends with an error, as the export itself may be the reason.
 
@@ -64,15 +66,20 @@ This works if all of these are true:
 
 The server learns the address of the network card when the helper connects. If the helper itself runs in Docker, that is the wrong one.
 
+Outside of [its hours](#on-the-computer-that-helps), a helper does not help even if it was woken.
+
 A computer that was switched off may start as well, but it helps only once somebody has signed in.
 
 ## On the computer that helps
 
-**Settings → Devices → Show devices → Help another Arciva** has three switches:
+**Settings → Devices → Show devices → Help another Arciva** has these switches:
 
 - **Help:** goes on while the window is closed. It works with low priority, and the computer does not fall asleep while photos are in work. After that it may.
 - **Start with the computer:** helps as soon as you have signed in, without opening Arciva.
 - **Use the graphics card:** recognises people and things on the graphics card. Off at first, as it is new and was not tried with many cards.
+- **Only at certain hours:** for example from 22:00 to 07:00. What is in work at the end is finished. During the rest of the day the server shows the computer as *Not there*, and does the work itself.
+
+On Windows, a sign next to the clock shows what the helper does. Its menu opens Arciva, pauses the helper until you turn that off again, or ends it until the next start.
 
 It develops as many photos at once as the processor and the memory allow: one for every 4 cores and 3 GB, up to 4.
 
@@ -88,6 +95,7 @@ On a computer without a screen, use the terminal:
 ./arciva helper --server https://photos.example.com --code ABCD-EFGH
 ./arciva helper               # from then on
 ./arciva helper --graphics on # uses the graphics card, also from then on
+./arciva helper --hours 22:00-07:00  # only at night, or `always`
 ./arciva helper --disconnect  # ends the connection for good
 ```
 

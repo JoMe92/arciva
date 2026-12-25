@@ -34,6 +34,7 @@ from . import (
     camera_profiles,
     creation_film,
     creation_pages,
+    makings,
     modern_photos,
     print_pages,
     render_slots,
@@ -775,6 +776,14 @@ async def _write_creation(
     stem = file_stem(f"{creation.title}.x")
     is_film = creation.format == "MP4"
     if is_film:
+        artifact = job_dir / f"{stem}.mp4"
+        document = {"document": creation.document.model_dump(mode="json")}
+        files = {str(id_): path for id_, path in photos.items()}
+        if await makings.make_there(
+            makings.FILM, document, files, artifact, lambda: _check_cancelled(db, job)
+        ):
+            return artifact
+    if is_film:
         files = creation_film.write_film(creation.document, photos, folder, stem)
     else:
         files = creation_pages.write_files(creation, photos, folder, stem)
@@ -828,6 +837,7 @@ async def continue_unfinished() -> None:
     each start.
     """
     await renderings.forget_all()
+    await makings.forget_all()
     job, status = models.ExportJob, models.ExportJobStatus
     async with SessionLocal() as db:
         left = await db.scalars(

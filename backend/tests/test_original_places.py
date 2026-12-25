@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 import pytest
 from sqlalchemy import select, update
 
-from backend.app import models, storage as storage_files
+from backend.app import files, models
 from backend.app.originals import OriginalsUnavailable
 from backend.app.services import accounts, original_places, trash
 from backend.app.services.annotations import sidecar_path
@@ -380,16 +380,16 @@ def test_a_virus_scanner_looks_at_the_file(tmp_path, monkeypatch):
     source.write_bytes(b"photo")
     replace, refusals = os.replace, [1, 2]
 
-    def _replace(*files):
+    def _replace(*paths):
         if refusals:
             refusals.pop()
             raise PermissionError(13, "in use")
-        replace(*files)
+        replace(*paths)
 
-    monkeypatch.setattr(storage_files.os, "replace", _replace)
-    monkeypatch.setattr(storage_files, "REPLACE_ATTEMPTS", 2)
+    monkeypatch.setattr(files.os, "replace", _replace)
+    monkeypatch.setattr(files, "REPLACE_ATTEMPTS", 2)
     with pytest.raises(PermissionError):
-        storage_files.replace_patiently(source, target)
+        files.replace_patiently(source, target)
     refusals.append(1)
-    storage_files.replace_patiently(source, target)
+    files.replace_patiently(source, target)
     assert target.read_bytes() == b"photo"

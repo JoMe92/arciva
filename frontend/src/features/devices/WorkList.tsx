@@ -6,7 +6,7 @@ import {
   type DevicesOverview,
   type Work,
 } from '../../shared/api/helpers'
-import { KINDS, photos, timeLeft } from './words'
+import { KINDS, pieces, timeLeft } from './words'
 
 function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
   const queryClient = useQueryClient()
@@ -24,7 +24,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
         <h3 className="text-body font-semibold">{name}</h3>
         <p className="text-footnote tabular-nums text-text-muted">
           {left
-            ? `${photos(left)} left${work.seconds_left ? `, ${timeLeft(work.seconds_left)}` : ''}`
+            ? `${pieces(left, work.kind)} left${work.seconds_left ? `, ${timeLeft(work.seconds_left)}` : ''}`
             : 'Nothing to do'}
         </p>
       </div>
@@ -38,7 +38,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
       ) : null}
       {work.done_today ? (
         <p className="field-hint tabular-nums">
-          {photos(work.done_today)} done today
+          {pieces(work.done_today, work.kind)} done today
           {helped
             ? `, ${(work.done_today - work.done_today_here).toLocaleString('en')} by helpers and ${work.done_today_here.toLocaleString('en')} by the server`
             : ''}
@@ -47,7 +47,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
       {work.failed ? (
         <div className="message message--warning flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 basis-52 break-words">
-            {photos(work.failed)} could not be done
+            {pieces(work.failed, work.kind)} could not be done
             {work.failed_photos.length
               ? `: ${work.failed_photos.map((photo) => photo.name).join(', ')}${others ? ` and ${others} more` : ''}`
               : ''}

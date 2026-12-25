@@ -112,8 +112,8 @@ def _failed(kind: str) -> Select[tuple[models.Asset]]:
             (models.PhotoScan.asset_id == asset.id)
             & (models.PhotoScan.status == models.AnalysisStatus.FAILED),
         )
-    if kind == helpers.RENDER:
-        # The export itself says what is missing in it.
+    if kind in (helpers.RENDER, helpers.COMBINE):
+        # The export itself says what is missing in it, and a merged photo does so too.
         return select(asset).where(false())
     trouble = models.WorkTrouble
     return select(asset).join(

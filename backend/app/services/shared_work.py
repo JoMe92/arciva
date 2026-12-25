@@ -11,6 +11,7 @@ import math
 import re
 import shutil
 from collections.abc import Awaitable, Callable, Sequence
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -24,13 +25,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..storage import PosixStorage
 from . import helpers, leases, photo_scan, raw_development, recognition_models
-from . import renderings
-from . import thing_kinds
+from . import makings, renderings, thing_kinds
 from .derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
 from .leases import Held
 from .photo_scan import Look, ScanSettings, Seen
 from .raw_development import Developed
-from .storage_space import RESERVED_BYTES
 
 #: A JPEG with all pixels of the largest cameras.
 MAX_FILE_BYTES = 400 * 1024 * 1024
@@ -242,12 +241,6 @@ async def _store_look(held: Held, answer: dict[str, Any]) -> bool:
 # --- rendering for an export ---
 
 
-async def _can_render() -> bool:
-    folder = PosixStorage.from_env().uploads
-    free = await asyncio.to_thread(lambda: shutil.disk_usage(folder).free)
-    return free > RESERVED_BYTES and await raw_development.originals_are_there()
-
-
 async def _render_task(db: AsyncSession, held: Held) -> Task | None:
     files = await renderings.input_files(db, held)
     if files is None:
@@ -270,6 +263,30 @@ async def _store_rendered(held: Held, answer: dict[str, Any]) -> bool:
     return await renderings.store(held, result)
 
 
+# --- films and merged photos ---
+
+
+async def _making_task(db: AsyncSession, held: Held) -> Task | None:
+    files = await makings.input_files(db, held)
+    if files is None:
+        await leases.give_back(db, held)
+        return None
+    if not all([await asyncio.to_thread(path.is_file) for path in files.values()]):
+        await leases.leave_to_server(db, held, "A file is missing.")
+        return None
+    return Task(await makings.details_of(db, held), files)
+
+
+async def _store_made(held: Held, answer: dict[str, Any]) -> bool:
+    _Strict.model_validate(answer)
+    result = folder_of(held.id) / makings.RESULT
+    if not result.is_file():
+        raise WrongResult("The result is missing.")
+    if not await asyncio.to_thread(makings.is_result, result, held.details["task"]):
+        raise WrongResult("The result cannot be read.")
+    return await makings.store(held, result)
+
+
 # --- all kinds ---
 
 
@@ -286,6 +303,8 @@ class Kind(NamedTuple):
     store: Callable[[Held, dict[str, Any]], Awaitable[bool]]
     #: Names of the files that may come back.
     results: tuple[str, ...] = ()
+    #: Whatever takes longer is given to others.
+    longest: timedelta = leases.LONGEST
 
 
 KINDS = {
@@ -307,10 +326,20 @@ KINDS = {
     helpers.RENDER: Kind(
         renderings.waiting,
         models.Rendering.id,
-        _can_render,
+        renderings.is_possible,
         _render_task,
         _store_rendered,
         (renderings.RESULT,),
+    ),
+    helpers.COMBINE: Kind(
+        makings.waiting,
+        models.Making.id,
+        renderings.is_possible,
+        _making_task,
+        _store_made,
+        (makings.RESULT,),
+        # A film of a quarter of an hour, on an old computer.
+        timedelta(hours=2),
     ),
 }
 
@@ -327,7 +356,14 @@ async def hand_out(
         return None
     async with _handing_out:
         for _ in range(100):
-            held = await leases.take(db, kind, work.waiting, work.subject, helper_id)
+            held = await leases.take(
+                db,
+                kind,
+                work.waiting,
+                work.subject,
+                helper_id,
+                longest=work.longest,
+            )
             if held is None:
                 return None
             task = await work.prepare(db, held)
@@ -349,6 +385,8 @@ async def input_file(db: AsyncSession, held: Held, name: str) -> Path | None:
         return {"original": source.original, "picture": source.picture}.get(name)
     if held.kind == helpers.RENDER:
         return (await renderings.input_files(db, held) or {}).get(name)
+    if held.kind == helpers.COMBINE:
+        return (await makings.input_files(db, held) or {}).get(name)
     asset = await db.get(models.Asset, held.subject_id)
     if asset is None or name != "picture":
         return None

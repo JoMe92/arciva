@@ -75,6 +75,10 @@ def _parser() -> argparse.ArgumentParser:
         choices=("on", "off"),
         help="whether to use the graphics card. It is remembered",
     )
+    helper.add_argument(
+        "--hours",
+        help='when it helps, such as "22:00-07:00", or "always". It is remembered',
+    )
     helper.add_argument("--try-graphics", action="store_true", help=argparse.SUPPRESS)
     helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     restore = parser.add_argument_group("restore")
@@ -228,6 +232,13 @@ def main(arguments: list[str] | None = None) -> int:
     if options.mode == "helper":
         if bool(options.server) != bool(options.code):
             parser.error("--server and --code belong together")
+        if options.hours and options.hours != "always":
+            from backend.helper.hours import parse
+
+            try:
+                parse(options.hours)
+            except ValueError:
+                parser.error('--hours needs two times, such as "22:00-07:00"')
         prepare_helper(data_dir)
         if options.try_graphics:
             from backend.helper.graphics import print_trial
@@ -243,6 +254,7 @@ def main(arguments: list[str] | None = None) -> int:
             disconnect=options.disconnect,
             background=options.background,
             graphics=options.graphics,
+            hours=options.hours,
         )
     prepare(data_dir)
     if options.mode == "restore":

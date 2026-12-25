@@ -42,10 +42,14 @@ class Preferences:
         return self._data.get(name, default)
 
     def set(self, name: str, value: Any) -> None:
+        # Not above: it checks the native module, which a start should not wait for.
+        from backend.app.files import replace_patiently
+
         self._data[name] = value
         partial = self._path.with_suffix(".tmp")
         partial.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
-        os.replace(partial, self._path)
+        # The helper may be reading it.
+        replace_patiently(partial, self._path)
 
 
 def _secret_key(path: Path) -> str:

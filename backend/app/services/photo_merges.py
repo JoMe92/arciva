@@ -20,8 +20,9 @@ from ..constants import VIDEO_FORMATS
 from ..decoding.raw import RawDecoder
 from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
-from ..storage import PosixStorage, replace_patiently
-from . import modern_photos, photo_stacks
+from ..files import replace_patiently
+from ..storage import PosixStorage
+from . import makings, modern_photos, photo_stacks
 from .derivatives import LARGE_PREVIEW_VARIANT, find_file
 from .metadata_states import ensure_state_for_link
 from .raw_reader import RawReaderService
@@ -101,7 +102,7 @@ async def find_sources(
     return sources
 
 
-async def _merge(
+def _merge(
     names: Sequence[str],
     photos: Sequence[tuple[Path, int, float | None]],
     target: Path,
@@ -110,8 +111,7 @@ async def _merge(
     **options: Any,
 ) -> None:
     try:
-        await asyncio.to_thread(
-            arciva_imaging.merge_photos,
+        arciva_imaging.merge_photos(
             [(str(path), turn, focal) for path, turn, focal in photos],
             str(target),
             kind,
@@ -146,7 +146,8 @@ async def preview(sources: Sequence[models.Asset], body: schemas.PhotoMergeIn) -
         # Not in /tmp, which other users of the computer see and which may be in memory.
         with TemporaryDirectory(prefix=".merge-", dir=storage.uploads) as folder:
             target = Path(folder) / "preview.jpg"
-            await _merge(
+            await asyncio.to_thread(
+                _merge,
                 names,
                 photos,
                 target,
@@ -216,7 +217,7 @@ async def create(
     return asset
 
 
-def _full_size(asset: models.Asset, source: Path, folder: Path) -> Path:
+def _full_size(number: int, source: Path, folder: Path) -> Path:
     """The file, or a copy that the native module can read."""
     if RawReaderService().supports(source):
         pixels = RawDecoder().develop(source)
@@ -224,9 +225,28 @@ def _full_size(asset: models.Asset, source: Path, folder: Path) -> Path:
         pixels = modern_photos.to_tiff(source)
     else:
         return source
-    path = folder / str(asset.id)
+    path = folder / f"full-{number}"
     path.write_bytes(pixels)
     return path
+
+
+def merge_files(
+    sources: Sequence[tuple[str, Path, int, float | None]],
+    kind: str,
+    shape: str | None,
+    folder: Path,
+    target: Path,
+) -> None:
+    """Only calculates, so it does not matter on which computer. Raises MergeError.
+
+    The sources are names, files, turns and focal lengths.
+    """
+    photos = [
+        (_full_size(number, path, folder), turn, focal)
+        for number, (_, path, turn, focal) in enumerate(sources)
+    ]
+    names = [name for name, *_ in sources]
+    _merge(names, photos, target, kind, shape, quality=_QUALITY)
 
 
 def _copy_metadata(source: Path, target: Path) -> None:
@@ -243,6 +263,25 @@ def _copy_metadata(source: Path, target: Path) -> None:
     except (OSError, ExifToolError) as exc:
         # The photo itself is complete.
         logger.warning("merge: no metadata: %s", exc)
+
+
+async def _merge_there(
+    photos: Sequence[tuple[str, Path, int, float | None]],
+    kind: str,
+    shape: str | None,
+    target: Path,
+) -> bool:
+    """Whether a helper has done it. If the photos do not fit, this server says so."""
+    details = {
+        "kind": kind,
+        "shape": shape,
+        "photos": [
+            {"name": name, "suffix": path.suffix.lower(), "turn": turn, "focal": focal}
+            for name, path, turn, focal in photos
+        ],
+    }
+    files = {f"photo-{number}": one[1] for number, one in enumerate(photos)}
+    return await makings.make_there(makings.MERGE, details, files, target)
 
 
 async def make_file(db: AsyncSession, asset: models.Asset, target: Path) -> bool:
@@ -269,19 +308,21 @@ async def make_file(db: AsyncSession, asset: models.Asset, target: Path) -> bool
     ):
         raise MergeError("Some of the photos are gone.")
     originals = [storage.path_from_key(source.storage_uri) for source in sources]
-    async with _merging:
-        with TemporaryDirectory(prefix=".merge-", dir=target.parent) as name:
-            folder = Path(name)
-            photos = []
-            for source, original in zip(sources, originals):
-                path = await asyncio.to_thread(_full_size, source, original, folder)
-                photos.append((path, source.turn or 0, _focal(source.metadata_json)))
-            result = folder / "result.jpg"
-            names = [source.original_filename for source in sources]
-            await _merge(names, photos, result, kind, shape, quality=_QUALITY)
-            await asyncio.to_thread(_copy_metadata, originals[0], result)
-            asset.size_bytes = result.stat().st_size
-            # Whole or not at all, if the computer is switched off meanwhile.
-            replace_patiently(result, target)
+    photos = [
+        (s.original_filename, path, s.turn or 0, _focal(s.metadata_json))
+        for s, path in zip(sources, originals)
+    ]
+    with TemporaryDirectory(prefix=".merge-", dir=target.parent) as name:
+        folder = Path(name)
+        result = folder / "result.jpg"
+        if not await _merge_there(photos, kind, shape, result):
+            async with _merging:
+                await asyncio.to_thread(
+                    merge_files, photos, kind, shape, folder, result
+                )
+        await asyncio.to_thread(_copy_metadata, originals[0], result)
+        asset.size_bytes = result.stat().st_size
+        # Whole or not at all, if the computer is switched off meanwhile.
+        replace_patiently(result, target)
     logger.info("merge: asset=%s kind=%s photos=%s", asset.id, kind, len(ids))
     return True

@@ -100,13 +100,13 @@ export function GridView({
         place={place}
         handle={handle}
         listKey={listKey}
+        itemKey={(photo) => photo.id}
         pinch
       >
         {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           const tile = (
             <button
-              key={p.id}
               data-grid-index={idx}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
@@ -140,7 +140,7 @@ export function GridView({
             </button>
           )
           return p.stack ? (
-            <div key={p.id} className="relative grid">
+            <div className="relative grid">
               {tile}
               <StackButton
                 photo={p}
@@ -166,10 +166,10 @@ export function GridView({
       place={place}
       handle={handle}
       listKey={listKey}
+      itemKey={(photo) => photo.id}
     >
       {(p, idx, passing) => (
         <div
-          key={p.id}
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)

@@ -1,4 +1,4 @@
-import { requireBase } from './base'
+import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 import type { PhotoChanges } from '../hooks/useChanges'
@@ -157,11 +157,13 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
 
 export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
-async function get<T>(path: string, search: URLSearchParams): Promise<T> {
+const withQuery = (path: string, search: URLSearchParams) => {
   const query = search.toString()
-  const res = await fetch(requireBase(query ? `${path}?${query}` : path), {
-    credentials: 'include',
-  })
+  return query ? `${path}?${query}` : path
+}
+
+async function get<T>(path: string, search: URLSearchParams): Promise<T> {
+  const res = await read(withQuery(path, search))
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
@@ -189,11 +191,18 @@ const listQuery = (params: FetchImageHubAssetsParams) => ({
   filters: serializeFilters(params.filters),
 })
 
+/** Photos of the library that are loaded first. */
+export const FIRST_LIBRARY_PHOTOS = 100
+
+const assetsQuery = (params: FetchImageHubAssetsParams) =>
+  buildQueryString({ ...listQuery(params), view: params.view, limit: params.limit })
+
+/** What the library asks for when it opens with all photos. */
+export const libraryStartPath = () =>
+  withQuery('/v1/image-hub/assets', assetsQuery({ mode: 'all', limit: FIRST_LIBRARY_PHOTOS }))
+
 export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
-  return get<ImageHubAssetsPage>(
-    '/v1/image-hub/assets',
-    buildQueryString({ ...listQuery(params), view: params.view, limit: params.limit })
-  )
+  return get<ImageHubAssetsPage>('/v1/image-hub/assets', assetsQuery(params))
 }
 
 /** Rows of numbers in Base64, little-endian, with one entry for each photo. */

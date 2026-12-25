@@ -1458,9 +1458,14 @@ async def test_a_server_that_deletes_everything(home, photo, copy_of, TestSessio
         await db.execute(delete(models.Asset).where(models.Asset.id.in_(ids)))
         await db.commit()
     program = home.program()
-    await home.work_until(lambda: program.status.must_agree, program)
+
+    async def is_known():
+        # The program asks several times at once, and an earlier answer may arrive last.
+        there = (await home.seen())["agents"][0]["must_agree"]
+        return there == 4 and program.status.must_agree
+
+    await home.work_until(is_known, program)
     assert len(list(home.vault.photos())) == 4
-    assert (await home.seen())["agents"][0]["must_agree"] == 4
     limits.agree(home.data, 4)
     await home.work_until(lambda: not list(home.vault.photos()))
     aside = home.folder / "arciva-removed" / date.today().isoformat()

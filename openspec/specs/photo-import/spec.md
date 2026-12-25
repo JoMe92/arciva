@@ -273,6 +273,14 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a photo is imported again whose first upload did not finish
 - **THEN** it is stored and processed like a new one
 
+#### Scenario: Several photos at the same time
+- **WHEN** two photos are processed at the same time, with SQLite as the database
+- **THEN** none of them waits for the other while it keeps the database from writing, and both are ready
+
+#### Scenario: Database reports an error
+- **WHEN** the database refuses to store a photo that is processed
+- **THEN** the photo is marked as an error, and does not stay in preparation
+
 #### Scenario: Photo cannot be processed
 - **WHEN** a photo in a project could not be processed, or its file is missing
 - **THEN** the grid and the film strip mark it as an error, and show a placeholder if there is no picture of it

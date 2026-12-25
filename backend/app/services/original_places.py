@@ -246,6 +246,9 @@ async def store_new(
     The place is noted before the file moves, so that it is found after a crash.
     Raises OriginalsUnavailable, or OSError if the copy fails.
     """
+    # SQLite lets only one connection write. Who waits for a name must not be that one:
+    # the photo that chooses its name now could not note it, and both would wait.
+    await db.commit()
     async with choosing():
         key = await choose_place(db, storage, asset, taken_at)
     if key is None:

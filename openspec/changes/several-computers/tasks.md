@@ -5,7 +5,7 @@ Each part can be released on its own.
 - [x] 0.2 Backup of database and masks to the storage every night (task 3.1 of `originals-on-network-storage`). Edits are only in the database. In one go for SQLite, `pg_dump` for PostgreSQL, checked before it counts, old ones removed, last good one in the settings Built without `pg_dump`: always as an SQLite file, which every computer can read
 - [ ] 0.3 Try the originals on a real NAS, also pulling the cable (task 1.8 there)
 - [ ] 0.4 Measure on an idle Raspberry Pi and on the real workstation: developing, recognition, export, and the speed of the network. Correct design.md
-- [ ] 0.5 Restore such a backup on another computer, also from ARM to x64. The guide is written, and it was tried with two installations on one computer
+- [x] 0.5 Restore such a backup on another computer, also from ARM to x64. The guide is written. A backup of a Raspberry Pi is part of the tests, and CI restores it on x64 with Linux and Windows
 - [x] 0.6 Compare drive and database after a restore, and offer unknown originals for import They are imported at once
 - [x] 0.7 Decision record for one server with helpers
 

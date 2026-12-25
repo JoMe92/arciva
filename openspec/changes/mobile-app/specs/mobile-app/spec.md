@@ -222,3 +222,70 @@ Without HTTPS, the app SHALL check that the server is the one that the user has 
 #### Scenario: Older server
 - **WHEN** the server has no key yet
 - **THEN** the app works as before, and remembers the key as soon as there is one
+
+### Requirement: Lock of the app
+The app SHALL offer a lock that opens with the fingerprint, the face or the code of the phone. While it is locked, nobody SHALL see or operate the interface. Turning the lock on or off SHALL need the same proof.
+
+#### Scenario: Somebody else holds the phone
+- **WHEN** the lock is on, and the app is opened again after more than a minute
+- **THEN** it shows no photos before the phone has recognized its owner
+
+#### Scenario: Short look at another app
+- **WHEN** a user comes back within a minute
+- **THEN** the app does not ask
+
+#### Scenario: Overview of open apps
+- **WHEN** the lock is on, and the overview of open apps is shown
+- **THEN** it does not contain the last photo
+
+#### Scenario: Phone without a code
+- **WHEN** the phone has no code
+- **THEN** the lock cannot be turned on, and the settings say why
+
+### Requirement: Limits of the page
+The page in the app SHALL only run scripts of the interface, and SHALL only call functions of the app that the interface needs.
+
+#### Scenario: Smuggled script
+- **WHEN** text from a photo or a server gets into the page as HTML with a script
+- **THEN** the script does not run
+
+#### Scenario: Functions of the framework
+- **WHEN** the page calls a plugin that the interface does not use, such as requests to any address
+- **THEN** the app refuses
+
+### Requirement: Way back
+The button and the gesture "back" of the phone SHALL first close what lies above the page, then end what the page is busy with, and only then go to the page before.
+
+#### Scenario: Open settings
+- **WHEN** the settings are open, and the user goes back
+- **THEN** only the settings close
+
+#### Scenario: Selected photos
+- **WHEN** a user is selecting photos and goes back
+- **THEN** the selection ends, and the page stays
+
+#### Scenario: Dialog that is busy
+- **WHEN** a dialog cannot be closed because it is still working, and the user goes back
+- **THEN** it stays open
+
+### Requirement: Look of the phone
+Without another choice in the settings, the app SHALL be light or dark as the phone is, also when that changes while it is open.
+
+#### Scenario: Dark in the evening
+- **WHEN** the phone becomes dark while the app is open
+- **THEN** the app becomes dark, and the clock can still be read
+
+### Requirement: Shared photos
+The app SHALL take photos and videos that other apps share, and SHALL ask where they go before it imports them.
+
+#### Scenario: From the gallery
+- **WHEN** a user shares three photos in the gallery with Arciva
+- **THEN** the app shows them, and imports them into the library or the chosen project
+
+#### Scenario: Photo that cannot be read
+- **WHEN** one of the shared photos cannot be read
+- **THEN** the app imports the others, and says how many are missing
+
+#### Scenario: Address of a file that belongs to the app
+- **WHEN** another app shares an address of the files of Arciva
+- **THEN** the app ignores it

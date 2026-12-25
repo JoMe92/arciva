@@ -21,17 +21,25 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         open()
         window.makeKeyAndVisible()
+        AppLock.shared.start(in: scene)
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        AppLock.shared.becomeActive()
         Backup.shared.start()
         CardImporter.shared.start()
     }
 
-    func sceneDidEnterBackground(_ scene: UIScene) { Backup.shared.leave() }
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        if let scene = scene as? UIWindowScene { AppLock.shared.leave(scene) }
+        Backup.shared.leave()
+    }
 
     /// The device may have moved while the app was not running.
-    func sceneWillEnterForeground(_ scene: UIScene) { Server.networkMayHaveChanged() }
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        Server.networkMayHaveChanged()
+        AppLock.shared.comeBack()
+    }
 
     /// Shows the interface for the server that is chosen now.
     func open() {

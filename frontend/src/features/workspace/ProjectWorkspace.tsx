@@ -109,6 +109,7 @@ import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import { useBack } from '../../shared/back'
 import { isTyping } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
@@ -771,6 +772,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photoShown = view === 'detail' && (!isMobileLayout || activeMobilePanel === 'photos')
   const [photoOnlyWanted, setPhotoOnly] = useState(false)
   if (photoOnlyWanted && !photoShown) setPhotoOnly(false)
+  useBack(photoOnlyWanted && photoShown, () => setPhotoOnly(false))
   const setView = useCallback(
     (next: 'grid' | 'detail') => {
       setDesktopView(next)
@@ -2036,6 +2038,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setSelecting(!selecting)
     setSelectionEmpty(true)
   }
+  useBack(selecting && view === 'grid' && activeMobilePanel === 'photos', toggleSelecting)
   const handleCompactSelect = (idx: number) => {
     const photo = visible[idx]
     if (!photo) return
@@ -2812,6 +2815,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [localTool, selectLocalTool, view])
+  useBack(Boolean(localTool) && view === 'detail', () => selectLocalTool(null))
 
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
@@ -2837,6 +2841,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [cancelCrop, confirmCrop, cropping])
+  useBack(cropping, cancelCrop)
 
   const [readingChart, setReadingChart] = useState<Photo | null>(null)
   const readChart = useCallback(

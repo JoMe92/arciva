@@ -57,6 +57,18 @@ final class Backup {
         return log
     }
 
+    /// The photo of this device from which one of the server was made, if it is still the same.
+    func original(ofAsset id: String) -> PhonePhoto? {
+        guard
+            let account = BackupSettings.account, PhoneLibrary.isPermitted,
+            // Somebody else may use the app at the moment.
+            Offline.shared.owner?.account == account,
+            let file = try? log(of: account).file(ofAsset: id), let photo = PhoneLibrary.photo(file.key),
+            photo.version == file.version
+        else { return nil }
+        return photo
+    }
+
     /// Goes on with what waits. `anew` is for changed settings, which a run does not know yet.
     func start(anew: Bool = false, tryAgain: Bool = false) {
         PhoneLibrary.shared.watch { Task { @MainActor in self.start() } }

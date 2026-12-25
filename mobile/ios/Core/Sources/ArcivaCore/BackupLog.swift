@@ -16,6 +16,8 @@ public final class BackupLog: SentLog, @unchecked Sendable {
         public var size: Int64?
         public var reason: String?
         var upload: OpenUpload?
+        /// What the file became on the server.
+        var assetId: String?
     }
 
     private let place: URL
@@ -44,6 +46,11 @@ public final class BackupLog: SentLog, @unchecked Sendable {
     /// All files that were looked at, by their key.
     public var entries: [String: Entry] { lock.withLock { known } }
 
+    /// The key and the version of the file that became this photo on the server.
+    public func file(ofAsset id: String) -> (key: String, version: String)? {
+        lock.withLock { known.values.first { $0.assetId == id && $0.state == .done } }.map { ($0.file, $0.version) }
+    }
+
     /// Tries files again that did not work.
     public func forgetFailures() throws {
         try lock.withLock {
@@ -67,7 +74,12 @@ public final class BackupLog: SentLog, @unchecked Sendable {
 
     public func upload(_ file: SourceFile) -> OpenUpload? { entry(file)?.upload }
 
-    public func keep(_ upload: OpenUpload, of file: SourceFile) { change(file) { $0.upload = upload } }
+    public func keep(_ upload: OpenUpload, of file: SourceFile) {
+        change(file) {
+            $0.upload = upload
+            $0.assetId = upload.assetId
+        }
+    }
 
     public func finish(_ file: SourceFile) {
         change(file) {

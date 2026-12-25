@@ -1045,6 +1045,65 @@ class AgentTurn(Base):
     answer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     # How each change is taken back, the first change first.
     undo: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    # What the assistant needs to go on after an interruption: the lists it has found.
+    memory: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True, deferred=True
+    )
+
+
+class AgentOrder(Base):
+    """A change of many photos that the assistant has begun, see services/agent_orders."""
+
+    __tablename__ = "agent_orders"
+    __table_args__ = (
+        Index("ix_agent_orders_turn", "turn_id", "number"),
+        Index("ix_agent_orders_user", "user_id", "worked_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    turn_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_turns.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The place among the orders of the answer.
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: What to do with each photo.
+    action: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: What the chat says about it.
+    words: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: The user has answered the question, or there was none.
+    agreed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    worked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class AgentOrderPhoto(Base):
+    """One photo of an order, whether it is done, and how it was before."""
+
+    __tablename__ = "agent_order_photos"
+    __table_args__ = (
+        Index("ix_agent_order_photos_state", "order_id", "state", "number"),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #: Without a reference. The photo may be deleted for good before the chat is.
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    #: See services/agent_orders.State.
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="waiting")
+    #: The adjustments, for orders that develop photos.
+    before: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    after: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
 
 class PhotoAnalysis(Base):

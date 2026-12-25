@@ -76,6 +76,7 @@ ADDED_COLUMNS = {
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
     "photo_scans": ("faces_wait_since",),
+    "agent_turns": ("memory",),
 }
 
 

@@ -80,7 +80,7 @@ The AI SHALL say what a photo seems to aim for, and judge it by that: grain, blu
 - **THEN** the first suggestion stays
 
 ### Requirement: Filter by stars
-The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user.
+The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user. The assistant SHALL be able to count only the stars of the user.
 
 #### Scenario: Suggested and own stars
 - **WHEN** a user filters by four stars and up

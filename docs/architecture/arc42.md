@@ -113,7 +113,7 @@ The export runs in the API process, see [Export service](../backend/export-servi
 
 ### AI
 
-Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
+Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). Changes of many photos are orders in the database (`backend/app/services/agent_orders.py`), with the state and the earlier edits of each photo. So they are finished after a restart, never done twice, and can be undone. See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
 
 ### People and things
 

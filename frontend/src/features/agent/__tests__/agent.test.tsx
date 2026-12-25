@@ -36,6 +36,9 @@ const ANSWER: AgentAnswer = {
   files: [],
   sources: [],
   pictures: [],
+  changed: 0,
+  left: 0,
+  outcome: [],
   changes: 0,
   undo: 'none',
   new_projects: [],
@@ -139,19 +142,60 @@ describe('Assistant', () => {
 
   it('continues after a limit only when asked to, and keeps the draft', async () => {
     const problem = 'The weekly limit is reached.'
-    const failed = { state: 'failed', problem, resets_at: '2099-01-02T12:00:00Z' } as const
+    const outcome = ['2,400 photos were changed.', '3,600 photos are left.']
+    const limit = { problem, resets_at: '2099-01-02T12:00:00Z' }
+    const failed = { ...limit, state: 'failed', left: 3600, outcome } as const
     const calls = show([turn({ ...failed, id: 't0' }), turn(failed)])
     act(() => setDraft('Something else'))
     expect(await screen.findAllByText(/^The weekly limit is reached\. It ends on /)).toHaveLength(2)
     expect(calls).toEqual([])
-    // Only the last request can go on.
+    expect(screen.getAllByText(outcome.join(' '))).toHaveLength(2)
+    // Only the last request can go on, and it does so in the same answer.
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    expect(calls).toEqual([['POST /v1/agent/turns/t1:continue', {}]])
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
+  })
+
+  it.each([
+    ['stopped', 0],
+    // The question was not answered in time.
+    ['done', 6000],
+  ] as const)('offers to go on after it was %s with %i photos left', async (state, left) => {
+    const outcome = ['No photos were changed.']
+    const calls = show([turn({ state, left, outcome })], {
+      '/v1/agent/turns/t1:continue': turn({ state, left }),
+    })
+    expect(await screen.findByText(outcome[0])).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0][1]).toMatchObject({
-      text: 'Continue with my last request where you stopped',
-      pictures: [],
+  })
+
+  it('does not offer to go on once everything is done or taken back', async () => {
+    show([turn({ state: 'done', text: 'Done.' })])
+    expect(await screen.findByText('Done.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    cleanup()
+    show([turn({ state: 'stopped', undo: 'done' })])
+    expect(await screen.findByText('Stopped.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+  })
+
+  it('lets the user choose which stars count', async () => {
+    const calls = show([turn()])
+    await screen.findByText('Thinking…')
+    const text = 'Adjust 6,000 photos? You gave 4 stars or more to 300 of them yourself.'
+    const choices = [{ id: 'own', label: 'Only my 300' }]
+    await Events.last.say({
+      question: { id: 'q1', text, button: 'All 6,000', choices, photos: [], photo_count: 6000 },
     })
-    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
+    const names = within(screen.getByRole('group', { name: text })).getAllByRole('button')
+    expect(names.map(({ textContent }) => textContent)).toEqual(['All 6,000', 'Only my 300', 'No'])
+    fireEvent.click(screen.getByRole('button', { name: 'Only my 300' }))
+    expect(calls).toEqual([
+      ['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: true, choice: 'own' }],
+    ])
   })
 
   it('says who receives the photos and sends what the user sees', async () => {
@@ -322,7 +366,9 @@ describe('Assistant', () => {
       id: 'q1',
       text: 'Move 2 photos to the trash?',
       button: 'Move to trash',
+      choices: [],
       photos: [],
+      photo_count: 2,
     }
     await Events.last.say({ question })
     expect(screen.getByRole('group', { name: question.text })).toBeTruthy()

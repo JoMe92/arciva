@@ -5,18 +5,21 @@ computer only. The address and its key exist as long as the answer takes. The to
 the API with the session of the user who asked, which the program never sees.
 
 Everything here lives in the one process of the API. After a restart, answers that were
-being worked on count as stopped.
+being worked on count as stopped. What they had begun is in ``agent_orders``, so the user
+can let them go on.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import logging
 import secrets
 import socket
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -31,13 +34,17 @@ from .. import db as database
 from .. import models, schemas
 from ..middleware import OWN_REQUEST
 from ..security import SESSION_COOKIE_NAME
-from . import agent_pictures, assistants
-from .agent_tools import Api, Numbers, build_server, count
+from . import agent_orders, agent_pictures, agent_tools, assistants
+from .agent_orders import Order, Place, State
+from .agent_tools import Api, Found, Numbers, build_server, count, done_label
 
 logger = logging.getLogger(__name__)
 
-TURN_SECONDS = 15 * 60
+#: So long may nothing happen before an answer ends. Work that goes on has no limit,
+#: however many photos there are, and waiting for the user does not count.
+STALL_SECONDS = 15 * 60
 QUESTION_SECONDS = 5 * 60
+#: For each time the program is started.
 MAX_STEPS = 80
 MAX_RUNNING = 3
 SHOWN_PHOTOS = 60
@@ -77,6 +84,7 @@ Even out what stands out without a reason in the scene, and name the numbers if 
 in photo_details says if that is right. Then develop the whole photo and single parts, \
 and say what you did and why. Keep its character: grain, blur or few colors can be meant.
 - Many photos: auto_correct or relative values, without looking at each.
+- Say that something was changed only after a tool said so.
 - Whole tasks such as sorting a library: finish them on your own. Read the lines of \
 find_photos, decide, and put every photo somewhere with one call of sort_into_projects. \
 Choose few, clear groups and titles in the language of the user.
@@ -129,7 +137,10 @@ class Busy(Exception):
 
 
 class _Stopped(ToolError):
-    pass
+    is_stop = True
+
+
+Progress = Callable[[], None]
 
 
 class Turn:
@@ -142,6 +153,7 @@ class Turn:
         self.undo: list[dict[str, Any]] = []
         context = request.context
         self.project_id = str(context.project_id) if context.project_id else None
+        self.request = request
         self.lists: dict[str, Any] = {}
         self.photos, self.projects = Numbers(), Numbers()
         if context.photo_id:
@@ -152,9 +164,25 @@ class Turn:
         if context.selected:
             self.lists["selected"] = [str(photo) for photo in context.selected]
         self.task: asyncio.Task[None] | None = None
+        #: Ends the answer if nothing happens, see `tell`.
+        self.limit: asyncio.Timeout | None = None
+        self.orders: list[Order] = []
+        #: Photos that were changed, each once.
+        self.changed_photos: set[str] = set()
+        #: What this answer had finished before it was interrupted.
+        self._finished: set[UUID] = set()
+        self._interrupted: set[UUID] = set()
+        self._first_step = 0
+        #: Orders do not end with the call of the tool. The program may give it up.
+        self._working: dict[str, asyncio.Task[Order]] = {}
+        # The assistant may call several tools at once. Two changes of one photo at the
+        # same time would lose one of them.
+        self.changing = asyncio.Lock()
         self._shown: dict[str, str | None] = {}
-        self._decision: asyncio.Future[bool] | None = None
+        self._decision: asyncio.Future[str | None] | None = None
         self._stopped = False
+        self._seen: Any = None
+        self._saved_lists = -1
         self._version = 0
         self._changed = asyncio.Event()
 
@@ -163,7 +191,7 @@ class Turn:
     @asynccontextmanager
     async def step(self, label: str) -> AsyncIterator[schemas.AgentStep]:
         self.check()
-        if len(self.answer.steps) >= MAX_STEPS:
+        if len(self.answer.steps) - self._first_step >= MAX_STEPS:
             raise ToolError("These were too many steps. Finish now with an answer.")
         step = schemas.AgentStep(label=label, state="working")
         self.answer.steps.append(step)
@@ -179,8 +207,7 @@ class Turn:
         finally:
             if len(self.undo) > known:
                 self.answer.changes += 1
-                self.answer.undo = "possible"
-                await asyncio.shield(self.save())
+            await asyncio.shield(self.save())
             self.tell()
 
     def check(self) -> None:
@@ -190,8 +217,169 @@ class Turn:
 
     def can_undo(self, **change: Any) -> None:
         self.undo.append(change)
+        self.answer.undo = "possible"
         if change["kind"] == "project":
             self.answer.new_projects.append(change["title"])
+
+    def note_changed(self, places: Iterable[Place]) -> list[str]:
+        """Returns those that this answer had not changed yet."""
+        fresh = []
+        for photo, project in places:
+            if photo not in self.changed_photos:
+                self.changed_photos.add(photo)
+                fresh.append(photo)
+            self._shown[photo] = project or self._shown.get(photo)
+        self.show([])
+        return fresh
+
+    def forget_changed(self, photos: Iterable[str]) -> None:
+        for photo in photos:
+            self.changed_photos.discard(photo)
+            self._shown.pop(photo, None)
+        self.show([])
+
+    async def carry_out(
+        self,
+        action: dict[str, Any],
+        words: dict[str, str],
+        places: list[Place],
+        work: Callable[[Order, Progress], Awaitable[None]],
+        refused: list[str] | None = None,
+        suggested: set[str] | None = None,
+    ) -> Order:
+        """Does something with many photos, once, even if a call for it is repeated.
+
+        It goes on if the program that asked for it gives up waiting or ends.
+        """
+        key = agent_orders.key_of(action, places)
+        task = self._working.get(key)
+        if task is None:
+            known = [order for order in self.orders if order.words.get("key") == key]
+            for order in known:
+                if order.id in self._finished:
+                    return order
+            order = next((order for order in known if order.left), None)
+            make = {"refused": refused or [], "suggested": suggested or set()}
+            task = asyncio.create_task(
+                self._carry_out(order, action, words, places, work, make)
+            )
+            self._working[key] = task
+        try:
+            return await asyncio.shield(task)
+        finally:
+            # Not before: a call that was given up is repeated, and then gets the result.
+            if task.done():
+                self._working.pop(key, None)
+
+    async def _carry_out(
+        self,
+        order: Order | None,
+        action: dict[str, Any],
+        words: dict[str, str],
+        places: list[Place],
+        work: Callable[[Order, Progress], Awaitable[None]],
+        make: dict[str, Any],
+    ) -> Order:
+        async with self.changing:
+            self._drop_interrupted(words["doing"])
+            number = order.wanted if order else len(places)
+            async with self.step(_said(words["doing"], number)) as step:
+                if order is None:
+                    await self.supersede(action)
+                    order = await agent_orders.create(
+                        self, action, words, places, **make
+                    )
+                else:
+                    await agent_orders.begin_again(order)
+                await self._ask_about(order)
+                doing = _said(words["doing"], order.wanted)
+
+                def progress() -> None:
+                    done = order.wanted - order.left
+                    if order.wanted > 3 and order.left:
+                        step.label = f"{doing} ({done:,} of {order.wanted:,})"
+                    self.tell()
+
+                progress()
+                await work(order, progress)
+                step.label = done_label(order)
+        return order
+
+    async def supersede(self, action: dict[str, Any]) -> None:
+        """The assistant has chosen the photos anew, so those of the interrupted order do
+        not wait any more."""
+        for order in self.orders:
+            if order.id in self._interrupted and order.action == action:
+                await agent_orders.end(order)
+
+    def _drop_interrupted(self, doing: str) -> None:
+        """The step that goes on takes the place of the one that was interrupted."""
+        begin = doing.split("{}")[0]
+        steps = self.answer.steps
+        old = steps[: self._first_step]
+        kept = [s for s in old if s.state != "failed" or not s.label.startswith(begin)]
+        self._first_step = len(kept)
+        self.answer.steps = kept + steps[len(old) :]
+
+    async def _ask_about(self, order: Order) -> None:
+        if order.agreed:
+            return
+        words, waiting = order.words, order.left
+        suggested = len(words["suggested"])
+        always = words.get("button")
+        if not always and not suggested and waiting <= agent_tools.MANY:
+            return await agent_orders.agree(order)
+        question = f"{_said(words['asking'], waiting)}?"
+        button, choices = always or "Continue", {}
+        if suggested:
+            own = waiting - suggested
+            stars = f"{words['stars']} stars" + (
+                " or more" if words["stars"] < 5 else ""
+            )
+            rated = (
+                f"You gave {stars} to {own:,} of them yourself."
+                if own
+                else (f"You gave {stars} to none of them yourself.")
+            )
+            question += (
+                f" {rated} The {'other ' if own else ''}{suggested:,} only have stars "
+                "that the AI suggested."
+            )
+            button = f"All {waiting:,}"
+            if own:
+                choices = {"own": f"Only my {own:,}"}
+        photos = await self._first_photos(order)
+        try:
+            choice = await self.confirm(question, button, photos, choices, waiting)
+        except _Unanswered:
+            # Kept, so that "Continue" asks once more without a new search.
+            raise
+        except _Declined:
+            await agent_orders.give_up(self, order)
+            raise
+        await agent_orders.agree(order, only_own_stars=choice == "own")
+
+    async def _first_photos(self, order: Order) -> list[str]:
+        async with database.SessionLocal() as db:
+            return await agent_orders.photos_in(
+                db, [order.id], State.WAITING, limit=SHOWN_PHOTOS
+            )
+
+    async def resume(self, order: Order, api: Api) -> None:
+        """Goes on with an order that needs nothing from the assistant."""
+
+        async def work(order: Order, progress: Progress) -> None:
+            await agent_orders.work_off(self, api, order, progress)
+
+        await self._carry_out(order, order.action, order.words, [], work, {})
+
+    def finished(self, order: Order) -> None:
+        self._finished.add(order.id)
+
+    async def orders_done(self) -> None:
+        """Waits for what goes on although the program has ended."""
+        while working := [t for t in self._working.values() if not t.done()]:
+            await asyncio.wait(working)
 
     def show(self, photo_ids: list[str], project_id: str | None = None) -> None:
         for photo in photo_ids:
@@ -226,46 +414,70 @@ class Turn:
         self.pictures[name] = str(path)
         return name
 
-    async def confirm(self, question: str, button: str, photos: list[str]) -> None:
+    async def confirm(
+        self,
+        question: str,
+        button: str,
+        photos: list[str],
+        choices: dict[str, str] | None = None,
+        number: int | None = None,
+    ) -> str:
+        """Returns the choice, or an empty text for the button. Raises for a no."""
         self._decision = asyncio.get_running_loop().create_future()
         self.answer.question = schemas.AgentQuestion(
             id=secrets.token_urlsafe(8),
             text=question,
             button=button,
+            choices=[
+                schemas.AgentChoice(id=id_, label=label)
+                for id_, label in (choices or {}).items()
+            ],
             photos=_shown(dict.fromkeys(photos, self.project_id)),
+            photo_count=number or len(photos),
         )
         self.tell()
+        answered = True
         try:
-            agreed = await asyncio.wait_for(self._decision, QUESTION_SECONDS)
+            choice = await asyncio.wait_for(self._decision, QUESTION_SECONDS)
         except asyncio.TimeoutError:
-            agreed = False
+            choice, answered = None, False
         finally:
             self.answer.question = None
             self._decision = None
             self.tell()
         self.check()
-        if not agreed:
+        if not answered:
+            raise _Unanswered(
+                "The user has not answered for some minutes, so nothing was changed. Do "
+                "not try it again. Tell them that Continue asks once more."
+            )
+        if choice is None:
             raise _Declined("The user said no. Do not try it in another way.")
+        return choice
 
     # For the page
 
-    def decide(self, question_id: str, agreed: bool) -> bool:
+    def decide(self, question_id: str, agreed: bool, choice: str | None = None) -> bool:
         question = self.answer.question
         if not question or question.id != question_id or not self._decision:
             return False
+        if choice and choice not in {known.id for known in question.choices}:
+            return False
         if not self._decision.done():
-            self._decision.set_result(agreed)
+            self._decision.set_result((choice or "") if agreed else None)
         return True
 
     def stop(self) -> None:
         if self.task:
+            # Before the program has ended, or the tools would begin another batch.
+            self._stopped = True
             self.task.cancel()
 
     async def end_steps(self) -> None:
         """Tools stop before the next photo. So every change they made is known."""
         self._stopped = True
         if self._decision and not self._decision.done():
-            self._decision.set_result(False)
+            self._decision.set_result(None)
         for _ in range(400):
             if all(step.state != "working" for step in self.answer.steps):
                 return
@@ -274,6 +486,18 @@ class Turn:
     def tell(self) -> None:
         self._version += 1
         self._changed.set()
+        answer = self.answer
+        seen = (
+            # Several tools can work at the same time.
+            [(step.label, step.state) for step in answer.steps[-5:]],
+            *(len(answer.steps), answer.text, len(self.changed_photos)),
+            answer.question and answer.question.id,
+        )
+        if seen != self._seen and self.limit and not self.limit.expired():
+            self._seen = seen
+            now = asyncio.get_running_loop().time()
+            # A question has its own limit.
+            self.limit.reschedule(None if answer.question else now + STALL_SECONDS)
 
     async def news(self) -> AsyncIterator[schemas.AgentAnswer | None]:
         """The answer whenever it has changed, and None as a sign of life."""
@@ -293,17 +517,72 @@ class Turn:
             except asyncio.TimeoutError:
                 yield None
 
+    def write(self, row: models.AgentTurn) -> None:
+        """Whatever the row says is what counts after a restart."""
+        self.answer.changed = len(self.changed_photos)
+        self.answer.left = sum(order.left for order in self.orders)
+        self.answer.unsure = sum(order.numbers[State.BEGUN] for order in self.orders)
+        row.answer = self.answer.model_dump(mode="json")
+        row.undo = list(self.undo)
+
     async def save(self) -> None:
         async with database.SessionLocal() as db:
             row = await db.get(models.AgentTurn, self.id)
             if row is not None:
-                row.answer = self.answer.model_dump(mode="json")
-                row.undo = list(self.undo)
+                self.write(row)
+                if len(self.lists) != self._saved_lists:
+                    # Thousands of photos, so not with every step.
+                    self._saved_lists = len(self.lists)
+                    row.memory = {
+                        "request": self.request.model_dump(mode="json"),
+                        "lists": {
+                            name: known.pack() if isinstance(known, Found) else known
+                            for name, known in self.lists.items()
+                        },
+                    }
                 await db.commit()
+
+    async def restore(self, row: models.AgentTurn) -> None:
+        """What was found and done before the interruption."""
+        self.answer = _state_of(row.answer, None)
+        self.undo = list(row.undo)
+        self._shown = {
+            str(photo.id): photo.project_id and str(photo.project_id)
+            for photo in self.answer.photos
+        }
+        self._first_step = len(self.answer.steps)
+        async with database.SessionLocal() as db:
+            memory = await db.scalar(
+                select(models.AgentTurn.memory).where(models.AgentTurn.id == row.id)
+            )
+            self.orders = await agent_orders.load(db, row.id)
+            changed = await agent_orders.photos_in(
+                db, [order.id for order in self.orders], State.CHANGED
+            )
+        self.note_changed([(photo, self._shown.get(photo)) for photo in changed])
+        self._finished = {order.id for order in self.orders if not order.left}
+        self._interrupted = {order.id for order in self.orders if order.left}
+        for name, known in ((memory or {}).get("lists") or {}).items():
+            packed = isinstance(known, dict)
+            self.lists[name] = Found.unpack(known) if packed else known
+        answer = self.answer
+        answer.state, answer.text = "working", ""
+        answer.problem = answer.resets_at = None
+        answer.outcome = []
+        if answer.open == SETTINGS:
+            answer.open = None
 
 
 class _Declined(ToolError):
     pass
+
+
+class _Unanswered(_Declined):
+    pass
+
+
+def _said(words: str, photos: int) -> str:
+    return words.replace("{}", count(photos))
 
 
 def _shown(photos: dict[str, str | None]) -> list[schemas.AgentPhoto]:
@@ -413,13 +692,71 @@ async def serve_tools(client: httpx.AsyncClient, turn: Turn) -> AsyncIterator[tu
 # Requests
 
 
-def _state_of(answer: dict[str, Any], turn_id: UUID) -> Shown:
+def _state_of(answer: dict[str, Any], turn_id: UUID | None) -> Shown:
     shown = Shown.model_validate(answer)
     if shown.state == "working" and turn_id not in _running:
         shown.state = "stopped"
-        shown.question = None
         shown.problem = "Arciva was restarted meanwhile."
+        _close(shown)
     return shown
+
+
+def _close(shown: Shown, orders: Iterable[Order] = ()) -> None:
+    """Nothing goes on. Says what became of the photos, whatever the assistant wrote."""
+    shown.question = None
+    for step in shown.steps:
+        if step.state == "working":
+            step.state = "failed"
+    ended = shown.state != "done"
+    if ended and shown.steps:
+        # It may announce changes that did not happen.
+        shown.text = ""
+    numbers: Counter[str] = Counter()
+    for order in orders:
+        numbers.update(order.numbers)
+    if ended or shown.left or numbers[State.REFUSED] or (numbers and not shown.changed):
+        shown.outcome = _outcome(shown, numbers, ended)
+    else:
+        # The steps say it already.
+        shown.outcome = []
+
+
+def _outcome(shown: Shown, numbers: Counter[str], ended: bool) -> list[str]:
+    """In whole sentences, so that the page can translate them."""
+    said = []
+    if not shown.changed:
+        said.append("No photos were changed.")
+    elif shown.changed == 1:
+        said.append("1 photo was changed.")
+    else:
+        said.append(f"{shown.changed:,} photos were changed.")
+    if shown.left:
+        said.append(
+            "1 photo is left."
+            if shown.left == 1
+            else f"{shown.left:,} photos are left."
+        )
+    if shown.unsure:
+        said.append(f"{shown.unsure:,} of them may be changed already.")
+    if same := numbers[State.SAME]:
+        said.append(
+            "1 photo had these values already."
+            if same == 1
+            else f"{same:,} photos had these values already."
+        )
+    if refused := numbers[State.REFUSED]:
+        said.append(
+            "1 photo could not be changed."
+            if refused == 1
+            else f"{refused:,} photos could not be changed."
+        )
+    if ended and shown.undo == "possible" and not shown.changed:
+        said.append("The steps above say what else was done.")
+    if shown.left:
+        said.append("“Continue” goes on with the rest.")
+    elif ended:
+        said.append("“Continue” goes on with your request.")
+    return said
 
 
 def out(row: models.AgentTurn) -> schemas.AgentTurnOut:
@@ -480,6 +817,49 @@ def _history(rows: list[models.AgentTurn], turn: Turn) -> str:
             parts.append(f"{count(shown.photo_count)} shown: {numbers}")
         if shown.undo == "done":
             parts.append("The user took these changes back.")
+        elif shown.outcome:
+            said = (x for x in shown.outcome if not x.startswith("“Continue”"))
+            parts.append(" ".join(said))
+    return "\n".join(parts)
+
+
+async def _list_left(turn: Turn, earlier: list[models.AgentTurn]) -> str | None:
+    """Photos that the last request did not reach, so that nobody has to search again."""
+    if not earlier or not (left := _state_of(earlier[-1].answer, earlier[-1].id).left):
+        return None
+    async with database.SessionLocal() as db:
+        orders = [o for o in await agent_orders.load(db, earlier[-1].id) if o.left]
+        waiting = (State.WAITING, State.BEGUN)
+        turn.lists["left"] = await agent_orders.photos_in(
+            db, [order.id for order in orders], *waiting
+        )
+    begun = "; ".join(order.words["doing"].replace(" {}", "") for order in orders)
+    return (
+        f'The list "left" has the {count(left)} that this did not reach ({begun}). If the '
+        "user wants to go on with that, use the list instead of searching again."
+    )
+
+
+async def _done_so_far(turn: Turn) -> str:
+    """For the assistant, if it goes on with a request."""
+    answer = turn.answer
+    done = [step.label for step in answer.steps if step.state == "done"]
+    parts = [
+        "You were interrupted while you worked on this, and the user wants you to go on. "
+        f"{count(answer.changed)} were changed. Finish only what is missing, and never do "
+        "something again. If nothing is missing, say in one sentence what was done."
+    ]
+    if done:
+        parts.append(f"Done: {'; '.join(done)}")
+    waiting = [order for order in turn.orders if order.left]
+    if waiting:
+        rest = "; ".join(_said(order.words["doing"], order.left) for order in waiting)
+        parts.append(
+            f"Not finished: {rest}. Call the same tool once more with the same photos and "
+            "values. It leaves out what is done."
+        )
+    if turn.lists:
+        parts.append(f"Lists you have already: {', '.join(turn.lists)}")
     return "\n".join(parts)
 
 
@@ -488,6 +868,7 @@ async def _prompt(
     turn: Turn,
     request: schemas.AgentRequest,
     earlier: list[models.AgentTurn],
+    again: bool = False,
 ) -> str:
     place = "The user sees a page without an open project."
     if turn.project_id:
@@ -508,7 +889,19 @@ async def _prompt(
     attached = list(filter(None, map(turn.add_picture, request.pictures)))
     if attached:
         parts.append(f"The user attached example pictures: {', '.join(attached)}.")
-    return "\n\n".join([*parts, f"The user asks:\n{request.text}"])
+    if not again and (left := await _list_left(turn, earlier)):
+        parts.append(left)
+    parts.append(f"The user asks:\n{request.text}")
+    if again:
+        parts.append(await _done_so_far(turn))
+    return "\n\n".join(parts)
+
+
+def _check_free(user_id: UUID) -> None:
+    if any(turn.user_id == user_id for turn in _running.values()):
+        raise Busy("The assistant is still working on your last request.")
+    if len(_running) >= MAX_RUNNING:
+        raise Busy("The assistant is busy. Please try again in a moment.")
 
 
 async def start(
@@ -518,10 +911,7 @@ async def start(
     app: Any,
     cookie: str | None,
 ) -> models.AgentTurn:
-    if any(turn.user_id == user_id for turn in _running.values()):
-        raise Busy("The assistant is still working on your last request.")
-    if len(_running) >= MAX_RUNNING:
-        raise Busy("The assistant is busy. Please try again in a moment.")
+    _check_free(user_id)
     earlier = await _recent(db, user_id, REMEMBERED)
     row = models.AgentTurn(
         id=request.id or uuid4(),
@@ -537,33 +927,86 @@ async def start(
     return row
 
 
+async def go_on(
+    db: Any, row: models.AgentTurn, app: Any, cookie: str | None
+) -> models.AgentTurn:
+    """Continues with a request that was interrupted, as a part of the same answer."""
+    _check_free(row.user_id)
+    recent = await _recent(db, row.user_id, REMEMBERED + 1)
+    if recent[-1].id != row.id:
+        raise Busy("You have asked for something else since. Please ask again.")
+    shown = _state_of(row.answer, row.id)
+    if shown.undo == "done" or (shown.state == "done" and not shown.left):
+        raise Busy("There is nothing left to do.")
+    memory = await db.scalar(
+        select(models.AgentTurn.memory).where(models.AgentTurn.id == row.id)
+    )
+    # Requests of earlier versions have no memory. They begin again.
+    known = (memory or {}).get("request") or {"text": row.request}
+    request = schemas.AgentRequest.model_validate(known)
+    turn = _running[row.id] = Turn(row, request)
+    try:
+        await turn.restore(row)
+        await turn.save()
+    except BaseException:
+        _running.pop(row.id, None)
+        raise
+    turn.task = asyncio.create_task(
+        _work(turn, request, recent[:-1], app, cookie, again=True)
+    )
+    return row
+
+
+async def _ask_program(turn: Turn, text: str, url: str, key: str) -> None:
+    async for written in assistants.work(
+        turn.user_id, instructions=INSTRUCTIONS, text=text, tools_url=url, key=key
+    ):
+        # The chat shows plain text, where bold print would be asterisks.
+        turn.answer.text = written.replace("**", "")
+        turn.tell()
+
+
+async def _finish_orders(turn: Turn, api: Api) -> None:
+    """What the server can do without the assistant, before that is asked again."""
+    for order in list(turn.orders):
+        if order.left and order.is_own:
+            with contextlib.suppress(_Declined):
+                await turn.resume(order, api)
+            turn.finished(order)
+
+
 async def _work(
     turn: Turn,
     request: schemas.AgentRequest,
     earlier: list[models.AgentTurn],
     app: Any,
     cookie: str | None,
+    again: bool = False,
 ) -> None:
     shown = turn.answer
     try:
         with api_of(app, cookie) as client:
-            text = await _prompt(Api(client), turn, request, earlier)
-            async with asyncio.timeout(TURN_SECONDS), serve_tools(client, turn) as way:
-                async for written in assistants.work(
-                    turn.user_id,
-                    instructions=INSTRUCTIONS,
-                    text=text,
-                    tools_url=way[0],
-                    key=way[1],
-                ):
-                    # The chat shows plain text, where bold print would be asterisks.
-                    shown.text = written.replace("**", "")
-                    turn.tell()
+            api = Api(client)
+            async with asyncio.timeout(STALL_SECONDS) as turn.limit:
+                async with serve_tools(client, turn) as way:
+                    if again:
+                        await _finish_orders(turn, api)
+                    text = await _prompt(api, turn, request, earlier, again)
+                    try:
+                        await _ask_program(turn, text, *way)
+                    except Exception:
+                        # The program can end before its orders, for example at a limit
+                        # of the plan. They need nothing from it any more.
+                        await turn.orders_done()
+                        raise
+                    await turn.orders_done()
         shown.state = "done"
     except asyncio.CancelledError:
         shown.state = "stopped"
     except asyncio.TimeoutError:
-        shown.state, shown.problem = "failed", "This took too long."
+        shown.state = "failed"
+        minutes = STALL_SECONDS // 60
+        shown.problem = f"Nothing has happened for {minutes} minutes."
     except assistants.NotReady as exc:
         shown.state, shown.problem = "failed", str(exc)
         shown.resets_at = getattr(exc, "resets_at", None)
@@ -579,13 +1022,13 @@ async def _work(
             shown.problem = f"The server is signed out of {assistants.name()}."
             shown.open = SETTINGS
     finally:
-        shown.question = None
-        for step in shown.steps:
-            if step.state == "working":
-                step.state = "failed"
+        turn.limit = None
         if turn.undo:
-            shown.undo = "possible"
             shown.changes += 1
+        shown.left = sum(order.left for order in turn.orders)
+        shown.unsure = sum(order.numbers[State.BEGUN] for order in turn.orders)
+        shown.changed = len(turn.changed_photos)
+        _close(shown, turn.orders)
         try:
             await turn.save()
         finally:
@@ -600,7 +1043,15 @@ async def take_back(row: models.AgentTurn, client: httpx.AsyncClient) -> Shown:
     """Undo every change, the last one first. What somebody has changed since stays."""
     api = Api(client)
     kept = 0
+    # Nobody goes on with it afterwards.
+    async with database.SessionLocal() as db:
+        orders = await agent_orders.load(db, row.id)
+    for order in orders:
+        await agent_orders.end(order)
     for change in reversed(row.undo):
+        if change["kind"] == "order":
+            kept += await agent_orders.take_back(row.user_id, UUID(change["order_id"]))
+            continue
         try:
             if not await _take_back(api, change, kept):
                 kept += 1
@@ -609,6 +1060,8 @@ async def take_back(row: models.AgentTurn, client: httpx.AsyncClient) -> Shown:
             kept += 1
     shown = _state_of(row.answer, row.id)
     shown.undo, shown.kept = "done", kept
+    shown.left = shown.unsure = 0
+    shown.outcome = []
     shown.changes += 1
     return shown
 

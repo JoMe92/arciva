@@ -150,18 +150,47 @@ Answers about photography SHALL rest on a collection whose entries have sources,
 - **THEN** the answer says that it is not from the checked collection
 
 ### Requirement: Visible steps
-Each step SHALL be shown in words of Arciva while it happens. The user SHALL be able to stop the work at any time. It SHALL go on if the page is closed. While a tool works or waits for the user, it SHALL give the program of the assistant a sign at least every minute, so that the program does not give it up.
+Each step SHALL be shown in words of Arciva while it happens. The user SHALL be able to stop the work at any time. It SHALL go on if the page is closed. While a tool works or waits for the user, it SHALL give the program of the assistant a sign at least every minute, so that the program does not give it up. The step of a change of many photos SHALL show how many are done.
 
 #### Scenario: Stopped half way
 - **WHEN** a user stops while 300 photos are being adjusted
-- **THEN** no further photo is changed, and those that were can be undone
+- **THEN** no further photo is changed, the chat says how many were changed and how many are left, and those that were can be undone
 
 #### Scenario: A long step
 - **WHEN** a tool of the assistant needs ten minutes, for its work or because the user answers late
 - **THEN** Claude Code and Codex wait for its result, and do not begin something else meanwhile
 
+### Requirement: Changes of any number of photos
+A change of many photos SHALL NOT fail because of their number. The server SHALL keep it with the state of each photo and carry it out in small parts, without a request for each photo, and others SHALL be able to use Arciva meanwhile. It SHALL go on if the program of the assistant ends, for example at a limit of the plan. An answer SHALL only end by itself if nothing has happened for 15 minutes. The time a user takes to answer a question SHALL NOT count. Each photo SHALL be changed once, also if the program repeats a call or the server restarts. A photo that is no longer there or cannot be changed SHALL NOT hold up the others, and SHALL be counted.
+
+#### Scenario: All photos from four stars
+- **WHEN** a user asks to make 6,000 photos brighter, and it takes longer than 15 minutes
+- **THEN** all of them are brighter in the end, and the step shows the progress
+
+#### Scenario: Limit during a change
+- **WHEN** the limit of the plan is reached while photos are being adjusted
+- **THEN** the server finishes these photos, and the chat then says why the answer ended
+
+#### Scenario: Restart
+- **WHEN** Arciva restarts after 3,000 of 6,000 photos, and the user chooses "Continue"
+- **THEN** the other 3,000 are changed, without another search or question, and none is changed twice
+
+### Requirement: What became of the photos
+After each answer that did not finish, or left photos out, Arciva itself SHALL say in whole sentences how many photos were changed, also if there were none, how many are left, and how to go on. What the assistant wrote before an interruption SHALL NOT stay as the result, since it may announce changes that did not happen.
+
+#### Scenario: Nothing changed yet
+- **WHEN** an answer ends before the first photo is changed
+- **THEN** the chat says "No photos were changed" and offers "Continue"
+
+### Requirement: Whose stars count
+The assistant SHALL be able to search only photos the user has rated. If photos were found by their stars, some only have stars the AI suggested, and the user has not said what they mean, the question before a change SHALL name both numbers and offer to change only those the user has rated.
+
+#### Scenario: Own and suggested stars
+- **WHEN** a user asks to edit all photos from four stars, has given them to 20 photos, and the AI suggests them for 40 others
+- **THEN** the question names 20 and 40, and "Only my 20" changes only these
+
 ### Requirement: Continue after a failure
-A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost if it does not arrive. If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue, and SHALL NOT continue by itself.
+A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost if it does not arrive. If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue if it was interrupted or photos are left, and SHALL NOT continue by itself. It SHALL go on in the same answer, first with the photos that are left, so that one undo takes back everything.
 
 #### Scenario: Limit of the plan
 - **WHEN** the 5-hour limit is reached during a task, and the user chooses "Continue" after it has ended
@@ -184,14 +213,14 @@ A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost 
 - **THEN** the next account does not see it
 
 ### Requirement: Undo of an answer
-All changes of an answer SHALL be undone together. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
+All changes of an answer SHALL be undone together, however many photos they are, also after it was continued. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
 
 #### Scenario: Changed since
 - **WHEN** the assistant made two photos brighter, the user changed one of them, and then undoes the answer
 - **THEN** the other one is as before, and the chat says that one change stays
 
 ### Requirement: Decisions of the user
-Moving photos to the trash, removing them from a project, and changing more than 50 photos SHALL wait for the user. The question SHALL be written by Arciva and show the photos. No answer within five minutes SHALL count as no.
+Moving photos to the trash, removing them from a project, and changing more than 50 photos SHALL wait for the user. The question SHALL be written by Arciva and show the photos. Without an answer within five minutes, nothing SHALL change, and "Continue" SHALL ask once more.
 
 #### Scenario: No
 - **WHEN** the assistant wants to move photos to the trash and the user says no

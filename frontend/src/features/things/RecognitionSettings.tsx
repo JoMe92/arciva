@@ -53,8 +53,9 @@ export default function RecognitionSettings() {
     <section className="space-y-3 border-t border-border pt-5">
       <h3 className="text-[15px] font-semibold">People and things</h3>
       <p className="text-footnote text-text-muted">
-        Finds what is in new photos, and where else it is. This happens on your server, and nothing
-        is sent anywhere. The first time, it loads about 740 MB of models from the internet.
+        Finds what is in new photos, and where else it is. This happens on your server, or on
+        computers that its owner has connected as helpers. Nothing is sent to anybody else. The
+        first time, it loads about 740 MB of models from the internet.
       </p>
       {CHOICES.map(({ key, label, hint, lost }) => (
         <div key={key} className="space-y-1">

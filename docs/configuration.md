@@ -19,6 +19,8 @@ arciva up -d --no-build
 | `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP and shows the description of the API at `/docs`. Use it only in a trusted network. |
 | `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts the links of galleries and the secrets of second factors in the database. Changing it logs everyone out, hides existing links, and makes second factors work only with a recovery code, so keep it with your backups. |
 | `ALLOWED_HOSTS` | – (all) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a name. |
+| `CLIENT_ADDRESS_HEADER` | – | The header in which a service in front of the server names the visitor, for example `Fly-Client-IP` on Fly.io or `CF-Connecting-IP` with Cloudflare. **Only** if nobody can reach the server without this service: others could write any address into it. |
+| `REQUIRE_SECOND_FACTOR` | `false` | With `true`, an account without a [second factor](self-hosting.md#second-factor) can do nothing but set one up. Recommended for every [server on the internet](public-server.md). |
 | `SETUP_CODE` | a random one, in the log | What the first account needs. Set it if you cannot read the log. |
 | `TZ` | `UTC` | Time zone, for example `Europe/Berlin`. It decides on which day a photo without a capture date was imported. |
 | `MAX_UPLOAD_MB` | `200` (template: `1000`) | Largest file that can be uploaded, in MB. |
@@ -42,7 +44,7 @@ Only for the supplied Compose file.
 | `ARCIVA_MEDIA`, `ARCIVA_LOGS`, `ARCIVA_DB` | Docker volumes | Folders for photos, logs and the SQLite file, see [Where data is stored](#where-data-is-stored). |
 | `PUID`, `PGID` | `1000` | The user and the group that own these files. Arciva runs as this user, without the rights of root. At the first start, existing files get this owner. |
 | `ARCIVA_MEMORY` | `6g` | The most memory for each of `app` and `worker`. If less than 4 GB, photos with many megapixels can fail. |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. Otherwise, all visitors share one limit for wrong passwords. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. In the container, `*` means all private networks, and the last address that is not in one of them is the visitor. Without this setting, all visitors share one limit for wrong passwords. A proxy with a public address needs its networks here, separated by commas, or the next setting. |
 
 ### Database and queue
 
@@ -62,8 +64,10 @@ These are paths inside the container. To change where data is on your disk, chan
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
 | `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
+| `BACKUP_DIR` | – | Another folder for the [backups](backup.md) of the database. It has to exist. Without it, they are on the drive with the originals, or in the media folder. |
+| `BACKUP_INTERVAL_HOURS` | `24` | How often one is made. With 24, always at night. `0` makes none. |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
-| `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
+| `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. Versions from 13.20 to 13.67 can run code from a prepared photo. With them, exported and merged photos get no metadata. |
 
 ### Map
 
@@ -175,7 +179,7 @@ ALLOWED_HOSTS=photos.example.com
 FORWARDED_ALLOW_IPS=*
 ```
 
-Start it with `arciva up -d --no-build` and open `https://photos.example.com`. Before you open a server to the internet, go through the [list for servers on the internet](self-hosting.md#on-the-internet).
+Start it with `arciva up -d --no-build` and open `https://photos.example.com`. Before you open a server to the internet, read [A server on the internet](public-server.md), which has a ready Caddy for this.
 
 - **Public certificate:** ports 80 and 443 must be reachable from the internet while the certificate is issued.
 - **Home network only:** add the line `tls internal` to the block. Caddy then creates its own certificate authority, which you must install on each device as trusted.

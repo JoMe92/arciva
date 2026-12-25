@@ -51,6 +51,17 @@ Originals SHALL be stored as `<account>/<year>/<month>/<name of the file>`, by t
 - **WHEN** Arciva is updated
 - **THEN** existing files keep their names until the command to sort them is run
 
+### Requirement: New RAW photos stay near
+While the originals are on another disk, the server SHALL keep a copy of each new RAW photo on its own disk until the photo is developed, if at least 10 GB are free. The copies SHALL be removed after a week at the latest, and as soon as less is free. The original on the drive SHALL be complete before the photo counts as imported, with or without a copy.
+
+#### Scenario: Large import to a NAS
+- **WHEN** a thousand RAW photos are imported and developed
+- **THEN** none of them is loaded from the NAS again
+
+#### Scenario: Disk nearly full
+- **WHEN** less than 10 GB are free
+- **THEN** the copies are deleted, and developing reads from the drive
+
 ### Requirement: Notice a missing drive
 Arciva SHALL recognise the folder by a mark, and SHALL NOT write to a folder without it. A drive that does not answer SHALL NOT block requests that do not need it. The settings SHALL show whether the drive is connected and how much space is free.
 

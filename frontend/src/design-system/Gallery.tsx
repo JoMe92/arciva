@@ -9,6 +9,7 @@ import SegmentedChoice from '../components/SegmentedChoice'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
+import StateSign from '../features/devices/StateSign'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
@@ -282,6 +283,9 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           <SparkIcon className="h-2.5 w-2.5" />
           Suggestion
         </span>
+        <StateSign word="Ready" tone="good" />
+        <StateSign word="Paused" tone="quiet" />
+        <StateSign word="Needs an update" tone="warning" />
         <SuggestionBadge suggestion={{ rating: 4, pick: true }} />
         <button type="button" className="btn btn--secondary btn--compact" onClick={onNotice}>
           Show a notice

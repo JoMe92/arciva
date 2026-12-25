@@ -20,6 +20,7 @@ type LeftPanelTarget = 'overview' | 'import' | 'date'
 
 export function Sidebar({
   dateTree,
+  photosLoading = false,
   projectOverview,
   onRenameProject,
   renamePending,
@@ -38,6 +39,8 @@ export function Sidebar({
   mode = 'sidebar',
 }: {
   dateTree: DateTreeYearNode[]
+  /** The dates of some photos are not known yet. */
+  photosLoading?: boolean
   projectOverview: ProjectOverviewData | null
   onRenameProject: (next: string) => Promise<void> | void
   renamePending?: boolean
@@ -176,6 +179,11 @@ export function Sidebar({
               open={dateSectionOpen}
               onToggle={() => setDateSectionOpen((open) => !open)}
             >
+              {photosLoading ? (
+                <p className="mb-1 text-xs text-text-muted">
+                  {dateTree.length ? 'Only the photos loaded so far' : 'Loading dates…'}
+                </p>
+              ) : null}
               {dateTree.length ? (
                 <ul className="space-y-1">
                   {dateTree.map((yearNode) => {
@@ -253,7 +261,7 @@ export function Sidebar({
                     )
                   })}
                 </ul>
-              ) : (
+              ) : photosLoading ? null : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">No dates available.</p>
               )}
             </PanelSection>
@@ -565,9 +573,9 @@ function ProjectOverviewDetails({
       </div>
       <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide">Photos</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide">Files</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {data.assetCount}
+            {data.assetCount.toLocaleString()}
           </p>
         </div>
         <div>

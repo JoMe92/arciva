@@ -1,0 +1,9 @@
+// The Android project has no lockfile. With this script, `--write-locks` writes one that lists
+// what the finished app contains, so that Syft finds these libraries as well.
+allprojects {
+    configurations.configureEach {
+        if (name == 'releaseRuntimeClasspath') {
+            resolutionStrategy.activateDependencyLocking()
+        }
+    }
+}

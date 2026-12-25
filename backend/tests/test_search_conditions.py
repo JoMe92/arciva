@@ -1,5 +1,6 @@
 """What a question says about date, rating and people."""
 
+import time
 import uuid
 from datetime import date
 
@@ -99,3 +100,19 @@ def test_winter_in_january_began_last_year():
 
     assert _read("this winter", today=january)[1] == ["Dec 2025 – Feb 2026"]
     assert _read("last winter", today=january)[1] == ["Dec 2024 – Feb 2025"]
+
+
+@pytest.mark.parametrize(
+    "question", ["1" + " " * 20_000 + "x", "rated" + "\t" * 20_000 + "x", "1 " * 2_000]
+)
+def test_strange_questions_do_not_stop_the_server(question):
+    started = time.perf_counter()
+    _read(question)
+    # The first one took more than a minute with a tenth of the spaces.
+    assert time.perf_counter() - started < 10
+
+
+@pytest.mark.parametrize("stars", ["4 stars", "4+ stars", "4 + stars", "4-star", "4*"])
+def test_ways_to_write_stars(stars):
+    expected = [] if stars == "4*" else ["4 stars or more"]
+    assert _read(f"sunset {stars}")[1] == expected

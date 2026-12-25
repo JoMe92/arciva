@@ -78,3 +78,37 @@ The agent SHALL fetch a backup of the database and the masks every night, read i
 #### Scenario: Server wants to delete backups
 - **WHEN** the server that was taken over sends damaged backups or none
 - **THEN** the older ones stay, and the agent warns at home
+
+### Requirement: Photos copied to the storage
+The agent SHALL import photos and videos that somebody copies into the folder `arciva-incoming`. It SHALL read them at home and send only previews and data. It SHALL decide by itself whether a file may go, and SHALL NOT rest this on what the server says.
+
+#### Scenario: Memory card copied at home
+- **WHEN** new photos are in the folder and nobody writes them any more
+- **THEN** they appear in the library, their files move to their places at home, and no original goes to the server
+
+#### Scenario: Known already
+- **WHEN** the library has the same file at home
+- **THEN** the copy is put aside for 30 days, and the photo is there once
+
+#### Scenario: The same picture in another file
+- **WHEN** the library has the picture, but the agent does not find this file in its folder
+- **THEN** the file goes to `arciva-twice`, where nothing deletes it
+
+#### Scenario: Still being copied
+- **WHEN** a file changes or seems to be incomplete
+- **THEN** it waits
+
+#### Scenario: Another account
+- **WHEN** the photos are in a folder with `@` and the name of the folder of an account
+- **THEN** they belong to this account, and an unknown name is refused
+
+### Requirement: Exports to the home
+A user SHALL be able to have an export stored in the folder `arciva-exports` at home instead of downloading it. The agent SHALL accept only files that Arciva exports, and SHALL NOT replace one.
+
+#### Scenario: Several photos
+- **WHEN** an export of several photos has finished
+- **THEN** they are in a folder of their own at home
+
+#### Scenario: Home is off
+- **WHEN** the storage is away while an export finishes
+- **THEN** it is stored as soon as the storage is back, as long as the server keeps the export

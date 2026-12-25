@@ -96,12 +96,30 @@ There is always one server. You choose where it stands, and how you reach it:
 | **At home, with Tailscale** (recommended) | Only you and your own devices need Arciva | Install [Tailscale](../installation.md#use-it-from-a-phone-or-another-computer) on each device. Others cannot open your galleries |
 | **At home, with an address on the internet** | You want to [share galleries](exporting.md#share-a-gallery) with others | Works only while the server and your internet connection are on |
 | **On a rented computer,** for example with a hosting company such as Fly.io | Arciva should work even if your connection at home is off | All photos are with the company, and you pay for their space each month. Every import has to go up through your connection first |
+| **On a rented computer, with the [originals at home](#originals-at-home)** | The same, but your originals should live on your own NAS | Full size and exports need your connection at home |
 
-With all three, your fast computer at home can help. Once connected, it always calls the server itself, so you do not have to open anything on it.
+With all of them, your fast computer at home can help. Once connected, it always calls the server itself, so you do not have to open anything on it.
 
-The last two ways need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). There are no instructions for a certain company yet.
+All but the first need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). There are no instructions for a certain company yet.
 
-**Can I have both, photos at home and a copy on the internet that is always there?** Not yet. Until then, [export](exporting.md) the photos that others should always be able to see.
+## Originals at home
+
+If Arciva runs on a rented computer, a NAS or another computer at home can keep all originals and a backup every night. The rented computer then only needs space for the previews. Whoever runs the server sets it up once, see [Originals at home](../home-storage.md).
+
+This is what you notice:
+
+| | |
+| --- | --- |
+| **A small house on a photo** | It is not at home yet. The mark disappears by itself |
+| **"All photos are at home. You can erase the card."** | Appears at the end of an import. Before, a photo may exist only once |
+| **Full size takes some seconds** | The original comes from home first |
+| **"The storage at home is not connected"** | The computer at home or its connection is off. Browsing, rating and editing go on. Full size, exports and downloads work again once it is back |
+
+**A full memory card** goes fastest if you are at home: copy it into the folder `arciva-incoming` on the NAS. Only the small previews go up. This is for photos of the owner. For your own account, ask the owner which folder to use.
+
+**An export** can go to the NAS as well: choose **Store on the storage at home** in the export window. You find the files in the folder `arciva-exports`.
+
+**Deleted photos** stay at home for 30 more days after they have left the trash, in the folder `arciva-removed`.
 
 ## What does not work
 

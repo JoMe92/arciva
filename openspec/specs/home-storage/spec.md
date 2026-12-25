@@ -1,0 +1,119 @@
+# home-storage Specification
+
+## Purpose
+Define how a server keeps its originals at another place, such as a NAS at home, why no photo is lost on the way, and what a server that was taken over cannot do there.
+
+## Requirements
+
+### Requirement: Originals at home, server elsewhere
+A server SHALL be able to keep its originals on a storage that a program at another place, the storage agent, reaches for it. All connections SHALL start at the agent. The server SHALL stay the only one that changes the database.
+
+#### Scenario: Nothing is open at home
+- **WHEN** the agent runs behind a router that lets no connection in
+- **THEN** originals are stored, read and put aside
+
+#### Scenario: Home offline
+- **WHEN** the agent does not answer
+- **THEN** library, search, ratings, galleries and uploads work, and full size and exports say since when the storage is away
+
+#### Scenario: Server without an agent
+- **WHEN** no agent is connected
+- **THEN** originals are in a folder of the server, as before
+
+### Requirement: An original is never in no place
+The server SHALL delete its copy of an original only after the agent has confirmed name, size and SHA-256 of the file it has read again. The interface SHALL show which photos are not at home yet.
+
+#### Scenario: Interrupted
+- **WHEN** the connection or one of the programs ends during a transfer
+- **THEN** it continues later, and the photo exists once at home
+
+#### Scenario: The cloud is nearly full
+- **WHEN** the agent was away for long and little space is left
+- **THEN** new uploads are refused, and no photo that has not arrived is deleted
+
+#### Scenario: Erasing the card
+- **WHEN** all photos of an import have arrived at home
+- **THEN** the import says so
+
+### Requirement: The agent does not trust the server
+The agent SHALL carry out only a fixed set of orders, and only within its folder. It SHALL NOT overwrite or delete an original by order, run a program, or follow the server to another address. Its limits SHALL be changed at home only.
+
+#### Scenario: Server taken over
+- **WHEN** the server asks to put aside the whole library
+- **THEN** the agent does so up to its limit, stops until somebody at home agrees, and every file is still there for 30 days
+
+#### Scenario: Path outside the folder
+- **WHEN** an order names a path with `..`, an absolute path or a link that leads elsewhere
+- **THEN** the agent refuses it and writes it to its log
+
+#### Scenario: Existing name
+- **WHEN** an order would store or move a photo to a name that exists with other content
+- **THEN** nothing is changed, and the server is told
+
+#### Scenario: Reading everything
+- **WHEN** more originals are asked for than the limit of the day allows
+- **THEN** the agent pauses reading, and says so at home
+
+### Requirement: Connecting the storage
+The agent SHALL be connected with a code that is valid once and for ten minutes. It SHALL create its own key, whose private part never leaves it. Agent and server SHALL each prove who they are, and an order or answer SHALL NOT be usable a second time.
+
+#### Scenario: Another server answers
+- **WHEN** a server with another identity answers at the known address
+- **THEN** the agent sends nothing and carries out nothing
+
+#### Scenario: Recorded request
+- **WHEN** somebody sends a recorded request of the agent again
+- **THEN** the server refuses it
+
+#### Scenario: Removed
+- **WHEN** the owner removes the agent
+- **THEN** its key is refused at once, and all files at home stay
+
+#### Scenario: Second account
+- **WHEN** a user who is not the owner opens the settings
+- **THEN** they can neither connect nor remove the storage, and see no names of files of others
+
+### Requirement: Copy of the server at home
+The agent SHALL fetch a backup of the database and the masks every night, read it again, and decide itself which older ones it keeps.
+
+#### Scenario: Server lost
+- **WHEN** the machine in the cloud is gone
+- **THEN** a new server, in the cloud or at home, starts from the last backup with the folder of the originals
+
+#### Scenario: Server wants to delete backups
+- **WHEN** the server that was taken over sends damaged backups or none
+- **THEN** the older ones stay, and the agent warns at home
+
+### Requirement: Photos copied to the storage
+The agent SHALL import photos and videos that somebody copies into the folder `arciva-incoming`. It SHALL read them at home and send only previews and data. It SHALL decide by itself whether a file may go, and SHALL NOT rest this on what the server says.
+
+#### Scenario: Memory card copied at home
+- **WHEN** new photos are in the folder and nobody writes them any more
+- **THEN** they appear in the library, their files move to their places at home, and no original goes to the server
+
+#### Scenario: Known already
+- **WHEN** the library has the same file at home
+- **THEN** the copy is put aside for 30 days, and the photo is there once
+
+#### Scenario: The same picture in another file
+- **WHEN** the library has the picture, but the agent does not find this file in its folder
+- **THEN** the file goes to `arciva-twice`, where nothing deletes it
+
+#### Scenario: Still being copied
+- **WHEN** a file changes or seems to be incomplete
+- **THEN** it waits
+
+#### Scenario: Another account
+- **WHEN** the photos are in a folder with `@` and the name of the folder of an account
+- **THEN** they belong to this account, and an unknown name is refused
+
+### Requirement: Exports to the home
+A user SHALL be able to have an export stored in the folder `arciva-exports` at home instead of downloading it. The agent SHALL accept only files that Arciva exports, and SHALL NOT replace one.
+
+#### Scenario: Several photos
+- **WHEN** an export of several photos has finished
+- **THEN** they are in a folder of their own at home
+
+#### Scenario: Home is off
+- **WHEN** the storage is away while an export finishes
+- **THEN** it is stored as soon as the storage is back, as long as the server keeps the export

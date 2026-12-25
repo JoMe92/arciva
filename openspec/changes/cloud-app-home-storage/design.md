@@ -92,12 +92,13 @@ The agent asks for work with a request that stays open for up to 20 seconds, lik
 | `put_aside` | Moves a photo to `removed/`. **It is deleted by the agent itself, 30 days later** | More than its limit for a day, until somebody at home agrees |
 | `check` | Reads files again and reports missing or changed ones | – |
 | `backup` | Fetches the backup of the night and reads it again | Replacing or deleting an older one |
+| `export` | Stores a finished export in `arciva-exports/<account>` | A name that exists, an archive with anything but photos and PDF files |
 
 Each order has a number, an end, the file, its size and its SHA-256. Paths are relative and go through the same check as in `storage.py`: no `..`, no link, nothing outside the folder. The limits are in a file at home. **The server can see them, but not change them.**
 
 ### Large files
 
-Orders and files use separate requests. A file goes in pieces of 32 MB that can be repeated, so an interrupted 400 MB file does not start again. Pieces also fit through proxies that limit a request, such as 100 MB at Cloudflare. At most four files travel at the same time, and one that somebody waits for goes first.
+Orders and files use separate requests. A file goes in pieces of 8 MB that can be repeated, so an interrupted 400 MB file does not start again. Pieces also fit through proxies that limit a request, such as 100 MB at Cloudflare. At most four files travel at the same time, and one that somebody waits for goes first.
 
 ## What happens
 
@@ -116,8 +117,8 @@ If the agent is away, photos wait in the cloud. The space for them is limited: a
 
 54 GB would need about 3 hours with an upload of 40 Mbit/s. At home, the long way is not needed:
 
-1. The card is copied into the folder `incoming` on the NAS, or read by the desktop program.
-2. The agent moves the photos to their place, and makes the previews there, or leaves them to a helper.
+1. The card is copied into the folder `arciva-incoming` on the NAS.
+2. The agent makes the previews and develops RAW photos there, asks the server for the place of each photo, and moves it.
 3. Only previews and data go up: about 1 GB, so 3 to 4 minutes on the line. Developing takes as long as today.
 
 A page from the internet cannot upload to a computer at home directly: browsers block that. So this way needs the folder or the program.
@@ -174,9 +175,13 @@ Today, `path_from_key` turns the name of an original into a path, and the caller
 | Delete | `trash.py` | `put_aside` |
 | All files at once | `originals_archive`, `project_backup` | Done at home, or one after the other |
 
-So `PosixStorage` gets a sibling behind one interface, as [ADR-0007](../../../docs/architecture/adrs/ADR-0007-storage-adapter.md) wanted: `fetch(asset) -> Path`, `store`, `move`, `put_aside`, `state`. For a folder, `fetch` returns the path at once, so nothing changes for servers at home. The states of `OriginalsLocation` and the messages for a missing drive stay.
+This was built in another way than first planned, because much of this code runs in threads and knows no database:
 
-New in the database: `storage_agents` (public key, last seen, limits as reported), `storage_orders` (kind, photo, number, state, end), and for each photo `original_at` with `cloud`, `on_its_way`, `home` or `missing`.
+- An original keeps its key on the server, whether the file is there or not. If only home has it, a small file beside its place says so: `.<name>.at-home`, with size and SHA-256.
+- `path_from_key` then raises `OriginalAtHome`. `await home_files.bring(storage, key)` waits for the file, and returns its path at once if it is there. Without a storage at home, nothing changes.
+- API and worker are different processes, so a wish for a file is a file as well, below `media/home-storage/wishes`.
+- There is no table of orders. They follow from the photos and the table `home_copies` (key, size and SHA-256 at home, when it was checked, whether the server has the file too). `storage_agents` has the public key, the last contact, and the limits as reported.
+- After a restore or a move, the server does not know what is at home. It asks with `check` for each photo by its name, and adopts what is there.
 
 Object storage is not needed for this. It could hold uploads until they are home, which would close the gap of the single disk. This is left for later, because it brings a second kind of storage and another login.
 
@@ -190,10 +195,11 @@ NAS in the study · 1.4 TB used, 2.6 TB free
 12,408 originals at home · 36 on their way · about 9 minutes
 Last backup at home: tonight, 03:12, read again
 
-[ Check all files ]   [ Replace this storage ]
 ```
 
 It is connected like a helper: a code from the settings, typed at home. In addition, both sides show the same six words, and somebody compares them. So nobody in between can take the place of the server at the first contact.
+
+What only home may change, such as the limits, can be seen here, but is changed with `arciva storage` there.
 
 In the grid, photos that are not home yet have a small mark. An import ends with "All 240 photos are at home. You can erase the card."
 
@@ -231,7 +237,7 @@ Whether 2 GB are enough for recognition was not measured. Developing and recogni
 | --- | --- | --- |
 | Who is the server? | The cloud | Two servers would need rules for conflicts |
 | Who starts the connection? | The home | No open port, works behind every router |
-| Tunnel or VPN needed? | No | HTTPS is enough. A VPN would open more than the seven orders |
+| Tunnel or VPN needed? | No | HTTPS is enough. A VPN would open more than the eight orders |
 | Password or key for the agent? | A key that never leaves the home | The proxy of the provider sees all requests. A password in them could be used by others |
 | Encrypt originals so that the server cannot read them? | No | Developing, exports, search and sharing happen on the server |
 | Encrypt the backup at home? | Optional | It is in a safe place, and a lost key would make it useless |

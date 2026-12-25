@@ -26,6 +26,8 @@ On another drive, Arciva keeps the last backup of 7 days, 4 weeks and 6 months. 
 
 The backups are not encrypted, and contain all accounts. Give nobody else access to the folder. Also keep a copy in another place, see [Operations](self-hosting.md#backup).
 
+If the [originals are at home](home-storage.md), the storage there also fetches each backup and decides itself which ones it keeps, so nobody can delete them from the server.
+
 ## Keep the key
 
 Save `SECRET_KEY` from `deploy/.env.arciva` in a password manager. In the desktop application, it is the file `secret.key` in the [data folder](desktop.md#data). It is not in the backup on purpose: whoever finds the drive cannot use it to log in.

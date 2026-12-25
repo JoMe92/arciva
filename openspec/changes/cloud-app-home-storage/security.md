@@ -62,7 +62,7 @@ The last line is why snapshots and a copy elsewhere are not optional: the agent 
 | Stolen password | Second factor. Exists, but nobody has to use it | 🟡 |
 | Second factor is typed into a wrong page | Passkeys, which only work with the right address | ❌ |
 | Stolen session | `HttpOnly`, `Secure`, `__Host-`, ends after 14 days without use and 90 days at most, list of devices | ✅ |
-| Owner does not notice a login | Is in the activity, but nobody is told | 🟡 |
+| Owner does not notice a login | Arciva tells it on the other devices, also for changed passwords, recovery codes and a second factor that was turned off. Nothing is sent, so only whoever opens Arciva sees it | 🟢 |
 | First visitor of a new server creates the owner | Setup code | ✅ |
 
 ### Web
@@ -179,7 +179,7 @@ What has to be done **before** a server is public, also without the rest of this
 | 4 | Check of the image and all packages on every pull request and every night. Known serious errors with a fix stop a release. Debian brings fixes later than the source, so for readers of photos the version of the source counts | Small |
 | 5 | Results of CodeQL are shown at the pull request and stop it | Small |
 | 6 | Waiting time of a week for new versions that are no security updates | Small |
-| 7 | A notice to the user about logins from new devices and changed passwords | Medium: needs a way to send it |
+| 7 | A notice to the user about logins from new devices and changed passwords | Built in the application. Sending it by email is open |
 
 Later: passkeys, SBOM, and an examination by somebody independent. The last one should happen before Arciva is recommended for the internet.
 

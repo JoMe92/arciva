@@ -7,42 +7,43 @@ Each part can be released on its own. Part 0 helps every server on the internet 
 - [ ] 0.4 Check image and packages for known errors, on pull requests and every night. Build the image again if a base image has one
 - [ ] 0.5 Show the results of CodeQL at the pull request. Add Rust and the workflows
 - [ ] 0.6 Waiting time for new versions in Dependabot, not for security updates
-- [ ] 0.7 Notice about new devices and changed passwords
+- [x] 0.7 Notice about new devices and changed passwords. It appears in Arciva on the other devices. There is no way yet to send it
 - [ ] 0.8 Publish a list of the parts of the image (SBOM)
 - [ ] 0.9 Try the server with invented photos at a provider: isolation of the decoders, health check, long requests, large uploads, memory with recognition. Correct design.md, and write a guide
 
 ## 1. The copy at home
 The smallest useful agent. It only fetches, so nothing at home can be damaged.
-- [ ] 1.1 Decision record: the agent does not trust the server
-- [ ] 1.2 Connect: code, key of the agent, six words, signed requests, each number once
-- [ ] 1.3 `arciva storage` in the image and the desktop program
-- [ ] 1.4 Orders `backup` and `store`. **The originals stay in the cloud as well**
-- [ ] 1.5 The agent decides which backups it keeps, and warns if none arrives
-- [ ] 1.6 Settings: state, space, what is on its way
-- [ ] 1.7 Tests: interrupted anywhere, wrong file, wrong server, repeated request, path outside, existing name, full disk, second account
+- [x] 1.1 Decision record: the agent does not trust the server
+- [x] 1.2 Connect: code, key of the agent, six words, signed requests, each number once
+- [x] 1.3 `arciva storage` in the image and the desktop program
+- [x] 1.4 Orders `backup` and `store`. **The originals stay in the cloud as well**
+- [x] 1.5 The agent decides which backups it keeps, and warns if none arrives
+- [x] 1.6 Settings: state, space, what is on its way
+- [x] 1.7 Tests: interrupted anywhere, wrong file, wrong server, repeated request, path outside, existing name, full disk, second account
 
 ## 2. The originals live at home
-- [ ] 2.1 One interface for folder and agent, and all places from design.md use it
-- [ ] 2.2 State of each original, mark in the grid, "You can erase the card"
-- [ ] 2.3 Delete the copy in the cloud after the confirmation. Limits for space at 80 and 95 %
-- [ ] 2.4 `read` with a cache, and what the page shows while it waits or the home is offline
-- [ ] 2.5 `move`, `note`, `put_aside`, `check`, with limits and agreement at home
-- [ ] 2.6 Tests with a server that behaves badly: every order wrong, too often, too large, too old
+- [x] 2.1 One interface for folder and agent, and all places from design.md use it
+- [x] 2.2 State of each original, mark in the grid, "You can erase the card"
+- [x] 2.3 Delete the copy in the cloud after the confirmation. A warning at 80 % of the space. Uploads are refused by the limit of 1 GB that every server has, not at 95 %
+- [x] 2.4 `read` with a cache, and what the page shows while it waits or the home is offline
+- [x] 2.5 `move`, `note`, `put_aside`, `check`, with limits and agreement at home
+- [x] 2.6 Tests with a server that behaves badly: every order wrong, too often, too large, too old
 - [ ] 2.7 Somebody who did not build it reads agent and protocol
-- [ ] 2.8 User guide, and the emergency plan tried once
+- [x] 2.8 User guide
+- [ ] 2.9 The emergency plan tried once with a real server
 
 ## 3. Large imports at home
-- [ ] 3.1 Folder `incoming` at home
-- [ ] 3.2 Previews are made at home, only they go up
-- [ ] 3.3 A helper beside the storage gets the file from there and not from the cloud
+- [x] 3.1 Folder `incoming` at home
+- [x] 3.2 Previews are made at home, only they go up. The large picture of a RAW photo does not, so zooming fetches the original
+- [x] 3.3 A helper beside the storage gets the file from there and not from the cloud. An export still needs the original on the server once, for its metadata
 
 ## 4. Moving
-- [ ] 4.1 From a server at home to the cloud, and back, with a guide for both
-- [ ] 4.2 Exports into a folder at home
-- [ ] 4.3 A second agent for another copy, for example in another house
+- [x] 4.1 From a server at home to the cloud, and back, with a guide for both. Not tried with real servers yet
+- [x] 4.2 Exports into a folder at home
+- [x] 4.3 A second agent for another copy, for example in another house
 
 ## When is it good?
-- [ ] A pulled network cable at any moment loses no photo and leaves no half file
+- [ ] A pulled network cable at any moment loses no photo and leaves no half file (automatic tests cut the connection. Try it with a real one)
 - [ ] With the server fully in the hands of a tester, every original is still there afterwards
 - [ ] A new server runs within an hour from the backup at home
 - [ ] An import of 2,000 RAW photos at home needs less than 10 minutes of the connection

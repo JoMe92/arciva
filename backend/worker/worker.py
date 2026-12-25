@@ -663,6 +663,8 @@ async def _ingest_asset(asset_id: str):
                 await db.refresh(asset)
                 return await _wait_for_originals(db, asset)
             logger.exception("ingest_asset: asset=%s failed", asset_id)
+            # After an error of the database, nothing else can be written before this.
+            await db.rollback()
             asset.status = models.AssetStatus.ERROR
             # The text of a system error has a folder of the server.
             reason = exc.strerror if isinstance(exc, OSError) else exc

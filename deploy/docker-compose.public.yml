@@ -1,0 +1,41 @@
+# For a server on the internet, in addition to docker-compose.arciva.yml. See
+# docs/public-server.md.
+
+x-public: &public
+  APP_ENV: prod
+  ALLOWED_HOSTS: ${ARCIVA_DOMAIN:?Set it in deploy/.env.arciva}
+  FORWARDED_ALLOW_IPS: "*"
+  CLIENT_ADDRESS_HEADER: ""
+  REQUIRE_SECOND_FACTOR: "true"
+
+services:
+  app:
+    environment: *public
+  worker:
+    environment: *public
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      ARCIVA_DOMAIN: ${ARCIVA_DOMAIN:?Set it in deploy/.env.arciva}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.public:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [ default ]
+    depends_on: [ app ]
+    read_only: true
+    cap_drop: [ ALL ]
+    cap_add: [ NET_BIND_SERVICE ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  # The certificates.
+  caddy_data:
+  caddy_config:

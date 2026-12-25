@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
 import NewDeviceNotice from '../NewDeviceNotice'
+import SecondFactorGate from '../SecondFactorGate'
 import ServerAccounts from '../ServerAccounts'
 
 const auth = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const auth = vi.hoisted(() => ({
   },
   login: vi.fn(),
   signup: vi.fn(),
+  logout: vi.fn(),
   noteChange: vi.fn(),
 }))
 vi.mock('../AuthContext', () => ({ useAuth: () => auth }))
@@ -270,5 +272,24 @@ describe('accounts of the server', () => {
     ])
     // Nobody locks the owner out.
     expect(screen.queryByRole('button', { name: 'Lock me@example.com' })).toBeNull()
+  })
+})
+
+describe('a server that requires a second factor', () => {
+  it('lets nobody go on before the recovery codes are kept', async () => {
+    serve({
+      'POST /auth/second-factor': { secret: 'ABCDEFGH', qr_code: 'data:image/svg+xml,x' },
+      'PUT /auth/second-factor': { codes: ['aaaa-bbbb-cccc'] },
+    })
+    show(<SecondFactorGate />)
+    press('Turn on second factor')
+    type(/password/i, 'my password')
+    press('Continue')
+    type((await screen.findByLabelText(/Code that the app shows/)) && /Code that/, '123456')
+    press('Turn on')
+    await screen.findByText('aaaa-bbbb-cccc')
+    expect(auth.noteChange).not.toHaveBeenCalledWith({ second_factor_missing: false })
+    press('I have kept them')
+    expect(auth.noteChange).toHaveBeenCalledWith({ second_factor_missing: false })
   })
 })

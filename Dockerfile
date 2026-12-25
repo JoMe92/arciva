@@ -45,8 +45,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Without compilers: all packages come as wheels, with the libraries they need.
 RUN apt-get update \
     && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends exiftool \
+    && apt-get install -y --no-install-recommends perl \
     && rm -rf /var/lib/apt/lists/*
+
+# Not from Debian: its version runs code from prepared photos (CVE-2026-151084). The same
+# file as in packaging/fetch_tools.py.
+ADD --checksum=sha256:ccbdf91d0d1ce9e2178f543eade27fc68353b9ee9f69f153d97506a4705484b9 \
+    https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.70.tar.gz/download \
+    /tmp/exiftool.tar.gz
+RUN mkdir /opt/exiftool \
+    && tar xzf /tmp/exiftool.tar.gz -C /opt/exiftool --strip-components=1 --no-same-owner \
+        --wildcards '*/exiftool' '*/lib' \
+    && rm /tmp/exiftool.tar.gz
+ENV PATH=/opt/exiftool:$PATH
+RUN test "$(exiftool -ver)" = 13.70
 
 WORKDIR /app
 
@@ -55,8 +67,10 @@ RUN pip install --no-cache-dir --only-binary :all: --require-hashes \
     -r backend/requirements.txt
 
 COPY --from=native-builder /wheels /tmp/wheels
+# Nothing is installed after this, so the tools for it are not needed either.
 RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl \
-    && rm -r /tmp/wheels
+    && rm -r /tmp/wheels \
+    && pip uninstall --yes --root-user-action ignore setuptools wheel pip
 
 # Finds photos that lie on their side. MIT license, see backend/app/services/upright.py.
 ADD --chmod=644 --checksum=sha256:cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba \

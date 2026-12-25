@@ -168,8 +168,9 @@ def _write_with_exiftool(
             # Only the given values change. Others, like a description, stay.
             source = target
         else:
-            # A single percent sign stands for a part of the name of the source.
-            options += ["-o", str(target).replace("%", "%%")]
+            # The folder and the name of the photo, as in `sidecar_path`. exiftool has no
+            # way to write a percent sign, so a name with one would become another.
+            options += ["-o", "%d%F.xmp"]
     lines = [*options, *arguments, str(source)]
     # Every line is an argument, so a line break in one would start another.
     if any("\n" in line or "\r" in line for line in lines):

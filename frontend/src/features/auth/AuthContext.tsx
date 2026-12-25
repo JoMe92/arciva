@@ -1,7 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
-import { forgetImport } from '../hub/importPhotos'
+import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
@@ -54,6 +62,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!initializing) openOutbox(user?.id ?? null)
+  }, [initializing, user])
+
+  // Earlier than the paint, so that nobody sees the names of photos of another account.
+  useLayoutEffect(() => {
+    if (!initializing) setImportOwner(user?.id ?? null)
   }, [initializing, user])
 
   // The session expired, or another device changed the password.

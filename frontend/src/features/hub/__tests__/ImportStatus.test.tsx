@@ -12,7 +12,7 @@ import { getAi } from '../../../shared/api/ai'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import ImportProgress from '../components/ImportProgress'
-import { forgetImport, startImport } from '../importPhotos'
+import { forgetImport, setImportOwner, startImport } from '../importPhotos'
 import { ProgressSlot } from '../progressSlot'
 
 vi.mock('../../../shared/api/uploads', () => ({
@@ -426,7 +426,109 @@ it('stops when the disk is full, and says so once', async () => {
   await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg', '7.jpg'])
   expect(await screen.findByText('Import paused, 7 left')).toBeInTheDocument()
   expect(screen.getByText(/too little free space/)).toBeInTheDocument()
-  expect(vi.mocked(initUpload).mock.calls.length).toBeLessThan(7)
+  // Smaller photos could still fit, so it asks twice.
+  expect(beginUploads).toHaveBeenCalledTimes(2)
+})
+
+it('sends what still fits when there is no space for a large file', async () => {
+  const none = { error: 'The space for this account is used up.', status: 507 }
+  vi.mocked(beginUploads).mockImplementation(async (files) => {
+    if (files.every(({ filename }) => filename === 'large.mp4'))
+      throw Object.assign(new Error(none.error), { status: 507 })
+    return files.map(({ filename }) =>
+      filename === 'large.mp4'
+        ? none
+        : { upload: { assetId: filename, uploadToken: 't', maxBytes: 1, known: false } }
+    )
+  })
+  show()
+  await start(['large.mp4', '1.CR3', '2.CR3', '3.CR3', '4.CR3', '5.CR3'])
+  expect(await screen.findByText('Import paused, 1 left')).toBeInTheDocument()
+  expect(screen.getByText(/The space for this account is used up/)).toBeInTheDocument()
+  expect(putUpload).toHaveBeenCalledTimes(5)
+
+  // Space was made meanwhile.
+  vi.mocked(beginUploads).mockResolvedValue([
+    { upload: { assetId: 'large', uploadToken: 't', maxBytes: 1, known: false } },
+  ])
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Go on' })))
+  expect(await screen.findByText('6 photos imported')).toBeInTheDocument()
+})
+
+it('announces photos once more when the request got lost', async () => {
+  vi.mocked(beginUploads).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  show()
+  await start(['1.jpg', '2.jpg', '3.jpg'])
+  expect(await screen.findByText('3 photos imported')).toBeInTheDocument()
+})
+
+it('waits for the login of the same account, and is gone for another one', async () => {
+  const finish: (() => void)[] = []
+  vi.mocked(putUpload).mockImplementation(
+    () => new Promise((resolve) => finish.push(() => resolve({ ok: true, bytes: 1 })))
+  )
+  const login = (id: string | null) => act(async () => setImportOwner(id))
+  const sendAll = () => act(async () => finish.splice(0).forEach((resolve) => resolve()))
+  await login('me')
+  show()
+  await start(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'])
+  await login(null)
+  await sendAll()
+  expect(putUpload).toHaveBeenCalledTimes(3)
+
+  await login('me')
+  expect(screen.getByText('Import paused, 2 left')).toBeInTheDocument()
+  expect(screen.getByText(/You were logged out/)).toBeInTheDocument()
+
+  await login(null)
+  await login('other')
+  expect(screen.queryByText(/^Import/)).toBeNull()
+  await start(['of the other.jpg'])
+  await sendAll()
+  expect(vi.mocked(putUpload).mock.calls.map(([assetId]) => assetId)).toEqual([
+    '1.jpg',
+    '2.jpg',
+    '3.jpg',
+    'of the other.jpg',
+  ])
+})
+
+it('lets the screen turn off while it is paused', async () => {
+  const release = vi.fn(async () => {})
+  const request = vi.fn(async () => ({ release }))
+  Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+  try {
+    vi.mocked(putUpload).mockReturnValue(new Promise(() => {}))
+    show()
+    await start(['1.jpg'])
+    expect(request).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Show queue' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Pause' })))
+    expect(release).toHaveBeenCalledTimes(1)
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Go on' })))
+    expect(request).toHaveBeenCalledTimes(2)
+  } finally {
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  }
+})
+
+it('leaves the queue open when the first photos replace the empty page', async () => {
+  vi.mocked(putUpload).mockReturnValue(new Promise(() => {}))
+  const page = (empty: boolean) => (
+    <QueryClientProvider client={client}>
+      {empty ? <ImportProgress /> : null}
+      <ImportStatus />
+    </QueryClientProvider>
+  )
+  const { rerender } = render(page(true))
+  await start(['1.jpg', '2.jpg'])
+  fireEvent.click(screen.getAllByRole('button', { name: 'Show queue' })[0])
+  expect(screen.getByRole('dialog', { name: 'Import queue' })).toBeInTheDocument()
+  rerender(page(false))
+  const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('fills the empty page until the first photos are there', async () => {

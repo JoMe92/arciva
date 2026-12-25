@@ -34,7 +34,13 @@ export type PutUploadResponse = {
 }
 
 /** Either an upload to go on with, a photo that is already there, or why it cannot be sent. */
-export type BegunUpload = { upload?: InitUploadResponse; existingId?: string; error?: string }
+export type BegunUpload = {
+  upload?: InitUploadResponse
+  existingId?: string
+  error?: string
+  /** Of the error: 413 if the file is too large, 507 if there is no space left for it. */
+  status?: number
+}
 
 export type CompleteUploadResponse = {
   status: string
@@ -53,7 +59,12 @@ export async function beginUploads(
   files: InitUploadPayload[],
   projectId?: string
 ): Promise<BegunUpload[]> {
-  type Answer = { upload?: InitAnswer | null; existing_id?: string | null; error?: string | null }
+  type Answer = {
+    upload?: InitAnswer | null
+    existing_id?: string | null
+    error?: string | null
+    status?: number | null
+  }
   const { files: begun } = await request<{ files: Answer[] }>('/v1/uploads/begin', {
     method: 'POST',
     body: JSON.stringify({
@@ -67,10 +78,11 @@ export async function beginUploads(
       })),
     }),
   })
-  return begun.map(({ upload, existing_id, error }) => ({
+  return begun.map(({ upload, existing_id, error, status }) => ({
     upload: upload ? fromAnswer(upload) : undefined,
     existingId: existing_id ?? undefined,
     error: error ?? undefined,
+    status: status ?? undefined,
   }))
 }
 

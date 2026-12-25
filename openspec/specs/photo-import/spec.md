@@ -205,6 +205,11 @@ While photos are uploaded, the header SHALL show how many are left. The user SHA
 #### Scenario: Pause
 - **WHEN** a user pauses the import
 - **THEN** the photos on their way still arrive, no other is sent until the user goes on, and the header says that the import is paused
+- **AND** the screen of the device may turn off again
+
+#### Scenario: Queue is open when the first photos arrive
+- **WHEN** a user opens the queue from an empty library and the first photos appear
+- **THEN** the queue stays open until the user closes it
 
 #### Scenario: Stop
 - **WHEN** a user stops the import
@@ -237,8 +242,20 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **THEN** the import says so, waits, and goes on by itself, and no photo counts as failed
 
 #### Scenario: Server takes no more photos
-- **WHEN** the disk is full or the login has ended during an import
+- **WHEN** the disk or the account is full, or the login has ended during an import
 - **THEN** the import pauses with the reason, instead of failing for each photo
+
+#### Scenario: Space for some of the photos
+- **WHEN** 60 MB are left for an account that imports a video of 2 GB and many photos of 5 MB
+- **THEN** the photos that fit arrive, and the import pauses only after that
+
+#### Scenario: Somebody else logs in
+- **WHEN** the login of a user ends during an import, and another user logs in on the same page
+- **THEN** no photo of the first user is sent to the second account, and its queue is not shown there
+
+#### Scenario: Queue of the server starts again
+- **WHEN** Redis is started again and answers after a few seconds while photos arrive
+- **THEN** the photos are processed, and none counts as failed
 
 #### Scenario: Large file
 - **WHEN** the connection breaks or the server restarts after most of a file arrived, and the upload is tried again

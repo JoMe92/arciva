@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { forgetImport, resumeImport, retryImport, useImport } from '../importPhotos'
-import { haltText, useServerState } from '../importProgress'
+import { haltText, showQueue, useQueueOpen, useServerState } from '../importProgress'
 import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
@@ -28,8 +28,7 @@ const readSeen = (): string[] => {
   }
 }
 
-/** Shows on every page how far the import is, and what did not arrive. */
-export default function ImportStatus() {
+function ImportCard() {
   const queryClient = useQueryClient()
   const state = useImport()
   const uploading = state?.running ?? false
@@ -70,7 +69,6 @@ export default function ImportStatus() {
   const analyzing = ai?.enabled && !ai.problem ? ai.waiting : 0
   /** What the user chose for a phase, or nothing yet. */
   const [chosen, setChosen] = useState<{ view: string; open: boolean } | null>(null)
-  const [queueOpen, setQueueOpen] = useState(false)
   const [introduced, setIntroduced] = useState(0)
   useEffect(() => {
     if (!uploading) return
@@ -114,14 +112,7 @@ export default function ImportStatus() {
   // One ring is enough: the photos come first, then what the AI finds in them.
   const analysis =
     phase === 'sending' || phase === 'preparing' ? null : <AnalysisStatus waiting={analyzing} />
-  const queue = queueOpen ? <ImportQueueDialog onClose={() => setQueueOpen(false)} /> : null
-  if (!phase)
-    return (
-      <>
-        {analysis}
-        {queue}
-      </>
-    )
+  if (!phase) return analysis
 
   const isAway = server !== undefined && server.originals !== 'connected'
   const stopped = phase === 'preparing' && (server?.running === false || isAway)
@@ -135,7 +126,7 @@ export default function ImportStatus() {
         stopped ||
         (halt !== null && halt.by !== 'user') ||
         (phase === 'sending' && introduced !== round)
-  if (!open && !inHeader) return queue
+  if (!open && !inHeader) return null
   const elsewhere = !uploading && (server?.uploading ?? 0) > 0
   const title = {
     sending: halt
@@ -218,7 +209,7 @@ export default function ImportStatus() {
         <div className="-ml-3 flex flex-wrap">
           <button
             type="button"
-            onClick={() => setQueueOpen(true)}
+            onClick={() => showQueue(true)}
             className="btn btn--plain btn--compact"
           >
             Show queue
@@ -268,7 +259,19 @@ export default function ImportStatus() {
         : null}
       {analysis}
       {card}
-      {queue}
+    </>
+  )
+}
+
+/** Shows on every page how far the import is, and what did not arrive. */
+export default function ImportStatus() {
+  const queueOpen = useQueueOpen()
+  // It is not open any more for the next login.
+  useEffect(() => () => showQueue(false), [])
+  return (
+    <>
+      <ImportCard />
+      {queueOpen ? <ImportQueueDialog onClose={() => showQueue(false)} /> : null}
     </>
   )
 }

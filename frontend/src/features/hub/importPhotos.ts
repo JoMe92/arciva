@@ -187,6 +187,10 @@ let counts = { ...NONE }
 let bytes = 0
 let sentBytes = 0
 let halt: Halt | null = null
+/** The account that the photos belong to. */
+let owner: string | null = null
+/** The server had no space for the last photos it was asked about. */
+let noSpace = false
 let client: QueryClient | null = null
 let state: ImportState | null = null
 let workers = 0
@@ -195,6 +199,7 @@ let team = 0
 let round = 0
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let screenLock: Promise<WakeLockSentinel | undefined> | undefined
+let awake = false
 const listeners = new Set<() => void>()
 
 const subscribe = (listener: () => void) => {
@@ -204,24 +209,29 @@ const subscribe = (listener: () => void) => {
 
 const stopLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
 
-/** Phones stop the upload when the screen turns off. */
-function keepAwake() {
-  if (document.visibilityState !== 'visible' || !state?.running) return
+function lockScreen() {
+  if (document.visibilityState !== 'visible') return
   screenLock = navigator.wakeLock?.request('screen').catch(() => undefined)
 }
 
-function setRunning(running: boolean) {
-  if (running) {
-    window.addEventListener('beforeunload', stopLeaving)
+/** Phones stop the upload when the screen turns off. */
+function keepAwake(needed: boolean) {
+  if (awake === needed) return
+  awake = needed
+  if (needed) {
     // The system takes the lock back whenever another app is opened.
-    document.addEventListener('visibilitychange', keepAwake)
-    keepAwake()
+    document.addEventListener('visibilitychange', lockScreen)
+    lockScreen()
     return
   }
-  window.removeEventListener('beforeunload', stopLeaving)
-  document.removeEventListener('visibilitychange', keepAwake)
+  document.removeEventListener('visibilitychange', lockScreen)
   void screenLock?.then((lock) => lock?.release())
   screenLock = undefined
+}
+
+function setRunning(running: boolean) {
+  if (running) window.addEventListener('beforeunload', stopLeaving)
+  else window.removeEventListener('beforeunload', stopLeaving)
 }
 
 function count(item: Item, sign: 1 | -1) {
@@ -280,6 +290,8 @@ function publish() {
     : null
   const running = state?.running ?? false
   if (wasRunning !== running) setRunning(running)
+  // Without an answer of the server, it goes on by itself. Otherwise somebody has to come back.
+  keepAwake(running && (!halt || halt.by === 'connection'))
   if (wasRunning && state && !running) {
     void client?.invalidateQueries({ queryKey: ['projects'] })
     if (!state.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
@@ -300,9 +312,11 @@ function enqueue(added: Item[]) {
   slow = [...added.filter((item) => !isQuick(item)).reverse(), ...slow]
 }
 
-function putBack(item: Item) {
+function putBack(item: Item, last = false) {
   change(item, { state: 'waiting', sent: 0, announced: false, fresh: false })
-  ;(isSlow(item.file.name) ? slow : quick).push(item)
+  const queue = isSlow(item.file.name) ? slow : quick
+  if (last) queue.unshift(item)
+  else queue.push(item)
 }
 
 type Failure = { status?: number; message?: string }
@@ -335,17 +349,31 @@ function goOnOnceItAnswers() {
  */
 async function concernsAll(error: unknown): Promise<Halt | null> {
   const { status = 0, message } = error as Failure
-  if (status === 401 || status === 507) return { by: 'server', reason: message }
+  if (status === 401) return { by: 'server', reason: message }
   if (status && status < 500) return null
   return (await serverAnswers()) ? null : { by: 'connection' }
 }
 
+/** Smaller ones may still fit, so the import only pauses if the next ones do not fit either. */
+function sendLater(affected: Item[], reason?: string) {
+  for (const item of affected) putBack(item, true)
+  if (noSpace) halt ??= { by: 'server', reason }
+  noSpace = !noSpace
+}
+
 async function handleError(error: unknown, affected: Item[], mine: number) {
+  const { status, message } = error as Failure
+  if (status === 507) {
+    if (mine !== team) return
+    sendLater(affected, message)
+    publish()
+    return
+  }
   const stop = await concernsAll(error)
   if (mine !== team) return
   if (stop) {
     // The last one is taken first again.
-    affected.reverse().forEach(putBack)
+    affected.reverse().forEach((item) => putBack(item))
     // A pause of the user stays one.
     halt ??= stop
     if (halt.by === 'connection') goOnOnceItAnswers()
@@ -384,6 +412,17 @@ function takeBatch(): Item[] {
   return batch
 }
 
+/** A single request that got lost must not fail all of its photos. */
+async function beginBatch(infos: InitUploadPayload[], projectId?: string) {
+  try {
+    return await beginUploads(infos, projectId)
+  } catch (error) {
+    const { status = 0 } = error as Failure
+    if (status && (status < 500 || status === 507)) throw error
+    return beginUploads(infos, projectId)
+  }
+}
+
 async function announce(mine: number) {
   const batch = takeBatch()
   if (!batch.length) return
@@ -394,17 +433,20 @@ async function announce(mine: number) {
   const { projectId } = batch[0]
   try {
     const infos = await Promise.all(batch.map(({ file }) => infoOf(file)))
-    const answers = await beginUploads(infos, projectId)
+    const answers = await beginBatch(infos, projectId)
     if (mine !== team) return
+    const tooMuch = batch.filter((_, index) => answers[index].status === 507)
     batch.forEach((item, index) => {
-      const { upload, existingId, error } = answers[index]
+      const { upload, existingId, error, status } = answers[index]
       if (upload) {
         begun.set(item.file, { projectId, init: upload })
         item.fresh = true
         ready.push(item)
       } else if (existingId) change(item, { state: 'known', sent: item.file.size })
-      else fail(item, error ?? 'The upload failed')
+      else if (status !== 507) fail(item, error ?? 'The upload failed')
     })
+    if (answers.some(({ upload }) => upload)) noSpace = false
+    if (tooMuch.length) sendLater(tooMuch, answers.find(({ status }) => status === 507)?.error)
     if (answers.some(({ existingId }) => existingId)) expectChanges()
     publishSoon()
   } catch (error) {
@@ -531,11 +573,26 @@ export function retryImport(queryClient: QueryClient) {
   run(queryClient)
 }
 
+/**
+ * Tells who is logged in. When a login ends by itself, the import waits for the next one of
+ * the same account. Photos must not get into another one.
+ */
+export function setImportOwner(userId: string | null) {
+  if (userId) {
+    if (owner && owner !== userId) forgetImport()
+    owner = userId
+  } else if (state?.running && halt?.by !== 'user') {
+    halt = { by: 'server', reason: 'You were logged out.' }
+    publish()
+  }
+}
+
 /** Stops the import, for example because the account is left. */
 export function forgetImport() {
   clearTimeout(hideTimer)
   clearTimeout(probeTimer)
   halt = null
+  noSpace = false
   quick = []
   slow = []
   failures.clear()

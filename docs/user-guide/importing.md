@@ -28,7 +28,9 @@ Press the number in the header, then **Show queue**. You see:
 
 **Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
 
-If the server does not answer for a while, the import waits and goes on by itself. If its disk is full, the import pauses and says so.
+If the server does not answer for a while, the import waits and goes on by itself. If its disk or your account is full, the import first sends what still fits. Then it pauses and says so. Make space and press **Go on**.
+
+If your login ends during an import, log in again and press **Go on**. If somebody else logs in instead, the photos that wait are left out.
 
 ### Many photos at once
 

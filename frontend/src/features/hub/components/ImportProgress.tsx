@@ -1,18 +1,15 @@
-import { useState } from 'react'
 import { ImportIcon } from '../../workspace/components/icons'
 import { formatBytes } from '../../../shared/formatBytes'
 import { useImport } from '../importPhotos'
-import { haltText, useServerState } from '../importProgress'
+import { haltText, showQueue, useServerState } from '../importProgress'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import ImportBar from './ImportBar'
-import ImportQueueDialog from './ImportQueueDialog'
 
 /** Takes the place of an empty page until the first photos of an import can be shown. */
 export default function ImportProgress() {
   const state = useImport()
   const { data: server, dataUpdatedAt } = useServerState()
-  const [open, setOpen] = useState(false)
   const uploading = state?.running ? state : null
   const waiting = server?.waiting ?? 0
   const timeLeft = useTimeLeft(
@@ -59,10 +56,9 @@ export default function ImportProgress() {
             ? 'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.'
             : 'Everything is uploaded. The photos appear here one after another.'}
       </p>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn--secondary">
+      <button type="button" onClick={() => showQueue(true)} className="btn btn--secondary">
         Show queue
       </button>
-      {open ? <ImportQueueDialog onClose={() => setOpen(false)} /> : null}
     </div>
   )
 }

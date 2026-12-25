@@ -198,3 +198,33 @@ Without HTTPS, the app SHALL check that the server is the one that the user has 
 #### Scenario: Older server
 - **WHEN** the server has no key yet
 - **THEN** the app works as before, and remembers the key as soon as there is one
+
+### Requirement: Lock of the app
+The app SHALL offer a lock that opens with the fingerprint, the face or the code of the phone. While it is locked, nobody SHALL see or operate the interface. Turning the lock on or off SHALL need the same proof.
+
+#### Scenario: Somebody else holds the phone
+- **WHEN** the lock is on, and the app is opened again after more than a minute
+- **THEN** it shows no photos before the phone has recognized its owner
+
+#### Scenario: Short look at another app
+- **WHEN** a user comes back within a minute
+- **THEN** the app does not ask
+
+#### Scenario: Overview of open apps
+- **WHEN** the lock is on, and the overview of open apps is shown
+- **THEN** it does not contain the last photo
+
+#### Scenario: Phone without a code
+- **WHEN** the phone has no code
+- **THEN** the lock cannot be turned on, and the settings say why
+
+### Requirement: Limits of the page
+The page in the app SHALL only run scripts of the interface, and SHALL only call functions of the app that the interface needs.
+
+#### Scenario: Smuggled script
+- **WHEN** text from a photo or a server gets into the page as HTML with a script
+- **THEN** the script does not run
+
+#### Scenario: Functions of the framework
+- **WHEN** the page calls a plugin that the interface does not use, such as requests to any address
+- **THEN** the app refuses

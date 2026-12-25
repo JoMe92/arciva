@@ -70,6 +70,13 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 - If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
 - Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
 
+## Security
+
+- **Lock:** the settings can lock the app with the fingerprint, the face or the code of the phone. It then asks at the start, and after more than a minute in the background. The overview of open apps shows no photos, and before Android 13 the app allows no screenshots either. Turning the lock on or off needs the same proof. The code is in `mobile/android/…/lock/`. The lock is for others who hold the unlocked phone. It does not encrypt anything itself, because Android does that for all apps.
+- **Scripts:** the page has a Content Security Policy, so scripts that somebody smuggles into it do not run. The build writes it into the page (`build.gradle.kts`), because Capacitor loads the first page before the app could add a header.
+- **Calls:** the page can only call the plugins that are listed in `MainActivity.kt`. Those that Capacitor brings itself could send photos to any server, or replace the interface.
+- **Login:** it is never part of a backup of the phone. How the app recognizes its server without HTTPS stands under [Backup of the phone](#backup-of-the-phone).
+
 ## Get it from GitHub
 
 The workflow `android.yml` builds the app for every pull request that changes it. Open its run and download `arciva-debug-apk`. Each run signs with another key, so remove an older one from the device first.

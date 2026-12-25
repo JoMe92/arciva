@@ -293,7 +293,8 @@ async def test_developed_by_a_helper(
     answer = await _develop(helper, work, tmp_path)
     assert await _finish(helper, work, answer=answer)
     asset = await load(models.Asset, photo.id)
-    assert asset.developed is None and asset.pixel_hash == answer["pixel_hash"]
+    # The server only trusts its own fingerprints.
+    assert asset.developed is None and asset.pixel_hash is None
     assert (asset.width, asset.height) == (1200, 800)
     path = PosixStorage.from_env().derivative_path(asset.sha256, "preview_raw", "jpg")
     with Image.open(path) as image:
@@ -304,7 +305,7 @@ async def test_developed_by_a_helper(
     async with raw_development.SessionLocal() as db:
         source = await raw_development.source_of(db, photo.id)
     here = await asyncio.to_thread(raw_development.develop_file, *source)
-    assert here.pixel_hash == asset.pixel_hash
+    assert here.pixel_hash == answer["pixel_hash"]
 
     # It is there, so the server leaves the other one to it.
     assert not await raw_development.develop_next()
@@ -317,6 +318,32 @@ async def test_developed_by_a_helper(
     assert await raw_development.develop_next()
     assert (await load(models.Asset, second.id)).developed is None
     assert (await owner.get("/v1/helpers")).json()["work"][0]["done_today_here"] == 1
+
+
+@pytest.mark.asyncio
+async def test_answers_of_a_helper_delete_no_photos(
+    owner, connect, raw_photo, load, tmp_path  # noqa: F811
+):
+    photos = [await raw_photo(gray) for gray in (0.411, 0.417, 0.423)]
+    storage = PosixStorage.from_env()
+    originals = [
+        storage.path_from_key((await load(models.Asset, photo.id)).storage_uri)
+        for photo in photos
+    ]
+    helper = await connect()
+    works = [(await _claim(helper))["work"] for _ in photos]
+    answers = [await _develop(helper, work, tmp_path) for work in works]
+    # Two get the fingerprint of the third, which the server develops itself.
+    same = {"pixel_hash": answers[2]["pixel_hash"]}
+    await _finish(helper, works[2], state="failed", reason="x")
+    for work, answer in zip(works[:2], answers):
+        assert await _finish(helper, work, answer={**answer, **same})
+    await owner.put("/v1/helpers/settings", json={"server_helps": True})
+    assert await raw_development.develop_next()
+
+    for photo, original in zip(photos, originals):
+        assert (await load(models.Asset, photo.id)).developed is None
+        assert original.is_file()
 
 
 @pytest.mark.asyncio
@@ -614,7 +641,7 @@ async def test_the_program_develops_all(run, raw_photo, load, tmp_path):
         await _until(lambda: helper.status.done == 3)
         for photo in photos:
             asset = await load(models.Asset, photo.id)
-            assert asset.developed is None and asset.pixel_hash
+            assert asset.developed is None and asset.width
         await _until(lambda: helper.status.state == "ready")
         assert not list((tmp_path / "work").iterdir())
         assert helper.status.failed == 0

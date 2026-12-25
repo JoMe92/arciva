@@ -34,6 +34,7 @@ final class OfflineTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: folder) }
 
     private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Sec-Arciva-Client"), "ios")
         let path = String(request.url!.absoluteString.dropFirst("http://pi.local".count))
         asked.append(path)
         meanwhile()

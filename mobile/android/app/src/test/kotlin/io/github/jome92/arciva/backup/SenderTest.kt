@@ -76,6 +76,8 @@ private class FakeArciva : Dispatcher() {
 
     @Synchronized
     override fun dispatch(request: RecordedRequest): MockResponse {
+        // A server without a list of its names would refuse others.
+        if (request.getHeader("Sec-Arciva-Client") != "android") return error(421, "Unknown host.")
         if (!signedIn || request.getHeader("Cookie") != "session=1") return error(401, "Not authenticated")
         val path = request.path!!
         val id = path.substringAfterLast('/')

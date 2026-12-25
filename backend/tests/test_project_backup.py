@@ -305,6 +305,36 @@ async def test_refuses_other_files_and_leaves_nothing(
 
 
 @pytest.mark.asyncio
+async def test_refuses_too_many_files(client, project, second_account, monkeypatch):
+    """The list of files is read at once, so it could fill the memory."""
+    data = (await _download(client, project[0])).content
+    target = BytesIO(data)
+    with zipfile.ZipFile(target, "a") as archive:
+        for number in range(2000):
+            archive.writestr(f"x/{number}", b"")
+    monkeypatch.setattr(project_backup, "MAX_DIRECTORY_BYTES", 64 * 1024)
+    with second_account():
+        assert (await _restore(client, data)).status_code == 201
+        response = await _restore(client, target.getvalue())
+        assert response.status_code == 422, response.text
+        assert "too many files" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_restores_long_texts_of_earlier_versions(client, project, second_account):
+    data = (await _download(client, project[0])).content
+    with second_account():
+        for title, restored in (("T" * 900, "T" * 200), (" \n ", "Project")):
+            texts = {"title": title, "client": "C" * 900, "note": "N" * 90_000}
+            answer = await _restore(
+                client, _changed(data, lambda m: m["project"].update(texts))
+            )
+            assert answer.status_code == 201, answer.text
+            assert answer.json()["title"] == restored
+            assert len(answer.json()["note"]) == 10_000
+
+
+@pytest.mark.asyncio
 async def test_reads_backups_of_earlier_versions(client, project, second_account):
     """They had a setting for pairs, which now belongs to the account."""
 

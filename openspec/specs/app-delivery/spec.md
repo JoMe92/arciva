@@ -106,11 +106,30 @@ The owner SHALL be able to keep the database in another folder than the photos, 
 - **THEN** Arciva does not start with an empty library, but says which folder it needs
 
 ### Requirement: Protection in the browser
-All answers SHALL carry headers that allow only code of Arciva itself and forbid other websites to show its pages in a frame. Changes that a page of another website asks for SHALL be refused. If the operator names the hosts of the server, others SHALL be refused.
+All answers SHALL carry headers that allow only code of Arciva itself and forbid other websites to show its pages in a frame. Changes that a page of another website asks for SHALL be refused. If the operator names the hosts of the server, others SHALL be refused. Without such a list, the server SHALL answer to its addresses, to names that exist only in the own network or in Tailscale, and to a public name after a request has shown that it is the one of the server. Only for developers, the server SHALL trust the address of a development server.
 
 #### Scenario: Other website
 - **WHEN** a page of another website or of another program on the same computer sends a change
 - **THEN** it is refused, although the browser is logged in
+
+#### Scenario: Name of another website
+- **WHEN** a website lets its own name lead to a server that has no list of names
+- **THEN** its requests are refused
+
+#### Scenario: Own domain without a setting
+- **WHEN** the operator opens the server over HTTPS under the own domain
+- **THEN** it answers, and from then on also to programs that use this name
+
+### Requirement: Limits for what is sent
+Values that no list or text can have SHALL be refused with a message, and never end in an error of the server. Names SHALL have one line without control characters and at least one visible character. Longer texts from earlier versions SHALL stay as they are.
+
+#### Scenario: Page beyond every list
+- **WHEN** a program asks for a page, a number of photos or a time that cannot exist
+- **THEN** the request is refused, and the message says which value is wrong
+
+#### Scenario: Name of spaces
+- **WHEN** somebody names a project with nothing but spaces or invisible characters
+- **THEN** it is refused
 
 ### Requirement: Private logs
 Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link. Each entry SHALL begin a line, and nothing else SHALL: what comes from outside is written without control characters.

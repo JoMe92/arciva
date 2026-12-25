@@ -10,6 +10,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
+from backend.app import middleware, security
 from backend.app.middleware import (
     MAX_JSON_BYTES,
     ClientAddressMiddleware,
@@ -125,22 +126,113 @@ async def test_other_websites_cannot_change_anything(client, monkeypatch, app):
     assert reached.count("GET") == 1
 
 
-@pytest.mark.asyncio
-async def test_known_hosts():
+@pytest.fixture
+def ask(monkeypatch):
+    """Asks a server with these settings under a name."""
+    monkeypatch.setattr(
+        security,
+        "has_signed_session",
+        lambda request: request.cookies.get("arciva_session") == "signed",
+    )
+
     async def inner(_scope, _receive, send):
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b""})
 
-    async def ask(allowed, host):
-        guarded = KnownHostMiddleware(inner, SimpleNamespace(allowed_hosts=allowed))
-        transport = ASGITransport(app=guarded)
-        async with AsyncClient(transport=transport, base_url=f"http://{host}") as page:
-            return (await page.get("/")).status_code
+    def server(allowed_hosts="", allowed_origins=()):
+        guarded = KnownHostMiddleware(
+            inner,
+            SimpleNamespace(
+                allowed_hosts=allowed_hosts, allowed_origins=allowed_origins
+            ),
+        )
 
-    assert await ask("", "anything.example") == 200
-    assert await ask("photos.example.com", "photos.example.com:8000") == 200
-    assert await ask("photos.example.com", "127.0.0.1:8000") == 200
-    assert await ask("photos.example.com", "evil.example") == 421
+        async def get(host, **headers):
+            transport = ASGITransport(app=guarded)
+            headers = {name.replace("_", "-"): text for name, text in headers.items()}
+            async with AsyncClient(
+                transport=transport, base_url=f"http://{host}"
+            ) as page:
+                return (await page.get("/", headers=headers)).status_code
+
+        return get
+
+    return server
+
+
+@pytest.mark.asyncio
+async def test_known_hosts(ask):
+    server = ask("photos.example.com")
+    assert await server("photos.example.com:8000") == 200
+    assert await server("127.0.0.1:8000") == 200
+    for other in ("evil.example", "192.168.1.5", "nas", "photos.example.com.evil.org"):
+        assert await server(other) == 421
+    # Nothing that a request says about itself adds a name to the chosen ones.
+    assert await server("evil.example", sec_fetch_site="none") == 421
+    assert await ask("*")("anything.example") == 200
+
+
+@pytest.mark.asyncio
+async def test_own_addresses_need_no_setting(ask):
+    server = ask(allowed_origins=["https://photos.example.org"])
+    for name in (
+        "localhost:8000",
+        "127.0.0.1:47800",
+        "192.168.1.5:8000",
+        "[::1]:8000",
+        "[fd7a:115c:a1e0::1]:8000",
+        "100.101.102.103",
+        # Of a computer at home, and of a service in Docker.
+        "nas:8000",
+        "app:8000",
+        "Pi.local",
+        "pi.fritz.box",
+        "pi.tail1234.ts.net",
+        "photos.example.org",
+    ):
+        assert await server(name) == 200, name
+    for name in (
+        "evil.example",
+        "evil.example:8000",
+        "evil.example.",
+        "127.0.0.1.evil.example",
+        "ts.net.evil.example",
+        "local.evil.example",
+    ):
+        assert await server(name) == 421, name
+
+
+@pytest.mark.asyncio
+async def test_learns_its_own_domain(ask):
+    server = ask()
+    # What a page can say about itself does not help.
+    assert await server("evil.example", origin="http://evil.example") == 421
+    assert await server("evil.example", x_forwarded_proto="https") == 421
+    assert await server("evil.example", cookie="arciva_session=invented") == 421
+    assert await server("evil.example", authorization="Bearer invented") == 421
+    # The programs of Arciva say so themselves, which pages cannot.
+    assert await server("nas.example.com", sec_arciva_client="android") == 200
+    # Browsers only send this if the certificate has the name.
+    assert await server("photos.example.com", sec_fetch_site="none") == 200
+    # From now on also for programs that send nothing.
+    assert await server("photos.example.com") == 200
+    assert await server("evil.example") == 421
+
+
+@pytest.mark.asyncio
+async def test_a_login_shows_the_domain(ask):
+    server = ask()
+    assert await server("photos.example.com", cookie="arciva_session=other") == 421
+    assert await server("photos.example.com", cookie="arciva_session=signed") == 200
+
+
+@pytest.mark.asyncio
+async def test_learns_only_some_names(ask):
+    server = ask()
+    for number in range(middleware._MOST_LEARNED_NAMES):
+        assert await server(f"{number}.example", sec_fetch_site="none") == 200
+    assert await server("last.example", sec_fetch_site="none") == 200
+    assert await server("last.example") == 421
 
 
 def test_traces_do_not_contain_links():

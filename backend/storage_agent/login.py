@@ -74,6 +74,11 @@ def forget(folder: Path) -> None:
     (folder / _FILE).unlink(missing_ok=True)
 
 
+#: Browsers let no page send such a name, so the server knows that no website asks, see
+#: `KnownHostMiddleware`.
+HEADERS = {"Sec-Arciva-Client": "storage"}
+
+
 def program() -> dict[str, str | int]:
     return {"version": VERSION, "system": sys.platform, "protocol": PROTOCOL}
 
@@ -139,7 +144,7 @@ async def connect(
 
     try:
         async with httpx.AsyncClient(
-            base_url=server, timeout=15, transport=transport
+            base_url=server, timeout=15, transport=transport, headers=HEADERS
         ) as client:
             identity = await identity_of(client)
             if identity is None:

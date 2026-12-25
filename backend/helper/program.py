@@ -28,7 +28,7 @@ from . import tasks
 from .awake import Awake
 from .graphics import Graphics
 from .hardware import hardware_address
-from .login import Login, identity_of, program
+from .login import HEADERS, Login, identity_of, program
 
 logger = logging.getLogger("arciva.helper")
 
@@ -144,7 +144,10 @@ class HelperProgram:
 
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
-            base_url=self._login.server, timeout=_TIMEOUT, transport=self._transport
+            base_url=self._login.server,
+            timeout=_TIMEOUT,
+            transport=self._transport,
+            headers=HEADERS,
         )
 
     async def run(self) -> None:

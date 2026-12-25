@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.offline
 
 import io.github.jome92.arciva.Cookies
+import io.github.jome92.arciva.sayWhoAsks
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -145,6 +146,7 @@ class OfflineServer(
     private fun ask(path: String, account: String?, quick: Boolean): Got {
         checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
+        connection.sayWhoAsks()
         try {
             connection.connectTimeout = if (quick) 4_000 else 15_000
             // The server needs a while to develop a RAW photo.

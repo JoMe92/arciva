@@ -33,6 +33,11 @@ class Login:
     identity: str
 
 
+#: Browsers let no page send such a name, so the server knows that no website asks, see
+#: `KnownHostMiddleware`.
+HEADERS = {"Sec-Arciva-Client": "helper"}
+
+
 def program() -> dict[str, str]:
     return {
         "version": VERSION,
@@ -107,7 +112,9 @@ async def connect(typed: str, code: str, name: str) -> Login:
     """Raises ``ConnectError``."""
     server = address_of(typed)
     try:
-        async with httpx.AsyncClient(base_url=server, timeout=15) as client:
+        async with httpx.AsyncClient(
+            base_url=server, timeout=15, headers=HEADERS
+        ) as client:
             key = await identity_of(client)
             if key is None:
                 raise ConnectError(
@@ -133,7 +140,9 @@ async def connect(typed: str, code: str, name: str) -> Login:
 async def disconnect(login: Login) -> bool:
     """False if the server does not answer. It may still have this computer then."""
     try:
-        async with httpx.AsyncClient(base_url=login.server, timeout=10) as client:
+        async with httpx.AsyncClient(
+            base_url=login.server, timeout=10, headers=HEADERS
+        ) as client:
             if await identity_of(client) != login.identity:
                 return False
             answer = await client.delete(

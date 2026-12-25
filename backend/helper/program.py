@@ -22,7 +22,11 @@ import httpx
 from backend.app.decoding import pool
 from backend.app.services import helpers
 from backend.app.services.model_files import ModelUnavailable
-from backend.app.task_groups import end_if_cancelled, problems_of
+from backend.app.task_groups import (
+    cancellation_first,
+    end_if_cancelled,
+    problems_of,
+)
 from backend.storage_agent.vault import Refused, Vault, checksum
 
 from . import tasks
@@ -156,7 +160,7 @@ class HelperProgram:
                 except httpx.HTTPError as exc:
                     logger.warning("the server does not answer: %s", type(exc).__name__)
                     self._tell(state="unreachable", in_work=0)
-                    end_if_cancelled()
+                end_if_cancelled()
                 if time.monotonic() - started > _LONGEST_PAUSE:
                     pause = 1.0
                 # Not all helpers at the same moment, once the server is back.
@@ -248,7 +252,8 @@ class HelperProgram:
     async def _post(
         self, client: httpx.AsyncClient, path: str, body: Any = None
     ) -> httpx.Response:
-        return self._checked(await client.post(f"/v1/helper{path}", json=body))
+        with cancellation_first():
+            return self._checked(await client.post(f"/v1/helper{path}", json=body))
 
     @staticmethod
     def _checked(answer: httpx.Response) -> httpx.Response:
@@ -413,18 +418,24 @@ class HelperProgram:
     async def _load(self, client: httpx.AsyncClient, path: str, target: Path) -> None:
         for attempt in range(_ATTEMPTS):
             try:
-                async with client.stream("GET", f"/v1/helper{path}") as answer:
-                    if answer.status_code != 200:
-                        await answer.aread()
-                    self._checked(answer)
-                    with target.open("wb") as file:
-                        async for part in answer.aiter_bytes(_PART):
-                            await asyncio.to_thread(file.write, part)
+                with cancellation_first():
+                    await self._load_once(client, path, target)
                 return
             except httpx.TransportError:
                 if attempt == _ATTEMPTS - 1:
                     raise
                 await asyncio.sleep(1 + attempt)
+
+    async def _load_once(
+        self, client: httpx.AsyncClient, path: str, target: Path
+    ) -> None:
+        async with client.stream("GET", f"/v1/helper{path}") as answer:
+            if answer.status_code != 200:
+                await answer.aread()
+            self._checked(answer)
+            with target.open("wb") as file:
+                async for part in answer.aiter_bytes(_PART):
+                    await asyncio.to_thread(file.write, part)
 
     async def _send(self, client: httpx.AsyncClient, path: str, source: Path) -> None:
         async def parts():
@@ -434,7 +445,10 @@ class HelperProgram:
 
         for attempt in range(_ATTEMPTS):
             try:
-                self._checked(await client.put(f"/v1/helper{path}", content=parts()))
+                with cancellation_first():
+                    self._checked(
+                        await client.put(f"/v1/helper{path}", content=parts())
+                    )
                 return
             except httpx.TransportError:
                 if attempt == _ATTEMPTS - 1:

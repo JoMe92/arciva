@@ -28,7 +28,7 @@ One computer stays **the server**: it is always on and has the database, the pre
 
 ## Impact
 
-- New capability: compute-helpers
+- New capability: compute-helpers (built, see `openspec/specs/compute-helpers`), server-reserve
 - New tables: `helpers`, `leases`. The states of photos and exports stay as they are
 - New requests below `/v1/helpers`, with their own login that only gives access to work that was handed out
 - New mode of the desktop application: `arciva helper`

@@ -98,3 +98,13 @@ def prepare(data_dir: Path) -> None:
     exiftool = _exiftool(resources)
     if exiftool:
         os.environ.setdefault("EXIFTOOL_PATH", exiftool)
+
+
+def prepare_helper(data_dir: Path) -> None:
+    """The helper has no database and no photos of its own.
+
+    The folders keep it away from those of the window, whose models it may use.
+    """
+    models = data_dir / "media" / "models"
+    prepare(data_dir / "helper")
+    os.environ.setdefault("EDIT_MODELS_DIR", str(models))

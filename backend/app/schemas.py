@@ -2692,3 +2692,190 @@ class MergedPhoto(BaseModel):
     images: list[str] = []
     # Both sides had changed the edits. This version of the photo keeps the earlier.
     version: Optional[str] = None
+
+
+# --- other computers that help this server ---
+
+HelperKind = Literal["develop", "recognize"]
+
+
+class HelperProgram(BaseModel):
+    """What a helper calculates with."""
+
+    version: str = Field(max_length=40)
+    source: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+
+
+class HelperConnect(HelperProgram):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(max_length=200)
+
+
+class HelperLogin(BaseModel):
+    id: UUID
+    name: str
+    token: str
+    # Lets the helper notice when somebody else answers at this address.
+    identity: str
+
+
+class HelperHello(HelperProgram):
+    protocol: int
+
+
+class HelperWelcome(BaseModel):
+    name: str
+    version: str
+    # False if the helper needs another version to get work.
+    fits: bool
+    max_megapixels: int
+    renew_seconds: int
+
+
+class HelperClaimIn(BaseModel):
+    kind: str = Field(max_length=20)
+
+
+class HelperTask(BaseModel):
+    id: UUID
+    kind: str
+    details: Dict[str, Any]
+    files: list[str]
+
+
+class HelperClaim(BaseModel):
+    work: Optional[HelperTask] = None
+    refused: Optional[Literal["outdated", "paused", "off", "resting"]] = None
+    retry_seconds: float = 0
+
+
+class HelperFinish(BaseModel):
+    state: Literal["done", "failed", "back"]
+    reason: Optional[str] = Field(default=None, max_length=500)
+    answer: Dict[str, Any] = {}
+
+
+class HelperFinished(BaseModel):
+    # False if somebody else has the work by now, or the answer was refused.
+    stored: bool
+
+
+class HelperCode(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class HelperWorkOut(BaseModel):
+    kind: HelperKind
+    enabled: bool
+    in_work: int
+    done_today: int
+    # Why it gets nothing at the moment, after several failures.
+    rests_until: Optional[datetime] = None
+    problem: Optional[str] = None
+
+
+class HelperOut(BaseModel):
+    id: UUID
+    name: str
+    system: Optional[str]
+    version: Optional[str]
+    ip_address: Optional[str]
+    state: Literal["working", "ready", "paused", "outdated", "resting", "away"]
+    created_at: datetime
+    last_seen_at: Optional[datetime]
+    work: list[HelperWorkOut]
+
+
+class WorkOut(BaseModel):
+    kind: HelperKind
+    waiting: int
+    in_work: int
+    # Of the server itself.
+    in_work_here: int
+    done_today: int
+    done_today_here: int
+    failed: int
+    # The first of those that belong to the owner.
+    failed_photos: list[BrokenPhoto]
+    seconds_left: Optional[int] = None
+
+
+class DevicesOut(BaseModel):
+    name: str
+    version: str
+    # Whether the server works as well while helpers do.
+    server_helps: bool
+    helpers: list[HelperOut]
+    work: list[WorkOut]
+
+
+class HelperChange(BaseModel):
+    name: Optional[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+        ]
+    ] = None
+    paused: Optional[bool] = None
+    # Kinds that are not named stay as they are.
+    kinds: Dict[HelperKind, bool] = {}
+
+
+class ServerHelps(BaseModel):
+    server_helps: bool
+
+
+class TryAgain(BaseModel):
+    kind: HelperKind
+
+
+class Helping(BaseModel):
+    """This computer as a helper of another server. Only in the desktop application."""
+
+    available: bool
+    connected: bool = False
+    # The server does not want its help any more.
+    removed: bool = False
+    # What this computer would be called.
+    name: str = ""
+    server: Optional[str] = None
+    active: bool = True
+    with_computer: bool = False
+    state: Optional[
+        Literal[
+            "connecting",
+            "ready",
+            "working",
+            "paused",
+            "resting",
+            "outdated",
+            "unreachable",
+            "foreign",
+            "removed",
+            "stopped",
+        ]
+    ] = None
+    in_work: int = 0
+    done: int = 0
+    failed: int = 0
+    version: str = ""
+    server_version: Optional[str] = None
+    problem: Optional[str] = None
+
+
+class HelpingConnect(BaseModel):
+    server: str = Field(min_length=1, max_length=300)
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=50)
+    with_computer: bool = True
+
+
+class HelpingChange(BaseModel):
+    active: Optional[bool] = None
+    with_computer: Optional[bool] = None
+
+
+class HelpingEnded(BaseModel):
+    # False if the server did not answer. It still shows this computer then.
+    server_knows: bool

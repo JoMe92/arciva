@@ -7,23 +7,24 @@ Each part can be released on its own.
 - [ ] 0.4 Measure on an idle Raspberry Pi and on the real workstation: developing, recognition, export, and the speed of the network. Correct design.md
 - [ ] 0.5 Restore such a backup on another computer, also from ARM to x64, and write the guide from it
 - [ ] 0.6 Compare drive and database after a restore, and offer unknown originals for import
-- [ ] 0.7 Decision record for one server with helpers
+- [x] 0.7 Decision record for one server with helpers
 
 ## 1. A helper for the work after an import
-- [ ] 1.1 `leases`: hand out one after the other, renew, finish with a token in one transaction, expire, limit for the whole work. For PostgreSQL and SQLite
-- [ ] 1.2 `develop_forever` and `scan_forever` get their work through leases, still on the server only
-- [ ] 1.3 `helpers`: connect with a code, login with a token, remove
-- [ ] 1.4 Requests to claim, fetch the file, send results. Results are checked before they are stored
-- [ ] 1.5 `arciva helper` with developing and recognition, for Linux and Windows
-- [ ] 1.6 The server leaves this work to helpers while they finish some, and takes it back
-- [ ] 1.7 Failures: count for the helper or for the photo, pause that grows, list of failed photos with "Try again"
-- [ ] 1.8 Settings: helpers with their state, what waits, is in work, done and failed, and the time left
-- [ ] 1.9 Windows: notification area with pause and times, awake only while working, low priority
-- [ ] 1.10 Fetch the next file while calculating
+- [x] 1.1 `leases`: hand out one after the other, renew, finish with a token in one transaction, expire, limit for the whole work. For PostgreSQL and SQLite
+- [x] 1.2 `develop_forever` and `scan_forever` get their work through leases, still on the server only
+- [x] 1.3 `helpers`: connect with a code, login with a token, remove
+- [x] 1.4 Requests to claim, fetch the file, send results. Results are checked before they are stored
+- [x] 1.5 `arciva helper` with developing and recognition, for Linux and Windows
+- [x] 1.6 The server leaves this work to helpers while they finish some, and takes it back
+- [x] 1.7 Failures: count for the helper or for the photo, pause that grows, list of failed photos with "Try again"
+- [x] 1.8 Settings: helpers with their state, what waits, is in work, done and failed, and the time left
+- [x] 1.9 Awake only while working, low priority, start with the computer. Pause is in the window
+- [ ] 1.15 Windows: notification area, and times at which it helps. Needs a new dependency
+- [x] 1.10 Fetch the next file while calculating
 - [ ] 1.11 Keep new originals on the SSD until they are developed, if there is room
-- [ ] 1.12 Tests: helper dies, sleeps, hangs, always fails, late result, a file that crashes it, wrong version, removed helper, second account
+- [x] 1.12 Tests: helper dies, sleeps, hangs, always fails, late result, a file that crashes it, wrong version, removed helper, second account
 - [ ] 1.13 Check the goals in design.md with 2,000 RAW photos on the real computers
-- [ ] 1.14 User guide
+- [x] 1.14 User guide
 
 ## 2. Exports, films and graphics cards
 - [ ] 2.1 Separate calculating from storing in `export_jobs.py`, `creation_film.py` and `photo_merges.py`
@@ -34,7 +35,7 @@ Each part can be released on its own.
 - [ ] 2.6 Put the addition into the desktop package if 2.4 and 2.5 are good. CUDA only if it is worth its size
 
 ## 3. Several helpers
-- [ ] 3.1 Choose the kinds of work for each helper
+- [x] 3.1 Choose the kinds of work for each helper
 - [ ] 3.2 Work that somebody waits for goes first
 - [ ] 3.3 Wake a sleeping helper
 - [ ] 3.4 Measure whether zooming and profile previews are faster on a helper, and only then move them

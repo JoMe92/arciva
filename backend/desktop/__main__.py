@@ -18,7 +18,11 @@ if sys.argv[1:2] == ["--read-photos"]:
     os._exit(read_photos(sys.argv[2:]))
 
 # Not relative: PyInstaller runs this file as a script.
-from backend.desktop.environment import Preferences, default_data_dir, prepare
+from backend.desktop.environment import (
+    default_data_dir,
+    prepare,
+    prepare_helper,
+)
 from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
 from backend.desktop.server import (
     LOCAL_PORT,
@@ -35,9 +39,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "menu"],
+        choices=["window", "serve", "helper", "menu"],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
+        "helper: work on the photos of an Arciva on another computer. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
@@ -56,6 +61,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--browser", action="store_true", help="use the browser instead of a window"
     )
+    helper = parser.add_argument_group("helper")
+    helper.add_argument("--server", help="address of the other Arciva")
+    helper.add_argument("--code", help="shown there in Settings, Devices")
+    helper.add_argument("--name", help="what this computer is called there")
+    helper.add_argument(
+        "--disconnect", action="store_true", help="end the connection for good"
+    )
+    helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -76,9 +89,7 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
     except OSError as exc:
         print(f"Port {port} cannot be used: {exc}", file=sys.stderr)
         return 1
-    server = DesktopServer(
-        sock, Preferences(data_dir / "preferences.json"), network_port=None
-    )
+    server = DesktopServer(sock, data_dir, network_port=None)
     server.start()
     print(f"Arciva runs at http://localhost:{port}", flush=True)
     if host in ("127.0.0.1", "localhost"):
@@ -170,8 +181,7 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
     if sock:
-        preferences = Preferences(data_dir / "preferences.json")
-        server = DesktopServer(sock, preferences, network_port=port)
+        server = DesktopServer(sock, data_dir, network_port=port)
         server.start()
     url = f"http://127.0.0.1:{local_port}"
     if browser or not _show(url, data_dir, check):
@@ -199,6 +209,20 @@ def main(arguments: list[str] | None = None) -> int:
         print(f"Added {add_to_menu()}")
         return 0
     data_dir = (options.data_dir or default_data_dir()).expanduser().absolute()
+    if options.mode == "helper":
+        if bool(options.server) != bool(options.code):
+            parser.error("--server and --code belong together")
+        prepare_helper(data_dir)
+        from backend.helper.__main__ import main as help_other
+
+        return help_other(
+            data_dir,
+            server=options.server,
+            code=options.code,
+            name=options.name,
+            disconnect=options.disconnect,
+            background=options.background,
+        )
     prepare(data_dir)
     if options.mode == "serve":
         return _serve(data_dir, options.host, options.port)

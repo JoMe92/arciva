@@ -33,6 +33,7 @@ export const SECTIONS = [
       { source: 'user-guide/shortcuts.md', path: 'guide/shortcuts/', nav: 'Keyboard shortcuts' },
       { source: 'user-guide/faq.md', path: 'guide/faq/', nav: 'Questions and problems' },
       { source: 'self-hosting.md', path: 'operations/', nav: 'Running a server' },
+      { source: 'helpers.md', path: 'helpers/', nav: 'Several computers' },
       { source: 'network-storage.md', path: 'network-storage/', nav: 'Originals on a NAS' },
     ],
   },

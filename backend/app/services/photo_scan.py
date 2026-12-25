@@ -1,5 +1,7 @@
 """Finds people, animals and things in photos, with models on this computer.
 
+The owner of the server can connect more computers that do it, see `helpers.py`.
+
 Each account turns it on for itself, and people separately, as the vectors of faces are
 biometric data. Which photos show the same one is decided in `subjects.py`.
 """
@@ -16,16 +18,27 @@ from uuid import UUID
 
 import numpy as np
 from PIL import Image
-from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    case,
+    delete,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..db import SessionLocal
 from ..storage import PosixStorage
-from . import recognition_models, subjects, thing_kinds
+from . import helpers, leases, recognition_models, subjects, thing_kinds
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import find_preview
+from .leases import Held
 from .model_files import ModelUnavailable
 from .pairing import find_partner
 from .recognition_models import FACE_MODEL, LOOK_MODEL, Box, Face, Found
@@ -163,6 +176,18 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
     if (await load_settings(db, asset.user_id)).enabled:
         await queue_photos(db, asset.user_id, [asset.id])
         await db.commit()
+
+
+async def try_again(db: AsyncSession) -> None:
+    """The photos of all accounts that could not be looked at."""
+    scan = models.PhotoScan
+    await db.execute(
+        update(scan)
+        .where(scan.status == models.AnalysisStatus.FAILED)
+        .values(status=models.AnalysisStatus.WAITING, attempts=0)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
 
 
 async def forget_waiting(db: AsyncSession, user_id: UUID) -> None:
@@ -394,7 +419,7 @@ def look_at(image: Image.Image, settings: ScanSettings) -> list[Seen]:
     return seen
 
 
-def _look_at_file(path: Path, settings: ScanSettings) -> list[Seen]:
+def look_at_file(path: Path, settings: ScanSettings) -> list[Seen]:
     with Image.open(path) as file:
         image = file.convert("RGB")
     return look_at(image, settings)
@@ -465,52 +490,64 @@ async def _take_from_partner(
     return True
 
 
-async def scan_photo(asset_id: UUID) -> None:
-    """Raises ``ModelUnavailable`` if the photo should wait."""
+class Look(NamedTuple):
+    """What has to be looked at."""
+
+    #: None if there is no picture of the photo.
+    file: Path | None
+    settings: ScanSettings
+    quarters: int
+
+
+async def prepare(db: AsyncSession, held: Held) -> Look | None:
+    """None if there is nothing to look at any more. The lease has ended then."""
+    asset_id = held.subject_id
+    asset = await db.get(models.Asset, asset_id)
+    scan = await db.get(models.PhotoScan, asset_id)
+    if asset is None or scan is None:
+        await leases.give_back(db, held)
+        return None
+    settings = await load_settings(db, asset.user_id)
+    own_things = await db.scalar(
+        select(func.count())
+        .select_from(models.PhotoThing)
+        .where(models.PhotoThing.asset_id == asset_id)
+    )
+    if not own_things and await _take_from_partner(db, asset, settings):
+        scan.status = models.AnalysisStatus.DONE
+        scan.with_people, scan.with_things = settings.people, settings.things
+        await leases.give_back(db, held)
+        return None
+    # Its other file is not ready any more.
+    scan.same_as = None
+    await db.commit()
+    file = find_preview(asset, PosixStorage.from_env())
+    return Look(file[1] if file else None, settings, asset.turn or 0)
+
+
+async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
+    """What was found, or None if that failed on this server.
+
+    False if somebody else has this work by now. The result is then lost.
+    """
+    asset_id, settings = held.subject_id, look.settings
     async with SessionLocal() as db:
-        asset = await db.get(models.Asset, asset_id)
-        scan = await db.get(models.PhotoScan, asset_id)
-        if asset is None or scan is None:
-            return
-        settings = await load_settings(db, asset.user_id)
-        own_things = await db.scalar(
-            select(func.count())
-            .select_from(models.PhotoThing)
-            .where(models.PhotoThing.asset_id == asset_id)
-        )
-        if not own_things and await _take_from_partner(db, asset, settings):
-            scan.status = models.AnalysisStatus.DONE
-            scan.with_people, scan.with_things = settings.people, settings.things
-            await db.commit()
-            return
-        # Its other file is not ready any more.
-        scan.same_as = None
-        await db.commit()
-        quarters = asset.turn or 0
-        file = find_preview(asset, PosixStorage.from_env())
-    seen: list[Seen] | None = None
-    if file:
-        try:
-            seen = await asyncio.get_running_loop().run_in_executor(
-                _worker, _look_at_file, file[1], settings
-            )
-        except ModelUnavailable:
-            raise
-        except Exception:
-            logger.exception("scan_photo: asset=%s failed", asset_id)
-    async with SessionLocal() as db:
+        if not await leases.finish(db, held, worked=seen is not None):
+            await db.rollback()
+            return False
         scan = await db.get(models.PhotoScan, asset_id)
         asset = await db.get(models.Asset, asset_id)
         # Turned off, or deleted in the meantime.
         now = await load_settings(db, scan.user_id) if scan else ScanSettings()
         if scan is None or asset is None or not now.enabled:
-            return
+            await db.commit()
+            return True
         if seen is None:
             scan.attempts += 1
-            if scan.attempts >= MAX_ATTEMPTS or not file:
+            if scan.attempts >= MAX_ATTEMPTS or look.file is None:
                 scan.status = models.AnalysisStatus.FAILED
             await db.commit()
-            return
+            return True
         if not now.things:
             seen = [one for one in seen if one.kind == thing_kinds.PERSON]
         if not now.people:
@@ -523,12 +560,33 @@ async def scan_photo(asset_id: UUID) -> None:
                 )
                 for one in seen
             ]
-        faces = await _store(db, asset, quarters, seen)
+        faces = await _store(db, asset, look.quarters, seen)
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
         scan.with_things = settings.things and now.things
         await subjects.group_faces(db, asset.user_id, faces)
         await db.commit()
+    return True
+
+
+async def scan_photo(held: Held) -> None:
+    """Raises ``ModelUnavailable`` if the photo should wait."""
+    async with SessionLocal() as db:
+        look = await prepare(db, held)
+    if look is None:
+        return
+    seen: list[Seen] | None = None
+    if look.file:
+        try:
+            async with leases.kept(held):
+                seen = await asyncio.get_running_loop().run_in_executor(
+                    _worker, look_at_file, look.file, look.settings
+                )
+        except ModelUnavailable:
+            raise
+        except Exception:
+            logger.exception("scan_photo: asset=%s failed", held.subject_id)
+    await store(held, look, seen)
 
 
 # --- marked by the user ---
@@ -640,43 +698,49 @@ async def _set_problem(user_id: UUID, problem: str | None) -> None:
             await db.commit()
 
 
-async def _next_photo() -> tuple[UUID, UUID] | None:
+def waiting() -> Select[tuple[UUID]]:
     scan = models.PhotoScan
-    async with SessionLocal() as db:
-        row = (
-            await db.execute(
-                select(scan.user_id, scan.asset_id)
-                .join(models.Asset, models.Asset.id == scan.asset_id)
-                .where(
-                    scan.status == models.AnalysisStatus.WAITING,
-                    # A RAW photo looks different once it is developed.
-                    models.Asset.developed.is_not(False),
-                    models.Asset.status == models.AssetStatus.READY,
-                )
-                .order_by(
-                    scan.attempts, models.Asset.created_at.desc(), models.Asset.id
-                )
-                .limit(1)
-            )
-        ).first()
-    return (row[0], row[1]) if row else None
+    return (
+        select(scan.asset_id)
+        .join(models.Asset, models.Asset.id == scan.asset_id)
+        .where(
+            scan.status == models.AnalysisStatus.WAITING,
+            # A RAW photo looks different once it is developed.
+            models.Asset.developed.is_not(False),
+            models.Asset.status == models.AssetStatus.READY,
+            models.Asset.trashed_at.is_(None),
+        )
+        .order_by(scan.attempts, models.Asset.created_at.desc(), models.Asset.id)
+    )
 
 
 async def scan_next() -> bool:
     """Looks at the next photo. Returns whether there was one."""
-    photo = await _next_photo()
-    if photo is None:
-        return False
-    user_id, asset_id = photo
-    try:
-        await scan_photo(asset_id)
-    except ModelUnavailable:
-        await _set_problem(
-            user_id,
-            "The models could not be loaded. The server needs the internet once.",
+    async with SessionLocal() as db:
+        held = await leases.take(
+            db,
+            helpers.RECOGNIZE,
+            waiting,
+            models.PhotoScan.asset_id,
+            only_troubled=await helpers.leaves_to_helpers(db, helpers.RECOGNIZE),
         )
+        if held is None:
+            return False
+        scan = await db.get(models.PhotoScan, held.subject_id)
+        user_id = scan.user_id if scan else None
+    try:
+        await scan_photo(held)
+    except BaseException as exc:
+        async with SessionLocal() as db:
+            await leases.give_back(db, held)
+        if isinstance(exc, ModelUnavailable) and user_id:
+            await _set_problem(
+                user_id,
+                "The models could not be loaded. The server needs the internet once.",
+            )
         raise
-    await _set_problem(user_id, None)
+    if user_id:
+        await _set_problem(user_id, None)
     return True
 
 

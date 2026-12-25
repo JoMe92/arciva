@@ -155,3 +155,10 @@ async def start_deleting() -> None:
     except Exception:
         # The daily job does it as well.
         logger.exception("could not start to delete an account")
+
+
+async def find_owner(db: AsyncSession) -> models.User | None:
+    """Whoever set up this server, for what no logged in user has done."""
+    return await db.scalar(
+        select(models.User).where(models.User.is_owner.is_(True)).limit(1)
+    )

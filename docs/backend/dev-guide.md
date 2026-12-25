@@ -87,7 +87,14 @@ SQLite chooses an index by its statistics, which the worker renews when the libr
 pixi run test-backend
 ```
 
-The tests need neither Redis nor PostgreSQL. Tests of the database schema also run with PostgreSQL if `TEST_POSTGRESQL_URL` names an **empty database, which they delete**, for example `postgresql+asyncpg://postgres:test@localhost/postgres`. CI does this. To test with your own photos, see [the fixtures](../../backend/tests/fixtures/README.md), and never commit them. The checks that run in CI are listed in [Contributing](../contributing/conventions.md#checks).
+The tests need neither Redis nor PostgreSQL. Two variables name an **empty PostgreSQL database, which the tests delete**, for example `postgresql+asyncpg://postgres:test@localhost/postgres`:
+
+- `TEST_DATABASE_URL`: all tests use it instead of SQLite.
+- `TEST_POSTGRESQL_URL`: only the tests of the database schema use it, next to SQLite.
+
+CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
+
+To test with your own photos, see [the fixtures](../../backend/tests/fixtures/README.md), and never commit them. The checks that run in CI are listed in [Contributing](../contributing/conventions.md#checks).
 
 ### RAW files
 

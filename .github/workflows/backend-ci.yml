@@ -17,10 +17,17 @@ on:
 permissions:
   contents: read
 
+env:
+  SERVER: postgresql+asyncpg://postgres:test@localhost/postgres
+
 jobs:
   test:
-    name: Install and run pytest
+    name: Install and run pytest (${{ matrix.database }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [SQLite, PostgreSQL]
     services:
       postgres:
         image: postgres:17-alpine
@@ -73,6 +80,7 @@ jobs:
           key: native-${{ runner.os }}-${{ hashFiles('native/Cargo.lock') }}
 
       - name: Check native module
+        if: matrix.database == 'SQLite'
         working-directory: native
         run: |
           rustup component add rustfmt clippy
@@ -84,12 +92,16 @@ jobs:
         run: pip install ../native
 
       - name: Lint with flake8
+        if: matrix.database == 'SQLite'
         run: flake8 .
 
       - name: Check formatting with black
+        if: matrix.database == 'SQLite'
         run: black --check .
 
       - name: Run tests
         run: pytest -q
         env:
-          TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:test@localhost/postgres
+          # All tests with one database. With SQLite, those of the schema use both.
+          TEST_DATABASE_URL: ${{ matrix.database == 'PostgreSQL' && env.SERVER || '' }}
+          TEST_POSTGRESQL_URL: ${{ matrix.database == 'SQLite' && env.SERVER || '' }}

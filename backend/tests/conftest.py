@@ -20,12 +20,29 @@ _REPO_ROOT = str(_P(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-_DEFAULT_DB_PATH = Path(tempfile.gettempdir()) / "film_cabinet_test.db"
-_DEFAULT_MEDIA_ROOT = Path(tempfile.gettempdir()) / "film_cabinet_test_media"
+# A folder for each run, so that two checkouts can be tested at the same time.
+_OWN_FOLDER = tempfile.TemporaryDirectory(prefix="arciva-tests-")
+_DEFAULT_DB_PATH = Path(_OWN_FOLDER.name) / "app.db"
 os.environ.setdefault("APP_DB_PATH", str(_DEFAULT_DB_PATH))
-os.environ.setdefault("APP_MEDIA_ROOT", str(_DEFAULT_MEDIA_ROOT))
+os.environ.setdefault("APP_MEDIA_ROOT", str(Path(_OWN_FOLDER.name) / "media"))
+
+#: An empty PostgreSQL database, in which the tests may delete everything. Without it,
+#: they use SQLite.
+_POSTGRESQL = os.environ.get("TEST_DATABASE_URL", "")
+if _POSTGRESQL:
+    # Some expressions are chosen when the modules are imported.
+    os.environ["DATABASE_URL"] = _POSTGRESQL
 
 """Pytest fixtures for backend tests with isolated settings and DB."""
+
+
+def pytest_collection_modifyitems(items):
+    if not _POSTGRESQL:
+        return
+    # A connection to PostgreSQL stays with its loop, and making one takes long.
+    for item in items:
+        if pytest_asyncio.is_async_test(item):
+            item.add_marker(pytest.mark.asyncio(loop_scope="session"), append=False)
 
 
 @pytest.fixture(scope="session")
@@ -57,11 +74,8 @@ def temp_fs_root(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def test_settings(temp_fs_root):
-    # Point the app to an on-disk sqlite database for tests
-    db_path = Path(tempfile.gettempdir()) / "film_cabinet_test.db"
-    if db_path.exists():
-        db_path.unlink()
-    db_url = f"sqlite+aiosqlite:///{db_path}"
+    db_path = _DEFAULT_DB_PATH
+    db_url = _POSTGRESQL or f"sqlite+aiosqlite:///{db_path}"
 
     class _S:
         # minimal attributes used by the app
@@ -121,11 +135,12 @@ async def test_engine(test_settings):
         test_settings.database_url, echo=False, pool_pre_ping=True
     )
     # create schema (ensure models are imported so metadata is populated)
-    from backend.app.db import Base, configure_sqlite
+    from backend.app.db import Base, configure
     import backend.app.models  # noqa: F401
 
-    configure_sqlite(engine)
+    configure(engine)
     async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     try:
         yield engine

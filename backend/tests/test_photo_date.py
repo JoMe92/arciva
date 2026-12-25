@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from backend.app import models
-from backend.app.db import configure_sqlite
+from backend.app.db import configure
 from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import assets as assets_service
 from backend.app.services.photo_index import PHOTO_DATE
@@ -50,13 +50,13 @@ async def database(request, tmp_path):
     """An empty database of its own, as a start of the server makes it."""
     if request.param == "sqlite":
         engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'own.db'}")
-        configure_sqlite(engine)
     else:
         # The fixture and the test have loops of their own, and so need connections.
         engine = create_async_engine(POSTGRESQL, poolclass=NullPool)
         async with engine.begin() as conn:
             await conn.execute(text("DROP SCHEMA public CASCADE"))
             await conn.execute(text("CREATE SCHEMA public"))
+    configure(engine)
     await ensure_base_schema(engine)
     yield engine
     await engine.dispose()
@@ -101,14 +101,7 @@ async def _names(db, user: uuid.UUID, project: uuid.UUID, sort: str) -> list[str
 
 
 @pytest.mark.asyncio
-async def test_the_date_follows_the_photo(database, monkeypatch):
-    if database.dialect.name == "postgresql":
-        # The expression is chosen for the database of the application.
-        monkeypatch.setitem(
-            globals(),
-            "PHOTO_DATE",
-            text("coalesce(assets.taken_at, assets.created_at)"),
-        )
+async def test_the_date_follows_the_photo(database):
     Session = async_sessionmaker(database, expire_on_commit=False)
     async with Session() as db:
         user, project = await _account(db, "one@example.com")

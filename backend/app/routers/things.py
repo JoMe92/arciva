@@ -19,6 +19,7 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import (
     derivatives,
+    library,
     object_tools,
     photo_scan,
     picture_search,
@@ -28,7 +29,6 @@ from ..services import (
 )
 from ..services.model_files import ModelUnavailable
 from ..storage import PosixStorage
-from .hub import hub_asset
 
 router = APIRouter(prefix="/v1", tags=["things"])
 
@@ -369,7 +369,7 @@ async def _matches_out(
         matches=[
             schemas.ThingMatch(
                 thing_id=match.thing_id,
-                asset=hub_asset(assets[match.asset_id], [], None, storage),
+                asset=library.hub_asset(assets[match.asset_id], storage),
                 confirmed=match.confirmed,
                 probable=match.probable,
             )

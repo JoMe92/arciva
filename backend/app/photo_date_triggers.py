@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sqlalchemy import Connection, Table, event, text
 
-from .db import Base
+from .db import ON_SERVER_CLOCK, Base
 
 #: Like `PHOTO_DATE` in services/photo_index.py. Photos without a capture date count with
 #: the time of their import on the clock of the server.
@@ -45,12 +45,16 @@ _SQLITE = (
         )
     }
 )
+_POSTGRESQL_DATE = f"coalesce(taken_at, {ON_SERVER_CLOCK.format(time='created_at')})"
+_POSTGRESQL_NEW_DATE = (
+    f"coalesce(NEW.taken_at, {ON_SERVER_CLOCK.format(time='NEW.created_at')})"
+)
 _POSTGRESQL = {
     "project_assets_photo_date": (
-        """
+        f"""
         CREATE OR REPLACE FUNCTION arciva_date_link() RETURNS trigger AS $$
         BEGIN
-            SELECT coalesce(taken_at, created_at) INTO NEW.photo_date
+            SELECT {_POSTGRESQL_DATE} INTO NEW.photo_date
             FROM assets WHERE id = NEW.asset_id;
             RETURN NEW;
         END $$ LANGUAGE plpgsql
@@ -62,11 +66,11 @@ _POSTGRESQL = {
         """,
     ),
     "assets_photo_date": (
-        """
+        f"""
         CREATE OR REPLACE FUNCTION arciva_date_links_of_photo() RETURNS trigger AS $$
         BEGIN
             UPDATE project_assets
-            SET photo_date = coalesce(NEW.taken_at, NEW.created_at)
+            SET photo_date = {_POSTGRESQL_NEW_DATE}
             WHERE asset_id = NEW.id;
             RETURN NULL;
         END $$ LANGUAGE plpgsql
@@ -99,7 +103,7 @@ def create_missing(conn: Connection) -> bool:
 
 def fill(conn: Connection) -> None:
     """For links from before the triggers, or from a copy without them."""
-    date, source = "coalesce(taken_at, created_at)", "assets"
+    date, source = _POSTGRESQL_DATE, "assets"
     if conn.dialect.name == "sqlite":
         # The table itself is read much slower, see `LISTED_ASSETS` in models.py.
         date, source = _SQLITE_DATE, "assets INDEXED BY ix_assets_row"

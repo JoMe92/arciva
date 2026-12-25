@@ -42,7 +42,7 @@ from backend.app.services import (
 )
 from backend.app.storage import PosixStorage, placeholder
 from backend.helper.login import ConnectError
-from backend.storage_agent import incoming, limits, login, orders
+from backend.storage_agent import incoming, limits, login, orders, server_backups
 from backend.storage_agent import program as program_module
 from backend.storage_agent.program import StorageProgram
 from backend.storage_agent.server_backups import ServerBackups
@@ -1130,6 +1130,24 @@ def test_damaged_backups_do_not_count(vault):
 def test_only_files_of_backups_are_fetched(vault, name, path):
     with pytest.raises(Refused):
         ServerBackups(vault).place_of(name, path)
+
+
+def test_music_that_is_there_is_read_once(vault, monkeypatch):
+    kept = ServerBackups(vault)
+    path = f"sounds/{uuid.uuid4()}/{uuid.uuid4()}.mp3"
+    place = kept.place_of("2026-01-01T000000Z", path)
+    place.parent.mkdir(parents=True)
+    place.write_bytes(b"music")
+    music, other = (hashlib.sha256(data).hexdigest() for data in (b"music", b"other"))
+    assert not kept.needs(place, 5, music)
+    with monkeypatch.context() as patch:
+        patch.setattr(server_backups, "checksum", None)
+        assert not kept.needs(place, 5, music)
+        with pytest.raises(Refused, match="has changed"):
+            kept.needs(place, 5, other)
+    place.write_bytes(b"other")
+    os.utime(place, ns=(0, 0))
+    assert not kept.needs(place, 5, other)
 
 
 # --- a server that was taken over ---

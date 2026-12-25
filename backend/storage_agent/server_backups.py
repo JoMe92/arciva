@@ -47,6 +47,8 @@ class ServerBackups:
         #: When somebody said that fewer photos are right.
         self._agreed_at = agreed_at
         self.folder = vault.folder / BACKUPS
+        #: Size, time of the change and checksum of what all backups share.
+        self._read: dict[Path, tuple[int, int, str]] = {}
 
     def place_of(self, name: str, path: str) -> Path:
         """Where a file of a backup goes. Raises `Refused` for any other name."""
@@ -65,12 +67,27 @@ class ServerBackups:
         """Raises `Refused` instead of replacing anything."""
         if not place.exists():
             return True
-        if place.stat().st_size == size and checksum(place) == sha256:
-            return False
         if place.parent.suffix == ".part":
+            if place.stat().st_size == size and checksum(place) == sha256:
+                return False
             place.unlink()
             return True
+        if place.stat().st_size == size and self._checksum(place) == sha256:
+            return False
         raise Refused("A file that is there already has changed.")
+
+    def _checksum(self, place: Path) -> str:
+        """Reads a file only again if it has changed.
+
+        A lot of music on a slow drive takes longer than the server waits. The next
+        attempt goes on where this one ended.
+        """
+        about = place.stat()
+        size, changed, sha256 = self._read.get(place, (0, 0, ""))
+        if not sha256 or (size, changed) != (about.st_size, about.st_mtime_ns):
+            sha256 = checksum(place)
+            self._read[place] = about.st_size, about.st_mtime_ns, sha256
+        return sha256
 
     def finish(self, name: str) -> None:
         """Reads it again, and makes it count."""

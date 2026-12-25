@@ -39,6 +39,7 @@ _LATER = 300.0
 _REST_AFTER = 60.0
 _SOON = 1.0
 _ATTEMPTS = 3
+_LOOK_SECONDS = 2.0
 _PART = 1024 * 1024
 
 
@@ -54,8 +55,8 @@ class _Lost(Exception):
 class Status:
     """For the window of this computer, see `backend/desktop/helping.py`."""
 
-    #: connecting, ready, working, paused, resting, outdated, unreachable, foreign or
-    #: removed
+    #: connecting, ready, working, paused, resting, outdated, unreachable, foreign,
+    #: removed, paused_here or off_hours
     state: str = "connecting"
     in_work: int = 0
     done: int = 0
@@ -107,6 +108,7 @@ class HelperProgram:
         transport: httpx.AsyncBaseTransport | None = None,
         work: dict[str, tasks.Work] | None = None,
         graphics: Graphics | None = None,
+        reason_to_wait: Callable[[], str | None] = lambda: None,
     ) -> None:
         self._login = login
         self._folder = folder / "work"
@@ -122,6 +124,9 @@ class HelperProgram:
         self._awake = Awake()
         self._last_work = time.monotonic()
         self._graphics = graphics
+        self._reason_to_wait = reason_to_wait
+        self._waits: str | None = None
+        self._may_ask = asyncio.Event()
         self.status = Status(graphics=graphics.state.word if graphics else None)
 
     def _tell(self, **changes: Any) -> None:
@@ -193,15 +198,38 @@ class HelperProgram:
             tasks.limit_pixels(int(welcome["max_megapixels"]))
             running = _Running(client, float(welcome["renew_seconds"]))
             self._tell(state="ready", problem=None)
+            self._look_at_the_clock()
+            self._show_state(running)
             try:
                 async with asyncio.TaskGroup() as group:
                     for kind, work in self._work.items():
                         group.create_task(self._ask(running, kind, work))
                     group.create_task(self._rest())
+                    group.create_task(self._keep_hours(running))
             except BaseExceptionGroup as group:
                 raise _most_important(group) from group
             finally:
                 await self._say_goodbye()
+
+    def _look_at_the_clock(self) -> None:
+        self._waits = self._reason_to_wait()
+        if self._waits:
+            self._may_ask.clear()
+        else:
+            self._may_ask.set()
+
+    async def _keep_hours(self, running: _Running) -> None:
+        """What is in work is finished. Then the server hears that others have to."""
+        said_goodbye = False
+        while True:
+            if not self._waits or self.status.in_work:
+                said_goodbye = False
+            elif not said_goodbye:
+                said_goodbye = True
+                await self._say_goodbye()
+            await asyncio.sleep(_LOOK_SECONDS)
+            self._look_at_the_clock()
+            self._show_state(running)
 
     async def _say_goodbye(self) -> None:
         """So that others get the work at once."""
@@ -238,6 +266,7 @@ class HelperProgram:
         async with asyncio.TaskGroup() as group:
             while True:
                 await places.acquire()
+                await self._may_ask.wait()
                 if (left := running.later.get(kind, 0) - time.monotonic()) > 0:
                     await asyncio.sleep(left)
                 asked = time.monotonic()
@@ -266,6 +295,8 @@ class HelperProgram:
         reasons = set(running.refused.values())
         if self.status.in_work:
             state = "working"
+        elif self._waits:
+            state = self._waits
         elif len(running.refused) == len(self._work) and reasons != {"off"}:
             order = ("outdated", "paused", "resting")
             state = next((reason for reason in order if reason in reasons), "ready")
@@ -325,6 +356,8 @@ class HelperProgram:
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code >= 500:
                 raise
+            if exc.response.status_code == 413:
+                return {"state": "failed", "reason": "The result is too large to send."}
             # The photo was deleted in the meantime, for example.
             logger.info("the server refuses a file: %s", exc.response.status_code)
             return {"state": "back"}

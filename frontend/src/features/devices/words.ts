@@ -14,6 +14,10 @@ export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
     name: 'Export photos',
     hint: 'The server puts the finished photos together.',
   },
+  combine: {
+    name: 'Make films and merge photos',
+    hint: 'Each film, HDR photo or panorama is one piece of work.',
+  },
 }
 
 /** How much the state asks for: none, attention, or that all is well. */
@@ -57,6 +61,10 @@ export const systemName = (system: string | null) => (system ? (SYSTEMS[system] 
 export const photos = (count: number) =>
   count === 1 ? '1 photo' : `${count.toLocaleString('en')} photos`
 
+/** A film is not a photo. */
+export const pieces = (count: number, kind: WorkKind) =>
+  kind === 'combine' ? count.toLocaleString('en') : photos(count)
+
 export function timeLeft(seconds: number): string {
   if (seconds < 90) return 'about a minute left'
   const minutes = Math.round(seconds / 60)
@@ -90,4 +98,10 @@ export const HELPING_STATES: Record<
   },
   removed: { word: 'Removed', tone: 'warning' },
   stopped: { word: 'Off', tone: 'quiet' },
+  paused_here: { word: 'Paused', tone: 'quiet', hint: 'Paused on this computer.' },
+  off_hours: {
+    word: 'Waiting',
+    tone: 'quiet',
+    hint: 'It is not one of the hours at which this computer helps.',
+  },
 }

@@ -15,7 +15,8 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from ..storage import PosixStorage, replace_patiently
+from ..files import replace_patiently
+from ..storage import PosixStorage
 from . import modern_photos, videos
 from .raw_reader import RawReaderService
 

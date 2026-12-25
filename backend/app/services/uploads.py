@@ -21,7 +21,8 @@ from starlette.requests import ClientDisconnect
 from .. import models, schemas
 from ..imaging import sha256_file
 from ..schema_utils import ensure_preview_columns
-from ..storage import PosixStorage, replace_patiently
+from ..files import replace_patiently
+from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder

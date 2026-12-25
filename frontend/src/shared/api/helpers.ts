@@ -1,7 +1,7 @@
 import { request } from './request'
 
 /** What other computers can do for this server. */
-export type WorkKind = 'develop' | 'recognize' | 'render'
+export type WorkKind = 'develop' | 'recognize' | 'render' | 'combine'
 
 export type HelperState = 'working' | 'ready' | 'paused' | 'outdated' | 'resting' | 'away'
 
@@ -76,6 +76,8 @@ export type Helping = {
     | 'foreign'
     | 'removed'
     | 'stopped'
+    | 'paused_here'
+    | 'off_hours'
     | null
   in_work: number
   done: number
@@ -83,6 +85,10 @@ export type Helping = {
   version: string
   server_version: string | null
   problem: string | null
+  /** Paused at this computer, such as next to the clock of Windows. */
+  paused: boolean
+  /** When it helps, such as "22:00-07:00". Null for all hours. */
+  hours: string | null
   /** Whether it may use the graphics card, and what became of that. */
   graphics: boolean
   graphics_state: 'untried' | 'used' | 'unusable' | null
@@ -126,5 +132,7 @@ export const changeHelping = (change: {
   active?: boolean
   with_computer?: boolean
   graphics?: boolean
+  paused?: boolean
+  hours?: string | null
 }) => send<Helping>('/v1/helping', 'PATCH', change)
 export const stopHelping = () => send<{ server_knows: boolean }>('/v1/helping', 'DELETE')

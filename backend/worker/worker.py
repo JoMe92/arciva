@@ -38,6 +38,7 @@ from backend.app.services import (
     broken_photos,
     creations,
     edit_images,
+    fresh_originals,
     galleries,
     helpers,
     jobs,
@@ -871,6 +872,7 @@ async def startup(ctx):
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
+    ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
@@ -920,6 +922,7 @@ _LOOPS = (
     "backups",
     "previews",
     "waking",
+    "fresh",
 )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 import sqlite3
 import uuid
 from contextlib import closing
@@ -478,3 +479,26 @@ async def test_two_backups_in_the_same_second(servers, monkeypatch):
     first, _ = await backups.make()
     second, _ = await backups.make()
     assert second.made_at > first.made_at
+
+
+@pytest.mark.asyncio
+async def test_a_backup_from_a_raspberry_pi(servers):
+    """CI runs this on x64, Windows and macOS. The backup was made on ARM."""
+    _, new = servers
+    drive = Path(new.settings.originals_dir)
+    shutil.rmtree(drive)
+    shutil.copytree(Path(__file__).parent / "fixtures/drive-of-an-arm-server", drive)
+    new.use()
+    [backup] = backups.found_in(drive / backups.FOLDER)
+    result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
+    assert result == (0, 0, 0, [])
+    assert new.state() == LocationState.CONNECTED
+    async with new.session() as db:
+        [photo] = await db.scalars(select(models.Asset))
+        assert photo.metadata_json == {"Make": "Ünï"}
+        user = await db.get(models.User, photo.user_id)
+        assert user.email == "anna@example.com"
+        assert await lost_previews.make_again(db, photo, new.storage)
+    original = new.storage.path_from_key(photo.storage_uri)
+    assert backup_restore.sha256_file(original) == photo.sha256
+    assert (new.storage.edit_images(photo.id) / "mask.png").read_bytes() == b"mask"

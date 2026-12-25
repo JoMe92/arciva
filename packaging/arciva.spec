@@ -35,6 +35,7 @@ analysis = Analysis(
         "backend.app.decoding.pictures",
         *collect_submodules("uvicorn"),
         *collect_submodules("av"),
+        *(["pystray._win32"] if sys.platform == "win32" else []),
         *(["qtpy", "PySide6.QtWebEngineWidgets"] if sys.platform == "linux" else []),
     ],
     excludes=["tkinter", "matplotlib", "pytest", "IPython"],

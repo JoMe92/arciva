@@ -25,6 +25,7 @@ from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
 from ..db import SessionLocal
 from ..originals import LocationState
 from ..storage import ORIGINALS_KEY, PosixStorage
+from . import fresh_originals
 from .annotations import sidecar_path
 
 logger = logging.getLogger("arciva.places")
@@ -219,9 +220,9 @@ async def store_new(
         except BaseException:
             await asyncio.to_thread(_release, storage, key)
             raise
-    await asyncio.to_thread(
-        storage.move_to_originals, received, storage.path_from_key(key)
-    )
+    target = storage.path_from_key(key)
+    await asyncio.to_thread(fresh_originals.keep, storage, asset.id, received, target)
+    await asyncio.to_thread(storage.move_to_originals, received, target)
 
 
 def _notes(storage: PosixStorage) -> Path:

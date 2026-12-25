@@ -13,7 +13,8 @@ from backend.app import schemas
 from backend.app.constants import RAW_EXTENSIONS
 from backend.app.decoding import pool
 from backend.app.services import helpers, photo_scan, raw_development, shared_work
-from backend.app.services import export_jobs, recognition_models, renderings
+from backend.app.services import creation_film, export_jobs, makings, photo_merges
+from backend.app.services import recognition_models, renderings
 from backend.app.services.derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
 
 #: What developing one photo of 45 megapixels needs, with its previews.
@@ -67,6 +68,31 @@ def render(folder: Path, details: dict[str, Any]) -> Result:
         int(details["metadata_bytes"]),
     )
     return Result({}, (renderings.RESULT,))
+
+
+def combine(folder: Path, details: dict[str, Any]) -> Result:
+    target = folder / makings.RESULT
+    working = folder / "working"
+    working.mkdir()
+    if details["task"] == makings.FILM:
+        document = schemas.CreationDocument.model_validate(details["document"])
+        photos = {
+            item.asset_id: folder / str(item.asset_id)
+            for page in document.pages
+            for item in page.items
+            if isinstance(item, schemas.CreationPhoto)
+        }
+        *_, film = creation_film.write_film(document, photos, working, "film")
+        film.replace(target)
+    else:
+        sources = []
+        for number, photo in enumerate(details["photos"]):
+            path = folder / f"photo-{number}"
+            path = path.rename(path.with_suffix(photo["suffix"]))
+            sources.append((photo["name"], path, int(photo["turn"]), photo["focal"]))
+        kind, shape = details["kind"], details["shape"]
+        photo_merges.merge_files(sources, kind, shape, working, target)
+    return Result({}, (makings.RESULT,))
 
 
 def recognize(folder: Path, details: dict[str, Any]) -> Result:
@@ -123,6 +149,8 @@ def all_work() -> dict[str, Work]:
         helpers.DEVELOP: Work(develop, at_once),
         # Somebody waits for these, so they do not wait for all others.
         helpers.RENDER: Work(render, max(1, at_once // 2)),
+        # Each takes all cores and up to 1.5 GB.
+        helpers.COMBINE: Work(combine, 1),
         # The models take turns anyway, as each of them uses several cores.
         helpers.RECOGNIZE: Work(recognize, 1, recognition_models.release),
     }

@@ -146,6 +146,28 @@ Helpers SHALL render the photos of an export if one is there when it begins, and
 - **WHEN** a helper fails with a photo or sends something that is not a picture of the chosen format
 - **THEN** another computer or the server renders it
 
+### Requirement: Films and merges
+Helpers SHALL be able to make films and to merge photos to HDR or a panorama, each as one piece of work. The server SHALL do so itself if no helper is there, if none takes it within a minute, if it fails there, or if merging takes longer than 15 minutes. If photos do not fit together, the reason SHALL be the same as without a helper.
+
+#### Scenario: Film on a small server
+- **WHEN** a film is made while a helper is connected
+- **THEN** the helper encodes it, and the server stays fast for its users
+
+#### Scenario: Helper disappears
+- **WHEN** the helper disappears or sends something that is neither a film nor a photo
+- **THEN** the server makes it, and nobody has to try again
+
+### Requirement: Hours
+The user of a helper SHALL be able to limit it to certain hours, also over midnight, and to pause it there. It SHALL finish what it has in work, and tell the server at once that others have to do the rest.
+
+#### Scenario: End of the night
+- **WHEN** the hours of a helper end while it develops a photo
+- **THEN** the photo is finished and stored, and the server does the next ones
+
+#### Scenario: Sign next to the clock
+- **WHEN** a helper works on Windows while the window is closed
+- **THEN** a sign next to the clock shows what it does, and its menu can pause it
+
 ### Requirement: Graphics card
 A helper SHALL be able to use its graphics card to recognise people and things, if its user has turned that on. It SHALL try the card in another process first, compare its results with those of the processor, and use the processor if they differ, if the card is slower or if it does not answer. The window SHALL say which one is used and why. A server SHALL NOT use a graphics card.
 

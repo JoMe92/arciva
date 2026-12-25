@@ -123,6 +123,8 @@ const HELPING: Helping = {
   version: '1.0.0',
   server_version: null,
   problem: null,
+  paused: false,
+  hours: null,
   graphics: false,
   graphics_state: null,
   graphics_note: null,
@@ -360,6 +362,36 @@ describe('this computer as a helper', () => {
     fireEvent.click(card)
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(vi.mocked(changeHelping).mock.calls[0][0]).toEqual({ graphics: true })
+  })
+
+  it('helps at certain hours, and goes on after a pause', async () => {
+    const connected: Helping = {
+      ...HELPING,
+      connected: true,
+      server: 'http://pi',
+      state: 'paused_here',
+      paused: true,
+    }
+    vi.mocked(fetchHelping).mockResolvedValue(connected)
+    vi.mocked(changeHelping).mockImplementation(async (change) => ({ ...connected, ...change }))
+    show()
+    fireEvent.click(await screen.findByRole('switch', { name: /^Only at certain hours/ }))
+    const until = await screen.findByLabelText('Until')
+    expect(until).toHaveValue('07:00')
+    await waitFor(() => expect(until).toBeEnabled())
+    fireEvent.blur(until, { target: { value: '22:00' } })
+    fireEvent.blur(until, { target: { value: '' } })
+    fireEvent.blur(until, { target: { value: '06:30' } })
+    await waitFor(() => expect(screen.getByLabelText('Until')).toHaveValue('06:30'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Go on' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }))
+    await waitFor(() =>
+      expect(vi.mocked(changeHelping).mock.calls.map(([change]) => change)).toEqual([
+        { hours: '22:00-07:00' },
+        { hours: '22:00-06:30' },
+        { paused: false },
+      ])
+    )
   })
 
   it('stops helping, and says if the server does not know', async () => {

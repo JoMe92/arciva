@@ -8,6 +8,8 @@ Arciva can keep the originals on a network drive (NAS) or a USB disk, and everyt
 
 Browsing, searching and the normal view need only the server. The other drive is used for imports, full size, RAW profiles and exports. It needs no SSD. Connect both by cable.
 
+If at least 10 GB are free on the server, it also keeps a copy of each new RAW photo until it is developed, so that nothing has to be loaded from the other drive again. These copies in `media/fresh` disappear by themselves.
+
 Previews need about 0.5 MB for a JPEG and 5 MB for a RAW photo.
 
 ## 1. Connect the drive

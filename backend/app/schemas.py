@@ -2760,7 +2760,7 @@ class MergedPhoto(BaseModel):
 
 # --- other computers that help this server ---
 
-HelperKind = Literal["develop", "recognize", "render"]
+HelperKind = Literal["develop", "recognize", "render", "combine"]
 
 
 class HelperProgram(BaseModel):
@@ -2942,6 +2942,8 @@ class Helping(BaseModel):
             "foreign",
             "removed",
             "stopped",
+            "paused_here",
+            "off_hours",
         ]
     ] = None
     in_work: int = 0
@@ -2950,6 +2952,10 @@ class Helping(BaseModel):
     version: str = ""
     server_version: Optional[str] = None
     problem: Optional[str] = None
+    # Paused at this computer, such as next to the clock of Windows.
+    paused: bool = False
+    # When it helps, such as "22:00-07:00". Null for all hours.
+    hours: Optional[str] = None
     # Whether it may use the graphics card, and what became of that.
     graphics: bool = False
     graphics_state: Optional[Literal["untried", "used", "unusable"]] = None
@@ -2967,6 +2973,18 @@ class HelpingChange(BaseModel):
     active: Optional[bool] = None
     with_computer: Optional[bool] = None
     graphics: Optional[bool] = None
+    paused: Optional[bool] = None
+    # Null for all hours.
+    hours: Optional[str] = Field(
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$"
+    )
+
+    @field_validator("hours")
+    @classmethod
+    def _are_hours(cls, hours: str | None) -> str | None:
+        if hours and hours[:5] == hours[6:]:
+            raise ValueError("Both times are the same.")
+        return hours
 
 
 class HelpingEnded(BaseModel):

@@ -24,7 +24,7 @@ from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
 from ..storage import PosixStorage
-from . import helpers, leases
+from . import fresh_originals, helpers, leases
 from .dedup import adopt_duplicate_asset
 from .derivatives import (
     DERIVATIVE_SIZES,
@@ -202,8 +202,9 @@ async def source_of(db: AsyncSession, asset_id: UUID) -> Source | None:
     )
     if asset is None:
         return None
+    original = storage.path_from_key(asset.storage_uri or "")
     return Source(
-        storage.path_from_key(asset.storage_uri or ""),
+        await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),
         asset.turn or 0,
     )

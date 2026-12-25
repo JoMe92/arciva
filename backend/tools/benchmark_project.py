@@ -33,6 +33,7 @@ OTHER_PROJECT = uuid.UUID(int=3)
 PAGE = 4096
 BATCH = 500
 PROJECT_FILES = 10_900
+#: Of the files in a project of this size.
 PAIRS = 4_000
 #: Names that two JPEG files of the project have.
 TWICE = 900
@@ -47,9 +48,10 @@ def _time(value: datetime) -> str:
 def _names(files: int) -> list[str]:
     """The files of the project: pairs, names that exist twice, and single files."""
     names = []
-    for number in range(PAIRS):
+    pairs, twice = (part * files // PROJECT_FILES for part in (PAIRS, TWICE))
+    for number in range(pairs):
         names += [f"IMG_{number:05d}.CR3", f"IMG_{number:05d}.JPG"]
-    names += [f"DSC_{number:05d}.JPG" for number in range(TWICE) for _ in range(2)]
+    names += [f"DSC_{number:05d}.JPG" for number in range(twice) for _ in range(2)]
     names += [f"P{number:07d}.JPG" for number in range(files - len(names))]
     return names
 
@@ -61,8 +63,8 @@ def _insert(db: sqlite3.Connection, table: str, rows: list[dict[str, Any]]) -> N
         db.executemany(f"INSERT INTO {table} ({names}) VALUES ({values})", rows)
 
 
-def _files(photos: int) -> Iterator[tuple[int, str, bool]]:
-    project = _names(PROJECT_FILES)
+def _files(photos: int, files: int) -> Iterator[tuple[int, str, bool]]:
+    project = _names(files)
     for number in range(photos):
         place = number - FIRST_OF_PROJECT
         if 0 <= place < len(project):
@@ -71,7 +73,7 @@ def _files(photos: int) -> Iterator[tuple[int, str, bool]]:
             yield number, f"L{number % 10000:04d}.JPG", False
 
 
-def _fill(path: Path, photos: int) -> None:
+def _fill(path: Path, photos: int, files: int) -> None:
     chance = random.Random(1)
     db = sqlite3.connect(path)
     db.execute("PRAGMA synchronous = OFF")
@@ -189,7 +191,7 @@ def _fill(path: Path, photos: int) -> None:
         )
         db.commit()
 
-    for file in _files(photos):
+    for file in _files(photos, files):
         batch.append(file)
         if len(batch) == BATCH:
             write()
@@ -324,7 +326,7 @@ async def _main(args: argparse.Namespace) -> None:
     await ensure_base_schema()
     print(f"schema ready after {time.perf_counter() - start:.1f} s", flush=True)
     if _is_empty(path):
-        _fill(path, args.photos)
+        _fill(path, args.photos, args.files)
         print(f"filled after {time.perf_counter() - start:.0f} s", flush=True)
         # Brings the filled tables to where a running server has them.
         from backend.app.db import engine
@@ -344,6 +346,9 @@ async def _main(args: argparse.Namespace) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--photos", type=int, default=54_000)
+    parser.add_argument(
+        "--files", type=int, default=PROJECT_FILES, help="in the measured project"
+    )
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--output", type=Path, help="writes the numbers as JSON")

@@ -72,6 +72,25 @@ The open photo SHALL stay open when the list changes and still contains it.
 - **WHEN** a photo is open and a filter removes photos before it
 - **THEN** the same photo is open
 
+### Requirement: Pairs are found when photos change
+The RAW and the JPEG file of a shot SHALL become a pair when they arrive in a project, come back, are removed, or get another name. Reading a project SHALL NOT look for pairs. Only files with the same name as a changed one SHALL be compared.
+
+#### Scenario: Files arrive one after the other or at the same time
+- **WHEN** both files of a shot are imported, in any order
+- **THEN** they are a pair as soon as both are in the project
+
+#### Scenario: The AI rates a photo
+- **WHEN** a photo changes in another way, such as an AI rating
+- **THEN** no pairs are looked for
+
+#### Scenario: Names that exist several times
+- **WHEN** a project has several JPEG or several RAW files with the same name in the same folder
+- **THEN** they stay single photos, and the log has one line with the number of such names
+
+#### Scenario: Libraries of earlier versions
+- **WHEN** photos arrived before the update, but their project was not opened since
+- **THEN** the worker finds their pairs after its next start
+
 ### Requirement: Large projects open quickly
 The first photos of a project SHALL be shown without waiting for the complete list. On a Raspberry Pi 5, the server SHALL create the complete list of 5,000 photos in less than half a second.
 

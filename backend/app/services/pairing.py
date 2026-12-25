@@ -4,11 +4,22 @@ import asyncio
 import logging
 import os
 from datetime import datetime, timedelta
-from typing import Dict, List, NamedTuple, Sequence, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
 from weakref import WeakValueDictionary
 
-from sqlalchemy import String, func, select, type_coerce, update
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    and_,
+    func,
+    literal_column,
+    or_,
+    select,
+    type_coerce,
+    update,
+)
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -18,6 +29,11 @@ from .folders import origin_condition, shot_folders
 from .metadata_states import has_rating
 
 logger = logging.getLogger("arciva.pairing")
+
+#: Setting that is there once all projects of an earlier version have their pairs.
+PAIRS_MATCHED = "project_pairs_matched"
+_WITH_REMOVED = {"include_deleted": True}
+_ATTEMPTS = 3
 
 
 def _split(filename: str | None) -> tuple[str | None, str | None]:
@@ -82,14 +98,19 @@ class _Photo(NamedTuple):
     original_filename: str
 
 
-# A project can have thousands of photos and this runs whenever it is opened, so ids
-# stay the text that SQLite has until they are needed.
+# A project can have thousands of photos, so ids stay the text that SQLite has until
+# they are needed.
 _COLUMNS = (
     type_coerce(models.ProjectAsset.id, String).label("link_id"),
     type_coerce(models.ProjectAsset.pair_id, String).label("pair_id"),
     type_coerce(models.Asset.id, String).label("photo_id"),
     models.Asset.original_filename,
 )
+
+
+def _uuid(value: str | UUID) -> UUID:
+    # asyncpg has its own class for them, whatever the column claims to be.
+    return UUID(str(value))
 
 
 def _key(user_id: UUID) -> str:
@@ -211,35 +232,193 @@ async def _share_ratings(db: AsyncSession, pairs: List[Tuple[_Link, _Link]]) -> 
                 setattr(state, name, getattr(rated[0], name))
 
 
-#: Two requests that find the same new pair would both add it.
+#: With more names, all photos of the project are compared at once.
+_MOST_NAMES = 200
+#: SQLite limits the number of values in one statement.
+_BATCH = 500
+#: Two changes that find the same new pair would both add it.
 _syncing: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 
 
+class Changed(NamedTuple):
+    """Photos of a project whose pairs may be other ones now."""
+
+    project_id: UUID
+    user_id: UUID
+    asset_ids: set[UUID]
+    names: set[str]
+
+
+async def places_of(
+    db: AsyncSession, asset_ids: Iterable[UUID], project_id: UUID | None = None
+) -> list[Changed]:
+    """Where the photos are, to match them after they are deleted. Without a project,
+    in all of them."""
+    link, asset = models.ProjectAsset, models.Asset
+    query = select(
+        link.project_id, link.user_id, asset.id, asset.original_filename
+    ).join(asset, asset.id == link.asset_id)
+    if project_id is not None:
+        query = query.where(link.project_id == project_id)
+    places: dict[UUID, Changed] = {}
+    ids = list(dict.fromkeys(asset_ids))
+    for start in range(0, len(ids), _BATCH):
+        rows = await db.execute(
+            query.where(link.asset_id.in_(ids[start : start + _BATCH])),
+            execution_options=_WITH_REMOVED,
+        )
+        for project, user_id, asset_id, name in rows:
+            place = places.setdefault(project, Changed(project, user_id, set(), set()))
+            place.asset_ids.add(asset_id)
+            place.names.add(name)
+    return list(places.values())
+
+
+async def match_again(db: AsyncSession, places: Iterable[Changed]) -> None:
+    """Call it after the commit: of two files that arrive at the same time, the one
+    that is saved last then finds the other."""
+    for place in places:
+        await _sync(db, place.project_id, place)
+
+
+async def pair_photos(
+    db: AsyncSession, asset_ids: Iterable[UUID], project_id: UUID | None = None
+) -> None:
+    """Match photos that arrived in projects, came back or were removed."""
+    await match_again(db, await places_of(db, asset_ids, project_id))
+
+
 async def sync_project_pairs(db: AsyncSession, project_id: UUID) -> None:
+    """Match all photos of a project."""
+    await _sync(db, project_id, None)
+
+
+async def match_all_projects(db: AsyncSession) -> None:
+    """For libraries from versions that matched photos when a project was opened."""
+    if await get_app_setting(db, PAIRS_MATCHED):
+        return
+    projects = (await db.scalars(select(models.Project.id))).all()
+    for project_id in projects:
+        await sync_project_pairs(db, project_id)
+    await set_app_setting(db, PAIRS_MATCHED, True)
+    await db.commit()
+
+
+async def _sync(db: AsyncSession, project_id: UUID, changed: Changed | None) -> None:
     lock = _syncing.setdefault(project_id, asyncio.Lock())
     async with lock:
-        if await _update_pairs(db, project_id):
-            await db.commit()
+        # What the caller has loaded must not expire if this has to start again.
+        async with AsyncSession(db.bind, expire_on_commit=False) as own:
+            for attempt in range(_ATTEMPTS):
+                try:
+                    if await _update_pairs(own, project_id, changed):
+                        await own.commit()
+                    return
+                except (IntegrityError, OperationalError):
+                    # The API and the worker found the same pair.
+                    await own.rollback()
+                    if attempt == _ATTEMPTS - 1:
+                        raise
 
 
-async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
-    """Whether there was something to change."""
-    raw_rows = (
-        await db.execute(
-            select(*_COLUMNS)
-            .select_from(models.ProjectAsset)
-            .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
-            .where(models.ProjectAsset.project_id == project_id)
+def _name_condition(names: set[str], dialect: str) -> ColumnElement[bool] | None:
+    """Photos with one of the names and any extension, None if only a look at all
+    photos can tell.
+
+    Spaces around a name do not count, but only those of the changed photos are seen.
+    """
+    stems = set()
+    for name in names:
+        stem = os.path.splitext(name)[0]
+        # SQLite only knows the capital letters of English.
+        if (
+            not stem.isascii()
+            or stem != stem.strip()
+            or not {"/", "\\"}.isdisjoint(stem)
+            or len(stem) >= models.FILE_NAME_LENGTH
+        ):
+            return None
+        stems.add(stem.lower())
+    if len(stems) > _MOST_NAMES:
+        return None
+    column: ColumnElement[str] = literal_column(models.FILE_NAME, String)
+    if dialect == "postgresql":
+        column = column.collate("C")
+    # "/" is the character after ".".
+    return or_(
+        *(and_(column >= f"{stem}.", column < f"{stem}/") for stem in sorted(stems))
+    )
+
+
+async def _possible_photos(
+    db: AsyncSession, project_id: UUID, changed: Changed
+) -> set[UUID] | None:
+    """All photos whose pair may be another one now, None for the whole project."""
+    names = _name_condition(changed.names, db.get_bind().dialect.name)
+    if names is None:
+        return None
+    found = set(changed.asset_ids)
+    found.update(
+        await db.scalars(
+            select(models.Asset.id).where(
+                models.Asset.user_id == changed.user_id, names
+            ),
+            execution_options=_WITH_REMOVED,
         )
-    ).all()
+    )
+    for pair in await _known_pairs(db, project_id, found):
+        found.update((pair.jpeg_asset_id, pair.raw_asset_id))
+    return found
+
+
+async def _known_pairs(
+    db: AsyncSession, project_id: UUID, asset_ids: set[UUID] | None
+) -> list[models.ProjectAssetPair]:
+    pair = models.ProjectAssetPair
+    query = select(pair).where(pair.project_id == project_id)
+    if asset_ids is None:
+        return list(await db.scalars(query))
+    found: dict[UUID, models.ProjectAssetPair] = {}
+    ids = list(asset_ids)
+    for start in range(0, len(ids), _BATCH):
+        batch = ids[start : start + _BATCH]
+        for column in (pair.jpeg_asset_id, pair.raw_asset_id):
+            rows = await db.scalars(query.where(column.in_(batch)))
+            found.update((row.id, row) for row in rows)
+    return list(found.values())
+
+
+async def _update_pairs(
+    db: AsyncSession, project_id: UUID, changed_photos: Changed | None
+) -> bool:
+    """Whether there was something to change."""
+    asset_ids: set[UUID] | None = None
+    if changed_photos:
+        asset_ids = await _possible_photos(db, project_id, changed_photos)
+    query = (
+        select(*_COLUMNS)
+        .select_from(models.ProjectAsset)
+        .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
+        .where(models.ProjectAsset.project_id == project_id)
+    )
+    if asset_ids is None:
+        raw_rows = list(await db.execute(query))
+    else:
+        raw_rows = []
+        ids = list(asset_ids)
+        for start in range(0, len(ids), _BATCH):
+            batch = ids[start : start + _BATCH]
+            raw_rows += await db.execute(
+                query.where(models.ProjectAsset.asset_id.in_(batch))
+            )
 
     files = [_split(row.original_filename) for row in raw_rows]
     # Without a RAW file there are no pairs, only links to pairs that were.
     has_raw = any(kind == "raw" for _, kind in files)
     rows = [
         (
-            _Link(UUID(row.link_id), UUID(row.pair_id) if row.pair_id else None),
-            _Photo(UUID(row.photo_id), row.original_filename),
+            _Link(_uuid(row.link_id), _uuid(row.pair_id) if row.pair_id else None),
+            _Photo(_uuid(row.photo_id), row.original_filename),
             *file,
         )
         for row, file in zip(raw_rows, files)
@@ -247,7 +426,7 @@ async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
     ]
 
     # Cameras give the same names again, and exports keep those of their originals.
-    folders = await shot_folders(db, project_id) if rows else {}
+    folders = await shot_folders(db, project_id, asset_ids) if rows else {}
 
     buckets: Dict[str, Dict[str, List[Tuple[_Link, _Photo]]]] = {}
     display_names: Dict[str, str] = {}
@@ -272,51 +451,22 @@ async def _update_pairs(db: AsyncSession, project_id: UUID) -> bool:
             Tuple[_Link, _Photo],
         ],
     ] = {}
+    ambiguous = 0
     for key, bucket in buckets.items():
         jpeg_items = bucket["jpeg"]
         raw_items = bucket["raw"]
         if len(jpeg_items) == 1 and len(raw_items) == 1:
             targets[key] = (jpeg_items[0], raw_items[0])
         elif len(jpeg_items) > 1 or len(raw_items) > 1:
-            logger.warning(
-                "pairing: skipped basename=%s project=%s jpeg_count=%s " "raw_count=%s",
-                display_names.get(key, key),
-                project_id,
-                len(jpeg_items),
-                len(raw_items),
-            )
-
-    if not targets:
-        # Clear stale pair references if necessary.
-        existing_pairs = (
-            (
-                await db.execute(
-                    select(models.ProjectAssetPair).where(
-                        models.ProjectAssetPair.project_id == project_id
-                    )
-                )
-            )
-            .scalars()
-            .all()
+            ambiguous += 1
+    if ambiguous:
+        logger.warning(
+            "pairing: skipped names=%s project=%s, several files have the same name",
+            ambiguous,
+            project_id,
         )
-        if not existing_pairs:
-            return False
-        await _set_pairs(db, {link.id: None for link, *_ in rows if link.pair_id})
-        for pair in existing_pairs:
-            await db.delete(pair)
-        return True
 
-    existing_pairs = (
-        (
-            await db.execute(
-                select(models.ProjectAssetPair).where(
-                    models.ProjectAssetPair.project_id == project_id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
+    existing_pairs = await _known_pairs(db, project_id, asset_ids)
     existing_by_key = {pair.basename.lower(): pair for pair in existing_pairs}
     existing_by_asset: Dict[UUID, models.ProjectAssetPair] = {}
     for pair in existing_pairs:

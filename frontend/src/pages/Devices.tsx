@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import { useAuth } from '../features/auth/AuthContext'
 import LoggedIn from '../features/auth/Devices'
+import BackupCard from '../features/devices/BackupCard'
 import ConnectDialog from '../features/devices/ConnectDialog'
 import DeviceMap from '../features/devices/DeviceMap'
 import HelpAnother from '../features/devices/HelpAnother'
@@ -60,6 +61,7 @@ function OfTheServer() {
         )}
       </section>
       <WorkList data={data} />
+      <BackupCard />
       {connecting ? (
         <ConnectDialog
           helpers={data.helpers}

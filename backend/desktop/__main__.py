@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import multiprocessing
 import os
 import signal
@@ -39,10 +40,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "helper", "menu"],
+        choices=["window", "serve", "helper", "restore", "menu"],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
         "helper: work on the photos of an Arciva on another computer. "
+        "restore: bring back the last backup, or take over from another server. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
@@ -69,6 +71,14 @@ def _parser() -> argparse.ArgumentParser:
         "--disconnect", action="store_true", help="end the connection for good"
     )
     helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
+    restore = parser.add_argument_group("restore")
+    restore.add_argument(
+        "--from", dest="source", type=Path, help="the folder with the backups"
+    )
+    restore.add_argument("--list", action="store_true", help="only show the backups")
+    restore.add_argument(
+        "--replace", action="store_true", help="replace what this Arciva has"
+    )
     parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -224,6 +234,10 @@ def main(arguments: list[str] | None = None) -> int:
             background=options.background,
         )
     prepare(data_dir)
+    if options.mode == "restore":
+        from backend.tools.restore_backup import bring_back
+
+        return asyncio.run(bring_back(options))
     if options.mode == "serve":
         return _serve(data_dir, options.host, options.port)
     return _window(data_dir, options.port, options.browser, options.check_window)

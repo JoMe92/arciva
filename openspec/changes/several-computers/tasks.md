@@ -2,11 +2,11 @@ Each part can be released on its own.
 
 ## 0. Before the first part
 - [ ] 0.1 Answer the open decisions in design.md
-- [ ] 0.2 Backup of database and masks to the storage every night (task 3.1 of `originals-on-network-storage`). Edits are only in the database. In one go for SQLite, `pg_dump` for PostgreSQL, checked before it counts, old ones removed, last good one in the settings
+- [x] 0.2 Backup of database and masks to the storage every night (task 3.1 of `originals-on-network-storage`). Edits are only in the database. In one go for SQLite, `pg_dump` for PostgreSQL, checked before it counts, old ones removed, last good one in the settings Built without `pg_dump`: always as an SQLite file, which every computer can read
 - [ ] 0.3 Try the originals on a real NAS, also pulling the cable (task 1.8 there)
 - [ ] 0.4 Measure on an idle Raspberry Pi and on the real workstation: developing, recognition, export, and the speed of the network. Correct design.md
-- [ ] 0.5 Restore such a backup on another computer, also from ARM to x64, and write the guide from it
-- [ ] 0.6 Compare drive and database after a restore, and offer unknown originals for import
+- [ ] 0.5 Restore such a backup on another computer, also from ARM to x64. The guide is written, and it was tried with two installations on one computer
+- [x] 0.6 Compare drive and database after a restore, and offer unknown originals for import They are imported at once
 - [x] 0.7 Decision record for one server with helpers
 
 ## 1. A helper for the work after an import
@@ -41,8 +41,8 @@ Each part can be released on its own.
 - [ ] 3.4 Measure whether zooming and profile previews are faster on a helper, and only then move them
 
 ## 4. A second server in reserve
-- [ ] 4.1 Send the backup of part 0 to the reserve every 15 minutes, with new previews and masks
-- [ ] 4.2 `arciva take-over`: restore and check, then a new identity on the drive, then compare the drive
-- [ ] 4.3 A server that finds a foreign identity says so and accepts no edits. Correct `--adopt` and the guide for moving
+- [x] 4.1 Send the backup of part 0 to the reserve every 15 minutes, with new previews and masks Instead: `BACKUP_INTERVAL_HOURS=1`, and any computer that reaches the drive is the reserve. Previews are made again
+- [x] 4.2 `arciva take-over`: restore and check, then a new identity on the drive, then compare the drive
+- [x] 4.3 A server that finds a foreign identity says so and accepts no edits. Correct `--adopt` and the guide for moving
 - [ ] 4.4 Exercise it, and write down how long it takes
 - [ ] 4.5 Decide whether the API should run several times. List of what stands against it in design.md

@@ -22,6 +22,7 @@ from .middleware import (
     SameOriginMiddleware,
     SecurityHeadersMiddleware,
     SignedInMiddleware,
+    TakenOverMiddleware,
     without_token,
 )
 from .routers import (
@@ -29,6 +30,7 @@ from .routers import (
     projects,
     uploads,
     assets,
+    backups,
     settings,
     hub,
     edit_versions,
@@ -254,6 +256,7 @@ def create_app() -> FastAPI:
             app, tracer_provider=tracer_provider, server_request_hook=hide_tokens
         )
 
+    app.add_middleware(TakenOverMiddleware)
     app.add_middleware(SignedInMiddleware)
     app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
@@ -298,6 +301,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(helpers.router)
+    app.include_router(backups.router)
     app.include_router(helper_work.router)
     app.include_router(helping.router)
     app.include_router(processing.router)

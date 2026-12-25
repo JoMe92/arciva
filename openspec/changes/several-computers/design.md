@@ -1,4 +1,4 @@
-State of the research: 25 December 2026, for version 0.50.0. Nothing of it is built yet. How others do it, and what was tried, is in [research.md](research.md).
+State of the research: 25 December 2026, for version 0.50.0. Built since then: helpers for developing and recognition, the backup every night and taking over, see [tasks.md](tasks.md). This page says how it was planned; the specifications in `openspec/specs` say how it is. How others do it, and what was tried, is in [research.md](research.md).
 
 ## In short
 

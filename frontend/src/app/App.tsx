@@ -8,6 +8,7 @@ import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
 import Agent from '../features/agent/Agent'
+import TakenOverNotice from '../features/devices/TakenOverNotice'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import ImportStatus from '../features/hub/components/ImportStatus'
@@ -79,6 +80,7 @@ const ProtectedApp: React.FC = () => {
       <LibraryUpdates />
       <PwaInstallPrompt />
       <NewDeviceNotice />
+      <TakenOverNotice />
     </>
   )
 }

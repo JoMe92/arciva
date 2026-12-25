@@ -2875,6 +2875,21 @@ class DevicesOut(BaseModel):
     work: list[WorkOut]
 
 
+class BackupOut(BaseModel):
+    """How safe the database is, for the owner."""
+
+    made_at: Optional[datetime] = None
+    size: Optional[int] = None
+    photos: Optional[int] = None
+    folder: Optional[str] = None
+    # Whether server and backups are on one disk, which can break.
+    same_disk: Optional[bool] = None
+    running: bool = False
+    problem: Optional[str] = None
+    interval_hours: int
+    late: bool = False
+
+
 class HelperChange(BaseModel):
     name: Optional[
         Annotated[

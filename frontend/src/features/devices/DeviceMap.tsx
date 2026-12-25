@@ -37,13 +37,14 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
     refetchInterval: 10_000,
   })
   const isThere = !place || place.state === 'connected'
+  const word = place?.state === 'taken_over' ? 'Used by another server' : 'Not connected'
   const works = data.work.some((work) => work.in_work_here)
   const parts: Part[] = [
     {
       Icon: DriveIcon,
       role: 'Photos',
       name: place?.chosen ? 'Drive of its own' : 'On the server',
-      word: isThere ? 'Connected' : 'Not connected',
+      word: isThere ? 'Connected' : word,
       tone: isThere ? 'good' : 'warning',
     },
     {

@@ -8,6 +8,19 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 
+private const val HEX = "0123456789abcdef"
+
+/** For the names of files. Each picture on the screen needs some, so `format` would be too slow. */
+internal fun hash(text: String): String {
+    val bytes = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+    val name = CharArray(2 * bytes.size)
+    bytes.forEachIndexed { index, byte ->
+        name[2 * index] = HEX[byte.toInt() shr 4 and 15]
+        name[2 * index + 1] = HEX[byte.toInt() and 15]
+    }
+    return String(name)
+}
+
 /** An answer of the server that is kept on this device. */
 class StoredAnswer(val path: String, val type: String, val savedAt: Long, private val file: File, private val start: Int) {
     val size get() = file.length() - start
@@ -30,8 +43,7 @@ class AnswerStore(private val folder: File) {
     enum class Kind { LIST, PICTURE }
 
     private fun fileOf(kind: Kind, path: String): File {
-        val key = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+        val key = hash(path)
         return File(folder, "${kind.name.lowercase()}/${key.take(2)}/$key")
     }
 

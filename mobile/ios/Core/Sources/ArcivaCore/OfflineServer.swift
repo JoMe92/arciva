@@ -64,11 +64,16 @@ public final class OfflineServer: @unchecked Sendable {
 
     private var store: AnswerStore? { owner.account.map(owner.store) }
 
-    /// Nil if this question is not for here: then the server has to be asked directly.
-    public func answer(_ path: String) async -> Answer? {
+    /// In an answer: when it was kept. In a question, `first` asks for a kept answer at once.
+    public static let kept = "X-Arciva-Kept"
+
+    /// Nil if this question is not for here: then the server has to be asked directly. With
+    /// `keptFirst`, nobody waits for the server if there is an older answer. The interface asks
+    /// again for the present one.
+    public func answer(_ path: String, keptFirst: Bool = false) async -> Answer? {
         switch Self.kind(of: path) {
         case .picture: return await picture(path)
-        case .list: return await list(path)
+        case .list: return await list(path, keptFirst)
         case nil: return nil
         }
     }
@@ -86,8 +91,9 @@ public final class OfflineServer: @unchecked Sendable {
         }
     }
 
-    private func list(_ path: String) async -> Answer {
+    private func list(_ path: String, _ keptFirst: Bool) async -> Answer {
         let stored = store?.find(.list, path)
+        if keptFirst, let stored { return answer(stored, Self.never) }
         guard mayTry() else { return stored.map { answer($0, Self.never) } ?? unavailable() }
         do {
             let got = try await ask(path, isQuick: stored != nil)
@@ -181,7 +187,7 @@ public final class OfflineServer: @unchecked Sendable {
     private func answer(_ stored: StoredAnswer, _ caching: String) -> Answer {
         let savedAt = String(Int(stored.savedAt.timeIntervalSince1970 * 1_000))
         return Answer(
-            status: 200, headers: ["Content-Type": stored.type, "Cache-Control": caching, "X-Arciva-Kept": savedAt],
+            status: 200, headers: ["Content-Type": stored.type, "Cache-Control": caching, Self.kept: savedAt],
             content: stored.content
         )
     }
@@ -210,7 +216,7 @@ public final class OfflineServer: @unchecked Sendable {
         "/auth/me",
         "/v1/projects(/\(id)(/assets(/order)?)?)?",
         "/v1/assets/\(id)(/projects|/profiles)?",
-        "/v1/image-hub/(assets|projects|dates|folders|facets)",
+        "/v1/image-hub/(assets(/compact)?|projects|dates|folders|facets)",
         "/v1/settings/(image-hub|pairs)", "/v1/looks", "/v1/smart-albums", "/v1/subjects",
         "/v1/creations(/\(id))?",
     ].joined(separator: "|")

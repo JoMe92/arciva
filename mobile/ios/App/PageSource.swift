@@ -101,7 +101,8 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
         else { return false }
         let key = ObjectIdentifier(task)
         questions[key] = Task { @MainActor in
-            let found = await server.answer(path)
+            let keptFirst = request.value(forHTTPHeaderField: OfflineServer.kept) != nil
+            let found = await server.answer(path, keptFirst: keptFirst)
             guard questions.removeValue(forKey: key) != nil else { return }
             answer(task, url, status: found?.status ?? 404, headers: found?.headers ?? [:], found?.content ?? Data())
         }

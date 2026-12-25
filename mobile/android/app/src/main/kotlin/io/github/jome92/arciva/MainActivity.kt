@@ -22,6 +22,8 @@ import io.github.jome92.arciva.phone.PhonePlugin
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        // A grid asks for more pictures at once than the 5 connections that Android keeps open.
+        System.setProperty("http.maxConnections", "16")
         val server = Server.saved(this)
         val (scheme, host) = (server ?: Server.NONE).split("://")
         config = CapConfig.Builder(this)

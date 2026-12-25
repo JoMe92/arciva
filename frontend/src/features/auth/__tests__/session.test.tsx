@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NEWER_ANSWER } from '../../../shared/api/early'
 import { request } from '../../../shared/api/request'
 import { exportSelectedPhotos } from '../../../shared/api/exports'
 import { initDirectUpload } from '../../../shared/api/uploads'
@@ -24,8 +25,8 @@ function Page() {
   return user ? (
     <>
       <p>{user.email}</p>
-      {Object.entries(ACTIONS).map(([name, act]) => (
-        <button key={name} onClick={() => void act().catch(() => {})}>
+      {Object.entries(ACTIONS).map(([name, run]) => (
+        <button key={name} onClick={() => void run().catch(() => {})}>
           {name}
         </button>
       ))}
@@ -75,5 +76,38 @@ describe('a session that ended on the server', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('Log in')).toBeTruthy()
     expect(forget).toHaveBeenCalledWith('arciva-shared')
+  })
+})
+
+describe('an app that starts with the account of last time', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  const startWith = async (now: Response) => {
+    await show()
+    vi.stubGlobal('fetch', async () => now)
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: '/auth/me' }))
+    })
+  }
+
+  it('shows the login if the session is over', async () => {
+    await startWith(Response.json({ detail: 'Not authenticated' }, { status: 401 }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+  })
+
+  it('shows what changed in the account', async () => {
+    await startWith(Response.json({ id: '1', email: 'new@example.com' }))
+    expect(await screen.findByText('new@example.com')).toBeTruthy()
+  })
+
+  it('forgets the photos of another account', async () => {
+    const clear = vi.spyOn(QueryClient.prototype, 'clear')
+    await startWith(Response.json({ id: '2', email: 'other@example.com' }))
+    expect(await screen.findByText('other@example.com')).toBeTruthy()
+    expect(clear).toHaveBeenCalled()
+    clear.mockRestore()
   })
 })

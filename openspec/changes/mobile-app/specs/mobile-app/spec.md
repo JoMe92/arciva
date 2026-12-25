@@ -121,6 +121,14 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **WHEN** the server cannot be reached
 - **THEN** the app starts, shows the projects, lists and pictures that it has got before, and says that there is no connection
 
+#### Scenario: Start with a connection
+- **WHEN** a user opens the app on the list of projects or the library, and the server can be reached
+- **THEN** the app shows at once what it got last time, asks the server meanwhile, and shows what is newer without a new start
+
+#### Scenario: Login that has ended
+- **WHEN** the app starts with what it got last time, and the server says that the login has ended
+- **THEN** the login is shown instead
+
 #### Scenario: Project for the way
 - **WHEN** a user chooses to keep a project on the phone
 - **THEN** all its photos can be opened and edited later without a connection, and new ones are added whenever the project is opened with one

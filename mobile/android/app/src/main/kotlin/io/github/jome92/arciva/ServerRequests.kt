@@ -32,7 +32,8 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
             // Films are played in parts, and downloads are not for the interface.
             isForServer(path) && (request.method != "GET" || request.isForMainFrame || request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }) -> refuse(origin)
             isForServer(path) -> request.url.encodedQuery.let { query ->
-                Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query")?.let(::response)
+                val keptFirst = request.requestHeaders.any { it.key.equals(OfflineServer.KEPT, ignoreCase = true) }
+                Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
             } ?: refuse(origin)
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
             else -> super.shouldInterceptRequest(view, request)

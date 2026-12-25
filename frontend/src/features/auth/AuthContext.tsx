@@ -4,6 +4,7 @@ import * as authApi from '../../shared/api/auth'
 import { forgetImport } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
 import { forgetAccount, keepFor } from '../../shared/offline'
@@ -52,6 +53,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       active = false
     }
   }, [])
+
+  // The app for phones starts with the account of last time. If the session is over,
+  // `SESSION_ENDED` shows the login.
+  useNewerAnswer('/auth/me', () => {
+    authApi.me().then(
+      (current) => {
+        if (user && user.id !== current.id) queryClient.clear()
+        setUser(current)
+      },
+      () => undefined
+    )
+  })
 
   useEffect(() => {
     if (!initializing) openOutbox(user?.id ?? null)

@@ -51,6 +51,7 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 | `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB. |
 | `OfflinePlugin.kt` | Projects on the phone, login and logout |
 
+- At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
 - A server that has not answered is asked again after 10 seconds, so pages do not wait for it.
 - The login of the last session counts. After a logout, nothing is left on the phone. If the login ends, nothing is shown until the next one.
 

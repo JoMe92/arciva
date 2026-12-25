@@ -78,6 +78,30 @@ final class OfflineTests: XCTestCase {
         XCTAssertEqual(changes, [false, true])
     }
 
+    func testShowsTheLastAnswerAtOnceIfTheInterfaceAsksForIt() async {
+        let list = "/v1/image-hub/assets/compact?mode=all&cursor=100"
+        func first(_ path: String) async -> String {
+            await String(decoding: offline.answer(path, keptFirst: true)?.content ?? Data(), as: UTF8.self)
+        }
+        // Nothing is kept yet, so it has to wait.
+        var got = await first("/auth/me")
+        XCTAssertEqual(got, #"{"id": "me"}"#)
+        got = await first(list)
+        XCTAssertEqual(got, #"["first"]"#)
+        text = "second"
+        let questions = asked.count
+        got = await first(list)
+        XCTAssertEqual(got, #"["first"]"#)
+        XCTAssertEqual(asked.count, questions)
+        await check(list, #"200 ["second"]"#)
+
+        // Nobody else sees it.
+        owner.account = "other"
+        text = "third"
+        got = await first(list)
+        XCTAssertEqual(got, #"["third"]"#)
+    }
+
     func testAsksForAPictureOnlyOnce() async {
         await get("/auth/me")
         await check(picture, "200 first")

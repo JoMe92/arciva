@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import java.io.File
-import java.security.MessageDigest
 
 /** What the server answered, for the server that the app is connected with. */
 object Offline {
@@ -57,10 +56,6 @@ object Offline {
                 settings(context).edit { putString("account", value) }
             }
 
-        override fun store(account: String): AnswerStore {
-            val name = MessageDigest.getInstance("SHA-256").digest("$origin $account".toByteArray())
-                .joinToString("") { "%02x".format(it) }
-            return AnswerStore(File(folder(context), name))
-        }
+        override fun store(account: String) = AnswerStore(File(folder(context), hash("$origin $account")))
     }
 }

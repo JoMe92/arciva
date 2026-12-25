@@ -99,6 +99,26 @@ class OfflineServerTest {
     }
 
     @Test
+    fun `shows the last answer at once if the interface asks for it`() {
+        val list = "/v1/image-hub/assets/compact?mode=all&cursor=100"
+        val first = { path: String -> offline.answer(path, keptFirst = true)!!.content.reader().readText() }
+        // Nothing is kept yet, so it has to wait.
+        assertEquals("""{"id": "me"}""", first("/auth/me"))
+        assertEquals("[\"first\"]", first(list))
+        text = "second"
+        val questions = asked.size
+        assertEquals("[\"first\"]", first(list))
+        assertEquals(questions, asked.size)
+        assertEquals("[\"second\"]", get(list).second)
+        assertEquals("[\"second\"]", first(list))
+
+        // Nobody else sees it.
+        owner.account = "other"
+        text = "third"
+        assertEquals("[\"third\"]", first(list))
+    }
+
+    @Test
     fun `another server with the same address gets no question`() {
         get("/auth/me")
         get("/v1/projects")

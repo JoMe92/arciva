@@ -41,10 +41,14 @@ class OfflineServer(
     /** Until then, nobody waits for a server that has just not answered. */
     private val nextTry = AtomicLong(0)
 
-    /** Null if this question is not for here: then the WebView asks the server itself. */
-    fun answer(path: String): Answer? = when (kindOf(path)) {
+    /**
+     * Null if this question is not for here: then the WebView asks the server itself. With
+     * `keptFirst`, nobody waits for the server if there is an older answer. The interface asks
+     * again for the present one.
+     */
+    fun answer(path: String, keptFirst: Boolean = false): Answer? = when (kindOf(path)) {
         AnswerStore.Kind.PICTURE -> picture(path)
-        AnswerStore.Kind.LIST -> list(path)
+        AnswerStore.Kind.LIST -> list(path, keptFirst)
         null -> null
     }
 
@@ -62,8 +66,9 @@ class OfflineServer(
         }
     }
 
-    private fun list(path: String): Answer {
+    private fun list(path: String, keptFirst: Boolean): Answer {
         val stored = owner.account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
+        if (keptFirst && stored != null) return answer(stored, NEVER)
         if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
             val got = ask(path, quick = stored != null)
@@ -173,7 +178,7 @@ class OfflineServer(
     private fun answer(stored: StoredAnswer, caching: String) = Answer(
         200,
         stored.type,
-        mapOf("Cache-Control" to caching, "X-Arciva-Kept" to stored.savedAt.toString()),
+        mapOf("Cache-Control" to caching, KEPT to stored.savedAt.toString()),
         stored.open(),
     )
 
@@ -185,6 +190,9 @@ class OfflineServer(
     )
 
     companion object {
+        /** In an answer: when it was kept. In a question, `first` asks for a kept answer at once. */
+        const val KEPT = "X-Arciva-Kept"
+
         private const val ME = "/auth/me"
         private const val PAUSE = 10_000L
         private const val FOREVER = "private, max-age=31536000, immutable"
@@ -206,7 +214,7 @@ class OfflineServer(
             "/auth/me" +
                 "|/v1/projects(/$ID(/assets(/order)?)?)?" +
                 "|/v1/assets/$ID(/projects|/profiles)?" +
-                "|/v1/image-hub/(assets|projects|dates|folders|facets)" +
+                "|/v1/image-hub/(assets(/compact)?|projects|dates|folders|facets)" +
                 "|/v1/settings/(image-hub|pairs)|/v1/looks|/v1/smart-albums|/v1/subjects" +
                 "|/v1/creations(/$ID)?",
         )

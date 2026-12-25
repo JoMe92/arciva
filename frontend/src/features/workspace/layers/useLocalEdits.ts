@@ -107,6 +107,7 @@ export function useLocalEdits({
   const [finding, setFinding] = useState<Finding | null>(null)
   const [searched, setSearched] = useState<DustSearch | null>(null)
   const dust = searched?.assetId === assetId ? searched : null
+  const [faintShown, setFaintShown] = useState(false)
   /** Removes what is painted over, or the object at a place. */
   const [removeBy, setRemoveBy] = useState<'paint' | 'object'>('paint')
 
@@ -456,6 +457,9 @@ export function useLocalEdits({
       },
       /** What was found, or null before the photo was searched. */
       dust,
+      /** Shows the photo so that dust is clearly seen, as long as the tool for it is open. */
+      showFaint: faintShown && tool?.type === 'dust',
+      setShowFaint: setFaintShown,
       /** Finds the dust in the photo and covers all of it. */
       removeDust: () => {
         if (!source || !state || working) return
@@ -532,6 +536,7 @@ export function useLocalEdits({
     dust,
     erase,
     error,
+    faintShown,
     layer,
     onChange,
     onLive,

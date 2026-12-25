@@ -46,6 +46,10 @@ The editor SHALL find the spots that dust on the sensor leaves in a photo, and c
 - **WHEN** a user paints over a place while removing dust
 - **THEN** this place is healed
 
+#### Scenario: Spots that are hardly seen
+- **WHEN** a user shows faint spots
+- **THEN** the photo is shown in gray with a lot of contrast, so that dust that is left is clearly seen and can be painted over; the photo and its edits do not change
+
 #### Scenario: Search again
 - **WHEN** a user searches a photo again
 - **THEN** the new spots replace those of the last search, and repairs that the user painted stay

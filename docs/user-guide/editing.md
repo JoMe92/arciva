@@ -107,6 +107,7 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 1. Open **Retouch**, choose **Dust** and press **Remove dust**. Arciva searches the photo and covers each spot with a clean place nearby. Circles show where.
 2. Look at the circles. If one is around something that belongs there, such as a distant bird, tap it and press **Delete**.
 3. If spots are missing, move **Sensitivity** to the right. To the left, only what is surely dust is covered. You can also paint over a spot that was missed.
+4. To check the photo, turn on **Show faint spots**. It is then shown in gray with a lot of contrast, and dust that you hardly see otherwise becomes a dark spot. Paint over what is left, and turn it off again.
 
 **Bring back** takes away all of these repairs, and your own ones stay. The search is made for photos of digital cameras. Dust, hairs and scratches on scans of film look different, so use **Heal** for them.
 

@@ -131,6 +131,16 @@ export function RetouchTool({
                   {...sliderEvents}
                 />
               ) : null}
+              <label className="flex min-h-9 items-center justify-between gap-2 text-xs">
+                Show faint spots
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={local.showFaint}
+                  onChange={(event) => local.setShowFaint(event.target.checked)}
+                />
+              </label>
             </div>
           ) : null}
           {kind.type === 'remove' && local.removeBy === 'object' ? null : (

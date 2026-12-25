@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => ({
-      ok: url !== missing,
+      ok: !url.endsWith(missing),
       status: 503,
       blob: async () => new Blob(),
     }))
@@ -66,4 +66,22 @@ it('says that nothing is there', async () => {
     vi.fn(async () => ({ ok: false, status: 503 }))
   )
   await expect(run('original').files).rejects.toThrow('These photos are not on this phone.')
+})
+
+it('uses the originals of the phone for a large export', async () => {
+  Object.assign(window, { Capacitor: { isNativePlatform: () => true, nativePromise: vi.fn() } })
+  missing = '/_phone/original/p2?pixels=24000000'
+  photos[1].type = 'RAW'
+  try {
+    await run('original').files
+    const asked = () =>
+      vi.mocked(fetch).mock.calls.map(([url]) => String(url).replace(/^http:..[^/]+/, ''))
+    expect(asked()).toEqual(['/_phone/original/p0?pixels=24000000', '/p1', missing, '/p2'])
+    vi.mocked(fetch).mockClear()
+    await run('resize').files
+    expect(asked()).toEqual(['/p0', '/p1', '/p2'])
+  } finally {
+    delete (window as Window & { Capacitor?: unknown }).Capacitor
+    delete (photos[1] as Partial<Photo>).type
+  }
 })

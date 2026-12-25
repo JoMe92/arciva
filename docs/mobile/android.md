@@ -43,7 +43,7 @@ While the backup is on, the library shows photos that wait for it with **On phon
 
 The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
 
-**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone from the previews, with up to 2048 pixels, and without watermarks and contact sheets. The images for social media are always made like that.
+**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
 
 | File in `mobile/android/…/offline/` | Task |
 | --- | --- |

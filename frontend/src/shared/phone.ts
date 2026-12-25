@@ -47,6 +47,10 @@ export const openInGallery = (id: string) => call<void>('open', { id })
 export const phonePicture = (id: string, size?: number) =>
   withBase(`/_phone/${id}${size ? `?size=${size}` : ''}`)!
 
+/** The file that was backed up as this photo of the server, if the phone still has it. */
+export const phoneOriginal = (assetId: string, pixels: number) =>
+  withBase(`/_phone/original/${assetId}?pixels=${pixels}`)!
+
 export const BACKED_UP_KEY = ['phone-backed-up']
 export const fetchBackedUp = (days: number) => call<BackedUp>('backedUp', { days })
 

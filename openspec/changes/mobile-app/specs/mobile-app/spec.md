@@ -127,7 +127,7 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 
 #### Scenario: Export without a connection
 - **WHEN** a user exports photos of a kept project without a connection
-- **THEN** the phone makes JPEG files with the edits and up to 2048 pixels, says so before, and names photos that it does not have
+- **THEN** the phone makes JPEG files with the edits, from its own unchanged photos with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
 
 #### Scenario: Something the phone does not have
 - **WHEN** a user opens something without a connection that the phone has not kept

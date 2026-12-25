@@ -21,7 +21,7 @@ import {
   type ExportSettingsSnapshot,
 } from './exportPresets'
 import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
-import { DEVICE_EDGE, type exportOnDevice } from './deviceExport'
+import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 
 /** Share sheets take no more files than this at once. */
@@ -246,8 +246,9 @@ function ExportContent({
         ) : null}
         {make ? (
           <p className="message">
-            Without a connection, this phone makes JPEG files with up to {DEVICE_EDGE} pixels and
-            your edits. Watermarks, contact sheets and full size need the server.
+            Without a connection, this phone makes JPEG files with your edits: from its own photos
+            with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE}{' '}
+            pixels. Watermarks and contact sheets need the server.
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">

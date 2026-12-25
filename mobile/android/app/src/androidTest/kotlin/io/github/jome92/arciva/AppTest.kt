@@ -101,14 +101,14 @@ class AppTest {
                 }
                 "/v1/uploads/init", "/v1/projects/7/uploads/init", "/v1/projects/8/uploads/init" -> {
                     announced += JSONObject(request.body.readUtf8())
-                    json.setResponseCode(201).setBody("""{"asset_id": "7", "upload_token": "t"}""")
-                }
-                "/v1/uploads/7" -> {
-                    arrived += request.body.readByteArray()
-                    json.setBody("""{"complete": true}""")
+                    json.setResponseCode(201).setBody("""{"asset_id": "${announced.size}", "upload_token": "t"}""")
                 }
                 "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
                 "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                "/v1/uploads/${announced.size}" -> {
+                    arrived += request.body.readByteArray()
+                    json.setBody("""{"complete": true}""")
+                }
                 else -> json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
@@ -325,6 +325,13 @@ class AppTest {
             assertTrue("not announced: $announced", number >= 0)
             assertEquals("DCIM/Camera", announced[number].getString("folder"))
             assertArrayEquals(photo.readBytes(), arrived[number])
+
+            // Without a connection, an export uses the file that became this photo of the server.
+            for ((address, expected) in listOf("" to "300x200", "?pixels=15000" to "150x100")) {
+                val picture = "createImageBitmap(await (await fetch('/_phone/original/${number + 1}$address')).blob())"
+                assertEquals("ok:$expected", await("(async () => { const p = await $picture; return p.width + 'x' + p.height })()"))
+            }
+            assertEquals("ok:404", await("fetch('/_phone/original/abc').then(r => r.status)"))
 
             // Nothing is sent twice.
             val sent = arrived.size

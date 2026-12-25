@@ -1660,6 +1660,16 @@ def test_only_photos_that_nobody_writes_are_taken(tmp_path, monkeypatch):
     path.write_bytes(b"xyz")
     with pytest.raises(Refused, match="changed"):
         found.is_same(path, photo)
+    # A card that is being copied may start with its folders.
+    empty = path.with_name("Card")
+    (empty / "100").mkdir(parents=True)
+    hour = time.time() - 3600
+    os.utime(empty / "100", (hour, hour))
+    found.look()
+    assert (empty / "100").is_dir()
+    os.utime(empty / "100", (OLD.timestamp(), OLD.timestamp()))
+    found.look()
+    assert not (empty / "100").exists()
 
 
 @pytest.mark.asyncio

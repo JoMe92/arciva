@@ -24,6 +24,8 @@ SETTLED_SECONDS = 30.0
 #: The same for a file that seems to be only a part.
 _PART_SECONDS = 15 * 60.0
 _LATER_SECONDS = 3600.0
+#: Some programs make all folders of a card first, and then copy for a long time.
+_EMPTY_SECONDS = 24 * 3600.0
 #: The folder of another account than that of the owner begins like this.
 _ACCOUNT = "@"
 
@@ -83,7 +85,7 @@ class Incoming:
         try:
             if (
                 folder != self.folder
-                and time.time() - folder.stat().st_mtime > SETTLED_SECONDS
+                and time.time() - folder.stat().st_mtime > _EMPTY_SECONDS
             ):
                 folder.rmdir()
         except OSError:

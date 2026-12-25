@@ -171,17 +171,14 @@ async def test_closest_photos_come_first(
     add_photo, db_session, TestSessionLocal, monkeypatch  # noqa: F811
 ):
     photos = [await add_photo(_photo((810 + n, 300))) for n in range(3)]
-    documents = [photo_search.Document(p.id, f"Photo {p.id}") for p in photos]
     model = text_service.embedding_model()
     question = np.eye(1, text_service.DIMENSIONS, dtype=np.float32)[0]
-    for document, closeness in zip(documents, (0.2, 0.9, 0.5)):
-        # The last one was described again after its vector was made.
-        text = "before" if closeness == 0.5 else document.text
+    for photo, closeness in zip(photos, (0.2, 0.9, 0.5)):
         db_session.add(
             models.PhotoVector(
-                asset_id=document.asset_id,
+                asset_id=photo.id,
                 model=model,
-                text_hash=photo_vectors._hash(text),
+                text_hash="-",
                 vector=(closeness * question).astype(np.float16).tobytes(),
             )
         )
@@ -195,15 +192,50 @@ async def test_closest_photos_come_first(
 
     async def ask():
         async with TestSessionLocal() as db:
-            found = await photo_vectors.nearest(db, USER, "Which?", documents, OWN_KEY)
+            keys = [photo.id.hex for photo in photos]
+            found = await photo_vectors.nearest(db, USER, "Which?", keys, OWN_KEY)
             # An answer in words may follow, which takes seconds.
             assert not db.in_transaction()
             return found
 
     first, second, third = (photo.id for photo in photos)
-    assert await ask() == [second, third, first]
+    assert await ask() == [second.hex, third.hex, first.hex]
     # Until the worker has made the missing vector again, there is no complete answer.
+    vector = models.PhotoVector
+    await db_session.execute(delete(vector).where(vector.asset_id == third))
+    await db_session.commit()
     assert await ask() is None
+
+
+@pytest.mark.asyncio
+async def test_a_text_that_changes_while_it_is_embedded(
+    switched_on,  # noqa: F811
+    add_photo,  # noqa: F811
+    db_session,
+    TestSessionLocal,
+    monkeypatch,
+):
+    """The vector of the text from before would stay for good."""
+    photo = (await add_photo(_photo((830, 300)))).id
+    await _analyzed(db_session, photo, 50, "Houses.")
+    sent = []
+
+    async def embed(texts, _key):
+        mine = [text.strip() for text in texts if text.startswith(("House", "Boat"))]
+        sent.extend(mine)
+        if mine == ["Houses."]:
+            async with TestSessionLocal() as db:
+                await _analyzed(db, photo, 50, "Boats.")
+        return np.zeros((len(texts), text_service.DIMENSIONS), dtype=np.float32)
+
+    monkeypatch.setattr(text_service, "embed", embed)
+    while await photo_vectors._store_some(USER, OWN_KEY):
+        pass
+    assert sent == ["Houses.", "Boats."]
+    [document] = await photo_search.load_documents(db_session, USER, asset_ids=[photo])
+    stored = await db_session.get(models.PhotoVector, photo, populate_existing=True)
+    assert document.text.strip() == "Boats."
+    assert stored.text_hash == document.text_hash
 
 
 @pytest.mark.asyncio

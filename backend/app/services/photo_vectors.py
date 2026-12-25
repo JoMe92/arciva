@@ -85,13 +85,12 @@ async def _store_some(user_id: UUID, key: str) -> bool:
         return False
     vectors = await text_service.embed([d.text for d in documents], key)
     async with SessionLocal() as db:
-        found = await db.scalars(
-            select(models.Asset.id).where(models.Asset.id.in_(ids))
-        )
-        # Photos may be deleted in the meantime.
-        left = set(found)
+        # Meanwhile, photos may be deleted, or described in another way. Nobody would
+        # notice later that a vector belongs to a text from before.
+        now = await load_documents(db, user_id, asset_ids=ids)
+        hashes = {document.asset_id: document.text_hash for document in now}
         for document, values in zip(documents, vectors):
-            if document.asset_id in left:
+            if hashes.get(document.asset_id) == document.text_hash:
                 await db.merge(
                     vector(
                         asset_id=document.asset_id,

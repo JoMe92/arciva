@@ -909,6 +909,15 @@ class UpdateCheck(UpdateCheckIn):
     url: Optional[str] = None
 
 
+class OwnerQuestions(BaseModel):
+    """What the owner of the server should decide or know, once."""
+
+    #: Whether the server may look for new versions.
+    updates: bool
+    #: With photos or the database, and other people of the computer can open them.
+    open_folders: List[str] = Field(default_factory=list)
+
+
 class NetworkAccess(BaseModel):
     # False if whoever set up the server decides about it.
     available: bool

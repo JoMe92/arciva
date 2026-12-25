@@ -762,8 +762,13 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
     monkeypatch.setattr(updates, "_found", None)
     monkeypatch.setattr(updates, "_ask_after", 0.0)
     monkeypatch.setattr(updates.httpx, "AsyncClient", GitHub)
-    path = "/v1/settings/updates"
+    path, questions = "/v1/settings/updates", "/v1/settings/questions"
     assert (await owner.get(path)).json()["enabled"] is False
+    # The owner is asked once, and nothing is sent before the answer.
+    assert (await owner.get(questions)).json()["updates"] is True
+    assert not asked
+    assert (await owner.put(path, json={"enabled": False})).json()["enabled"] is False
+    assert (await owner.get(questions)).json()["updates"] is False
     assert not asked
 
     turned_on = (await owner.put(path, json={"enabled": True})).json()
@@ -776,6 +781,7 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
     assert (await _login(other, account)).status_code == 200
     assert (await other.get(path)).status_code == 403
     assert (await other.put(path, json={"enabled": False})).status_code == 403
+    assert (await other.get(questions)).status_code == 403
 
 
 @pytest.mark.asyncio

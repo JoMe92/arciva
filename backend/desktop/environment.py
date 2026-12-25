@@ -76,9 +76,21 @@ def _exiftool(resources: Path) -> str | None:
     return f"perl {shlex.quote(str(script))}" if script.is_file() else None
 
 
+def create_private(folder: Path) -> None:
+    """Creates a folder that no other account of the computer can open.
+
+    One that exists stays as it is, as it may be shared on purpose.
+    """
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    # Windows only knows this mode: the user, the system and administrators. The other
+    # systems let the group read, as backups may depend on that.
+    mode = 0o700 if sys.platform == "win32" else 0o750
+    folder.mkdir(mode=mode, exist_ok=True)
+
+
 def prepare(data_dir: Path, database_dir: Path | None = None) -> None:
     """Has to run before anything of ``backend.app`` is imported."""
-    data_dir.mkdir(parents=True, exist_ok=True)
+    create_private(data_dir)
     resources = resources_dir()
     values = {
         # Not "prod", whose cookies need HTTPS.

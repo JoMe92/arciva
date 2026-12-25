@@ -82,6 +82,17 @@ The owner SHALL be able to choose who opens the desktop application: only this c
 - **WHEN** the laptop is in the home network again
 - **THEN** the phone reaches Arciva without a further step
 
+### Requirement: Private folders of the desktop application
+Folders that the desktop application creates for photos and the database SHALL be closed to the other accounts of the computer, also on another drive. The rights of a folder that exists already MUST NOT be changed. If other accounts can open it on Windows, the owner SHALL be told.
+
+#### Scenario: Another drive
+- **WHEN** the application starts for the first time with a new data folder on a second drive
+- **THEN** only this user, the system and administrators can open the folder
+
+#### Scenario: Folder from before
+- **WHEN** other accounts of the Windows computer can open the data folder
+- **THEN** the owner sees a message with the folder and with the way to close it, and it stays as it is
+
 ### Requirement: Place of the database in the desktop application
 The owner SHALL be able to keep the database in another folder than the photos, so that it can be on a faster disk. `arciva database --move-to` SHALL bring an existing one there without changing it, and later starts SHALL use it. A new database SHALL NOT be on a network drive.
 
@@ -124,7 +135,11 @@ Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, 
 - **THEN** the log has one entry for it, with the line break as `\n`
 
 ### Requirement: Hint at new versions
-The owner SHALL be able to let the server ask once a day whether there is a newer version. Without that choice, it SHALL NOT ask.
+The owner SHALL be able to let the server ask once a day whether there is a newer version. Without that choice, it SHALL NOT ask. The app SHALL offer this choice to the owner once, and SHALL NOT come back to it after an answer.
+
+#### Scenario: First visit of the owner
+- **WHEN** the owner has not decided yet
+- **THEN** a message asks for it and says what GitHub learns, and nothing is sent before the owner agrees
 
 #### Scenario: New version
 - **WHEN** the owner has turned it on and there is a newer version

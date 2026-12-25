@@ -8,6 +8,32 @@ from typing import Optional
 _configured = False
 
 
+def _visible(text: str) -> str:
+    """Control characters as they are written in Python, for example ``\\n``."""
+    if text.isprintable():
+        return text
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode()
+        for char in text
+    )
+
+
+class OneLineFormatter(logging.Formatter):
+    """Starts a line only for an entry.
+
+    Addresses and names come from outside. With a line break, they could pretend to be
+    an entry of their own. The lines of an error are indented instead.
+    """
+
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        record.message = _visible(record.message)
+        return super().formatMessage(record)
+
+    def formatException(self, ei) -> str:
+        lines = super().formatException(ei).split("\n")
+        return "\n".join(f"  {_visible(line)}" for line in lines)
+
+
 def setup_logging(
     log_dir: str,
     level: int = logging.INFO,
@@ -26,12 +52,18 @@ def setup_logging(
     path.mkdir(parents=True, exist_ok=True)
     log_file = path / "backend.log"
 
-    formatter = logging.Formatter(
+    formatter = OneLineFormatter(
         "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-    file_handler = RotatingFileHandler(log_file, maxBytes=5_000_000, backupCount=5)
+    file_handler = RotatingFileHandler(
+        log_file,
+        maxBytes=5_000_000,
+        backupCount=5,
+        encoding="utf-8",
+        errors="backslashreplace",
+    )
     file_handler.setFormatter(formatter)
     file_handler.setLevel(level)
 

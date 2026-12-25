@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -21,6 +22,8 @@ import org.junit.rules.TemporaryFolder
 
 private const val PHOTO = "3f0c8f0e-0000-4000-8000-000000000001"
 private const val PICTURE = "/v1/assets/$PHOTO/thumbs/256?v=abc-1"
+private const val DEVELOPED = "/v1/assets/$PHOTO/developed/provia/preview?v=abc-1"
+private const val TABLE = "/v1/lookup-tables/content/0a1b"
 private const val PROJECT = "/v1/projects/$PHOTO"
 
 class OfflineServerTest {
@@ -30,6 +33,9 @@ class OfflineServerTest {
     private val server = MockWebServer()
     private var there = true
     private var status = 200
+    private var type = "application/json"
+    /** What happens while the server answers. */
+    private var meanwhile = {}
     private var user = "me"
     private var text = "first"
     private val asked = CopyOnWriteArrayList<String>()
@@ -49,9 +55,19 @@ class OfflineServerTest {
                 val path = request.path!!
                 asked += path
                 if (!there) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
-                val answer = MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json")
+                meanwhile()
+                val answer = MockResponse().setResponseCode(status).setHeader("Content-Type", type)
                 return when {
                     path == "/auth/me" -> answer.setBody("""{"id": "$user"}""")
+                    status != 200 -> answer.setBody("""{"detail": "No."}""")
+                    path == TABLE -> {
+                        answer.setHeader("Content-Type", "application/octet-stream").setBody(text)
+                        answer.setHeader("Cache-Control", "private, immutable")
+                    }
+                    path == DEVELOPED -> {
+                        answer.setHeader("Content-Type", "image/webp").setBody(text)
+                        answer.setHeader("Cache-Control", "private, no-cache")
+                    }
                     path.startsWith("/v1/assets/$PHOTO/thumbs") -> {
                         answer.setHeader("Content-Type", "image/jpeg").setBody(text)
                         answer.setHeader("Cache-Control", if ("old" in path) "no-cache" else "private, immutable")
@@ -173,12 +189,138 @@ class OfflineServerTest {
     }
 
     @Test
+    fun `an answer that comes after the logout is not kept`() {
+        get("/auth/me")
+        meanwhile = { offline.clear() }
+        get("/v1/projects")
+        owner.account = "me"
+        get(PICTURE)
+        owner.account = "me"
+        get("/auth/me")
+        // A late answer does not log in anybody.
+        assertNull(owner.account)
+        meanwhile = {}
+        owner.account = "me"
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        assertEquals(503, get(PICTURE).first)
+    }
+
+    @Test
+    fun `the logout deletes everything, also if the login has ended before`() {
+        val isThere = { owner.store("me").find(AnswerStore.Kind.LIST, "/v1/projects") != null }
+        get("/auth/me")
+        get("/v1/projects")
+        status = 401
+        get("/v1/projects")
+        assertNull(owner.account)
+        // The same user may log in again.
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        status = 200
+        get("/auth/me")
+        get("/v1/projects")
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        assertNull(owner.account)
+    }
+
+    @Test
+    fun `a late answer has no effect on who has logged in since`() {
+        get("/auth/me")
+        meanwhile = { owner.account = "other" }
+        get("/v1/projects")
+        owner.account = "me"
+        offline.load(PICTURE)
+        assertNull(owner.store("other").find(AnswerStore.Kind.PICTURE, PICTURE))
+        owner.account = "me"
+        get("/auth/me")
+        assertEquals("other", owner.account)
+        owner.account = "me"
+        status = 401
+        get("/v1/projects")
+        assertEquals("other", owner.account)
+        meanwhile = {}
+        there = false
+        assertEquals(503, get("/v1/projects").first)
+        assertEquals(503, get("/auth/me").first)
+    }
+
+    @Test
+    fun `asks for a developed photo each time, and keeps the last one`() {
+        get("/auth/me")
+        assertEquals("first", get(DEVELOPED).second)
+        text = "second"
+        assertEquals("second", get(DEVELOPED).second)
+        there = false
+        val answer = offline.answer(DEVELOPED)!!
+        assertEquals("second", answer.content.reader().readText())
+        // Otherwise the WebView would not ask for a newer one.
+        assertEquals("no-store", answer.headers["Cache-Control"])
+        assertEquals("second", get(DEVELOPED).second)
+    }
+
+    @Test
+    fun `keeps the lookup tables of edits`() {
+        get("/auth/me")
+        assertTrue(offline.load(TABLE))
+        there = false
+        assertEquals("first", get(TABLE).second)
+    }
+
+    @Test
     fun `a proxy without its server counts as no connection`() {
         get("/auth/me")
         get("/v1/projects")
         status = 502
+        type = "text/html"
         assertEquals("[\"first\"]", get("/v1/projects").second)
-        assertEquals(502, get("/v1/looks").first)
+        assertFalse(offline.connected)
+        now += 11_000
+        assertEquals(503, get("/v1/looks").first)
+        assertEquals(listOf(false), changes)
+
+        status = 200
+        type = "application/json"
+        now += 11_000
+        get("/v1/looks")
+        assertEquals(listOf(false, true), changes)
+    }
+
+    @Test
+    fun `a server that cannot answer a question is still there`() {
+        get("/auth/me")
+        get("/v1/projects")
+        status = 503
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertEquals(503 to """{"detail": "No."}""", get("/v1/looks"))
+        assertTrue(offline.connected)
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `loads a picture again if only a part of it was kept`() {
+        get("/auth/me")
+        get(PICTURE)
+        val file = folder.root.resolve("me").walk().first { it.isFile && PICTURE in it.readText() }
+        file.writeBytes(file.readBytes().dropLast(1).toByteArray())
+        text = "second"
+        assertEquals("second", get(PICTURE).second)
+        there = false
+        assertEquals("second", get(PICTURE).second)
+    }
+
+    @Test
+    fun `leaves the last space on the phone to other things`() {
+        val store = AnswerStore(folder.root.resolve("me"), leastSpace = Long.MAX_VALUE)
+        store.keep(AnswerStore.Kind.LIST, "/v1/projects", "application/json", ByteArray(10))
+        assertNotNull(store.find(AnswerStore.Kind.LIST, "/v1/projects"))
+        assertThrows(IOException::class.java) {
+            store.keep(AnswerStore.Kind.PICTURE, PICTURE, "image/jpeg", ByteArray(10))
+        }
+        assertNull(store.find(AnswerStore.Kind.PICTURE, PICTURE))
     }
 
     @Test
@@ -206,6 +348,8 @@ class OfflineServerTest {
         )) assertNull(path, offline.answer(path))
         for (path in listOf("$PROJECT", "/v1/image-hub/assets?limit=9&cursor=2", "/v1/assets/$PHOTO?project_id=$PHOTO"))
             assertNotNull(path, OfflineServer.kindOf(path))
+        for (path in listOf("/v1/assets/$PHOTO/edit-images/0a1b", "/v1/assets/$PHOTO/edit-images/0a1b?v=0a1b", DEVELOPED))
+            assertEquals(path, AnswerStore.Kind.PICTURE, OfflineServer.kindOf(path))
     }
 
     @Test

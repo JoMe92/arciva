@@ -43,9 +43,9 @@
   - [ ] Checked on a device
 
 ## 5. Later
-- [ ] 5.1 Slideshows
+- [x] 5.1 Slideshows
   - [x] Films of photos and texts, with transitions
-  - [ ] Music and videos in films
+  - [x] Music and videos in films
 - [x] 5.2 Photo books, selection by clients
   - [x] Visitors of a gallery choose photos and write notes
   - [x] Photo books: cover, pages, overview, extra paper for the print shop

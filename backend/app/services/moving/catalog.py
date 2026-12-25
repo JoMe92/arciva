@@ -41,6 +41,16 @@ class CatalogNotes:
     left: Counter[str] = field(default_factory=Counter)
 
 
+def _allow(action: int, _first: str | None, second: str | None, *_: Any) -> int:
+    """Nothing but reading. The full text search has errors that a prepared index can use
+    (CVE-2026-154740), and no catalog needs it."""
+    if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_PRAGMA):
+        return sqlite3.SQLITE_OK
+    if action == sqlite3.SQLITE_FUNCTION and second != "match":
+        return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY
+
+
 class CatalogFile:
     """An SQLite database that is only read, and whose own code never runs."""
 
@@ -57,6 +67,13 @@ class CatalogFile:
             self._db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, _MAX_VALUE)
             self._db.set_progress_handler(self._is_too_late, _STEPS)
             self._db.execute("PRAGMA trusted_schema = OFF")
+            for option in (
+                sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW,
+                sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER,
+            ):
+                self._db.setconfig(option, False)
+            self._db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+            self._db.set_authorizer(_allow)
             self._db.row_factory = sqlite3.Row
             self._db.text_factory = lambda data: data.decode(
                 "utf-8", "replace"

@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 /** Exposures of one scene, or parts of a panorama. */
 export type MergeKind = 'hdr' | 'panorama'
@@ -25,7 +26,7 @@ export async function previewMerge(
   merge: PhotoMerge,
   signal?: AbortSignal
 ): Promise<Blob> {
-  const res = await fetch(requireBase(`/v1/projects/${projectId}/merges:preview`), {
+  const res = await send(requireBase(`/v1/projects/${projectId}/merges:preview`), {
     credentials: 'include',
     ...post(merge, signal),
   })

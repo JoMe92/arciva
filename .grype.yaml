@@ -5,4 +5,67 @@
 #     package:
 #       name: example
 #     reason: "Arciva does not use the function that is affected."
-ignore: []
+# With `fix-state: unknown`, a vulnerability is reported again as soon as it has a fix.
+ignore:
+  - vulnerability: CVE-2026-151019
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151021
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151025
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151029
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151034
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151035
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151036
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151040
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151041
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-151042
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+  - vulnerability: CVE-2026-154739
+    fix-state: unknown
+    package:
+      name: sqlite-libs
+    reason: "Needs a full text query. Arciva has none, and refuses them in the catalogs of
+      users, see backend/app/services/moving/catalog.py."
+  - vulnerability: CVE-2026-154740
+    fix-state: unknown
+    package:
+      name: sqlite-libs
+    reason: "Needs a full text query. Arciva has none, and refuses them in the catalogs of
+      users, see backend/app/services/moving/catalog.py."

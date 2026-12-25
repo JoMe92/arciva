@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { Gallery } from '../../shared/api/galleries'
+import { ThemeProvider } from '../../shared/theme'
+import { AppHeader, BottomNav } from '../AppNav'
+
+const mocks = vi.hoisted(() => ({ compact: false }))
+vi.mock('../../shared/hooks/useCompactLayout', async (original) => ({
+  ...(await original<object>()),
+  useCompactLayout: () => ({ compact: mocks.compact, short: false }),
+}))
+vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ logout: vi.fn() }) }))
+
+function show(path: string, news: boolean[] = []) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(
+    ['galleries'],
+    news.map((selection_new) => ({ selection_new }) as Gallery)
+  )
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppHeader title="A page" />
+          {mocks.compact ? <BottomNav /> : null}
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
+beforeEach(() => {
+  mocks.compact = false
+  vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }))
+})
+
+it.each([
+  ['/library', 'All photos'],
+  ['/map', 'Map'],
+  ['/galleries', 'Shared galleries'],
+  ['/where-else/1', 'People and things'],
+])('shows on %s where in the library the user is', (path, name) => {
+  show(path)
+  const nav = screen.getByRole('navigation', { name: 'Library' })
+  expect(within(nav).getAllByRole('link', { current: 'page' })).toEqual([
+    within(nav).getByRole('link', { name }),
+  ])
+})
+
+it('leaves the pages of the library out elsewhere', () => {
+  show('/')
+  expect(screen.queryByRole('navigation', { name: 'Library' })).toBeNull()
+})
+
+it('has a way back on a phone', () => {
+  mocks.compact = true
+  show('/trash')
+  expect(screen.getByRole('link', { name: 'Back to the library' })).toHaveAttribute(
+    'href',
+    '/library'
+  )
+})
+
+it.each([false, true])('tells about a selection that has arrived (phone: %s)', (compact) => {
+  mocks.compact = compact
+  show('/', [true, false, true])
+  expect(screen.getByRole('link', { name: 'Library, 2 new selections' })).toBeInTheDocument()
+})

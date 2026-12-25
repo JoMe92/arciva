@@ -22,7 +22,7 @@ Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/
 | `BackupWorker.kt` | One run |
 | `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
 
-- The login is that of the interface. If it ends, the backup waits for the next login.
+- The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
 - Photos that were deleted on the server are not sent again, and the backup deletes nothing on the phone.
@@ -55,17 +55,19 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 
 The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
 
-**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
+**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files and photos that were turned in Arciva, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
 
 | File in `mobile/android/…/offline/` | Task |
 | --- | --- |
 | `OfflineServer.kt` | Decides whether the server or the phone answers. Only addresses listed there are kept. |
-| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB. |
+| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB, and none is kept when less than 500 MB are free. |
 | `OfflinePlugin.kt` | Projects on the phone, login and logout |
 
 - At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
-- A server that has not answered is asked again after 10 seconds, so pages do not wait for it.
-- The login of the last session counts. After a logout, nothing is left on the phone. If the login ends, nothing is shown until the next one.
+- A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
+- Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
 
 ## Memory cards and drives
 

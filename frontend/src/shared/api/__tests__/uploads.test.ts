@@ -5,7 +5,7 @@ import { putUpload } from '../uploads'
 vi.mock('../../native', () => ({ sendsInParts: vi.fn() }))
 
 const MB = 1024 * 1024
-let sent: { offset?: string; size: number }[]
+let sent: { offset?: string; size: number; finish?: boolean }[]
 
 beforeEach(() => {
   sent = []
@@ -16,13 +16,15 @@ beforeEach(() => {
       status = 200
       responseText = '{"ok": true}'
       offset?: string
+      finish?: boolean
       onload = () => {}
       open() {}
       setRequestHeader(name: string, value: string) {
         if (name === 'Upload-Offset') this.offset = value
+        if (name === 'Upload-Finish') this.finish = true
       }
       send(body: Blob) {
-        sent.push({ offset: this.offset, size: body.size })
+        sent.push({ offset: this.offset, size: body.size, finish: this.finish })
         this.onload()
       }
     }
@@ -51,4 +53,12 @@ it('sends parts on an iPhone', async () => {
     { offset: String(18 * MB), size: 2 * MB },
   ])
   expect(progress.mock.calls).toEqual([[10 * MB], [18 * MB]])
+
+  // The server may only begin when all of the file is there.
+  sent = []
+  await putUpload('1', file, 't', undefined, 10 * MB, true)
+  expect(sent).toEqual([
+    { offset: String(10 * MB), size: 8 * MB },
+    { offset: String(18 * MB), size: 2 * MB, finish: true },
+  ])
 })

@@ -9,6 +9,7 @@ const CLOSED_AT_FIRST = [
   'Black & White',
   'Color Grading',
   'Split Toning',
+  'Lookup Table',
   'Detail',
   'Detail & Denoise',
   'Layers',

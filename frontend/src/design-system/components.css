@@ -1,6 +1,84 @@
 /* Controls without a React component of their own, explained in docs/design-system/components.md.
    In a layer, so that utilities such as `w-full` can change them. */
 
+/* What browsers draw in colors of their own. Everybody gets it right without a class. */
+@layer base {
+  progress {
+    display: block;
+    width: 100%;
+    height: 0.375rem;
+    overflow: hidden;
+    appearance: none;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--surface-muted);
+  }
+
+  progress::-webkit-progress-bar {
+    background-color: transparent;
+  }
+
+  progress::-webkit-progress-value {
+    border-radius: 9999px;
+    background-color: var(--primary);
+    transition: width var(--duration-slow) ease-out;
+  }
+
+  progress::-moz-progress-bar {
+    border-radius: 9999px;
+    background-color: var(--primary);
+  }
+
+  input:is([type='checkbox'], [type='radio'], [type='range']) {
+    accent-color: var(--primary);
+  }
+
+  input:is([type='checkbox'], [type='radio']):not([role='switch']) {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+
+  /* The cross of the browser is blue in every theme. */
+  input[type='search']::-webkit-search-cancel-button {
+    width: 1rem;
+    height: 1rem;
+    appearance: none;
+    background-color: var(--text-muted);
+    cursor: pointer;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  /* The same arrow as in the panels beside a photo. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* `list-none` says that it brings an arrow of its own. */
+  summary:not(.list-none)::before {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.375rem;
+    background-color: currentColor;
+    vertical-align: -0.1875rem;
+    content: '';
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate var(--duration-medium);
+  }
+
+  details[open] > summary:not(.list-none)::before {
+    rotate: 90deg;
+  }
+}
+
 @layer components {
   .btn {
     display: inline-flex;
@@ -313,6 +391,78 @@
     line-height: var(--text-caption2--line-height);
   }
 
+  /* Something has arrived that nobody has looked at. */
+  .badge--news {
+    min-width: 1.25rem;
+    justify-content: center;
+    background-color: var(--primary);
+    padding-inline: 0.375rem;
+    color: var(--primary-contrast);
+  }
+
+  /* The frame of a page that scrolls. The title is at the same place on all of them. */
+  .page {
+    width: 100%;
+    max-width: 1800px;
+    margin-inline: auto;
+    padding: 0.75rem;
+  }
+
+  /* Lines of text are hard to follow when they are long. */
+  .page--reading > :not(header) {
+    max-width: 48rem;
+  }
+
+  @media (min-width: 1024px) {
+    .page {
+      padding: 1.5rem;
+    }
+  }
+
+  /* A place in a navigation that is a row. */
+  .nav-link {
+    display: inline-flex;
+    height: var(--spacing-control-compact);
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    padding-inline: 0.875rem;
+    color: var(--text-muted);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color var(--duration-fast);
+  }
+
+  .nav-link:hover {
+    color: var(--text);
+  }
+
+  .nav-link:is([aria-current='page'], [data-active]) {
+    background-color: var(--surface-muted);
+    color: var(--text);
+  }
+
+  .nav-link:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  /* All controls of a bar for the mouse are equally high, also the round ones. */
+  .wide-bar .icon-button {
+    width: var(--spacing-control-compact);
+    height: var(--spacing-control-compact);
+  }
+
+  @media (pointer: coarse) {
+    .nav-link,
+    .wide-bar .icon-button {
+      min-width: var(--spacing-control);
+      height: var(--spacing-control);
+    }
+  }
+
   /* A key, as it is written on the keyboard. */
   .kbd {
     display: inline-block;
@@ -473,6 +623,28 @@
   :is(.btn, .field, .chip, .switch, .color-swatch):disabled {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+
+  /* Work of unknown length that says in words what it does. */
+  .progress-unknown {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(var(--primary), var(--primary)) no-repeat -40% 0 / 30% 100%
+      var(--surface-muted);
+    animation: progress-unknown 1.6s ease-in-out infinite;
+  }
+
+  @keyframes progress-unknown {
+    to {
+      background-position: 140% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress-unknown {
+      animation: none;
+      background-position: 50% 0;
+    }
   }
 
   @media (pointer: coarse) {

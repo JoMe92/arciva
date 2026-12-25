@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 from io import BytesIO
 
+import numpy as np
 import pytest
 import pytest_asyncio
 from PIL import Image, ImageChops
 from sqlalchemy import delete, select
 
 from backend.app import models, schemas
-from backend.app.services import export_jobs, helpers, leases, renderings
+from backend.app.services import export_jobs, helpers, leases, lookup_tables
+from backend.app.services import renderings
 from backend.helper import tasks
 
 from test_accounts import account, browser, owner  # noqa: F401
@@ -42,7 +44,7 @@ async def tidy(app, monkeypatch, TestSessionLocal):
 def export(add_photo, TestSessionLocal):  # noqa: F811
     """Prepares an export of a few photos, without running it."""
 
-    async def _export(*photos: bytes, **settings) -> models.ExportJob:
+    async def _export(*photos: bytes, edits=LOOK, **settings) -> models.ExportJob:
         ids = []
         for number, data in enumerate(photos):
             name = f"p{number}.{'jpg' if data[:2] == bytes([255, 216]) else 'DNG'}"
@@ -54,7 +56,7 @@ def export(add_photo, TestSessionLocal):  # noqa: F811
                     .join(models.ProjectAsset)
                     .where(models.ProjectAsset.asset_id == asset.id)
                 )
-                state.edits = LOOK
+                state.edits = edits
                 await db.commit()
         async with TestSessionLocal() as db:
             job = models.ExportJob(
@@ -99,6 +101,33 @@ async def test_a_helper_renders_the_same_photo(
     first, second = map(_picture, jobs)
     assert ImageChops.difference(first, second).getbbox() is None
     assert await _is_empty(TestSessionLocal)
+
+
+@pytest.mark.asyncio
+async def test_a_helper_gets_the_lookup_table(
+    run, export, load, TestSessionLocal  # noqa: F811
+):
+    storage = renderings.PosixStorage.from_env()
+    # All colors become this one.
+    table = np.tile(np.float32([0.2, 0.4, 0.6]), 8).astype("<f4").tobytes()
+    content = lookup_tables.store(storage, table)
+    edits = {"quick_fix": {"lut": {"externalId": content, "name": "Blue"}}}
+
+    def render(folder, details):
+        # Another computer does not have the files of the server.
+        storage.lookup_table(content).unlink()
+        return tasks.render(folder, details)
+
+    async with run(work={helpers.RENDER: tasks.Work(render, 1)}) as helper:
+        await _until(lambda: _covered(TestSessionLocal))
+        job = await export(_raw(0.43), edits=edits)
+        await export_jobs.process_export_job(job.id)
+        await _until(lambda: helper.status.done == 1)
+        assert helper.status.failed == 0
+    job = await load(models.ExportJob, job.id)
+    assert job.status.value == "completed", job.error_message
+    middle = _picture(job).resize((1, 1)).getpixel((0, 0))
+    assert middle == pytest.approx((51, 102, 153), abs=3)
 
 
 async def _covered(TestSessionLocal) -> bool:

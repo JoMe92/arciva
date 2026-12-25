@@ -21,6 +21,8 @@ export type CropDraft = {
   /** Clockwise, in degrees. The renderer counts the other way round. */
   angle: number
   ratioId: CropAspectRatioId
+  /** Whether the formats are taller than wide. Without a choice, it is like the photo. */
+  tall?: boolean
   /** Width / height of the frame, or null for any shape. */
   ratio: number | null
 }
@@ -171,14 +173,20 @@ function withRatio(draft: CropDraft, ratio: number): CropDraft {
   return { ...draft, ratio, frame: largestFrame(ratio, draft.photoRatio, draft.frame) }
 }
 
+/** 4:3 means 3:4 on a portrait photo, and after the frame was turned. */
+export const isTall = ({ tall, photoRatio }: CropDraft) => tall ?? photoRatio < 1
+
+/** The format as the frame will have it, so that 4:5 and 9:16 can be found. */
+export const ratioLabel = (label: string, draft: CropDraft) =>
+  isTall(draft) ? label.replace(/^(\d+):(\d+)$/, '$2:$1') : label
+
 export function chooseRatio(draft: CropDraft, ratioId: CropAspectRatioId): CropDraft {
   if (ratioId === 'free') return { ...draft, ratioId, ratio: null, frame: visibleFrame(draft) }
   // Starts with the shape the frame has, until other numbers are entered.
   if (ratioId === 'own') return { ...draft, ratioId, ratio: frameRatio(draft) }
   const option = CROP_RATIO_OPTIONS.find(({ id }) => id === ratioId)?.ratio
   if (!option) return withRatio({ ...draft, ratioId }, draft.photoRatio)
-  // 4:3 means 3:4 on a portrait photo.
-  return withRatio({ ...draft, ratioId }, draft.photoRatio < 1 ? 1 / option : option)
+  return withRatio({ ...draft, ratioId }, isTall(draft) ? 1 / option : option)
 }
 
 /** Beyond this, the frame would be a line. */
@@ -208,9 +216,12 @@ export function ratioNumbers(ratio: number): [number, number] {
   return ratio >= 1 ? [round(ratio), 1] : [1, round(1 / ratio)]
 }
 
-/** Swaps width and height of a frame with a fixed ratio. */
+/** Swaps width and height of the frame, or of the formats if none is chosen yet. */
 export function turnFrame(draft: CropDraft): CropDraft {
-  return draft.ratio ? withRatio(draft, 1 / draft.ratio) : draft
+  const ratio = draft.ratio && 1 / draft.ratio
+  // "Original" and "Own" can lie across the format that was chosen before.
+  const tall = ratio && ratio !== 1 ? ratio < 1 : !isTall(draft)
+  return ratio ? withRatio({ ...draft, tall }, ratio) : { ...draft, tall }
 }
 
 function matchRatio(crop: QuickFixCropState, photoRatio: number): CropAspectRatioId {
@@ -236,12 +247,13 @@ export function createCropDraft(
     angle: 0 - crop.rotation,
     ratio,
     ratioId: matchRatio(crop, photoRatio),
+    tall: ratio && ratio !== 1 ? ratio < 1 : undefined,
     frame: crop.rect ?? (ratio ? largestFrame(ratio, photoRatio) : FULL_FRAME),
   }
 }
 
 export function resetCropDraft(draft: CropDraft): CropDraft {
-  return { ...draft, frame: FULL_FRAME, angle: 0, ratio: null, ratioId: 'free' }
+  return { ...draft, frame: FULL_FRAME, angle: 0, ratio: null, ratioId: 'free', tall: undefined }
 }
 
 function toStoredRect(frame: CropRect): CropRect {

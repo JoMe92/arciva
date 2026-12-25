@@ -5,6 +5,7 @@ import { useNarrowPage } from '../features/agent/agentSize'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import ContextMenu from '../components/ContextMenu'
 import type { MenuItem } from '../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../components/menuPlace'
@@ -662,7 +663,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       tags: saved.tags,
       updated_at: saved.updated_at,
     })
-    closeEditor()
   }
 
   const [menu, setMenu] = useState<{ place: MenuPlace; project: Project } | null>(null)
@@ -843,14 +843,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           onClick={toggleFilters}
           aria-expanded={filtersOpen}
           aria-controls={FILTER_PANEL_ID}
-          className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
-            filterCount
-              ? 'border-primary bg-surface-muted font-semibold'
-              : filtersOpen
-                ? 'border-text'
-                : 'border-border hover:border-text-muted'
+          className={`btn btn--secondary btn--compact ${
+            filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''
           }`}
         >
+          <FilterIcon className="h-4 w-4" aria-hidden="true" />
           {filterLabel}
         </button>
       )}
@@ -861,11 +858,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           aria-label="New project"
           title="New project (N)"
           data-testid="new-project-button"
-          className={
-            isMobileLayout || narrow
-              ? 'icon-button'
-              : 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
-          }
+          className={isMobileLayout || narrow ? 'icon-button' : 'btn btn--primary btn--compact'}
         >
           <PlusIcon
             className={isMobileLayout || narrow ? 'h-5 w-5' : 'h-4 w-4'}
@@ -883,11 +876,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
       <main
-        className={
-          isMobileLayout
-            ? 'pb-24 pl-4 pr-[calc(1rem+var(--safe-right))] pt-4'
-            : 'mx-auto max-w-[1800px] py-6 pl-6 pr-[calc(1.5rem+var(--safe-right))]'
-        }
+        // The frame of the other pages has the room beside the buttons of the phone around it.
+        className={`page pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
       >
         <AskBar className="mb-5" />
         {filtersOpen ? (
@@ -918,12 +908,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           />
         )}
         {isMobileLayout ? null : (
-          <header className="mb-4">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            {apiProjects ? (
-              <p className="text-sm text-[var(--text-muted,#6B645B)]">{headerCopy}</p>
-            ) : null}
-          </header>
+          <PageTitle hint={apiProjects ? headerCopy : null} className="mb-4">
+            {title}
+          </PageTitle>
         )}
         {stateBlocks}
         <input

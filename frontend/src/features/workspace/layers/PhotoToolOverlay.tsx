@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
 import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
+import { isDust, middleOf } from './dust'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
@@ -23,20 +24,6 @@ type OverlayProps = {
   local: LocalEdits
   /** A slider is moving, whose effect should be seen. */
   adjusting: boolean
-}
-
-/** The middle of what a repair covers. */
-function middleOf(step: RetouchStep): Position {
-  if (step.type === 'patch') {
-    const [x, y, width, height] = step.rect
-    return [x + width / 2, y + height / 2]
-  }
-  const points = step.strokes.flatMap((stroke) => stroke.points)
-  const middle = (from: number): number => {
-    const values = points.filter((_, index) => index % 2 === from)
-    return (Math.min(...values) + Math.max(...values)) / 2
-  }
-  return [middle(0), middle(1)]
 }
 
 /** The tool of the panel on the photo itself: handles, the brush, and the mask in red. */
@@ -167,6 +154,8 @@ function Handle({
   onMove,
   active = true,
   small = false,
+  size = small ? 28 : TOUCH,
+  bare = false,
   onPress,
 }: {
   at: Position
@@ -176,6 +165,11 @@ function Handle({
   onMove?: (to: Position, done: boolean) => void
   active?: boolean
   small?: boolean
+  /** Of what can be tapped, in pixels of the screen. */
+  size?: number
+  /** Something else is the mark, which a dot would hide. */
+  bare?: boolean
+  /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
   const dragRef = useRef<{ id: number; dx: number; dy: number; moved: boolean } | null>(null)
@@ -193,8 +187,11 @@ function Handle({
       aria-label={label}
       title={label}
       className="absolute grid -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-      style={{ left, top, width: small ? 28 : TOUCH, height: small ? 28 : TOUCH }}
-      onClick={(event) => event.stopPropagation()}
+      style={{ left, top, width: size, height: size }}
+      onClick={(event) => {
+        event.stopPropagation()
+        onPress?.()
+      }}
       onKeyDown={(event) => {
         const steps: Record<string, Position> = {
           ArrowLeft: [-0.01, 0],
@@ -211,9 +208,8 @@ function Handle({
         onMove?.(frame.map.toPhoto(x + step[0], y + step[1]), true)
       }}
       onPointerDown={(event) => {
-        if (event.button !== 0 || dragRef.current) return
+        if (event.button !== 0 || dragRef.current || !onMove) return
         event.stopPropagation()
-        onPress?.()
         const box = event.currentTarget.parentElement!.getBoundingClientRect()
         dragRef.current = {
           id: event.pointerId,
@@ -239,11 +235,13 @@ function Handle({
         dragRef.current = null
       }}
     >
-      <span
-        className={`rounded-full border-2 border-white shadow-[0_0_3px_rgba(0,0,0,0.8)] ${
-          small ? 'h-3 w-3' : 'h-4 w-4'
-        } ${active ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-white/40'}`}
-      />
+      {bare ? null : (
+        <span
+          className={`rounded-full border-2 border-white shadow-[0_0_3px_rgba(0,0,0,0.8)] ${
+            small ? 'h-3 w-3' : 'h-4 w-4'
+          } ${active ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-white/40'}`}
+        />
+      )}
     </button>
   )
 }
@@ -405,6 +403,8 @@ function BrushArea({
             if (strokeRef.current.id !== event.pointerId) stop()
             return
           }
+          // The first finger is on a mark.
+          if (event.pointerType === 'touch' && !event.isPrimary) return
           event.currentTarget.setPointerCapture(event.pointerId)
           moveCursor(event)
           const stroke = startStroke(brush, erase, placeOf(event))
@@ -430,6 +430,7 @@ function BrushArea({
           else if (tool?.type === 'remove') local.remove(current.stroke)
           else if (tool?.type === 'heal' || tool?.type === 'clone')
             local.addRepair(tool.type, current.stroke)
+          else if (tool?.type === 'dust') local.addRepair('heal', current.stroke)
         }}
         onPointerCancel={(event) => {
           if (strokeRef.current?.id === event.pointerId) stop()
@@ -475,7 +476,7 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
   const frame = { width, height, map }
   const chosen = local.step === null ? null : state.retouch[local.step]
   const longEdge = map.longEdge(width)
-  const outline = (step: RetouchStep, by: Position) => {
+  const outline = (step: RetouchStep, by: Position, name: string) => {
     if (step.type === 'patch') {
       const [x, y, w, h] = step.rect
       const corners: Position[] = [
@@ -489,8 +490,12 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
     return step.strokes.map((stroke, index) => {
       const points = stroke.points.map((value, at) => value + by[at % 2])
       const thick = 2 * stroke.radius * longEdge
+      if (points.length === 2) {
+        const [cx, cy] = screenOf(frame, [points[0], points[1]])
+        return <circle key={index} cx={cx} cy={cy} r={thick / 2 + 0.75} />
+      }
       const path = strokePath(points, map, width, height)
-      const id = `repair-${by[0]}-${index}`
+      const id = `repair-${name}-${index}`
       return (
         // Only the edge of the stroke is drawn: the inside is cut out of a thicker one.
         <React.Fragment key={index}>
@@ -529,6 +534,8 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
       )
     })
   }
+  const markSize = (step: RetouchStep) =>
+    isDust(step) ? Math.max(18, 2 * step.strokes[0].radius * longEdge + 6) : 18
   const source: Position | null =
     chosen && chosen.type !== 'patch'
       ? [middleOf(chosen)[0] + chosen.offset[0], middleOf(chosen)[1] + chosen.offset[1]]
@@ -536,10 +543,19 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
   const [from, to] = [source, chosen && middleOf(chosen)].map((at) => at && screenOf(frame, at))
   return (
     <>
+      {state.retouch.some(isDust) ? (
+        <Lines width={width} height={height}>
+          {state.retouch.map((step, index) =>
+            isDust(step) && index !== local.step ? (
+              <React.Fragment key={index}>{outline(step, [0, 0], `dust-${index}`)}</React.Fragment>
+            ) : null
+          )}
+        </Lines>
+      ) : null}
       {chosen ? (
         <Lines width={width} height={height}>
-          {outline(chosen, [0, 0])}
-          {chosen.type !== 'patch' ? outline(chosen, chosen.offset) : null}
+          {outline(chosen, [0, 0], 'place')}
+          {chosen.type !== 'patch' ? outline(chosen, chosen.offset, 'source') : null}
           {from && to ? (
             <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} strokeDasharray="4 4" />
           ) : null}
@@ -550,8 +566,11 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
           key={index}
           at={middleOf(step)}
           frame={frame}
-          label={`Repair ${index + 1}`}
+          label={isDust(step) ? `Dust ${index + 1}` : `Repair ${index + 1}`}
           small
+          // Not larger than what is seen, so that dust right beside it can be painted over.
+          size={local.tool?.type === 'dust' ? markSize(step) : undefined}
+          bare={isDust(step)}
           active={index === local.step}
           onPress={() => local.selectStep(index)}
         />

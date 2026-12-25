@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
 import OfflineNotice from '../components/OfflineNotice'
@@ -17,6 +17,7 @@ import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages, sharedToken } from './pages'
+import { createQueryClient } from './queryClient'
 
 const ProjectIndex = lazy(pages.projects)
 const ProjectWorkspace = lazy(pages.workspace)
@@ -31,8 +32,12 @@ const Switch = lazy(pages.switch)
 const Devices = lazy(pages.devices)
 const Galleries = lazy(pages.galleries)
 const Creations = lazy(pages.creations)
+const ColorProfiles = lazy(pages.colorProfiles)
+const FilmProfile = lazy(pages.filmProfile)
 const CreationEditor = lazy(pages.creationEditor)
 const SharedGallery = lazy(pages.sharedGallery)
+
+const NotFound = lazy(pages.notFound)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -53,9 +58,11 @@ const AppRoutes: React.FC = () => (
         <Route path="/galleries" element={<Galleries />} />
         <Route path="/creations" element={<Creations />} />
         <Route path="/creations/:id" element={<CreationEditor />} />
+        <Route path="/color-profiles" element={<ColorProfiles />} />
+        <Route path="/color-profiles/film/:id" element={<FilmProfile />} />
         <Route path="/hub" element={<Navigate to="/library" replace />} />
         {/* fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
     <Agent />
@@ -95,7 +102,7 @@ const ProtectedApp: React.FC = () => {
 }
 
 export default function App() {
-  const [client] = useState(() => new QueryClient())
+  const [client] = useState(createQueryClient)
   const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (

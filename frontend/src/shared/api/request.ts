@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { read } from './early'
+import { send } from './send'
 
 /** The readable part of an API error, which is usually JSON with a `detail` text. */
 function errorDetail(text: string): string {
@@ -11,6 +12,12 @@ function errorDetail(text: string): string {
     return text.trimStart().startsWith('<') ? '' : text
   }
 }
+
+/** When the server or a proxy gives no reason. A number alone helps nobody. */
+const withoutReason = (status: number) =>
+  status >= 500
+    ? `The server has a problem. Try again in a moment. (${status})`
+    : `The server did not accept it. (${status})`
 
 /** Sent to `window` when the server does not know the session of this device (any more). */
 export const SESSION_ENDED = 'arciva:session-ended'
@@ -26,20 +33,22 @@ export async function errorFrom(res: Response): Promise<RequestError> {
   if (res.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
   const text = await res.text().catch(() => '')
   const seconds = Number(res.headers.get('Retry-After'))
-  return Object.assign(new Error(errorDetail(text) || `Request failed with status ${res.status}`), {
+  return Object.assign(new Error(errorDetail(text) || withoutReason(res.status)), {
     status: res.status,
     ...(seconds > 0 ? { retryAt: new Date(Date.now() + seconds * 1000).toISOString() } : {}),
   })
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = init
-    ? await fetch(requireBase(path), {
-        credentials: 'include',
-        ...init,
-        headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
-      })
-    : await read(path)
+  // Only reading with a signal may take over an earlier answer.
+  const res =
+    init && Object.keys(init).some((name) => name !== 'signal')
+      ? await send(requireBase(path), {
+          credentials: 'include',
+          ...init,
+          headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
+        })
+      : await read(path, init)
 
   if (!res.ok) throw await errorFrom(res)
 

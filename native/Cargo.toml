@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 blake3 = { version = "1.8.9", features = ["rayon"] }
 fast_image_resize = { version = "6.2.0", features = ["rayon"] }
+color-profiles = { git = "https://github.com/JoMe92/arciva-chroma-lab", rev = "0488e03d776243fd0d42d4312a6c1d173ac866d9" }
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "pnm", "webp", "tiff", "rayon"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }

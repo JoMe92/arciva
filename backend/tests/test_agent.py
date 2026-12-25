@@ -254,6 +254,41 @@ async def test_stops(client, program):
 
 
 @pytest.mark.asyncio
+async def test_a_request_that_is_sent_again_runs_once(
+    client, program, TestSessionLocal
+):
+    body = {"id": str(uuid.uuid4()), "text": "Work"}
+
+    async def ask():
+        response = await client.post("/v1/agent/turns", json=body)
+        assert response.status_code == 202, response.text
+        return response.json()
+
+    program.plan(["wait", {}])
+    assert (await ask())["id"] == body["id"]
+    # The answer got lost, and the page asks again while it works and when it is done.
+    assert (await ask())["state"] == "working"
+    path = f"/v1/agent/turns/{body['id']}"
+    assert (await client.post(f"{path}:stop")).status_code == 204
+    await _until(lambda: not agent._running)
+    assert (await ask())["state"] == "stopped"
+    turns = (await client.get("/v1/agent/turns")).json()["turns"]
+    assert [turn["id"] for turn in turns] == [body["id"]]
+
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        row = models.AgentTurn(user_id=other.id, request="Mine", answer={}, undo=[])
+        db.add(row)
+        await db.commit()
+    refused = await client.post(
+        "/v1/agent/turns", json={"id": str(row.id), "text": "Hello"}
+    )
+    assert refused.status_code == 409 and "Mine" not in refused.text
+
+
+@pytest.mark.asyncio
 async def test_says_why_it_cannot_work(client, program):
     program.plan(is_error=True, api_error_status=429, result="limit")
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
@@ -278,7 +313,7 @@ async def test_says_why_it_cannot_work(client, program):
 
 @pytest.mark.asyncio
 async def test_says_that_it_is_signed_out(client, program):
-    settings = {"page": "settings", "project_id": None, "photo_id": None}
+    settings = {"page": "settings", "section": "ai", "project_id": None}
     program.plan(is_error=True, result="Not logged in. Please run /login")
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["problem"] == "Please sign in to Claude Code again."

@@ -34,6 +34,7 @@ from ..utils.assets import detect_asset_format
 from . import edit_images, home_files, jobs
 from .dedup import find_content_key
 from .folders import remember_folder
+from .pairing import sync_project_pairs
 from .originals_archive import Member
 from .trash import INCLUDE_DELETED, UPLOAD_TIME
 from .turning import turn_edits
@@ -572,6 +573,7 @@ async def restore(
             # The worker looks for waiting photos by itself.
             logger.exception("restore: enqueue failed asset=%s", asset_id)
             break
+    await sync_project_pairs(db, project.id)
     logger.info(
         "restore: project=%s photos=%s new=%s", project.id, len(arrived), len(waiting)
     )

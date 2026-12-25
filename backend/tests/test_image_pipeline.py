@@ -24,6 +24,7 @@ from backend.app.db import configure_sqlite
 from backend.app.exiftool import ExifTool
 from backend.app.imaging import _get_exiftool_cmd
 from backend.app.services import derivatives
+from backend.app.services.pairing import pair_photos
 from backend.app.storage import PosixStorage
 
 USER_ID = uuid.UUID("12345678-1234-5678-1234-567812345678")
@@ -70,6 +71,8 @@ async def add_photo(client, TestSessionLocal):
             await db.flush()
             db.add(models.MetadataState(link_id=link.id))
             await db.commit()
+            # As after an import.
+            await pair_photos(db, [asset.id])
         return asset
 
     _add.project_id = project_id

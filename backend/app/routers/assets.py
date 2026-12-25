@@ -17,7 +17,7 @@ from ..originals import OriginalAtHome, OriginalLost
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
-from ..services.pairing import sync_project_pairs
+from ..services.pairing import pair_photos
 from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link
@@ -59,12 +59,6 @@ async def list_assets(
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     await ensure_asset_metadata_column(db)
     await ensure_preview_columns(db)
-    total = await db.scalar(
-        select(func.count()).where(models.ProjectAsset.project_id == project_id)
-    )
-    # The start of a large project has to be quick; the complete list follows.
-    if limit is None or total <= limit:
-        await sync_project_pairs(db, project_id)
     photos = await assets_service.photo_list_json(
         db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
@@ -90,12 +84,6 @@ async def list_changes(
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
-    if changes.ids:
-        # The RAW file of a JPEG may be new. Its pair is a change as well.
-        await sync_project_pairs(db, project_id)
-        changes = await library.find_changes(
-            db, user_id=user_id, since=since, project_id=project_id
-        )
     total = await db.scalar(
         select(func.count()).where(models.ProjectAsset.project_id == project_id)
     )
@@ -621,7 +609,7 @@ async def link_existing_assets(
         duplicates,
     )
 
-    await sync_project_pairs(db, project_id)
+    await pair_photos(db, want_ids, project_id)
     ordered_items = await assets_service.load_asset_items(
         db, project_id, want_ids, user_id=current_user.id
     )

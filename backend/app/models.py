@@ -208,6 +208,9 @@ class ColorLabel(str, enum.Enum):
     PURPLE = "Purple"
 
 
+#: What an index has of the name of a file. PostgreSQL cannot index much longer texts.
+FILE_NAME_LENGTH = 300
+FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
 #: SQLite is told to read these, see `_photos_query` in services/assets.py.
 LISTED_ASSETS = "ix_assets_row"
 LISTED_LINKS = "ix_project_assets_listed"
@@ -259,6 +262,19 @@ class Asset(Base):
             "developed",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
+        # Files of one shot have the same name, see services/pairing.py.
+        Index(
+            "ix_assets_name",
+            "user_id",
+            text(FILE_NAME),
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
+        Index(
+            "ix_assets_name_c",
+            "user_id",
+            text(f'({FILE_NAME} COLLATE "C")'),
+            info={"dialect": "postgresql"},
+        ).ddl_if(dialect="postgresql"),
         # For lists of projects, which ask whether each of their photos is shown.
         Index("ix_assets_shown", "id", "status", "trashed_at"),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),

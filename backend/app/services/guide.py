@@ -52,7 +52,10 @@ TOPICS: dict[str, Topic] = {
     ),
     "find": Topic(
         "“Search photos” in the library searches names, cameras, dates, projects and "
-        "what the photos show; with the AI functions on, whole questions work as well. "
+        "what the photos show. “Search by meaning” takes whole questions, also with a "
+        "date, stars or a name (Anna on the beach, summer 2024), if the AI functions or "
+        "“Find animals and things” in the settings are on. “Photos that look like this” "
+        "is in the info of a photo. "
         "“Filters” has stars, color, camera, lens and file type. “Dates” groups by day. "
         "Each project has its own “Filters” with search and order.",
         "library",

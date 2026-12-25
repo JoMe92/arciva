@@ -21,6 +21,7 @@ from ..services import (
     derivatives,
     object_tools,
     photo_scan,
+    picture_search,
     recognition_models,
     subjects,
     thing_kinds,
@@ -32,6 +33,8 @@ from .hub import hub_asset
 router = APIRouter(prefix="/v1", tags=["things"])
 
 PICTURE_SIDE = 320
+#: As many as the address of a request has room for.
+MAX_ALIKE = 150
 _NOT_LOADED = "The model could not be loaded. The server needs the internet once."
 _NOT_THE_SAME = "A person and a thing cannot be the same."
 
@@ -219,6 +222,20 @@ async def list_things(
         status=scan.status.value if scan else None,
         things=await _things_out(db, rows, asset.turn),
     )
+
+
+@router.get("/assets/{asset_id}/alike", response_model=schemas.AlikePhotos)
+async def list_alike(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AlikePhotos:
+    """Photos that look like this one, the closest first."""
+    await _own_asset(db, asset_id, user)
+    found = await picture_search.find_alike(db, user.id, asset_id, MAX_ALIKE)
+    if found is None:
+        raise HTTPException(409, "Arciva has not looked at this photo yet.")
+    return schemas.AlikePhotos(photos=found)
 
 
 def _box_of(scores: list[float], masks: list[bytes]) -> recognition_models.Box | None:

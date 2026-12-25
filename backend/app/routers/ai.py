@@ -17,6 +17,7 @@ from ..services import (
     assistants,
     photo_analysis,
     photo_search,
+    picture_search,
     photo_suggestions,
     photo_vectors,
     search_settings,
@@ -41,12 +42,17 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     service_reads = search.key and (search.prepare or search.chosen == "service")
     # Asking takes a moment. While photos are analyzed, the worker notices a sign-out.
     known = settings.enabled and settings.problem is None
+    done = counts.get(models.AnalysisStatus.DONE, 0)
+    described = settings.enabled and done > 0
+    by_look = await picture_search.is_ready(db, user.id)
     return schemas.AiState(
         program=assistants.name(),
         company=assistants.company(),
         installed=installed,
         search_service=text_service.name() if service_reads else None,
-        searches_by_itself=search.starts_by_itself,
+        can_search=described or by_look,
+        # Alone, the look costs nothing.
+        searches_by_itself=search.starts_by_itself if described else by_look,
         signed_in=installed and (known or await assistants.signed_in(user.id)),
         sign_in_command=assistants.sign_in_command(user.id) if installed else None,
         enabled=settings.enabled,
@@ -54,7 +60,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         resets_at=settings.resets_at,
         new=counts.get(None, 0),
         waiting=counts.get(models.AnalysisStatus.WAITING, 0),
-        done=counts.get(models.AnalysisStatus.DONE, 0),
+        done=done,
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
     )
@@ -133,13 +139,20 @@ async def search(
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiAnswer:
     """Finds photos by what they show and what the question means."""
-    await _require_enabled(db, user)
     if body.project_id:
         await ensure_project_access(db, project_id=body.project_id, user_id=user.id)
+    enabled = (await photo_analysis.load_settings(db, user.id)).enabled
     try:
         found = await photo_search.find_photos(
-            db, user.id, body.question, body.project_id
+            db,
+            user.id,
+            body.question,
+            body.project_id,
+            without=body.without,
+            may_ask=enabled,
         )
+    except photo_search.NotSwitchedOn as exc:
+        raise HTTPException(409, str(exc)) from exc
     except assistants.NotReady as exc:
         headers = {}
         if resets_at := getattr(exc, "resets_at", None):
@@ -148,7 +161,17 @@ async def search(
         raise HTTPException(503, str(exc), headers) from exc
     except (OSError, ValueError, asyncio.TimeoutError) as exc:
         raise HTTPException(502, "The search did not work. Please try again.") from exc
-    return schemas.AiAnswer(photos=found.asset_ids, searched=found.searched)
+    return schemas.AiAnswer(
+        photos=found.asset_ids,
+        searched=found.searched,
+        missed=found.missed,
+        more=found.more,
+        conditions=[
+            schemas.AiCondition(id=condition.id, label=condition.label)
+            for condition in found.conditions
+        ],
+        problem=found.problem,
+    )
 
 
 async def _search_state(db: AsyncSession, user: models.User) -> schemas.AiSearchState:

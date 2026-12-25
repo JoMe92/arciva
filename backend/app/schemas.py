@@ -149,7 +149,9 @@ class AiState(BaseModel):
     signed_in: bool
     # Receives questions and descriptions for the search, if it is not the company.
     search_service: Optional[str]
-    # The search by meaning may start without being asked.
+    # The search by meaning works, with descriptions or the look of the photos.
+    can_search: bool
+    # It may start without being asked.
     searches_by_itself: bool
     sign_in_command: Optional[str]
     enabled: bool
@@ -251,6 +253,8 @@ class RatingBasis(BaseModel):
 class AiQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     project_id: Optional[UUID] = None
+    # Ids of conditions the user took back.
+    without: List[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("question", mode="before")
     @classmethod
@@ -258,11 +262,30 @@ class AiQuestion(BaseModel):
         return " ".join(value.split()) if isinstance(value, str) else value
 
 
+class AiCondition(BaseModel):
+    """What the question says about date, rating or people."""
+
+    id: str
+    label: str
+
+
 class AiAnswer(BaseModel):
     # The best first.
     photos: List[UUID]
-    # Photos with a description. Others cannot be found.
+    # Photos with a description or a known look, and those that cannot be found.
     searched: int
+    missed: int = 0
+    # Photos that fit as well, but are too many to be listed.
+    more: int = 0
+    # All of them are true for the photos.
+    conditions: List[AiCondition] = []
+    # Why no model chose the photos, so that only their look counts.
+    problem: Optional[str] = None
+
+
+class AlikePhotos(BaseModel):
+    # The photo itself, then the closest.
+    photos: List[UUID]
 
 
 class AiSuggestion(BaseModel):

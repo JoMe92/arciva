@@ -81,7 +81,9 @@ public struct MediaFolder {
         return found.sorted { $0.key < $1.key }
     }
 
-    public struct NoSpace: Error {}
+    public struct NoSpace: Error {
+        public init() {}
+    }
 
     /// Copies a file into this folder, and compares the copy with the original. Throws an
     /// `UnreadableFile`, or `NoSpace` if it cannot be written.

@@ -22,6 +22,7 @@ import io.github.jome92.arciva.lock.LockPlugin
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflinePlugin
 import io.github.jome92.arciva.phone.PhonePlugin
+import io.github.jome92.arciva.share.SharePlugin
 import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
@@ -105,6 +106,7 @@ class MainActivity : BridgeActivity() {
             PhonePlugin::class.java,
             OfflinePlugin::class.java,
             LockPlugin::class.java,
+            SharePlugin::class.java,
         )
     }
 }

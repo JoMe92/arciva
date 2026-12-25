@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -774,6 +775,8 @@ def test_only_this_user_reads_the_login(tmp_path):
     login = helper_login.Login("http://pi", "Desk", "secret", "key")
     helper_login.save(tmp_path / "new", login)
     assert helper_login.load(tmp_path / "new") == login
-    assert (tmp_path / "new" / "login.json").stat().st_mode & 0o077 == 0
+    if sys.platform != "win32":
+        # Windows keeps others away from the folders of a user in another way.
+        assert (tmp_path / "new" / "login.json").stat().st_mode & 0o077 == 0
     helper_login.forget(tmp_path / "new")
     assert helper_login.load(tmp_path / "new") is None

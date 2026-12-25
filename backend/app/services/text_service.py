@@ -1,6 +1,7 @@
 """Embeddings and short answers from a service like TensorX, for texts only.
 
 It must offer the interface of OpenAI. Photos never go there, only their descriptions.
+The key is that of the user or, without one, that of the server.
 """
 
 from __future__ import annotations
@@ -24,8 +25,12 @@ class Unavailable(Exception):
     """The service gave no usable answer."""
 
 
-def configured() -> bool:
-    return bool(get_settings().ai_service_key.get_secret_value())
+class KeyRefused(Unavailable):
+    """The key is wrong or blocked, or there is no credit left."""
+
+
+def server_key() -> str | None:
+    return get_settings().ai_service_key.get_secret_value() or None
 
 
 def name() -> str:
@@ -39,9 +44,10 @@ def embedding_model() -> str:
     return f"{get_settings().ai_embedding_model}:{DIMENSIONS}"
 
 
-async def _post(path: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+async def _post(
+    path: str, body: dict[str, Any], timeout: float, key: str
+) -> dict[str, Any]:
     settings = get_settings()
-    key = settings.ai_service_key.get_secret_value()
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(
@@ -52,12 +58,16 @@ async def _post(path: str, body: dict[str, Any], timeout: float) -> dict[str, An
         response.raise_for_status()
         return response.json()
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (401, 402, 403):
+            raise KeyRefused(
+                f"{name()} does not accept the key. Check the key and your credit there."
+            ) from exc
         raise Unavailable(f"{name()} answered {exc.response.status_code}") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise Unavailable(f"{name()}: {type(exc).__name__}") from exc
 
 
-async def embed(texts: Sequence[str], timeout: float = 60) -> np.ndarray:
+async def embed(texts: Sequence[str], key: str, timeout: float = 60) -> np.ndarray:
     """One row per text, each of length 1."""
     answer = await _post(
         "embeddings",
@@ -67,6 +77,7 @@ async def embed(texts: Sequence[str], timeout: float = 60) -> np.ndarray:
             "dimensions": DIMENSIONS,
         },
         timeout,
+        key,
     )
     try:
         rows = sorted(answer["data"], key=lambda row: row["index"])
@@ -79,7 +90,7 @@ async def embed(texts: Sequence[str], timeout: float = 60) -> np.ndarray:
 
 
 async def ask(
-    *, instructions: str, text: str, schema: dict[str, Any], timeout: float
+    *, key: str, instructions: str, text: str, schema: dict[str, Any], timeout: float
 ) -> dict[str, Any]:
     answer = await _post(
         "chat/completions",
@@ -99,6 +110,7 @@ async def ask(
             "chat_template_kwargs": {"enable_thinking": False},
         },
         timeout,
+        key,
     )
     try:
         result = json.loads(answer["choices"][0]["message"]["content"])

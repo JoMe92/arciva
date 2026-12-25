@@ -128,6 +128,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
 | `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
 | `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
+| `GET /v1/assets/{id}/alike` | Photos that look like this one, the closest first |
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
@@ -207,7 +208,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
-| `POST /v1/ai/search` | Search by meaning |
+| `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
 | `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant |

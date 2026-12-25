@@ -62,7 +62,7 @@ def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
     return (unique[i : i + _BATCH] for i in range(0, len(unique), _BATCH))
 
 
-def _as_rows(vectors: Sequence[bytes]) -> np.ndarray:
+def as_rows(vectors: Sequence[bytes]) -> np.ndarray:
     joined = np.frombuffer(b"".join(vectors), np.float16)
     return joined.reshape(len(vectors), -1).astype(np.float32)
 
@@ -117,7 +117,7 @@ async def group_faces(
     if not rows:
         return
     refused = await _refused(db, user_id)
-    vectors = _as_rows([row.vector for row in rows])
+    vectors = as_rows([row.vector for row in rows])
     place = {row.id: index for index, row in enumerate(rows)}
     owner: list[UUID | None] = [row.subject_id for row in rows]
     members: dict[UUID, list[int]] = defaultdict(list)
@@ -199,7 +199,7 @@ async def gather_faces(db: AsyncSession, subject: models.Subject) -> None:
     own = [index for index, row in enumerate(rows) if row.subject_id]
     if not own:
         return
-    vectors = _as_rows([row.vector for row in rows])
+    vectors = as_rows([row.vector for row in rows])
     closest = np.sort(vectors @ vectors[own].T, axis=1)[:, -3:].mean(1)
     taken = {rows[index].asset_id for index in own}
     refused = (await _refused(db, subject.user_id)).get(subject.id, set())
@@ -258,10 +258,10 @@ async def _load_examples(
     if not known:
         return None
     others = [found[id_][0] for id_ in refused if id_ in found]
-    rows = _as_rows([data for data, _ in known])
+    rows = as_rows([data for data, _ in known])
     return _Examples(
         rows,
-        _as_rows(others) if others else rows[:0],
+        as_rows(others) if others else rows[:0],
         [taken_at for _, taken_at in known],
     )
 
@@ -400,7 +400,7 @@ async def find_matches(
             )
         result = await db.stream(query.execution_options(yield_per=_CHUNK))
         async for rows in result.partitions():
-            scores = _compared(_as_rows([row.vector for row in rows]), examples)
+            scores = _compared(as_rows([row.vector for row in rows]), examples)
             for index in np.flatnonzero(scores >= similar):
                 row, score = rows[index], float(scores[index])
                 if row.id in refused or row.id == thing.id or row.subject_id in named:
@@ -644,12 +644,7 @@ def filter_conditions(
     ]
 
 
-async def search_words(
-    db: AsyncSession, user_id: UUID, text: str
-) -> dict[str, ColumnElement[bool]]:
-    """For the words of a search that mean a kind of thing or a name: the photos."""
-    text = normalize(text)
-    kinds = thing_kinds.mentioned(text)
+async def load_names(db: AsyncSession, user_id: UUID) -> list[tuple[UUID, str]]:
     rows = await db.execute(
         select(Subject.id, Subject.name).where(
             Subject.user_id == user_id,
@@ -657,7 +652,16 @@ async def search_words(
             Subject.hidden.is_(False),
         )
     )
-    names = [(id_, normalize(name)) for id_, name in rows]
+    return [(id_, name) for id_, name in rows]
+
+
+async def search_words(
+    db: AsyncSession, user_id: UUID, text: str
+) -> dict[str, ColumnElement[bool]]:
+    """For the words of a search that mean a kind of thing or a name: the photos."""
+    text = normalize(text)
+    kinds = thing_kinds.mentioned(text)
+    names = [(id_, normalize(name)) for id_, name in await load_names(db, user_id)]
     found: dict[str, ColumnElement[bool]] = {}
     for word in text.split():
         meant = [shows_kinds(kinds[word])] if word in kinds else []

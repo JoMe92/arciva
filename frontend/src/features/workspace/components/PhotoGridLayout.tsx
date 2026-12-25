@@ -1,6 +1,7 @@
 import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ScrollTimeline from '../../hub/components/ScrollTimeline'
+import { GridCell, type RenderCell } from '../../../shared/components/GridCell'
 import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { newPlace, type GridPlace } from '../../../shared/gridPlace'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
@@ -34,6 +35,7 @@ export function PhotoGridLayout<Item>({
   place,
   listKey = '',
   handle,
+  itemKey,
   children,
 }: {
   items: Item[]
@@ -50,8 +52,8 @@ export function PhotoGridLayout<Item>({
   /** Another list starts at the top. */
   listKey?: string
   handle?: React.RefObject<GridHandle | null>
-  /** `passing` is true while the grid moves too fast to look at photos. */
-  children: (item: Item, index: number, passing: boolean, tileWidth: number) => React.ReactNode
+  itemKey: (item: Item) => React.Key
+  children: RenderCell<Item>
 }) {
   const [grid, setGrid] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
@@ -152,9 +154,16 @@ export function PhotoGridLayout<Item>({
         minHeight: rows * stride - gap + 2 * padding,
       }}
     >
-      {items
-        .slice(start * columns, end * columns)
-        .map((item, index) => children(item, start * columns + index, passing, tile))}
+      {items.slice(start * columns, end * columns).map((item, index) => (
+        <GridCell
+          key={itemKey(item)}
+          item={item}
+          index={start * columns + index}
+          passing={passing}
+          width={tile}
+          render={children}
+        />
+      ))}
       {dateLabel && scroller?.parentElement
         ? createPortal(
             <ScrollTimeline scroller={scroller} labelAt={labelAt} />,

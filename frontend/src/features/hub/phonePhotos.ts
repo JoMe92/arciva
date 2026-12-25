@@ -73,11 +73,19 @@ export function withPhonePhotos(
   const waiting = photos.map(phoneTile).filter((tile) => timeOf(tile) >= end)
   waiting.sort((a, b) => timeOf(b) - timeOf(a))
   const timeline: HubTile[] = []
-  let next = 0
-  for (const tile of tiles) {
-    const time = timeOf(tile)
-    while (next < waiting.length && timeOf(waiting[next]) >= time) timeline.push(waiting[next++])
-    timeline.push(tile)
+  let shown = 0
+  for (const photo of waiting) {
+    // It comes before the first photo that is not newer. The library is sorted, and may
+    // be too long to look at each photo of it.
+    let end = tiles.length
+    let start = shown
+    while (start < end) {
+      const middle = (start + end) >> 1
+      if (timeOf(tiles[middle]) <= timeOf(photo)) end = middle
+      else start = middle + 1
+    }
+    for (; shown < start; shown += 1) timeline.push(tiles[shown])
+    timeline.push(photo)
   }
-  return [...timeline, ...waiting.slice(next)]
+  return timeline.concat(tiles.slice(shown))
 }

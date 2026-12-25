@@ -5,7 +5,7 @@ import ModalShell from '../../../components/modals/ModalShell'
 import { linkAssetsToProject } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { getImageHubSettings } from '../../../shared/api/settings'
-import { countLabel } from '../../hub/utils'
+import { countLabel, mayHaveProjects } from '../../hub/utils'
 import ImageHubImportPane from '../ImageHubImportPane'
 
 type ImportFromLibraryProps = {
@@ -32,7 +32,7 @@ export default function ImportFromLibrary({
   })
   const [chosenKeep, setKeep] = useState<boolean | null>(null)
   const keep = chosenKeep ?? settings?.metadata_inheritance !== 'never'
-  const inProjects = photos.some((photo) => photo.projects?.length)
+  const inProjects = photos.some(mayHaveProjects)
 
   const select = useCallback((next: ImageHubAsset[]) => {
     setPhotos(next)

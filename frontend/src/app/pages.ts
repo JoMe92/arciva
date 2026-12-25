@@ -1,5 +1,6 @@
 import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
 import { requestEarly } from '../shared/api/early'
+import { libraryStartPath } from '../shared/api/hub'
 import { storedPhotoOrder } from '../shared/photoOrder'
 
 /** The code of each page, loaded when it is needed. */
@@ -40,6 +41,7 @@ export function startPage(pathname: string) {
   } else if (pathname === '/' || pathname === '/archive') {
     requestEarly('/v1/projects')
   } else if (pathname === '/library' || pathname === '/hub') {
+    requestEarly(libraryStartPath())
     code = pages.library
   } else if (pathname === '/share') {
     code = pages.share

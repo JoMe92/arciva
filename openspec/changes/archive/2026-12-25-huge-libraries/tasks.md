@@ -1,0 +1,5 @@
+- [x] Benchmark with 300,000 photos
+- [x] Indexes, statistics and queries
+- [x] Compact list and details of the photos on the screen
+- [x] Repairs that run once, and originals that survive a power failure
+- [x] Specification, API overview, developer guide and user guide

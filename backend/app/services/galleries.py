@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import SessionLocal
 from ..storage import PosixStorage
-from . import export_jobs
+from . import export_jobs, render_slots
 
 logger = logging.getLogger("arciva.galleries")
 
@@ -66,6 +66,7 @@ def remove_files(storage: PosixStorage, gallery_id: UUID) -> None:
 
 
 def _render_photo(source: Path, preview: Path, thumb: Path, *edits: Any) -> tuple:
+    export_jobs.check_room(preview.parent)
     export_jobs.render_image(source, preview, _SETTINGS, *edits)
     with Image.open(preview) as image:
         size = image.size
@@ -76,6 +77,19 @@ def _render_photo(source: Path, preview: Path, thumb: Path, *edits: Any) -> tupl
 
 
 async def render(
+    gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
+) -> None:
+    async with SessionLocal() as db:
+        gallery = await db.get(models.Gallery, gallery_id)
+        user_id = gallery.user_id if gallery else None
+    if user_id is None:
+        _rendering.discard(gallery_id)
+        return
+    async with render_slots.slot(user_id):
+        await _render_now(gallery_id, project_id, photo_ids)
+
+
+async def _render_now(
     gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
 ) -> None:
     storage = PosixStorage.from_env()

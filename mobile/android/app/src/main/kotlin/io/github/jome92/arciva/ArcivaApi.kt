@@ -23,7 +23,12 @@ class ApiError(val status: Int, message: String) : IOException(message)
 data class OpenUpload(val assetId: String, val token: String, val known: Boolean = false)
 
 /** The part of the API that the app itself uses. Every call waits for the network. */
-class ArcivaApi(private val origin: String, private val cookies: Cookies) {
+class ArcivaApi(
+    private val origin: String,
+    private val cookies: Cookies,
+    /** Before each request, as the device may move to another network meanwhile. */
+    private val checkServer: () -> Unit = {},
+) {
     class Received(val bytes: Long, val complete: Boolean)
 
     /** The ID of the account that is logged in. */
@@ -98,6 +103,7 @@ class ArcivaApi(private val origin: String, private val cookies: Cookies) {
     }
 
     private fun open(method: String, path: String, token: String?): HttpURLConnection {
+        checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
         connection.requestMethod = method
         connection.connectTimeout = 15_000

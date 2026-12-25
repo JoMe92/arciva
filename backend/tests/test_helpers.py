@@ -814,7 +814,7 @@ def test_only_this_user_reads_the_login(tmp_path):
 async def test_a_helper_beside_the_storage_takes_the_original_there(
     run, raw_photo, load, tmp_path, TestSessionLocal
 ):
-    photo = await raw_photo(0.583)
+    photo = await raw_photo(0.595)
     original = PosixStorage.from_env().path_from_key(photo.storage_uri)
     # The storage has the names of today, which photos of tests lack.
     key = f"originals/a/2024/{original.stem}.dng"

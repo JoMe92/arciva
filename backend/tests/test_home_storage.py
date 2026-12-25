@@ -1447,6 +1447,9 @@ def test_exports_stay_in_their_folder(tmp_path):
     ):
         with pytest.raises(Refused):
             store(key, b"x")
+    # The program looks at the name before it fetches anything.
+    for part in vault.work().iterdir():
+        part.unlink()
     for _ in range(2):
         store("exports/a/b.jpg", b"one")
     store("exports/a/b.jpg", b"two")

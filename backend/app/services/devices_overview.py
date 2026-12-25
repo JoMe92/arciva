@@ -168,7 +168,7 @@ async def _work(
         done_today_here=numbers.done[kind, SERVER],
         failed=failed or 0,
         failed_photos=[
-            schemas.BrokenPhoto(asset_id=photo.id, name=photo.original_filename)
+            schemas.NamedPhoto(asset_id=photo.id, name=photo.original_filename)
             for photo in photos
         ],
         seconds_left=_seconds_left(kind, left, numbers),

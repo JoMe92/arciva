@@ -16,7 +16,8 @@ from .vault import MOST_NOTE_BYTES, Refused
 
 STORE, READ, MOVE, NOTE = "store", "read", "move", "note"
 PUT_ASIDE, CHECK, BACKUP = "put_aside", "check", "backup"
-KINDS = (STORE, READ, MOVE, NOTE, PUT_ASIDE, CHECK, BACKUP)
+EXPORT = "export"
+KINDS = (STORE, READ, MOVE, NOTE, PUT_ASIDE, CHECK, BACKUP, EXPORT)
 
 #: However the clocks differ, nothing is valid for longer.
 _LONGEST = 2 * 3600

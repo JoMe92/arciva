@@ -19,7 +19,7 @@ from uuid import UUID
 import numpy as np
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -384,6 +384,34 @@ async def hand_out(
             await db.commit()
             return held, task
     return None
+
+
+async def original_at_home(
+    db: AsyncSession, held: Held, task: Task
+) -> schemas.AtHome | None:
+    """So that a helper beside the storage does not load what it has already."""
+    if "original" not in task.files:
+        return None
+    asset_id = held.subject_id
+    if held.kind == helpers.RENDER:
+        asset_id = select(models.Rendering.asset_id).where(
+            models.Rendering.id == held.subject_id
+        )
+        asset_id = asset_id.scalar_subquery()
+    copy, agent = models.HomeCopy, models.StorageAgent
+    found = await db.scalar(
+        select(copy)
+        .join(agent, agent.id == copy.agent_id)
+        .where(
+            agent.is_main.is_(True),
+            copy.asset_id == asset_id,
+            copy.problem.is_(None),
+            copy.target.is_(None),
+        )
+    )
+    if found is None:
+        return None
+    return schemas.AtHome(key=found.key, size=found.size, sha256=found.sha256)
 
 
 async def input_file(db: AsyncSession, held: Held, name: str) -> Path | None:

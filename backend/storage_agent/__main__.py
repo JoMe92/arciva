@@ -183,6 +183,10 @@ def _show_status(folder: Path) -> int:
     print(f"Backups:  {len(there)}, the last one from {_when(there)}")
     for warning in backups.warnings(datetime.fromisoformat(known.since)):
         print(f"Warning:  {warning}")
+    if status.incoming:
+        print(f"Incoming: {status.incoming} photos")
+    if status.incoming_problem:
+        print(f"Warning:  {_clean(status.incoming_problem)}")
     if status.must_agree:
         print(
             f"Warning:  The server wants to put aside {status.must_agree} photos, more "

@@ -35,6 +35,7 @@ UNDATED = "undated"
 BACKUPS = "arciva-backups"
 #: Of the storage at home, see `backend/storage_agent/vault.py`.
 REMOVED, INCOMING = "arciva-removed", "arciva-incoming"
+TWICE, EXPORTS = "arciva-twice", "arciva-exports"
 INCLUDE_DELETED = {"include_deleted": True}
 WATCH_SECONDS = 15
 # A change can become visible a little after the time it carries.
@@ -91,7 +92,7 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
     if user.originals_folder is None:
         base = safe_name(user.email.partition("@")[0].lower())
         taken = set(await db.scalars(select(models.User.originals_folder)))
-        taken |= {BACKUPS, REMOVED, INCOMING}
+        taken |= {BACKUPS, REMOVED, INCOMING, TWICE, EXPORTS}
         number, folder = 1, base
         while folder in taken:
             number += 1
@@ -205,12 +206,27 @@ async def store_new(
     The place is noted before the file moves, so that it is found after a crash.
     Raises OriginalsUnavailable, or OSError if the copy fails.
     """
+    key = await choose_place(db, storage, asset, taken_at)
+    if key is None:
+        received.unlink(missing_ok=True)
+        return
+    target = storage.path_from_key(key)
+    await asyncio.to_thread(fresh_originals.keep, storage, asset.id, received, target)
+    await asyncio.to_thread(storage.move_to_originals, received, target)
+
+
+async def choose_place(
+    db: AsyncSession,
+    storage: PosixStorage,
+    asset: models.Asset,
+    taken_at: datetime | None,
+) -> str | None:
+    """Reserves and notes a place, and commits. None if the photo has its file."""
     async with _choosing:
         await asyncio.to_thread(storage.location.check_now)
         if asset.storage_uri:
             if storage.has_original(asset.storage_uri):
-                received.unlink(missing_ok=True)
-                return
+                return None
             await asyncio.to_thread(_release, storage, asset.storage_uri)
         folder = await _folder_for(db, asset.user_id, taken_at)
         key = await _choose(
@@ -222,9 +238,7 @@ async def store_new(
         except BaseException:
             await asyncio.to_thread(_release, storage, key)
             raise
-    target = storage.path_from_key(key)
-    await asyncio.to_thread(fresh_originals.keep, storage, asset.id, received, target)
-    await asyncio.to_thread(storage.move_to_originals, received, target)
+    return key
 
 
 def _notes(storage: PosixStorage) -> Path:

@@ -200,6 +200,15 @@ async def create_missing_derivatives(
         source, turn = large[1], 0
     else:
         source = find_whole(asset, storage)
+    if (
+        source is None
+        and turn
+        and RawReaderService().supports(Path(asset.original_filename))
+    ):
+        # Read at home, so there is no large picture. That of before is good enough.
+        source = storage.find_derivative(
+            asset.sha256, file_variant(LARGE_PREVIEW_VARIANT, 0, asset.developed), "jpg"
+        )
     if source is None and asset.storage_uri:
         source = await home_files.bring(storage, asset.storage_uri)
     if source is None or not source.exists() or videos.supports(source):

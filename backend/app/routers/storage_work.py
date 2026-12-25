@@ -16,7 +16,9 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Path as PathParameter
+from fastapi import Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +30,7 @@ from ..services import (
     attempts,
     helpers,
     home_files,
+    home_imports,
     home_orders,
     home_storage,
     identity,
@@ -246,11 +249,11 @@ async def send_piece(
     return StreamingResponse(iter(pieces), media_type="application/octet-stream")
 
 
-async def _limited(chunks: AsyncIterator[bytes]) -> bytes:
+async def _limited(chunks: AsyncIterator[bytes], most: int = PIECE_BYTES) -> bytes:
     data = bytearray()
     async for chunk in chunks:
         data += chunk
-        if len(data) > PIECE_BYTES:
+        if len(data) > most:
             raise HTTPException(413, "This piece is too large.")
     return bytes(data)
 
@@ -304,6 +307,66 @@ async def finish(
 ) -> schemas.StorageHeard:
     problem = await home_orders.finish(db, agent, order, body.model_dump())
     return schemas.StorageHeard(problem=problem)
+
+
+@router.post(
+    "/incoming",
+    response_model=schemas.IncomingAnswer,
+    max_body_size=home_imports.MOST_READING_BYTES,
+)
+async def look_at_incoming(
+    body: schemas.IncomingPhoto,
+    agent: models.StorageAgent = Depends(get_confirmed),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.IncomingAnswer:
+    """A photo that somebody has copied to the storage. Asked twice: first whether it is
+    new, then with its reading, once its pictures are here."""
+    try:
+        return await home_imports.look_at(db, agent, body)
+    except home_imports.NotTaken as exc:
+        await db.rollback()
+        return schemas.IncomingAnswer(state="refused", reason=str(exc))
+
+
+@router.put(
+    "/incoming/{digest}/{name}",
+    status_code=204,
+    max_body_size=home_imports.MOST_PICTURE_BYTES + 1,
+)
+async def take_picture(
+    request: Request,
+    digest: str = PathParameter(pattern=r"^[0-9a-f]{64}$"),
+    name: str = PathParameter(max_length=40),
+    found: tuple[models.StorageAgent, signed_requests.Signed] = Depends(get_signed),
+) -> Response:
+    agent, signed = found
+    if agent.confirmed_at is None:
+        raise HTTPException(403, "The owner has not compared the words yet.")
+    data = await _limited(request.stream(), home_imports.MOST_PICTURE_BYTES)
+    if sha256(data).digest() != signed.digest:
+        raise HTTPException(401, "The content was changed on its way.")
+    try:
+        place = await asyncio.to_thread(home_imports.picture_place, digest, name)
+    except home_imports.NotTaken as exc:
+        raise HTTPException(404, str(exc)) from exc
+    await asyncio.to_thread(place.write_bytes, data)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/incoming/stored", response_model=schemas.StorageHeard, max_body_size=_MOST_JSON
+)
+async def note_incoming(
+    body: schemas.IncomingStored,
+    agent: models.StorageAgent = Depends(get_confirmed),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.StorageHeard:
+    """The photo has the place that this server has chosen."""
+    try:
+        await home_imports.stored(db, agent, body)
+    except home_imports.NotTaken as exc:
+        return schemas.StorageHeard(problem=str(exc))
+    return schemas.StorageHeard(problem=None)
 
 
 @router.delete("/me", status_code=204)

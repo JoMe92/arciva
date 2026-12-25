@@ -45,6 +45,8 @@ class UserOut(BaseModel):
 class MeOut(UserOut):
     #: Devices that logged in for the first time and that the user has not looked at.
     new_devices: int = 0
+    #: What was changed about the login since then, on another device.
+    login_changes: list[str] = Field(default_factory=list)
 
 
 class AuthSignupRequest(BaseModel):
@@ -1384,6 +1386,8 @@ class ExportJobSettings(BaseModel):
     print_pages: Optional[ExportPrint] = None
     # The pages of a draft instead of the photos. Only set by the server.
     creation: Optional[CreationExport] = None
+    # Into the folder `arciva-exports` of the storage at home, once it is finished.
+    to_home: bool = False
 
     @field_validator("name_pattern")
     @classmethod
@@ -1433,6 +1437,7 @@ class ExportJobOut(BaseModel):
     error_message: Optional[str] = None
     # Names of photos that could not be read and are missing in the export.
     skipped: list[str] = Field(default_factory=list)
+    home_state: Optional[Literal["waiting", "done"]] = None
     created_at: UtcDatetime
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
@@ -2804,11 +2809,19 @@ class HelperClaimIn(BaseModel):
     kind: str = Field(max_length=20)
 
 
+class AtHome(BaseModel):
+    key: str
+    size: int
+    sha256: str
+
+
 class HelperTask(BaseModel):
     id: UUID
     kind: str
     details: Dict[str, Any]
     files: list[str]
+    #: Where the file `original` is in the storage at home, if it is there.
+    original_at_home: Optional[AtHome] = None
 
 
 class HelperClaim(BaseModel):
@@ -3141,3 +3154,43 @@ class HomeWaiting(BaseModel):
     there: bool = False
     last_seen_at: Optional[datetime] = None
     asset_ids: list[UUID] = Field(default_factory=list)
+
+
+class PhotoReading(BaseModel):
+    """What `services/photo_readings.py` finds at home."""
+
+    width: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    height: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    taken_at: Optional[datetime] = None
+    pixel_hash: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    metadata: Optional[dict[str, Any]] = None
+    warnings: list[str] = Field(default_factory=list, max_length=50)
+
+
+class IncomingPhoto(BaseModel):
+    """A file that somebody has copied to the storage at home."""
+
+    #: The folder of an account, or empty for the owner.
+    account: str = Field(default="", max_length=200)
+    #: Below the one of the account, as the photo had it on its card.
+    folder: str = Field(default="", max_length=1000)
+    name: str = Field(min_length=1, max_length=250)
+    size: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    #: Not in the first request, which only asks whether the photo is new.
+    reading: Optional[PhotoReading] = None
+
+
+class IncomingAnswer(BaseModel):
+    """`new`: send its reading. `take`: put it at `key`, and say so. `known`: it should
+    be at `key`, if there is one."""
+
+    state: Literal["new", "take", "known", "refused"]
+    key: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class IncomingStored(BaseModel):
+    key: str = Field(max_length=1000)
+    size: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")

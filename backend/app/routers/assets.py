@@ -469,6 +469,9 @@ async def get_region(
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
+    if source is None and profile is None:
+        # Read at home, which does not send the large picture of a RAW photo.
+        profile = camera_profiles.STANDARD
     raw_file = await _raw_file(asset) if profile else None
     if raw_file:
         source = raw_file

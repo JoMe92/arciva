@@ -71,6 +71,7 @@ from backend.app.services.photo_index import (
     index_photo,
     keep_description,
 )
+from backend.app.services.photo_readings import merge_metadata as _merge_metadata
 from backend.app.services.raw_development import DEVELOPED_QUALITY, develop_forever
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
@@ -174,41 +175,6 @@ def _warnings_from_text(data: str | None) -> List[str]:
     if not data:
         return []
     return [entry for entry in data.split("\n") if entry]
-
-
-def _merge_metadata(
-    existing: dict[str, Any] | None, addition: dict[str, Any]
-) -> dict[str, Any]:
-    """
-    Merge ``addition`` into ``existing`` while preserving nested dictionaries.
-
-    Parameters
-    ----------
-    existing : dict[str, Any] | None
-        Previously collected metadata payload.
-    addition : dict[str, Any]
-        Metadata gathered from supplemental sources.
-
-    Returns
-    -------
-    dict[str, Any]
-        Combined metadata dictionary.
-    """
-
-    merged: dict[str, Any] = {}
-    if isinstance(existing, dict):
-        merged.update(existing)
-    elif existing is not None:
-        merged["legacy_metadata"] = existing
-
-    for key, value in addition.items():
-        if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
-            nested = dict(merged[key])
-            nested.update(value)
-            merged[key] = nested
-        else:
-            merged[key] = value
-    return merged
 
 
 #: Photos that wait until the drive with the originals is back.

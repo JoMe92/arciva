@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import sys
 import uuid
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -780,3 +781,53 @@ def test_only_this_user_reads_the_login(tmp_path):
         assert (tmp_path / "new" / "login.json").stat().st_mode & 0o077 == 0
     helper_login.forget(tmp_path / "new")
     assert helper_login.load(tmp_path / "new") is None
+
+
+@pytest.mark.asyncio
+async def test_a_helper_beside_the_storage_takes_the_original_there(
+    run, raw_photo, load, tmp_path, TestSessionLocal
+):
+    photo = await raw_photo(0.583)
+    original = PosixStorage.from_env().path_from_key(photo.storage_uri)
+    # The storage has the names of today, which photos of tests lack.
+    key = f"originals/a/2024/{original.stem}.dng"
+    there = tmp_path / "nas" / "a/2024" / f"{original.stem}.dng"
+    there.parent.mkdir(parents=True)
+    there.write_bytes(original.read_bytes())
+    moment = datetime.now(timezone.utc)
+    async with TestSessionLocal() as db:
+        agent = models.StorageAgent(
+            name="NAS", public_key="", folder_mark="0" * 32, confirmed_at=moment
+        )
+        db.add(agent)
+        await db.flush()
+        db.add(
+            models.HomeCopy(
+                agent_id=agent.id,
+                asset_id=photo.id,
+                key=key,
+                size=there.stat().st_size,
+                sha256=hashlib.sha256(there.read_bytes()).hexdigest(),
+                stored_at=moment,
+                checked_at=moment,
+            )
+        )
+        await db.commit()
+    try:
+        async with run(originals=tmp_path / "nas") as helper:
+            await _until(lambda: helper.status.done == 1)
+            loaded = [p for p in helper.server.requests if p.endswith("/original")]
+            assert not loaded
+        assert (await load(models.Asset, photo.id)).developed is None
+        # Another file with this name is not used.
+        there.write_bytes(b"x" * there.stat().st_size)
+        other = program.HelperProgram(None, tmp_path, originals=tmp_path / "nas")
+        known = {"key": key, "size": there.stat().st_size, "sha256": "0" * 64}
+        assert not other._take_from_home(known, tmp_path / "out")
+        assert not other._take_from_home({**known, "key": "../x"}, tmp_path / "out")
+        assert not other._take_from_home(None, tmp_path / "out")
+    finally:
+        async with TestSessionLocal() as db:
+            await db.execute(delete(models.HomeCopy))
+            await db.execute(delete(models.StorageAgent))
+            await db.commit()

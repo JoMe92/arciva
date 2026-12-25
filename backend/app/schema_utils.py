@@ -69,7 +69,7 @@ ADDED_COLUMNS = {
     ),
     "project_assets": ("removed_at", "stack_id"),
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
-    "export_jobs": ("skipped",),
+    "export_jobs": ("skipped", "home_state"),
 }
 
 

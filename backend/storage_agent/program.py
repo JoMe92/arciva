@@ -25,6 +25,7 @@ import httpx
 from backend.app.services import signed_requests
 
 from . import orders
+from .incoming import Incoming
 from .limits import Counter, read_json, write_json
 from .login import Login, detail_of, program
 from .orders import Order, Reader, WrongOrder
@@ -74,6 +75,9 @@ class Status:
     refused: int = 0
     photos: int = 0
     must_agree: int = 0
+    #: Photos in `arciva-incoming` that wait, and why the last one was not taken.
+    incoming: int = 0
+    incoming_problem: str | None = None
     last_contact: str | None = None
     warnings: list[str] = field(default_factory=list)
 
@@ -109,6 +113,7 @@ class StorageProgram:
         self.backups = ServerBackups(self.vault, lambda: _agreed_to_less(folder))
         self._reader = Reader(login.identity, login.id)
         self._changing = asyncio.Lock()
+        self._incoming = Incoming(self.vault)
         self._is_full = False
         self._works_on: set[str] = set()
         self._pause = 1.0
@@ -263,6 +268,7 @@ class StorageProgram:
                     for _ in range(AT_ONCE - 2):
                         group.create_task(self._ask(client, others))
                     group.create_task(self._look_after_forever())
+                    group.create_task(self._take_incoming(client))
             except BaseExceptionGroup as found:
                 raise _first(found) from found
 
@@ -289,6 +295,80 @@ class StorageProgram:
             logger.warning("%s", warning)
         self._tell(warnings=warnings, photos=self.counter.photos)
 
+    # --- photos that somebody has copied here ---
+
+    async def _take_incoming(self, client: httpx.AsyncClient) -> None:
+        """One after the other, as reading them needs the whole computer."""
+        while True:
+            waiting = await asyncio.to_thread(self._incoming.look)
+            left = len(waiting)
+            self._tell(incoming=left)
+            for path in waiting:
+                if await self._take_one(client, path):
+                    left -= 1
+                    self._tell(incoming=left)
+            await asyncio.sleep(_LOOK_SECONDS)
+
+    async def _take_one(self, client: httpx.AsyncClient, path: Path) -> bool:
+        problem = None
+        try:
+            await self._import(client, path)
+        except _Gone as exc:
+            problem = str(exc)
+        except (Refused, httpx.HTTPStatusError) as exc:
+            problem = str(exc)
+        except httpx.TransportError:
+            # The other loops notice whether the server is gone for longer.
+            await asyncio.sleep(_LOOK_SECONDS)
+            return False
+        except OSError as exc:
+            await asyncio.to_thread(self.vault.check)
+            problem = f"It cannot be read: {exc.strerror or type(exc).__name__}."
+        if problem is None:
+            self._incoming.done(path)
+            self._tell(incoming_problem=None)
+            return True
+        logger.warning("incoming %r: %s", path.name, problem)
+        self._incoming.postpone(path)
+        self._tell(incoming_problem=f"{path.name}: {problem}"[:300])
+        return False
+
+    async def _import(self, client: httpx.AsyncClient, path: Path) -> None:
+        photo = await asyncio.to_thread(self._incoming.describe, path)
+        answer = await self._post(client, "/incoming", photo)
+        if answer["state"] == "new":
+            reading = await asyncio.to_thread(self._incoming.read, path)
+            if reading is None:
+                raise Refused("It is not complete yet, or damaged.")
+            for name, data in reading.pictures.items():
+                await self._request(
+                    client, "PUT", f"/incoming/{photo['sha256']}/{name}", data
+                )
+            answer = await self._post(
+                client, "/incoming", {**photo, "reading": reading.facts}
+            )
+        state, key = answer["state"], answer.get("key")
+        size, sha256 = photo["size"], photo["sha256"]
+        if state not in ("take", "known"):
+            raise Refused(str(answer.get("reason") or "The server does not take it."))
+        async with self._changing:
+            await asyncio.to_thread(self._incoming.is_same, path, photo)
+            is_there = key is not None and await asyncio.to_thread(
+                self.vault.has, key, size, sha256
+            )
+            if state == "take" and not is_there:
+                await asyncio.to_thread(self._incoming.store, path, key)
+                journal.info("took %r as %r", path.name, key)
+            else:
+                await asyncio.to_thread(self.vault.take_away, path, is_stored=is_there)
+                journal.info("was known: %r", path.name)
+        if state == "take":
+            stored = {"key": key, "size": size, "sha256": sha256}
+            # If nobody hears this, the server asks for the file later.
+            heard = await self._post(client, "/incoming/stored", stored)
+            if heard.get("problem"):
+                logger.warning("the server says: %r", str(heard["problem"])[:300])
+
     # --- the orders ---
 
     def _accepts(self, kinds: set[str]) -> list[str]:
@@ -299,7 +379,7 @@ class StorageProgram:
         if not self.counter.may_put_aside():
             accepts.discard(orders.PUT_ASIDE)
         if self._is_full:
-            accepts -= {orders.STORE, orders.BACKUP}
+            accepts -= {orders.STORE, orders.BACKUP, orders.EXPORT}
         return sorted(accepts)
 
     async def _ask(self, client: httpx.AsyncClient, kinds: set[str]) -> None:
@@ -439,6 +519,12 @@ class StorageProgram:
             path = await asyncio.to_thread(self.vault.find, key)
             size, found = path.stat().st_size, await asyncio.to_thread(checksum, path)
             return {"state": "done", "size": size, "sha256": found}
+        elif order.kind == orders.EXPORT:
+            await asyncio.to_thread(self.vault.export_place, key)
+            part = await self._fetch(client, order, 0, key, order.size, order.sha256)
+            async with self._changing:
+                await asyncio.to_thread(self.vault.store_export, part, key)
+            journal.info("stored the export %r", key)
         elif order.kind == orders.BACKUP:
             await self._back_up(client, order)
             journal.info("fetched the backup %r", order.name)

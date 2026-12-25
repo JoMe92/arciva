@@ -81,6 +81,11 @@ def _parser() -> argparse.ArgumentParser:
         "--hours",
         help='when it helps, such as "22:00-07:00", or "always". It is remembered',
     )
+    helper.add_argument(
+        "--originals",
+        help="the folder of the storage at home, if this computer can open it, or "
+        '"none". It is remembered',
+    )
     helper.add_argument("--try-graphics", action="store_true", help=argparse.SUPPRESS)
     helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     restore = parser.add_argument_group("restore")
@@ -272,6 +277,7 @@ def main(arguments: list[str] | None = None) -> int:
             background=options.background,
             graphics=options.graphics,
             hours=options.hours,
+            originals=options.originals,
         )
     prepare(data_dir)
     if options.mode == "restore":

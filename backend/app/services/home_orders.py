@@ -4,8 +4,8 @@ Like the work of helpers, nothing of it is noted in a queue: what has to be done
 from the photos and from what is known about the files at home. An order that is lost is
 made again, and doing one twice changes nothing.
 
-There are seven kinds, and the other side knows no other: `store`, `read`, `move`,
-`note`, `put_aside`, `check` and `backup`.
+There are eight kinds, and the other side knows no other: `store`, `read`, `move`,
+`note`, `put_aside`, `check`, `backup` and `export`.
 """
 
 from __future__ import annotations
@@ -39,7 +39,8 @@ logger = logging.getLogger("arciva.home")
 
 STORE, READ, MOVE, NOTE = "store", "read", "move", "note"
 PUT_ASIDE, CHECK, BACKUP = "put_aside", "check", "backup"
-KINDS = (STORE, READ, MOVE, NOTE, PUT_ASIDE, CHECK, BACKUP)
+EXPORT = "export"
+KINDS = (STORE, READ, MOVE, NOTE, PUT_ASIDE, CHECK, BACKUP, EXPORT)
 
 #: A piece of a file, so that an interrupted one goes on.
 PIECE_BYTES = 8 * 1024 * 1024
@@ -419,11 +420,46 @@ async def _old(
     return _new(agent, CHECK, found.asset_id, details)
 
 
+async def _exported(
+    db: AsyncSession, agent: models.StorageAgent, storage: PosixStorage, busy: set[UUID]
+) -> Order | None:
+    """Finished exports that somebody wants to have at home and not in the browser."""
+    if not agent.is_main:
+        return None
+    job = models.ExportJob
+    query = (
+        select(job)
+        .where(
+            job.home_state == "waiting",
+            job.status == models.ExportJobStatus.COMPLETED,
+            job.artifact_path.is_not(None),
+        )
+        .order_by(job.finished_at)
+    )
+    for found in (await db.scalars(_rows(query, busy, job.id))).all():
+        try:
+            path = storage.path_from_key(found.artifact_path)
+        except ValueError:
+            continue
+        if not await asyncio.to_thread(path.is_file):
+            continue
+        folder = await original_places.account_folder(db, found.user_id)
+        await db.commit()
+        details = {
+            "key": f"exports/{folder}/{found.artifact_filename}",
+            "size": path.stat().st_size,
+            "sha256": await asyncio.to_thread(sha256_file, path),
+        }
+        return _new(agent, EXPORT, found.id, details, [path])
+    return None
+
+
 #: What matters most comes first. Several names for one kind, as they differ in cost.
 _SEARCHES = (
     ("deleted", PUT_ASIDE, _deleted),
     ("moved", MOVE, _moved),
     ("noted", NOTE, _noted),
+    ("exported", EXPORT, _exported),
     ("missing", STORE, _missing),
     ("back", READ, _back),
     ("old", CHECK, _old),
@@ -527,11 +563,22 @@ async def _stored(
         order.details["sha256"],
     ):
         raise WrongAnswer("The file there differs from the original.")
-    storage, key = PosixStorage.from_env(), order.details["key"]
+    await note_stored(db, agent, order.subject, order.details["key"], size, sha256)
+
+
+async def note_stored(
+    db: AsyncSession,
+    agent: models.StorageAgent,
+    asset_id: UUID,
+    key: str,
+    size: int,
+    sha256: str,
+) -> None:
+    storage = PosixStorage.from_env()
     place = storage.place_of(key)
-    copy = await _copy_of(db, order)
+    copy = await db.get(models.HomeCopy, (agent.id, asset_id), populate_existing=True)
     if copy is None:
-        copy = models.HomeCopy(agent_id=agent.id, asset_id=order.subject)
+        copy = models.HomeCopy(agent_id=agent.id, asset_id=asset_id)
         db.add(copy)
         copy.stored_at = now()
     is_here = await asyncio.to_thread(lambda: place.is_file() and place.stat().st_size)
@@ -540,9 +587,7 @@ async def _stored(
     copy.checked_at, copy.problem = now(), None
     copy.here, copy.noted = bool(is_here), note is None
     if agent.is_main:
-        await asyncio.to_thread(
-            home_files.write_note, place, order.subject, size, sha256
-        )
+        await asyncio.to_thread(home_files.write_note, place, asset_id, size, sha256)
     await db.commit()
 
 
@@ -628,7 +673,16 @@ async def _backup_done(
     await db.commit()
 
 
+async def _export_done(
+    db: AsyncSession, agent: models.StorageAgent, order: Order, _: dict[str, Any]
+) -> None:
+    if job := await db.get(models.ExportJob, order.subject):
+        job.home_state = "done"
+        await db.commit()
+
+
 _DONE = {
+    EXPORT: _export_done,
     STORE: _stored,
     CHECK: _checked,
     READ: _read_done,
@@ -648,7 +702,8 @@ async def _is_missing(
         # Somebody was faster.
         await _aside_done(db, agent, order, {})
         return
-    if copy is None:
+    if copy is None or (order.kind == CHECK and "size" not in order.details):
+        # In the second case, it has arrived after somebody had looked.
         book.postpone(agent.id, order.subject, _LONGEST_PAUSE)
         return
     copy.problem, copy.checked_at = "missing", now()
@@ -665,7 +720,6 @@ async def finish(
     db: AsyncSession, agent: models.StorageAgent, order: Order, answer: dict[str, Any]
 ) -> str | None:
     """Returns what was wrong with the answer, for the log at home."""
-    book.orders.pop(order.id, None)
     state = answer.get("state")
     try:
         if state == "done":
@@ -697,6 +751,8 @@ async def finish(
         book.postpone(agent.id, order.subject)
         return str(exc)
     finally:
+        # Not before, or another request would get the same order meanwhile.
+        book.orders.pop(order.id, None)
         await asyncio.to_thread(_tidy, order)
 
 
@@ -790,6 +846,8 @@ async def write_missing_notes(db: AsyncSession) -> int:
 
 async def look_after_forever() -> None:
     """Runs in the process that answers requests."""
+    from . import home_imports  # which needs this module
+
     first = True
     while True:
         try:
@@ -798,8 +856,11 @@ async def look_after_forever() -> None:
                     if first:
                         written = await write_missing_notes(db)
                         logger.info("home: files that say so=%s", written)
-                    first = False
+                        first = False
                     await free_some(db)
+                    await asyncio.to_thread(
+                        home_imports.forget_old, PosixStorage.from_env()
+                    )
         except Exception:
             logger.exception("look_after_forever: next attempt follows")
         await asyncio.sleep(FREE_EVERY_SECONDS)

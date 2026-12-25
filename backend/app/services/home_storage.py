@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -65,6 +65,11 @@ async def main_agent(db: AsyncSession) -> models.StorageAgent | None:
     return await db.scalar(
         select(models.StorageAgent).where(models.StorageAgent.is_main.is_(True))
     )
+
+
+async def is_connected(db: AsyncSession) -> bool:
+    agent = await main_agent(db)
+    return agent is not None and agent.confirmed_at is not None
 
 
 async def new_code(db: AsyncSession, replaces: UUID | None) -> tuple[str, datetime]:
@@ -290,7 +295,9 @@ async def waiting_of(db: AsyncSession, user_id: UUID) -> schemas.HomeWaiting:
     )
     query = select(asset.id).where(
         asset.user_id == user_id,
-        asset.storage_uri.is_not(None),
+        # Those that cannot be read have no file that could go anywhere. All others
+        # count from the start, or an import would seem to be at home too early.
+        or_(asset.storage_uri.is_not(None), asset.status != models.AssetStatus.ERROR),
         ~stored.exists(),
     )
     rows = await db.scalars(query.limit(MOST_WAITING))

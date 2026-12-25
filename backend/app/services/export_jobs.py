@@ -687,6 +687,7 @@ async def _process(job_id: UUID) -> None:
             except ValueError:
                 job.artifact_path = str(artifact_path)
             job.artifact_filename = artifact_name
+            job.home_state = "waiting" if settings.to_home else None
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )

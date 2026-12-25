@@ -154,6 +154,7 @@ function Handle({
   onMove,
   active = true,
   small = false,
+  size = small ? 28 : TOUCH,
   bare = false,
   onPress,
 }: {
@@ -164,8 +165,11 @@ function Handle({
   onMove?: (to: Position, done: boolean) => void
   active?: boolean
   small?: boolean
+  /** Of what can be tapped, in pixels of the screen. */
+  size?: number
   /** Something else is the mark, which a dot would hide. */
   bare?: boolean
+  /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
   const dragRef = useRef<{ id: number; dx: number; dy: number; moved: boolean } | null>(null)
@@ -183,8 +187,11 @@ function Handle({
       aria-label={label}
       title={label}
       className="absolute grid -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-      style={{ left, top, width: small ? 28 : TOUCH, height: small ? 28 : TOUCH }}
-      onClick={(event) => event.stopPropagation()}
+      style={{ left, top, width: size, height: size }}
+      onClick={(event) => {
+        event.stopPropagation()
+        onPress?.()
+      }}
       onKeyDown={(event) => {
         const steps: Record<string, Position> = {
           ArrowLeft: [-0.01, 0],
@@ -201,9 +208,8 @@ function Handle({
         onMove?.(frame.map.toPhoto(x + step[0], y + step[1]), true)
       }}
       onPointerDown={(event) => {
-        if (event.button !== 0 || dragRef.current) return
+        if (event.button !== 0 || dragRef.current || !onMove) return
         event.stopPropagation()
-        onPress?.()
         const box = event.currentTarget.parentElement!.getBoundingClientRect()
         dragRef.current = {
           id: event.pointerId,
@@ -397,6 +403,8 @@ function BrushArea({
             if (strokeRef.current.id !== event.pointerId) stop()
             return
           }
+          // The first finger is on a mark.
+          if (event.pointerType === 'touch' && !event.isPrimary) return
           event.currentTarget.setPointerCapture(event.pointerId)
           moveCursor(event)
           const stroke = startStroke(brush, erase, placeOf(event))
@@ -526,6 +534,8 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
       )
     })
   }
+  const markSize = (step: RetouchStep) =>
+    isDust(step) ? Math.max(18, 2 * step.strokes[0].radius * longEdge + 6) : 18
   const source: Position | null =
     chosen && chosen.type !== 'patch'
       ? [middleOf(chosen)[0] + chosen.offset[0], middleOf(chosen)[1] + chosen.offset[1]]
@@ -558,6 +568,8 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
           frame={frame}
           label={isDust(step) ? `Dust ${index + 1}` : `Repair ${index + 1}`}
           small
+          // Not larger than what is seen, so that dust right beside it can be painted over.
+          size={local.tool?.type === 'dust' ? markSize(step) : undefined}
           bare={isDust(step)}
           active={index === local.step}
           onPress={() => local.selectStep(index)}

@@ -60,6 +60,7 @@ import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
+import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
@@ -236,7 +237,10 @@ function LoadedTile({
   ...props
 }: React.ComponentProps<typeof AssetTile> & { projectId?: string }) {
   const known = useKnownTile(tile, { projectId, passing: props.passing })
-  return <AssetTile {...props} tile={known} />
+  const { ids } = useHomeWaiting()
+  const goesHome =
+    ids.has(tile.primary.asset_id) || Boolean(tile.secondary && ids.has(tile.secondary.asset_id))
+  return <AssetTile {...props} tile={known} goesHome={goesHome} />
 }
 
 /** What another page wants to see here. */

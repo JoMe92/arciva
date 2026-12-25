@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { DevicesOverview } from '../../shared/api/helpers'
+import { fetchHomeStorage, HOME_KEY } from '../../shared/api/homeStorage'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ComputerIcon, DriveIcon, ServerIcon } from './icons'
 import StateSign from './StateSign'
@@ -36,17 +37,29 @@ export default function DeviceMap({ data }: { data: DevicesOverview }) {
     // Somebody may be plugging in the drive.
     refetchInterval: 10_000,
   })
+  const { data: home } = useQuery({ queryKey: HOME_KEY, queryFn: fetchHomeStorage })
+  const nas = home?.agents.find(({ is_main, state }) => is_main && state !== 'unconfirmed')
+  const isHome = nas?.state === 'connected' || nas?.state === 'full'
   const isThere = !place || place.state === 'connected'
   const word = place?.state === 'taken_over' ? 'Used by another server' : 'Not connected'
   const works = data.work.some((work) => work.in_work_here)
+  const originals: Part = nas
+    ? {
+        Icon: DriveIcon,
+        role: 'Photos at home',
+        name: nas.name,
+        word: isHome ? 'Connected' : 'Not connected',
+        tone: isHome ? 'good' : 'warning',
+      }
+    : {
+        Icon: DriveIcon,
+        role: 'Photos',
+        name: place?.chosen ? 'Drive of its own' : 'On the server',
+        word: isThere ? 'Connected' : word,
+        tone: isThere ? 'good' : 'warning',
+      }
   const parts: Part[] = [
-    {
-      Icon: DriveIcon,
-      role: 'Photos',
-      name: place?.chosen ? 'Drive of its own' : 'On the server',
-      word: isThere ? 'Connected' : word,
-      tone: isThere ? 'good' : 'warning',
-    },
+    originals,
     {
       Icon: ServerIcon,
       role: 'Server',

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { completeUpload, initUpload, putUpload, receivedBytes } from '../../../shared/api/uploads'
 import { getAi } from '../../../shared/api/ai'
+import { fetchHomeWaiting, HOME_WAITING_KEY } from '../../../shared/api/homeStorage'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportStatus from '../components/ImportStatus'
 import { forgetImport, startImport } from '../importPhotos'
@@ -16,6 +17,10 @@ vi.mock('../../../shared/api/uploads', () => ({
   completeUpload: vi.fn(),
 }))
 vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
+vi.mock('../../../shared/api/homeStorage', async (original) => ({
+  ...(await original<object>()),
+  fetchHomeWaiting: vi.fn(),
+}))
 vi.mock('../../../shared/api/ai', () => ({ getAi: vi.fn() }))
 
 const client = new QueryClient()
@@ -36,6 +41,12 @@ beforeEach(() => {
   client.clear()
   vi.mocked(getAi).mockReset()
   aiSays({})
+  vi.mocked(fetchHomeWaiting).mockReset().mockResolvedValue({
+    connected: false,
+    there: false,
+    last_seen_at: null,
+    asset_ids: [],
+  })
   vi.mocked(fetchProcessingState)
     .mockReset()
     .mockResolvedValue({ running: true, waiting: 0, originals: 'connected' })
@@ -71,6 +82,26 @@ it('imports the other photos when one fails, and goes on with it afterwards', as
   expect(initUpload).toHaveBeenCalledTimes(5)
   // Only the rest is sent.
   expect(vi.mocked(putUpload).mock.lastCall?.[4]).toBe(3)
+})
+
+const WAIT = { timeout: 5_000 }
+
+it('says when the memory card can be erased', async () => {
+  const waiting = { connected: true, there: true, last_seen_at: null }
+  vi.mocked(fetchHomeWaiting).mockResolvedValue({ ...waiting, asset_ids: [] })
+  // What was known before the import must not count.
+  client.setQueryData(HOME_WAITING_KEY, { ...waiting, asset_ids: [] })
+  vi.mocked(fetchHomeWaiting).mockResolvedValueOnce({ ...waiting, asset_ids: ['1.jpg'] })
+  show()
+  await start(['1.jpg'])
+  expect(
+    await screen.findByText(/1 photo on the way home. Keep the memory card/, {}, WAIT)
+  ).toBeVisible()
+  expect(screen.queryByText(/erase the card/)).toBeNull()
+  await act(() => client.refetchQueries({ queryKey: HOME_WAITING_KEY }))
+  expect(
+    await screen.findByText(/All photos are at home. You can erase the card/, {}, WAIT)
+  ).toBeVisible()
 })
 
 it('begins again when the server does not know the upload any more', async () => {

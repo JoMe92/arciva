@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import { forgetImport, retryImport, useImport } from '../importPhotos'
+import { useHomeWaiting } from '../../../shared/hooks/useHomeWaiting'
 import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
@@ -25,6 +26,25 @@ const readSeen = (): string[] => {
   } catch {
     return []
   }
+}
+
+/** Says when the memory card is not needed any more. */
+function HomeNote() {
+  const { ids, connected, there, updatedAt, refetch } = useHomeWaiting({ soon: true })
+  // An answer from before the import knows nothing about its photos.
+  const [since] = useState(Date.now)
+  useEffect(() => {
+    void refetch({ cancelRefetch: true })
+  }, [refetch])
+  if (!connected || updatedAt <= since) return null
+  if (!ids.size)
+    return <p className="text-xs font-medium">All photos are at home. You can erase the card.</p>
+  return (
+    <p className="text-xs font-medium">
+      {countLabel(ids.size)} on the way home. Keep the memory card until then.
+      {there ? '' : ' The storage at home is not connected at the moment.'}
+    </p>
+  )
 }
 
 /** Shows on every page how far the import is, and what did not arrive. */
@@ -201,6 +221,7 @@ export default function ImportStatus() {
             <p className="text-xs font-medium">{timeLeft[0].toUpperCase() + timeLeft.slice(1)}</p>
           ) : null}
           {note ? <p className="text-xs text-[var(--text-muted,#6B645B)]">{note}</p> : null}
+          {phase === 'done' ? <HomeNote key={round} /> : null}
         </div>
         <button
           type="button"

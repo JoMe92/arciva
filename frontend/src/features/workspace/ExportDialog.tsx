@@ -9,6 +9,7 @@ import {
   type ExportPhotosPayload,
 } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import { canShare, prefersSharing } from '../../shared/share'
 import { CheckIcon, ChevronRightIcon } from './components/icons'
 import {
@@ -43,7 +44,7 @@ type ExportDialogProps = {
   onClose: () => void
 }
 
-type Result = { count: number; images: File[]; download: ExportedFile[] }
+type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?: boolean }
 
 const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
 const quiet = `${pill} border-[var(--border,#E1D3B9)]`
@@ -67,6 +68,9 @@ function ExportContent({
   const { presets, addPreset, removePreset } = useExportPresets()
   const [settings, setSettings] = useState(lastExportSettings)
   const [includeEdits, setIncludeEdits] = useState(true)
+  const home = useHomeWaiting()
+  const [wantsHome, setWantsHome] = useState(false)
+  const toHome = wantsHome && home.connected
   const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
@@ -87,7 +91,9 @@ function ExportContent({
   const counted = countPhotos(count)
   const title = everything ? `Export all ${counted}` : `Export ${counted}`
   const asImages =
-    !settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))
+    !toHome &&
+    !settings.contactSheetEnabled &&
+    (count === 1 || (count <= MAX_SHARED && prefersSharing()))
 
   const download = (files: Result['download']) =>
     files.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
@@ -106,6 +112,7 @@ function ExportContent({
       photoIds: photos.map((photo) => photo.id),
       ...settings,
       includeEdits,
+      toHome,
     }
     const options = { signal: controller.signal, onProgress: setProgress, onSkipped: setSkipped }
     try {
@@ -118,10 +125,11 @@ function ExportContent({
           download: images.map((file) => ({ url: URL.createObjectURL(file), filename: file.name })),
         }
       } else {
-        next = { count, images: [], download: [await exportSelectedPhotos(payload, options)] }
+        const file = await exportSelectedPhotos(payload, options)
+        next = { count, images: [], download: [file], toHome }
       }
       setResult(next)
-      if (!(prefersSharing() && canShare(next.images))) download(next.download)
+      if (!toHome && !(prefersSharing() && canShare(next.images))) download(next.download)
     } catch (reason) {
       if (controller.signal.aborted) return
       setError(reason instanceof Error ? reason.message : 'The export failed.')
@@ -147,7 +155,7 @@ function ExportContent({
     return (
       <ModalShell
         title="Export ready"
-        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length ? '' : ' in a ZIP archive'}`}
+        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ' in a ZIP archive'}`}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className={quiet}>
@@ -161,9 +169,11 @@ function ExportContent({
           </span>
           <SkippedPhotos names={skipped} />
           <p className="text-[14px]">
-            {downloaded
-              ? 'The download has started.'
-              : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
+            {result.toHome
+              ? `${result.count - skipped.length === 1 ? 'It goes' : 'They go'} to the folder arciva-exports of your storage at home${home.there ? '.' : ', as soon as it is connected again. This has to be within a day.'}`
+              : downloaded
+                ? 'The download has started.'
+                : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
@@ -172,7 +182,7 @@ function ExportContent({
               </button>
             ) : null}
             <button type="button" onClick={() => download(result.download)} className={quiet}>
-              {downloaded ? 'Download again' : 'Download'}
+              {downloaded && !result.toHome ? 'Download again' : 'Download'}
             </button>
           </div>
           {error ? (
@@ -322,6 +332,23 @@ function ExportContent({
           Include where {count === 1 ? 'it was' : 'they were'} taken
         </label>
 
+        {home.connected ? (
+          <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+            <input
+              type="checkbox"
+              checked={wantsHome}
+              onChange={(event) => setWantsHome(event.target.checked)}
+              className="flex-none accent-[var(--primary,#A56A4A)]"
+            />
+            <span>
+              Store on the storage at home
+              <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
+                In the folder arciva-exports, instead of a download
+              </span>
+            </span>
+          </label>
+        ) : null}
+
         <details
           className="group rounded-2xl border border-[var(--border,#E1D3B9)]"
           open={settingsOpen}
@@ -383,9 +410,11 @@ function ExportContent({
         </details>
 
         <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-          {asImages
-            ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
-            : 'You get a ZIP archive with all files.'}
+          {toHome
+            ? 'You find the files in a folder at home.'
+            : asImages
+              ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
+              : 'You get a ZIP archive with all files.'}
         </p>
       </form>
     </ModalShell>

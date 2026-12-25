@@ -1679,6 +1679,28 @@ async def test_a_photo_from_home_finds_its_raw_file(
 
 
 @pytest.mark.asyncio
+async def test_others_can_write_while_an_import_waits_for_its_place(
+    home, at_once, TestSessionLocal
+):
+    """SQLite has a single writer, for whom the others wait only 15 seconds."""
+    await home.connect()
+    name = f"{uuid.uuid4().hex}.jpg"
+    path = _copy_there(home, name, _picture())
+    lock = original_places._choosing
+    async with lock:
+        work = asyncio.create_task(home.work_until(lambda: not path.exists()))
+        async with asyncio.timeout(20):
+            while not lock._waiters:
+                await asyncio.sleep(0.05)
+        async with asyncio.timeout(5), TestSessionLocal() as db:
+            user_id = await db.scalar(select(models.User.id).limit(1))
+            db.add(models.Project(user_id=user_id, title="Meanwhile"))
+            await db.commit()
+    await work
+    assert len(await _named(TestSessionLocal, name)) == 1
+
+
+@pytest.mark.asyncio
 async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLocal):
     await home.connect()
     name, content = f"{uuid.uuid4().hex}.jpg", _picture()

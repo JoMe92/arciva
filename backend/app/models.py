@@ -1071,6 +1071,10 @@ class PhotoScan(Base):
     queued_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Set until it is known whose the new faces are.
+    faces_wait_since: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class Subject(Base):

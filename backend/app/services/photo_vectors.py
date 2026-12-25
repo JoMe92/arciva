@@ -75,6 +75,8 @@ async def nearest(
         # The worker makes new ones. For this question, the old ones will do.
         await db.execute(delete(vector).where(one_of(vector.asset_id, changed)))
         await db.commit()
+    # An answer in words follows, which takes seconds and needs no connection.
+    await db.close()
     return found
 
 

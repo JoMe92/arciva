@@ -24,6 +24,7 @@ from ..services import (
     text_service,
 )
 from ..services.annotations import write_later
+from ..sql import one_of
 from ..utils.projects import ensure_project_access
 
 #: The first words are those that matter most.
@@ -289,7 +290,7 @@ async def list_notes(
     analysis = models.PhotoAnalysis
     rows = await db.execute(
         select(analysis.asset_id, analysis.search_words, analysis.score).where(
-            analysis.asset_id.in_(body.asset_ids),
+            one_of(analysis.asset_id, body.asset_ids),
             analysis.user_id == user.id,
             analysis.description.is_not(None),
         )

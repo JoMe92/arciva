@@ -831,6 +831,23 @@ def test_a_container_can_have_less_than_the_computer(tmp_path, monkeypatch):
     assert (resources.core_count(), resources.memory_bytes()) == (1, 1048576)
 
 
+def test_a_container_of_an_older_system_has_its_limits(tmp_path, monkeypatch):
+    monkeypatch.setattr(resources, "_CONTROL_GROUP", tmp_path)
+    everything = (resources.core_count(), resources.memory_bytes())
+    for folder in ("cpu", "memory"):
+        (tmp_path / folder).mkdir()
+    quota = tmp_path / "cpu" / "cpu.cfs_quota_us"
+    limit = tmp_path / "memory" / "memory.limit_in_bytes"
+    (tmp_path / "cpu" / "cpu.cfs_period_us").write_text("100000\n")
+    # What it says without a limit.
+    quota.write_text("-1\n")
+    limit.write_text("9223372036854771712\n")
+    assert (resources.core_count(), resources.memory_bytes()) == everything
+    quota.write_text("100000\n")
+    limit.write_text("1048576\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (1, 1048576)
+
+
 def test_only_this_user_reads_the_login(tmp_path):
     login = helper_login.Login("http://pi", "Desk", "secret", "key")
     helper_login.save(tmp_path / "new", login)

@@ -194,7 +194,10 @@ async def test_closest_photos_come_first(
 
     async def ask():
         async with TestSessionLocal() as db:
-            return await photo_vectors.nearest(db, USER, "Which?", documents, OWN_KEY)
+            found = await photo_vectors.nearest(db, USER, "Which?", documents, OWN_KEY)
+            # An answer in words may follow, which takes seconds.
+            assert not db.in_transaction()
+            return found
 
     first, second, third = (photo.id for photo in photos)
     assert await ask() == [second, third, first]

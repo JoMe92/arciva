@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import pytest_asyncio
 from PIL import Image
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from backend.app import models
 from backend.app.services import (
@@ -568,6 +568,165 @@ async def test_no_face_is_kept_if_the_consent_ends_meanwhile(
     assert not await _count(TestSessionLocal, thing, *marked)
 
 
+async def _waiting(TestSessionLocal) -> int:
+    """How many photos have faces that nobody has compared yet."""
+    scan = models.PhotoScan
+    own = (scan.user_id == USER_ID, scan.faces_wait_since.is_not(None))
+    return await _count(TestSessionLocal, scan, *own)
+
+
+@pytest.fixture
+def while_comparing(monkeypatch):
+    """Lets something else happen once, while faces are compared in a thread."""
+    compare = subjects._find_owners
+
+    def _during(work):
+        loop, waiting = asyncio.get_running_loop(), [work]
+
+        def _compare(*args):
+            if waiting:
+                asyncio.run_coroutine_threadsafe(waiting.pop()(), loop).result(30)
+            return compare(*args)
+
+        monkeypatch.setattr(subjects, "_find_owners", _compare)
+
+    return _during
+
+
+@pytest.mark.asyncio
+async def test_nobody_is_grouped_if_the_consent_ends_meanwhile(
+    client, scan, seen, people, while_comparing, TestSessionLocal
+):
+    await _switch(client, people=True)
+    for _ in range(2):
+        await scan(whose=people[0])
+    while_comparing(lambda: _switch(client, people=False))
+    await scan(whose=people[0])
+    subject = models.Subject
+    assert not await _count(TestSessionLocal, subject, subject.user_id == USER_ID)
+    thing = models.PhotoThing
+    grouped = (thing.user_id == USER_ID, thing.subject_id.is_not(None))
+    assert not await _count(TestSessionLocal, thing, *grouped)
+    assert not await _waiting(TestSessionLocal)
+
+
+@pytest.mark.asyncio
+async def test_the_consent_ends_after_what_is_just_being_stored(
+    client, scan, TestSessionLocal
+):
+    await _switch(client, people=True)
+    subject = models.Subject
+    async with TestSessionLocal() as db:
+        assert (await photo_scan.hold_settings(db, USER_ID)).people
+        ending = asyncio.create_task(_switch(client, people=False))
+        await asyncio.sleep(0.3)
+        assert not ending.done()
+        db.add(subject(user_id=USER_ID, kind=thing_kinds.PERSON, name="Anna"))
+        await db.commit()
+    await ending
+    assert not await _count(TestSessionLocal, subject, subject.user_id == USER_ID)
+
+
+@pytest.mark.asyncio
+async def test_nobody_gets_a_name_without_consent(client, scan, seen, people):
+    await _switch(client, people=True)
+    photo = await scan(whose=people[0])
+    (person,) = await _things(client, photo)
+    await _switch(client, people=False)
+    url = f"/v1/things/{person['id']}"
+    assert (await client.put(f"{url}/name", json={"name": "Anna"})).status_code == 409
+    answers = {"same": [], "different": []}
+    assert (await client.post(f"{url}/same", json=answers)).status_code == 409
+    assert (await client.get("/v1/subjects")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_a_problem_of_the_models_does_not_bring_the_consent_back(
+    client, scan, seen, people, monkeypatch, TestSessionLocal
+):
+    await _switch(client, people=True)
+    hold = photo_scan.hold_settings
+
+    async def _hold(db, user_id):
+        # After it was read for the first time.
+        await _switch(client, people=False)
+        return await hold(db, user_id)
+
+    monkeypatch.setattr(photo_scan, "hold_settings", _hold)
+    await photo_scan._set_problem(USER_ID, "Not loaded.")
+    async with TestSessionLocal() as db:
+        settings = await photo_scan.load_settings(db, USER_ID)
+    assert settings == photo_scan.ScanSettings(things=True, problem="Not loaded.")
+
+
+@pytest.mark.asyncio
+async def test_photos_stored_at_the_same_time_become_one_person(
+    client, scan, seen, people, monkeypatch, while_comparing, TestSessionLocal
+):
+    await _switch(client, people=True)
+    photos = [await scan(whose=people[0]) for _ in range(2)]
+
+    async def not_yet(*_args):
+        return False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subjects, "group_faces", not_yet)
+        photos.append(await scan(whose=people[0]))
+
+    async def group_the_others():
+        """By somebody who has begun before the fourth photo was stored."""
+        thing = models.PhotoThing
+        async with TestSessionLocal() as db:
+            group = models.Subject(user_id=USER_ID, kind=thing_kinds.PERSON)
+            db.add(group)
+            await db.flush()
+            await db.execute(
+                update(thing)
+                .where(
+                    thing.asset_id.in_([photo.id for photo in photos]),
+                    thing.kind == thing_kinds.PERSON,
+                )
+                .values(subject_id=group.id)
+            )
+            await db.commit()
+
+    while_comparing(group_the_others)
+    await scan(whose=people[0])
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert group["asset_count"] == 4
+    subject = models.Subject
+    assert await _count(TestSessionLocal, subject, subject.user_id == USER_ID) == 1
+
+
+@pytest.mark.asyncio
+async def test_faces_are_grouped_after_an_interruption(
+    client, scan, seen, people, monkeypatch, as_other, TestSessionLocal
+):
+    await _switch(client, people=True)
+    for _ in range(2):
+        await scan(whose=people[0])
+
+    async def end(*_args):
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subjects, "group_faces", end)
+        with pytest.raises(asyncio.CancelledError):
+            await scan(whose=people[0])
+    assert await _waiting(TestSessionLocal) == 1
+
+    # Somebody may still be busy with it.
+    await photo_scan.group_waiting()
+    assert (await client.get("/v1/subjects")).json() == []
+    monkeypatch.setattr(photo_scan, "GROUPED_WITHIN", timedelta(seconds=-1))
+    await photo_scan.group_waiting()
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert group["asset_count"] == 3
+    assert not await _waiting(TestSessionLocal)
+    as_other()
+    assert (await client.get("/v1/subjects")).json() == []
+
+
 def test_faces_find_the_closest_person():
     """Compared with a search that looks at everybody."""
     random = np.random.default_rng(7)
@@ -585,7 +744,7 @@ def test_faces_find_the_closest_person():
     ]
     refused = {subject_ids[0]: {uuid.UUID(id_) for id_ in ids[::2]}}
     faces = subjects._Faces(ids, photos, owners, [True] * 160, vectors)
-    joined = subjects._find_owners(faces, refused, None)
+    joined = subjects._find_owners(faces, refused, [uuid.UUID(id_) for id_ in ids])
 
     known = {place: UUID_ for place, UUID_ in enumerate(owners) if UUID_}
     for index in range(160):
@@ -709,6 +868,7 @@ async def test_things_of_others(client, scan, seen, as_other, TestSessionLocal):
     subject = (await client.put(f"{url}/name", json={"name": "Rosi"})).json()["subject"]
 
     other = as_other()
+    await _switch(client)
     async with TestSessionLocal() as db:
         own = models.PhotoThing(
             asset_id=photo.id, user_id=other.id, kind="thing", box=[0, 0, 1, 1]

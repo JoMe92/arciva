@@ -131,6 +131,7 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 - **Load:** `backend/app/resources.py` decides from the cores and the memory how many photos are developed, imported and rendered at the same time. What costs time grows with the photos that are new, and not with those that are already there: a query for one photo must not read the whole library. More than one computer can give is the work of [helpers](#helpers), and not of more servers.
 - **Two databases:** SQLite and PostgreSQL give the same answers. Where they need different SQL, `backend/app/sql.py` has an expression for both.
+- **Regular work:** a job waits behind all photos that were imported before it, and a cron job as well. What must not wait for the end of a long import runs beside the queue, in a loop that `startup` in `backend/worker/worker.py` begins.
 - **Accounts:** every query is limited to the account of the user. Accounts never share files, even if the content is the same.
 - **Originals:** the image data is never changed. Turning, dates and edits are only in the database. Stars, labels and picks are an exception: they are also written as XMP into the file, or into an `.xmp` file for RAW.
 - **Colour:** previews and exports keep the colour profile of the original.

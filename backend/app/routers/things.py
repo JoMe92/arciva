@@ -101,6 +101,11 @@ async def stop_scanning(
     return await _state(db, user)
 
 
+def _require(settings: photo_scan.ScanSettings, kind: str) -> None:
+    if not (settings.people if kind == thing_kinds.PERSON else settings.things):
+        raise HTTPException(409, "Please turn on the recognition first.")
+
+
 # --- the things in a photo ---
 
 
@@ -262,9 +267,7 @@ async def mark_thing(
 ) -> schemas.ThingOut:
     """Marks something that was not found."""
     asset = await _own_asset(db, asset_id, user)
-    settings = await photo_scan.load_settings(db, user.id)
-    if not (settings.people if body.kind == thing_kinds.PERSON else settings.things):
-        raise HTTPException(409, "Please turn on the recognition first.")
+    _require(await photo_scan.load_settings(db, user.id), body.kind)
     file = asset.sha256 and derivatives.find_preview(asset, PosixStorage.from_env())
     if not file:
         raise HTTPException(404, "The photo is not available.")
@@ -285,9 +288,7 @@ async def mark_thing(
     finally:
         recognition_models.release()
     # The user may have turned it off in the meantime.
-    settings = await photo_scan.load_settings(db, user.id)
-    if not (settings.people if body.kind == thing_kinds.PERSON else settings.things):
-        raise HTTPException(409, "Please turn on the recognition first.")
+    _require(await photo_scan.hold_settings(db, user.id), body.kind)
     if thing.face_box and thing.subject_id is None:
         await subjects.group_faces(db, user.id, [thing.id])
         await db.refresh(thing)
@@ -403,9 +404,11 @@ async def answer_matches(
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Says which others are the same as this one, and which are not."""
+    settings = await photo_scan.hold_settings(db, user.id)
     thing = await _own_thing(db, thing_id, user)
     same = await _own_things(db, body.same, user)
     different = await _own_things(db, body.different, user)
+    _require(settings, thing.kind)
     if set(body.same) & set(body.different):
         raise HTTPException(422, "A photo cannot be both.")
     try:
@@ -425,7 +428,9 @@ async def name_thing(
     user: models.User = Depends(get_current_user),
 ) -> schemas.ThingOut:
     """Says who or which one it is. The same name means the same one."""
+    settings = await photo_scan.hold_settings(db, user.id)
     thing = await _own_thing(db, thing_id, user)
+    _require(settings, thing.kind)
     await subjects.give_name(db, thing, body.name)
     await db.commit()
     await db.refresh(thing)

@@ -80,14 +80,14 @@ async def queue_photos(
         ),
     )
     if asset_ids is not None:
-        query = query.where(models.Asset.id.in_(asset_ids))
+        query = query.where(one_of(models.Asset.id, asset_ids))
     wanted = list(await db.scalars(query))
     if wanted:
         await db.execute(
             delete(models.PhotoAnalysis).where(
                 models.PhotoAnalysis.user_id == user_id,
                 models.PhotoAnalysis.status == models.AnalysisStatus.FAILED,
-                models.PhotoAnalysis.asset_id.in_(wanted),
+                one_of(models.PhotoAnalysis.asset_id, wanted),
             )
         )
         db.add_all(

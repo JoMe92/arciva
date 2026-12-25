@@ -64,7 +64,7 @@ pixi run act -W .github/workflows/backend-ci.yml
 
 ### Findings in our own code
 
-`codeql.yml` shows its findings at the pull request and under **Security → Code scanning**. A new one that is at least high makes the check **Code scanning results** fail. Fix it, or close it there as a false positive with a reason. Do not merge with an open one.
+`codeql.yml` shows its findings at the pull request and under **Security → Code scanning**. A new one that is at least high makes the check **CodeQL** fail. Fix it, or close it there as a false positive with a reason. Do not merge with an open one.
 
 ### SBOM and vulnerabilities
 

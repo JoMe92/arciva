@@ -11,10 +11,11 @@ import os
 import threading
 from collections import defaultdict
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import NamedTuple
 
 import httpx
+
+from ..files import unfinished_file
 
 logger = logging.getLogger("arciva.models")
 
@@ -35,7 +36,7 @@ def _download(name: str, file: ModelFile, target: Path) -> None:
     logger.info("model_files: loading %s", name)
     target.parent.mkdir(parents=True, exist_ok=True)
     found = hashlib.sha256()
-    with NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as part:
+    with unfinished_file(target.parent) as part:
         try:
             with httpx.stream(
                 "GET", file.url, follow_redirects=True, timeout=30
@@ -47,7 +48,6 @@ def _download(name: str, file: ModelFile, target: Path) -> None:
             if found.hexdigest() != file.sha256:
                 raise ValueError("unexpected content")
             part.close()
-            os.chmod(part.name, 0o640)
             os.replace(part.name, target)
         except BaseException:
             part.close()

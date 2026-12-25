@@ -118,17 +118,22 @@ def test_dust_is_a_shadow_in_a_smooth_place():
 
     shadow = [(100, 100, 9, 0.3)]
     assert certainty_of(_sky((200, 200), shadow)) == pytest.approx(0.9)
-    assert certainty_of(_sky((200, 200))) == 0
+    # Faint dust in a sky that gets brighter to one side is dust as well.
+    slope = np.linspace(-40, 40, 200)[:, None, None]
+    sky = _sky((200, 200), [(100, 100, 9, 0.03)]) + slope
+    assert certainty_of(sky.clip(0, 255).astype(np.uint8)) > 0.85
+    # Without a shadow, only what the model is very certain of remains.
+    assert certainty_of(_sky((200, 200))) < 0.6
     bright = 255 - _sky((200, 200), shadow)
-    assert certainty_of(bright) == 0
+    assert certainty_of(bright) < 0.6
     # The edge of a roof is dark on one side only.
     roof = _sky((200, 200))
     roof[100:] = 20
-    assert certainty_of(roof) == 0
+    assert certainty_of(roof) < 0.5
     # In leaves, a dark place is hardly ever dust.
     leaves = np.random.default_rng(2).normal(0, 9, (200, 200, 1))
     rough = (_sky((200, 200), shadow) + leaves).clip(0, 255).astype(np.uint8)
-    assert 0 < certainty_of(rough) < 0.7
+    assert certainty_of(rough) < 0.7
     # Unless the whole photo is that noisy.
     assert certainty_of(rough, noise=9) == pytest.approx(0.9)
 

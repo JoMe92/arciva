@@ -43,6 +43,8 @@ _FIBRE = 2.5
 
 #: Into how many directions one looks from a spot.
 _SIDES = 8
+#: What a spot loses that is not darker than its surroundings.
+_NO_SHADOW = 0.35
 
 # One photo at a time, as each takes several cores.
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dust")
@@ -188,17 +190,21 @@ def _covered(spots: list[Spot], size: tuple[int, int]) -> np.ndarray:
     return covered
 
 
-def _unevenness(angles: np.ndarray, means: np.ndarray) -> float:
-    """How much the sides of a spot differ, apart from an even slope as in the sky."""
+def _surroundings(angles: np.ndarray, means: np.ndarray) -> tuple[float, float]:
+    """How bright a spot would be without dust, and how much its sides differ.
+
+    An even slope, as in the sky, does not count as a difference.
+    """
     slope = np.stack([np.ones_like(angles), np.cos(angles), np.sin(angles)], 1)
     weights = np.ones(len(means))
-    left = means
-    for _ in range(4):
+    level, left = float(means.mean()), means
+    for _ in range(8):
         found = np.linalg.lstsq(slope * weights[:, None], means * weights, rcond=None)
+        level = float(found[0][0])
         left = np.abs(means - slope @ found[0])
         # Sides with something else on them, such as a roof, count less.
         weights = 1 / np.sqrt(np.maximum(left, 0.3))
-    return float(np.sort(left)[int(len(left) * 0.7)])
+    return level, float(np.sort(left)[int(len(left) * 0.6)])
 
 
 def _noise(pixels: np.ndarray) -> float:
@@ -233,14 +239,18 @@ def _check(pixels: np.ndarray, dusty: np.ndarray, noise: float, spot: Spot) -> S
         return spot
     means = np.array([values.mean() for values in sides.values()])
     angles = (np.array(list(sides)) + 0.5) * 2 * math.pi / _SIDES
-    # Something darker may be next to dust, such as the horizon.
-    contrast = float(np.sort(means)[len(means) // 4] - light[inside].mean())
-    grain = float(np.median([values.std() for values in sides.values()]))
-    if contrast <= max(1.0, 0.7 * grain, 3.6 * _unevenness(angles, means)):
-        return spot._replace(confidence=0.0)
-    # Dust is seen in smooth places. Elsewhere, only what is very certain counts.
-    doubt = 0.05 * (grain - max(3.0, 2 * noise))
-    return spot._replace(confidence=spot.confidence - min(0.3, max(0.0, doubt)))
+    level, unevenness = _surroundings(angles, means)
+    contrast = level - float(light[inside].mean())
+    # Something with structure may be next to dust, so the smoother sides count.
+    grain = float(np.percentile([values.std() for values in sides.values()], 30))
+    structure = max(0.0, grain - 2 * noise)
+    # Dust is seen in smooth and even places. Elsewhere, only what is very certain counts.
+    doubt = min(0.4, 0.15 * max(0.0, grain - max(2.0, 1.7 * noise)))
+    doubt += min(0.3, 0.1 * max(0.0, unevenness - 1))
+    if contrast <= max(0.4, 0.7 * structure, 2.5 * unevenness):
+        # Only what the model is very certain of remains.
+        doubt += _NO_SHADOW
+    return spot._replace(confidence=spot.confidence - doubt)
 
 
 def _source(

@@ -19,13 +19,16 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 ![The window for the details of a project](images/project-details.webp "Details of a project, with archive and delete")
 
-- **Import** files, folders, or photos from the library, by dropping them or from the phone. JPEG, PNG, TIFF, HEIC, AVIF, WebP and RAW. It runs in the background, and duplicates are recognised. [Importing photos](importing.md)
+- **Import** files, folders, or photos from the library, by dropping them or from the phone. JPEG, PNG, TIFF, HEIC, AVIF, WebP, RAW and videos. It runs in the background, and duplicates are recognised. [Importing photos](importing.md)
 
 ![The import window](images/import.webp "Import")
 
 - **Search the library** by name, camera, lens, keyword and date, or filter it. [Find photos](library.md#find-photos)
 - **Smart albums** keep a search with filters and fill themselves. [Smart albums](library.md#smart-albums)
 - **See your photos on a map**, without telling anybody else where you were. [Map](library.md#map)
+
+![A map with photos at the places where they were taken](images/map.webp "The map")
+
 - **Work with many photos at once**: add to a project, export, turn, change the date, move to the trash. [Work with several photos](library.md#work-with-several-photos)
 
 ![The library with three selected photos and the actions for them](images/library-select.webp "The library holds every photo once.")
@@ -57,7 +60,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 - **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. [Film studio](film.md)
 - **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
-![The tools Curves and Color](images/tool-curves.webp "Curves and colour") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tools Detail and Grain](images/tool-detail.webp "Detail and grain")
+![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 - **RAW photos:** developed by Arciva, with the looks of Fujifilm, Sony, Canon and Nikon cameras to choose from. [RAW photos](raw.md)
 
@@ -107,6 +110,9 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 - **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format, or a collage of several photos. [Social media image](exporting.md#social-media-image)
 - **Make collages, books and films** with white space, exact positions and text, for print and social media. [Collages, books and films](exporting.md#collages-books-and-films)
+
+![A photo book with its pages](images/book.webp "A photo book")
+
 - **Download all originals** as one ZIP file. [Download all originals](exporting.md#download-all-originals)
 
 ![The window Social media image](images/social.webp "Social media image")

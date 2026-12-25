@@ -35,6 +35,8 @@ Click the circle at the top right of a photo, which appears below the mouse, and
 - **Title and keywords**
 - **Move to trash**
 
+One action can change up to 20,000 photos. For more, select them in parts, for example by year.
+
 ![Three selected photos and the actions above them](images/library-select.webp "The actions appear when you select photos.")
 
 Turning a photo or changing its date or texts applies everywhere: in the library, in all projects and in exports.
@@ -80,6 +82,8 @@ Separate keywords with commas. The search finds titles, captions and keywords, a
 ## Map
 
 **Map** in the library shows where your photos were taken, if the phone or the camera saved it, or if you [chose the place](#choose-the-place). The numbers say how many photos are at a place. Click or tap one to go closer. Beside the map, or below it on a phone, are the photos of the visible part. A tap opens a photo.
+
+![A map with the numbers of photos at each place, and the photos beside it](images/map.webp "The numbers show how many photos are at a place.")
 
 **Show in library** opens the library with only these photos, for example to add them to a project or to export them. The filter **Area on the map** can be combined with the other filters and saved as a [smart album](#smart-albums).
 

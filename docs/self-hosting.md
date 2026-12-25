@@ -102,7 +102,7 @@ With SQLite, unpack `arciva-db.tar.gz` the same way and skip the first two comma
 
 Whoever created the first account is the **owner**. Only the owner sees **Settings → Accounts of this server**, can add accounts there, lock and delete them, and set a new password for somebody who forgot it.
 
-- **Lock:** logs the account out everywhere and keeps its photos.
+- **Lock:** logs the account out everywhere and keeps its photos. Its shared galleries cannot be opened until you unlock it.
 - **Delete:** deletes the account and all of its photos for good, also those in shared galleries.
 - **Change your password:** **Settings → Account**. All other devices are logged out.
 - **Forgotten password of the owner:** set a new one on the server. It asks for the password twice and logs the account out everywhere.

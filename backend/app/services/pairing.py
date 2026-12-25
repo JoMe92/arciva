@@ -8,7 +8,7 @@ from typing import Dict, List, NamedTuple, Sequence, Tuple
 from uuid import UUID
 from weakref import WeakValueDictionary
 
-from sqlalchemy import String, select, type_coerce, update
+from sqlalchemy import String, func, select, type_coerce, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -118,9 +118,10 @@ async def set_stacks_pairs(db: AsyncSession, user_id: UUID, enabled: bool) -> No
 
 
 async def library_pairs(
-    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID] | None = None
 ) -> dict[UUID, UUID]:
-    """The pair of each photo that has its other file in the library.
+    """The pair of each photo that has its other file in the library. Without ids, of
+    all photos.
 
     Cameras use the same names again, so the capture time must be the same as well.
     """
@@ -129,15 +130,23 @@ async def library_pairs(
         models.ProjectAsset.user_id == user_id,
         models.ProjectAsset.pair_id.is_not(None),
     )
+    times = select(asset.taken_at).where(asset.taken_at.is_not(None))
+    if asset_ids is not None:
+        times = times.where(asset.id.in_(asset_ids))
+    else:
+        # Most photos have a time of their own, so their names are not read.
+        times = (
+            times.where(
+                asset.user_id == user_id, asset.status == models.AssetStatus.READY
+            )
+            .group_by(asset.taken_at)
+            .having(func.count() > 1)
+        )
     rows = await db.execute(
         select(asset.id, asset.original_filename, asset.taken_at).where(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
-            asset.taken_at.in_(
-                select(asset.taken_at).where(
-                    asset.id.in_(asset_ids), asset.taken_at.is_not(None)
-                )
-            ),
+            asset.taken_at.in_(times),
             # An exported JPEG has the name and the time of its original.
             origin_condition("original"),
             # Their pair is known, and must stay the same for both files.

@@ -61,6 +61,13 @@ The owner SHALL see all own galleries with their links, and SHALL be able to cha
 - **WHEN** a second account asks for, changes or deletes this gallery
 - **THEN** the gallery is not found
 
+### Requirement: Galleries of a locked account
+While an account is locked, its galleries SHALL NOT open, with the same answer as for a gallery that does not exist.
+
+#### Scenario: Locked and unlocked
+- **WHEN** the owner of the server locks an account and unlocks it later
+- **THEN** its links do not work in between, and work again afterwards
+
 ### Requirement: Links stay secret
 The secret part of a link SHALL NOT appear in the logs of the application, and the database SHALL only hold it encrypted. Pages and photos of a gallery SHALL ask search engines not to list them, and SHALL NOT pass their address on to other websites.
 
@@ -77,7 +84,7 @@ The secret part of a link SHALL NOT appear in the logs of the application, and t
 - **THEN** their links still work, and the database no longer shows them
 
 ### Requirement: Gallery with a password
-If a gallery has a password, visitors SHALL see nothing of it, not even the title, before they have entered it. Wrong passwords SHALL be limited. A new password SHALL end all earlier visits.
+If a gallery has a password, visitors SHALL see nothing of it, not even the title, before they have entered it. A password SHALL have at least 8 characters and SHALL NOT be one that is easy to guess. Wrong passwords SHALL be limited for each address and for the gallery as a whole. A new password SHALL end all earlier visits.
 
 #### Scenario: Link without the password
 - **WHEN** somebody has only the link of a gallery with a password

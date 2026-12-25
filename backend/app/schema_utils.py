@@ -72,6 +72,18 @@ ADDED_COLUMNS = {
 }
 
 
+#: Others contain the same. Besides the space and the time to write them, SQLite may
+#: choose one of them and read all photos of an account to find a few.
+REPLACED_INDEXES = (
+    "ix_assets_library",
+    "ix_assets_user_id",
+    "ix_project_assets_user_id",
+    "ix_photo_analyses_user_id",
+)
+
+_REPAIRED = "references_repaired"
+
+
 def _lock_schema(conn: Connection) -> None:
     """Let one process at a time update the schema, until the transaction ends.
 
@@ -154,16 +166,26 @@ def _allow_exports_without_project(conn: Connection) -> None:
 
 def _add_missing_indexes(conn: Connection) -> None:
     """`create_all` skips the indexes of tables that already exist."""
+    for name in REPLACED_INDEXES:
+        conn.execute(text(f"DROP INDEX IF EXISTS {name}"))
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
+            if index.info.get("dialect", conn.dialect.name) != conn.dialect.name:
+                continue
             # `checkfirst` does not see indexes of expressions in SQLite.
             conn.execute(CreateIndex(index, if_not_exists=True))
 
 
 def _repair_references(conn: Connection) -> None:
     """Apply deletions that SQLite did not pass on while it ignored references."""
-    if conn.dialect.name != "sqlite":
+    settings = Base.metadata.tables["app_settings"]
+    if conn.dialect.name != "sqlite" or conn.scalar(
+        select(settings.c.key).where(settings.c.key == _REPAIRED)
+    ):
         return
+    # Every connection respects references now, so once is enough. In a library with
+    # 300,000 photos this takes a minute.
+    conn.execute(settings.insert().values(key=_REPAIRED, value=True))
     for table in Base.metadata.sorted_tables:
         for key in table.foreign_keys:
             lost = key.parent.is_not(None) & key.parent.not_in(select(key.column))

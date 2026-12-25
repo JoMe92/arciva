@@ -11,7 +11,8 @@ export function usePhotoTexts({
   notify,
   pushStep,
 }: {
-  refresh: () => Promise<unknown> | void
+  /** Gets the photos that changed. */
+  refresh: (ids: string[]) => Promise<unknown> | void
   notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
@@ -33,7 +34,7 @@ export function usePhotoTexts({
               texts: undo ? previous : texts,
             }))
           )
-          await refresh()
+          await refresh([...changedIds])
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
@@ -46,7 +47,7 @@ export function usePhotoTexts({
         redo: put(false, `Texts of ${photos(count)} changed.`),
       }
       pushStep?.(step)
-      await refresh()
+      await refresh([...changedIds])
       notify({ message: `Texts of ${photos(count)} changed.`, step })
     },
     [notify, pushStep, refresh]

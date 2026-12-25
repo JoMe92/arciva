@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from fractions import Fraction
 from io import BytesIO
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import av
 import numpy as np
@@ -16,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app import models
 from backend.app.decoding import SOUND_RATE, pool
 from backend.app.deps import get_settings
+from backend.app.services import creation_film, creations, export_jobs
 from backend.tests.test_creation_film import _frames, _middle
 from backend.tests.test_creations import (  # noqa: F401  fixture
     URL,
@@ -406,3 +409,70 @@ async def test_a_damaged_part_of_the_music(client, add_photo):  # noqa: F811
     sound = _heard(film)
     # Before the damaged part, and after it.
     assert min(_strength(sound, 440, 0.5), _strength(sound, 440, 2.3)) > 0.05
+
+
+@pytest.fixture
+def prepare(client, add_photo, monkeypatch, TestSessionLocal):  # noqa: F811
+    """An export of a film with one long page, without running it."""
+    monkeypatch.setattr(export_jobs, "SessionLocal", TestSessionLocal)
+
+    async def _prepare() -> UUID:
+        video = await _video(add_photo, TestSessionLocal, _clip())
+        made = await _create(client, _film([_photo(video.id, **PLACE)], seconds=60))
+        async with TestSessionLocal() as db:
+            creation = await db.get(models.Creation, UUID(made["id"]))
+            job = await creations.new_export(db, creation, "MP4")
+            db.add(job)
+            await db.commit()
+            return job.id
+
+    return _prepare
+
+
+async def _job(TestSessionLocal, job_id: UUID) -> models.ExportJob:
+    async with TestSessionLocal() as db:
+        return await db.get(models.ExportJob, job_id)
+
+
+@pytest.mark.asyncio
+async def test_a_film_stops_in_the_middle_of_a_page(prepare, TestSessionLocal):
+    job_id = await prepare()
+    running = asyncio.create_task(export_jobs.process_export_job(job_id))
+    async with asyncio.timeout(60):
+        while (await _job(TestSessionLocal, job_id)).progress <= 25:
+            await asyncio.sleep(0.02)
+    async with TestSessionLocal() as db:
+        (await db.get(models.ExportJob, job_id)).status = "cancelled"
+        await db.commit()
+    await asyncio.wait_for(running, 60)
+    job = await _job(TestSessionLocal, job_id)
+    assert job.status == models.ExportJobStatus.CANCELLED and job.progress < 99
+    assert not (Path(get_settings().fs_exports_dir) / job_id.hex).exists()
+    # The process that read the video is no longer taken.
+    places = pool._pool._places[("clips", False)]
+    assert places._value == places._initial_value
+
+
+@pytest.mark.asyncio
+async def test_a_film_goes_on_after_a_restart(prepare, monkeypatch, TestSessionLocal):
+    """The server ends while the thread still works on the film."""
+    begun, may_end = threading.Event(), threading.Event()
+
+    def slow(*_):
+        begun.set()
+        may_end.wait(30)
+        yield creation_film.Written(Path(), 0, 0.1)
+
+    monkeypatch.setattr(creation_film, "write_film", slow)
+    job_id = await prepare()
+    running = asyncio.create_task(export_jobs.process_export_job(job_id))
+    assert await asyncio.to_thread(begun.wait, 30)
+    running.cancel()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await running
+    finally:
+        may_end.set()
+    # `continue_unfinished` looks for this.
+    job = await _job(TestSessionLocal, job_id)
+    assert job.status == models.ExportJobStatus.RUNNING

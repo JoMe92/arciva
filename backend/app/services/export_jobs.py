@@ -7,6 +7,7 @@ import re
 import shutil
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -814,24 +815,26 @@ async def _write_creation(
     written: Path | None = None
     pages = 0
     try:
-        while path := await asyncio.to_thread(next, files, None):
-            written = path
-            pages += 1
+        while step := await asyncio.to_thread(next, files, None):
             if is_film:
+                written, pages, share = step
                 # Most of the time goes into the film, and not into its photos.
-                done = pages / len(creation.document.pages)
                 job.progress = round(
-                    _PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * done
+                    _PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * share
                 )
                 await db.commit()
+            else:
+                written = step
             await _check_cancelled(db, job)
     except DecodingError as exc:
         raise ExportFailed(
             f"A video or the music on page {pages + 1} could not be read: {exc}"
         ) from exc
     finally:
-        # Ends the process that reads a video.
-        await asyncio.to_thread(files.close)
+        # It still runs if the server ends meanwhile. The export then begins again.
+        with suppress(ValueError):
+            # Ends the process that reads a video.
+            await asyncio.to_thread(files.close)
     if written is None:
         raise RuntimeError("The draft has no pages")
     if creation.format in ("PDF", "MP4") or len(creation.document.pages) == 1:

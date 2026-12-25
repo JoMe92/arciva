@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Container, Iterator, Mapping
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 from uuid import UUID
 
 import numpy as np
@@ -25,6 +26,14 @@ _MOTION = 0.08
 #: BT.709, as players expect it for this size.
 _HD_COLORS = 1
 _SOUND_BITS = 192_000
+
+
+class Written(NamedTuple):
+    path: Path
+    #: How many are finished.
+    pages: int
+    #: Of the whole film, from 0 to 1.
+    share: float
 
 
 def scale_of(size: schemas.CreationSize) -> float:
@@ -154,8 +163,9 @@ def write_film(
     stem: str,
     clips: Mapping[UUID, Path] | None = None,
     music: Path | None = None,
-) -> Iterator[Path]:
-    """Writes an MP4 with H.264. Goes on after each page.
+) -> Iterator[Written]:
+    """Writes an MP4 with H.264. Goes on after each page and each second of moving
+    pictures, so that somebody can stop it.
 
     `clips` are the videos among the photos.
     """
@@ -229,6 +239,7 @@ def write_film(
 
             end = 0.0
             frame = 0
+            all_frames = round(sum(all_seconds) * FRAMES_PER_SECOND)
             before: tuple[_Page, int] | None = None
             for number, (page, seconds) in enumerate(zip(document.pages, all_seconds)):
                 first = frame
@@ -273,18 +284,20 @@ def write_film(
                         )
                     encode(image, frame)
                     frame += 1
+                    if frame < last and (frame - first) % FRAMES_PER_SECOND == 0:
+                        yield Written(path, number, frame / all_frames)
                 if item:
                     pictures.close()
                 before = (now, last - first)
                 if number < len(document.pages) - 1:
-                    yield path
+                    yield Written(path, number + 1, frame / all_frames)
             output.mux(stream.encode())
             if voice:
                 output.mux(voice.encode())
     finally:
         if song:
             song.close()
-    yield path
+    yield Written(path, len(document.pages), 1.0)
 
 
 def _fade_frames() -> int:

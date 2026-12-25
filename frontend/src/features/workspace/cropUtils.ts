@@ -1,5 +1,6 @@
 import type { CropAspectRatioId, CropRect } from './types'
 import type { QuickFixCropState } from './quickFixState'
+import { t as say } from '../../shared/i18n'
 
 /**
  * Frames are fractions of the photo, like in the renderer: the photo is turned
@@ -32,15 +33,15 @@ const MIN_FRAME_EDGE = 0.08
 const FULL_FRAME: CropRect = { x: 0, y: 0, width: 1, height: 1 }
 
 export const CROP_RATIO_OPTIONS: { id: CropAspectRatioId; label: string; ratio?: number }[] = [
-  { id: 'free', label: 'Free' },
-  { id: 'original', label: 'Original' },
+  { id: 'free', label: say('Free') },
+  { id: 'original', label: say('Original') },
   { id: '1:1', label: '1:1', ratio: 1 },
   { id: '5:4', label: '5:4', ratio: 5 / 4 },
   { id: '4:3', label: '4:3', ratio: 4 / 3 },
   { id: '3:2', label: '3:2', ratio: 3 / 2 },
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
   { id: '2:1', label: '2:1', ratio: 2 },
-  { id: 'own', label: 'Own' },
+  { id: 'own', label: say('Own') },
 ]
 
 export function clamp(value: number, min: number, max: number): number {

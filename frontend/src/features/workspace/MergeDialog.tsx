@@ -8,16 +8,18 @@ import {
   type PanoramaShape,
 } from '../../shared/api/photoMerges'
 import type { Photo } from './types'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 const TITLES: Record<MergeKind, string> = {
-  hdr: 'Merge to HDR',
-  panorama: 'Merge to panorama',
+  hdr: t('Merge to HDR'),
+  panorama: t('Merge to panorama'),
 }
 const SHAPES: { value: PanoramaShape | ''; label: string }[] = [
-  { value: '', label: 'Automatic' },
-  { value: 'flat', label: 'Flat, keeps lines straight' },
-  { value: 'cylinder', label: 'Cylinder, for wide panoramas' },
-  { value: 'sphere', label: 'Sphere, for several rows' },
+  { value: '', label: t('Automatic') },
+  { value: 'flat', label: t('Flat, keeps lines straight') },
+  { value: 'cylinder', label: t('Cylinder, for wide panoramas') },
+  { value: 'sphere', label: t('Sphere, for several rows') },
 ]
 const messageOf = (reason: unknown, otherwise: string) =>
   (reason instanceof Error && reason.message) || otherwise
@@ -63,7 +65,7 @@ export function MergeDialog({
       },
       (reason) => {
         if (controller.signal.aborted) return
-        setLatest({ shape, error: messageOf(reason, 'The photos could not be merged.') })
+        setLatest({ shape, error: messageOf(reason, t('The photos could not be merged.')) })
       }
     )
     return () => {
@@ -86,7 +88,7 @@ export function MergeDialog({
       })
       onMerged(merged.asset_id)
     } catch (reason) {
-      setError(messageOf(reason, 'The photo could not be made.'))
+      setError(messageOf(reason, t('The photo could not be made.')))
       setSaving(false)
     }
   }
@@ -94,11 +96,11 @@ export function MergeDialog({
   return createPortal(
     <ModalShell
       title={TITLES[kind]}
-      subtitle={`${ids.length} photos`}
+      subtitle={countPhotos(ids.length)}
       onClose={onClose}
       closeDisabled={saving}
       formId={formId}
-      primaryLabel={saving ? 'Merging…' : 'Merge'}
+      primaryLabel={saving ? t('Merging…') : t('Merge')}
       primaryDisabled={!preview?.url || saving}
     >
       <form id={formId} onSubmit={merge} className="space-y-3">
@@ -106,7 +108,7 @@ export function MergeDialog({
           {preview?.url ? (
             <img
               src={preview.url}
-              alt="Preview of the merged photo"
+              alt={t('Preview of the merged photo')}
               className="max-h-full max-w-full object-contain"
             />
           ) : preview?.error ? (
@@ -115,7 +117,7 @@ export function MergeDialog({
             </p>
           ) : (
             <p role="status" className="field-hint">
-              Making a preview…
+              {t('Making a preview…')}
             </p>
           )}
         </div>
@@ -126,7 +128,7 @@ export function MergeDialog({
         ) : null}
         {kind === 'panorama' ? (
           <label className="field-label">
-            Shape
+            {t('Shape')}
             <select
               value={shape}
               onChange={(event) => setShape(event.target.value as PanoramaShape | '')}
@@ -147,11 +149,14 @@ export function MergeDialog({
             onChange={(event) => setStack(event.target.checked)}
             className="accent-primary"
           />
-          Stack the photos below the new one
+          {t('Stack the photos below the new one')}
         </label>
         <p className="field-hint">
-          The new photo is a JPEG next to the others, which stay as they are.
-          {photos.some((photo) => photo.hasEdits) ? ' Their edits are not used.' : ''}
+          {photos.some((photo) => photo.hasEdits)
+            ? t(
+                'The new photo is a JPEG next to the others, which stay as they are. Their edits are not used.'
+              )
+            : t('The new photo is a JPEG next to the others, which stay as they are.')}
         </p>
       </form>
     </ModalShell>,

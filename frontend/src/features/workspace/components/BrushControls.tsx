@@ -1,5 +1,6 @@
 import { brushRadius, type BrushSettings } from '../layers/brush'
 import { SliderControl } from './QuickFixSlider'
+import { t } from '../../../shared/i18n'
 
 export function BrushControls({
   brush,
@@ -15,7 +16,7 @@ export function BrushControls({
   return (
     <>
       <SliderControl
-        label="Size"
+        label={t('Size')}
         value={brush.size}
         min={0}
         max={1}
@@ -26,7 +27,7 @@ export function BrushControls({
       />
       {withSoftness ? (
         <SliderControl
-          label="Soft edge"
+          label={t('Soft edge')}
           value={brush.softness}
           min={0}
           max={1}
@@ -37,7 +38,7 @@ export function BrushControls({
       ) : null}
       {withOpacity ? (
         <SliderControl
-          label="Strength"
+          label={t('Strength')}
           value={brush.opacity}
           min={0}
           max={1}

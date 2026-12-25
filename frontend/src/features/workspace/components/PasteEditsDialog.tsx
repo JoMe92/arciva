@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ModalShell from '../../../components/modals/ModalShell'
 import type { QuickFixGroupKey } from '../quickFixState'
+import { t } from '../../../shared/i18n'
 
 const FORM_ID = 'paste-edits-form'
 /** Chosen on purpose only, because every photo has its own. */
@@ -31,11 +32,11 @@ export function PasteEditsDialog({
 
   return (
     <ModalShell
-      title="Paste some edits"
-      subtitle={count > 1 ? `To ${count} photos` : undefined}
+      title={t('Paste some edits')}
+      subtitle={count > 1 ? t('To {count} photos', { count }) : undefined}
       onClose={onClose}
       formId={FORM_ID}
-      primaryLabel="Paste"
+      primaryLabel={t('Paste')}
       primaryDisabled={!chosen.size}
     >
       <form
@@ -48,7 +49,7 @@ export function PasteEditsDialog({
         }}
       >
         <fieldset>
-          <legend className="sr-only">Edits to paste</legend>
+          <legend className="sr-only">{t('Edits to paste')}</legend>
           <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
             {groups.map(({ group, title }) => (
               <label key={group} className="flex min-h-control items-center gap-2.5 text-body">
@@ -64,8 +65,9 @@ export function PasteEditsDialog({
           </div>
         </fieldset>
         <p className="field-hint mt-3">
-          These are the edits of the copied photo. They replace the same edits of the selected
-          photos, all others stay.
+          {t(
+            'These are the edits of the copied photo. They replace the same edits of the selected photos, all others stay.'
+          )}
         </p>
       </form>
     </ModalShell>

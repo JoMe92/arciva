@@ -1,4 +1,5 @@
 import type { PrintLayout, PrintPaper } from '../../shared/api/exports'
+import { t } from '../../shared/i18n'
 
 const KEY = 'workspace-print-layout'
 
@@ -7,9 +8,9 @@ export const PAPERS: Record<PrintPaper, { label: string; size: [number, number] 
   A4: { label: 'A4', size: [210, 297] },
   A3: { label: 'A3', size: [297, 420] },
   A5: { label: 'A5', size: [148, 210] },
-  letter: { label: 'US Letter', size: [215.9, 279.4] },
-  '10x15': { label: '10 × 15 cm', size: [100, 150] },
-  '13x18': { label: '13 × 18 cm', size: [130, 180] },
+  letter: { label: t('US Letter'), size: [215.9, 279.4] },
+  '10x15': { label: t('10 × 15 cm'), size: [100, 150] },
+  '13x18': { label: t('13 × 18 cm'), size: [130, 180] },
 }
 
 /** Columns and rows on upright paper. */

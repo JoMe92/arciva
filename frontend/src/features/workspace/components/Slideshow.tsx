@@ -7,6 +7,7 @@ import ZoomablePhoto, { WHOLE } from '../../hub/components/ZoomablePhoto'
 import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
 import type { Photo } from '../types'
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
+import { t } from '../../../shared/i18n'
 
 const SECONDS = [3, 5, 10, 20]
 const SECONDS_KEY = 'slideshow-seconds'
@@ -172,7 +173,7 @@ export function Slideshow({
       ref={dialogRef}
       role="dialog"
       aria-modal={!asking}
-      aria-label="Slideshow"
+      aria-label={t('Slideshow')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onPointerMove={(event) => {
@@ -224,8 +225,8 @@ export function Slideshow({
               <button
                 type="button"
                 onClick={() => show(previous)}
-                aria-label="Previous photo"
-                title="Previous photo (←)"
+                aria-label={t('Previous photo')}
+                title={t('Previous photo (←)')}
                 className="btn btn--photo w-control px-0"
               >
                 <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -236,8 +237,8 @@ export function Slideshow({
                   setPlaying((value) => !value)
                   setView(WHOLE)
                 }}
-                aria-label={playing ? 'Pause' : 'Play'}
-                title={playing ? 'Pause (Space)' : 'Play (Space)'}
+                aria-label={playing ? t('Pause') : t('Play')}
+                title={playing ? t('Pause (Space)') : t('Play (Space)')}
                 className="btn btn--photo w-control px-0"
               >
                 {playing ? (
@@ -249,8 +250,8 @@ export function Slideshow({
               <button
                 type="button"
                 onClick={() => show(next)}
-                aria-label="Next photo"
-                title="Next photo (→)"
+                aria-label={t('Next photo')}
+                title={t('Next photo (→)')}
                 className="btn btn--photo w-control px-0"
               >
                 <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
@@ -258,7 +259,7 @@ export function Slideshow({
               <select
                 value={seconds}
                 onChange={(event) => changeSeconds(Number(event.target.value))}
-                aria-label="Time for each photo"
+                aria-label={t('Time for each photo')}
                 className="btn btn--photo"
               >
                 {SECONDS.map((value) => (
@@ -271,7 +272,7 @@ export function Slideshow({
           ) : null}
           <AgentButton onPhoto />
           <button type="button" onClick={close} className="btn btn--photo">
-            Close
+            {t('Close')}
           </button>
         </div>
       </div>
@@ -280,8 +281,9 @@ export function Slideshow({
           className={`safe-top pointer-events-none absolute inset-x-0 top-0 z-10 text-center transition-opacity ${controls ? '' : 'opacity-0'}`}
         >
           <span className="mt-4 inline-block rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
-            {index + 1} of {count}
-            {complete ? '' : ' so far'}
+            {complete
+              ? t('{value} of {count}', { value: index + 1, count })
+              : t('{value} of {count} so far', { value: index + 1, count })}
           </span>
         </p>
       ) : null}

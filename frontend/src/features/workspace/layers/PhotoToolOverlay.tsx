@@ -7,6 +7,7 @@ import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
 import type { LocalEdits } from './useLocalEdits'
+import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
 const TOUCH = 44
@@ -52,8 +53,10 @@ export function PhotoToolOverlay(props: OverlayProps) {
           role="button"
           aria-label={
             tool?.type === 'film'
-              ? `Choose a place that becomes ${tool.end}`
-              : 'Choose the color of a place in the photo'
+              ? tool.end === 'black'
+                ? t('Choose a place that becomes black')
+                : t('Choose a place that becomes white')
+              : t('Choose the color of a place in the photo')
           }
           className="absolute inset-0 cursor-crosshair"
           onClick={(event) => {
@@ -69,7 +72,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {tapping ? (
         <div
           role="button"
-          aria-label={removing ? 'Remove the object at a place' : 'Choose the object at a place'}
+          aria-label={
+            removing ? t('Remove the object at a place') : t('Choose the object at a place')
+          }
           aria-busy={local.working}
           className={`absolute inset-0 ${local.working ? 'cursor-wait' : 'cursor-crosshair'}`}
           onClick={(event) => {
@@ -85,7 +90,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'image' ? <Points {...{ map, width, height }} points={local.points} /> : null}
       {local.working && (tapping || retouching) ? (
         <p className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white">
-          {local.progress ?? 'Working…'}
+          {local.progress ?? t('Working…')}
         </p>
       ) : null}
       {part?.type === 'linear' ? <LinearHandles {...{ part, map, width, height, change }} /> : null}
@@ -272,7 +277,7 @@ function LinearHandles({ part, change, ...frame }: PartProps<LinearMask>) {
       <Handle
         at={middle}
         frame={frame}
-        label="Move the gradient"
+        label={t('Move the gradient')}
         active={false}
         onMove={([u, v], done) => {
           const [du, dv] = [u - middle[0], v - middle[1]]
@@ -285,13 +290,13 @@ function LinearHandles({ part, change, ...frame }: PartProps<LinearMask>) {
       <Handle
         at={from}
         frame={frame}
-        label="Full strength up to here"
+        label={t('Full strength up to here')}
         onMove={(place, done) => change({ ...part, from: place }, done)}
       />
       <Handle
         at={to}
         frame={frame}
-        label="No effect from here on"
+        label={t('No effect from here on')}
         onMove={(place, done) => change({ ...part, to: place }, done)}
       />
     </>
@@ -337,14 +342,19 @@ function RadialHandles({ part, change, ...frame }: PartProps<RadialMask>) {
       <Handle
         at={center}
         frame={frame}
-        label="Move the ellipse"
+        label={t('Move the ellipse')}
         active={false}
         onMove={(place, done) => change({ ...part, center: place }, done)}
       />
-      <Handle at={onEdge(0)} frame={frame} label="Width and angle" onMove={resize(0, 1)} />
-      <Handle at={onEdge(Math.PI)} frame={frame} label="Width and angle" onMove={resize(0, -1)} />
-      <Handle at={onEdge(Math.PI / 2)} frame={frame} label="Height" onMove={resize(1, 1)} />
-      <Handle at={onEdge(-Math.PI / 2)} frame={frame} label="Height" onMove={resize(1, 1)} />
+      <Handle at={onEdge(0)} frame={frame} label={t('Width and angle')} onMove={resize(0, 1)} />
+      <Handle
+        at={onEdge(Math.PI)}
+        frame={frame}
+        label={t('Width and angle')}
+        onMove={resize(0, -1)}
+      />
+      <Handle at={onEdge(Math.PI / 2)} frame={frame} label={t('Height')} onMove={resize(1, 1)} />
+      <Handle at={onEdge(-Math.PI / 2)} frame={frame} label={t('Height')} onMove={resize(1, 1)} />
     </>
   )
 }
@@ -566,7 +576,11 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
           key={index}
           at={middleOf(step)}
           frame={frame}
-          label={isDust(step) ? `Dust ${index + 1}` : `Repair ${index + 1}`}
+          label={
+            isDust(step)
+              ? t('Dust {value}', { value: index + 1 })
+              : t('Repair {value}', { value: index + 1 })
+          }
           small
           // Not larger than what is seen, so that dust right beside it can be painted over.
           size={local.tool?.type === 'dust' ? markSize(step) : undefined}
@@ -579,7 +593,7 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
         <Handle
           at={source}
           frame={frame}
-          label="Move the source"
+          label={t('Move the source')}
           active={false}
           onMove={([u, v], done) => {
             const [x, y] = middleOf(chosen)

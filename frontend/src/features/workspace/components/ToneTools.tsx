@@ -15,6 +15,7 @@ import type { LocalEdits } from '../layers/useLocalEdits'
 import { ColorWheel } from './ColorWheel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
+import { t } from '../../../shared/i18n'
 
 type ToolProps<T> = {
   state: T
@@ -49,9 +50,9 @@ function ResetButton({
 
 const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
   { value: 'master', label: 'RGB' },
-  { value: 'red', label: 'Red' },
-  { value: 'green', label: 'Green' },
-  { value: 'blue', label: 'Blue' },
+  { value: 'red', label: t('Red') },
+  { value: 'green', label: t('Green') },
+  { value: 'blue', label: t('Blue') },
 ]
 const tone = (value: number) => String(Math.round(value * 255))
 /** Black always stays a little below white. */
@@ -70,10 +71,10 @@ export function LevelsTool({
     onChange((prev) => ({ ...prev, [channel]: { ...prev[channel], ...change } }))
   const common = { disabled, format: tone, steps: 255, min: 0, max: 1, ...sliderEvents }
   return (
-    <QuickFixGroup title="Levels">
+    <QuickFixGroup title={t('Levels')}>
       <div className="space-y-4">
         <SegmentedChoice
-          label="Channel of the levels"
+          label={t('Channel of the levels')}
           name="levels-channel"
           options={LEVEL_CHANNELS}
           value={channel}
@@ -81,13 +82,13 @@ export function LevelsTool({
         />
         <SliderControl
           {...common}
-          label="Black point"
+          label={t('Black point')}
           value={range.black}
           onChange={(value) => set({ black: Math.min(value, range.white - GAP) })}
         />
         <SliderControl
           {...common}
-          label="Middle"
+          label={t('Middle')}
           min={0.2}
           max={5}
           center={1}
@@ -98,26 +99,26 @@ export function LevelsTool({
         />
         <SliderControl
           {...common}
-          label="White point"
+          label={t('White point')}
           initial={1}
           value={range.white}
           onChange={(value) => set({ white: Math.max(value, range.black + GAP) })}
         />
         <SliderControl
           {...common}
-          label="Darkest tone"
+          label={t('Darkest tone')}
           value={range.outBlack}
           onChange={(outBlack) => set({ outBlack })}
         />
         <SliderControl
           {...common}
-          label="Brightest tone"
+          label={t('Brightest tone')}
           initial={1}
           value={range.outWhite}
           onChange={(outWhite) => set({ outWhite })}
         />
         <ResetButton onClick={onReset} disabled={disabled}>
-          Reset levels
+          {t('Reset levels')}
         </ResetButton>
       </div>
     </QuickFixGroup>
@@ -125,14 +126,14 @@ export function LevelsTool({
 }
 
 const MIXED: { key: keyof QuickFixHslState; label: string }[] = [
-  { key: 'red', label: 'Reds' },
-  { key: 'orange', label: 'Oranges' },
-  { key: 'yellow', label: 'Yellows' },
-  { key: 'green', label: 'Greens' },
-  { key: 'aqua', label: 'Aquas' },
-  { key: 'blue', label: 'Blues' },
-  { key: 'purple', label: 'Purples' },
-  { key: 'magenta', label: 'Magentas' },
+  { key: 'red', label: t('Reds') },
+  { key: 'orange', label: t('Oranges') },
+  { key: 'yellow', label: t('Yellows') },
+  { key: 'green', label: t('Greens') },
+  { key: 'aqua', label: t('Aquas') },
+  { key: 'blue', label: t('Blues') },
+  { key: 'purple', label: t('Purples') },
+  { key: 'magenta', label: t('Magentas') },
 ]
 
 export function BlackWhiteTool({
@@ -143,7 +144,7 @@ export function BlackWhiteTool({
   sliderEvents,
 }: ToolProps<QuickFixBlackWhiteState>) {
   return (
-    <QuickFixGroup title="Black & White">
+    <QuickFixGroup title={t('Black & White')}>
       <div className="space-y-4">
         <label className="flex min-h-control items-center gap-2.5 text-body">
           <input
@@ -156,11 +157,11 @@ export function BlackWhiteTool({
             }}
             className="accent-primary"
           />
-          Show in black and white
+          {t('Show in black and white')}
         </label>
         {state.enabled ? (
           <>
-            <p className="field-hint">How bright each color becomes.</p>
+            <p className="field-hint">{t('How bright each color becomes.')}</p>
             {MIXED.map(({ key, label }) => (
               <SliderControl
                 key={key}
@@ -174,7 +175,7 @@ export function BlackWhiteTool({
               />
             ))}
             <ResetButton onClick={onReset} disabled={disabled}>
-              Reset black and white
+              {t('Reset black and white')}
             </ResetButton>
           </>
         ) : null}
@@ -184,10 +185,10 @@ export function BlackWhiteTool({
 }
 
 const PARTS: { value: GradingPart; label: string }[] = [
-  { value: 'shadows', label: 'Dark' },
-  { value: 'midtones', label: 'Middle' },
-  { value: 'highlights', label: 'Bright' },
-  { value: 'global', label: 'All' },
+  { value: 'shadows', label: t('Dark') },
+  { value: 'midtones', label: t('Middle') },
+  { value: 'highlights', label: t('Bright') },
+  { value: 'global', label: t('All', undefined, 'tones') },
 ]
 
 export function ColorGradingTool({
@@ -203,10 +204,10 @@ export function ColorGradingTool({
     onChange((prev) => ({ ...prev, [part]: { ...prev[part], ...change } }))
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup title="Color Grading">
+    <QuickFixGroup title={t('Color Grading')}>
       <div className="space-y-4">
         <SegmentedChoice
-          label="Tones to color"
+          label={t('Tones to color')}
           name="grading-part"
           options={PARTS}
           value={part}
@@ -221,7 +222,7 @@ export function ColorGradingTool({
         />
         <SliderControl
           {...common}
-          label="Hue"
+          label={t('Hue')}
           min={0}
           max={360}
           steps={360}
@@ -231,7 +232,7 @@ export function ColorGradingTool({
         />
         <SliderControl
           {...common}
-          label="Saturation"
+          label={t('Saturation')}
           min={0}
           max={1}
           value={wheel.saturation}
@@ -239,7 +240,7 @@ export function ColorGradingTool({
         />
         <SliderControl
           {...common}
-          label="Brightness"
+          label={t('Brightness')}
           min={-1}
           max={1}
           value={wheel.luminance}
@@ -249,7 +250,7 @@ export function ColorGradingTool({
           <>
             <SliderControl
               {...common}
-              label="Blending"
+              label={t('Blending')}
               min={0}
               max={1}
               initial={0.5}
@@ -258,7 +259,7 @@ export function ColorGradingTool({
             />
             <SliderControl
               {...common}
-              label="Balance"
+              label={t('Balance')}
               min={-1}
               max={1}
               value={state.balance}
@@ -267,7 +268,7 @@ export function ColorGradingTool({
           </>
         )}
         <ResetButton onClick={onReset} disabled={disabled}>
-          Reset color grading
+          {t('Reset color grading')}
         </ResetButton>
       </div>
     </QuickFixGroup>
@@ -297,17 +298,17 @@ export function PointColorTool({
     onChange((prev) => prev.map((old, at) => (at === index ? { ...old, ...change } : old)))
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup title="Point Color">
+    <QuickFixGroup title={t('Point Color')}>
       <div className="space-y-4">
         {state.length ? (
-          <div role="group" aria-label="Chosen colors" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t('Chosen colors')} className="flex flex-wrap gap-2">
             {state.map((entry, at) => (
               <button
                 // Colors have no name, and their order does not change.
                 key={at}
                 type="button"
                 disabled={disabled}
-                aria-label={`Color ${at + 1}`}
+                aria-label={t('Color {value}', { value: at + 1 })}
                 aria-pressed={at === index}
                 onClick={() => setChosen(at)}
                 className="color-swatch"
@@ -317,20 +318,20 @@ export function PointColorTool({
           </div>
         ) : (
           <p className="field-hint">
-            Take a color from the photo, and change only colors that are similar to it.
+            {t('Take a color from the photo, and change only colors that are similar to it.')}
           </p>
         )}
         {picking ? (
           <div className="flex items-center gap-2">
             <p role="status" className="flex-1 text-body">
-              Tap the color in the photo.
+              {t('Tap the color in the photo.')}
             </p>
             <button
               type="button"
               onClick={() => local?.selectTool(null)}
               className="btn btn--secondary"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         ) : local ? (
@@ -343,14 +344,14 @@ export function PointColorTool({
             }}
             className="btn btn--secondary w-full"
           >
-            Take a color
+            {t('Take a color')}
           </button>
         ) : null}
         {point ? (
           <>
             <SliderControl
               {...common}
-              label="Hue"
+              label={t('Hue')}
               min={-1}
               max={1}
               steps={60}
@@ -360,7 +361,7 @@ export function PointColorTool({
             />
             <SliderControl
               {...common}
-              label="Saturation"
+              label={t('Saturation')}
               min={-1}
               max={1}
               value={point.saturationShift}
@@ -368,7 +369,7 @@ export function PointColorTool({
             />
             <SliderControl
               {...common}
-              label="Brightness"
+              label={t('Brightness')}
               min={-1}
               max={1}
               value={point.luminanceShift}
@@ -376,7 +377,7 @@ export function PointColorTool({
             />
             <SliderControl
               {...common}
-              label="Even out"
+              label={t('Even out')}
               min={0}
               max={1}
               value={point.uniformity}
@@ -384,7 +385,7 @@ export function PointColorTool({
             />
             <SliderControl
               {...common}
-              label="Range"
+              label={t('Range')}
               min={0}
               max={1}
               initial={0.25}
@@ -392,7 +393,7 @@ export function PointColorTool({
               onChange={(range) => set({ range })}
             />
             <p className="field-hint">
-              Even out makes similar colors more alike, for example red spots on skin.
+              {t('Even out makes similar colors more alike, for example red spots on skin.')}
             </p>
             <ResetButton
               disabled={disabled}
@@ -401,7 +402,7 @@ export function PointColorTool({
                 onChange((prev) => prev.filter((_, at) => at !== index))
               }}
             >
-              Remove this color
+              {t('Remove this color')}
             </ResetButton>
           </>
         ) : null}

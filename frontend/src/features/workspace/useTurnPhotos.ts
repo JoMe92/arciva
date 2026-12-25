@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { countLabel } from '../hub/utils'
 import { findTurns, type Quarters } from '../../shared/api/hub'
+import { t } from '../../shared/i18n'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 8
@@ -54,14 +55,19 @@ export function useTurnPhotos({
       let reason = ''
       try {
         if (saveEdits && !(await saveEdits(ids))) {
-          throw new Error('Their edits could not be saved.')
+          throw new Error(t('Their edits could not be saved.'))
         }
         for (const { ids: list, quarters } of groups) {
           const group: Group = { ids: [], quarters }
           turned.push(group)
           for (let start = 0; start < list.length; start += BATCH) {
             if (ids.length > BATCH) {
-              notify({ message: `Turning photos: ${started} of ${ids.length}…` })
+              notify({
+                message: t('Turning photos: {started} of {length}…', {
+                  started,
+                  length: ids.length,
+                }),
+              })
             }
             const batch = list.slice(start, start + BATCH)
             group.ids.push(...(await turnBatch(batch, quarters)))
@@ -94,7 +100,10 @@ export function useTurnPhotos({
           last = result.turned
           const missed = ids.length - last.flatMap((group) => group.ids).length
           if (missed) {
-            const message = `${countLabel(missed)} could not be turned. ${result.reason}`
+            const message = t('{missed} could not be turned. {reason}', {
+              missed: countLabel(missed),
+              reason: result.reason,
+            })
             notify({ message: message.trim(), failed: true })
           } else if (announce) {
             done()
@@ -104,12 +113,15 @@ export function useTurnPhotos({
       const reversed = () =>
         last.map(({ ids, quarters }) => ({ ids, quarters: (4 - quarters) as Quarters }))
       const step: Step = {
-        description: 'Turn photos',
+        description: t('Turn photos'),
         undo: () =>
-          enqueue(reversed, () => notify({ message: `${countLabel(count)} turned back.` })),
+          enqueue(reversed, () =>
+            notify({ message: t('{count} turned back.', { count: countLabel(count) }) })
+          ),
         redo: () => enqueue(reversed, showDone),
       }
-      const showDone = () => notify({ message: `${countLabel(count)} turned.`, step })
+      const showDone = () =>
+        notify({ message: t('{value} turned.', { value: countLabel(count) }), step })
       pushStep?.(step)
       enqueue(() => groups, showDone)
     },
@@ -133,18 +145,23 @@ export function useTurnPhotos({
         const quartersOf = new Map<string, Quarters>()
         try {
           for (let start = 0; start < ids.length; start += CHECK_BATCH) {
-            notify({ message: `Checking photos: ${start} of ${ids.length}…` })
+            notify({
+              message: t('Checking photos: {start} of {length}…', { start, length: ids.length }),
+            })
             const found = await findTurns(ids.slice(start, start + CHECK_BATCH))
             found.forEach((item) => quartersOf.set(item.asset_id, item.quarters))
           }
         } catch (error) {
           console.error('Failed to check photos', error)
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The photos could not be checked. ${reason}`.trim(), failed: true })
+          notify({
+            message: t('The photos could not be checked. {reason}', { reason }).trim(),
+            failed: true,
+          })
           return
         }
         if (!quartersOf.size) {
-          notify({ message: 'No photo was found that needs to be turned.' })
+          notify({ message: t('No photo was found that needs to be turned.') })
           return
         }
         const groups = ([1, 2, 3] as const).map((quarters) => ({

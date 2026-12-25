@@ -3,6 +3,7 @@ import { photoPixels } from '../layers/photoPixels'
 import { clippedParts, countTones, highestTone, tonePath, type PhotoTones } from '../photoTones'
 import type { PhotoAids } from '../usePhotoAids'
 import { CheckIcon } from './icons'
+import { t } from '../../../shared/i18n'
 
 /** Enough for the curves and the warning. */
 const EDGE = 1200
@@ -47,7 +48,7 @@ function Curves({ tones }: { tones: PhotoTones | null }) {
       preserveAspectRatio="none"
       className="block h-16 w-full"
       role="img"
-      aria-label="Histogram, from dark to bright"
+      aria-label={t('Histogram, from dark to bright')}
     >
       <path
         d="M64 0V100M128 0V100M192 0V100"
@@ -88,8 +89,8 @@ export function PhotoTonesPanel({
     return (
       <button
         type="button"
-        aria-label="Show the histogram"
-        title="Histogram (H)"
+        aria-label={t('Show the histogram')}
+        title={t('Histogram (H)')}
         onClick={() => onToggle('histogram')}
         className={`${place} btn btn--photo w-control px-0`}
       >
@@ -100,19 +101,19 @@ export function PhotoTonesPanel({
   return (
     <div
       role="group"
-      aria-label="Brightness of the photo"
+      aria-label={t('Brightness of the photo')}
       className={`${place} w-56 overflow-hidden rounded-card bg-photo-control text-on-photo`}
     >
       <Curves tones={tones} />
       <div className="flex justify-between px-3 pt-1 text-caption tabular-nums">
-        <span>Black {tones ? percent(tones.shadows) : '–'}</span>
-        <span>White {tones ? percent(tones.highlights) : '–'}</span>
+        <span>{t('Black {word}', { word: tones ? percent(tones.shadows) : '–' })}</span>
+        <span>{t('White {word}', { word: tones ? percent(tones.highlights) : '–' })}</span>
       </div>
       <div className="flex items-center justify-between pl-1">
         <button
           type="button"
           aria-pressed={aids.clipping}
-          title="Marks white places in red and black ones in blue (J)"
+          title={t('Marks white places in red and black ones in blue (J)')}
           onClick={() => onToggle('clipping')}
           className="btn btn--photo btn--compact gap-2 bg-transparent px-2"
         >
@@ -122,12 +123,12 @@ export function PhotoTonesPanel({
           >
             {aids.clipping ? <CheckIcon className="h-3 w-3" /> : null}
           </span>
-          Mark in photo
+          {t('Mark in photo')}
         </button>
         <button
           type="button"
-          aria-label="Hide the histogram"
-          title="Hide (H)"
+          aria-label={t('Hide the histogram')}
+          title={t('Hide (H)')}
           onClick={() => onToggle('histogram')}
           className="btn btn--photo btn--compact bg-transparent px-3"
         >

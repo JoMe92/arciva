@@ -19,12 +19,13 @@ import {
 } from '../socialCanvas'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
+import { t } from '../../../shared/i18n'
 
 const BACKGROUNDS = [
-  { color: '#ffffff', name: 'White' },
-  { color: '#f3ebdd', name: 'Sand' },
-  { color: '#1f1e1b', name: 'Charcoal' },
-  { color: '#000000', name: 'Black' },
+  { color: '#ffffff', name: t('White') },
+  { color: '#f3ebdd', name: t('Sand') },
+  { color: '#1f1e1b', name: t('Charcoal') },
+  { color: '#000000', name: t('Black') },
 ]
 
 type Props = {
@@ -84,7 +85,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     load().catch((error) => {
       if (controller.signal.aborted) return
       console.error('Failed to load the photos for the social media image', error)
-      setProblem('Could not load the photo. Close this window and try again.')
+      setProblem(t('Could not load the photo. Close this window and try again.'))
     })
     return () => {
       controller.abort()
@@ -193,22 +194,22 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     } catch (error) {
       if (abortRef.current?.signal.aborted) return
       console.error('Failed to create the social media image', error)
-      setProblem('Could not create the image.')
+      setProblem(t('Could not create the image.'))
     }
   }
 
-  const saveLabel = sharing ? 'Share or save' : 'Download'
+  const saveLabel = sharing ? t('Share or save') : t('Download')
   const primaryLabel = busy
-    ? `${made} of ${photos.length}…`
+    ? t('{made} of {length}…', { made, length: photos.length })
     : several && !collage && !series
       ? sharing
-        ? `Create ${photos.length} images`
-        : `Download ${photos.length} images`
+        ? t('Create {length} images', { length: photos.length })
+        : t('Download {length} images', { length: photos.length })
       : saveLabel
 
   return createPortal(
     <ModalShell
-      title="Social media image"
+      title={t('Social media image')}
       onClose={onClose}
       onPrimary={() => void save()}
       primaryLabel={primaryLabel}
@@ -226,7 +227,19 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           <canvas
             ref={canvasRef}
             role="img"
-            aria-label={`${collage ? `Collage of ${photos.length} photos` : (shown[0].name ?? 'Photo')} as ${template.label}, ${template.description}`}
+            aria-label={
+              collage
+                ? t('Collage of {length} photos as {label}, {description}', {
+                    length: photos.length,
+                    label: template.label,
+                    description: template.description,
+                  })
+                : t('{value} as {label}, {description}', {
+                    value: shown[0].name ?? t('Photo'),
+                    label: template.label,
+                    description: template.description,
+                  })
+            }
             onPointerDown={(event) => {
               if (!movable || busy) return
               event.currentTarget.setPointerCapture(event.pointerId)
@@ -239,7 +252,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           />
           {size && !problem ? (
             <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums">
-              {size.width} × {size.height} px
+              {t('{width} × {height} px', { width: size.width, height: size.height })}
             </span>
           ) : null}
           {several && !collage ? (
@@ -248,8 +261,8 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 <button
                   key={step}
                   type="button"
-                  aria-label={step < 0 ? 'Previous image' : 'Next image'}
-                  title={step < 0 ? 'Previous image' : 'Next image'}
+                  aria-label={step < 0 ? t('Previous image') : t('Next image')}
+                  title={step < 0 ? t('Previous image') : t('Next image')}
                   disabled={busy || !photos[current + step]}
                   onClick={() => {
                     setProblem(null)
@@ -271,7 +284,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
         <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-56 sm:gap-4">
           {several ? (
             <label className="field-label">
-              {photos.length} photos
+              {t('{length} photos', { length: photos.length })}
               <select
                 value={collage ? 'collage' : 'series'}
                 onChange={(event) => {
@@ -283,17 +296,17 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 disabled={busy}
                 className="field"
               >
-                <option value="series">An image for each photo</option>
+                <option value="series">{t('An image for each photo')}</option>
                 <option value="collage" disabled={photos.length > MAX_COLLAGE}>
                   {photos.length > MAX_COLLAGE
-                    ? `One collage (up to ${MAX_COLLAGE} photos)`
-                    : 'One collage'}
+                    ? t('One collage (up to {MAX_COLLAGE} photos)', { MAX_COLLAGE })
+                    : t('One collage')}
                 </option>
               </select>
             </label>
           ) : null}
           <fieldset className="grid grid-cols-5 gap-1.5 sm:grid-cols-3 short:grid-cols-5">
-            <legend className="mb-1.5 text-[13px] font-medium short:sr-only">Format</legend>
+            <legend className="mb-1.5 text-[13px] font-medium short:sr-only">{t('Format')}</legend>
             {SOCIAL_TEMPLATES.map((item) => (
               <label
                 key={item.id}
@@ -317,11 +330,11 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
 
           {collage ? null : (
             <SegmentedChoice
-              label="Photo in the format"
+              label={t('Photo in the format')}
               name="whole"
               options={[
-                { value: 'whole', label: 'Whole photo' },
-                { value: 'fill', label: 'Fill' },
+                { value: 'whole', label: t('Whole photo') },
+                { value: 'fill', label: t('Fill') },
               ]}
               value={whole ? 'whole' : 'fill'}
               onChange={(value) => setWhole(value === 'whole')}
@@ -329,7 +342,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           )}
           {movable ? (
             <label className="field-label">
-              Section, or drag the photo
+              {t('Section, or drag the photo')}
               <input
                 type="range"
                 min={0}
@@ -345,7 +358,9 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           {/* Nothing of it is seen if the photo fills everything. */}
           {!collage && !whole && !border ? null : (
             <fieldset className="flex flex-wrap items-center gap-2">
-              <legend className="mb-1.5 text-[13px] font-medium short:sr-only">Background</legend>
+              <legend className="mb-1.5 text-[13px] font-medium short:sr-only">
+                {t('Background')}
+              </legend>
               {BACKGROUNDS.map(({ color, name }) => (
                 <button
                   key={color}
@@ -361,8 +376,8 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
               ))}
               <input
                 type="color"
-                aria-label="Own color"
-                title="Own color"
+                aria-label={t('Own color')}
+                title={t('Own color')}
                 value={background}
                 disabled={busy}
                 onChange={(event) => setBackground(event.target.value)}
@@ -372,7 +387,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           )}
 
           <label className="field-label">
-            Border: {Math.round(border * 100)} %
+            {t('Border: {value} %', { value: Math.round(border * 100) })}
             <input
               type="range"
               min={0}
@@ -391,7 +406,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 onChange={(event) => setFill(event.target.checked)}
                 className="accent-primary"
               />
-              Fill the space, and cut the edges off
+              {t('Fill the space, and cut the edges off')}
             </label>
           ) : null}
         </div>

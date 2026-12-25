@@ -7,6 +7,7 @@ import {
   type PhotoStack,
 } from '../../shared/api/photoStacks'
 import { stacksByPhoto } from './photoStacks'
+import { t } from '../../shared/i18n'
 
 const NONE: PhotoStack[] = []
 
@@ -79,7 +80,7 @@ export function usePhotoStacks(
   const stack = useCallback(
     (photoIds: string[], coverId: string, isOpen = false) =>
       run(
-        `stack of ${photoIds.length} photos`,
+        t('stack of {length} photos', { length: photoIds.length }),
         photoIds,
         () => makeStack(projectId!, { cover_id: coverId, asset_ids: photoIds }),
         () => setStackOpen(coverId, isOpen)
@@ -88,7 +89,7 @@ export function usePhotoStacks(
   )
   const unstack = useCallback(
     (photoIds: string[]) =>
-      run('stack dissolved', photoIds, () => dissolveStacks(projectId!, photoIds)),
+      run(t('stack dissolved'), photoIds, () => dissolveStacks(projectId!, photoIds)),
     [projectId, run]
   )
   return { byPhoto, open, setStackOpen, stack, unstack }

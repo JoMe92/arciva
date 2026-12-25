@@ -17,16 +17,17 @@ import { ProfileChoice } from './ProfileChoice'
 import { withProfile } from './profiles'
 import type { FilmKind, FilmState } from './types'
 import type { FilmPart } from './useFilmDeveloper'
+import { count, t } from '../../../shared/i18n'
 
 const KINDS: { value: FilmKind; label: string }[] = [
-  { value: 'color', label: 'Color' },
-  { value: 'bw', label: 'B&W' },
-  { value: 'slide', label: 'Positive' },
+  { value: 'color', label: t('Color') },
+  { value: 'bw', label: t('B&W') },
+  { value: 'slide', label: t('Positive') },
 ]
 const KIND_HINTS: Record<FilmKind, string> = {
-  color: 'A color negative, usually with an orange base.',
-  bw: 'A black and white negative.',
-  slide: 'A slide, or a scan that already is a positive.',
+  color: t('A color negative, usually with an orange base.'),
+  bw: t('A black and white negative.'),
+  slide: t('A slide, or a scan that already is a positive.'),
 }
 
 type NumberKey = {
@@ -35,15 +36,15 @@ type NumberKey = {
 type Slider = { key: NumberKey; label: string; min?: number; max?: number; center?: number }
 
 const TONES: Slider[] = [
-  { key: 'brightness', label: 'Brightness' },
-  { key: 'contrast', label: 'Contrast' },
-  { key: 'whites', label: 'Whites' },
-  { key: 'blacks', label: 'Blacks' },
+  { key: 'brightness', label: t('Brightness') },
+  { key: 'contrast', label: t('Contrast') },
+  { key: 'whites', label: t('Whites') },
+  { key: 'blacks', label: t('Blacks') },
 ]
 const COLORS: Slider[] = [
-  { key: 'temperature', label: 'Temperature' },
-  { key: 'tint', label: 'Tint' },
-  { key: 'saturation', label: 'Saturation', min: 0, max: 2, center: 1 },
+  { key: 'temperature', label: t('Temperature') },
+  { key: 'tint', label: t('Tint') },
+  { key: 'saturation', label: t('Saturation'), min: 0, max: 2, center: 1 },
 ]
 
 export type FilmPanelProps = {
@@ -88,21 +89,26 @@ export function FilmPanel(props: FilmPanelProps) {
   if (!state)
     return (
       <p className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">
-        Select a photo to develop it.
+        {t('Select a photo to develop it.')}
       </p>
     )
 
   const several = forSelection && selectionCount > 1
   const data = (
-    <QuickFixGroup title="Film data" subtitle="Camera, film and date, for the search and exports">
+    <QuickFixGroup
+      title={t('Film data')}
+      subtitle={t('Camera, film and date, for the search and exports')}
+    >
       <KeyDataGrid
         rows={withChanges(props.facts, {
-          'Capture date': props.onChangeDate,
-          Place: props.onChangePlace,
+          [t('Capture date')]: props.onChangeDate,
+          [t('Place')]: props.onChangePlace,
         })}
       />
       <button type="button" onClick={props.onEditData} className={`${buttonClasses} mt-3 w-full`}>
-        {selectionCount > 1 ? `Film data of ${selectionCount} photos` : 'Change film data'}
+        {selectionCount > 1
+          ? t('Film data of {selectionCount} photos', { selectionCount })
+          : t('Change film data')}
       </button>
     </QuickFixGroup>
   )
@@ -119,20 +125,21 @@ export function FilmPanel(props: FilmPanelProps) {
   if (!film.value)
     return shell(
       <section
-        aria-label="Develop film"
+        aria-label={t('Develop film')}
         className="space-y-4 border-b border-[var(--border,#EDE1C6)] px-4 py-4"
       >
         <div className="flex items-start gap-3">
           <FilmIcon className="mt-0.5 h-6 w-6 shrink-0 text-[var(--text-muted,#6B645B)]" />
           <p className="text-sm">
-            Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The
-            scan itself does not change.
+            {t(
+              'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.'
+            )}
           </p>
         </div>
         <SegmentedChoice
-          label="What is on the scan"
+          label={t('What is on the scan')}
           name="film-kind-new"
-          options={[{ value: 'auto', label: 'Auto' }, ...KINDS]}
+          options={[{ value: 'auto', label: t('Auto') }, ...KINDS]}
           value={kind}
           onChange={setKind}
         />
@@ -143,10 +150,10 @@ export function FilmPanel(props: FilmPanelProps) {
           className="btn btn--primary w-full"
         >
           {busy
-            ? 'Developing…'
+            ? t('Developing…')
             : several
-              ? `Develop ${countLabel(selectionCount)}`
-              : 'Develop photo'}
+              ? t('Develop {selectionCount}', { selectionCount: countLabel(selectionCount) })
+              : t('Develop photo')}
         </button>
       </section>
     )
@@ -169,19 +176,21 @@ export function FilmPanel(props: FilmPanelProps) {
       ))}
     </div>
   )
-  const ends = value.kind === 'slide' ? 'Values of the scan' : 'Film base'
+  const ends = value.kind === 'slide' ? t('Values of the scan') : t('Film base')
   const picking = local.tool?.type === 'film' ? local.tool.end : null
 
   return shell(
     <>
       {several ? (
         <p className="border-b border-[var(--border,#EDE1C6)] px-4 py-2 text-xs text-[var(--text-muted,#6B645B)]">
-          Changes go to {countLabel(selectionCount)}. Each scan keeps its other values.
+          {t('Changes go to {selectionCount}. Each scan keeps its other values.', {
+            selectionCount: countLabel(selectionCount),
+          })}
         </p>
       ) : null}
-      <QuickFixGroup title="Film" subtitle={KIND_HINTS[value.kind]}>
+      <QuickFixGroup title={t('Film')} subtitle={KIND_HINTS[value.kind]}>
         <SegmentedChoice
-          label="What is on the scan"
+          label={t('What is on the scan')}
           name="film-kind"
           options={KINDS}
           value={value.kind}
@@ -192,23 +201,23 @@ export function FilmPanel(props: FilmPanelProps) {
             type="button"
             disabled={busy || cropping}
             onClick={() => onDevelop(value.kind)}
-            title="Finds brightness and colors again"
+            title={t('Finds brightness and colors again')}
             className={buttonClasses}
           >
-            {busy ? 'Developing…' : 'Develop again'}
+            {busy ? t('Developing…') : t('Develop again')}
           </button>
           <button
             type="button"
             disabled={busy || cropping}
-            onClick={() => onChange((prev) => ({ ...prev, film: null }), 'Show scan')}
-            title="Removes the development. The crop stays."
+            onClick={() => onChange((prev) => ({ ...prev, film: null }), t('Show scan'))}
+            title={t('Removes the development. The crop stays.')}
             className={buttonClasses}
           >
-            Back to the scan
+            {t('Back to the scan')}
           </button>
         </div>
       </QuickFixGroup>
-      <QuickFixGroup title="Development profile">
+      <QuickFixGroup title={t('Development profile')}>
         <ProfileChoice
           film={state.film ?? value}
           source={source}
@@ -217,23 +226,28 @@ export function FilmPanel(props: FilmPanelProps) {
           onChange={(id) =>
             onChange(
               (prev) => (prev.film ? { ...prev, film: withProfile(prev.film, id) } : prev),
-              'Development profile'
+              t('Development profile')
             )
           }
         />
       </QuickFixGroup>
-      <QuickFixGroup title="Tones">{sliders(TONES)}</QuickFixGroup>
-      {value.kind === 'bw' ? null : <QuickFixGroup title="Colors">{sliders(COLORS)}</QuickFixGroup>}
-      <QuickFixGroup title="Frame" subtitle="The picture without the edge of the film">
+      <QuickFixGroup title={t('Tones')}>{sliders(TONES)}</QuickFixGroup>
+      {value.kind === 'bw' ? null : (
+        <QuickFixGroup title={t('Colors')}>{sliders(COLORS)}</QuickFixGroup>
+      )}
+      <QuickFixGroup
+        title={t('Frame', undefined, 'edges')}
+        subtitle={t('The picture without the edge of the film')}
+      >
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={busy || cropping}
             onClick={() => onDevelop(value.kind, 'frame')}
-            title="Finds the edges of the picture and straightens it"
+            title={t('Finds the edges of the picture and straightens it')}
             className={buttonClasses}
           >
-            Find frame
+            {t('Find frame')}
           </button>
           <button
             type="button"
@@ -241,45 +255,45 @@ export function FilmPanel(props: FilmPanelProps) {
             onClick={props.onStartCrop}
             className={buttonClasses}
           >
-            Change crop
+            {t('Change crop')}
           </button>
           {([3, 1] as const).map((quarters) => (
             <button
               key={quarters}
               type="button"
               disabled={cropping}
-              title={quarters === 1 ? 'R' : 'Shift + R'}
+              title={quarters === 1 ? 'R' : t('Shift + R')}
               onClick={() => props.onTurn(quarters)}
               className={buttonClasses}
             >
               <TurnIcon left={quarters === 3} className="h-4 w-4" />
-              {quarters === 1 ? 'Turn right' : 'Turn left'}
+              {quarters === 1 ? t('Turn right') : t('Turn left')}
             </button>
           ))}
           <button
             type="button"
             disabled={cropping}
-            title="For film that was scanned from the wrong side"
+            title={t('For film that was scanned from the wrong side')}
             onClick={() => props.onMirror('horizontal')}
             className={buttonClasses}
           >
             <MirrorIcon className="h-4 w-4" />
-            Mirror
+            {t('Mirror')}
           </button>
           <button
             type="button"
             disabled={cropping}
-            title="Covers dust and scratches with what is around them"
+            title={t('Covers dust and scratches with what is around them')}
             onClick={props.onRetouch}
             className={buttonClasses}
           >
-            Remove dust
+            {t('Remove dust')}
           </button>
         </div>
       </QuickFixGroup>
       <QuickFixGroup
         title={ends}
-        subtitle="Which places of the scan become black and white"
+        subtitle={t('Which places of the scan become black and white')}
         defaultOpen={false}
       >
         <div className="grid grid-cols-2 gap-2">
@@ -293,16 +307,18 @@ export function FilmPanel(props: FilmPanelProps) {
               className={`${buttonClasses} aria-pressed:border-[var(--primary,#A56A4A)] aria-pressed:bg-[var(--sand-100,#F3EBDD)]`}
             >
               <DropperIcon className="h-4 w-4" />
-              {end === 'black' ? 'Pick black' : 'Pick white'}
+              {end === 'black' ? t('Pick black') : t('Pick white')}
             </button>
           ))}
         </div>
         <p className="mt-2 text-xs text-[var(--text-muted,#6B645B)]" role="status">
           {picking
-            ? `Choose a place in the photo that should be ${picking}.`
+            ? picking === 'black'
+              ? t('Choose a place in the photo that should be black.')
+              : t('Choose a place in the photo that should be white.')
             : value.kind === 'slide'
-              ? 'The place you pick becomes neutral.'
-              : 'For black, pick the clear edge of the film, beside the picture.'}
+              ? t('The place you pick becomes neutral.')
+              : t('For black, pick the clear edge of the film, beside the picture.')}
         </p>
         {local.error ? <p className="field-error">{local.error}</p> : null}
         {props.others ? (
@@ -313,10 +329,16 @@ export function FilmPanel(props: FilmPanelProps) {
               onClick={props.onUseForOthers}
               className={`${buttonClasses} mt-3 w-full`}
             >
-              {`Use this development for ${props.others} other${props.others === 1 ? '' : 's'}`}
+              {count(
+                props.others,
+                'Use this development for {n} other',
+                'Use this development for {n} others'
+              )}
             </button>
             <p className="mt-2 text-xs text-[var(--text-muted,#6B645B)]">
-              The same values for a whole roll keep its photos alike, for example in one light.
+              {t(
+                'The same values for a whole roll keep its photos alike, for example in one light.'
+              )}
             </p>
           </>
         ) : null}
@@ -355,7 +377,7 @@ function useLiveFilm({ state, onChange, onLive }: FilmPanelProps) {
     onLive(null)
     last.save(
       (prev) => (prev.film ? { ...prev, film: { ...prev.film, ...last.changes } } : prev),
-      'Film development'
+      t('Film development')
     )
   }, [onLive])
   const latestCommit = useRef(commit)

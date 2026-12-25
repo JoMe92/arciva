@@ -10,6 +10,7 @@ import {
   turnFrame,
   type CropDraft,
 } from '../cropUtils'
+import { t } from '../../../shared/i18n'
 
 type CropControlsProps = {
   draft: CropDraft
@@ -48,11 +49,11 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
     />
   )
   return (
-    <div role="group" aria-label="Own ratio" className="flex items-center gap-2 text-[13px]">
-      <span className="font-semibold">Ratio</span>
-      {field(0, 'Width of the ratio')}
+    <div role="group" aria-label={t('Own ratio')} className="flex items-center gap-2 text-[13px]">
+      <span className="font-semibold">{t('Ratio')}</span>
+      {field(0, t('Width of the ratio'))}
       <span aria-hidden="true">:</span>
-      {field(1, 'Height of the ratio')}
+      {field(1, t('Height of the ratio'))}
     </div>
   )
 }
@@ -63,7 +64,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
   const setAngle = (next: number) => onChange({ ...draft, angle: next })
   return (
     <section
-      aria-label="Crop"
+      aria-label={t('Crop')}
       className={`touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] ${
         side
           ? 'w-[min(46%,380px)] justify-between overflow-y-auto border-l p-2'
@@ -73,7 +74,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
         <div
           role="group"
-          aria-label="Aspect ratio"
+          aria-label={t('Aspect ratio')}
           className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto py-0.5"
         >
           {CROP_RATIO_OPTIONS.map(({ id, label }) => (
@@ -94,8 +95,8 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         </div>
         <button
           type="button"
-          aria-label="Turn frame"
-          title="Turn frame"
+          aria-label={t('Turn frame')}
+          title={t('Turn frame')}
           disabled={ratio !== null && Math.abs(ratio - 1) < 0.01}
           onClick={() => {
             setTurns((count) => count + 1)
@@ -122,7 +123,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         <OwnRatio key={`${draft.assetId} ${turns}`} draft={draft} onChange={onChange} />
       ) : null}
       <label className={`flex items-center gap-3 text-[13px] ${side ? '' : 'lg:w-[640px]'}`}>
-        <span className="font-semibold">Angle</span>
+        <span className="font-semibold">{t('Angle')}</span>
         <input
           type="range"
           min={-MAX_CROP_ANGLE}
@@ -137,21 +138,21 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
       </label>
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
         <button type="button" onClick={onCancel} className={BUTTON}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           type="button"
           onClick={() => onChange(resetCropDraft(draft))}
           className={`${BUTTON} mx-auto`}
         >
-          Reset
+          {t('Reset')}
         </button>
         <button
           type="button"
           onClick={onDone}
           className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-6 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)]"
         >
-          Done
+          {t('Done')}
         </button>
       </div>
     </section>

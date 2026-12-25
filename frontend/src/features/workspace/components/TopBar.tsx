@@ -46,6 +46,8 @@ import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
+import { count, t } from '../../../shared/i18n'
+import { colorName } from '../../../shared/colorName'
 
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
@@ -73,7 +75,7 @@ export function TopBar({
   onOpenSettings,
   layout = 'desktop',
   onLogout,
-  backLabel = 'Back to projects',
+  backLabel = t('Back to projects'),
   onQuickFix,
   keepOnPhone,
   onUndo,
@@ -223,7 +225,9 @@ export function TopBar({
     void commitRename()
   }, [commitRename, renamePending])
 
-  const filterLabel = filterCount ? `Filters, ${filterCount} active` : 'Filters'
+  const filterLabel = filterCount
+    ? t('Filters, {filterCount} active', { filterCount })
+    : t('Filters')
   const compact = layout === 'mobile'
   const narrow = useNarrowPage() && !compact
   const room = useRoomBesideAgent()
@@ -238,7 +242,7 @@ export function TopBar({
       ? [
           {
             key: 'film-studio',
-            label: 'Film studio',
+            label: t('Film studio'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: onToggleFilmStudio,
             checked: filmStudio,
@@ -249,7 +253,7 @@ export function TopBar({
       ? [
           {
             key: 'undo',
-            label: 'Undo last edit',
+            label: t('Undo last edit'),
             icon: <UndoIcon className="h-5 w-5" aria-hidden="true" />,
             onSelect: onUndo,
           },
@@ -259,7 +263,7 @@ export function TopBar({
       ? [
           {
             key: 'quick-fix',
-            label: 'Auto',
+            label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
             disabled: !canExport,
@@ -270,7 +274,7 @@ export function TopBar({
       ? [
           {
             key: 'compare',
-            label: `Compare ${selectedCount} photos`,
+            label: t('Compare {selectedCount} photos', { selectedCount }),
             onSelect: onCompare,
           },
         ]
@@ -287,7 +291,10 @@ export function TopBar({
     {
       key: 'slideshow',
       shortcut: 'S',
-      label: selectedCount > 1 ? `Slideshow of ${selectedCount} photos` : 'Slideshow',
+      label:
+        selectedCount > 1
+          ? t('Slideshow of {selectedCount} photos', { selectedCount })
+          : t('Slideshow'),
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
       disabled: !onSlideshow,
@@ -301,7 +308,7 @@ export function TopBar({
           {
             key: 'stack',
             separated: true,
-            label: 'Stack RAW pairs',
+            label: t('Stack RAW pairs'),
             icon: <StackIcon className="h-5 w-5" />,
             onSelect: () => onToggleStackPairs(!stackPairsEnabled),
             disabled: stackTogglePending,
@@ -311,7 +318,7 @@ export function TopBar({
     {
       key: 'next-after-rating',
       separated: photoOpen,
-      label: 'Next photo after rating',
+      label: t('Next photo after rating'),
       icon: <ChevronRightIcon className="h-5 w-5" />,
       onSelect: () => onNextAfterRatingChange?.(!nextAfterRating),
       checked: nextAfterRating,
@@ -323,7 +330,7 @@ export function TopBar({
             key: 'shortcuts',
             shortcut: '?',
             separated: true,
-            label: 'Keyboard shortcuts',
+            label: t('Keyboard shortcuts'),
             icon: <ShortcutIcon className="h-5 w-5" />,
             onSelect: () => setShortcutsOpen(true),
           },
@@ -331,7 +338,7 @@ export function TopBar({
     {
       key: 'settings',
       separated: compact,
-      label: 'Settings',
+      label: t('Settings'),
       icon: <SettingsIcon className="h-5 w-5" />,
       onSelect: onOpenSettings,
     },
@@ -340,7 +347,7 @@ export function TopBar({
       : [
           {
             key: 'help',
-            label: 'User guide',
+            label: t('User guide'),
             icon: <HelpIcon className="h-5 w-5" />,
             onSelect: openHelp,
           },
@@ -350,7 +357,7 @@ export function TopBar({
           {
             key: 'logout',
             separated: true,
-            label: 'Log out',
+            label: t('Log out'),
             icon: <LogoutIcon className="h-5 w-5" />,
             onSelect: onLogout,
           },
@@ -379,7 +386,7 @@ export function TopBar({
         onKeyDown={handleTitleKey}
         onBlur={handleBlur}
         disabled={renamePending}
-        aria-label="Project name"
+        aria-label={t('Project name')}
         className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
       />
       {renameError ? (
@@ -396,7 +403,7 @@ export function TopBar({
       <button
         type="button"
         onClick={startEditing}
-        title="Rename project"
+        title={t('Rename project')}
         className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'min-h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
       >
         {compact && photoPosition ? (
@@ -494,7 +501,7 @@ export function TopBar({
       <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
-          aria-label="Breadcrumb"
+          aria-label={t('Breadcrumb')}
         >
           {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
           <button
@@ -503,7 +510,7 @@ export function TopBar({
             data-testid="topbar-back"
             className="whitespace-nowrap rounded-lg px-1 font-medium transition-colors hover:text-[var(--text,#1F1E1B)]"
           >
-            Projects
+            {t('Projects')}
           </button>
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
@@ -515,7 +522,7 @@ export function TopBar({
             data-testid="top-bar-size-control"
             className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
           >
-            Size
+            {t('Size')}
             <input
               type="range"
               min={minGridSize}
@@ -524,14 +531,14 @@ export function TopBar({
               onChange={(event) => onGridSizeChange(Number(event.target.value))}
               // The arrow keys belong to the photos again.
               onPointerUp={(event) => event.currentTarget.blur()}
-              aria-label="Thumbnail size"
+              aria-label={t('Thumbnail size')}
               className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
             />
           </label>
         ) : null}
         <div
           role="group"
-          aria-label="View"
+          aria-label={t('View')}
           className="inline-flex flex-shrink-0 items-center overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
         >
           <button
@@ -541,7 +548,7 @@ export function TopBar({
             aria-pressed={view === 'grid'}
             data-testid="topbar-view-grid"
           >
-            Grid
+            {t('Grid')}
           </button>
           <button
             type="button"
@@ -550,7 +557,7 @@ export function TopBar({
             aria-pressed={view === 'detail'}
             data-testid="topbar-view-detail"
           >
-            Detail
+            {t('Detail')}
           </button>
         </div>
         {onToggleFilmStudio ? (
@@ -558,15 +565,15 @@ export function TopBar({
             type="button"
             onClick={onToggleFilmStudio}
             aria-pressed={filmStudio}
-            aria-label="Film studio"
-            title="Film studio: develop scans of negatives and slides (N)"
+            aria-label={t('Film studio')}
+            title={t('Film studio: develop scans of negatives and slides (N)')}
             className={`${pillClasses} max-2xl:w-9 max-2xl:px-0 ${
               filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
             }`}
             data-testid="topbar-film-studio"
           >
             <FilmIcon className="h-4 w-4" />
-            <span className="max-2xl:hidden">Film studio</span>
+            <span className="max-2xl:hidden">{t('Film studio')}</span>
           </button>
         ) : null}
         <button
@@ -580,7 +587,7 @@ export function TopBar({
           data-testid="topbar-filters"
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          <span className={pillLabel}>Filters</span>
+          <span className={pillLabel}>{t('Filters')}</span>
           {filterCount ? (
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
               {filterCount}
@@ -592,15 +599,15 @@ export function TopBar({
             type="button"
             onClick={onCompare}
             className={pillClasses}
-            title="Compare the selected photos (Shift + C)"
+            title={t('Compare the selected photos (Shift + C)')}
           >
-            Compare
+            {t('Compare')}
             <CountBadge count={selectedCount} />
           </button>
         ) : null}
         {onQuickFix ? (
           <OverflowMenu
-            label="Automatic corrections"
+            label={t('Automatic corrections')}
             items={AUTO_ACTIONS.map(({ key, label }) => ({
               key,
               label,
@@ -611,7 +618,7 @@ export function TopBar({
               content: (
                 <>
                   <WandIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>Auto</span>
+                  <span className={pillLabel}>{t('Auto')}</span>
                 </>
               ),
               className: pillClasses,
@@ -626,24 +633,24 @@ export function TopBar({
           className={pillClasses}
           title={
             canExport
-              ? `Export ${selectedCount} photo${selectedCount === 1 ? '' : 's'}`
-              : 'Select at least one photo to export'
+              ? count(selectedCount, 'Export {n} photo', 'Export {n} photos')
+              : t('Select at least one photo to export')
           }
           data-testid="topbar-export"
         >
           <ExportIcon className="h-4 w-4" aria-hidden="true" />
-          <span className={pillLabel}>Export</span>
+          <span className={pillLabel}>{t('Export')}</span>
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
         {shares.length ? (
           <OverflowMenu
-            label="Share and print"
+            label={t('Share and print')}
             items={shares}
             trigger={{
               content: (
                 <>
                   <LinkIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>Share</span>
+                  <span className={pillLabel}>{t('Share')}</span>
                 </>
               ),
               className: pillClasses,
@@ -723,14 +730,17 @@ export function FiltersDialog({
       className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
     >
       {controls.resultCount
-        ? `Show ${countLabel(controls.resultCount)}${controls.resultsSoFar ?? ''}`
-        : `No photos match${controls.resultsSoFar ?? ''}`}
+        ? t('Show {value}{value2}', {
+            value: countLabel(controls.resultCount),
+            value2: controls.resultsSoFar ?? '',
+          })
+        : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })}
     </button>
   )
   return (
     <OverlayDialog
       id={FILTERS_DIALOG_ID}
-      title="Filters"
+      title={t('Filters')}
       onClose={onClose}
       headerAction={
         <>
@@ -739,7 +749,7 @@ export function FiltersDialog({
             onClick={onReset}
             className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
           >
-            Reset
+            {t('Reset')}
           </button>
           {/* A phone on its side has no height to spare for a footer. */}
           {showButton('hidden short:block')}
@@ -750,9 +760,9 @@ export function FiltersDialog({
     >
       {controls.dateFilterActive ? (
         <div className="mb-3 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2">
-          <div className="text-[11px] font-semibold text-[var(--text,#1F1E1B)]">Date</div>
+          <div className="text-[11px] font-semibold text-[var(--text,#1F1E1B)]">{t('Date')}</div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-muted,#6B645B)]">
-            <span className="truncate">{controls.selectedDayLabel ?? 'Custom date range'}</span>
+            <span className="truncate">{controls.selectedDayLabel ?? t('Custom date range')}</span>
             <button
               type="button"
               onClick={() => {
@@ -761,7 +771,7 @@ export function FiltersDialog({
               }}
               className="font-medium text-[var(--river-500,#6B7C7A)] hover:underline"
             >
-              Clear
+              {t('Clear')}
             </button>
           </div>
         </div>
@@ -770,13 +780,13 @@ export function FiltersDialog({
         <PhotoFinderFields finder={controls.finder} />
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
-            Rating
+            {t('Rating')}
           </div>
           <MinStarRow value={controls.minStars} onChange={controls.setMinStars} />
         </div>
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
-            Color
+            {t('Color')}
           </div>
           <ColorFilter value={controls.filterColor} onChange={controls.setFilterColor} />
         </div>
@@ -788,7 +798,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setShowJPEG(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            JPEG
+            {'JPEG'}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
@@ -797,7 +807,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setShowRAW(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            RAW
+            {'RAW'}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
@@ -806,7 +816,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setShowVideos(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            Videos
+            {t('Videos')}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
@@ -815,7 +825,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setShowExports(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            Exports
+            {t('Exports')}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
@@ -824,7 +834,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setOnlyPicked(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            Picks only
+            {t('Picks only')}
           </label>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
@@ -833,7 +843,7 @@ export function FiltersDialog({
               onChange={(event) => controls.setHideRejected(event.target.checked)}
               className="accent-[var(--text,#1F1E1B)]"
             />
-            Hide rejects
+            {t('Hide rejects')}
           </label>
         </div>
       </div>
@@ -853,7 +863,7 @@ function MinStarRow({
     <div
       className="flex overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
       role="group"
-      aria-label="Minimum rating"
+      aria-label={t('Minimum rating')}
     >
       {stars.map((s) => (
         <button
@@ -866,10 +876,12 @@ function MinStarRow({
               : 'text-[var(--text-muted,#6B645B)]'
           }`}
           onClick={() => onChange(s)}
-          aria-label={s === 0 ? 'Any rating' : `At least ${s} star${s === 1 ? '' : 's'}`}
+          aria-label={
+            s === 0 ? t('Any rating') : count(s, 'At least {n} star', 'At least {n} stars')
+          }
         >
           {s === 0 ? (
-            'All'
+            t('All')
           ) : (
             <>
               {s}
@@ -899,21 +911,21 @@ function ColorFilter({
     'None',
   ]
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label="Color label">
+    <div className="flex flex-wrap gap-1" role="group" aria-label={t('Color label')}>
       {options.map((option) => (
         <button
           key={option}
           type="button"
           aria-pressed={value === option}
-          aria-label={option === 'None' ? 'No color label' : option}
-          title={option === 'None' ? 'No color label' : option}
+          aria-label={option === 'None' ? t('No color label') : colorName(option)}
+          title={option === 'None' ? t('No color label') : colorName(option)}
           onClick={() => onChange(option)}
           className={`inline-flex h-11 min-w-11 items-center justify-center rounded-full border text-[13px] font-medium lg:h-9 lg:min-w-9 ${
             value === option ? 'border-[var(--text,#1F1E1B)]' : 'border-transparent'
           } ${option === 'Any' ? 'px-3' : ''}`}
         >
           {option === 'Any' ? (
-            'Any'
+            t('Any')
           ) : (
             <span
               className="h-6 w-6 rounded-full border border-[var(--border-strong,#C8BFAF)] lg:h-5 lg:w-5"

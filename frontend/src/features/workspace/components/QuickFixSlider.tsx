@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { t } from '../../../shared/i18n'
 
 export type SliderEvents = Pick<
   React.DOMAttributes<HTMLElement>,
@@ -85,7 +86,7 @@ function ValueField({
         inputMode={signed ? 'text' : 'decimal'}
         enterKeyHint="done"
         autoComplete="off"
-        aria-label={`${label} value`}
+        aria-label={t('{label} value', { label })}
         onFocus={(event) => event.target.select()}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
@@ -112,8 +113,8 @@ function ValueField({
         closedByKey.current = false
         setDraft(text)
       }}
-      aria-label={`${label} ${text}, enter a number`}
-      title="Enter a number"
+      aria-label={t('{label} {text}, enter a number', { label, text })}
+      title={t('Enter a number')}
       className={`touch-compact -mr-2 h-full rounded-full px-2 tabular-nums ${
         changed ? 'font-semibold text-text' : 'text-text-muted'
       } enabled:hover:bg-[var(--surface-muted,#F3EBDD)]`}
@@ -169,8 +170,8 @@ export function SliderControl({
               type="button"
               onClick={() => onChange(initial)}
               disabled={disabled}
-              aria-label={`Reset ${label}`}
-              title="Reset"
+              aria-label={t('Reset {label}', { label })}
+              title={t('Reset')}
               className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
             >
               <svg

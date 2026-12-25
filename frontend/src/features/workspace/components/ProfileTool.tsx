@@ -6,6 +6,7 @@ import {
   type CameraProfile,
   type Development,
 } from '../../../shared/api/profiles'
+import { t } from '../../../shared/i18n'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -21,7 +22,7 @@ export const profileTitle = (id: string | null) =>
         .slice(1)
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ')
-    : 'Arciva Standard'
+    : t('Arciva Standard')
 
 export type ProfilePhoto = {
   id: string
@@ -65,15 +66,15 @@ export function ProfileTool({
   if (isError) {
     return (
       <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
-        The profiles could not be loaded.
+        {t('The profiles could not be loaded.')}
       </p>
     )
   }
-  if (!data) return <p className={noteClasses}>Loading profiles…</p>
+  if (!data) return <p className={noteClasses}>{t('Loading profiles…')}</p>
   if (!data.available) {
     return (
       <p className={noteClasses}>
-        This RAW file cannot be developed. You see and edit the picture the camera made.
+        {t('This RAW file cannot be developed. You see and edit the picture the camera made.')}
       </p>
     )
   }
@@ -95,7 +96,11 @@ export function ProfileTool({
         type="button"
         role="radio"
         aria-checked={active}
-        aria-label={[profile.name, used && 'set in the camera', !profile.measured && 'approximated']
+        aria-label={[
+          profile.name,
+          used && t('set in the camera'),
+          !profile.measured && t('approximated'),
+        ]
           .filter(Boolean)
           .join(', ')}
         title={profile.description}
@@ -124,7 +129,7 @@ export function ProfileTool({
           />
           {used ? (
             <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              In camera
+              {t('In camera')}
             </span>
           ) : null}
         </span>
@@ -143,18 +148,24 @@ export function ProfileTool({
 
   const shown = current ?? standard
   return (
-    <div role="radiogroup" aria-label="Camera profile" className="space-y-4">
+    <div role="radiogroup" aria-label={t('Camera profile')} className="space-y-4">
       {data.colors_known ? null : (
         <p role="note" className={noteClasses}>
-          Arciva does not know {data.camera ? `the ${data.camera}` : 'this camera'} yet. The colors
-          are those of a similar camera and may be a little off.
+          {data.camera
+            ? t(
+                'Arciva does not know the {camera} yet. The colors are those of a similar camera and may be a little off.',
+                { camera: data.camera }
+              )
+            : t(
+                'Arciva does not know this camera yet. The colors are those of a similar camera and may be a little off.'
+              )}
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">{[standard, ...own].map(option)}</div>
       {newer.length ? (
         newerShown ? (
           <div>
-            <h4 className={headingClasses}>From other cameras of this maker</h4>
+            <h4 className={headingClasses}>{t('From other cameras of this maker')}</h4>
             <div className="grid grid-cols-2 gap-2">{newer.map(option)}</div>
           </div>
         ) : (
@@ -163,7 +174,7 @@ export function ProfileTool({
             onClick={() => setAllShown(true)}
             className="btn btn--secondary btn--compact w-full"
           >
-            {`Show ${newer.length} from other cameras`}
+            {t('Show {length} from other cameras', { length: newer.length })}
           </button>
         )
       ) : null}
@@ -174,7 +185,7 @@ export function ProfileTool({
           </>
         )}
         {data.profiles.some((profile) => !profile.measured)
-          ? ' ≈ is an approximation from the description of the maker, the others were measured from photos.'
+          ? ` ${t('≈ is an approximation from the description of the maker, the others were measured from photos.')}`
           : null}
       </p>
     </div>

@@ -24,6 +24,8 @@ import {
 import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
 import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
+import { rich, count as countOf, t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 /** Share sheets take no more files than this at once. */
 const MAX_SHARED = 10
@@ -58,8 +60,6 @@ type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?
 const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
 const quiet = `${pill} border-[var(--border,#E1D3B9)]`
 const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
-
-const countPhotos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
 
 export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
   // Each export starts afresh.
@@ -103,10 +103,10 @@ function ExportContent({
   const count = photos.length
   const counted = countPhotos(count)
   const title = incomplete
-    ? 'Export all photos'
+    ? t('Export all photos')
     : everything
-      ? `Export all ${counted}`
-      : `Export ${counted}`
+      ? t('Export all {counted}', { counted })
+      : t('Export {counted}', { counted })
   const asImages =
     !toHome &&
     (Boolean(make) ||
@@ -149,7 +149,7 @@ function ExportContent({
       if (!toHome && !(prefersSharing() && canShare(next.images))) download(next.download)
     } catch (reason) {
       if (controller.signal.aborted) return
-      setError(reason instanceof Error ? reason.message : 'The export failed.')
+      setError(reason instanceof Error ? reason.message : t('The export failed.'))
     } finally {
       setProgress(null)
     }
@@ -162,7 +162,7 @@ function ExportContent({
     } catch (reason) {
       // Closing the share sheet is not a failure.
       if ((reason as Error)?.name === 'AbortError') return
-      setError('This device could not share the photos. The download still works.')
+      setError(t('This device could not share the photos. The download still works.'))
     }
   }
 
@@ -171,12 +171,12 @@ function ExportContent({
     const downloaded = !(prefersSharing() && shareable)
     return (
       <ModalShell
-        title="Export ready"
-        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ' in a ZIP archive'}`}
+        title={t('Export ready')}
+        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ` ${t('in a ZIP archive')}`}`}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className={quiet}>
-            Done
+            {t('Done')}
           </button>
         }
       >
@@ -187,19 +187,33 @@ function ExportContent({
           <SkippedPhotos names={skipped} />
           <p className="text-[14px]">
             {result.toHome
-              ? `${result.count - skipped.length === 1 ? 'It goes' : 'They go'} to the folder arciva-exports of your storage at home${home.there ? '.' : ', as soon as it is connected again. This has to be within a day.'}`
+              ? home.there
+                ? countOf(
+                    result.count - skipped.length,
+                    'It goes to the folder arciva-exports of your storage at home.',
+                    'They go to the folder arciva-exports of your storage at home.'
+                  )
+                : countOf(
+                    result.count - skipped.length,
+                    'It goes to the folder arciva-exports of your storage at home, as soon as it is connected again. This has to be within a day.',
+                    'They go to the folder arciva-exports of your storage at home, as soon as it is connected again. This has to be within a day.'
+                  )
               : downloaded
-                ? 'The download has started.'
-                : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
+                ? t('The download has started.')
+                : countOf(
+                    result.count - skipped.length,
+                    'Send it to an app, or save it to the photos of this device.',
+                    'Send them to an app, or save them to the photos of this device.'
+                  )}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
               <button type="button" onClick={() => void share()} className={primary}>
-                Share or save to photos
+                {t('Share or save to photos')}
               </button>
             ) : null}
             <button type="button" onClick={() => download(result.download)} className={quiet}>
-              {downloaded && !result.toHome ? 'Download again' : 'Download'}
+              {downloaded && !result.toHome ? t('Download again') : t('Download')}
             </button>
           </div>
           {error ? (
@@ -215,19 +229,19 @@ function ExportContent({
   if (progress) {
     return (
       <ModalShell
-        title="Exporting…"
+        title={t('Exporting…')}
         onClose={onClose}
         closeDisabled
         footerRight={
           <button type="button" onClick={() => abortRef.current?.abort()} className={quiet}>
-            Cancel export
+            {t('Cancel export')}
           </button>
         }
       >
         <div className="py-4 short:py-1">
           <div
             role="progressbar"
-            aria-label="Exported photos"
+            aria-label={t('Exported photos')}
             aria-valuenow={progress.completed}
             aria-valuemin={0}
             aria-valuemax={progress.total}
@@ -239,7 +253,10 @@ function ExportContent({
             />
           </div>
           <p className="mt-2 text-[14px] text-[var(--text-muted,#6B645B)]">
-            {progress.completed} of {progress.total} photos
+            {t('{completed} of {total} photos', {
+              completed: progress.completed,
+              total: progress.total,
+            })}
           </p>
         </div>
       </ModalShell>
@@ -251,13 +268,13 @@ function ExportContent({
       title={title}
       onClose={onClose}
       formId={formId}
-      primaryLabel="Export"
+      primaryLabel={t('Export')}
       primaryDisabled={!count || incomplete || Boolean(exportSettingsError(settings))}
     >
       <form id={formId} onSubmit={start} className="space-y-4">
         {incomplete ? (
           <p role="status" className="message">
-            Not all photos are loaded yet. The export can start as soon as they are.
+            {t('Not all photos are loaded yet. The export can start as soon as they are.')}
           </p>
         ) : null}
         {error ? (
@@ -267,9 +284,10 @@ function ExportContent({
         ) : null}
         {make ? (
           <p className="message">
-            Without a connection, this phone makes JPEG files with your edits: from its own photos
-            with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE}{' '}
-            pixels. Watermarks and contact sheets need the server.
+            {t(
+              'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
+              { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+            )}
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
@@ -286,7 +304,7 @@ function ExportContent({
         </div>
 
         <fieldset className="grid gap-2 short:grid-cols-3 sm:grid-cols-3">
-          <legend className="sr-only">Purpose</legend>
+          <legend className="sr-only">{t('Purpose')}</legend>
           {[...EXPORT_PURPOSES, ...presets].map((item) => (
             <label
               key={item.id}
@@ -325,9 +343,9 @@ function ExportContent({
             className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-border px-3 py-2.5 text-left hover:border-text-muted"
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold">Social media image</span>
+              <span className="block text-[14px] font-semibold">{t('Social media image')}</span>
               <span className="block text-[12px] text-text-muted">
-                With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16
+                {t('With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16')}
               </span>
             </span>
             <ChevronRightIcon className="h-4 w-4 flex-none" aria-hidden="true" />
@@ -343,10 +361,13 @@ function ExportContent({
               className="flex-none accent-[var(--primary,#A56A4A)]"
             />
             <span>
-              With my edits
-              <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
-                From the project {count === 1 ? 'it' : 'each photo'} was added to last
-              </span>
+              {count === 1
+                ? rich('With my edits<0>From the project it was added to last</0>', [
+                    <span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />,
+                  ])
+                : rich('With my edits<0>From the project each photo was added to last</0>', [
+                    <span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />,
+                  ])}
             </span>
           </label>
         ) : null}
@@ -358,7 +379,7 @@ function ExportContent({
             onChange={(event) => change({ includeLocation: event.target.checked })}
             className="accent-[var(--primary,#A56A4A)]"
           />
-          Include where {count === 1 ? 'it was' : 'they were'} taken
+          {countOf(count, 'Include where it was taken', 'Include where they were taken')}
         </label>
 
         {home.connected ? (
@@ -370,10 +391,10 @@ function ExportContent({
               className="flex-none accent-[var(--primary,#A56A4A)]"
             />
             <span>
-              Store on the storage at home
-              <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
-                In the folder arciva-exports, instead of a download
-              </span>
+              {rich(
+                'Store on the storage at home<0>In the folder arciva-exports, instead of a download</0>',
+                [<span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />]
+              )}
             </span>
           </label>
         ) : null}
@@ -388,7 +409,7 @@ function ExportContent({
               className="h-4 w-4 transition-transform group-open:rotate-90"
               aria-hidden="true"
             />
-            {chosen ? 'Settings' : 'Own settings'}
+            {chosen ? t('Settings') : t('Own settings')}
           </summary>
           <div className="space-y-3 px-3 pb-3">
             <ExportSettingsForm
@@ -400,8 +421,8 @@ function ExportContent({
               <div className="flex gap-2">
                 <input
                   autoFocus
-                  aria-label="Name of the preset"
-                  placeholder="Name of the preset"
+                  aria-label={t('Name of the preset')}
+                  placeholder={t('Name of the preset')}
                   value={presetName}
                   onChange={(event) => setPresetName(event.target.value)}
                   onKeyDown={(event) => {
@@ -423,16 +444,16 @@ function ExportContent({
                   }}
                   className={`${quiet} disabled:opacity-50`}
                 >
-                  Save
+                  {t('Save')}
                 </button>
               </div>
             ) : ownPreset ? (
               <button type="button" onClick={() => removePreset(ownPreset.id)} className={quiet}>
-                Delete preset “{ownPreset.name}”
+                {t('Delete preset “{name}”', { name: ownPreset.name })}
               </button>
             ) : chosen ? null : (
               <button type="button" onClick={() => setPresetName('')} className={quiet}>
-                Save as preset…
+                {t('Save as preset…')}
               </button>
             )}
           </div>
@@ -440,10 +461,10 @@ function ExportContent({
 
         <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
           {toHome
-            ? 'You find the files in a folder at home.'
+            ? t('You find the files in a folder at home.')
             : asImages
-              ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
-              : 'You get a ZIP archive with all files.'}
+              ? countOf(count, 'You get an image file.', 'You get image files.')
+              : t('You get a ZIP archive with all files.')}
         </p>
       </form>
     </ModalShell>

@@ -8,6 +8,7 @@ import {
 } from '../quickFixState'
 import { startFilm } from './profiles'
 import type { FilmKind } from './types'
+import { t } from '../../../shared/i18n'
 
 /** Few enough for a quick answer, so a whole roll shows progress. */
 const BATCH = 12
@@ -79,7 +80,7 @@ export function useFilmDeveloper({
       }
       const count = Object.keys(after).length
       const step = {
-        description: part === 'all' ? 'Develop film' : 'Find frame',
+        description: part === 'all' ? t('Develop film') : t('Find frame'),
         undo: () => inOrder(() => apply(before)),
         redo: () => inOrder(() => apply(after)),
       }
@@ -92,17 +93,27 @@ export function useFilmDeveloper({
       const one = ids.length === 1
       if (missed) {
         const reason = failed
-          ? ' Please check your connection and try again.'
-          : ' The preview may not be ready yet.'
+          ? ` ${t('Please check your connection and try again.')}`
+          : ` ${t('The preview may not be ready yet.')}`
         notify({
-          message: `${one ? 'The photo' : countLabel(missed)} could not be analysed.${reason}`,
+          message: one
+            ? t('The photo could not be analysed.{reason}', { reason })
+            : t('{missed} could not be analysed.{reason}', { missed: countLabel(missed), reason }),
           step: count ? step : undefined,
         })
       } else if (part === 'frame' && !count) {
-        notify({ message: one ? 'No edge was found around the picture.' : 'No edges were found.' })
+        notify({
+          message: one ? t('No edge was found around the picture.') : t('No edges were found.'),
+        })
       } else if (!one) {
-        const done = part === 'all' ? 'developed' : 'cropped to the picture'
-        notify({ message: `${countLabel(count)} ${done}.`, step })
+        const value = countLabel(count)
+        notify({
+          message:
+            part === 'all'
+              ? t('{value} developed.', { value })
+              : t('{value} cropped to the picture.', { value }),
+          step,
+        })
       }
     },
     [analyze, apply, inOrder, notify, pushStep, statesRef]

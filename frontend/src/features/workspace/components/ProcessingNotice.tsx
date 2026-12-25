@@ -12,6 +12,8 @@ export function ProcessingNotice() {
   })
   const isAway = data !== undefined && data.originals !== 'connected'
   if (data?.running !== false && !isAway) return null
+  // Said for all pages at once.
+  if (data?.originals === 'taken_over') return null
   return (
     <div
       role="status"

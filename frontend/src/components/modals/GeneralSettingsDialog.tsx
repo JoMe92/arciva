@@ -8,6 +8,7 @@ import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import AppearanceSettings from '../AppearanceSettings'
 import BackupSettings from '../BackupSettings'
+import DevicesSettings from '../../features/devices/DevicesSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
@@ -45,6 +46,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
           <AiSettings />
         </div>
         <RecognitionSettings />
+        <DevicesSettings onLeave={onClose} />
         <NetworkSettings />
         <UpdateSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">

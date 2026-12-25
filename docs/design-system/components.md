@@ -208,6 +208,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 `.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
 
+## Sign of a state
+
+`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps.
+
+## Map of devices
+
+`DeviceMap.tsx`, with `.device-map`: up to three cards with a line between them, for how parts work together. Beside each other on a desktop, below each other on a phone. It is a list for screen readers. It only shows; what can be changed is below it.
+
 ## Key
 
 `.kbd` shows a key in the list of shortcuts: `<kbd class="kbd">`. Beside an entry of a menu, the key is plain text.

@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     map_tiles_attribution: str = "© OpenStreetMap contributors"
     export_retention_hours: int = 24
     trash_retention_days: int = 30
+    # Where backups of the database and of masks go. On the drive with the originals if
+    # not set, or in the media if they have none of their own.
+    backup_dir: str = ""
+    # 0 makes none.
+    backup_interval_hours: int = Field(default=24, ge=0)
     allow_lan_frontend_origins: bool = True
     dev_frontend_port: int = 5173
 

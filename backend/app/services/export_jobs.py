@@ -34,13 +34,16 @@ from . import (
     camera_profiles,
     creation_film,
     creation_pages,
+    makings,
     modern_photos,
     print_pages,
     render_slots,
+    renderings,
     videos,
     watermark,
 )
 from .raw_reader import RawReaderService
+from .renderings import ExportCancelled, Photo, Renderer
 from .storage_space import RESERVED_BYTES
 from .turning import turn_edits
 
@@ -56,17 +59,13 @@ SHARPENING = {
     schemas.ExportSharpening.STANDARD: 0.7,
     schemas.ExportSharpening.HIGH: 1.1,
 }
+#: Noted in the export itself, until it is finished.
+_SECOND_TRY = "The server ended during this export. It has begun again."
 # Kept free in files of a limited size, because metadata is added after the encoding.
 METADATA_BYTES = 16 * 1024
 
-
-class ExportCancelled(Exception):
-    """The user no longer wants the export."""
-
-
 # With less, a photo may have failed because the disk is full.
 _SPARE_BYTES = 64 * 1024 * 1024
-
 
 #: Percent of the progress of a film.
 _PHOTOS_OF_A_FILM = 25
@@ -172,6 +171,30 @@ def _is_lossless_format(path: Path, fmt: schemas.ExportOutputFormat) -> bool:
         return file.read(4) in signatures.get(fmt, ())
 
 
+def _is_untouched(
+    settings: schemas.ExportJobSettings, edits: dict[str, Any] | None
+) -> bool:
+    """Nothing is done to the pixels after the development."""
+    return (
+        _adjustments_json(edits) is None
+        and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
+        and not SHARPENING[settings.sharpening]
+        and not settings.watermark
+    )
+
+
+def _needs_work(photo: Photo) -> bool:
+    """Whether it takes longer than sending it to another computer and back."""
+    if videos.supports(photo.source):
+        return False
+    return (
+        RawReaderService().supports(photo.source)
+        or modern_photos.supports(photo.source)
+        or bool(photo.turn)
+        or not _is_untouched(photo.settings, photo.edits)
+    )
+
+
 def render_image(
     source_path: Path,
     dest_path: Path,
@@ -188,13 +211,7 @@ def render_image(
         return True
     adjustments = _adjustments_json(edits)
     sharpen = SHARPENING[settings.sharpening]
-    # Nothing is done to the pixels after the development.
-    untouched = (
-        adjustments is None
-        and settings.size_mode == schemas.ExportSizeMode.ORIGINAL
-        and not sharpen
-        and not settings.watermark
-    )
+    untouched = _is_untouched(settings, edits)
     source: str | bytes = str(source_path)
     if RawReaderService().supports(source_path):
         # More than 8 bits are only of use if nothing is changed afterwards, or for
@@ -471,7 +488,8 @@ async def _process(job_id: UUID) -> None:
             await db.commit()
             return
         job.started_at = datetime.now(timezone.utc)
-        job.error_message = None
+        if job.error_message != _SECOND_TRY:
+            job.error_message = None
         job.total_photos = len(resolved_ids)
         await db.commit()
 
@@ -487,8 +505,17 @@ async def _process(job_id: UUID) -> None:
         total = len(resolved_ids)
         pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
 
+        def render_here(photo: Photo, target: Path) -> asyncio.Future[bool]:
+            return asyncio.get_running_loop().run_in_executor(
+                pool, _render_if_room, photo.source, target, *photo[2:]
+            )
+
+        renderer = Renderer(job.id, render_here, PARALLEL_PHOTOS)
+
         try:
-            renderings = []
+            waiting = []
+            # Chosen once for the whole export. It goes on if they disappear.
+            is_shared = await Renderer.has_helpers(db)
             for number, (photo_id, asset_id) in enumerate(
                 zip(photo_ids, resolved_ids), start=settings.first_number
             ):
@@ -516,11 +543,9 @@ async def _process(job_id: UUID) -> None:
                 edited_id, photo_edits, turn = edits_to_render(
                     photo_id, asset_id, asset_map, edits
                 )
-                rendering = asyncio.get_running_loop().run_in_executor(
-                    pool,
-                    _render_if_room,
+                photo = Photo(
+                    asset_id,
                     source_path,
-                    dest_path,
                     # Photos in small places of a page need not be large.
                     settings.model_copy(
                         update={"long_edge": edges.get(photo_id, settings.long_edge)}
@@ -530,7 +555,14 @@ async def _process(job_id: UUID) -> None:
                     storage.edit_images(edited_id),
                     METADATA_BYTES + text_bytes(asset.texts, asset.film),
                 )
-                renderings.append((photo_id, asset, source_path, dest_path, rendering))
+                if is_shared and _needs_work(photo):
+                    rendering = renderer.add(db, number, photo, dest_path)
+                else:
+                    rendering = render_here(photo, dest_path)
+                waiting.append((photo_id, asset, source_path, dest_path, rendering))
+            if is_shared:
+                await db.commit()
+                renderer.start()
 
             for index, (
                 photo_id,
@@ -538,7 +570,7 @@ async def _process(job_id: UUID) -> None:
                 source_path,
                 dest_path,
                 rendering,
-            ) in enumerate(renderings, start=1 + len(skipped)):
+            ) in enumerate(waiting, start=1 + len(skipped)):
                 try:
                     copied = await rendering
                 except ExportFailed:
@@ -653,6 +685,7 @@ async def _process(job_id: UUID) -> None:
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
             job.exported_files = len(exported)
+            job.error_message = None
             job.progress = 100
             job.finished_at = datetime.now(timezone.utc)
             job.expires_at = job.finished_at + timedelta(
@@ -680,6 +713,7 @@ async def _process(job_id: UUID) -> None:
             await _stop(pool)
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
+            await renderer.end()
             await _stop(pool)
 
 
@@ -742,6 +776,14 @@ async def _write_creation(
     stem = file_stem(f"{creation.title}.x")
     is_film = creation.format == "MP4"
     if is_film:
+        artifact = job_dir / f"{stem}.mp4"
+        document = {"document": creation.document.model_dump(mode="json")}
+        files = {str(id_): path for id_, path in photos.items()}
+        if await makings.make_there(
+            makings.FILM, document, files, artifact, lambda: _check_cancelled(db, job)
+        ):
+            return artifact
+    if is_film:
         files = creation_film.write_film(creation.document, photos, folder, stem)
     else:
         files = creation_pages.write_files(creation, photos, folder, stem)
@@ -786,6 +828,39 @@ def _make_zip_archive(source_dir: Path, archive_path: Path) -> None:
         for path in source_dir.rglob("*"):
             if path.is_file():
                 zf.write(path, path.relative_to(source_dir))
+
+
+async def continue_unfinished() -> None:
+    """Begins exports again that ended together with the server, but only once.
+
+    An export that needs more memory than there is would otherwise end the server at
+    each start.
+    """
+    await renderings.forget_all()
+    await makings.forget_all()
+    job, status = models.ExportJob, models.ExportJobStatus
+    async with SessionLocal() as db:
+        left = await db.scalars(
+            select(job)
+            .where(job.status.in_((status.QUEUED, status.RUNNING)))
+            .order_by(job.created_at)
+        )
+        again = []
+        for one in left:
+            if one.error_message == _SECOND_TRY:
+                one.status = status.FAILED
+                one.error_message = "The server ended twice during this export."
+                one.finished_at = datetime.now(timezone.utc)
+            else:
+                if one.status == status.RUNNING:
+                    one.error_message = _SECOND_TRY
+                again.append(one.id)
+        await db.commit()
+    if again:
+        logger.info("continue_unfinished: exports=%s", len(again))
+    for job_id in again:
+        # One after the other, so that the server can also do something else.
+        await process_export_job(job_id)
 
 
 async def cleanup_export_jobs() -> None:

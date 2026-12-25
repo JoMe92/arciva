@@ -76,6 +76,21 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 
 The workflow `android.yml` builds the app for every pull request that changes it. Open its run and download `arciva-debug-apk`. Each run signs with another key, so remove an older one from the device first.
 
+## Signed app
+
+Android updates an app only if the new version has the same key. So releases need one key for all of them, which only the owner of the repository has:
+
+```bash
+keytool -genkeypair -keystore arciva.keystore -storetype PKCS12 -alias arciva \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Arciva
+base64 -w0 arciva.keystore | gh secret set ANDROID_KEYSTORE
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Keep the file and its password in a safe place outside of the repository. Without them, nobody can update the installed app: users would have to remove it first.
+
+With the two secrets, `android.yml` attaches `arciva-android.apk` to each GitHub release. If it is started by hand, the app is in `arciva-apk`. Without them, it only builds the version for tests.
+
 ## Build it
 
 You need JDK 21 and the Android SDK 37 on an x64 computer or a Mac. The build tools of Android do not run on a Raspberry Pi.

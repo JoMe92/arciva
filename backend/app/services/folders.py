@@ -210,15 +210,29 @@ def _shot_folder(path: str) -> str:
     return "/".join(parts)
 
 
-async def shot_folders(db: AsyncSession, project_id: UUID) -> dict[UUID, str | None]:
-    """Where the shot of each photo of a project is, None for exported photos."""
+async def shot_folders(
+    db: AsyncSession, project_id: UUID, asset_ids: Iterable[UUID] | None = None
+) -> dict[UUID, str | None]:
+    """Where the shot of each photo of a project is, None for exported photos.
+
+    With ids, only of these photos.
+    """
     folder = models.AssetFolder
-    rows: Iterable = await db.execute(
+    query = (
         select(folder.asset_id, folder.path, folder.exported)
         .join(models.ProjectAsset, models.ProjectAsset.asset_id == folder.asset_id)
         .where(models.ProjectAsset.project_id == project_id)
         .order_by(folder.exported, folder.path)
     )
+    if asset_ids is None:
+        rows = list(await db.execute(query))
+    else:
+        rows = []
+        ids = list(asset_ids)
+        # SQLite limits the number of values in one statement.
+        for start in range(0, len(ids), 500):
+            batch = ids[start : start + 500]
+            rows += await db.execute(query.where(folder.asset_id.in_(batch)))
     found: dict[UUID, str | None] = {}
     for asset_id, path, exported in rows:
         found.setdefault(asset_id, None if exported else _shot_folder(path))

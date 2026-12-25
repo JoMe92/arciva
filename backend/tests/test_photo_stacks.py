@@ -77,9 +77,6 @@ async def test_removed_photos(client, add_photo):  # noqa: F811
 async def test_both_files_of_a_shot(client, add_photo):  # noqa: F811
     url = _url(add_photo)
     raw, jpeg, other = await _photos(add_photo, "x.RAF", "x.JPG", "y.jpg")
-    # The list of the photos finds the pairs.
-    listed = await client.get(f"/v1/projects/{add_photo.project_id}/assets")
-    assert listed.is_success
     assert await _stack(client, url, raw, other) == {raw: {raw, jpeg, other}}
 
 

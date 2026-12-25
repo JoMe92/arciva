@@ -105,6 +105,7 @@ final class CardImporter {
                 case is CardGone, is MediaFolder.Gone: end("card-gone")
                 case is MediaFolder.NoSpace: end("no-space")
                 case is OtherAccount: end("other-account")
+                case ServerQuestion.Problem.otherServer: end("other-server")
                 default: state.problem = "no-connection"
                 }
             }

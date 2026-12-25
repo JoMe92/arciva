@@ -9,7 +9,7 @@ import SettingsIcon from '../shared/icons/SettingsIcon'
 import ContextMenu from './ContextMenu'
 import type { MenuItem } from './MenuEntries'
 import { menuPlace, type MenuPlace } from './menuPlace'
-import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
+import SettingsDialog from './modals/SettingsDialog'
 import { pageMenuItems } from './pageMenu'
 import ShortcutsDialog from './ShortcutsDialog'
 
@@ -121,9 +121,7 @@ export default function AppMenu() {
         />
       ) : null}
       {shortcutsShown ? <ShortcutsDialog onClose={closeShortcuts} /> : null}
-      {settingsShown ? (
-        <GeneralSettingsDialog open onClose={() => setSettingsShown(false)} />
-      ) : null}
+      {settingsShown ? <SettingsDialog onClose={() => setSettingsShown(false)} /> : null}
     </>
   )
 }

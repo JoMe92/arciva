@@ -55,6 +55,35 @@ describe('outbox', () => {
     expect(localStorage).toHaveLength(0)
   })
 
+  it('does not write all that waits after every request', async () => {
+    const box = await load()
+    box.openOutbox('u')
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    const photo = (index: number) => [`photo-${index}`, { grain: 1 }]
+    box.queueEdits('p', Object.fromEntries(Array.from({ length: 170 }, (_, i) => photo(i))))
+    expect(write).toHaveBeenCalledOnce()
+
+    let answer = (_: unknown) => {}
+    api.saveManyEdits
+      .mockResolvedValueOnce({ items: [], refused: [] })
+      .mockResolvedValueOnce({ items: [], refused: [] })
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const sent = box.sendNow()
+    await vi.advanceTimersByTimeAsync(900)
+    expect(api.saveManyEdits).toHaveBeenCalledTimes(3)
+    expect(write).toHaveBeenCalledOnce()
+    // Closed now, the page keeps only what the server has not got.
+    window.dispatchEvent(new Event('pagehide'))
+    expect(JSON.parse(write.mock.lastCall![1])).toHaveLength(70)
+
+    answer({ items: [], refused: [] })
+    expect(await sent).toBe(true)
+    expect(localStorage).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(localStorage).toHaveLength(0)
+    write.mockRestore()
+  })
+
   it('tries again by itself while the server cannot be reached', async () => {
     const box = await load()
     box.openOutbox('u')

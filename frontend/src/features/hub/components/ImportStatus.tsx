@@ -8,6 +8,7 @@ import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import AnalysisStatus from '../../ai/AnalysisStatus'
+import { expectChanges } from '../../../shared/hooks/useChanges'
 import { AI_KEY, useAi } from '../../ai/useAi'
 import ImportBar from './ImportBar'
 import ImportQueueDialog from './ImportQueueDialog'
@@ -81,8 +82,10 @@ function ImportCard() {
     if (!ready) return
     // After a reload, nothing else knows which photos were waiting.
     void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => /^(imagehub-|projects$)/.test(String(queryKey[0])),
+      predicate: ({ queryKey }) => /^(imagehub-(?!assets)|projects$)/.test(String(queryKey[0])),
     })
+    // The lists of the library only load what is new.
+    expectChanges()
     // It begins with the photos only now.
     void queryClient.invalidateQueries({ queryKey: AI_KEY })
     const timer = setTimeout(() => setReady(false), READY_VISIBLE_MS)

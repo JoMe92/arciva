@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..decoding import pool
+from ..files import replace_patiently
 from ..storage import PosixStorage
 from .storage_space import Room
 
@@ -92,6 +93,7 @@ async def add(
     part = path.with_suffix(".part")
     digest = hashlib.sha256()
     size = 0
+    is_kept = False
     try:
         with part.open("wb") as file:
             async for chunk in chunks:
@@ -103,6 +105,9 @@ async def add(
                 await asyncio.to_thread(file.write, chunk)
         sha256 = digest.hexdigest()
         if known := await _with_checksum(db, user_id, sha256):
+            # A backup has only the entry, and not the file.
+            if not path_of(storage, known).exists():
+                replace_patiently(part, path_of(storage, known))
             return known
         try:
             about, _ = await asyncio.to_thread(
@@ -113,23 +118,26 @@ async def add(
             raise SoundError(422, "This file has no music that can be read.") from exc
         if not seconds > 0:
             raise SoundError(422, "This file has no music that can be read.")
-        sound.title = (_text(about.get("title")) or file_name.stem)[:200]
+        sound.title = _text(about.get("title")) or _text(file_name.stem) or "Music"
         sound.artist = _text(about.get("artist"))
         sound.seconds, sound.sha256, sound.size_bytes = seconds, sha256, size
-        part.replace(path)
+        replace_patiently(part, path)
         db.add(sound)
         try:
             await db.commit()
         except IntegrityError:
             # Another device sent it at the same moment.
-            path.unlink(missing_ok=True)
             await db.rollback()
             if known := await _with_checksum(db, user_id, sha256):
                 return known
             raise
+        is_kept = True
         return sound
     finally:
         part.unlink(missing_ok=True)
+        if not is_kept:
+            # Nobody would count or delete a file without an entry.
+            path.unlink(missing_ok=True)
 
 
 def _text(value: object) -> str | None:

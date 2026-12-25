@@ -11,6 +11,7 @@ import av
 import numpy as np
 import pytest
 from PIL import Image
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app import models
 from backend.app.decoding import SOUND_RATE, pool
@@ -284,6 +285,35 @@ async def test_music_of_an_account(  # noqa: F811
     refused = await client.post(f"{URL}/{made['id']}/exports", json={"format": "MP4"})
     assert refused.status_code == 409 and "music" in refused.json()["detail"]
     assert (await _upload(client, content))["id"] != song["id"]
+
+
+@pytest.mark.asyncio
+async def test_no_file_without_an_entry(client, monkeypatch):
+    folder = Path(get_settings().fs_root) / "sounds"
+
+    def files() -> set[Path]:
+        return {path for path in folder.rglob("*") if path.is_file()}
+
+    song = await _upload(client, _song(300), "Rain\0.flac")
+    # PostgreSQL refuses such characters.
+    assert song["title"] == "Rain"
+    before = files()
+
+    async def broken(_):
+        raise OSError("the database is gone")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AsyncSession, "commit", broken)
+        sent = await client.post(
+            SOUNDS, params={"name": "song.flac"}, content=_song(310)
+        )
+    assert sent.status_code == 500
+    assert files() == before
+    # After a restore, the entry is there without its file.
+    (path,) = folder.rglob(f"{song['id']}*")
+    path.unlink()
+    assert (await _upload(client, _song(300)))["id"] == song["id"]
+    assert path.read_bytes() == _song(300)
 
 
 @pytest.mark.asyncio

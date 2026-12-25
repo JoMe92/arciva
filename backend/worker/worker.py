@@ -43,6 +43,7 @@ from backend.app.services import (
     helpers,
     jobs,
     leases,
+    lookup_tables,
     lost_previews,
     modern_photos,
     original_places,
@@ -839,6 +840,7 @@ async def delete_expired_photos(ctx):
         arrived = await tidy_unfinished_uploads(db, storage)
         await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
+        await lookup_tables.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
         await creations.delete_expired(db, get_settings().trash_retention_days)

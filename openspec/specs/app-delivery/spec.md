@@ -90,11 +90,15 @@ All answers SHALL carry headers that allow only code of Arciva itself and forbid
 - **THEN** it is refused, although the browser is logged in
 
 ### Requirement: Private logs
-Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link.
+Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link. Each entry SHALL begin a line, and nothing else SHALL: what comes from outside is written without control characters.
 
 #### Scenario: Log for a question
 - **WHEN** a user sends the log to somebody who helps
 - **THEN** it names photos and projects by their ID only
+
+#### Scenario: Line break in an address
+- **WHEN** a request without a login has an address with a line break
+- **THEN** the log has one entry for it, with the line break as `\n`
 
 ### Requirement: Hint at new versions
 The owner SHALL be able to let the server ask once a day whether there is a newer version. Without that choice, it SHALL NOT ask.

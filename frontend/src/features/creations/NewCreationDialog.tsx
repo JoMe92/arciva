@@ -7,6 +7,7 @@ import SegmentedChoice from '../../components/SegmentedChoice'
 import { createCreation } from '../../shared/api/creations'
 import {
   bookPages,
+  groupsOf,
   FORMAT_GROUPS,
   FORMATS,
   MAX_ITEMS,
@@ -14,8 +15,9 @@ import {
   newBook,
   newDocument,
 } from './document'
+import { pageSeconds } from './videoLength'
 
-export type ChosenPhoto = { id: string; ratio?: number }
+export type ChosenPhoto = { id: string; ratio?: number; video?: boolean }
 
 const PER_PAGE = [1, 2, 3, 4, 6, 9, 12]
 const FORMAT_KEY = 'arciva.creation-format'
@@ -50,10 +52,10 @@ const countPages = (count: number) => `${count} page${count === 1 ? '' : 's'}`
 
 /** Starts a draft with the chosen photos, and opens it. */
 export default function NewCreationDialog({
-  photos,
+  photos: chosen,
   projectId,
   title: suggestedTitle,
-  kind: startKind = 'pages',
+  kind: wantedKind = 'pages',
   onClose,
 }: {
   photos: ChosenPhoto[]
@@ -65,41 +67,48 @@ export default function NewCreationDialog({
 }) {
   const formId = useId()
   const navigate = useNavigate()
+  // Only a film can show videos.
+  const videos = new Set(chosen.filter(({ video }) => video).map(({ id }) => id))
+  const startKind = videos.size && videos.size === chosen.length ? 'film' : wantedKind
   const [kind, setKind] = useState(startKind)
   const film = kind === 'film'
+  const photosFor = (kind: Kind) => (kind === 'film' ? chosen : chosen.filter((p) => !p.video))
+  const photos = photosFor(kind)
   const book = kind === 'book'
   const [title, setTitle] = useState(suggestedTitle)
   const [format, setFormat] = useState(() => usualFormat(startKind))
-  const [perPage, setPerPage] = useState(() => usualPerPage(startKind, photos.length))
+  const [perPage, setPerPage] = useState(() => usualPerPage(startKind, photosFor(startKind).length))
   // In a film, photos of another shape than the screen are shown as a whole.
   const [fill, setFill] = useState(startKind !== 'film')
   const chooseKind = (next: Kind) => {
     setKind(next)
     setFill(next !== 'film')
-    setPerPage(usualPerPage(next, photos.length))
+    setPerPage(usualPerPage(next, photosFor(next).length))
     setFormat(usualFormat(next))
   }
+  const ids = photos.map(({ id }) => id)
   const onOne = Math.min(perPage || Math.max(1, photos.length), MAX_ITEMS)
   const pages = book
     ? 1 + bookPages(photos.length, perPage).length
-    : Math.max(1, Math.ceil(photos.length / onOne))
+    : groupsOf(ids, onOne, videos).length
   const ratios = Object.fromEntries(photos.map(({ id, ratio }) => [id, ratio]))
   const create = useMutation({
-    mutationFn: () =>
-      createCreation({
+    mutationFn: async () => {
+      const seconds = film ? await pageSeconds([...videos]) : {}
+      return createCreation({
         kind: kind !== 'pages' ? kind : format.unit === 'px' ? 'post' : 'collage',
         title: title.trim() || 'Untitled',
         project_id: projectId,
         document: book
           ? newBook(ids, format, { perPage, ratios, title: title.trim() || 'Untitled' })
-          : newDocument(ids, format, { perPage: onOne, fill, film, ratios }),
-      }),
+          : newDocument(ids, format, { perPage: onOne, fill, film, ratios, videos, seconds }),
+      })
+    },
     onSuccess: ({ id }) => {
       if (kind === 'pages') localStorage.setItem(FORMAT_KEY, format.id)
       navigate(`/creations/${id}`)
     },
   })
-  const ids = photos.map(({ id }) => id)
   const tooMany = pages > MAX_PAGES
 
   return createPortal(
@@ -150,6 +159,9 @@ export default function NewCreationDialog({
             ))}
           </select>
         </label>
+        {!film && videos.size ? (
+          <p className="field-hint">Only a film can show videos. They are left out here.</p>
+        ) : null}
         {photos.length > 1 ? (
           <label className="field-label">
             Photos on a page

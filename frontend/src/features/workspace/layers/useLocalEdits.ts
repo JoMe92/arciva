@@ -11,12 +11,18 @@ import { encodePng } from '../../../shared/png'
 import { storeEditImage } from '../../../shared/api/editImages'
 import { needsPlainValues } from '../film/develop'
 import { withEnd } from '../film/profiles'
-import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
+import {
+  findDust,
+  type FoundDust,
+  type FoundObject,
+  type ObjectPoint,
+} from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
+import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
 import {
   createMaskPart,
   freeName,
@@ -30,7 +36,7 @@ import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 
-export type RetouchKind = 'heal' | 'clone' | 'remove'
+export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
 /** What a finger or the mouse does on the photo. */
 export type PhotoTool =
   | { type: 'mask'; part: number }
@@ -50,6 +56,9 @@ type Finding = {
   found: FoundObject
   answer: number
 }
+
+/** The dust in a photo, as long as it is open. */
+type DustSearch = { assetId: string; spots: FoundDust[]; ratio: number; sensitivity: number }
 
 type Session = {
   assetId: string | null
@@ -96,6 +105,9 @@ export function useLocalEdits({
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [finding, setFinding] = useState<Finding | null>(null)
+  const [searched, setSearched] = useState<DustSearch | null>(null)
+  const dust = searched?.assetId === assetId ? searched : null
+  const [faintShown, setFaintShown] = useState(false)
   /** Removes what is painted over, or the object at a place. */
   const [removeBy, setRemoveBy] = useState<'paint' | 'object'>('paint')
 
@@ -443,15 +455,56 @@ export function useLocalEdits({
           return (prev) => ({ ...prev, retouch: [...prev.retouch, patch] })
         }, 'Removing')
       },
+      /** What was found, or null before the photo was searched. */
+      dust,
+      /** Shows the photo so that dust is clearly seen, as long as the tool for it is open. */
+      showFaint: faintShown && tool?.type === 'dust',
+      setShowFaint: setFaintShown,
+      /** Finds the dust in the photo and covers all of it. */
+      removeDust: () => {
+        if (!source || !state || working) return
+        void work(async () => {
+          setProgress('Looking for dust…')
+          const [spots, photo] = await Promise.all([
+            findDust(source.assetId),
+            photoPixels(source.url, PREVIEW_EDGE, source.film),
+          ])
+          const ratio = photo.width / photo.height
+          const sensitivity = dust?.sensitivity ?? DEFAULT_SENSITIVITY
+          setSearched({ assetId: source.assetId, spots, ratio, sensitivity })
+          setSession((prev) => ({ ...(prev?.assetId === assetId ? prev : session), step: null }))
+          return (prev) => coverDust(prev, spots, sensitivity, ratio)
+        }, 'Removing dust')
+      },
+      /** Takes more or fewer of the spots that were found, for `onSlide`. */
+      changeSensitivity: (sensitivity: number) => {
+        if (!dust) return (prev: QuickFixState) => prev
+        setSearched({ ...dust, sensitivity })
+        setSession({ ...session, step: null })
+        return (prev: QuickFixState) => coverDust(prev, dust.spots, sensitivity, dust.ratio)
+      },
+      restoreDust: () => {
+        onChange(
+          (prev) => ({ ...prev, retouch: prev.retouch.filter((step) => !isDust(step)) }),
+          'Delete dust repairs'
+        )
+        update({ step: null })
+      },
       addRepair: (type: 'heal' | 'clone', stroke: Stroke) => {
         if (!source || !state) return
         void work(
           async () => {
             const signal = new AbortController().signal
-            const offset = (await findHealSource(source, [stroke], signal)) ?? placeBeside(stroke)
+            let offset = (await findHealSource(source, [stroke], signal)) ?? placeBeside(stroke)
+            if (type === 'heal' && dust?.spots.length) {
+              const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
+              offset = avoidDust(stroke, offset, dust.spots, photo)
+            }
             setSession((prev) => {
               const base = prev?.assetId === assetId ? prev : session
-              return { ...base, step: latest.current.state?.retouch.length ?? null }
+              // The marks of a chosen repair would cover the next spot of dust to paint.
+              const step = base.tool?.type === 'dust' ? null : latest.current.state?.retouch.length
+              return { ...base, step: step ?? null }
             })
             const step: RetouchStep = { type, strokes: [stroke], offset: [...offset], opacity: 1 }
             return (prev) => ({ ...prev, retouch: [...prev.retouch, step] })
@@ -462,6 +515,13 @@ export function useLocalEdits({
       changeStep: (index: number, step: RetouchStep, done = true) =>
         change(withStep(index, step), done, 'Change repair'),
       removeStep: (index: number) => {
+        const step = state?.retouch[index]
+        if (dust && step && isDust(step)) {
+          // It is no dust, so the slider must not bring it back.
+          const place = JSON.stringify(step.strokes)
+          const spots = dust.spots.filter(({ repair }) => JSON.stringify(repair.strokes) !== place)
+          setSearched({ ...dust, spots })
+        }
         onChange(
           (prev) => ({ ...prev, retouch: prev.retouch.filter((_, at) => at !== index) }),
           'Delete repair'
@@ -475,8 +535,10 @@ export function useLocalEdits({
     changeLayer,
     chosenPart,
     currentFinding,
+    dust,
     erase,
     error,
+    faintShown,
     layer,
     onChange,
     onLive,

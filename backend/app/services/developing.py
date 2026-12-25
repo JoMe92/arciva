@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from collections import OrderedDict
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import NamedTuple
 import arciva_imaging
 
 from .. import models
+from ..adapters import raw_colors
 from ..adapters.raw_py import RawPyAdapterError
 from ..decoding.raw import RawDecoder
 from ..storage import PosixStorage
@@ -39,6 +41,7 @@ class SmallPhoto(NamedTuple):
     reference: bytes | None
     #: False if the camera is so new that a similar one has to stand in.
     colors_known: bool
+    light: raw_colors.Light | None = None
 
 
 class Developer:
@@ -51,11 +54,15 @@ class Developer:
     async def image(
         self, asset: models.Asset, source: Path, profile: str, size: str
     ) -> tuple[str, Path]:
-        """The file and its name in URLs. Raises RawPyAdapterError if LibRaw cannot
+        """The file and its name in URLs. `profile` is what
+        `camera_profiles.development` returns. Raises RawPyAdapterError if LibRaw cannot
         read the photo."""
         storage = PosixStorage.from_env()
         turn = asset.turn or 0
-        variant = f"{size}_{profile}.{REVISION}"
+        label = profile
+        if profile.startswith("{"):
+            label = "own-" + hashlib.sha256(profile.encode()).hexdigest()[:32]
+        variant = f"{size}_{label}.{REVISION}"
         name = derivatives.file_variant(variant, turn)
         path = storage.derivative_path(asset.sha256, name, "jpg")
         if not path.exists():
@@ -76,7 +83,8 @@ class Developer:
     @staticmethod
     def _render(photo: SmallPhoto, profile: str, long_edge: int, turn: int) -> bytes:
         linear = photo.tiny if long_edge <= SIZES["thumb"] else photo.linear
-        picture = linear.finish(photo.reference, profile=profile)
+        wanted = raw_colors.for_photo(profile, photo.light)
+        picture = linear.finish(photo.reference, profile=wanted)
         _, _, _, images = arciva_imaging.process_photo(picture, [long_edge], turn)
         return images[0][0]
 

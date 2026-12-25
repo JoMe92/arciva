@@ -17,6 +17,8 @@ class Topic(NamedTuple):
     place: Page | Literal["project", "photo"]
     #: What to press there, one after the other. Large and small screens may skip some.
     press: tuple[str, ...] = ()
+    #: The part of the settings.
+    section: Literal["ai", "photos"] | None = None
 
 
 _MORE = "More actions"
@@ -57,7 +59,7 @@ TOPICS: dict[str, Topic] = {
         "“Find animals and things” in the settings are on. “Photos that look like this” "
         "is in the info of a photo. "
         "“Filters” has stars, color, camera, lens and file type. “Dates” groups by day. "
-        "Each project has its own “Filters” with search and order.",
+        "Each project has its own “Filters” with search, and “Sort” above the photos.",
         "library",
         ("Search photos",),
     ),
@@ -128,6 +130,24 @@ TOPICS: dict[str, Topic] = {
         "photo",
         ("Edit", "Looks", "Match a picture"),
     ),
+    "color chart": Topic(
+        "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "
+        "project, “Edit”, “Profile”, “Use a color chart…”: the camera is calibrated, for "
+        "this photo, the selected ones, or all of this camera. “New film profile” on the "
+        "page “Color profiles” of the library compares photos of the chart by a camera "
+        "and on film, and gives other photos the colors of the film. Nothing changes "
+        "until it is applied.",
+        "library",
+        ("Color profiles",),
+    ),
+    "lookup tables": Topic(
+        "Open a photo in a project, “Edit”, “Lookup Table”: “Import a lookup table…” "
+        "takes .cube, .3dl and HaldCLUT files (LUTs), “Strength” makes them weaker, and "
+        "the colors of the photo can be saved as a table. “Color profiles” in the "
+        "library renames, deletes and downloads them.",
+        "photo",
+        ("Edit", "Lookup Table"),
+    ),
     "versions": Topic(
         "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
         "them. Then edit on, for example in black and white, and save that as well. A "
@@ -195,12 +215,14 @@ TOPICS: dict[str, Topic] = {
         "imported, a folder for each day, without edits.",
         "settings",
         ("Download",),
+        section="photos",
     ),
     "storage": Topic(
         "Settings, “Storage”: how much of the disk is used and free, and about how many "
         "more photos fit. To make space, delete photos in the trash with “Delete for "
         "good”; removing them from a project frees nothing.",
         "settings",
+        section="photos",
     ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
@@ -210,6 +232,7 @@ TOPICS: dict[str, Topic] = {
         "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
         "own TensorX key, which is billed there.",
         "settings",
+        section="ai",
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "

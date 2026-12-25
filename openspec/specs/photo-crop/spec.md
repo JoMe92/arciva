@@ -39,6 +39,10 @@ The frame SHALL keep a chosen aspect ratio until another one is chosen.
 - **WHEN** a user opens the crop of a photo again
 - **THEN** the stored frame, aspect ratio and angle are shown
 
+#### Scenario: Format for a post or story
+- **WHEN** a user turns the frame of a landscape photo, before or after choosing a format
+- **THEN** the formats are called 4:5 and 9:16, and the frame is upright
+
 ### Requirement: Straighten without empty corners
 The frame SHALL only contain parts of the photo.
 

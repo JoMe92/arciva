@@ -239,7 +239,7 @@ export function LooksTool({
                 placeholder="Name"
                 enterKeyHint="done"
                 autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-base lg:text-[13px]"
+                className="field min-w-0 flex-1"
               />
               <button
                 type="submit"

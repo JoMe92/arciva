@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import type { AgentContext } from '../../shared/api/agent'
+import type { AgentContext, SettingsSection } from '../../shared/api/agent'
 
 /** What the page shows, so that "this photo" has a meaning. */
 export type PageContext = AgentContext & {
@@ -7,11 +7,23 @@ export type PageContext = AgentContext & {
   label?: string
 }
 
+/** A request that the server does not have yet. */
+export type Unsent = {
+  /** The turn gets the same one, so that the request is known if only the answer got lost. */
+  id: string
+  text: string
+  context: AgentContext
+  /** What the server calls the example pictures. */
+  pictures: string[]
+  /** Why it could not be sent. Null while it is on its way. */
+  problem: string | null
+}
+
 type Level = 'page' | 'over'
 
 const NOTHING: PageContext = {}
 let open = false
-let settingsOpen = false
+let settings: { section?: SettingsSection } | null = null
 let pointAt: string[][] | null = null
 let news: 'working' | 'finished' | null = null
 let context = NOTHING
@@ -19,6 +31,7 @@ let context = NOTHING
 const shown: Record<Level, PageContext> = { page: NOTHING, over: NOTHING }
 let draft = ''
 let asked = 0
+let unsent: Unsent[] = []
 const listeners = new Set<() => void>()
 const changeListeners = new Set<() => void>()
 
@@ -47,16 +60,34 @@ export function setDraft(text: string) {
   draft = text
   tell()
 }
+/** Requests that are shown at once and leave when the server has them. They stay here, not in
+ *  the chat, which can be closed in the meantime. */
+export const useUnsent = () => useSyncExternalStore(subscribe, () => unsent)
+export function putUnsent(next: Unsent) {
+  const known = unsent.some(({ id }) => id === next.id)
+  unsent = known ? unsent.map((old) => (old.id === next.id ? next : old)) : [...unsent, next]
+  tell()
+}
+export function dropUnsent(gone: (request: Unsent) => boolean) {
+  unsent = unsent.filter((request) => !gone(request))
+  tell()
+}
+/** For the next account on this device. */
+export function forgetRequests() {
+  draft = ''
+  unsent = []
+  tell()
+}
 /** Changes whenever the page leads somebody to the field for the request. */
 export const useAsked = () => useSyncExternalStore(subscribe, () => asked)
 export const isAgentOpen = () => open
 
-/** Shows the settings on whatever page is open. */
-export function setAgentSettings(next: boolean) {
-  settingsOpen = next
+/** Shows the settings on whatever page is open, and begins at the given part. */
+export function setAgentSettings(next: boolean, section?: SettingsSection) {
+  settings = next ? { section } : null
   tell()
 }
-export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settingsOpen)
+export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settings)
 
 /** Highlights what the user has to press. */
 export function setPointAt(steps: string[][] | null) {

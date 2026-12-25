@@ -1,3 +1,4 @@
+import asyncio
 import shutil
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -176,16 +177,63 @@ async def test_a_task_somebody_waits_for_is_queued_first(monkeypatch):
         async def close(self):
             pass
 
+    opened = []
+
     async def connect():
+        opened.append(1)
         return Redis()
 
     monkeypatch.setattr(jobs, "connect", connect)
     await jobs.enqueue("ingest_asset", "import")
     await jobs.enqueue("ingest_asset", "merge", first=True)
-    assert options["import"] == {}
+    assert set(options["import"]) == {"_job_id"}
     assert options["merge"]["_defer_until"] < datetime.now(timezone.utc)
     # Without it, arq would drop the job as expired.
     assert options["merge"]["_expires"] > timedelta(0)
+    # Thousands of imported photos share one connection.
+    assert len(opened) == 1
+    await jobs.close()
+
+
+@pytest.mark.asyncio
+async def test_photos_are_queued_although_redis_was_started_again(monkeypatch):
+    connections = []
+
+    class Redis:
+        broken = closed = False
+
+        def __init__(self):
+            self.jobs = []
+
+        async def enqueue_job(self, function, *args, **given):
+            self.jobs.append((*args, given["_job_id"]))
+            await asyncio.sleep(0)
+            if self.broken:
+                raise RedisConnectionError("Connection refused")
+
+        async def close(self):
+            self.closed = True
+
+    async def connect():
+        redis = Redis()
+        connections.append(redis)
+        await asyncio.sleep(0)
+        return redis
+
+    monkeypatch.setattr(jobs, "connect", connect)
+    await jobs.enqueue("ingest_asset", "1")
+    connections[0].broken = True
+    await asyncio.gather(
+        jobs.enqueue("ingest_asset", "2"), jobs.enqueue("ingest_asset", "3")
+    )
+    assert connections[0].closed
+    # The same job, so that it does not run twice if only the answer got lost.
+    queued = [job for redis in connections[1:] for job in redis.jobs]
+    assert len(queued) == 2
+    assert sorted(queued) == sorted(connections[0].jobs[1:])
+    # Those that were opened at the same time are closed again.
+    assert sum(not redis.closed for redis in connections) == 1
+    await jobs.close()
 
 
 @pytest.mark.asyncio

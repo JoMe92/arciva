@@ -4,7 +4,8 @@ import SegmentedChoice from '../../../components/SegmentedChoice'
 import ModalShell from '../../../components/modals/ModalShell'
 import { triggerBrowserDownload } from '../../../shared/downloads'
 import { canShare, prefersSharing } from '../../../shared/share'
-import { renderedPayload, type QuickFixState } from '../quickFixState'
+import { loadPhoto, nameOf, toFile } from '../deviceExport'
+import type { QuickFixState } from '../quickFixState'
 import {
   calculateCanvasDimensions,
   collagePlaces,
@@ -18,8 +19,6 @@ import {
 } from '../socialCanvas'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
-import { developedPreview } from '../utils'
-import { renderPhoto } from '../worker/client'
 
 const BACKGROUNDS = [
   { color: '#ffffff', name: 'White' },
@@ -28,37 +27,12 @@ const BACKGROUNDS = [
   { color: '#000000', name: 'Black' },
 ]
 
-async function loadPhoto(
-  photo: Photo,
-  adjustments: QuickFixState | null,
-  signal: AbortSignal
-): Promise<ImageBitmap> {
-  // The preview has up to 2048 px, enough for the formats.
-  const url = developedPreview(photo, adjustments) || photo.thumbSrc || ''
-  const payload = adjustments && renderedPayload(adjustments)
-  if (payload)
-    return createImageBitmap(await renderPhoto({ url, assetId: photo.id }, payload, signal))
-  const response = await fetch(url, { credentials: 'include', signal })
-  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-  return createImageBitmap(await response.blob())
-}
-
 type Props = {
   onClose: () => void
   /** One photo, or several for a series or a collage. */
   photos: Photo[]
   /** The saved adjustments by photo. */
   adjustments: Record<string, QuickFixState>
-}
-
-const nameOf = (photo: Photo) => (photo.name ?? 'photo').replace(/\.[^.]+$/, '')
-
-const toFile = async (canvas: HTMLCanvasElement, name: string) => {
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', 0.95)
-  )
-  if (!blob) throw new Error('The canvas could not be saved')
-  return new File([blob], `${name}.jpg`, { type: blob.type })
 }
 
 /** Puts photos on a background, in the formats of social media. */
@@ -323,7 +297,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             {SOCIAL_TEMPLATES.map((item) => (
               <label
                 key={item.id}
-                className="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] px-1 py-1.5 text-center has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] px-1 py-1.5 text-center has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
               >
                 <input
                   type="radio"

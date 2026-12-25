@@ -6,7 +6,7 @@ Runs the API, the worker and the web app directly on your machine. Use it on arm
 
 - Python 3.11
 - [Rust](https://rustup.rs/), to build `native/`
-- exiftool (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libimage-exiftool-perl`)
+- exiftool (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libimage-exiftool-perl`). The version of Debian 13 is not safe, and exports get no metadata with it: take [13.68 or newer](https://exiftool.org/) and set `EXIFTOOL_PATH`.
 - Redis on port 6379
 - Node 24 and pnpm 12, see [Frontend setup](../frontend/setup.md)
 

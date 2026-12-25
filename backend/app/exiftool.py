@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -26,6 +28,10 @@ FILE_NAME_OPTIONS = ["-charset", "filename=utf8"] if sys.platform == "win32" els
 OWN_TAGS = ["-config", str(Path(__file__).with_name("exiftool.config"))]
 #: In every file that has them.
 OWN_NAMESPACE = b"https://github.com/JoMe92/arciva/ns/"
+#: Those from the first up to, but without, the second run code from a prepared photo when
+#: they copy its tags (CVE-2026-151084). Debian 13 has one of them.
+_UNSAFE_VERSIONS = ((13, 20), (13, 68))
+_START = Path(__file__).with_name("exiftool_start.py")
 NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -42,6 +48,19 @@ def _limit_memory(process: subprocess.Popen) -> None:
 
 class ExifToolError(RuntimeError):
     """exiftool cannot read the file or has stopped."""
+
+
+def _without_connections(command: list[str]) -> list[str]:
+    # The desktop application has no Python that could start another program.
+    if sys.platform != "linux" or getattr(sys, "frozen", False):
+        return command
+    if shutil.which(command[0]) is None:
+        raise FileNotFoundError(command[0])
+    return [sys.executable, "-I", "-S", str(_START), *command]
+
+
+def _copies_tags(arguments: list[str]) -> bool:
+    return any(argument.lower().startswith("-tagsfromfile") for argument in arguments)
 
 
 class ExifTool:
@@ -62,6 +81,7 @@ class ExifTool:
         self._lock = threading.Lock()
         self._process: subprocess.Popen[bytes] | None = None
         self._idle: threading.Timer | None = None
+        self._can_copy: bool | None = None
 
     def read(self, path: Path) -> dict[str, Any]:
         """All tags of a file. Raises ``FileNotFoundError`` without exiftool."""
@@ -85,6 +105,8 @@ class ExifTool:
             if self._idle:
                 self._idle.cancel()
             try:
+                if _copies_tags(arguments):
+                    self._check_version()
                 answer = self._ask(arguments)
             except (OSError, ExifToolError):
                 self._stop()
@@ -98,11 +120,31 @@ class ExifTool:
         with self._lock:
             self._stop()
 
+    def _check_version(self) -> None:
+        if self._can_copy is None:
+            answer = self._ask(["-ver"]).decode(errors="replace")
+            found = re.search(r"^(\d+)\.(\d+)", answer, re.MULTILINE)
+            if not found:
+                raise ExifToolError("exiftool does not tell its version")
+            first, fixed = _UNSAFE_VERSIONS
+            self._can_copy = not first <= (int(found[1]), int(found[2])) < fixed
+            if not self._can_copy:
+                logger.error(
+                    "exiftool %s can run code from a prepared photo. Exported photos "
+                    "get no metadata until you install version %d.%d or newer.",
+                    found[0],
+                    *fixed,
+                )
+        if not self._can_copy:
+            raise ExifToolError("This version of exiftool is not safe. Update it.")
+
     def _ask(self, arguments: list[str]) -> bytes:
         process = self._process
         if process is None or process.poll() is not None:
             process = self._process = subprocess.Popen(
-                [*self._command(), "-stay_open", "True", "-@", "-"],
+                _without_connections(
+                    [*self._command(), "-stay_open", "True", "-@", "-"]
+                ),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT if self._messages else subprocess.DEVNULL,

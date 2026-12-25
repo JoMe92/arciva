@@ -69,9 +69,8 @@ it('says on an iPhone what stays, and what iCloud does', async () => {
   cleanup()
   vi.stubGlobal('location', { ...window.location, protocol: 'arciva:' })
   show()
-  expect(await screen.findByText(/Live Photos, bursts and photos that you edited/)).toHaveTextContent(
-    'also disappear from your other devices'
-  )
+  const text = await screen.findByText(/Live Photos, bursts and photos that you edited/)
+  expect(text).toHaveTextContent('also disappear from your other devices')
 })
 
 it('says that the phone is too old', async () => {

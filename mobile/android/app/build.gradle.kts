@@ -28,11 +28,12 @@ abstract class CopyInterface : DefaultTask() {
             }
             into(assets.dir("public"))
         }
-        // The server sends these rules with its pages, but this page comes from the app. Old
-        // versions of the WebView get the bridge as a script in the page, and maps come from
-        // the server that its owner has chosen, so the rules for both are missing.
+        // The server sends these rules with its pages, but this page comes from the app. Maps
+        // come from the server that its owner has chosen, so the rules for pictures are missing.
+        // Very old versions of the WebView would need the bridge as a script in the page, but
+        // they cannot show the interface anyway.
         val page = assets.file("public/index.html").get().asFile
-        val rules = "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; worker-src 'self' blob:; " +
+        val rules = "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; " +
             "object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
         val text = page.readText()
         check("<head>" in text) { "The page of the interface has no head." }
@@ -64,6 +65,18 @@ android {
         // Without this, files whose names start with an underscore would be left out.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
+    // Without a key, the app for a release stays unsigned, and no device installs it.
+    val keystore = providers.environmentVariable("ARCIVA_KEYSTORE").orNull
+    if (keystore != null) {
+        val password = providers.environmentVariable("ARCIVA_KEYSTORE_PASSWORD").get()
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = password
+            keyAlias = "arciva"
+            keyPassword = password
+        }
+        buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -84,14 +97,14 @@ dependencies {
     implementation("com.capacitorjs:core:9.2.1")
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.work:work-runtime:2.12.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     // The one of Android is empty outside of a device.
     testImplementation("org.json:json:20261213")
     androidTestImplementation("androidx.exifinterface:exifinterface:1.4.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
 }

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import EmptyState from '../components/EmptyState'
-import GeneralSettingsDialog from '../components/modals/GeneralSettingsDialog'
+import SettingsDialog from '../components/modals/SettingsDialog'
 import ModalShell from '../components/modals/ModalShell'
 import { countLabel } from '../features/hub/utils'
 import { refreshThings, SUBJECTS_KEY } from '../features/things/keys'
@@ -44,8 +45,8 @@ export default function People() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title="People and things" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-6 px-3 py-3 lg:px-6 lg:py-4">
-          {compact ? null : <h1 className="text-title">People and things</h1>}
+        <div className="page flex min-h-full flex-col gap-6">
+          <PageTitle>People and things</PageTitle>
           {query.error ? (
             <p role="alert" className="m-auto text-body">
               Could not load people and things. {query.error.message}
@@ -112,7 +113,7 @@ export default function People() {
       </main>
       {compact ? <BottomNav /> : null}
       {open ? <SubjectDialog subject={open} onClose={() => setOpen(null)} /> : null}
-      {settingsOpen ? <GeneralSettingsDialog open onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsDialog section="ai" onClose={() => setSettingsOpen(false)} /> : null}
     </div>
   )
 }

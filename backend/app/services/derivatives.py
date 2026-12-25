@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import time
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -17,8 +15,10 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..files import replace_patiently
+from ..originals import OriginalAtHome
 from ..storage import PosixStorage
-from . import modern_photos, videos
+from . import home_files, modern_photos, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -61,9 +61,6 @@ def _versioned(url: str, sha256: str, variant: str) -> str:
 def _previews(turn: int | None) -> Iterable[str]:
     # The preview of a RAW file is kept as it is, so it only fits an unturned photo.
     return (v for v in PREVIEW_VARIANTS if not turn or v != RAW_PREVIEW_VARIANT)
-
-
-REPLACE_ATTEMPTS = 40 if os.name == "nt" else 1
 
 
 class DerivativeUrls(NamedTuple):
@@ -144,20 +141,23 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     return path if path and path.exists() else None
 
 
+async def bring_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """Like `find_full_size`, also if the original has to come from home.
+
+    That takes a while, so the database must be closed.
+    Raises OriginalsUnavailable and OriginalLost."""
+    try:
+        return find_full_size(asset, storage)
+    except OriginalAtHome:
+        return await home_files.bring(storage, asset.storage_uri)
+
+
 def replace_file(path: Path, data: bytes) -> None:
     """Write a file so that readers never see it half-written."""
     partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     try:
         partial.write_bytes(data)
-        for attempt in range(REPLACE_ATTEMPTS):
-            try:
-                os.replace(partial, path)
-                break
-            except PermissionError:
-                # Windows refuses while somebody reads or replaces the same file.
-                if attempt == REPLACE_ATTEMPTS - 1:
-                    raise
-                time.sleep(0.05)
+        replace_patiently(partial, path)
     finally:
         partial.unlink(missing_ok=True)
 
@@ -212,8 +212,17 @@ async def create_missing_derivatives(
         source, turn = large[1], 0
     else:
         source = find_whole(asset, storage)
+    if (
+        source is None
+        and turn
+        and RawReaderService().supports(Path(asset.original_filename))
+    ):
+        # Read at home, so there is no large picture. That of before is good enough.
+        source = storage.find_derivative(
+            asset.sha256, file_variant(LARGE_PREVIEW_VARIANT, 0, asset.developed), "jpg"
+        )
     if source is None and asset.storage_uri:
-        source = storage.path_from_key(asset.storage_uri)
+        source = await home_files.bring(storage, asset.storage_uri)
     if source is None or not source.exists() or videos.supports(source):
         return False
     if modern_photos.supports(source):

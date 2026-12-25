@@ -66,7 +66,8 @@ Only for the owner, and changes need `own_password`:
 | `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
 | `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, and its `sha256`. If the answer says `known`, the account has the file: skip the bytes and complete it. |
-| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
+| `POST /v1/uploads/begin` | Announce up to 50 `files` at once, with an optional `project_id`. For large imports. The answer has for each file, in the same order, either an `upload` as above, the `existing_id` of the photo if the account has the file (then nothing is left to do), or an `error` with its `status`: 413 if the file is too large, 507 if there is no space left for it. If there is none for any of them, the whole answer is 507. |
+| `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Finish: true`, the processing starts at once, and `complete` below is not needed. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
 | `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
 
@@ -100,6 +101,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/dust` | Find the dust on the sensor, as repairs that cover it |
 | `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
 | `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
@@ -115,11 +117,16 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
+| `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
+| `GET /v1/backup`, `POST /v1/backup` | The last [backup](../backup.md) of the database, and making one now. Only for the owner |
+| `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
+| `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
+| `GET`, `POST`, `PATCH`, `DELETE /v1/helping` | This computer as a helper of another Arciva: its state, connecting, pause, hours and graphics card. Only in the desktop application |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
@@ -127,6 +134,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
 | `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
 | `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
+| `GET /v1/assets/{id}/alike` | Photos that look like this one, the closest first |
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
@@ -181,6 +189,22 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 - `result` is `saved`, `gone` (not in the project any more) or `images_missing`. In that case nothing was changed: upload the `images` with `POST /v1/assets/{id}/edit-images`, and send the photo again.
 - The same request can be sent again.
 
+## Color profiles and lookup tables
+
+| Request | Purpose |
+| --- | --- |
+| `POST /v1/assets/{id}/color-chart` | Find a ColorChecker Classic in a photo and read it. Takes `corners` (from 0 to 1, clockwise from dark skin) if it is known where the chart is, `closer` for small ones, `edition` (`current` or `before2014`), and as `role` either `camera` for what the sensor saw or `picture` for the finished picture. Answers with the patches, the calculated calibration, warnings, or why there is no chart (`miss`). Nothing is saved |
+| `GET`, `POST /v1/color-profiles`, `PATCH`, `DELETE /v1/color-profiles/{id}` | List, save, change and delete calibrations and film profiles. Photos keep the values they were given |
+| `POST /v1/color-profiles/film:fit` | Calculate a film profile from pairs of charts. Nothing is saved |
+| `GET /v1/color-profiles/{id}/file?format=` | Download as `cube` (finished pictures), `footage` (ACEScct) or `dcp` (calibrations) |
+| `POST /v1/color-profiles/{id}/lookup-table` | Make a lookup table of a film profile |
+| `GET /v1/lookup-tables`, `POST /v1/lookup-tables?name=` | List them, import a `.cube`, `.3dl` or HaldCLUT file (the body is the file) |
+| `POST /v1/lookup-tables/of-edits` | Make one of the tones and colors of edits |
+| `PATCH`, `DELETE /v1/lookup-tables/{id}`, `GET /v1/lookup-tables/{id}/file` | Rename, delete, download as `.cube` |
+| `GET /v1/lookup-tables/content/{sha256}` | The numbers of a table that edits refer to, as 32 bit floats |
+
+The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
+
 ## Drafts
 
 Collages, posts, photo books and films made of photos. `/docs` on a development server shows the format of the document.
@@ -191,6 +215,9 @@ Collages, posts, photo books and films made of photos. `/docs` on a development 
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
 | `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
+| `GET`, `POST /v1/sounds` | List the music for films, add one. The file is the body of the request, its name is `name`. The same file again gives the music that is already there. |
+| `GET /v1/sounds/{id}/file` | The file, also in parts |
+| `DELETE /v1/sounds/{id}` | Delete the music. Films that use it cannot be exported until other music is chosen, or none. |
 | `GET /v1/creations/font.ttf` | The font of the texts, without a login |
 
 ## Export
@@ -206,19 +233,36 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
-| `POST /v1/ai/search` | Search by meaning |
+| `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant |
+| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question, undo an answer |
 | `POST /v1/assets:find-turns` | Find photos that are not upright |
+
+## Storage at home
+
+The settings of a [storage at home](../home-storage.md). Only for the owner, except for `waiting`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/home-storage` | The storages, their state, limits, and photos with a problem |
+| `POST /v1/home-storage/code` | A code to connect one, or to replace one with `replaces`. Needs the password |
+| `POST /v1/home-storage/{id}/confirm` | The six words are the same |
+| `DELETE /v1/home-storage/{id}` | Ends the connection. The files at home stay |
+| `PUT /v1/home-storage/settings` | `only_at_home`: whether originals leave the server |
+| `GET /v1/home-storage/waiting` | The photos of the account that are not at home yet |
+
+`/v1/storage/*` is for the program at home. Each request is signed with its key as in RFC 9421, over method, path, query and content. A signature counts once and for some minutes. `POST /v1/storage/next` waits for the next order, which the server has signed. `POST /v1/storage/number` ends connecting: the storage shows the random number whose checksum it has sent with `/v1/storage/connect`, and the six words follow from it. The kinds are `store`, `read`, `move`, `note`, `put_aside`, `check`, `backup` and `export`. Files travel in pieces of 8 MB below `/v1/storage/orders/{id}/content`, and `/v1/storage/orders/{id}/done` tells the result. `/v1/storage/incoming` takes previews and data of photos that were copied into the folder at home. Its answers are signed as well.
+
+Requests that need an original that is only at home wait for it for up to 90 seconds. If the storage is away, they answer 503.
 
 ## Server
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
-`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone. If another server [has taken over](../backup.md) the drive, all changes below `/v1/` answer 409.
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 

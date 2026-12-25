@@ -109,3 +109,36 @@ async def test_two_visitors_and_the_end(
     assert (await client.delete(f"/v1/galleries/{gallery_id}")).status_code == 204
     async with TestSessionLocal() as db:
         assert await db.scalar(count) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_selection_is_new_until_the_owner_looks(
+    client, add_photo, stranger  # noqa: F811
+):
+    gallery = await _share(client, await add_photo(_jpeg()), selection=True)
+    own = f"/v1/galleries/{gallery['id']}/selection"
+
+    async def is_new() -> bool:
+        listed = (await client.get("/v1/galleries")).json()
+        return next(g for g in listed if g["id"] == gallery["id"])["selection_new"]
+
+    async def send() -> None:
+        url = f"/v1/shared/{gallery['token']}/choices/send"
+        assert (await client.post(url, json={})).status_code == 204
+
+    await _choose(client, gallery, 1)
+    # Looking while visitors still choose does not count.
+    await client.get(own)
+    assert not await is_new()
+    await send()
+    assert await is_new()
+    with stranger:
+        assert (await client.get(own)).status_code == 404
+    assert await is_new()
+    await client.get(own)
+    assert not await is_new()
+
+    assert (await client.post(f"{own}/reopen")).status_code == 204
+    assert not await is_new()
+    await send()
+    assert await is_new()

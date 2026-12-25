@@ -51,7 +51,7 @@ it('shows the placeholder for a picture that is gone, until there is another one
   const button = screen.getByRole('button', { name: 'View gone.jpg' })
   fireEvent.error(button.querySelector('img')!)
   expect(button.querySelector('img')).toBeNull()
-  expect(within(button).getByRole('img', { name: 'gone.jpg' })).toBeInTheDocument()
+  expect(within(button).getByRole('img', { name: 'gone.jpg, no picture yet' })).toBeInTheDocument()
 
   rerender(strip([photo('gone')]))
   expect(button.querySelector('img')).toBeNull()

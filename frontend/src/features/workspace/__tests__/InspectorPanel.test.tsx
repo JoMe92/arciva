@@ -41,3 +41,19 @@ it('shortens long descriptions so that the data stays in sight', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
   expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
 })
+
+it('reaches its tabs with the arrow keys', () => {
+  render(<InspectorPanel {...props} mode="sidebar" />)
+  const [info, edit] = screen.getAllByRole('tab')
+  const onPageKey = vi.fn()
+  window.addEventListener('keydown', onPageKey)
+  info.focus()
+  fireEvent.keyDown(info, { key: 'ArrowRight' })
+  expect(edit).toHaveFocus()
+  expect(edit).toHaveAttribute('aria-selected', 'true')
+  fireEvent.keyDown(edit, { key: 'ArrowRight' })
+  expect(info).toHaveFocus()
+  // The page would open the next photo.
+  expect(onPageKey).not.toHaveBeenCalled()
+  window.removeEventListener('keydown', onPageKey)
+})

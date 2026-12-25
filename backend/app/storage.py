@@ -8,7 +8,13 @@ import os
 import shutil
 
 from .deps import get_settings
-from .originals import OriginalsLocation, OriginalsUnavailable, location_for
+from .files import replace_patiently
+from .originals import (
+    OriginalAtHome,
+    OriginalsLocation,
+    OriginalsUnavailable,
+    location_for,
+)
 
 logger = logging.getLogger("arciva.storage")
 
@@ -17,12 +23,25 @@ ORIGINALS_KEY = "originals"
 _COPY_BYTES = 1024 * 1024
 
 
+def placeholder(path: Path) -> Path:
+    """Says that the storage at home has this original, and what it is like."""
+    return path.with_name(f".{path.name}.at-home")
+
+
 def _checksum(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as file:
         while chunk := file.read(_COPY_BYTES):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _has_content(path: Path) -> bool:
+    # An empty file only reserves the name for a photo that is on its way.
+    try:
+        return path.stat().st_size > 0
+    except OSError:
+        return False
 
 
 def same_content(first: Path, second: Path) -> bool:
@@ -50,7 +69,7 @@ def copy_checked(source: Path, target: Path) -> None:
                 os.posix_fadvise(writer.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
         if _checksum(partial) != digest.hexdigest():
             raise OSError(f"The copy of {source.name} differs from the file.")
-        os.replace(partial, target)
+        replace_patiently(partial, target)
     finally:
         try:
             partial.unlink(missing_ok=True)
@@ -109,8 +128,33 @@ class PosixStorage:
             ) from exc
         return PurePosixPath(*relative.parts).as_posix()
 
+    @property
+    def home(self) -> Path:
+        """Exists once a storage at home was connected, see `services/home_files.py`."""
+        return self.root / "home-storage"
+
     def path_from_key(self, storage_key: str | None) -> Path | None:
-        """Raises ValueError, or OriginalsUnavailable while their drive is gone."""
+        """Raises ValueError, or OriginalsUnavailable while their drive is gone.
+
+        The last one also if the file is only at home, see `services/home_files.py`.
+        """
+        path = self.place_of(storage_key)
+        if (
+            path is not None
+            and self.home.is_dir()
+            and self._is_original(storage_key)
+            and not _has_content(path)
+            and placeholder(path).is_file()
+        ):
+            raise OriginalAtHome()
+        return path
+
+    @staticmethod
+    def _is_original(storage_key: str | None) -> bool:
+        return str(storage_key).strip().startswith(f"{ORIGINALS_KEY}/")
+
+    def place_of(self, storage_key: str | None) -> Path | None:
+        """Like `path_from_key`, whether the file is here or not."""
         if not storage_key:
             return None
         raw = str(storage_key).strip()
@@ -178,8 +222,12 @@ class PosixStorage:
         Raises OriginalsUnavailable, or OSError if the copy fails.
         """
         self.location.check_now()
+        # Without this, the file can be empty after a power failure, although the
+        # library knows the photo.
+        with received.open("rb+") as file:
+            os.fsync(file.fileno())
         try:
-            os.replace(received, target)
+            replace_patiently(received, target)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise
@@ -209,6 +257,10 @@ class PosixStorage:
     def remove_edit_images(self, asset_id: UUID) -> None:
         shutil.rmtree(self.edit_images(asset_id), ignore_errors=True)
 
+    def lookup_table(self, content: str) -> Path:
+        """See services/lookup_tables.py."""
+        return self.root / "lookup-tables" / f"{content}.lut"
+
     def has_original(self, storage_key: str | None) -> bool:
         """An original that cannot be reached now is not gone."""
         try:
@@ -217,14 +269,13 @@ class PosixStorage:
             return False
         except OriginalsUnavailable:
             return True
-        # An empty file only reserves the name for a photo that is on its way.
-        return path is not None and path.is_file() and path.stat().st_size > 0
+        return path is not None and _has_content(path)
 
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:
             return
         try:
-            path = self.path_from_key(storage_key)
+            path = self.place_of(storage_key)
         except ValueError as exc:
             logger.warning(
                 "remove_original: invalid storage key %s (%s)",
@@ -234,6 +285,7 @@ class PosixStorage:
             return
         if path is None:
             return
+        placeholder(path).unlink(missing_ok=True)
         if path.is_file():
             path.unlink(missing_ok=True)
         elif path.exists():

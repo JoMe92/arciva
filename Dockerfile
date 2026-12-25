@@ -3,7 +3,7 @@
 # The frontend output is the same for every platform, so it is built once. The workflows
 # build it in a job of its own and pass it instead of this stage, so that no package of
 # the frontend runs where the image is published.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS frontend-builder
 WORKDIR /workspace
 RUN npm install -g pnpm@12.10.1
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -38,25 +38,40 @@ RUN case "$TARGETARCH" in \
     && PATH="/opt/maturin/bin:$PATH" maturin build --release --locked --zig \
         --target "$target" --compatibility manylinux_2_28 --out /wheels
 
-FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS runtime
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+# Not Debian: it leaves many known vulnerabilities open until its next version. Wolfi has
+# the current version of each package, for the C library that Python packages expect.
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS base
+# Only what runs. The database needs time zones, and the entrypoint gives up its rights.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache bash coreutils libstdc++ perl python-3.12 setpriv tzdata
 
-# Without compilers: all packages come as wheels, with the libraries they need.
-RUN apt-get update \
-    && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends exiftool \
-    && rm -rf /var/lib/apt/lists/*
+FROM base AS python-packages
+RUN apk add --no-cache py3.12-pip && python3.12 -m venv /opt/python
+ENV PATH=/opt/python/bin:$PATH
+COPY backend/requirements.txt /tmp/
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes \
+    -r /tmp/requirements.txt
+COPY --from=native-builder /wheels /tmp/wheels
+# Nothing is installed later, so the image does not need the tool for it.
+RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl \
+    && pip uninstall --yes pip
+
+FROM base AS exiftool
+COPY packaging/fetch_tools.py /packaging/
+RUN python3.12 -I /packaging/fetch_tools.py exiftool
+
+FROM base AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LANG=C.UTF-8
+
+COPY --from=exiftool /packaging/tools/exiftool /opt/exiftool
+ENV PATH=/opt/python/bin:/opt/exiftool:$PATH
+RUN exiftool -ver
 
 WORKDIR /app
 
-COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir --only-binary :all: --require-hashes \
-    -r backend/requirements.txt
-
-COPY --from=native-builder /wheels /tmp/wheels
-RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl \
-    && rm -r /tmp/wheels
+COPY --from=python-packages /opt/python /opt/python
 
 # Finds photos that lie on their side. MIT license, see backend/app/services/upright.py.
 ADD --chmod=644 --checksum=sha256:cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba \

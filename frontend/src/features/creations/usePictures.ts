@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CreationAsset } from '../../shared/api/creations'
 import { profilePreviewUrl } from '../../shared/api/profiles'
-import { quickFixStateFromApi, renderedPayload } from '../workspace/quickFixState'
+import { developmentOf, quickFixStateFromApi, renderedPayload } from '../workspace/quickFixState'
 import { renderPhoto } from '../workspace/worker/client'
 
 /** With more photos on a page, smaller pictures are sharp enough and save memory. */
@@ -37,7 +37,7 @@ export function usePictures(photos: CreationAsset[]): Record<string, string | nu
       photos.map((photo) => {
         const state = quickFixStateFromApi(photo.edits?.quick_fix ?? null)
         const preview = photo.raw
-          ? profilePreviewUrl(photo.preview_url, state?.profile.id)
+          ? profilePreviewUrl(photo.preview_url, developmentOf(state))
           : photo.preview_url
         const payload = state && preview ? renderedPayload(state) : null
         return {

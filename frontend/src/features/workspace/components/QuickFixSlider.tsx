@@ -29,12 +29,6 @@ export const formatSigned = (value: number, digits = 0) => {
   return `${value > 0 ? '+' : '−'}${text}`
 }
 
-/** Accepts both signs for minus, and a comma as in German. */
-export const parseNumber = (text: string) => {
-  const cleaned = text.trim().replace(/^[−–]/, '-').replace(',', '.')
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned) ? Number(cleaned) : null
-}
-
 /** The number in a text such as "−1.50 EV". Takes a comma as well. */
 export function numberIn(text: string): number | null {
   const found = /^\s*([+−–-]?)\s*(\d+(?:[.,]\d*)?|[.,]\d+)/.exec(text)
@@ -222,7 +216,7 @@ export function SliderControl({
           aria-label={label}
           aria-valuetext={text}
           data-testid={testId}
-          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring,#1A73E8)] focus-visible:ring-offset-2"
+          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           style={{
             backgroundImage: `linear-gradient(90deg, ${rest} ${from}, ${filled} ${from}, ${filled} ${to}, ${rest} ${to})`,
           }}

@@ -12,6 +12,10 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** a user drags a slider of a large photo
 - **THEN** the photo is rendered with at most 960 px on the long edge
 
+#### Scenario: First move
+- **WHEN** a user opens the sliders of a photo without edits
+- **THEN** the photo is loaded for rendering before the first slider moves
+
 #### Scenario: Release
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
@@ -38,7 +42,11 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 
 #### Scenario: Changed on another device meanwhile
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
-- **THEN** the later edit stays
+- **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so
+
+#### Scenario: Waited, but nobody else edited
+- **WHEN** an edit that has waited is sent, and the server still has what it was based on
+- **THEN** it is saved, however long it has waited, and no version is added
 
 #### Scenario: Another account in the same browser
 - **WHEN** a user logs out with unsaved changes and another user logs in
@@ -59,11 +67,11 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **THEN** its thumbnail becomes brighter while the slider moves
 
 #### Scenario: Ten photos
-- **WHEN** ten photos are selected, "Batch" is on and the user drags the exposure
+- **WHEN** ten photos are selected, "Edit all" is on and the user drags the exposure
 - **THEN** all ten thumbnails follow, and each keeps its other edits
 
-#### Scenario: Batch is off
-- **WHEN** ten photos are selected, "Batch" is off and the user drags the exposure
+#### Scenario: "Edit all" is off
+- **WHEN** ten photos are selected, "Edit all" is off and the user drags the exposure
 - **THEN** only the thumbnail of the open photo changes
 
 #### Scenario: Open the project again
@@ -162,7 +170,7 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
 
 #### Scenario: Apply to a selection
-- **WHEN** several photos are selected, "Batch" is on and a look is tapped
+- **WHEN** several photos are selected, "Edit all" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save

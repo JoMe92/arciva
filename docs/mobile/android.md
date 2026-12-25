@@ -1,6 +1,6 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -22,10 +22,52 @@ Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/
 | `BackupWorker.kt` | One run |
 | `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
 
-- The login is that of the interface. If it ends, the backup waits for the next login.
+- The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
-- Photos that were deleted on the server are not sent again, and nothing is ever deleted on the phone.
+- Photos that were deleted on the server are not sent again, and the backup deletes nothing on the phone.
+
+## Photos of the phone in the library
+
+While the backup is on, the library shows photos that wait for it with **On phone**. Tap one to see it, to open it in the gallery, or to back it up now. The code is in `mobile/android/…/phone/`:
+
+| File | Task |
+| --- | --- |
+| `PhonePictures.kt` | Answers `/_phone/image/<id>` in the WebView with a photo of the phone. Such an address never leaves the device. |
+| `PhonePlugin.kt` | Which photos wait, which are on the server, and the question of Android before photos are deleted |
+| `SpaceOnPhone.kt` | Asks the server whether it still has each file |
+
+**Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
+
+## Photos that other apps share
+
+Share photos or videos in the gallery and choose **Arciva**. The app asks where they should go, and imports them like chosen files. The code is in `mobile/android/…/share/`:
+
+| File | Task |
+| --- | --- |
+| `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharePlugin.kt` | Tells the page about them |
+
+- If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- Other apps can send any address. So the app takes only photos and videos, and never files of its own.
+
+## Without a connection
+
+The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
+
+**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files and photos that were turned in Arciva, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
+
+| File in `mobile/android/…/offline/` | Task |
+| --- | --- |
+| `OfflineServer.kt` | Decides whether the server or the phone answers. Only addresses listed there are kept. |
+| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB, and none is kept when less than 500 MB are free. |
+| `OfflinePlugin.kt` | Projects on the phone, login and logout |
+
+- At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
+- A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
+- Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
 
 ## Memory cards and drives
 
@@ -42,9 +84,37 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 - If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
 - Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
 
+## Security
+
+- **Lock:** the settings can lock the app with the fingerprint, the face or the code of the phone. It then asks at the start, and after more than a minute in the background. The overview of open apps shows no photos, and before Android 13 the app allows no screenshots either. Turning the lock on or off needs the same proof. The code is in `mobile/android/…/lock/`. The lock is for others who hold the unlocked phone. It does not encrypt anything itself, because Android does that for all apps.
+- **Scripts:** the page has a Content Security Policy, so scripts that somebody smuggles into it do not run. The build writes it into the page (`build.gradle.kts`), because Capacitor loads the first page before the app could add a header.
+- **Calls:** the page can only call the plugins that are listed in `MainActivity.kt`. Those that Capacitor brings itself could send photos to any server, or replace the interface.
+- **Login:** it is never part of a backup of the phone. How the app recognizes its server without HTTPS stands under [Backup of the phone](#backup-of-the-phone).
+
+## As users of Android expect it
+
+- **Back** closes the menu or dialog that is open, then ends a selection or a crop, and only then goes to the page before. The app asks the page with the event `arciva:back`, see `frontend/src/shared/back.ts`. New dialogs work by themselves if they have `role="dialog"` and close with `Escape`. What a page does besides, it tells with `useBack`.
+- **Light and dark** follow the phone, unless the settings of Arciva say otherwise.
+- **The size of the text** follows the phone as well. Check new pages with 150 %.
+
 ## Get it from GitHub
 
 The workflow `android.yml` builds the app for every pull request that changes it. Open its run and download `arciva-debug-apk`. Each run signs with another key, so remove an older one from the device first.
+
+## Signed app
+
+Android updates an app only if the new version has the same key. So releases need one key for all of them, which only the owner of the repository has:
+
+```bash
+keytool -genkeypair -keystore arciva.keystore -storetype PKCS12 -alias arciva \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Arciva
+base64 -w0 arciva.keystore | gh secret set ANDROID_KEYSTORE
+gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Keep the file and its password in a safe place outside of the repository. Without them, nobody can update the installed app: users would have to remove it first.
+
+With the two secrets, `android.yml` attaches `arciva-android.apk` to each GitHub release. If it is started by hand, the app is in `arciva-apk`. Without them, it only builds the version for tests.
 
 ## Build it
 

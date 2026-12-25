@@ -1,9 +1,11 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
+import { OverflowMenu } from '../../../components/OverflowMenu'
 import { SparkIcon } from '../../ai/SparkIcon'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
+import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -118,7 +120,6 @@ export function MobileNav({
   )
 }
 
-/** Grid header on compact screens: photo count and select mode. */
 /** Why there are fewer photos than the project has, with a way to them. */
 export function HiddenRejects({
   count,
@@ -148,8 +149,10 @@ export function HiddenRejects({
   )
 }
 
+/** Grid header on compact screens: photo count and select mode. */
 export function MobileGridToolbar({
   count,
+  complete = true,
   hiddenRejects = 0,
   onShowRejects,
   selecting,
@@ -158,8 +161,13 @@ export function MobileGridToolbar({
   onSelectAll,
   onCompare,
   onImport,
+  sort,
 }: {
   count: number
+  /** False while more photos may come. */
+  complete?: boolean
+  /** Shown while nothing is being selected. */
+  sort?: React.ReactNode
   hiddenRejects?: number
   onShowRejects?: () => void
   selecting: boolean
@@ -174,7 +182,9 @@ export function MobileGridToolbar({
     ? selectedCount
       ? `${selectedCount} selected`
       : 'Tap photos to select'
-    : `${count} photo${count === 1 ? '' : 's'}`
+    : !count && !complete
+      ? 'Loading…'
+      : `${count} photo${count === 1 ? '' : 's'}${complete ? '' : ' so far'}`
   return (
     <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
       <span
@@ -203,20 +213,24 @@ export function MobileGridToolbar({
           <button
             type="button"
             onClick={onSelectAll}
-            disabled={selectedCount >= count}
+            disabled={complete && selectedCount >= count}
             className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
           >
             Select all
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={onImport}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)]"
-          >
-            <ImportIcon className="h-4 w-4" aria-hidden="true" />
-            Import
-          </button>
+          <>
+            {sort}
+            <button
+              type="button"
+              onClick={onImport}
+              aria-label="Import"
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] max-[400px]:px-0"
+            >
+              <ImportIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="max-[400px]:hidden">Import</span>
+            </button>
+          </>
         )}
         <button
           type="button"
@@ -254,6 +268,7 @@ export function CullingBar({
   suggested = 0,
   onUseSuggestion,
   position,
+  photoActions,
   onChange,
 }: {
   value: Culling
@@ -265,12 +280,15 @@ export function CullingBar({
   onUseSuggestion?: () => void
   /** Where the user is. Phones say it in the header. */
   position?: string
+  /** The menu for these photos. Phones have it elsewhere. */
+  photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
 }) {
+  const actions = photoActions ? photoItems(photoActions) : []
   const flagClass = (active: boolean, tone: string) =>
     `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
       active
-        ? `${tone} border-transparent text-white`
+        ? `${tone} border-transparent`
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
   const photos = `${suggested} photo${suggested === 1 ? '' : 's'}`
@@ -309,7 +327,7 @@ export function CullingBar({
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
             aria-pressed={photo.rating >= value}
-            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-10' : 'w-10'} ${
+            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
                 ? 'text-[var(--primary,#A56A4A)]'
                 : suggestion && suggestion.rating >= value
@@ -323,9 +341,21 @@ export function CullingBar({
         {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
       </div>
       {position ? (
-        <p className="truncate text-footnote tabular-nums text-text-muted max-lg:hidden">
-          {position}
-        </p>
+        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
+          <p className="truncate text-footnote tabular-nums text-text-muted">{position}</p>
+          {actions.length ? (
+            <OverflowMenu
+              label="Actions for these photos"
+              items={actions}
+              disabled={disabled}
+              trigger={{
+                content: 'Actions',
+                className:
+                  'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
+              }}
+            />
+          ) : null}
+        </div>
       ) : null}
       <div className="flex items-center gap-1.5">
         <button
@@ -333,7 +363,7 @@ export function CullingBar({
           aria-label="Pick"
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
-          className={flagClass(photo.picked, 'bg-[var(--success,#34B37A)]')}
+          className={flagClass(photo.picked, 'bg-success text-on-state')}
         >
           <svg
             viewBox="0 0 24 24"
@@ -353,7 +383,7 @@ export function CullingBar({
           aria-label="Reject"
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
-          className={flagClass(photo.rejected, 'bg-[var(--danger-fill,#B42318)]')}
+          className={flagClass(photo.rejected, 'bg-danger-fill text-white')}
         >
           <svg
             viewBox="0 0 24 24"

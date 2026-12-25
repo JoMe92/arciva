@@ -31,6 +31,10 @@ A user SHALL be able to move photos to the trash from a project, from the librar
 - **WHEN** a photo in the trash is imported again
 - **THEN** it is taken out of the trash
 
+#### Scenario: No connection
+- **WHEN** photos cannot be moved to the trash
+- **THEN** they come back and stay selected, and the message stays with "Try again"
+
 ### Requirement: Restore from the trash
 The trash SHALL be reachable from the library and SHALL restore photos to the projects they were in, with their edits.
 

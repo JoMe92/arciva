@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext'
 import { formatTime } from './formatTime'
 
 /** Where the account is logged in. */
-export default function Devices() {
+export default function Devices({ titled = true }: { titled?: boolean }) {
   const queryClient = useQueryClient()
   const { user, noteChange } = useAuth()
   const { data, error } = useQuery({ queryKey: DEVICES_KEY, queryFn: fetchDevices })
@@ -20,7 +20,8 @@ export default function Devices() {
   const others = useMutation({ mutationFn: logOutOthers, onSettled: refresh })
   const problem = one.error ?? others.error ?? error
 
-  const unseen = Boolean(data && user?.new_devices)
+  // Changes of the login are not in this list, so the notice stays for them.
+  const unseen = Boolean(data && user?.new_devices && !user.login_changes?.length)
   useEffect(() => {
     if (!unseen) return
     // The list on the screen keeps its marks, only the notice goes.
@@ -32,12 +33,12 @@ export default function Devices() {
 
   return (
     <div className="space-y-3">
-      <h4 className="font-semibold">Devices</h4>
+      {titled ? <h4 className="text-body font-semibold">Devices</h4> : null}
       <p className="field-hint">
         Your account is logged in on these devices. If you do not know one, log it out and change
         your password.
       </p>
-      <ul className="divide-y divide-border rounded-2xl border border-border">
+      <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {data?.map((device) => (
           <li key={device.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
             <div className="min-w-0 flex-1 basis-48">

@@ -8,11 +8,30 @@ on:
       - 'Dockerfile'
       - 'native/build-requirements.txt'
       - '.github/workflows/docker-*.yml'
+      - 'deploy/**'
+      - 'docker/**'
+      - 'tools/image/**'
+      # What the processes that read photos may do depends on the packages of the image.
+      - 'backend/requirements.txt'
+      - 'backend/app/decoding/**'
+      - 'backend/app/exiftool*'
   push:
     branches: [ main, develop ]
+  # Before a release publishes the image.
+  workflow_call:
+    inputs:
+      scan:
+        description: "Also fail for serious vulnerabilities that have a fix"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: docker-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   # Runs the code of many packages, so it may not publish anything.
@@ -31,7 +50,7 @@ jobs:
           version: 12
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Install packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,6 +75,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Get the interface
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -78,3 +99,32 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: false
           tags: arciva:ci-check
+
+      # The layers are there already.
+      - name: Load the image for this machine
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          build-contexts: frontend-builder=./frontend-image
+          load: true
+          tags: arciva:ci-check
+
+      - name: Read photos in it, and start it like on a server
+        run: tools/image/check.sh arciva:ci-check
+
+      # Everywhere else, `sbom.yml` does this.
+      - id: syft
+        if: inputs.scan
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - id: grype
+        if: inputs.scan
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      - name: Look for vulnerabilities
+        if: inputs.scan
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+        run: |
+          tools/sbom/create.sh docker:arciva:ci-check image
+          tools/sbom/check.sh image

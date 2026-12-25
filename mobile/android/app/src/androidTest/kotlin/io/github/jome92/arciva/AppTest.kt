@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.CookieManager
+import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +19,7 @@ import androidx.test.runner.lifecycle.Stage
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -30,11 +32,13 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,6 +55,9 @@ class AppTest {
 
     @Volatile
     private var signedIn = false
+
+    @Volatile
+    private var reachable = true
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
     private val arrived = CopyOnWriteArrayList<ByteArray>()
@@ -80,8 +87,9 @@ class AppTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
+            if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
             return when (request.path?.substringBefore('?')) {
-                "/v1/projects" -> json.setBody(request.body.readUtf8())
+                "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
                 "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
@@ -95,14 +103,14 @@ class AppTest {
                 }
                 "/v1/uploads/init", "/v1/projects/7/uploads/init", "/v1/projects/8/uploads/init" -> {
                     announced += JSONObject(request.body.readUtf8())
-                    json.setResponseCode(201).setBody("""{"asset_id": "7", "upload_token": "t"}""")
-                }
-                "/v1/uploads/7" -> {
-                    arrived += request.body.readByteArray()
-                    json.setBody("""{"complete": true}""")
+                    json.setResponseCode(201).setBody("""{"asset_id": "${announced.size}", "upload_token": "t"}""")
                 }
                 "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
                 "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                "/v1/uploads/${announced.size}" -> {
+                    arrived += request.body.readByteArray()
+                    json.setBody("""{"complete": true}""")
+                }
                 else -> json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
@@ -224,6 +232,32 @@ class AppTest {
     }
 
     @Test
+    fun showsWhatItKnowsWithoutAConnection() {
+        signedIn = true
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        val projects = "fetch('/v1/projects').then(r => r.json()).then(x => x[0].title)"
+        assertEquals("ok:Summer", await(projects))
+
+        reachable = false
+        assertEquals("ok:Summer", await(projects))
+        assertEquals("ok:503", await("fetch('/v1/looks?never=asked').then(r => r.status)"))
+        waitFor("message", "document.body.innerText.includes('No connection.')")
+        // As after a new start of the app. The page from before may still be there for a moment.
+        run("window.isOld = true")
+        open()
+        waitFor("page without a connection", "!window.isOld && location.origin === '$origin'")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+
+        reachable = true
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        reachable = false
+        assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
+    }
+
+    @Test
     fun sendsNoLoginToAnotherServerWithTheSameAddress() {
         key = newKey()
         Server.save(context, origin)
@@ -241,6 +275,132 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+    }
+
+    @Test
+    fun aSmuggledScriptGetsNothing() {
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        // Parts of Capacitor that the interface does not use.
+        for (call in listOf("'CapacitorHttp', 'get', {url: '$origin/health'}", "'WebView', 'getServerBasePath', {}", "'CapacitorCookies', 'getCookies', {url: '$origin'}")) {
+            val answer = await("Capacitor.nativePromise($call)")
+            assertTrue(answer, answer.startsWith("error:"))
+        }
+        assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.enabled)"))
+
+        val file = File(context.cacheDir, "somewhere.txt").apply { writeText("secret") }
+        assertEquals("ok:404", await("fetch('/_capacitor_file_${file.path}').then(r => r.status)"))
+
+        run("(() => { const s = document.createElement('script'); s.textContent = 'window.smuggled = true'; document.head.append(s) })()")
+        assertEquals("false", run("window.smuggled === true"))
+    }
+
+    @Test
+    fun closesWhatIsOpenBeforeItGoesBack() {
+        Server.save(context, origin)
+        open()
+        waitFor("page", "document.readyState", "\"complete\"")
+        run(
+            """(() => {
+                const dialog = document.createElement('div')
+                dialog.setAttribute('role', 'dialog')
+                dialog.textContent = 'open'
+                dialog.addEventListener('keydown', () => dialog.remove())
+                document.body.append(dialog)
+            })()""",
+        )
+        shell("input keyevent KEYCODE_BACK")
+        waitFor("closed dialog", "document.querySelector('[role=dialog]') === null")
+        // Then there is nothing left, and only an app in front answers.
+        shell("input keyevent KEYCODE_BACK")
+        val end = System.currentTimeMillis() + 30_000
+        while (run("1") != null && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertNull(run("1"))
+    }
+
+    @Test
+    fun followsTheModeOfThePhone() {
+        val dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+        try {
+            for (mode in listOf("yes" to "true", "no" to "false")) {
+                shell("cmd uimode night ${mode.first}")
+                open()
+                waitFor("dark mode ${mode.first}", dark, mode.second)
+            }
+        } finally {
+            shell("cmd uimode night auto")
+        }
+    }
+
+    @Test
+    fun takesPhotosThatOtherAppsShare() {
+        signedIn = true
+        Server.save(context, origin)
+        val photo = File(context.externalCacheDir, "shared-test.jpg")
+        photo.outputStream().use {
+            Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        val target = "/storage/emulated/0/Pictures/shared-test-${System.currentTimeMillis()}.jpg"
+        shell("mkdir -p /sdcard/Pictures")
+        shell("cp ${photo.path} $target")
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        try {
+            val found = CompletableFuture<Uri?>()
+            MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
+            val shared = found.get(30, TimeUnit.SECONDS)!!
+            // Nobody may make Arciva read its own files for them.
+            val own = FileProvider.getUriForFile(context, "${context.packageName}.files", File(context.cacheDir, "outgoing/a/b.jpg"))
+            context.startActivity(
+                Intent(Intent.ACTION_SEND_MULTIPLE).setClass(context, MainActivity::class.java).setType("image/*")
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(shared, own))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            waitFor("import", "location.pathname === '/share' && document.body.innerText.includes('Import 1 photo')")
+            val first = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length + ' ' + x.photos[0].name)"
+            assertEquals("ok:1 ${target.substringAfterLast('/')}", await(first))
+            val size = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => fetch('/_phone/shared/' + x.photos[0].key)).then(r => r.blob()).then(b => b.size)"
+            assertEquals("ok:${photo.length()}", await(size))
+            await("Capacitor.nativePromise('ArcivaShare', 'forget', {})")
+            assertEquals("ok:0", await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length)"))
+        } finally {
+            shell("rm $target")
+        }
+    }
+
+    @Test
+    fun hidesThePageUntilItIsUnlocked() {
+        Server.save(context, origin)
+        val settings = context.getSharedPreferences("lock", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("on", true).commit()
+        try {
+            // Without a code there is nothing to ask for, and nobody is locked out.
+            open()
+            waitFor("login", "!!document.querySelector('input[type=password]')")
+            assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaLock', 'status', {}).then(x => x.enabled)"))
+            shell("locksettings set-pin 1234")
+            open()
+            val end = System.currentTimeMillis() + 30_000
+            while (isPageShown() && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertFalse("the page can be seen", isPageShown())
+        } finally {
+            settings.edit().clear().commit()
+            shell("locksettings clear --old 1234")
+        }
+    }
+
+    /** The question of Android lies above the app, which is then only paused. */
+    private fun isPageShown(): Boolean {
+        var shown = true
+        instrumentation.runOnMainSync {
+            val stages = listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED)
+            val activity = stages.flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage)
+                .filterIsInstance<MainActivity>().firstOrNull { !it.isFinishing }
+            shown = activity?.bridge?.webView?.isShown ?: true
+        }
+        return shown
     }
 
     private fun shell(command: String): String =
@@ -277,6 +437,14 @@ class AppTest {
             val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true}).then(x => x.enabled)")
             assertEquals("ok:true", status)
 
+            // The interface can show it, also before the server has it.
+            val id = PhonePictures.idOf(found.get()!!)
+            for (size in listOf("", "?size=256")) {
+                val picture = "createImageBitmap(await (await fetch('/_phone/$id$size')).blob())"
+                assertEquals("ok:3:2", await("(async () => { const p = await $picture; return p.width / p.height === 1.5 ? '3:2' : p.width + 'x' + p.height })()"))
+            }
+            assertEquals("ok:404", await("fetch('/_phone/image/999999999').then(r => r.status)"))
+
             val end = System.currentTimeMillis() + 90_000
             val settings = BackupSettings(context)
             while (settings.completedAt == 0L && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -286,11 +454,26 @@ class AppTest {
             assertEquals("DCIM/Camera", announced[number].getString("folder"))
             assertArrayEquals(photo.readBytes(), arrived[number])
 
+            // Without a connection, an export uses the file that became this photo of the server.
+            for ((address, expected) in listOf("" to "300x200", "?pixels=15000" to "150x100")) {
+                val picture = "createImageBitmap(await (await fetch('/_phone/original/${number + 1}$address')).blob())"
+                assertEquals("ok:$expected", await("(async () => { const p = await $picture; return p.width + 'x' + p.height })()"))
+            }
+            assertEquals("ok:404", await("fetch('/_phone/original/abc').then(r => r.status)"))
+
             // Nothing is sent twice.
             val sent = arrived.size
             val again = await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.photos - x.done)")
             assertEquals("ok:0", again)
             assertEquals(sent, arrived.size)
+            val call = { method: String, answer: String ->
+                await("Capacitor.nativePromise('ArcivaPhone', '$method', {days: 0}).then(x => $answer)")
+            }
+            assertEquals("ok:me 0", call("photos", "x.account + ' ' + x.photos.length"))
+            assertEquals("ok:true", call("backedUp", "x.photos > 0"))
+            // This server says that it does not have the file any more, so it must stay on the phone.
+            assertEquals("ok:0 true", call("free", "x.deleted + ' ' + (x.kept > 0)"))
+            assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
             BackupSettings(context).account = null
             BackupSchedule.update(context)

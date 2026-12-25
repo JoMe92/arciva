@@ -1,0 +1,233 @@
+name: SBOM
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    # New vulnerabilities in old packages must not stop other changes.
+    paths:
+      - '**/requirements*.txt'
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - 'website/package-lock.json'
+      - 'native/Cargo.lock'
+      - 'mobile/android/**/*.gradle.kts'
+      - 'Dockerfile'
+      - '.grype.yaml'
+      - 'tools/sbom/**'
+      - '.github/workflows/**'
+  push:
+    branches: [ main, develop ]
+  schedule:
+    # Vulnerabilities become known without a change here. The published image every night,
+    # as people run it on servers in the internet, and the source code on Mondays.
+    - cron: '17 4 * * *'
+    - cron: '47 4 * * 1'
+  workflow_dispatch:
+  # The release checks the image that it has published.
+  workflow_call:
+    inputs:
+      image:
+        description: "Published image to check, with its digest"
+        type: string
+        required: true
+      release:
+        description: "Tag of the release that gets the SBOMs, empty for none"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: sbom-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Packages of the source code
+    if: github.event.schedule != '17 4 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - id: grype
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+
+      - name: List the libraries of the Android app
+        working-directory: mobile/android
+        run: >
+          ./gradlew --no-daemon -q -I ../../tools/sbom/android-lock.init.gradle
+          :app:dependencies --configuration releaseRuntimeClasspath --write-locks > /dev/null
+
+      - name: Create the SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: tools/sbom/create.sh dir:. source
+
+      - name: Look for vulnerabilities
+        env:
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+        run: tools/sbom/check.sh source
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sbom-source
+          path: sbom
+          if-no-files-found: error
+
+      # Pull requests of forks and Dependabot may not write there.
+      - name: Show the findings under Security
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && hashFiles('sbom/source.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sbom/source.sarif
+          category: sbom-source
+
+  image:
+    name: Packages of the image
+    if: github.event.schedule != '47 4 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      rebuild: ${{ steps.rebuild.outputs.helps }}
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - id: grype
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+
+      # Every night it is the published image that counts: this is what people run.
+      - name: Choose the image
+        id: image
+        env:
+          PUBLISHED: ${{ inputs.image || (github.event_name == 'schedule' && 'ghcr.io/jome92/arciva:latest') || '' }}
+        run: |
+          if [[ -n "$PUBLISHED" ]]; then
+            echo "source=registry:$PUBLISHED" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=docker:arciva:sbom" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            # The packages of the interface are in the SBOM of the source code.
+            mkdir -p frontend-image/workspace/frontend/dist
+          fi
+
+      - name: Log in to GHCR
+        if: ${{ !steps.image.outputs.build }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.image.outputs.build
+      - name: Build the image without the interface
+        if: steps.image.outputs.build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          build-contexts: frontend-builder=./frontend-image
+          load: true
+          tags: arciva:sbom
+
+      - name: Create the SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          SOURCE: ${{ steps.image.outputs.source }}
+        run: tools/sbom/create.sh "$SOURCE" image
+
+      - name: Look for vulnerabilities
+        env:
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+        run: tools/sbom/check.sh image
+
+      # Those of Wolfi are new with every build. Others need a new version of Arciva.
+      - name: See whether a new build has fixed packages
+        id: rebuild
+        if: failure() && github.event_name == 'schedule'
+        run: |
+          fixed=$(jq '[.matches[]
+              | select(.artifact.type == "apk" and .vulnerability.fix.state == "fixed")
+              | select(.vulnerability.severity | IN("High", "Critical"))] | length' \
+              sbom/image.vulnerabilities.json)
+          if [[ "$fixed" -gt 0 ]]; then
+            echo "helps=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: sbom-image
+          path: sbom
+          if-no-files-found: error
+
+      - name: Show the findings under Security
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && hashFiles('sbom/image.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sbom/image.sarif
+          category: sbom-image
+
+  release:
+    name: Attach the SBOMs to the release
+    # Also with findings: the release is out, and the SBOM says what is in it.
+    if: ${{ !cancelled() && inputs.release != '' }}
+    needs: [source, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sbom-*
+          merge-multiple: true
+          path: sbom
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release }}
+        run: |
+          mkdir files
+          for file in sbom/*.cdx.json sbom/*.spdx.json; do
+            cp "$file" "files/arciva-$TAG-$(basename "$file")"
+          done
+          gh release upload "$TAG" files/* --clobber
+
+  rebuild:
+    name: Build the published image again
+    needs: image
+    if: ${{ failure() && needs.image.outputs.rebuild }}
+    runs-on: ubuntu-latest
+    permissions:
+      # To start the workflow that may publish.
+      actions: write
+      contents: read
+    steps:
+      - name: Start the build of the newest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh workflow run docker-release.yml --ref "$tag" -f version="${tag#v}"

@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    SecretStr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -39,11 +40,15 @@ class UserOut(BaseModel):
     email: EmailStr
     is_owner: bool = False
     second_factor: bool = False
+    # The server requires one, so nothing else works before it is set up.
+    second_factor_missing: bool = False
 
 
 class MeOut(UserOut):
     #: Devices that logged in for the first time and that the user has not looked at.
     new_devices: int = 0
+    #: What was changed about the login since then, on another device.
+    login_changes: list[str] = Field(default_factory=list)
 
 
 class AuthSignupRequest(BaseModel):
@@ -148,6 +153,10 @@ class AiState(BaseModel):
     signed_in: bool
     # Receives questions and descriptions for the search, if it is not the company.
     search_service: Optional[str]
+    # The search by meaning works, with descriptions or the look of the photos.
+    can_search: bool
+    # It may start without being asked.
+    searches_by_itself: bool
     sign_in_command: Optional[str]
     enabled: bool
     # Why the photos wait, and when the limit of the plan ends, if that is known.
@@ -164,6 +173,44 @@ class AiState(BaseModel):
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiProgram(BaseModel):
+    """A program that can choose the photos of a search, with the plan of the user."""
+
+    id: Literal["claude", "codex"]
+    name: str
+    installed: bool
+    signed_in: bool
+    sign_in_command: Optional[str]
+
+
+class AiSearchState(BaseModel):
+    # The name of the text service.
+    service: str
+    # Whose key is used, and the end of an own one. The key itself is never sent.
+    key: Optional[Literal["own", "server"]]
+    key_end: Optional[str]
+    problem: Optional[str]
+    # The service makes embeddings of the descriptions: how many, of how many.
+    prepare: bool
+    prepared: int
+    described: int
+    # Who reads the candidates and chooses the photos.
+    chooser: Literal["claude", "codex", "service"]
+    programs: List[AiProgram]
+    by_itself: bool
+
+
+class AiSearchChange(BaseModel):
+    prepare: Optional[bool] = None
+    chooser: Optional[Literal["claude", "codex", "service"]] = None
+    by_itself: Optional[bool] = None
+
+
+class AiServiceKey(BaseModel):
+    # Checked by the route, as the usual message of a wrong value repeats the value.
+    key: SecretStr
 
 
 class AiAnalyze(BaseModel):
@@ -210,6 +257,8 @@ class RatingBasis(BaseModel):
 class AiQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     project_id: Optional[UUID] = None
+    # Ids of conditions the user took back.
+    without: List[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("question", mode="before")
     @classmethod
@@ -217,11 +266,30 @@ class AiQuestion(BaseModel):
         return " ".join(value.split()) if isinstance(value, str) else value
 
 
+class AiCondition(BaseModel):
+    """What the question says about date, rating or people."""
+
+    id: str
+    label: str
+
+
 class AiAnswer(BaseModel):
     # The best first.
     photos: List[UUID]
-    # Photos with a description. Others cannot be found.
+    # Photos with a description or a known look, and those that cannot be found.
     searched: int
+    missed: int = 0
+    # Photos that fit as well, but are too many to be listed.
+    more: int = 0
+    # All of them are true for the photos.
+    conditions: List[AiCondition] = []
+    # Why no model chose the photos, so that only their look counts.
+    problem: Optional[str] = None
+
+
+class AlikePhotos(BaseModel):
+    # The photo itself, then the closest.
+    photos: List[UUID]
 
 
 class AiSuggestion(BaseModel):
@@ -279,6 +347,8 @@ class AgentPlace(BaseModel):
     page: Optional[
         Literal["projects", "library", "archive", "trash", "similar", "settings"]
     ] = None
+    # The part of the settings, if it is about one.
+    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has
@@ -343,6 +413,9 @@ class AgentContext(BaseModel):
 
 
 class AgentRequest(BaseModel):
+    # Chosen by the page. If the answer to a request got lost, the page sends it again
+    # with the same id, and nothing is done twice.
+    id: Optional[UUID] = None
     text: str = Field(min_length=1, max_length=4000)
     context: AgentContext = Field(default_factory=AgentContext)
     pictures: List[UUID] = Field(default_factory=list, max_length=4)
@@ -474,6 +547,30 @@ class UploadInitOut(BaseModel):
     max_bytes: int
     # The account has the file already. It need not be sent, only completed.
     known: bool = False
+
+
+class UploadsBeginIn(BaseModel):
+    # Without one, the photos go into the library only.
+    project_id: Optional[UUID] = None
+    files: list[UploadInitIn] = Field(min_length=1, max_length=50)
+
+
+class BegunUploadOut(BaseModel):
+    """Either an upload to go on with, a photo that is already there, or an error."""
+
+    upload: Optional[UploadInitOut] = None
+    # The account had the file. Nothing is left to do.
+    existing_id: Optional[UUID] = None
+    # Why this file cannot be sent. The others can.
+    error: Optional[str] = None
+    # 413 if the file is too large, 507 if there is no space left for it.
+    status: Optional[int] = None
+
+
+class UploadsBeginOut(BaseModel):
+    """In the order of the request."""
+
+    files: list[BegunUploadOut]
 
 
 class UploadStateOut(BaseModel):
@@ -1192,6 +1289,9 @@ class CreationPhoto(_CreationPlace):
     focus_x: float = Field(default=0.5, ge=0, le=1)
     focus_y: float = Field(default=0.5, ge=0, le=1)
     zoom: float = Field(default=1, ge=1, le=8)
+    # Only for a video in a film: the second it begins with, and how loud it is.
+    start: float = Field(default=0, ge=0, le=86_400)
+    volume: float = Field(default=1, ge=0, le=1)
 
 
 class CreationText(_CreationPlace):
@@ -1216,6 +1316,15 @@ class CreationPage(BaseModel):
     seconds: Optional[float] = Field(default=None, ge=1, le=60)
 
 
+class CreationMusic(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    sound_id: UUID
+    # The second it begins with.
+    start: float = Field(default=0, ge=0, le=86_400)
+    volume: float = Field(default=0.8, ge=0, le=1)
+
+
 class CreationFilm(BaseModel):
     """How the pages follow each other in a film."""
 
@@ -1226,6 +1335,8 @@ class CreationFilm(BaseModel):
     transition: Literal["none", "fade"] = "fade"
     # The pages become slowly larger or smaller.
     motion: bool = True
+    # Is played again if the film is longer.
+    music: Optional[CreationMusic] = None
 
 
 class CreationSize(BaseModel):
@@ -1320,6 +1431,8 @@ class ExportJobSettings(BaseModel):
     print_pages: Optional[ExportPrint] = None
     # The pages of a draft instead of the photos. Only set by the server.
     creation: Optional[CreationExport] = None
+    # Into the folder `arciva-exports` of the storage at home, once it is finished.
+    to_home: bool = False
 
     @field_validator("name_pattern")
     @classmethod
@@ -1369,6 +1482,7 @@ class ExportJobOut(BaseModel):
     error_message: Optional[str] = None
     # Names of photos that could not be read and are missing in the export.
     skipped: list[str] = Field(default_factory=list)
+    home_state: Optional[Literal["waiting", "done"]] = None
     created_at: UtcDatetime
     started_at: Optional[UtcDatetime]
     finished_at: Optional[UtcDatetime]
@@ -1381,6 +1495,7 @@ class CreationAsset(BaseModel):
     id: UUID
     name: str
     raw: bool
+    video: bool
     width: Optional[int]
     height: Optional[int]
     thumb_url: Optional[str]
@@ -1388,6 +1503,19 @@ class CreationAsset(BaseModel):
     grid_url: Optional[str]
     preview_url: Optional[str]
     edits: Optional[dict[str, Any]]
+
+
+class SoundOut(BaseModel):
+    """Music that a user has uploaded for films."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    artist: Optional[str]
+    seconds: float
+    size_bytes: int
+    created_at: UtcDatetime
 
 
 class _CreationInfo(BaseModel):
@@ -1680,6 +1808,33 @@ class ImageHubAssetsPage(BaseModel):
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
+
+
+class CompactPhotoList(BaseModel):
+    """Thousands of photos with only what a grid needs before it shows them.
+
+    Each text is a Base64 encoded row of numbers, little-endian, with one entry for each
+    photo unless it says otherwise.
+    """
+
+    total: int = Field(..., description="Photos in the whole list")
+    count: int = Field(..., description="Photos in this answer")
+    ids: str = Field(..., description="16 bytes each")
+    times: str = Field(
+        ...,
+        description="Milliseconds since 1970, float64: the capture date as the camera"
+        " showed it, or the import date in UTC",
+    )
+    kinds: str = Field(
+        ...,
+        description="One byte: 0 JPEG, 1 RAW, 2 video, and 4 more if the time is that"
+        " of the import",
+    )
+    paired: str = Field(..., description="Positions of photos of a pair, uint32")
+    pairs: str = Field(..., description="The pairs of these photos, 16 bytes each")
+    members: str = Field(
+        ..., description="Positions of the photos in the project `member_of`, uint32"
+    )
 
 
 class PhotoChanges(BaseModel):
@@ -2113,6 +2268,8 @@ class Repair(BaseModel):
     #: From the place to its source.
     offset: Position
     opacity: Share = 1.0
+    #: It covers dust that was found, and not a place that the user painted.
+    dust: Optional[Literal[True]] = None
 
 
 class Patch(BaseModel):
@@ -2184,10 +2341,104 @@ class FilmAnalysis(BaseModel):
     crop: Optional[CropSettings] = None
 
 
-class QuickFixAdjustments(BaseModel):
-    film: Optional[FilmSettings] = None
-    #: Camera profile of a RAW photo, see services/camera_profiles.py.
+def _limited_to(most: float) -> Any:
+    return Field(ge=-most, le=most, allow_inf_nan=False)
+
+
+#: Values of a profile. The native module accepts no others.
+Shares = Annotated[List[Annotated[float, _limited_to(5)]], Field(max_length=6)]
+Waves = Annotated[
+    List[Annotated[float, _limited_to(5)]], Field(min_length=9, max_length=9)
+]
+SixShares = Annotated[Shares, Field(min_length=6)]
+
+
+class LookValues(BaseModel):
+    """What a profile does to colors. See `Look` in the crate color-profiles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    curve: Annotated[List[Share], Field(min_length=15, max_length=15)]
+    cast: Annotated[
+        List[Annotated[float, _limited_to(6)]], Field(min_length=2, max_length=2)
+    ] = Field(default_factory=lambda: [0.0, 0.0])
+    matrix: SixShares = Field(default_factory=lambda: [0.0] * 6)
+    mix: Optional[Annotated[Shares, Field(min_length=3, max_length=3)]] = None
+    chroma: Waves = Field(default_factory=lambda: [0.0] * 9)
+    chroma_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
+    hue: Waves = Field(default_factory=lambda: [0.0] * 9)
+    hue_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
+    light: Waves = Field(default_factory=lambda: [0.0] * 9)
+    toning: Annotated[
+        List[Annotated[float, _limited_to(1)]], Field(min_length=6, max_length=6)
+    ] = Field(default_factory=lambda: [0.0] * 6)
+
+    @field_validator("curve")
+    @classmethod
+    def _rises(cls, value: List[float]) -> List[float]:
+        if any(a > b for a, b in zip(value, value[1:])):
+            raise ValueError("A tone curve must not fall")
+        return value
+
+
+Kelvin = Annotated[float, Field(ge=1000, le=30000, allow_inf_nan=False)]
+ProfileName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+
+
+class OwnProfile(BaseModel):
+    """A profile that the user made. Its values are here, so that the photo stays as it
+    is when the profile is deleted. The id and the name only show which one it was."""
+
+    id: Optional[UUID] = None
+    name: ProfileName
+    look: LookValues
+
+
+class CalibrationLight(BaseModel):
+    kelvin: Kelvin
+    #: Shares of the other two channels, so that gray stays gray.
+    matrix: SixShares
+
+
+class CalibrationSettings(BaseModel):
+    """The true colors of a camera. Like `OwnProfile`, with its values."""
+
+    id: Optional[UUID] = None
+    name: ProfileName
+    #: The one that suits the light in the photo is used, or a mix of two.
+    lights: List[CalibrationLight] = Field(min_length=1, max_length=8)
+
+
+Neutral = Annotated[float, Field(ge=0.001, le=1000, allow_inf_nan=False)]
+
+
+class Development(BaseModel):
+    """How a RAW photo is developed, before all other edits."""
+
+    #: One of those in services/camera_profiles.py.
     profile: Optional[str] = Field(default=None, max_length=80)
+    #: Counts instead of `profile`.
+    ownProfile: Optional[OwnProfile] = None
+    calibration: Optional[CalibrationSettings] = None
+    #: What the sensor measured for gray, from a color chart in the same light.
+    neutral: Optional[Tuple[Neutral, Neutral, Neutral]] = None
+
+
+class LookupTableSettings(BaseModel):
+    """A lookup table over the finished colors."""
+
+    #: The content of a table, see services/lookup_tables.py.
+    externalId: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    intensity: Share = 1.0
+    #: Only to show which one was chosen.
+    name: Optional[ProfileName] = None
+
+
+class QuickFixAdjustments(Development):
+    film: Optional[FilmSettings] = None
+    lut: Optional[LookupTableSettings] = None
     crop: Optional[CropSettings] = None
     exposure: Optional[ExposureSettings] = None
     color: Optional[ColorSettings] = None
@@ -2266,6 +2517,18 @@ class FoundObjectOut(BaseModel):
     scores: list[float]
     #: Base64 of 256 x 256 values for the whole photo. The edge is at 127.5.
     masks: list[str]
+
+
+class DustSpot(BaseModel):
+    #: From 0 to 1.
+    confidence: float
+    #: What covers it.
+    repair: Repair
+
+
+class FoundDustOut(BaseModel):
+    #: The most certain ones first.
+    spots: list[DustSpot]
 
 
 #: A place in the upright photo before its crop, as fractions of width and height.
@@ -2358,6 +2621,205 @@ class PhotoProfilesOut(BaseModel):
     profiles: List[CameraProfileOut]
 
 
+ChartEdition = Literal["current", "before2014"]
+_Number = Annotated[float, Field(allow_inf_nan=False, ge=-1000, le=1000)]
+ChartColor = Tuple[_Number, _Number, _Number]
+ChartColors = Annotated[List[ChartColor], Field(min_length=24, max_length=24)]
+PatchesUsed = Annotated[List[bool], Field(min_length=24, max_length=24)]
+
+
+class ColorChartIn(BaseModel):
+    """Looks for a ColorChecker Classic in a photo."""
+
+    #: The colors changed in November 2014.
+    edition: ChartEdition = "current"
+    #: The outer corners of the 24 patches in the upright photo, clockwise from dark
+    #: skin, if the user knows better where the chart is.
+    corners: Optional[Tuple[Place, Place, Place, Place]] = None
+    #: Look for a small chart, which takes longer.
+    closer: bool = False
+    #: "camera" for what the sensor saw, "picture" for the finished photo, for example a
+    #: scan of film.
+    role: Literal["camera", "picture"] = "camera"
+    #: Develops the scan of a negative first.
+    film: Optional[FilmSettings] = None
+
+
+class ChartWarning(BaseModel):
+    kind: Literal[
+        "too-bright", "too-dark", "too-small", "uneven", "reflections", "covered"
+    ]
+    #: Which ones, from 0 for dark skin.
+    patches: List[int] = Field(default_factory=list)
+    stops: Optional[float] = None
+
+
+class ChartReading(BaseModel):
+    """The patches of a chart. All lists begin with dark skin."""
+
+    #: Linear Rec. 2020 as in the photo.
+    colors: List[ChartColor]
+    #: Linear Rec. 2020 with calibration and white balance, as bright as the chart.
+    calibrated: List[ChartColor]
+    #: False for patches that are covered or too bright.
+    used: List[bool]
+    #: Shares of the other two channels, see `CalibrationLight`.
+    matrix: List[float]
+    #: Differences to the chart as CIEDE2000, None for patches that were not used.
+    differences: List[Optional[float]]
+    average: float
+    worst: float
+    #: The average with the white balance alone.
+    before: float
+    warnings: List[ChartWarning]
+    #: Encoded sRGB, to show the chart as it should be, as it is, and calibrated.
+    shown_wanted: List[ChartColor]
+    shown_measured: List[ChartColor]
+    shown_calibrated: List[ChartColor]
+
+
+class ColorChartOut(BaseModel):
+    #: Why no chart was found. "other-chart": there is one of another kind.
+    miss: Optional[Literal["nothing", "other-chart"]] = None
+    corners: Optional[List[Tuple[float, float]]] = None
+    #: None if there is no chart, or the corners do not fit one.
+    reading: Optional[ChartReading] = None
+    #: Whether it was read in a RAW file. Only these can calibrate a camera.
+    raw: bool
+    camera: Optional[str] = None
+    #: Of the light on the chart, in kelvin.
+    kelvin: Optional[float] = None
+    #: For `Development.neutral`.
+    neutral: Optional[ChartColor] = None
+    #: For `CalibrationDocument`.
+    from_xyz: Optional[List[ChartColor]] = None
+    to_rec2020: Optional[List[ChartColor]] = None
+
+
+class SavedLight(CalibrationLight):
+    label: Optional[Annotated[str, Field(max_length=60)]] = None
+    edition: ChartEdition = "current"
+    average: Optional[float] = Field(default=None, ge=0, le=1000)
+    worst: Optional[float] = Field(default=None, ge=0, le=1000)
+    before: Optional[float] = Field(default=None, ge=0, le=1000)
+
+
+_ThreeRows = Annotated[List[ChartColor], Field(min_length=3, max_length=3)]
+
+
+class CalibrationDocument(BaseModel):
+    lights: List[SavedLight] = Field(min_length=1, max_length=8)
+    #: How the RAW reader sees the camera, for camera profiles of other programs.
+    from_xyz: Optional[_ThreeRows] = None
+    to_rec2020: Optional[_ThreeRows] = None
+
+
+class ChartPair(BaseModel):
+    """The same chart in the same light, once by the camera and once on film."""
+
+    #: Linear Rec. 2020, `ChartReading.calibrated` of the camera.
+    camera: Optional[ChartColors] = None
+    #: Linear Rec. 2020, `ChartReading.colors` of the finished picture.
+    picture: Optional[ChartColors] = None
+    #: False for patches that are covered or too bright.
+    camera_used: PatchesUsed = Field(default_factory=lambda: [True] * 24)
+    picture_used: PatchesUsed = Field(default_factory=lambda: [True] * 24)
+    #: The photos, to find them again.
+    camera_photo: Optional[UUID] = None
+    picture_photo: Optional[UUID] = None
+
+
+class FilmDocument(BaseModel):
+    """A profile of a film. Without `look`, it is not finished yet."""
+
+    film: Annotated[str, Field(max_length=80)] = ""
+    light: Annotated[str, Field(max_length=80)] = ""
+    #: "raw" profiles develop RAW photos. "picture" compares finished pictures, and is
+    #: only useful as a lookup table.
+    source: Literal["raw", "picture"] = "raw"
+    charts: List[ChartPair] = Field(default_factory=list, max_length=30)
+    look: Optional[LookValues] = None
+    #: How many stops brighter the film was exposed than the camera.
+    exposure: float = Field(default=0.0, ge=-12, le=12)
+    color: bool = True
+    average: Optional[float] = Field(default=None, ge=0, le=1000)
+    worst: Optional[float] = Field(default=None, ge=0, le=1000)
+    before: Optional[float] = Field(default=None, ge=0, le=1000)
+
+
+class FilmFitIn(BaseModel):
+    charts: List[ChartPair] = Field(min_length=1, max_length=30)
+    source: Literal["raw", "picture"] = "raw"
+    #: Whether the film has colors. Found out if missing.
+    color: Optional[bool] = None
+
+
+class FilmFitOut(BaseModel):
+    look: LookValues
+    color: bool
+    average: float
+    worst: float
+    #: With the standard profile instead.
+    before: float
+    #: Of each chart, relative to what the camera saw.
+    exposures: List[float]
+    exposure: float
+    #: Encoded sRGB per chart and used patch: the film, and what the profile makes.
+    wanted: List[List[ChartColor]]
+    shown: List[List[ChartColor]]
+
+
+class ColorProfileIn(BaseModel):
+    name: ProfileName
+    kind: Literal["calibration", "film"]
+    camera: Optional[str] = Field(default=None, max_length=200)
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+
+    @model_validator(mode="after")
+    def _has_its_document(self) -> "ColorProfileIn":
+        wanted, other = self.calibration, self.film
+        if self.kind == "film":
+            wanted, other = other, wanted
+        if wanted is None or other is not None:
+            raise ValueError("Give the document of this kind of profile")
+        return self
+
+
+class ColorProfilePatch(BaseModel):
+    name: Optional[ProfileName] = None
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+
+
+class ColorProfileOut(BaseModel):
+    id: UUID
+    name: str
+    kind: Literal["calibration", "film"]
+    camera: Optional[str] = None
+    calibration: Optional[CalibrationDocument] = None
+    film: Optional[FilmDocument] = None
+    created_at: datetime
+
+
+class LookupTableOut(BaseModel):
+    id: UUID
+    name: str
+    #: For `LookupTableSettings.externalId`.
+    content: str
+    source: Literal["file", "edits", "film"]
+    created_at: datetime
+
+
+class LookupTableOfEdits(BaseModel):
+    name: ProfileName
+    adjustments: QuickFixAdjustments
+
+
+class LookupTableName(BaseModel):
+    name: ProfileName
+
+
 class PhotoRegionIn(BaseModel):
     """A part of a photo, as fractions of the finished photo."""
 
@@ -2380,6 +2842,8 @@ class LookAdjustments(QuickFixAdjustments):
         if not isinstance(value, dict):
             return value
         framing = {"film", "crop", "geometry", "distortion", "retouch"}
+        # And these on the camera and the light.
+        framing |= {"calibration", "neutral"}
         return {key: item for key, item in value.items() if key not in framing}
 
     @field_validator("layers")
@@ -2425,6 +2889,37 @@ class MapArea(BaseModel):
     west: float = Field(..., ge=-180, le=180)
     north: float = Field(..., ge=-90, le=90)
     east: float = Field(..., ge=-180, le=180)
+
+
+def _is_storable(text: str) -> str:
+    # PostgreSQL refuses this character, with an error of the server.
+    if "\0" in text:
+        raise ValueError("Text must not contain a null character")
+    return text
+
+
+_FilterText = Annotated[str, AfterValidator(_is_storable)]
+
+
+class LibraryFilters(BaseModel):
+    """The kinds of values in ``filters`` of the library.
+
+    What else is wrong with a value is told where it becomes a condition.
+    """
+
+    search: Optional[_FilterText] = None
+    types: Optional[List[str]] = None
+    ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
+    labels: Optional[List[ColorLabel]] = None
+    cameras: Optional[List[_FilterText]] = None
+    lenses: Optional[List[_FilterText]] = None
+    things: Optional[List[_FilterText]] = None
+    subjects: Optional[List[str]] = None
+    ids: Optional[List[str]] = None
+    dateFrom: Optional[str] = None
+    dateTo: Optional[str] = None
+    only: Optional[str] = None
+    origin: Optional[str] = None
 
 
 class AlbumFilters(BaseModel):
@@ -2525,6 +3020,8 @@ class GalleryOut(BaseModel):
     selection: bool
     selection_limit: Optional[int]
     selection_sent_at: Optional[UtcDatetime]
+    #: It was sent, and the owner has not looked at it.
+    selection_new: bool
     #: How many photos visitors have chosen.
     chosen: int
 
@@ -2665,3 +3162,449 @@ class MergedPhoto(BaseModel):
     images: list[str] = []
     # Both sides had changed the edits. This version of the photo keeps the earlier.
     version: Optional[str] = None
+
+
+# --- other computers that help this server ---
+
+HelperKind = Literal["develop", "recognize", "render", "combine"]
+
+
+class HelperProgram(BaseModel):
+    """What a helper calculates with."""
+
+    version: str = Field(max_length=40)
+    source: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+
+
+class HelperConnect(HelperProgram):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(max_length=200)
+
+
+class HelperLogin(BaseModel):
+    id: UUID
+    name: str
+    token: str
+    # Lets the helper notice when somebody else answers at this address.
+    identity: str
+
+
+class HelperHello(HelperProgram):
+    protocol: int
+    hardware_address: Optional[str] = Field(
+        default=None, pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    )
+
+
+class HelperWelcome(BaseModel):
+    name: str
+    version: str
+    # False if the helper needs another version to get work.
+    fits: bool
+    max_megapixels: int
+    renew_seconds: int
+
+
+class HelperClaimIn(BaseModel):
+    kind: str = Field(max_length=20)
+
+
+class AtHome(BaseModel):
+    key: str
+    size: int
+    sha256: str
+
+
+class HelperTask(BaseModel):
+    id: UUID
+    kind: str
+    details: Dict[str, Any]
+    files: list[str]
+    #: Where the file `original` is in the storage at home, if it is there.
+    original_at_home: Optional[AtHome] = None
+
+
+class HelperClaim(BaseModel):
+    work: Optional[HelperTask] = None
+    refused: Optional[Literal["outdated", "paused", "off", "resting"]] = None
+    retry_seconds: float = 0
+
+
+class HelperFinish(BaseModel):
+    state: Literal["done", "failed", "back"]
+    reason: Optional[str] = Field(default=None, max_length=500)
+    answer: Dict[str, Any] = {}
+
+
+class HelperFinished(BaseModel):
+    # False if somebody else has the work by now, or the answer was refused.
+    stored: bool
+
+
+class HelperCode(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class HelperWorkOut(BaseModel):
+    kind: HelperKind
+    enabled: bool
+    in_work: int
+    done_today: int
+    # Why it gets nothing at the moment, after several failures.
+    rests_until: Optional[datetime] = None
+    problem: Optional[str] = None
+
+
+class HelperOut(BaseModel):
+    id: UUID
+    name: str
+    system: Optional[str]
+    version: Optional[str]
+    ip_address: Optional[str]
+    state: Literal["working", "ready", "paused", "outdated", "resting", "away"]
+    created_at: datetime
+    last_seen_at: Optional[datetime]
+    # Whether the server knows its network card.
+    can_be_woken: bool
+    # Whether the server may do it on its own.
+    wakes: bool
+    woken_at: Optional[datetime]
+    work: list[HelperWorkOut]
+
+
+class WorkOut(BaseModel):
+    kind: HelperKind
+    waiting: int
+    in_work: int
+    # Of the server itself.
+    in_work_here: int
+    done_today: int
+    done_today_here: int
+    failed: int
+    # The first of those that belong to the owner.
+    failed_photos: list[BrokenPhoto]
+    seconds_left: Optional[int] = None
+
+
+class DevicesOut(BaseModel):
+    name: str
+    version: str
+    # Whether the server works as well while helpers do.
+    server_helps: bool
+    helpers: list[HelperOut]
+    work: list[WorkOut]
+
+
+class BackupOut(BaseModel):
+    """How safe the database is, for the owner."""
+
+    made_at: Optional[datetime] = None
+    size: Optional[int] = None
+    photos: Optional[int] = None
+    folder: Optional[str] = None
+    # Whether server and backups are on one disk, which can break.
+    same_disk: Optional[bool] = None
+    running: bool = False
+    problem: Optional[str] = None
+    interval_hours: int
+    late: bool = False
+
+
+class HelperChange(BaseModel):
+    name: Optional[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+        ]
+    ] = None
+    paused: Optional[bool] = None
+    wakes: Optional[bool] = None
+    # Kinds that are not named stay as they are.
+    kinds: Dict[HelperKind, bool] = {}
+
+
+class ServerHelps(BaseModel):
+    server_helps: bool
+
+
+class TryAgain(BaseModel):
+    kind: HelperKind
+
+
+class Helping(BaseModel):
+    """This computer as a helper of another server. Only in the desktop application."""
+
+    available: bool
+    connected: bool = False
+    # The server does not want its help any more.
+    removed: bool = False
+    # What this computer would be called.
+    name: str = ""
+    server: Optional[str] = None
+    active: bool = True
+    with_computer: bool = False
+    state: Optional[
+        Literal[
+            "connecting",
+            "ready",
+            "working",
+            "paused",
+            "resting",
+            "outdated",
+            "unreachable",
+            "foreign",
+            "removed",
+            "stopped",
+            "paused_here",
+            "off_hours",
+        ]
+    ] = None
+    in_work: int = 0
+    done: int = 0
+    failed: int = 0
+    version: str = ""
+    server_version: Optional[str] = None
+    problem: Optional[str] = None
+    # Paused at this computer, such as next to the clock of Windows.
+    paused: bool = False
+    # When it helps, such as "22:00-07:00". Null for all hours.
+    hours: Optional[str] = None
+    # Whether it may use the graphics card, and what became of that.
+    graphics: bool = False
+    graphics_state: Optional[Literal["untried", "used", "unusable"]] = None
+    graphics_note: Optional[str] = None
+
+
+class HelpingConnect(BaseModel):
+    server: str = Field(min_length=1, max_length=300)
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=50)
+    with_computer: bool = True
+
+
+class HelpingChange(BaseModel):
+    active: Optional[bool] = None
+    with_computer: Optional[bool] = None
+    graphics: Optional[bool] = None
+    paused: Optional[bool] = None
+    # Null for all hours.
+    hours: Optional[str] = Field(
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$"
+    )
+
+    @field_validator("hours")
+    @classmethod
+    def _are_hours(cls, hours: str | None) -> str | None:
+        if hours and hours[:5] == hours[6:]:
+            raise ValueError("Both times are the same.")
+        return hours
+
+
+class HelpingEnded(BaseModel):
+    # False if the server did not answer. It still shows this computer then.
+    server_knows: bool
+
+
+# --- the storage at home, see docs/home-storage.md ---
+
+
+class StorageConnect(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(max_length=200)
+    #: Of the curve P-256, in base64. The other part stays there.
+    public_key: str = Field(min_length=80, max_length=400)
+    #: Of the folder with the originals, see `originals.MARKER`.
+    folder_mark: str = Field(pattern=r"^[0-9a-f]{32}$")
+    #: Of a random number that it only shows after it knows the one of the server.
+    commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
+    version: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+    protocol: int
+
+
+class StorageLogin(BaseModel):
+    id: UUID
+    name: str
+    #: Public key of this server. The storage talks to no other one.
+    identity: str
+    #: Random. Both numbers and keys give the words that somebody compares.
+    number: str
+
+
+class StorageNumber(BaseModel):
+    number: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class HomeLimits(BaseModel):
+    """Set at home. This server can only look at them."""
+
+    read_bytes_a_day: int = Field(ge=0)
+    aside_a_day: int = Field(ge=0)
+    reserve_bytes: int = Field(ge=0)
+
+
+class StorageStatus(BaseModel):
+    state: Literal["connected", "drive_gone", "taken_over", "full", "stopped"]
+    free: Optional[int] = Field(default=None, ge=0)
+    total: Optional[int] = Field(default=None, ge=0)
+    limits: Optional[HomeLimits] = None
+    #: Deleted photos that wait until somebody at home agrees.
+    must_agree: int = Field(default=0, ge=0)
+
+
+class StorageHello(BaseModel):
+    version: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+    protocol: int
+    folder_mark: str = Field(pattern=r"^[0-9a-f]{32}$")
+    status: StorageStatus
+
+
+class StorageWelcome(BaseModel):
+    version: str
+    protocol: int
+    #: False if one of both has to be updated.
+    fits: bool
+    #: False until the owner has compared the words.
+    confirmed: bool
+
+
+class StorageAsk(BaseModel):
+    #: The kinds it would do now. Leaves out those over its limits.
+    accepts: list[str] = Field(max_length=20)
+    #: Orders that it has. All others were lost on the way.
+    works_on: list[UUID] = Field(default_factory=list, max_length=100)
+    status: StorageStatus
+
+
+class StorageOrder(BaseModel):
+    #: JSON as a text, as exactly this was signed. Null if there is nothing to do.
+    order: Optional[str] = None
+    signature: Optional[str] = None
+
+
+class StorageAnswer(BaseModel):
+    #: `other`: the file with this name is not the one of the order.
+    state: Literal["done", "missing", "taken", "other", "refused"]
+    reason: Optional[str] = Field(default=None, max_length=300)
+    size: Optional[int] = Field(default=None, ge=0)
+    sha256: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class StorageHeard(BaseModel):
+    #: What was wrong with the answer.
+    problem: Optional[str] = None
+
+
+class HomeCodeIn(OwnPassword):
+    #: The storage whose place the new one takes, for example after a new NAS.
+    replaces: Optional[UUID] = None
+
+
+class HomeProblem(BaseModel):
+    asset_id: UUID
+    name: str
+    problem: Literal["missing", "damaged"]
+
+
+class StorageAgentOut(BaseModel):
+    id: UUID
+    name: str
+    #: Others only have copies.
+    is_main: bool
+    state: Literal[
+        "unconfirmed",
+        "connected",
+        "away",
+        "drive_gone",
+        "taken_over",
+        "full",
+        "stopped",
+    ]
+    #: Only until they were compared.
+    words: Optional[str]
+    system: Optional[str]
+    version: Optional[str]
+    ip_address: Optional[str]
+    last_seen_at: Optional[datetime]
+    stored: int
+    stored_bytes: int
+    #: Originals that this server does not have any more.
+    only_there: int
+    waiting: int
+    free_bytes: Optional[int]
+    total_bytes: Optional[int]
+    limits: Optional[HomeLimits]
+    must_agree: int
+    last_backup_at: Optional[datetime]
+    problems: list[HomeProblem]
+
+
+class HomeStorageOut(BaseModel):
+    only_at_home: bool
+    server_nearly_full: bool
+    agents: list[StorageAgentOut]
+
+
+class HomeStorageChange(BaseModel):
+    only_at_home: bool
+
+
+class StorageAgentChange(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class HomeWaiting(BaseModel):
+    """What everybody may know: which of their own photos are not at home yet."""
+
+    connected: bool
+    there: bool = False
+    last_seen_at: Optional[datetime] = None
+    asset_ids: list[UUID] = Field(default_factory=list)
+
+
+class PhotoReading(BaseModel):
+    """What `services/photo_readings.py` finds at home."""
+
+    width: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    height: Optional[int] = Field(default=None, ge=1, le=1_000_000)
+    taken_at: Optional[datetime] = None
+    pixel_hash: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    metadata: Optional[dict[str, Any]] = None
+    warnings: list[str] = Field(default_factory=list, max_length=50)
+
+
+class IncomingPhoto(BaseModel):
+    """A file that somebody has copied to the storage at home."""
+
+    #: The folder of an account, or empty for the owner.
+    account: str = Field(default="", max_length=200)
+    #: Below the one of the account, as the photo had it on its card.
+    folder: str = Field(default="", max_length=1000)
+    name: str = Field(min_length=1, max_length=250)
+    size: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    #: Not in the first request, which only asks whether the photo is new.
+    reading: Optional[PhotoReading] = None
+
+
+class IncomingAnswer(BaseModel):
+    """`new`: send its reading. `take`: put it at `key`, and say so. `known`: it should
+    be at `key`, if there is one."""
+
+    state: Literal["new", "take", "known", "refused"]
+    key: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class SignedAnswer(BaseModel):
+    #: JSON as a text, as exactly this was signed.
+    answer: str
+    signature: str
+
+
+class IncomingStored(BaseModel):
+    key: str = Field(max_length=1000)
+    size: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")

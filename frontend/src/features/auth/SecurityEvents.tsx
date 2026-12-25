@@ -18,6 +18,13 @@ const NAMES: Record<string, string> = {
   account_locked: 'Account locked',
   account_unlocked: 'Account unlocked',
   account_deleted: 'Account deleted',
+  helper_connected: 'Computer connected as a helper',
+  helper_removed: 'Helper removed',
+  storage_connected: 'Storage at home connected',
+  storage_stopped: 'Storage at home disconnected there',
+  storage_removed: 'Storage at home removed',
+  storage_only_home: 'Originals are kept only at home',
+  storage_also_here: 'Originals are kept on the server again',
 }
 
 /** What happened lately, for the question "was that me?". */
@@ -39,7 +46,7 @@ export default function SecurityEvents({
   })
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer py-3 font-semibold">{title}</summary>
+      <summary className="py-3 text-body font-semibold">{title}</summary>
       {!open ? null : error ? (
         <p role="alert" className="field-error">
           {error.message}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import multiprocessing
 import os
 import signal
@@ -18,7 +19,12 @@ if sys.argv[1:2] == ["--read-photos"]:
     os._exit(read_photos(sys.argv[2:]))
 
 # Not relative: PyInstaller runs this file as a script.
-from backend.desktop.environment import Preferences, default_data_dir, prepare
+from backend.desktop import database
+from backend.desktop.environment import (
+    default_data_dir,
+    prepare,
+    prepare_helper,
+)
 from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
 from backend.desktop.server import (
     LOCAL_PORT,
@@ -35,9 +41,22 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "menu"],
+        choices=[
+            "window",
+            "serve",
+            "helper",
+            "storage",
+            "restore",
+            "database",
+            "menu",
+        ],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
+        "helper: work on the photos of an Arciva on another computer. "
+        "storage: keep the originals of an Arciva that runs somewhere else, see "
+        "`arciva storage --help`. "
+        "restore: bring back the last backup, or take over from another server. "
+        "database: show where the database is, or move it to a faster disk. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
@@ -55,6 +74,46 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--browser", action="store_true", help="use the browser instead of a window"
+    )
+    helper = parser.add_argument_group("helper")
+    helper.add_argument("--server", help="address of the other Arciva")
+    helper.add_argument("--code", help="shown there in Settings, Devices")
+    helper.add_argument("--name", help="what this computer is called there")
+    helper.add_argument(
+        "--disconnect", action="store_true", help="end the connection for good"
+    )
+    helper.add_argument(
+        "--graphics",
+        choices=("on", "off"),
+        help="whether to use the graphics card. It is remembered",
+    )
+    helper.add_argument(
+        "--hours",
+        help='when it helps, such as "22:00-07:00", or "always". It is remembered',
+    )
+    helper.add_argument(
+        "--originals",
+        help="the folder of the storage at home, if this computer can open it, or "
+        '"none". It is remembered',
+    )
+    helper.add_argument("--try-graphics", action="store_true", help=argparse.SUPPRESS)
+    helper.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
+    restore = parser.add_argument_group("restore")
+    restore.add_argument(
+        "--from", dest="source", type=Path, help="the folder with the backups"
+    )
+    restore.add_argument("--list", action="store_true", help="only show the backups")
+    restore.add_argument(
+        "--replace", action="store_true", help="replace what this Arciva has"
+    )
+    place = parser.add_argument_group("database")
+    place.add_argument(
+        "--move-to", type=Path, help="a folder on a disk of this computer"
+    )
+    place.add_argument(
+        "--forget",
+        action="store_true",
+        help="use the usual folder again, without the database that is lost",
     )
     parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -76,9 +135,7 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
     except OSError as exc:
         print(f"Port {port} cannot be used: {exc}", file=sys.stderr)
         return 1
-    server = DesktopServer(
-        sock, Preferences(data_dir / "preferences.json"), network_port=None
-    )
+    server = DesktopServer(sock, data_dir, network_port=None)
     server.start()
     print(f"Arciva runs at http://localhost:{port}", flush=True)
     if host in ("127.0.0.1", "localhost"):
@@ -170,8 +227,7 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
     if sock:
-        preferences = Preferences(data_dir / "preferences.json")
-        server = DesktopServer(sock, preferences, network_port=port)
+        server = DesktopServer(sock, data_dir, network_port=port)
         server.start()
     url = f"http://127.0.0.1:{local_port}"
     if browser or not _show(url, data_dir, check):
@@ -186,11 +242,35 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
     return 0
 
 
+def _storage(arguments: list[str]) -> int:
+    """Has actions of its own, see `backend/storage_agent`."""
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--data-dir", type=Path)
+    known, _ = early.parse_known_args(arguments)
+    data_dir = (known.data_dir or default_data_dir()).expanduser().absolute()
+    prepare(data_dir / "storage")
+    from backend.storage_agent.__main__ import main as keep_originals
+
+    return keep_originals(arguments, data_dir)
+
+
+def _tell(message: str, *, in_window: bool) -> None:
+    print(message, file=sys.stderr)
+    if in_window and sys.platform == "win32" and getattr(sys, "frozen", False):
+        import ctypes
+
+        # The program with a window has no console.
+        ctypes.windll.user32.MessageBoxW(None, message, "Arciva", 0x10)
+
+
 def main(arguments: list[str] | None = None) -> int:
     # A program without a console has no output, which logging needs.
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    given = sys.argv[1:] if arguments is None else arguments
+    if given[:1] == ["storage"]:
+        return _storage(given[1:])
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.mode == "menu":
@@ -199,7 +279,46 @@ def main(arguments: list[str] | None = None) -> int:
         print(f"Added {add_to_menu()}")
         return 0
     data_dir = (options.data_dir or default_data_dir()).expanduser().absolute()
-    prepare(data_dir)
+    if options.mode == "helper":
+        if bool(options.server) != bool(options.code):
+            parser.error("--server and --code belong together")
+        if options.hours and options.hours != "always":
+            from backend.helper.hours import parse
+
+            try:
+                parse(options.hours)
+            except ValueError:
+                parser.error('--hours needs two times, such as "22:00-07:00"')
+        prepare_helper(data_dir)
+        if options.try_graphics:
+            from backend.helper.graphics import print_trial
+
+            return print_trial()
+        from backend.helper.__main__ import main as help_other
+
+        return help_other(
+            data_dir,
+            server=options.server,
+            code=options.code,
+            name=options.name,
+            disconnect=options.disconnect,
+            background=options.background,
+            graphics=options.graphics,
+            hours=options.hours,
+            originals=options.originals,
+        )
+    if options.mode == "database":
+        return database.run(data_dir, options.move_to, options.forget)
+    try:
+        folder = database.folder_to_start(data_dir)
+    except database.PlaceError as exc:
+        _tell(str(exc), in_window=options.mode == "window")
+        return 1
+    prepare(data_dir, folder)
+    if options.mode == "restore":
+        from backend.tools.restore_backup import bring_back
+
+        return asyncio.run(bring_back(options))
     if options.mode == "serve":
         return _serve(data_dir, options.host, options.port)
     return _window(data_dir, options.port, options.browser, options.check_window)

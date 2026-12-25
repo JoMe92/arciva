@@ -7,7 +7,10 @@ import { fetchImageHubAssets, type ImageHubAsset } from '../../../shared/api/hub
 import { ThemeProvider } from '../../../shared/theme'
 import ImportFromLibrary from '../components/ImportFromLibrary'
 
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }))
 vi.mock('../../../shared/api/hub', () => ({
+  FIRST_LIBRARY_PHOTOS: 100,
+  libraryStartPath: () => '/v1/image-hub/assets',
   fetchImageHubProjects: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),

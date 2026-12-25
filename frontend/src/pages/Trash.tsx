@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import ContextMenu from '../components/ContextMenu'
 import { menuPlace, type MenuPlace } from '../components/menuPlace'
 import NoticeBar from '../components/NoticeBar'
@@ -15,9 +16,6 @@ import { deleteForGood, fetchTrash, moveToTrash, restoreFromTrash } from '../sha
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useThumbSize } from '../shared/thumbSize'
 
-const buttonClass =
-  'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
-
 /** Deleted photos, until they are restored or deleted for good. */
 export default function Trash() {
   const { compact } = useCompactLayout()
@@ -26,7 +24,11 @@ export default function Trash() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirming, setConfirming] = useState<string[] | 'all' | null>(null)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<{ message: string; undoIds?: string[] } | null>(null)
+  const [notice, setNotice] = useState<{
+    message: string
+    failed?: boolean
+    undoIds?: string[]
+  } | null>(null)
 
   const query = useInfiniteQuery({
     queryKey: ['trash'],
@@ -58,7 +60,10 @@ export default function Trash() {
       setSelected(new Set())
       setNotice(done)
     } catch (error) {
-      setNotice({ message: `${failed} ${error instanceof Error ? error.message : ''}`.trim() })
+      setNotice({
+        message: `${failed} ${error instanceof Error ? error.message : ''}`.trim(),
+        failed: true,
+      })
     } finally {
       setBusy(false)
       setConfirming(null)
@@ -95,26 +100,29 @@ export default function Trash() {
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title="Trash" />
       <main className="safe-x flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2 lg:px-6 lg:pb-4 lg:pt-4">
+        <div className="page flex min-h-0 flex-1 flex-col gap-3 pb-0!">
           <div className="flex flex-wrap items-center gap-2">
             <div
               className={`min-w-0 flex-1 ${selectedIds.length ? 'basis-full sm:basis-52' : 'basis-52'}`}
             >
-              {compact ? null : <h1 className="text-2xl font-semibold tracking-tight">Trash</h1>}
-              <p className="text-sm text-[var(--text-muted,#6B645B)]" aria-live="polite">
-                {selectedIds.length
-                  ? `${selectedIds.length} selected`
-                  : total && days
-                    ? `${countLabel(total)}. Deleted for good after ${days} days.`
-                    : ''}
-              </p>
+              <PageTitle
+                hint={
+                  selectedIds.length
+                    ? `${selectedIds.length} selected`
+                    : total && days
+                      ? `${countLabel(total)}. Deleted for good after ${days} days.`
+                      : null
+                }
+              >
+                Trash
+              </PageTitle>
             </div>
             {selectedIds.length ? (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void restore(selectedIds)}
-                className={`${buttonClass} border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]`}
+                className="btn btn--primary btn--compact"
               >
                 Restore
               </button>
@@ -124,7 +132,7 @@ export default function Trash() {
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirming(selectedIds.length ? selectedIds : 'all')}
-                className={`${buttonClass} border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--danger,#C73A37)]`}
+                className="btn btn--danger-plain btn--compact"
               >
                 {selectedIds.length ? 'Delete for good' : 'Empty trash'}
               </button>
@@ -155,9 +163,9 @@ export default function Trash() {
                 pinch={compact}
                 gap={compact ? 4 : 12}
                 onScrollMetrics={handleScrollMetrics}
-                renderItem={(tile, _, width) => (
+                itemKey={(tile) => tile.id}
+                renderItem={(tile, _index, _passing, width) => (
                   <AssetTile
-                    key={tile.id}
                     tile={tile}
                     viewMode="grid"
                     compact={compact}
@@ -226,6 +234,7 @@ export default function Trash() {
           }
           primaryLabel={busy ? 'Deleting…' : 'Delete for good'}
           primaryDisabled={busy}
+          danger
         >
           <p className="text-sm">
             {countLabel(confirming === 'all' ? total : confirming.length)} will be deleted from the

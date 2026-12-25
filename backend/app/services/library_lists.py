@@ -1,0 +1,209 @@
+"""Which photos the library lists, and in which order. `library` has what they show."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
+from typing import Any, NamedTuple
+from uuid import UUID
+
+import numpy as np
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, union_all
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models, schemas
+from ..constants import VIDEO_FORMATS
+from ..db import engine
+from .assets import raw_columns
+from .pairing import library_pairs, stacks_pairs
+from .photo_index import PHOTO_DATE
+
+_ASSET = models.Asset
+
+
+class Page(NamedTuple):
+    ids: list[UUID]
+    #: Photos in the whole list.
+    total: int
+
+
+def in_period(start: datetime | None, end: datetime | None) -> ColumnElement[bool]:
+    """Photos from `start` until before `end`, on the clock of the camera.
+
+    The capture date alone finds them in an index. Only photos without one are looked
+    at for their import date.
+    """
+
+    def between(date: ColumnElement[Any]) -> list[ColumnElement[bool]]:
+        limits = [] if start is None else [date >= start]
+        return limits if end is None else [*limits, date < end]
+
+    return or_(
+        and_(_ASSET.taken_at.is_not(None), *between(_ASSET.taken_at)),
+        and_(_ASSET.taken_at.is_(None), *between(PHOTO_DATE)),
+    )
+
+
+def in_calendar(
+    year: int | None, month: int | None, day: int | None
+) -> list[ColumnElement[bool]]:
+    """Photos of a year, a month of it or a day. A day that does not exist has none."""
+    if year and (month or not day) and engine.dialect.name == "sqlite":
+        try:
+            start = datetime(year, month or 1, day or 1)
+        except ValueError:
+            return [_ASSET.id.is_(None)]
+        if day:
+            end = start + timedelta(days=1)
+        else:
+            end = datetime(year + (month or 12) // 12, (month or 12) % 12 + 1, 1)
+        return [in_period(start, end)]
+    parts = (("year", year), ("month", month), ("day", day))
+    return [func.extract(name, PHOTO_DATE) == value for name, value in parts if value]
+
+
+async def newest_page(
+    db: AsyncSession, photos: Select, *, limit: int, offset: int
+) -> Page:
+    """Photos of a list without filters, the newest first.
+
+    Photos with and without a capture date are both sorted in the index, but not
+    together. So only the beginning of each has to be read, however large the library.
+    """
+    total = await db.scalar(photos.with_only_columns(func.count())) or 0
+    if not limit:
+        return Page([], total)
+    parts = [
+        select(
+            photos.with_only_columns(_ASSET.id.label("id"), date.label("date"))
+            .where(condition)
+            .order_by(date.desc(), _ASSET.id)
+            .limit(offset + limit)
+            .subquery()
+        )
+        for condition, date in (
+            (_ASSET.taken_at.is_not(None), _ASSET.taken_at),
+            (_ASSET.taken_at.is_(None), PHOTO_DATE),
+        )
+    ]
+    both = union_all(*parts).subquery()
+    query = select(both.c.id).order_by(both.c.date.desc(), both.c.id)
+    ids = await db.scalars(query.limit(limit).offset(offset))
+    return Page(list(ids), total)
+
+
+async def sorted_page(
+    db: AsyncSession, photos: Select, *, limit: int, offset: int
+) -> Page:
+    """A page of any list that is sorted already, with one search for page and total."""
+    ids: list[UUID] = []
+    if limit:
+        counted = photos.add_columns(func.count().over()).limit(limit).offset(offset)
+        rows = (await db.execute(counted)).all()
+        if rows:
+            return Page([row[0] for row in rows], rows[0][1])
+        if not offset:
+            return Page([], 0)
+    everything = photos.order_by(None).subquery()
+    return Page(ids, await db.scalar(select(func.count()).select_from(everything)) or 0)
+
+
+_KINDS = {"RAW": 1, **dict.fromkeys(VIDEO_FORMATS, 2)}
+#: Added to the kind if a photo has no capture date.
+_IMPORT_DATE = 4
+
+
+def _milliseconds(times: Sequence[Any]) -> np.ndarray:
+    """Since 1970, of the text that SQLite has or of dates."""
+    if times and not isinstance(times[0], str):
+        times = [
+            time.astimezone(timezone.utc).replace(tzinfo=None) if time.tzinfo else time
+            for time in times
+        ]
+    return np.array(times, dtype="datetime64[us]").astype(np.int64) // 1000
+
+
+def _packed(values: np.ndarray | bytes) -> str:
+    data = values if isinstance(values, bytes) else values.tobytes()
+    return base64.b64encode(data).decode()
+
+
+def _hex(id_: Any) -> str:
+    return id_ if isinstance(id_, str) else id_.hex
+
+
+def _pack(
+    rows: Sequence[Any],
+    total: int,
+    pairs: dict[str, str],
+    members: set[str],
+) -> schemas.CompactPhotoList:
+    ids = [_hex(row[0]) for row in rows]
+    kinds = [
+        _KINDS.get((row[3] or "").upper(), 0) + (0 if row[1] else _IMPORT_DATE)
+        for row in rows
+    ]
+    paired = [place for place, id_ in enumerate(ids) if id_ in pairs]
+    return schemas.CompactPhotoList(
+        total=total,
+        count=len(ids),
+        ids=_packed(bytes.fromhex("".join(ids))),
+        times=_packed(_milliseconds([row[1] or row[2] for row in rows]).astype("<f8")),
+        kinds=_packed(bytes(kinds)),
+        paired=_packed(np.array(paired, dtype="<u4")),
+        pairs=_packed(bytes.fromhex("".join(pairs[ids[place]] for place in paired))),
+        members=_packed(
+            np.array([n for n, id_ in enumerate(ids) if id_ in members], dtype="<u4")
+        ),
+    )
+
+
+async def _all_pairs(
+    db: AsyncSession, user_id: UUID, project_id: UUID | None
+) -> dict[str, str]:
+    """What `library_json` says about the pairs of all photos."""
+    if not await stacks_pairs(db, user_id):
+        return {}
+    pairs: dict[str, str] = {}
+    if not project_id:
+        found = await library_pairs(db, user_id)
+        pairs = {photo.hex: pair.hex for photo, pair in found.items()}
+    link = models.ProjectAsset
+    linked = select(*raw_columns(link, "asset_id pair_id")).where(
+        link.user_id == user_id, link.pair_id.is_not(None)
+    )
+    if project_id:
+        linked = linked.where(link.project_id == project_id)
+    in_projects: dict[str, str] = {}
+    for photo, pair in await db.execute(linked):
+        photo, pair = _hex(photo), _hex(pair)
+        # Both photos of a pair must agree if they are paired in two projects.
+        in_projects[photo] = min(in_projects.get(photo, pair), pair)
+    return {**pairs, **in_projects}
+
+
+async def compact_list(
+    db: AsyncSession,
+    photos: Select,
+    *,
+    user_id: UUID,
+    offset: int,
+    project_id: UUID | None,
+    member_of: UUID | None,
+) -> schemas.CompactPhotoList:
+    """All photos of a sorted list from `offset`, with only what a grid needs."""
+    columns = raw_columns(_ASSET, "id taken_at created_at format")
+    rows = (await db.execute(photos.with_only_columns(*columns))).all()
+    members: set[str] = set()
+    if member_of:
+        link = models.ProjectAsset
+        found = await db.scalars(
+            select(*raw_columns(link, "asset_id")).where(
+                link.user_id == user_id, link.project_id == member_of
+            )
+        )
+        members = {_hex(id_) for id_ in found}
+    pairs = await _all_pairs(db, user_id, project_id)
+    return await asyncio.to_thread(_pack, rows[offset:], len(rows), pairs, members)

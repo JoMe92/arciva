@@ -16,6 +16,8 @@ An export creates new files with your edits. It works in a project and in the li
 
 One photo is delivered as an image file, several as a ZIP archive. On phones, up to ten photos are delivered as image files that you can pass on with **Share**. Finished exports can be downloaded for 24 hours, unless your server uses another time.
 
+If the [originals are at home](devices.md#originals-at-home), you can also choose **Store on the storage at home**. The files then go to the folder `arciva-exports` there, instead of a download.
+
 If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
 
 ## All settings
@@ -45,7 +47,7 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ## Print
 
-In a project, choose **Print** from the menu. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+In a project, choose **Share** at the top and then **Print**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
 
 ![The window Print with a preview of the page](images/print.webp "Print")
 
@@ -62,7 +64,7 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
-2. Choose **Share gallery** from the menu. On a phone in the library, it is under **More**.
+2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
 3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
@@ -85,7 +87,7 @@ A client or friend can mark the photos they want, for example for prints or a ph
 2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
 3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
 
-Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
+When a selection arrives, a number appears at **Library**, until you have looked at it. Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
 
 All visitors of a link share one selection. If several people should choose on their own, share a gallery with each of them.
 
@@ -95,7 +97,7 @@ If you run a reverse proxy, its log contains the full links. Arciva leaves the s
 
 ## Social media image
 
-In a project, choose **Social media image** from the menu. It places the photo on a background without cutting it off. Choose 4:5, 1:1, 1.91:1 or 9:16, and white, black, charcoal, sand or your own colour. **Border** leaves more space around the photo. Videos cannot be used.
+In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. On a phone, it is also in the menu **⋮**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
 
 If several photos are selected, choose between:
 
@@ -109,7 +111,7 @@ If several photos are selected, choose between:
 A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage, book or film** from the menu. On a phone in the library, it is under **More**.
+2. Choose **New collage, book or film**: in a project under **Share** at the top, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 
@@ -132,7 +134,7 @@ If a photo of a draft is moved to the trash, its place stays empty until you res
 
 ### Photo books
 
-1. Select photos, and choose **New collage, book or film** from the menu.
+1. Select photos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Photo book** and a format. The title you enter goes on the cover.
 3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
 4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
@@ -146,22 +148,25 @@ A book can have 100 pages. Ask your print shop for the exact size of its pages, 
 
 ### Films
 
-A film shows your photos one after another, as a video for phones, televisions and social media.
+A film shows your photos and videos one after another, as a video for phones, televisions and social media.
 
 ![A film with its settings](images/film.webp "A film of twelve photos")
 
-1. Select photos, and choose **New collage, book or film** from the menu.
+1. Select photos and videos, and choose **New collage, book or film**, in a project under **Share**.
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
-3. Every photo becomes a page. On a page you can add text and more photos, as in a collage.
+3. Every photo and every video becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.
 5. Choose **Export**, then **Film (MP4)**.
 
 - **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
 - **Transition** lets the pages fade into each other, or changes them at once.
 - **Slow movement** makes the pages a little larger or smaller while they are shown.
-- **Add photos** makes a new page for each photo.
+- **Add photos or videos** makes a new page for each of them.
+- **Add music** chooses a song from a file: MP3, M4A, AAC, FLAC, OGG, Opus or WAV, up to 100 MB. You can choose where it begins and how loud it is. It is played again if the film is longer, and gets quieter at the end. Arciva keeps your music for other films. Use only music that you may use, above all if you publish the film.
 
-The film has Full HD, 30 pictures a second and no sound. Add music in the app where you post it. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
+**Videos:** a page takes as long as its video, up to 60 seconds. Choose the video on the page to set where it **begins** and its **volume**. **Another time for this page** ends it earlier. If the page is longer than the video, its last picture stays. Music gets quieter while a video can be heard. A page can have one video.
+
+The film has Full HD and 30 pictures a second. The server needs some time for it, on a Raspberry Pi several minutes for each minute of film.
 
 ## Download all originals
 

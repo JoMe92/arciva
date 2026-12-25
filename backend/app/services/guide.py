@@ -17,9 +17,14 @@ class Topic(NamedTuple):
     place: Page | Literal["project", "photo"]
     #: What to press there, one after the other. Large and small screens may skip some.
     press: tuple[str, ...] = ()
+    #: The part of the settings.
+    section: Literal["ai", "photos"] | None = None
 
 
 _MORE = "More actions"
+#: Wide screens have menus of their own for the photos.
+_PHOTOS = f"Actions for these photos|{_MORE}"
+_SHARE = f"Share and print|{_MORE}"
 
 TOPICS: dict[str, Topic] = {
     "basics": Topic(
@@ -31,7 +36,7 @@ TOPICS: dict[str, Topic] = {
         "projects",
     ),
     "import": Topic(
-        "Library: “Import photos”. In a project: “Import Photos” in the sidebar, on "
+        "Library: “Import photos”. In a project: “Import photos” in the sidebar, on "
         "phones “Import” above the photos. On computers whole folders and drag and drop "
         "work too. JPEG, PNG, TIFF, HEIC, AVIF and RAW are read. Exact duplicates are "
         "kept once. The import goes on while other pages are open. With the app "
@@ -49,9 +54,12 @@ TOPICS: dict[str, Topic] = {
     ),
     "find": Topic(
         "“Search photos” in the library searches names, cameras, dates, projects and "
-        "what the photos show; with the AI functions on, whole questions work as well. "
+        "what the photos show. “Search by meaning” takes whole questions, also with a "
+        "date, stars or a name (Anna on the beach, summer 2024), if the AI functions or "
+        "“Find animals and things” in the settings are on. “Photos that look like this” "
+        "is in the info of a photo. "
         "“Filters” has stars, color, camera, lens and file type. “Dates” groups by day. "
-        "Each project has its own “Filters” with search and order.",
+        "Each project has its own “Filters” with search, and “Sort” above the photos.",
         "library",
         ("Search photos",),
     ),
@@ -95,12 +103,12 @@ TOPICS: dict[str, Topic] = {
         ("Edit", "Crop", "Crop photo"),
     ),
     "copy edits": Topic(
-        "Open the edited photo, “More actions”, “Copy edits”. Select the others and "
-        "choose “Paste edits” there (keys C and V). Crops stay. To keep a style for "
-        "later, open “Looks” under “Edit” and save it with a name; there are built-in "
-        "looks as well.",
+        "Open the edited photo, “Actions” below it (on phones “More actions”), “Copy "
+        "edits”. Select the others and choose “Paste edits” there (keys C and V). "
+        "Crops stay. To keep a style for later, open “Looks” under “Edit” and save it "
+        "with a name; there are built-in looks as well.",
         "photo",
-        (_MORE, "Copy edits"),
+        (_PHOTOS, "Copy edits"),
     ),
     "film": Topic(
         "“Film studio” above the photos of a project (on phones in “More actions”) is a "
@@ -122,6 +130,24 @@ TOPICS: dict[str, Topic] = {
         "photo",
         ("Edit", "Looks", "Match a picture"),
     ),
+    "color chart": Topic(
+        "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "
+        "project, “Edit”, “Profile”, “Use a color chart…”: the camera is calibrated, for "
+        "this photo, the selected ones, or all of this camera. “New film profile” on the "
+        "page “Color profiles” of the library compares photos of the chart by a camera "
+        "and on film, and gives other photos the colors of the film. Nothing changes "
+        "until it is applied.",
+        "library",
+        ("Color profiles",),
+    ),
+    "lookup tables": Topic(
+        "Open a photo in a project, “Edit”, “Lookup Table”: “Import a lookup table…” "
+        "takes .cube, .3dl and HaldCLUT files (LUTs), “Strength” makes them weaker, and "
+        "the colors of the photo can be saved as a table. “Color profiles” in the "
+        "library renames, deletes and downloads them.",
+        "photo",
+        ("Edit", "Lookup Table"),
+    ),
     "versions": Topic(
         "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
         "them. Then edit on, for example in black and white, and save that as well. A "
@@ -131,26 +157,28 @@ TOPICS: dict[str, Topic] = {
         ("Edit", "Versions"),
     ),
     "turn": Topic(
-        "“More actions” has “Turn left”, “Turn right” and “Turn upright”, which finds "
-        "the right way by itself. In the library, select photos for the same actions. "
-        "It applies in all projects.",
+        "“Actions” below the photos (on phones “More actions”) has “Turn left”, “Turn "
+        "right” and “Turn upright”, which finds the right way by itself. "
+        "In the library, select photos for the same actions. It applies in all projects.",
         "photo",
-        (_MORE, "Turn upright"),
+        (_PHOTOS, "Turn upright"),
     ),
     "dates": Topic(
-        "Open or select photos, “More actions”, “Change capture date”: “Set” one date, "
+        "Open or select photos, “Actions” (on phones “More actions”), “Change capture "
+        "date”: “Set” one date, "
         "“Move” by days, hours and minutes for a camera with a wrong clock, or “From "
         "file” to return to the original date. The file itself does not change.",
         "photo",
-        (_MORE, "Change capture date"),
+        (_PHOTOS, "Change capture date"),
     ),
     "texts": Topic(
-        "Open or select photos, “More actions”, “Title and keywords”. One photo shows "
+        "Open or select photos, “Actions” (on phones “More actions”), “Title and "
+        "keywords”. One photo shows "
         "its title, caption, keywords and copyright; for several, filled fields are set "
         "for all and keywords can be added or removed. The search finds them and "
         "exports contain them. The original file does not change.",
         "photo",
-        (_MORE, "Title and keywords"),
+        (_PHOTOS, "Title and keywords"),
     ),
     "export": Topic(
         "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "
@@ -161,10 +189,11 @@ TOPICS: dict[str, Topic] = {
         ("Export",),
     ),
     "social media": Topic(
-        "Open a photo in a project, “More actions”, “Social media image”: puts it on a "
-        "background in the format of a post or story.",
+        "Open a photo in a project, “Share” (on phones “More actions”), “Social media "
+        "image”: puts it on a background in the format of a post or story, or with "
+        "“Fill” cuts it to fill the format. Drag the photo to choose the section.",
         "photo",
-        (_MORE, "Social media image"),
+        (_SHARE, "Social media image"),
     ),
     "similar": Topic(
         "“Similar photos” in the library shows groups that look nearly the same and "
@@ -173,7 +202,8 @@ TOPICS: dict[str, Topic] = {
         (_MORE, "Similar photos"),
     ),
     "trash": Topic(
-        "“Move to trash” is in “More actions” and in the library. The trash is reached "
+        "“Move to trash” is in “Actions” below the photos of a project, on phones in "
+        "“More actions”, and in the library. The trash is reached "
         "from the library. “Restore” brings photos back with their projects and edits; "
         "“Delete for good” frees the space. After 30 days photos are deleted by "
         "themselves. Only the user can delete for good, not the assistant.",
@@ -185,19 +215,24 @@ TOPICS: dict[str, Topic] = {
         "imported, a folder for each day, without edits.",
         "settings",
         ("Download",),
+        section="photos",
     ),
     "storage": Topic(
         "Settings, “Storage”: how much of the disk is used and free, and about how many "
         "more photos fit. To make space, delete photos in the trash with “Delete for "
         "good”; removing them from a project frees nothing.",
         "settings",
+        section="photos",
     ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
         "“Use AI ratings”. A small version of each photo goes to the provider and counts "
-        "towards the user's plan. “Analyze” does the same for older photos.",
+        "towards the user's plan. “Analyze” does the same for older photos. “Search by "
+        "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
+        "own TensorX key, which is billed there.",
         "settings",
+        section="ai",
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "

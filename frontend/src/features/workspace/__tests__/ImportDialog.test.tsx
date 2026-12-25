@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { linkAssetsToProject } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
+import { takeDropped } from '../../../shared/droppedFiles'
 import ImportDialog from '../components/ImportDialog'
 
 let selectFromLibrary: (photos: ImageHubAsset[]) => void
@@ -108,4 +109,130 @@ it('adds photos of the library with their edits from other projects', async () =
     assetIds: ['a'],
     inheritLatest: true,
   })
+})
+
+const folder = (name: string, children: object[]) => ({
+  kind: 'directory',
+  name,
+  values: async function* () {
+    yield* children
+  },
+})
+const inFolder = (name: string, ready: Promise<unknown> = Promise.resolve()) => ({
+  kind: 'file',
+  name,
+  getFile: () => ready.then(() => file(name)),
+})
+const withPicker = async (picker: () => Promise<unknown>, test: () => Promise<void>) => {
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal('showDirectoryPicker', picker)
+  try {
+    await test()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+}
+
+it('shows how far it is while it reads a folder, and then the folders', async () => {
+  let goOn = () => {}
+  const slow = new Promise<void>((resolve) => (goOn = resolve))
+  const year = folder('2026', [
+    folder('06', [inFolder('3.jpg', slow)]),
+    folder('05', [inFolder('2.jpg'), inFolder('1.jpg')]),
+  ])
+  await withPicker(
+    async () => year,
+    async () => {
+      const { onFiles } = setup()
+      fireEvent.click(screen.getByText('A whole folder'))
+      expect(await screen.findByText('Reading the folder…')).toBeInTheDocument()
+      expect(screen.getByText(/files found/)).toBeInTheDocument()
+      goOn()
+      expect(await screen.findByRole('button', { name: 'Import 3 photos' })).toBeEnabled()
+      expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+        '2026/05',
+        '2026/06',
+      ])
+      fireEvent.click(button('Import 3 photos'))
+      expect(onFiles.mock.lastCall?.[0].map(({ name }: File) => name)).toEqual([
+        '1.jpg',
+        '2.jpg',
+        '3.jpg',
+      ])
+    }
+  )
+})
+
+it('begins with a folder that was dropped on the page', async () => {
+  const photo = {
+    isFile: true,
+    fullPath: '/2026/1.jpg',
+    file: (resolve: (file: File) => void) => resolve(file('1.jpg')),
+  }
+  const portions = [[photo], []]
+  const entry = {
+    isDirectory: true,
+    fullPath: '/2026',
+    createReader: () => ({
+      readEntries: (resolve: (entries: object[]) => void) => resolve(portions.shift()!),
+    }),
+  }
+  const data = { files: [], items: [{ webkitGetAsEntry: () => entry }] }
+  render(
+    <ImportDialog
+      dropped={takeDropped(data as unknown as DataTransfer)}
+      onClose={vi.fn()}
+      onFiles={vi.fn()}
+    />
+  )
+  expect(screen.getByText('Reading the folder…')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Import 1 photo' })).toBeEnabled()
+})
+
+it('stops reading a folder on request', async () => {
+  let goOn = () => {}
+  const slow = new Promise<void>((resolve) => (goOn = resolve))
+  await withPicker(
+    async () => folder('2026', [inFolder('1.jpg', slow)]),
+    async () => {
+      setup()
+      fireEvent.click(screen.getByText('A whole folder'))
+      await screen.findByText('Reading the folder…')
+      fireEvent.click(button('Cancel'))
+      goOn()
+      await new Promise((done) => setTimeout(done, 20))
+      expect(screen.getByText('A whole folder')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Import 1/ })).toBeNull()
+    }
+  )
+})
+
+it('says so when the browser opens no folder', async () => {
+  await withPicker(
+    async () => {
+      throw new DOMException('', 'AbortError')
+    },
+    async () => {
+      setup()
+      fireEvent.click(screen.getByText('A whole folder'))
+      expect(await screen.findByText(/No folder was opened/)).toBeInTheDocument()
+    }
+  )
+})
+
+it('explains what the browser does if it reads the folder itself', () => {
+  setup()
+  fireEvent.click(screen.getByText('A whole folder'))
+  expect(screen.getByText('Waiting for the browser…')).toBeInTheDocument()
+  fireEvent(screen.getByLabelText('Folder to import'), new Event('cancel'))
+  expect(screen.getByText('A whole folder')).toBeInTheDocument()
+})
+
+it('shows only some of thousands of photos at once', () => {
+  const { choose } = setup()
+  choose(Array.from({ length: 1300 }, (_, index) => file(`${index}.jpg`)))
+  expect(button('Import 1,300 photos')).toBeEnabled()
+  expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(120)
+  fireEvent.click(button('Show more (1,180 left)'))
+  expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(360)
 })

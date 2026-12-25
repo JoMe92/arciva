@@ -20,6 +20,7 @@ import {
   MergeIcon,
   PanoramaIcon,
   StackIcon,
+  ImportIcon,
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -28,6 +29,9 @@ import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
+import { openHelp } from '../../../shared/help'
+import { usePageTitle } from '../../../shared/hooks/usePageTitle'
+import HelpIcon from '../../../shared/icons/HelpIcon'
 import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
@@ -37,9 +41,9 @@ import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
+import { apart, photoItems, shareItems, usable, type PhotoActions } from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
-import type { MergeKind } from '../../../shared/api/photoMerges'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 
@@ -65,36 +69,22 @@ export function TopBar({
   stackTogglePending,
   nextAfterRating = false,
   onNextAfterRatingChange,
-  selectedCount,
   onOpenExport,
   onOpenSettings,
   layout = 'desktop',
   onLogout,
   backLabel = 'Back to projects',
   onQuickFix,
-  onOpenSocialExport,
-  onCompose,
-  onCopyEdits,
-  onPasteEdits,
-  onPasteChosen,
+  keepOnPhone,
   onUndo,
-  onRemove,
-  onTurn,
-  onUpright,
-  onChangeDate,
-  onChangePlace,
-  onChangeTexts,
-  onChangeFilmData,
   filmStudio = false,
   onToggleFilmStudio,
   onCompare,
   onSlideshow,
-  onPrint,
-  onShareGallery,
-  onMerge,
-  stack,
   photoPosition,
-}: {
+  actionsInBar = false,
+  ...actions
+}: PhotoActions & {
   projectName: string
   onBack: () => void
   onRename: (next: string) => Promise<void> | void
@@ -115,32 +105,16 @@ export function TopBar({
   stackTogglePending?: boolean
   nextAfterRating?: boolean
   onNextAfterRatingChange?: (next: boolean) => void
-  selectedCount: number
   onOpenExport: () => void
   onOpenSettings: () => void
   layout?: 'desktop' | 'mobile'
   onLogout?: () => void
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
-  onOpenSocialExport?: () => void
-  /** Starts a collage, book or film. */
-  onCompose?: () => void
-  /** Undefined while there is nothing to copy or paste. */
-  onCopyEdits?: () => void
-  onPasteEdits?: () => void
-  /** Asks which of the copied edits to paste. */
-  onPasteChosen?: () => void
+  /** Only in the app for phones. */
+  keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
-  /** Undefined while no photo is open or selected. */
-  onRemove?: (target: 'project' | 'trash') => void
-  /** Quarters of a full turn, clockwise. */
-  onTurn?: (quarters: 1 | 3) => void
-  onUpright?: () => void
-  onChangeDate?: () => void
-  onChangePlace?: () => void
-  onChangeTexts?: () => void
-  onChangeFilmData?: () => void
   /** Whether the tools for scans of film are open. */
   filmStudio?: boolean
   onToggleFilmStudio?: () => void
@@ -148,21 +122,13 @@ export function TopBar({
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
-  onPrint?: () => void
-  onShareGallery?: () => void
-  /** Makes one photo out of the selected ones. */
-  onMerge?: (kind: MergeKind) => void
-  /** What can be done with stacks of the selected photos. */
-  stack?: {
-    onStack?: () => void
-    onUnstack?: () => void
-    onToggle?: () => void
-    onPutOnTop?: () => void
-    open: boolean
-  }
   /** Which photo is open, on compact screens. */
   photoPosition?: string
+  /** The bar at the bottom has the actions on photos. */
+  actionsInBar?: boolean
 }) {
+  const { selectedCount } = actions
+
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -263,6 +229,10 @@ export function TopBar({
   const room = useRoomBesideAgent()
   const canExport = selectedCount > 0
 
+  const shares = shareItems(actions)
+  /** A phone shows what belongs to the open photo, and the rest over all photos. */
+  const photoOpen = compact && photoPosition !== undefined
+
   const allItems: OverflowMenuItem[] = [
     ...(compact && onToggleFilmStudio
       ? [
@@ -305,24 +275,12 @@ export function TopBar({
           },
         ]
       : []),
-    ...(onOpenSocialExport
+    ...(keepOnPhone
       ? [
           {
-            key: 'canvas',
-            label: 'Social media image',
-            icon: <FrameIcon className="h-5 w-5" />,
-            onSelect: onOpenSocialExport,
-            disabled: !canExport,
-          },
-        ]
-      : []),
-    ...(onCompose
-      ? [
-          {
-            key: 'compose',
-            label: 'New collage, book or film…',
-            icon: <CollageIcon className="h-5 w-5" />,
-            onSelect: onCompose,
+            key: 'keep',
+            icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
+            ...keepOnPhone,
           },
         ]
       : []),
@@ -334,177 +292,29 @@ export function TopBar({
       onSelect: () => onSlideshow?.(),
       disabled: !onSlideshow,
     },
-    {
-      key: 'print',
-      label: selectedCount > 1 ? `Print ${selectedCount} photos` : 'Print',
-      icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => onPrint?.(),
-      disabled: !onPrint,
-    },
-    {
-      key: 'share-gallery',
-      label: selectedCount > 1 ? `Share gallery of ${selectedCount} photos` : 'Share gallery',
-      icon: <LinkIcon className="h-5 w-5" />,
-      onSelect: () => onShareGallery?.(),
-      disabled: !onShareGallery,
-    },
-    {
-      key: 'copy-edits',
-      shortcut: 'C',
-      label: 'Copy edits',
-      icon: <CopyIcon className="h-5 w-5" />,
-      onSelect: () => onCopyEdits?.(),
-      disabled: !onCopyEdits,
-    },
-    {
-      key: 'paste-edits',
-      shortcut: 'V',
-      label:
-        onPasteEdits && selectedCount > 1
-          ? `Paste edits to ${selectedCount} photos`
-          : 'Paste edits',
-      icon: <PasteIcon className="h-5 w-5" />,
-      onSelect: () => onPasteEdits?.(),
-      disabled: !onPasteEdits,
-    },
-    {
-      key: 'paste-chosen',
-      shortcut: 'Shift + V',
-      label: 'Paste some edits…',
-      icon: <PasteIcon className="h-5 w-5" />,
-      onSelect: () => onPasteChosen?.(),
-      disabled: !onPasteChosen,
-    },
-    ...([3, 1] as const).map((quarters) => ({
-      key: `turn-${quarters}`,
-      shortcut: quarters === 1 ? 'R' : 'Shift + R',
-      separated: quarters === 3,
-      label: quarters === 1 ? 'Turn right' : 'Turn left',
-      icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
-      onSelect: () => onTurn?.(quarters),
-      disabled: !onTurn,
-    })),
-    {
-      key: 'upright',
-      label: 'Turn upright',
-      icon: <UprightIcon className="h-5 w-5" />,
-      onSelect: () => onUpright?.(),
-      disabled: !onUpright,
-    },
-    {
-      key: 'date',
-      label: 'Change capture date',
-      icon: <CalendarIcon className="h-5 w-5" />,
-      onSelect: () => onChangeDate?.(),
-      disabled: !onChangeDate,
-    },
-    {
-      key: 'place',
-      label: 'Change place',
-      icon: <MapIcon className="h-5 w-5" />,
-      onSelect: () => onChangePlace?.(),
-      disabled: !onChangePlace,
-    },
-    {
-      key: 'texts',
-      label: 'Title and keywords',
-      icon: <LabelIcon className="h-5 w-5" />,
-      onSelect: () => onChangeTexts?.(),
-      disabled: !onChangeTexts,
-    },
-    {
-      key: 'film-data',
-      label: 'Film data',
-      icon: <FilmIcon className="h-5 w-5" />,
-      onSelect: () => onChangeFilmData?.(),
-      disabled: !onChangeFilmData,
-    },
-    {
-      key: 'merge-hdr',
-      separated: true,
-      label: 'Merge to HDR',
-      icon: <MergeIcon className="h-5 w-5" />,
-      onSelect: () => onMerge?.('hdr'),
-      disabled: !onMerge,
-    },
-    {
-      key: 'merge-panorama',
-      label: 'Merge to panorama',
-      icon: <PanoramaIcon className="h-5 w-5" />,
-      onSelect: () => onMerge?.('panorama'),
-      disabled: !onMerge,
-    },
-    {
-      key: 'make-stack',
-      shortcut: 'Ctrl + G',
-      separated: true,
-      label: `Stack ${selectedCount} photos`,
-      icon: <StackIcon className="h-5 w-5" />,
-      onSelect: () => stack?.onStack?.(),
-      disabled: !stack?.onStack,
-    },
-    {
-      key: 'open-stack',
-      shortcut: 'Shift + S',
-      separated: !stack?.onStack,
-      label: stack?.open ? 'Close stack' : 'Open stack',
-      icon: <StackIcon className="h-5 w-5" />,
-      onSelect: () => stack?.onToggle?.(),
-      disabled: !stack?.onToggle,
-    },
-    {
-      key: 'stack-top',
-      label: 'Put on top of the stack',
-      icon: <StackIcon className="h-5 w-5" />,
-      onSelect: () => stack?.onPutOnTop?.(),
-      disabled: !stack?.onPutOnTop,
-    },
-    {
-      key: 'unstack',
-      shortcut: 'Ctrl + Shift + G',
-      label: 'Dissolve stack',
-      icon: <StackIcon className="h-5 w-5" />,
-      onSelect: () => stack?.onUnstack?.(),
-      disabled: !stack?.onUnstack,
-    },
-    {
-      key: 'remove',
-      shortcut: 'Delete',
-      separated: true,
-      label: 'Remove from project',
-      icon: <FolderMinusIcon className="h-5 w-5" />,
-      onSelect: () => onRemove?.('project'),
-      disabled: !onRemove,
-    },
-    {
-      key: 'trash',
-      label: 'Move to trash',
-      icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => onRemove?.('trash'),
-      disabled: !onRemove,
-    },
-    {
-      key: 'stack',
-      separated: true,
-      label: 'Stack RAW pairs',
-      icon: <StackIcon className="h-5 w-5" />,
-      onSelect: () => onToggleStackPairs(!stackPairsEnabled),
-      disabled: stackTogglePending,
-      checked: stackPairsEnabled,
-    },
+    // Phones have no room for menus of their own.
+    ...(compact ? apart(shares) : []),
+    ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
+    ...(photoOpen
+      ? []
+      : [
+          {
+            key: 'stack',
+            separated: true,
+            label: 'Stack RAW pairs',
+            icon: <StackIcon className="h-5 w-5" />,
+            onSelect: () => onToggleStackPairs(!stackPairsEnabled),
+            disabled: stackTogglePending,
+            checked: stackPairsEnabled,
+          },
+        ]),
     {
       key: 'next-after-rating',
+      separated: photoOpen,
       label: 'Next photo after rating',
       icon: <ChevronRightIcon className="h-5 w-5" />,
       onSelect: () => onNextAfterRatingChange?.(!nextAfterRating),
       checked: nextAfterRating,
-    },
-    {
-      key: 'theme',
-      label: 'Dark theme',
-      icon: <MoonIcon className="h-5 w-5" />,
-      onSelect: () => setPreference(mode === 'dark' ? 'light' : 'dark'),
-      checked: mode === 'dark',
     },
     ...(compact
       ? []
@@ -512,6 +322,7 @@ export function TopBar({
           {
             key: 'shortcuts',
             shortcut: '?',
+            separated: true,
             label: 'Keyboard shortcuts',
             icon: <ShortcutIcon className="h-5 w-5" />,
             onSelect: () => setShortcutsOpen(true),
@@ -519,14 +330,26 @@ export function TopBar({
         ]),
     {
       key: 'settings',
+      separated: compact,
       label: 'Settings',
       icon: <SettingsIcon className="h-5 w-5" />,
       onSelect: onOpenSettings,
     },
-    ...(onLogout
+    ...(photoOpen
+      ? []
+      : [
+          {
+            key: 'help',
+            label: 'User guide',
+            icon: <HelpIcon className="h-5 w-5" />,
+            onSelect: openHelp,
+          },
+        ]),
+    ...(onLogout && !photoOpen
       ? [
           {
             key: 'logout',
+            separated: true,
             label: 'Log out',
             icon: <LogoutIcon className="h-5 w-5" />,
             onSelect: onLogout,
@@ -534,8 +357,7 @@ export function TopBar({
         ]
       : []),
   ]
-  // What cannot be done at the moment would only hide the rest.
-  const menuItems = allItems.filter((item) => item.checked !== undefined || !item.disabled)
+  const menuItems = usable(allItems)
 
   const toggleFilters = () => {
     if (filtersOpen) {
@@ -545,6 +367,8 @@ export function TopBar({
     setFiltersOpen(true)
     syncFiltersAnchor()
   }
+
+  usePageTitle(projectName)
 
   const title = editing ? (
     <div className="relative min-w-0 flex-1">
@@ -556,7 +380,7 @@ export function TopBar({
         onBlur={handleBlur}
         disabled={renamePending}
         aria-label="Project name"
-        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#C78772)]"
+        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
       />
       {renameError ? (
         <span
@@ -568,23 +392,26 @@ export function TopBar({
       ) : null}
     </div>
   ) : (
-    <button
-      type="button"
-      onClick={startEditing}
-      title="Rename project"
-      className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
-    >
-      {compact && photoPosition ? (
-        <>
-          <span className="block truncate leading-5">{projectName}</span>
-          <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
-            {photoPosition}
-          </span>
-        </>
-      ) : (
-        projectName
-      )}
-    </button>
+    <h1 className={`flex min-w-0 ${compact ? 'flex-1' : ''}`}>
+      <button
+        type="button"
+        onClick={startEditing}
+        title="Rename project"
+        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'min-h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+      >
+        {compact && photoPosition ? (
+          <>
+            {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
+            <span className="block truncate leading-tight">{projectName}</span>
+            <span className="block text-xs font-normal leading-tight text-[var(--text-muted,#6B645B)]">
+              {photoPosition}
+            </span>
+          </>
+        ) : (
+          projectName
+        )}
+      </button>
+    </h1>
   )
 
   const dialogs = (
@@ -660,11 +487,11 @@ export function TopBar({
         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
     }`
   const pillLabel = narrow ? 'sr-only' : undefined
-  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50`
+  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50`
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className={`flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
+      <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"
@@ -686,7 +513,7 @@ export function TopBar({
         {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"
-            className="hidden h-9 w-[180px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
+            className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
           >
             Size
             <input
@@ -733,13 +560,13 @@ export function TopBar({
             aria-pressed={filmStudio}
             aria-label="Film studio"
             title="Film studio: develop scans of negatives and slides (N)"
-            className={`${pillClasses} max-xl:w-9 max-xl:px-0 ${
+            className={`${pillClasses} max-2xl:w-9 max-2xl:px-0 ${
               filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
             }`}
             data-testid="topbar-film-studio"
           >
             <FilmIcon className="h-4 w-4" />
-            <span className="max-xl:hidden">Film studio</span>
+            <span className="max-2xl:hidden">Film studio</span>
           </button>
         ) : null}
         <button
@@ -808,6 +635,21 @@ export function TopBar({
           <span className={pillLabel}>Export</span>
           {canExport ? <CountBadge count={selectedCount} /> : null}
         </button>
+        {shares.length ? (
+          <OverflowMenu
+            label="Share and print"
+            items={shares}
+            trigger={{
+              content: (
+                <>
+                  <LinkIcon className="h-4 w-4" aria-hidden="true" />
+                  <span className={pillLabel}>Share</span>
+                </>
+              ),
+              className: pillClasses,
+            }}
+          />
+        ) : null}
         <AgentButton compact={narrow} />
         <OverflowMenu items={menuItems} />
       </div>
@@ -880,7 +722,9 @@ export function FiltersDialog({
       onClick={onClose}
       className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
     >
-      {controls.resultCount ? `Show ${countLabel(controls.resultCount)}` : 'No photos match'}
+      {controls.resultCount
+        ? `Show ${countLabel(controls.resultCount)}${controls.resultsSoFar ?? ''}`
+        : `No photos match${controls.resultsSoFar ?? ''}`}
     </button>
   )
   return (

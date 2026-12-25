@@ -17,16 +17,21 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
   - [Suggestions and AI](user-guide/suggestions.md)
   - [Exporting](user-guide/exporting.md)
   - [Arciva on the phone](user-guide/phone.md)
+  - [Several devices](user-guide/devices.md)
   - [Keyboard shortcuts](user-guide/shortcuts.md)
   - [Questions and problems](user-guide/faq.md)
 
 ## Running a server
 
 - [Desktop application](desktop.md): Windows, macOS, Linux and WSL, without Docker
+- [Several computers in detail](helpers.md): how a faster computer helps a small server
 - [Installation](installation.md): Linux, Raspberry Pi and Windows
 - [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
 - [Configuration](configuration.md): all settings, where data is stored, HTTPS
+- [A server on the internet](public-server.md): Hetzner, Fly.io, and how to check it
 - [Originals on a NAS or another drive](network-storage.md): connect it, move the photos there
+- [Originals at home, Arciva somewhere else](home-storage.md): a rented server, and a NAS at home
+- [Backup](backup.md): what is saved every night, and how another computer takes over
 - [Operations](self-hosting.md): updates, backup, restore, passwords, logs, problems
 
 ## Developing
@@ -37,6 +42,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
 - [App for Android](mobile/android.md)
+- [App for iPhone](mobile/ios.md)
 - [Contributing](contributing/conventions.md): commits, checks, CI, releases
 - [Rules for coding agents](Agents.md)
 - [Website of the user guide](../website/README.md)

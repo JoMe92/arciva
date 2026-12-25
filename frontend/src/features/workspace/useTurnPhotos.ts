@@ -95,7 +95,7 @@ export function useTurnPhotos({
           const missed = ids.length - last.flatMap((group) => group.ids).length
           if (missed) {
             const message = `${countLabel(missed)} could not be turned. ${result.reason}`
-            notify({ message: message.trim() })
+            notify({ message: message.trim(), failed: true })
           } else if (announce) {
             done()
           }

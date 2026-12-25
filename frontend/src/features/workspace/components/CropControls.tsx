@@ -3,6 +3,7 @@ import {
   chooseOwnRatio,
   chooseRatio,
   CROP_RATIO_OPTIONS,
+  ratioLabel,
   MAX_CROP_ANGLE,
   ratioNumbers,
   resetCropDraft,
@@ -66,7 +67,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
       className={`touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] ${
         side
           ? 'w-[min(46%,380px)] justify-between overflow-y-auto border-l p-2'
-          : 'border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:items-center'
+          : 'border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
       }`}
     >
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
@@ -87,7 +88,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
                   : 'border-[var(--border,#E1D3B9)]'
               }`}
             >
-              {label}
+              {ratioLabel(label, draft)}
             </button>
           ))}
         </div>
@@ -95,7 +96,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           type="button"
           aria-label="Turn frame"
           title="Turn frame"
-          disabled={!ratio || Math.abs(ratio - 1) < 0.01}
+          disabled={ratio !== null && Math.abs(ratio - 1) < 0.01}
           onClick={() => {
             setTurns((count) => count + 1)
             onChange(turnFrame(draft))

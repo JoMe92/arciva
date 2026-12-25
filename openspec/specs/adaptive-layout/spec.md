@@ -52,6 +52,14 @@ Projects, library and archive SHALL be reachable from each other with one tap an
 - **WHEN** the library is opened at 844×390
 - **THEN** the navigation is at the left edge and photos use at least 60 % of the height
 
+#### Scenario: Page of the library
+- **WHEN** a user opens the map, the shared galleries or another page of the library
+- **THEN** a second row on a wide screen leads to all of them, and on a phone the header leads back to the library
+
+#### Scenario: Unknown address
+- **WHEN** a user opens an address that does not exist
+- **THEN** a page says so, and leads to the projects and the library
+
 ### Requirement: Project tiles
 The start page and the archive SHALL show projects as tiles of equal cover height, with the number of photos and always in the same order and size, and with at least two tiles per row. A tap anywhere on a tile except its menu SHALL open the project.
 
@@ -128,7 +136,7 @@ On wide screens, stars, pick, reject and colour label SHALL be available below t
 - **THEN** all three are rejected
 
 ### Requirement: Menus with usable entries
-The menu of a project SHALL only have entries that can be used at the moment, in groups that are set apart. Every menu SHALL be usable with the arrow keys and close with Escape.
+The menu of a project SHALL only have entries that can be used at the moment, in groups that are set apart. On wide screens, what changes the photos SHALL be in a menu beside the number of selected photos, and what makes something out of them in the menu "Share". While photos are selected on a phone, both SHALL be in the bar at the bottom instead of the menu of the project. Every menu SHALL be usable with the arrow keys and close with Escape.
 
 #### Scenario: Nothing selected
 - **WHEN** a user opens the menu in the list of photos on a phone and no photo is selected
@@ -136,7 +144,7 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 
 #### Scenario: Photo open
 - **WHEN** a user opens the menu while a photo is open
-- **THEN** the entries for this photo are there
+- **THEN** the entries for this photo are there, and on a phone none for the whole application except the settings
 
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen

@@ -116,3 +116,7 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 #### Scenario: Not asked for
 - **WHEN** the owner did not ask for a selection, or the visitor has not entered the password
 - **THEN** no selection is kept
+
+#### Scenario: New for the owner
+- **WHEN** a visitor has sent a selection, and the owner opens any page of the application
+- **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos

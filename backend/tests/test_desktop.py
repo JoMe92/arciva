@@ -12,20 +12,25 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import create_autospec
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from PIL import Image
 
 from backend.app.imaging import _command_from_raw
+from backend.app.originals import OriginalsLocation
 from backend.app.services import identity
-from backend.desktop import linux, networks
+from backend.desktop import autostart, helping, linux, networks
 from backend.desktop.environment import Preferences
 from backend.desktop.server import Answer, who_answers
 
+from test_fast_import import _raw
 from test_image_pipeline import _jpeg
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,26 +47,34 @@ class Program:
         options = {}
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        self.data_dir = data_dir
+        self.log = data_dir.with_name(f"{data_dir.name}.log")
+        log = self.log.open("ab")
         self.process = subprocess.Popen(
             [
-                *(json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or self.source),
+                *self.command(),
                 *arguments,
                 "--data-dir",
                 str(data_dir),
             ],
             cwd=ROOT,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=log,
             env={**os.environ, "SETUP_CODE": "code-of-the-tests"},
             text=True,
             **options,
         )
+        log.close()
         line = self.process.stdout.readline()
         match = re.search(r"http://\S+?:\d+", line)
         assert match, f"no address: {line!r}"
         self.url = match[0].replace("localhost", "127.0.0.1")
 
     source = [sys.executable, "-m", "backend.desktop"]
+
+    @classmethod
+    def command(cls) -> list[str]:
+        return json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or cls.source
 
     def end(self) -> int:
         if sys.platform == "win32":
@@ -76,8 +89,8 @@ def start(tmp_path):
     programs = []
 
     # The name of a user may have letters that are not ASCII.
-    def _start(*arguments: str) -> Program:
-        programs.append(Program(tmp_path / "Jürgen Ä", *arguments))
+    def _start(*arguments: str, folder: str = "Jürgen Ä") -> Program:
+        programs.append(Program(tmp_path / folder, *arguments))
         return programs[-1]
 
     yield _start
@@ -85,10 +98,17 @@ def start(tmp_path):
         if program.process.poll() is None:
             program.process.kill()
             program.process.wait()
+        # Only shown if the test has failed.
+        print(program.log.read_text(encoding="utf-8", errors="replace")[-20_000:])
+        # The reason why a photo could not be imported is only there.
+        log = program.data_dir / "logs" / "backend.log"
+        if log.is_file():
+            print(log.read_text(encoding="utf-8", errors="replace")[-20_000:])
 
 
-def _import(client: httpx.Client, data: bytes) -> dict:
-    body = {"filename": "p.jpg", "size_bytes": len(data), "mime": "image/jpeg"}
+def _import(client: httpx.Client, data: bytes, name: str = "p.jpg") -> dict:
+    mime = "image/jpeg" if name.endswith("jpg") else "image/x-adobe-dng"
+    body = {"filename": name, "size_bytes": len(data), "mime": mime}
     begun = client.post("/v1/uploads/init", json=body).raise_for_status().json()
     url = f"/v1/uploads/{begun['asset_id']}"
     headers = {"X-Upload-Token": begun["upload_token"]}
@@ -134,6 +154,31 @@ def test_serve_imports_and_remembers(start):
             assert client.get(f"/v1/assets/{photo['id']}").json()["status"] == "READY"
 
 
+def test_database_on_another_disk(start, tmp_path):
+    port = str(_free_port())
+    program = start("serve", "--host", "127.0.0.1", "--port", port)
+    with httpx.Client(base_url=program.url, timeout=30) as client:
+        client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        project = client.post("/v1/projects", json={"title": "Moved"})
+        project.raise_for_status()
+        fast = tmp_path / "fast disk"
+        move = [*Program.command(), "database", "--move-to", str(fast)]
+        move += ["--data-dir", str(program.data_dir)]
+        refused = subprocess.run(move, cwd=ROOT, capture_output=True, text=True)
+        assert (refused.returncode, "running" in refused.stderr) == (1, True)
+    program.end()
+
+    moved = subprocess.run(move, cwd=ROOT, capture_output=True, text=True)
+    assert moved.returncode == 0, moved.stderr
+    again = start("serve", "--host", "127.0.0.1", "--port", port)
+    with httpx.Client(base_url=again.url, timeout=30) as client:
+        client.post("/auth/login", json=ACCOUNT).raise_for_status()
+        titles = [found["title"] for found in client.get("/v1/projects").json()]
+        assert titles == ["Moved"]
+    assert (fast / "arciva.db").is_file()
+    assert not (program.data_dir / "db" / "arciva.db").exists()
+
+
 def test_network_access(start):
     port = _free_port()
     program = start("--browser", "--port", str(port))
@@ -175,6 +220,203 @@ def test_network_access(start):
         # Can be opened again at once.
         client.put("/v1/network-access", json=at_home).raise_for_status()
         assert httpx.get(f"{outside}/health").json()["ok"]
+
+
+def _wait_for(look, is_so, seconds: float = 60):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if is_so(found := look()):
+            return found
+        time.sleep(0.2)
+    raise AssertionError(f"still {found}")
+
+
+def test_one_computer_helps_another(start, tmp_path):
+    """Both as programs of their own, connected the way people do it."""
+    port = str(_free_port())
+    server = start("serve", "--host", "127.0.0.1", "--port", port, folder="server")
+    desk = start("--browser", "--port", str(_free_port()))
+    connect = httpx.Client(base_url=server.url, timeout=60)
+    window = httpx.Client(base_url=desk.url, timeout=60)
+    with connect as there, window as here:
+        for client in (there, here):
+            client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        # A server without a window does not help others that way.
+        assert there.get("/v1/helping").json()["available"] is False
+        state = here.get("/v1/helping").json()
+        assert state["available"] and state["name"] and not state["connected"]
+
+        password = {"own_password": ACCOUNT["password"]}
+        code = there.post("/v1/helpers/code", json=password).json()["code"]
+        body = {"server": server.url, "name": "Desk", "with_computer": False}
+        wrong = here.post("/v1/helping", json={**body, "code": "AAAA-AAAA"})
+        assert wrong.status_code == 400 and "code" in wrong.json()["detail"]
+        answer = here.post("/v1/helping", json={**body, "code": code})
+        assert answer.status_code == 201, answer.text
+        try:
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready",
+            )
+            if sys.platform == "win32" and os.environ.get("ARCIVA_PROGRAM"):
+                # Only the package has the library for it.
+                log = tmp_path / "Jürgen Ä" / "helper" / "helper.log"
+                assert "the sign next to the clock is there" in log.read_text("utf-8")
+            photo = _import(there, _raw(0.42), "raw.dng")
+            assert photo["status"] == "READY", photo
+            helpers = _wait_for(
+                lambda: there.get("/v1/helpers").json(),
+                lambda state: state["work"][0]["done_today"] == 1,
+            )
+            assert helpers["work"][0]["done_today_here"] == 0
+            assert helpers["helpers"][0]["name"] == "Desk"
+            detail = there.get(f"/v1/assets/{photo['id']}").json()
+            assert (detail["width"], detail["height"]) == (1200, 800)
+
+            # An export with a change, so that there is something to calculate.
+            settings = {"long_edge": 600, "size_mode": "resize"}
+            body = {"photo_ids": [photo["id"]], "settings": settings}
+            begun = there.post("/v1/export-jobs", json=body)
+            assert begun.status_code == 201, begun.text
+            job = _wait_for(
+                lambda: there.get(f"/v1/export-jobs/{begun.json()['id']}").json(),
+                lambda job: job["status"] not in ("queued", "running"),
+            )
+            assert job["status"] == "completed", job
+            picture = there.get(job["download_url"]).content
+            assert max(Image.open(BytesIO(picture)).size) == 600
+            [_, _, render, _] = there.get("/v1/helpers").json()["work"]
+            assert (render["done_today"], render["done_today_here"]) == (1, 0)
+
+            # The wish to use the graphics card starts it anew.
+            wish = here.patch("/v1/helping", json={"graphics": True}).json()
+            assert wish["graphics"] is True
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready"
+                and state["graphics_state"] == "untried",
+            )
+
+            # Between the times of a clock that never comes, and then again.
+            bad = here.patch("/v1/helping", json={"hours": "7:00-7:00"})
+            assert bad.status_code == 422
+            now = datetime.now()
+            period = [now + timedelta(hours=number) for number in (2, 3)]
+            hours = "-".join(f"{one:%H:%M}" for one in period)
+            here.patch("/v1/helping", json={"hours": hours}).raise_for_status()
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "off_hours",
+            )
+            _wait_for(
+                lambda: there.get("/v1/helpers").json()["helpers"][0],
+                lambda helper: helper["state"] == "away",
+            )
+            again = here.patch("/v1/helping", json={"hours": None}).json()
+            assert again["hours"] is None
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready",
+            )
+
+            # Paused here, it ends. The server sees that.
+            off = here.patch("/v1/helping", json={"active": False}).json()
+            assert (off["active"], off["state"]) == (False, "stopped")
+            assert there.get("/v1/helpers").json()["helpers"][0]["state"] == "away"
+            here.patch("/v1/helping", json={"active": True}).raise_for_status()
+        finally:
+            ended = here.delete("/v1/helping").json()
+        assert ended == {"server_knows": True}
+        assert here.get("/v1/helping").json()["connected"] is False
+        assert there.get("/v1/helpers").json()["helpers"] == []
+
+
+def test_another_computer_takes_over(start, tmp_path, monkeypatch):
+    """The first server breaks. The drive with the originals is all that is left."""
+    drive = tmp_path / "nas"
+    drive.mkdir()
+    monkeypatch.setenv("ORIGINALS_DIR", str(drive))
+    # What `move_originals` leaves behind.
+    media = tmp_path / "pi" / "media"
+    media.mkdir(parents=True)
+    OriginalsLocation(drive, media, chosen=True).mark()
+
+    pi = start("serve", "--port", str(_free_port()), folder="pi")
+    with httpx.Client(base_url=pi.url, timeout=30) as client:
+        client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        photo = _import(client, _jpeg((800, 600)))
+        assert photo["status"] == "READY", photo
+        client.post("/v1/projects", json={"title": "Alps"}).raise_for_status()
+        before = client.post("/v1/backup").raise_for_status().json()["made_at"]
+        state = _wait_for(
+            lambda: client.get("/v1/backup").json(),
+            lambda state: not state["running"] and state["made_at"] != before,
+        )
+        assert state["problem"] is None
+
+        # The same key as before, so that logins and helpers stay valid.
+        (tmp_path / "pc").mkdir()
+        key = tmp_path / "pi" / "secret.key"
+        (tmp_path / "pc" / "secret.key").write_bytes(key.read_bytes())
+        command = [*Program.command(), "restore", "--data-dir", str(tmp_path / "pc")]
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "You can start Arciva" in done.stdout
+
+        # The first one is still there, and notices it.
+        _wait_for(
+            lambda: client.get("/v1/processing").json()["originals"],
+            lambda state: state == "taken_over",
+        )
+        late = client.post("/v1/projects", json={"title": "Too late"})
+        assert late.status_code == 409
+        cookies = client.cookies
+
+    pc = start("serve", "--port", str(_free_port()), folder="pc")
+    with httpx.Client(base_url=pc.url, cookies=cookies, timeout=30) as client:
+        assert [p["title"] for p in client.get("/v1/projects").json()] == ["Alps"]
+        found = _wait_for(
+            lambda: client.get(f"/v1/assets/{photo['id']}").json(),
+            lambda found: bool(found["preview_url"]),
+        )
+        assert client.get(found["preview_url"]).content[:2] == b"\xff\xd8"
+        assert client.post("/v1/projects", json={"title": "Sea"}).is_success
+
+
+def test_the_helper_in_a_terminal(tmp_path):
+    command = json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or Program.source
+    result = subprocess.run(
+        [*command, "helper", "--data-dir", str(tmp_path / "x")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 1 and "--code" in result.stderr
+
+
+def test_one_helper_for_each_folder(tmp_path):
+    with helping.only_one(tmp_path) as first:
+        with helping.only_one(tmp_path) as second:
+            assert (first, second) == (True, False)
+    with helping.only_one(tmp_path) as again:
+        assert again
+
+
+@pytest.mark.parametrize("system", ["linux", "darwin"])
+def test_starts_with_the_computer(tmp_path, monkeypatch, system):
+    monkeypatch.setattr(autostart.sys, "platform", system)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.setattr(autostart.Path, "home", lambda: tmp_path)
+    assert not autostart.is_on()
+    autostart.turn_on(tmp_path / "my photos")
+    assert autostart.is_on()
+    (entry,) = [path for path in tmp_path.rglob("*") if path.is_file()]
+    text = entry.read_text(encoding="utf-8")
+    assert "helper" in text and "my photos" in text
+    autostart.turn_off()
+    autostart.turn_off()
+    assert not autostart.is_on()
 
 
 @contextmanager

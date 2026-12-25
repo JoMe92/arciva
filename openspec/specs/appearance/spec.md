@@ -58,3 +58,17 @@ The settings SHALL be reachable from the header of the project overview, library
 #### Scenario: Library on a phone
 - **WHEN** a user opens the menu of the library at 390 px width
 - **THEN** it contains the settings
+
+### Requirement: Know where you are and find help
+The tab of the browser SHALL be named after the open page or project. The menu of every page SHALL lead to the user guide. "Log out" SHALL be an entry of a menu, so that one wrong press does not end the session.
+
+#### Scenario: Two projects in two tabs
+- **WHEN** a user opens the projects "Lisbon trip" and "Wedding" in two tabs
+- **THEN** the names of the tabs tell them apart
+
+### Requirement: Deleting looks like deleting
+The last step of deleting something that cannot be brought back SHALL use the button for danger, and SHALL say what is lost.
+
+#### Scenario: Delete a project
+- **WHEN** a user is asked before a project is deleted
+- **THEN** the dialog says that its ratings, edits and versions are lost, and that the original photos stay

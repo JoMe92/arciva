@@ -20,7 +20,9 @@ type LeftPanelTarget = 'overview' | 'import' | 'date'
 
 export function Sidebar({
   dateTree,
+  photosLoading = false,
   projectOverview,
+  onReloadProject,
   onRenameProject,
   renamePending,
   renameError,
@@ -38,7 +40,11 @@ export function Sidebar({
   mode = 'sidebar',
 }: {
   dateTree: DateTreeYearNode[]
+  /** The dates of some photos are not known yet. */
+  photosLoading?: boolean
   projectOverview: ProjectOverviewData | null
+  /** Only if they could not be loaded. */
+  onReloadProject?: () => void
   onRenameProject: (next: string) => Promise<void> | void
   renamePending?: boolean
   renameError?: string | null
@@ -158,7 +164,7 @@ export function Sidebar({
                 aria-label="Collapse sidebar"
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -176,6 +182,11 @@ export function Sidebar({
               open={dateSectionOpen}
               onToggle={() => setDateSectionOpen((open) => !open)}
             >
+              {photosLoading ? (
+                <p className="mb-1 text-xs text-text-muted">
+                  {dateTree.length ? 'Only the photos loaded so far' : 'Loading dates…'}
+                </p>
+              ) : null}
               {dateTree.length ? (
                 <ul className="space-y-1">
                   {dateTree.map((yearNode) => {
@@ -214,7 +225,7 @@ export function Sidebar({
                                       aria-hidden="true"
                                     />
                                     <span>{monthNode.label}</span>
-                                    <span className="ml-auto text-[10px] text-[var(--text-muted,#6B645B)]">
+                                    <span className="ml-auto text-[11px] text-[var(--text-muted,#6B645B)]">
                                       {monthNode.count}
                                     </span>
                                   </button>
@@ -235,7 +246,7 @@ export function Sidebar({
                                               }`}
                                             >
                                               <span>{dayNode.label}</span>
-                                              <span className="ml-auto text-[10px] opacity-70">
+                                              <span className="ml-auto text-[11px] opacity-70">
                                                 {dayNode.count}
                                               </span>
                                             </button>
@@ -253,7 +264,7 @@ export function Sidebar({
                     )
                   })}
                 </ul>
-              ) : (
+              ) : photosLoading ? null : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">No dates available.</p>
               )}
             </PanelSection>
@@ -276,6 +287,17 @@ export function Sidebar({
                   updatePending={projectOverviewPending}
                   updateError={projectOverviewError}
                 />
+              ) : onReloadProject ? (
+                <div role="alert" className="space-y-2 text-footnote">
+                  <p>The project details could not be loaded.</p>
+                  <button
+                    type="button"
+                    onClick={onReloadProject}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    Try again
+                  </button>
+                </div>
               ) : (
                 <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
               )}
@@ -298,10 +320,10 @@ export function Sidebar({
                     type="button"
                     onClick={onOpenImport}
                     data-testid="nav-import-action"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text,#1F1E1B)] px-4 py-2 text-sm font-semibold text-[var(--surface,#FFFFFF)] shadow-sm transition hover:bg-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast shadow-sm transition hover:bg-(--primary-strong) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                    Import Photos
+                    Import photos
                   </button>
                 </div>
               </PanelSection>
@@ -491,7 +513,7 @@ function ProjectOverviewDetails({
           onBlur={handleNameBlur}
           onKeyDown={handleNameKeyDown}
           disabled={renamePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
+          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
         />
         {renameError ? (
           <span className="mt-1 block text-[11px] text-[var(--danger,#C73A37)]">{renameError}</span>
@@ -505,7 +527,7 @@ function ProjectOverviewDetails({
           onBlur={handleDescriptionBlur}
           disabled={updatePending}
           rows={2}
-          className="mt-1 w-full rounded-[16px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
+          className="mt-1 w-full rounded-[16px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
         />
       </label>
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
@@ -515,7 +537,7 @@ function ProjectOverviewDetails({
           onChange={(event) => setClient(event.target.value)}
           onBlur={handleClientBlur}
           disabled={updatePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
+          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
         />
       </label>
       <div>
@@ -551,7 +573,7 @@ function ProjectOverviewDetails({
             }}
             disabled={updatePending}
             placeholder="Add tag"
-            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#1A73E8)]"
+            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
           />
           <button
             type="button"
@@ -565,13 +587,13 @@ function ProjectOverviewDetails({
       </div>
       <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide">Photos</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide">Files</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {data.assetCount}
+            {data.assetCount.toLocaleString()}
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide">Created</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide">Created</p>
           <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
         </div>
       </div>

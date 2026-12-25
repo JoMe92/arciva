@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
 import { withReset } from './limitReset'
+import SearchSettings from './SearchSettings'
+import SignIn from './SignIn'
 import { AI_KEY, useAi } from './useAi'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
@@ -30,23 +31,39 @@ export default function AiSettings() {
   const failure = onOff.error ?? library.error ?? again.error ?? (state ? null : error)
 
   return (
-    <section className="space-y-3">
-      <h3 className="text-[15px] font-semibold">AI</h3>
-      <p className={muted}>
-        Describes every imported photo, turns it upright and suggests a rating, which you can take
-        over or ignore. You can then search for what photos show, and tell an assistant what to do.
-      </p>
-      {!state ? null : !state.installed ? (
+    <>
+      <section className="space-y-3">
+        <h3 className="text-[15px] font-semibold">AI</h3>
         <p className={muted}>
-          {state.program} is not installed on the server. This page continues once it is.
+          Describes every imported photo, turns it upright and suggests a rating, which you can take
+          over or ignore. You can then search for what photos show, and tell an assistant what to
+          do.
         </p>
-      ) : !state.signed_in ? (
-        <SignIn program={state.program} command={state.sign_in_command ?? ''} />
-      ) : !state.enabled ? (
-        <>
-          <p className="text-[13px]">
-            <Dot /> Signed in to {state.program}.
+        {!state ? null : !state.installed ? (
+          <p className={muted}>
+            {state.program} is not installed on the server. This page continues once it is.
           </p>
+        ) : !state.signed_in ? (
+          <SignIn program={state.program} command={state.sign_in_command ?? ''} />
+        ) : !state.enabled ? (
+          <>
+            <p className="text-[13px]">
+              <Dot /> Signed in to {state.program}.
+            </p>
+            <button
+              type="button"
+              className={primary}
+              disabled={busy}
+              onClick={() => onOff.mutate(true)}
+            >
+              Turn on
+            </button>
+          </>
+        ) : (
+          <Progress state={state} />
+        )}
+        {/* Also while it is on: before more photos are analyzed, it matters most. */}
+        {state?.installed && state.signed_in ? (
           <p className={muted}>
             A small version of each photo, and what you ask, is sent to {state.company} and counts
             towards your plan.
@@ -54,57 +71,48 @@ export default function AiSettings() {
               ? ` For the search, descriptions and questions go to ${state.search_service}.`
               : ''}
           </p>
-          <button
-            type="button"
-            className={primary}
-            disabled={busy}
-            onClick={() => onOff.mutate(true)}
-          >
-            Turn on
-          </button>
-        </>
-      ) : (
-        <Progress state={state} />
-      )}
-      {state?.enabled ? (
-        <div className="flex flex-wrap gap-2">
-          {state.signed_in && state.new + state.failed > 0 ? (
+        ) : null}
+        {state?.enabled ? (
+          <div className="flex flex-wrap gap-2">
+            {state.signed_in && state.new + state.failed > 0 ? (
+              <button
+                type="button"
+                className={secondary}
+                disabled={busy}
+                onClick={() => library.mutate()}
+              >
+                Analyze {photos(state.new + state.failed)} from before
+              </button>
+            ) : null}
+            {state.signed_in && state.unexplained > 0 ? (
+              <button
+                type="button"
+                className={secondary}
+                disabled={busy}
+                title="An earlier version kept no reasons. Your own stars stay."
+                onClick={() => again.mutate()}
+              >
+                Judge {photos(state.unexplained)} again, with reasons
+              </button>
+            ) : null}
             <button
               type="button"
               className={secondary}
               disabled={busy}
-              onClick={() => library.mutate()}
+              onClick={() => onOff.mutate(false)}
             >
-              Analyze {photos(state.new + state.failed)} from before
+              Turn off
             </button>
-          ) : null}
-          {state.signed_in && state.unexplained > 0 ? (
-            <button
-              type="button"
-              className={secondary}
-              disabled={busy}
-              title="An earlier version kept no reasons. Your own stars stay."
-              onClick={() => again.mutate()}
-            >
-              Judge {photos(state.unexplained)} again, with reasons
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className={secondary}
-            disabled={busy}
-            onClick={() => onOff.mutate(false)}
-          >
-            Turn off
-          </button>
-        </div>
-      ) : null}
-      {failure ? (
-        <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-          {failure.message}
-        </p>
-      ) : null}
-    </section>
+          </div>
+        ) : null}
+        {failure ? (
+          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+            {failure.message}
+          </p>
+        ) : null}
+      </section>
+      {state?.enabled ? <SearchSettings /> : null}
+    </>
   )
 }
 
@@ -114,48 +122,6 @@ const Dot = () => (
     className="mr-1 inline-block h-2 w-2 rounded-full bg-[var(--river-700,#2C5B58)]"
   />
 )
-
-function SignIn({ program, command }: { program: string; command: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 2000)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-
-  return (
-    <div className="space-y-3">
-      <p className="text-[13px]">
-        Sign in to {program} once with your own subscription. Run this in a terminal on the server
-        and follow its steps:
-      </p>
-      <code className="block select-all rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2.5 text-[12px] [overflow-wrap:anywhere]">
-        {command}
-      </code>
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Browsers only offer the clipboard on secure pages. */}
-        {navigator.clipboard ? (
-          <button
-            type="button"
-            className={primary}
-            onClick={() =>
-              void navigator.clipboard.writeText(command).then(
-                () => setCopied(true),
-                () => undefined
-              )
-            }
-          >
-            {copied ? 'Copied' : 'Copy command'}
-          </button>
-        ) : null}
-        <span role="status" className={muted}>
-          Waiting for your sign-in…
-        </span>
-      </div>
-      <p className={muted}>Your login stays with {program}. Arciva never sees it.</p>
-    </div>
-  )
-}
 
 function Progress({ state }: { state: AiState }) {
   const total = state.waiting + state.done
@@ -172,12 +138,7 @@ function Progress({ state }: { state: AiState }) {
         )}
       </p>
       {state.waiting ? (
-        <progress
-          aria-label="Analyzed photos"
-          max={total}
-          value={state.done}
-          className="ai-progress block h-1.5 w-full"
-        />
+        <progress aria-label="Analyzed photos" max={total} value={state.done} />
       ) : null}
       {state.problem ? (
         <p className="text-[13px] text-[var(--warning-text,#92400E)]">

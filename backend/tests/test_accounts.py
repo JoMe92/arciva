@@ -476,6 +476,32 @@ async def test_second_factor(browser, account, owner):
 
 
 @pytest.mark.asyncio
+async def test_server_can_require_a_second_factor(browser, account, owner, monkeypatch):
+    from backend.app import security
+
+    protected = "/v1/backup"
+    assert (await owner.get(protected)).status_code == 200
+    settings = security.get_settings()
+    monkeypatch.setattr(settings, "require_second_factor", True)
+    refused = await owner.get(protected)
+    assert refused.status_code == 403
+    assert "second factor" in refused.json()["detail"]
+
+    device = browser()
+    assert (await _login(device, account)).json()["second_factor_missing"] is True
+    own = {"own_password": account["password"]}
+    secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
+    # Preparing one is not enough.
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is True
+    turned_on = await device.put("/auth/second-factor", json={"code": _code(secret)})
+    recovery = turned_on.json()["codes"][0]
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is False
+    remove = {**own, "code": recovery}
+    off = await device.post("/auth/second-factor:remove", json=remove)
+    assert off.status_code == 409
+
+
+@pytest.mark.asyncio
 async def test_codes_cannot_be_guessed(browser, account):
     device = browser()
     await _login(device, account)
@@ -486,6 +512,48 @@ async def test_codes_cannot_be_guessed(browser, account):
         assert (await _login(device, account, code="000000")).status_code == 401
     right = _code(secret, 1)
     assert (await _login(device, account, code=right)).status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("agent", "name"),
+    [
+        (
+            "Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro Build/BP2A.1; wv) "
+            "Version/4.0 Chrome/159.0 Mobile Safari/537.36 ArcivaApp",
+            "Arciva app on Android (Pixel 10 Pro)",
+        ),
+        (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ArcivaApp (iPad)",
+            "Arciva app on iPad",
+        ),
+        ("Mozilla/5.0 (Android 16; <b>x</b>) ArcivaApp", "Arciva app on Android"),
+        ("Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0 Safari", "Chrome on Android"),
+        ("", "Unknown device"),
+    ],
+)
+def test_names_of_devices(agent, name):
+    from backend.app.services import devices
+
+    request = Request({"type": "http", "headers": [(b"user-agent", agent.encode())]})
+    assert devices.describe(request) == name
+
+
+@pytest.mark.asyncio
+async def test_changes_of_the_login_are_told_on_other_devices(browser, account):
+    computer, phone = browser(), browser(address="198.51.100.7")
+    await _login(phone, account)
+    body = {"current_password": account["password"], "new_password": "Long enough 42 x"}
+    assert (await phone.post("/auth/password", json=body)).status_code == 204
+    assert (await phone.get("/auth/me")).json()["login_changes"] == []
+    await _login(computer, {**account, "password": body["new_password"]})
+    changes = (await computer.get("/auth/me")).json()["login_changes"]
+    assert changes == ["password_changed"]
+    stranger = browser()
+    login = {"email": "test@example.com", "password": OWNER_PASSWORD}
+    await stranger.post("/auth/login", json=login)
+    assert (await stranger.get("/auth/me")).json()["login_changes"] == []
+    await computer.post("/auth/devices:seen")
+    assert (await computer.get("/auth/me")).json()["login_changes"] == []
 
 
 @pytest.mark.asyncio
@@ -609,6 +677,8 @@ async def test_delete_an_account(
     gone = storage.originals / f"{uuid.uuid4().hex}.jpg"
     signed_in = Path(test_settings.ai_config_root) / "claude" / str(user_id)
     signed_in.mkdir(parents=True)
+    music = storage.root / "sounds" / str(user_id)
+    music.mkdir(parents=True)
     me = uuid.UUID((await owner.get("/auth/me")).json()["id"])
     async with TestSessionLocal() as db:
         for owner_id, path in ((me, kept), (user_id, gone)):
@@ -647,6 +717,7 @@ async def test_delete_an_account(
             select(models.Asset.user_id).where(models.Asset.user_id == user_id)
         )
         assert left.all() == []
+    assert not music.exists()
     assert kept.exists() and not gone.exists() and not signed_in.exists()
     kept.unlink()
 

@@ -15,14 +15,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..deps import get_settings
 from ..storage import PosixStorage
-from . import agent_pictures, galleries, jobs, original_places
+from . import agent_pictures, galleries, jobs, original_places, sounds
 from .moving.catalogs import catalog_path
 from .trash import BATCH, INCLUDE_DELETED, delete_for_good
 
 logger = logging.getLogger("arciva.accounts")
 
 #: Settings are stored under a name that ends with the account.
-_SETTINGS_OF_ACCOUNTS = ("stack_pairs", "photo_analysis", "image_hub")
+_SETTINGS_OF_ACCOUNTS = (
+    "stack_pairs",
+    "photo_analysis",
+    "photo_search",
+    "photo_search_problem",
+    "image_hub",
+)
 
 
 async def list_accounts(db: AsyncSession) -> list[schemas.AccountOut]:
@@ -138,6 +144,7 @@ async def _delete_data(db: AsyncSession, storage: PosixStorage, user_id: UUID) -
         select(models.Move.id).where(models.Move.user_id == user_id)
     ):
         catalog_path(storage, move_id).unlink(missing_ok=True)
+    shutil.rmtree(sounds.folder_of(storage, user_id), ignore_errors=True)
     agent_pictures.forget(user_id)
     for program in ("claude", "codex"):
         folder = Path(settings.ai_config_root) / program / str(user_id)
@@ -155,3 +162,10 @@ async def start_deleting() -> None:
     except Exception:
         # The daily job does it as well.
         logger.exception("could not start to delete an account")
+
+
+async def find_owner(db: AsyncSession) -> models.User | None:
+    """Whoever set up this server, for what no logged in user has done."""
+    return await db.scalar(
+        select(models.User).where(models.User.is_owner.is_(True)).limit(1)
+    )

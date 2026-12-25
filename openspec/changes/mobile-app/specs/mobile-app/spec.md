@@ -1,11 +1,46 @@
 ## ADDED Requirements
 
 ### Requirement: One timeline
-The app SHALL show the photos of the phone and those of the server in one timeline, each photo once, and SHALL say where a photo is stored.
+While the backup is on, the library SHALL show the photos of the chosen albums and those of the server in one timeline, each photo once, and SHALL mark those that are only on the phone.
+
+#### Scenario: New photo without a connection
+- **WHEN** a user takes a photo and opens the library before the backup
+- **THEN** the photo is at its place in the timeline, marked as only on the phone, and can be opened
 
 #### Scenario: Photo in both places
 - **WHEN** a photo of the phone is also on the server
-- **THEN** it is shown once and marked as backed up
+- **THEN** it is shown once, as a photo of the server
+
+#### Scenario: Filters and other views
+- **WHEN** a user filters the library, or selects photos for an action of the server
+- **THEN** photos that are only on the phone are left out
+
+### Requirement: Space on the phone
+The app SHALL delete photos from the phone that are on the server, only if the user asks for it. Right before, the server SHALL confirm with the checksum that it still has each file.
+
+#### Scenario: Photos of the last months stay
+- **WHEN** a user frees up space with photos older than 30 days
+- **THEN** the app says how many there are and how much space they take, Android asks once more, and newer photos stay
+
+#### Scenario: Photo is not on the server any more
+- **WHEN** a photo was backed up, but is in the trash of the server or deleted there
+- **THEN** it stays on the phone, and the app says so
+
+#### Scenario: Photo was changed on the phone
+- **WHEN** another app changed a photo after the backup
+- **THEN** it stays until the new version is backed up
+
+#### Scenario: Photo with a RAW file
+- **WHEN** a photo of an iPhone has a RAW file, and the server has only one of both files
+- **THEN** the photo stays on the phone
+
+#### Scenario: Server has only a part
+- **WHEN** a photo of an iPhone is a Live Photo, belongs to a burst, or was edited in the app of Apple
+- **THEN** it stays on the phone, and the app says so before
+
+#### Scenario: Server does not answer
+- **WHEN** the server cannot be reached
+- **THEN** nothing is deleted
 
 ### Requirement: Connection with a server
 The app SHALL ask for the address of a server before the login, and SHALL send a password over HTTP only if the user typed `http://` or if the server is in a home network.
@@ -60,6 +95,14 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 - **WHEN** somebody else logs in on the phone, or the app is connected with another server
 - **THEN** no photos are sent until the backup is turned on again
 
+#### Scenario: Login changes during a run
+- **WHEN** a user logs out while photos are being sent, and somebody else logs in
+- **THEN** the run ends, and no photo of the first user gets into the other account
+
+#### Scenario: Server is still busy with the first part
+- **WHEN** the connection is back before the server has noticed the break
+- **THEN** the backup tries this file again later, and does not count it as failed
+
 #### Scenario: One file cannot be sent
 - **WHEN** a file is too large for the server or cannot be read
 - **THEN** the other files are sent, and the settings name the file and the reason
@@ -86,12 +129,56 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.
 
+#### Scenario: Seen before
+- **WHEN** the server cannot be reached
+- **THEN** the app starts, shows the projects, lists and pictures that it has got before, and says that there is no connection
+
+#### Scenario: Start with a connection
+- **WHEN** a user opens the app on the list of projects or the library, and the server can be reached
+- **THEN** the app shows at once what it got last time, asks the server meanwhile, and shows what is newer without a new start
+
+#### Scenario: Login that has ended
+- **WHEN** the app starts with what it got last time, and the server says that the login has ended
+- **THEN** the login is shown instead
+
+#### Scenario: Project for the way
+- **WHEN** a user chooses to keep a project on the phone
+- **THEN** all its photos can be opened and edited later without a connection, also RAW files with their camera profile or calibration and photos with a lookup table, and new ones are added whenever the project is opened with one
+
+#### Scenario: Export without a connection
+- **WHEN** a user exports photos of a kept project without a connection
+- **THEN** the phone makes JPEG files with the edits, from its own photos that were neither changed nor turned with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
+
+#### Scenario: Something the phone does not have
+- **WHEN** a user opens something without a connection that the phone has not kept
+- **THEN** the app says so, and does not wait for the server
+
+#### Scenario: Server is back
+- **WHEN** the server answers again
+- **THEN** changes are sent first, then what is shown is brought up to date without a new start, and no edit goes back to an older state meanwhile
+
+#### Scenario: Proxy without its server
+- **WHEN** a proxy answers that it does not reach Arciva
+- **THEN** the app works as without a connection
+
+#### Scenario: Another account
+- **WHEN** a user logs out, or somebody else logs in
+- **THEN** nothing that was kept for the first account can be seen, and the logout deletes it, also if the login had ended on the server before
+
+#### Scenario: Logout while something is loading
+- **WHEN** a user logs out, and an answer of the server arrives only afterwards
+- **THEN** it is not kept for anybody
+
+#### Scenario: Little free space
+- **WHEN** a user looks at pictures while the phone has less than 500 MB of free space
+- **THEN** they are shown, but not kept
+
 #### Scenario: Event with a memory card
 - **WHEN** a user imports a card at an event, rates and edits photos, and imports the same files from a computer at home
 - **THEN** every photo is on the server once, with the ratings and edits of the phone
 
 ### Requirement: Changes on two devices
-No edit SHALL be lost if two devices change the same photo without a connection.
+No edit SHALL be lost if two devices change the same photo without a connection. The interface SHALL send what a late change was based on, and SHALL say if another device had changed the same edits.
 
 #### Scenario: Both changed the exposure
 - **WHEN** both devices are connected again
@@ -135,3 +222,70 @@ Without HTTPS, the app SHALL check that the server is the one that the user has 
 #### Scenario: Older server
 - **WHEN** the server has no key yet
 - **THEN** the app works as before, and remembers the key as soon as there is one
+
+### Requirement: Lock of the app
+The app SHALL offer a lock that opens with the fingerprint, the face or the code of the phone. While it is locked, nobody SHALL see or operate the interface. Turning the lock on or off SHALL need the same proof.
+
+#### Scenario: Somebody else holds the phone
+- **WHEN** the lock is on, and the app is opened again after more than a minute
+- **THEN** it shows no photos before the phone has recognized its owner
+
+#### Scenario: Short look at another app
+- **WHEN** a user comes back within a minute
+- **THEN** the app does not ask
+
+#### Scenario: Overview of open apps
+- **WHEN** the lock is on, and the overview of open apps is shown
+- **THEN** it does not contain the last photo
+
+#### Scenario: Phone without a code
+- **WHEN** the phone has no code
+- **THEN** the lock cannot be turned on, and the settings say why
+
+### Requirement: Limits of the page
+The page in the app SHALL only run scripts of the interface, and SHALL only call functions of the app that the interface needs.
+
+#### Scenario: Smuggled script
+- **WHEN** text from a photo or a server gets into the page as HTML with a script
+- **THEN** the script does not run
+
+#### Scenario: Functions of the framework
+- **WHEN** the page calls a plugin that the interface does not use, such as requests to any address
+- **THEN** the app refuses
+
+### Requirement: Way back
+The button and the gesture "back" of the phone SHALL first close what lies above the page, then end what the page is busy with, and only then go to the page before.
+
+#### Scenario: Open settings
+- **WHEN** the settings are open, and the user goes back
+- **THEN** only the settings close
+
+#### Scenario: Selected photos
+- **WHEN** a user is selecting photos and goes back
+- **THEN** the selection ends, and the page stays
+
+#### Scenario: Dialog that is busy
+- **WHEN** a dialog cannot be closed because it is still working, and the user goes back
+- **THEN** it stays open
+
+### Requirement: Look of the phone
+Without another choice in the settings, the app SHALL be light or dark as the phone is, also when that changes while it is open.
+
+#### Scenario: Dark in the evening
+- **WHEN** the phone becomes dark while the app is open
+- **THEN** the app becomes dark, and the clock can still be read
+
+### Requirement: Shared photos
+The app SHALL take photos and videos that other apps share, and SHALL ask where they go before it imports them.
+
+#### Scenario: From the gallery
+- **WHEN** a user shares three photos in the gallery with Arciva
+- **THEN** the app shows them, and imports them into the library or the chosen project
+
+#### Scenario: Photo that cannot be read
+- **WHEN** one of the shared photos cannot be read
+- **THEN** the app imports the others, and says how many are missing
+
+#### Scenario: Address of a file that belongs to the app
+- **WHEN** another app shares an address of the files of Arciva
+- **THEN** the app ignores it

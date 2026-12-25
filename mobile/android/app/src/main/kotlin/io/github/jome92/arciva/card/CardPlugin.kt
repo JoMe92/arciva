@@ -7,8 +7,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import androidx.activity.result.ActivityResult
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.getcapacitor.JSObject
@@ -80,14 +78,14 @@ class CardPlugin : Plugin() {
             call.getInt("photos") ?: 0,
         )
         if (old != null && old != tree) release(old)
-        run()
+        CardWorker.start(context)
         call.resolve(status())
     }
 
     @PluginMethod
     fun tryAgain(call: PluginCall) {
         settings.tryAgain()
-        run()
+        CardWorker.start(context)
         call.resolve(status())
     }
 
@@ -102,14 +100,6 @@ class CardPlugin : Plugin() {
 
     @PluginMethod
     fun status(call: PluginCall) = call.resolve(status())
-
-    private fun run() {
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            CardWorker.RUN,
-            ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<CardWorker>().build(),
-        )
-    }
 
     /** Two projects never share a folder, or photos that still wait would go to the wrong one. */
     private fun freeFolder(title: String, account: String, project: String?): String {

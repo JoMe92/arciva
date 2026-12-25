@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportDialog } from '../ExportDialog'
 import { exportAsImages, exportSelectedPhotos } from '../../../shared/api/exports'
@@ -9,6 +9,8 @@ vi.mock('../../../shared/api/exports', () => ({
   exportAsImages: vi.fn(),
   exportSelectedPhotos: vi.fn(),
 }))
+const home = vi.hoisted(() => ({ connected: false, there: true }))
+vi.mock('../../../shared/hooks/useHomeWaiting', () => ({ useHomeWaiting: () => home }))
 vi.mock('../../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 
 const photo = (id: string) => ({ id, name: `${id}.jpg`, type: 'JPEG' }) as unknown as Photo
@@ -59,11 +61,49 @@ describe('ExportDialog', () => {
     vi.unstubAllGlobals()
   })
 
+  it('waits until all photos are known', () => {
+    const dialog = (incomplete: boolean) => (
+      <ExportDialog
+        isOpen
+        photos={[photo('a'), photo('b')]}
+        everything
+        incomplete={incomplete}
+        projectId="project"
+        onClose={() => {}}
+      />
+    )
+    const { rerender } = render(dialog(true))
+    expect(screen.getByText(/Not all photos are loaded yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/2 photos/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+    rerender(dialog(false))
+    expect(screen.getByText('Export all 2 photos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled()
+  })
+
   it('names what will be exported', () => {
     open([photo('a'), photo('b')], true)
     expect(screen.getByRole('dialog', { name: 'Export all 2 photos' })).toBeTruthy()
     expect(screen.getByText(/ZIP archive/)).toBeTruthy()
     expect(purpose(/Full size/).checked).toBe(true)
+  })
+
+  it('stores the photos at home, if there is a storage', async () => {
+    const choice = () => screen.queryByRole('checkbox', { name: /Store on the storage at home/ })
+    open([photo('a')])
+    expect(choice()).toBeNull()
+    cleanup()
+    home.connected = true
+    try {
+      open([photo('a')])
+      fireEvent.click(choice()!)
+      start()
+      expect(await screen.findByText(/It goes to the folder arciva-exports/)).toBeTruthy()
+      expect(vi.mocked(exportSelectedPhotos).mock.calls[0][0].toHome).toBe(true)
+      expect(triggerBrowserDownload).not.toHaveBeenCalled()
+    } finally {
+      home.connected = false
+    }
   })
 
   it('hands several photos to the share sheet of a phone without a download', async () => {
@@ -208,5 +248,31 @@ describe('ExportDialog', () => {
     expect(await screen.findByText('broken.jpg')).toBeInTheDocument()
     expect(screen.getByText(/1 photo could not be read and was left/)).toBeInTheDocument()
     expect(screen.getByText('2 photos in a ZIP archive')).toBeInTheDocument()
+  })
+
+  it('makes the files on the device while there is no connection', async () => {
+    const connection = (connected: boolean) =>
+      act(
+        () =>
+          void window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected }))
+      )
+    const onDevice = vi.fn(async () => [new File(['x'], 'a.jpg', { type: 'image/jpeg' })])
+    render(
+      <ExportDialog
+        isOpen
+        photos={[photo('a'), photo('b')]}
+        projectId="project"
+        onClose={() => {}}
+        onDevice={onDevice}
+      />
+    )
+    expect(screen.queryByText(/Without a connection/)).toBeNull()
+    connection(false)
+    expect(screen.getByText(/Without a connection/)).toBeTruthy()
+    start()
+    await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('blob:x', 'a.jpg'))
+    expect(onDevice).toHaveBeenCalledOnce()
+    expect(exportSelectedPhotos).not.toHaveBeenCalled()
+    connection(true)
   })
 })

@@ -66,6 +66,7 @@ private class FakeArciva : Dispatcher() {
     var signedIn = true
     var breaksAfterPart = false
     var tooLarge = false
+    var busy = false
     private var number = 0
 
     private fun json(body: JSONObject, status: Int = 200) =
@@ -107,6 +108,7 @@ private class FakeArciva : Dispatcher() {
             request.method == "GET" ->
                 json(JSONObject().put("received", parts[id]!!.size).put("complete", false))
             else -> {
+                if (busy) return error(409, "The upload goes on in another request.")
                 if (request.getHeader("Upload-Offset") != "${parts[id]!!.size}") return error(409, "Another place")
                 var body = request.body.readByteArray()
                 if (breaksAfterPart) body = body.copyOf(body.size / 2)
@@ -237,6 +239,26 @@ class SenderTest {
         var calls = 0
         assertFalse(send(photo, stopped = { ++calls > 30 }))
         assertTrue(arciva.stored.isEmpty() && log.finished.isEmpty() && log.failed.isEmpty())
+        // The server may still be busy with the first part.
+        val sent = (1..20).any {
+            try {
+                send(photo)
+            } catch (_: IOException) {
+                Thread.sleep(100)
+                false
+            }
+        }
+        assertTrue(sent)
+        assertArrayEquals(photo.bytes, arciva.stored.single())
+    }
+
+    @Test
+    fun aBusyServerIsNoFaultOfTheFile() {
+        val photo = Photo("film.mp4", bytes(300_000))
+        arciva.busy = true
+        assertThrows(IOException::class.java) { send(photo) }
+        assertTrue(log.finished.isEmpty() && log.failed.isEmpty())
+        arciva.busy = false
         assertTrue(send(photo))
         assertArrayEquals(photo.bytes, arciva.stored.single())
     }

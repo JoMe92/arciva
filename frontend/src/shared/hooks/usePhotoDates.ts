@@ -11,7 +11,8 @@ export function usePhotoDates({
   notify,
   pushStep,
 }: {
-  refresh: () => Promise<unknown> | void
+  /** Gets the photos that changed. */
+  refresh: (ids: string[]) => Promise<unknown> | void
   notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
@@ -38,7 +39,7 @@ export function usePhotoDates({
               chosen: undo ? photo.previous_chosen : photo.chosen,
             }))
           )
-          await refresh()
+          await refresh([...changedIds])
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
@@ -51,7 +52,7 @@ export function usePhotoDates({
         redo: put(false, `Date of ${photos(count)} changed.`),
       }
       pushStep?.(step)
-      await refresh()
+      await refresh([...changedIds])
       notify({ message: `Date of ${photos(count)} changed.${missed}`, step })
     },
     [notify, pushStep, refresh]

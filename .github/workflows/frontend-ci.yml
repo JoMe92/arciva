@@ -5,16 +5,27 @@ on:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
   push:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
 
 permissions:
   contents: read
   packages: read
+
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: frontend-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -23,6 +34,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

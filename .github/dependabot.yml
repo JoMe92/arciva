@@ -1,10 +1,14 @@
 version: 2
+# New versions wait for a week: packages that somebody has taken over are usually found
+# within days. Security updates do not wait.
 updates:
   # Maintain GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
 
   # Maintain Python dependencies
@@ -15,13 +19,22 @@ updates:
       - "/native"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
+    ignore:
+      # Its preview of Direct3D 12 needs the developer mode of Windows, see
+      # packaging/requirements.in.
+      - dependency-name: "onnxruntime-ep-webgpu"
+        versions: [">=0.6.0"]
 
   # Maintain Node.js dependencies
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
 
   # Maintain the app for Android
@@ -29,6 +42,8 @@ updates:
     directory: "/mobile/android"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
 
   # Maintain the website of the user guide
@@ -36,6 +51,8 @@ updates:
     directory: "/website"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
 
   # Maintain the native module
@@ -43,6 +60,8 @@ updates:
     directory: "/native"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"
 
   # Maintain the base images
@@ -50,4 +69,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     target-branch: "develop"

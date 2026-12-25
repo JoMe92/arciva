@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import uvicorn
@@ -119,6 +119,8 @@ Explanations may have up to eight short lines. The steps, photos and sources are
 beside your answer, so do not list them."""
 
 Shown = schemas.AgentAnswer
+
+SETTINGS = schemas.AgentPlace(page="settings", section="ai")
 _running: dict[UUID, "Turn"] = {}
 
 
@@ -522,7 +524,11 @@ async def start(
         raise Busy("The assistant is busy. Please try again in a moment.")
     earlier = await _recent(db, user_id, REMEMBERED)
     row = models.AgentTurn(
-        user_id=user_id, request=request.text, answer=Shown().model_dump(), undo=[]
+        id=request.id or uuid4(),
+        user_id=user_id,
+        request=request.text,
+        answer=Shown().model_dump(),
+        undo=[],
     )
     db.add(row)
     await db.commit()
@@ -561,10 +567,17 @@ async def _work(
     except assistants.NotReady as exc:
         shown.state, shown.problem = "failed", str(exc)
         shown.resets_at = getattr(exc, "resets_at", None)
+        if isinstance(exc, assistants.SignedOut):
+            shown.open = SETTINGS
     except Exception:
         logger.exception("the assistant failed in turn %s", turn.id)
         shown.state = "failed"
-        shown.problem = "The assistant did not finish. Please try again."
+        # Trying again never helps then, and the program does not always say it.
+        if await assistants.signed_in(turn.user_id):
+            shown.problem = "The assistant did not finish. Please try again."
+        else:
+            shown.problem = f"The server is signed out of {assistants.name()}."
+            shown.open = SETTINGS
     finally:
         shown.question = None
         for step in shown.steps:

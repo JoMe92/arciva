@@ -11,6 +11,7 @@ import { Photo, GridSelectOptions } from '../types'
 import {
   createDefaultQuickFixState,
   QuickFixState,
+  developmentOf,
   renderedPayload,
   withoutLook,
 } from '../quickFixState'
@@ -21,7 +22,8 @@ import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
 import BrokenPhoto from '../../../components/BrokenPhoto'
-import { RawPlaceholder, RawPlaceholderFrame } from '../../../components/RawPlaceholder'
+import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
+import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
@@ -30,6 +32,7 @@ import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPane
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
+import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
@@ -38,6 +41,7 @@ import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
+import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -99,20 +103,20 @@ export function GridView({
         place={place}
         handle={handle}
         listKey={listKey}
+        itemKey={(photo) => photo.id}
         pinch
       >
         {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           const tile = (
             <button
-              key={p.id}
               data-grid-index={idx}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${problemOf(p) ? `, ${problemOf(p)}` : ''}`}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring,#C78772)] ${p.rejected ? 'opacity-45' : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
             >
               {passing ? null : (
                 <GridImage
@@ -132,19 +136,20 @@ export function GridView({
               ) : null}
               <CompactThumbBadges photo={p} />
               {selecting ? (
-                <span
-                  aria-hidden="true"
-                  className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-[var(--primary,#A56A4A)] text-white' : 'bg-black/25'}`}
-                >
-                  {selected ? <CheckIcon className="h-4 w-4" /> : null}
+                <span className="absolute right-1.5 top-1.5">
+                  <SelectMark selected={selected} />
                 </span>
               ) : null}
             </button>
           )
           return p.stack ? (
-            <div key={p.id} className="relative grid">
+            <div className="relative grid">
               {tile}
-              <StackButton photo={p} onToggle={onToggleStack} className="left-0" />
+              <StackButton
+                photo={p}
+                onToggle={onToggleStack}
+                className="left-0 top-0 items-start"
+              />
             </div>
           ) : (
             tile
@@ -164,15 +169,15 @@ export function GridView({
       place={place}
       handle={handle}
       listKey={listKey}
+      itemKey={(photo) => photo.id}
     >
       {(p, idx, passing) => (
         <div
-          key={p.id}
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
-              ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-              : 'border-[var(--border,#E1D3B9)]'
+              ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
+              : 'border-border'
           }`}
         >
           <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
@@ -208,7 +213,20 @@ export function GridView({
               )}
             </button>
             <ThumbContent p={p} />
-            <StackButton photo={p} onToggle={onToggleStack} className="right-0" />
+            <StackButton
+              photo={p}
+              onToggle={onToggleStack}
+              className="bottom-0 right-0 items-end justify-end"
+            />
+            {onSelect ? (
+              <SelectButton
+                name={p.name || 'photo'}
+                selected={Boolean(selectedIds?.has(p.id))}
+                onClick={(event) =>
+                  onSelect(idx, { shiftKey: event.shiftKey, ctrlKey: !event.shiftKey })
+                }
+              />
+            ) : null}
           </div>
           {/* The name belongs to the tile. The button above serves the keyboard. */}
           <div
@@ -264,14 +282,7 @@ function Thumb({
   if (isBroken(photo)) return <BrokenPhoto />
   // The scan would only flash until the photo is there.
   if (developed === undefined) return null
-  if (!src || failed === src)
-    return (
-      <RawPlaceholder
-        ratio={photo.placeholderRatio}
-        title={photo.name || 'Placeholder image'}
-        fit="contain"
-      />
-    )
+  if (!src || failed === src) return <PendingPhoto name={photo.name || 'Photo'} />
   return (
     <img
       {...image}
@@ -306,7 +317,7 @@ function StackButton({
       aria-expanded={stack.open}
       aria-label={`Stack of ${stack.count} photos`}
       title={stack.open ? 'Close the stack (Shift + S)' : 'Open the stack (Shift + S)'}
-      className={`absolute top-0 flex h-control min-w-control items-start p-1 ${className === 'right-0' ? 'justify-end' : ''} ${className}`}
+      className={`absolute flex h-control min-w-control p-1 ${className}`}
     >
       <StackBadge stack={stack} />
     </button>
@@ -365,12 +376,12 @@ function GridImage({
     [isVideo, state]
   )
   const isFilm = Boolean(state?.film) && !isVideo
-  const profile = photo.type === 'RAW' ? state?.profile.id : null
+  const development = photo.type === 'RAW' ? developmentOf(state) : null
   const loaded = loadedGridImage(photo)
   const image = useThumbRender(
     photo.id,
-    profile ? profilePreviewUrl(photo.previewSrc, profile, 'thumb') : loaded,
-    adjustments ?? (profile ? NO_ADJUSTMENTS : null)
+    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
+    adjustments ?? (development ? NO_ADJUSTMENTS : null)
   )
   return (
     <>
@@ -482,6 +493,7 @@ export function DetailView({
   photoRatio,
   quickFixState,
   adjusting = false,
+  editing = false,
   compact = false,
   photoOnly = false,
   onPhotoOnlyChange,
@@ -516,6 +528,8 @@ export function DetailView({
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
+  /** The sliders are on the screen. */
+  editing?: boolean
   compact?: boolean
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
@@ -571,8 +585,14 @@ export function DetailView({
       if (!container || !total) return
       const targetIndex = indexRef.current
       // The image itself may not exist yet, but its place is known.
-      const left = targetIndex * stripStride - container.scrollLeft
-      const right = left + THUMB + 2 * stripPadding - container.clientWidth
+      const place = targetIndex * stripStride - container.scrollLeft
+      // Who goes through the photos wants to see what comes next, on both sides.
+      const ahead = Math.max(
+        0,
+        Math.min(2 * stripStride, (container.clientWidth - THUMB) / 2 - stripPadding)
+      )
+      const left = place - ahead
+      const right = place + ahead + THUMB + 2 * stripPadding - container.clientWidth
       const distance = left < 0 ? left : right > 0 ? right : 0
       if (!distance) return
       container.scrollTo({
@@ -914,7 +934,8 @@ export function DetailView({
   const { rendered: newest, error: renderError } = useQuickFixRenderer(
     workerAsset,
     cur ? quickFixPayload : null,
-    adjusting
+    adjusting,
+    editing
   )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 
@@ -938,7 +959,7 @@ export function DetailView({
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    aidsShown && Boolean(aids?.histogram)
+    (aidsShown && Boolean(aids?.histogram)) || Boolean(local?.showFaint)
   )
 
   const detailImage = useMemo(() => {
@@ -986,11 +1007,7 @@ export function DetailView({
 
     return (
       <div className="pointer-events-none">
-        <RawPlaceholder
-          ratio={cur.placeholderRatio}
-          title={cur.name || 'Placeholder image'}
-          fit="contain"
-        />
+        <PendingPhoto name={cur.name || 'Photo'} large />
       </div>
     )
   }, [cur, developedSrc, quickFixState, renderError, rendered])
@@ -1035,11 +1052,11 @@ export function DetailView({
     height: scaledHeight,
   }
 
-  const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
-  const sharpAdjustments = useMemo(
-    () => (profile ? { ...quickFixPayload, profile } : quickFixPayload),
-    [profile, quickFixPayload]
-  )
+  const isRaw = cur?.type === 'RAW'
+  const sharpAdjustments = useMemo(() => {
+    const development = isRaw ? developmentOf(quickFixState) : null
+    return development ? { ...quickFixPayload, ...development } : quickFixPayload
+  }, [isRaw, quickFixState, quickFixPayload])
   const sharp = useSharpPart({
     assetId: cur?.id,
     previewUrl: developedSrc,
@@ -1205,6 +1222,11 @@ export function DetailView({
                         <ClippingShade image={shownPixels} />
                       </div>
                     ) : null}
+                    {shownPixels && local?.showFaint && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <FaintSpotsView image={shownPixels} />
+                      </div>
+                    ) : null}
                     {splitShown &&
                     scaledWidth &&
                     (original || (originalSrc && !originalPayload)) ? (
@@ -1311,7 +1333,7 @@ export function DetailView({
                 aria-label="Previous image"
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1320,7 +1342,7 @@ export function DetailView({
                 aria-label="Next image"
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#1A73E8)] disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1416,9 +1438,7 @@ export function DetailView({
                               title={p.tag}
                             />
                           ) : null}
-                          {p.picked ? (
-                            <span className="text-[var(--success,#34B37A)]">Pick</span>
-                          ) : null}
+                          {p.picked ? <span className="text-success-text">Pick</span> : null}
                           {p.rejected ? (
                             <span className="text-[var(--danger,#C73A37)]">Reject</span>
                           ) : null}
@@ -1438,10 +1458,13 @@ export function DetailView({
 
 export function ThumbContent({ p }: { p: Photo }) {
   return (
-    <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[10px]">
-      <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
-        {typeLabel(p)}
-      </span>
+    <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
+      {/* Most photos are JPEG files, so only the others are named. */}
+      {typeLabel(p) === 'JPEG' ? null : (
+        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+          {typeLabel(p)}
+        </span>
+      )}
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
@@ -1514,11 +1537,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
           />
         ) : null}
         {p.picked ? (
-          <CheckIcon
-            role="img"
-            aria-label="Picked"
-            className="h-4 w-4 text-[var(--success,#34B37A)]"
-          />
+          <CheckIcon role="img" aria-label="Picked" className="h-4 w-4 text-success-text" />
         ) : null}
         {p.rejected ? (
           <span

@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
-from . import videos
+from . import model_sessions, videos
 from .derivatives import MEDIUM_VARIANT, find_file, find_preview
 from .turning import turn_photos
 
@@ -59,15 +59,7 @@ def is_available() -> bool:
 
 @lru_cache(maxsize=1)
 def _session(path: Path):
-    # Takes a while to load, and most processes never need it.
-    import onnxruntime
-
-    options = onnxruntime.SessionOptions()
-    # Leaves room for requests and other photos.
-    options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
-    return onnxruntime.InferenceSession(
-        str(path), options, providers=["CPUExecutionProvider"]
-    )
+    return model_sessions.on_processor(path, keep_memory=True)
 
 
 def _scores(image: Image.Image) -> np.ndarray:

@@ -6,7 +6,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 
 import pytest
 from starlette.requests import ClientDisconnect
@@ -54,7 +54,7 @@ async def test_photo_is_imported_again_after_its_upload_broke_off(
     second, done = await send(data)
 
     assert done == {"status": "QUEUED", "asset_id": first}
-    queue.assert_awaited_once_with("ingest_asset", first)
+    queue.assert_awaited_once_with("ingest_asset", first, _job_id=ANY)
     assert PosixStorage.from_env().temp_path_for(first).read_bytes() == data
     async with TestSessionLocal() as db:
         asset = await db.get(models.Asset, uuid.UUID(first))
@@ -169,7 +169,7 @@ async def test_upload_goes_on_where_it_broke_off(begin, queue, TestSessionLocal)
 
     assert await upload.state() == {"received": len(data), "complete": True}
     assert (await upload.complete()).json() == {"status": "QUEUED"}
-    queue.assert_awaited_once_with("ingest_asset", upload.asset_id)
+    queue.assert_awaited_once_with("ingest_asset", upload.asset_id, _job_id=ANY)
     file = PosixStorage.from_env().temp_path_for(upload.asset_id)
     assert file.read_bytes() == data
 
@@ -320,7 +320,12 @@ def space_left(monkeypatch, TestSessionLocal):
                 ),
                 execution_options={"include_deleted": True},
             )
-        limit = ((used or 0) + more) / 1024**3
+            music = await db.scalar(
+                select(func.sum(models.Sound.size_bytes)).where(
+                    models.Sound.user_id == USER
+                )
+            )
+        limit = ((used or 0) + (music or 0) + more) / 1024**3
         monkeypatch.setattr(
             storage_space,
             "get_settings",
@@ -348,6 +353,26 @@ async def test_upload_must_not_take_more_space_than_the_account_has(begin, space
     # A wrong size was announced.
     assert (await upload.put(b"a" * 400)).status_code == 507
     assert await upload.state() == {"received": 0, "complete": False}
+
+
+@pytest.mark.asyncio
+async def test_uploads_at_the_same_time_share_the_space(begin, space_left):
+    """Each fits on its own. Both announce less than they send."""
+    await space_left(300)
+    first, second = await begin(b"a" * 10), await begin(b"b" * 10)
+    both_arrive = asyncio.Barrier(2)
+
+    async def late(data: bytes):
+        yield data[:-1]
+        await both_arrive.wait()
+        yield data[-1:]
+
+    answers = await asyncio.gather(
+        first.put(late(uuid.uuid4().bytes * 12)),
+        second.put(late(uuid.uuid4().bytes * 12)),
+    )
+    codes = sorted(answer.status_code for answer in answers)
+    assert codes in ([200, 507], [507, 507])
 
 
 @pytest.mark.asyncio

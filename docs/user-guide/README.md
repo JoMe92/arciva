@@ -29,7 +29,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 | **Projects** (start page) | All projects. From here you reach the archive. |
 | **Library** | All photos, similar photos, shared galleries and the trash. |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
-| **Settings** | Appearance, thumbnail size, account, download of all originals. |
+| **Settings** | Five parts: General (appearance, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Server for whoever set it up. |
 
 Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
 
@@ -44,21 +44,28 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Editing](editing.md)
 - [RAW photos](raw.md)
 - [Film studio](film.md)
+- [Color charts and lookup tables](color-profiles.md)
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
 - [Arciva on the phone](phone.md)
+- [Several devices](devices.md)
 - [Keyboard shortcuts and right-click](shortcuts.md)
 - [Questions and problems](faq.md)
 
+## Menu
+
+The menu **⋮** at the top right leads to this guide and to **Log out**. On a phone, the settings are there as well.
+
 ## Settings
 
-- **Appearance:** light, dark, or as your system is set. The dark theme is also in the menu of a project.
+- **Appearance:** light, dark, or as your system is set.
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.
 - **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
 - **People and things:** finds what is in your photos, and where else it is, see [People and things](suggestions.md#people-and-things).
+- **Devices:** only for the owner. Shows [all computers that work for Arciva](devices.md), and connects a faster one that helps a small server. Also shows the last [backup](../backup.md).
 - **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
 - **Updates:** only for the owner. Tells you when there is a newer version.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).

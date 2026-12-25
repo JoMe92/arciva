@@ -6,6 +6,7 @@ import { sharedToken, startPage } from './app/pages'
 import { announceNewVersion } from './shared/newVersion'
 import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider, primeTheme } from './shared/theme'
+import { listenForBack } from './shared/back'
 import { addSharing, isNative, needsServer } from './shared/native'
 
 const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
@@ -13,6 +14,7 @@ const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
 primeTheme()
 applyPhotoGround()
 addSharing()
+listenForBack()
 if (!needsServer()) startPage(window.location.pathname)
 
 // The server only has the files of the new version. A page that this window opens for the

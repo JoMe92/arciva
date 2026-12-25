@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import NoticeBar from '../components/NoticeBar'
 import EmptyState from '../components/EmptyState'
 import SimilarViewer from '../features/hub/components/SimilarViewer'
@@ -28,7 +29,11 @@ export default function Similar() {
   /** The photos that go to the trash. */
   const [marked, setMarked] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<{ message: string; undoIds?: string[] } | null>(null)
+  const [notice, setNotice] = useState<{
+    message: string
+    failed?: boolean
+    undoIds?: string[]
+  } | null>(null)
   const query = useQuery({
     queryKey: ['imagehub-similar'],
     queryFn: fetchSimilarPhotos,
@@ -72,7 +77,10 @@ export default function Similar() {
       await queryClient.invalidateQueries()
       setNotice(done)
     } catch (error) {
-      setNotice({ message: `${failed} ${error instanceof Error ? error.message : ''}`.trim() })
+      setNotice({
+        message: `${failed} ${error instanceof Error ? error.message : ''}`.trim(),
+        failed: true,
+      })
     } finally {
       setBusy(false)
     }
@@ -94,10 +102,8 @@ export default function Similar() {
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title="Similar photos" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-4 px-3 py-3 lg:px-6 lg:py-4">
-          {compact ? null : (
-            <h1 className="text-2xl font-semibold tracking-tight">Similar photos</h1>
-          )}
+        <div className="page flex min-h-full flex-col gap-4">
+          <PageTitle>Similar photos</PageTitle>
           {query.error ? (
             <div className="m-auto text-center text-sm">
               <p role="alert">Could not compare the photos. {query.error.message}</p>
@@ -147,7 +153,7 @@ export default function Similar() {
                             : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
                         }`}
                       >
-                        Keep only the best
+                        Mark the others
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">
@@ -162,7 +168,7 @@ export default function Similar() {
                               type="button"
                               onClick={() => show(asset.asset_id)}
                               aria-label={`Open ${asset.original_filename}`}
-                              className="block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)]"
+                              className="block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                             >
                               <img
                                 src={withBase(asset.thumb_url) ?? undefined}
@@ -175,7 +181,7 @@ export default function Similar() {
                               />
                             </button>
                             {asset.asset_id === group.best_asset_id ? (
-                              <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
+                              <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
                                 Suggested
                               </span>
                             ) : null}
@@ -224,7 +230,7 @@ export default function Similar() {
           aria-label="Marked photos"
           className="safe-x safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
         >
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 lg:px-6">
+          <div className="mx-auto flex max-w-[1800px] items-center gap-2 px-3 py-2 lg:px-6">
             <p className="min-w-0 flex-1 text-sm font-semibold" aria-live="polite">
               {leaving.size} marked
             </p>

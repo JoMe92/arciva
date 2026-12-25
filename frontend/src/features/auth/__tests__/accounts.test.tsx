@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
 import NewDeviceNotice from '../NewDeviceNotice'
+import SecondFactorGate from '../SecondFactorGate'
 import ServerAccounts from '../ServerAccounts'
 
 const auth = vi.hoisted(() => ({
@@ -14,9 +15,11 @@ const auth = vi.hoisted(() => ({
     is_owner: true,
     second_factor: false,
     new_devices: 0,
+    login_changes: [] as string[],
   },
   login: vi.fn(),
   signup: vi.fn(),
+  logout: vi.fn(),
   noteChange: vi.fn(),
 }))
 vi.mock('../AuthContext', () => ({ useAuth: () => auth }))
@@ -52,6 +55,7 @@ const failure = (status: number, detail: string) => () => Response.json({ detail
 
 beforeEach(() => {
   Object.assign(auth.user, { is_owner: true, second_factor: false, new_devices: 0 })
+  auth.user.login_changes = []
 })
 afterEach(() => {
   cleanup()
@@ -204,9 +208,18 @@ describe('own account', () => {
     auth.user.new_devices = 1
     show(<NewDeviceNotice />)
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
+    // The part Devices of the settings is about the computers that help the server.
+    expect(screen.getByRole('alert')).toHaveTextContent('Settings → Account')
     press('That was me')
-    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ new_devices: 0 }))
+    const seen = { new_devices: 0, login_changes: [] }
+    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith(seen))
     expect(sent[0].path).toBe('/auth/devices:seen')
+  })
+
+  it('tells about changes of the login on another device', () => {
+    Object.assign(auth.user, { new_devices: 0, login_changes: ['password_changed', 'new kind'] })
+    show(<NewDeviceNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Your password was changedWas that you/)
   })
 })
 
@@ -270,5 +283,24 @@ describe('accounts of the server', () => {
     ])
     // Nobody locks the owner out.
     expect(screen.queryByRole('button', { name: 'Lock me@example.com' })).toBeNull()
+  })
+})
+
+describe('a server that requires a second factor', () => {
+  it('lets nobody go on before the recovery codes are kept', async () => {
+    serve({
+      'POST /auth/second-factor': { secret: 'ABCDEFGH', qr_code: 'data:image/svg+xml,x' },
+      'PUT /auth/second-factor': { codes: ['aaaa-bbbb-cccc'] },
+    })
+    show(<SecondFactorGate />)
+    press('Turn on second factor')
+    type(/password/i, 'my password')
+    press('Continue')
+    type((await screen.findByLabelText(/Code that the app shows/)) && /Code that/, '123456')
+    press('Turn on')
+    await screen.findByText('aaaa-bbbb-cccc')
+    expect(auth.noteChange).not.toHaveBeenCalledWith({ second_factor_missing: false })
+    press('I have kept them')
+    expect(auth.noteChange).toHaveBeenCalledWith({ second_factor_missing: false })
   })
 })

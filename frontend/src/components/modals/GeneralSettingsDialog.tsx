@@ -4,10 +4,15 @@ import { Link } from 'react-router-dom'
 import AiSettings from '../../features/ai/AiSettings'
 import RecognitionSettings from '../../features/things/RecognitionSettings'
 import ModalShell from './ModalShell'
+import SectionNav from '../SectionNav'
+import { useAuth } from '../../features/auth/AuthContext'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
+import type { SettingsSection } from '../../shared/api/agent'
 import AppearanceSettings from '../AppearanceSettings'
+import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
+import DevicesSettings from '../../features/devices/DevicesSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
@@ -20,9 +25,34 @@ import { formatBytes } from '../../shared/formatBytes'
 type GeneralSettingsDialogProps = {
   open: boolean
   onClose: () => void
+  /** Where to begin, for buttons that lead to one setting. */
+  section?: SettingsSection
 }
 
-const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onClose }) => {
+const SECTIONS = [
+  { id: 'settings-general', label: 'General' },
+  { id: 'settings-account', label: 'Account' },
+  { id: 'settings-ai', label: 'AI' },
+  { id: 'settings-photos', label: 'Photos' },
+  { id: 'settings-server', label: 'Server' },
+]
+
+/** A group of settings. The line above each one comes from here, not only from the setting. */
+const Part = ({ id, children }: { id: string; children: React.ReactNode }) => (
+  <div
+    id={id}
+    className="scroll-mt-4 space-y-6 border-border not-first:mt-6 not-first:border-t not-first:pt-6 [&>:first-child]:border-t-0 [&>:first-child]:pt-0"
+  >
+    {children}
+  </div>
+)
+
+const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
+  open,
+  onClose,
+  section,
+}) => {
+  const { user } = useAuth()
   const { data: originals } = useQuery({
     queryKey: ['originals-size'],
     enabled: open,
@@ -31,38 +61,45 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
 
   if (!open) return null
 
+  const sections = SECTIONS.filter(({ id }) => id !== 'settings-server' || user?.is_owner)
   return (
-    <ModalShell title="Settings" onClose={onClose}>
-      <div className="space-y-6">
+    <ModalShell
+      title="Settings"
+      onClose={onClose}
+      nav={
+        <SectionNav
+          label="Parts of the settings"
+          sections={sections}
+          first={section && `settings-${section}`}
+        />
+      }
+    >
+      <Part id="settings-general">
         <AppearanceSettings />
-        <BackupSettings />
+        <AppLockSettings />
         <PairSettings />
-        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
-          <AccountSettings />
-        </div>
-        <ServerAccounts />
-        <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
-          <AiSettings />
-        </div>
+      </Part>
+      <Part id="settings-account">
+        <AccountSettings />
+      </Part>
+      <Part id="settings-ai">
+        <AiSettings />
         <RecognitionSettings />
-        <NetworkSettings />
-        <UpdateSettings />
+      </Part>
+      <Part id="settings-photos">
+        <BackupSettings />
+        <StorageSettings />
+        <OriginalsSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Switch from another app</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
             Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others,
             with ratings, keywords, albums and edits.
           </p>
-          <Link
-            to="/switch"
-            onClick={onClose}
-            className="inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px] hover:border-[var(--text-muted,#6B645B)]"
-          >
+          <Link to="/switch" onClick={onClose} className="btn btn--secondary">
             Choose the app
           </Link>
         </section>
-        <StorageSettings />
-        <OriginalsSettings />
         <section className="space-y-3 border-t border-[var(--border,#E1D3B9)] pt-5">
           <h3 className="text-[15px] font-semibold">Download all originals</h3>
           <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
@@ -74,7 +111,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
               <a
                 href={requireBase('/v1/image-hub/originals.zip')}
                 download
-                className="inline-flex h-11 items-center rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[14px] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]"
+                className="btn btn--primary"
               >
                 Download
               </a>
@@ -88,7 +125,15 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
             </span>
           </div>
         </section>
-      </div>
+      </Part>
+      {user?.is_owner ? (
+        <Part id="settings-server">
+          <ServerAccounts />
+          <DevicesSettings onLeave={onClose} />
+          <NetworkSettings />
+          <UpdateSettings />
+        </Part>
+      ) : null}
     </ModalShell>
   )
 }

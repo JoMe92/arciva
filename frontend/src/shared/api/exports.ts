@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
+import { send } from './send'
 
 export type ExportFileFormat = 'JPEG' | 'TIFF' | 'PNG' | 'AVIF'
 export type RawHandlingStrategy = 'raw' | 'developed'
@@ -63,6 +64,8 @@ export type ExportPhotosPayload = ExportFinish & {
   firstNumber?: number
   /** One PDF with these pages, instead of the photos. */
   printPages?: PrintLayout
+  /** Into a folder of the storage at home, and not to this device. */
+  toHome?: boolean
 }
 
 export type ExportProgressSnapshot = {
@@ -120,7 +123,7 @@ export async function fetchExportedFile(
   { url, filename }: ExportedFile,
   signal?: AbortSignal
 ): Promise<File> {
-  const res = await fetch(url, { credentials: 'include', signal })
+  const res = await send(url, { credentials: 'include', signal })
   if (!res.ok) throw await errorFrom(res)
   const blob = await res.blob()
   return new File([blob], filename, { type: blob.type })
@@ -152,10 +155,11 @@ export async function exportSelectedPhotos(
       watermark: payload.watermark.text.trim() ? payload.watermark : undefined,
       max_file_kb: payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
       print_pages: payload.printPages && printBody(payload.printPages),
+      to_home: payload.toHome || undefined,
     },
   }
 
-  const createRes = await fetch(requireBase(EXPORT_JOBS_ENDPOINT), {
+  const createRes = await send(requireBase(EXPORT_JOBS_ENDPOINT), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -171,7 +175,7 @@ export async function followExport(
   id: string,
   options: ExportPhotosOptions = {}
 ): Promise<ExportedFile> {
-  const res = await fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${id}`), {
+  const res = await send(requireBase(`${EXPORT_JOBS_ENDPOINT}/${id}`), {
     credentials: 'include',
     signal: options.signal,
   })
@@ -266,7 +270,7 @@ async function waitForJobCompletion(
   } catch (error) {
     if (options.signal?.aborted) {
       // Without waiting: nobody is interested in the answer.
-      fetch(requireBase(`${EXPORT_JOBS_ENDPOINT}/${created.id}:cancel`), {
+      send(requireBase(`${EXPORT_JOBS_ENDPOINT}/${created.id}:cancel`), {
         method: 'POST',
         credentials: 'include',
         keepalive: true,
@@ -299,7 +303,7 @@ async function followJob(
 /** Waits on the server until another photo or the whole export is finished. */
 async function nextState(job: ExportJobRecord, signal?: AbortSignal): Promise<ExportJobRecord> {
   const known = job.exported_files ?? 0
-  const res = await fetch(
+  const res = await send(
     requireBase(
       `${EXPORT_JOBS_ENDPOINT}/${job.id}?known_files=${known}&known_progress=${job.progress ?? 0}`
     ),

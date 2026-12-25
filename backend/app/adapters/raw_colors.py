@@ -6,7 +6,10 @@ snapshot 202611, so entries can go as soon as a ``rawpy`` contains it.
 
 from __future__ import annotations
 
-from typing import NamedTuple
+import json
+from typing import Any, NamedTuple, Optional
+
+import numpy as np
 
 Matrix = tuple[tuple[float, ...], ...]
 
@@ -74,3 +77,65 @@ def similar(to: Camera) -> Matrix:
     if to.maker == "FUJIFILM" and to.model.startswith("GFX"):
         return _GFX100_II
     return _SIMILAR.get(to.maker, _Z5_II)
+
+
+class Light(NamedTuple):
+    """What is known about the light in a photo, and how its camera sees colors."""
+
+    #: What the camera multiplied red, green and blue by.
+    balance: list[float]
+    #: From colors with that balance to linear Rec. 2020. White stays white.
+    to_rec2020: list[list[float]]
+    #: From XYZ to the camera. None if nobody measured it.
+    from_xyz: Optional[list[list[float]]]
+
+
+def kelvin(light: Light, neutral: Optional[list[float]] = None) -> Optional[float]:
+    """The color temperature of the light in which `neutral`, the values of the sensor,
+    are gray. Without them, the light the camera assumed."""
+    if light.from_xyz is None:
+        return None
+    seen = np.array(neutral) if neutral else 1 / np.array(light.balance)
+    x, y, z = np.linalg.solve(np.array(light.from_xyz), seen)
+    total = x + y + z
+    if min(x, y, z) <= 0 or abs(0.1858 - y / total) < 1e-6:
+        return None
+    # The formula of McCamy, which is good enough to choose between two lights.
+    n = (x / total - 0.3320) / (0.1858 - y / total)
+    found = 449 * n**3 + 3525 * n**2 + 6823.3 * n + 5520.33
+    return float(min(max(found, 1500), 25000))
+
+
+def neutral_of(light: Light, white: list[float]) -> Optional[list[float]]:
+    """The values of the sensor for gray, if these factors turn gray things gray in
+    Rec. 2020. They are the same in all photos that a camera takes in this light."""
+    seen = np.linalg.solve(np.array(light.to_rec2020), 1 / np.array(white))
+    values = seen / np.array(light.balance)
+    if not np.isfinite(values).all() or min(values) <= 0:
+        return None
+    return [round(float(value), 6) for value in values / values[1]]
+
+
+def _white(light: Light, neutral: list[float]) -> Optional[list[float]]:
+    """The factors for a photo, the reverse of `neutral_of`."""
+    balanced = np.array(neutral) * np.array(light.balance)
+    seen = np.array(light.to_rec2020) @ balanced
+    if not np.isfinite(seen).all() or min(seen) <= 0:
+        return None
+    return [float(value) for value in seen[1] / seen]
+
+
+def for_photo(profile: Optional[str], light: Optional[Light]) -> Optional[str]:
+    """What `LinearPhoto.finish` needs to know, which depends on the light in the photo.
+
+    `profile` is the id of a profile, or JSON from services/camera_profiles.py.
+    """
+    if not profile or not profile.startswith("{"):
+        return profile
+    wanted: dict[str, Any] = json.loads(profile)
+    neutral = wanted.pop("neutral", None)
+    if light:
+        wanted["kelvin"] = kelvin(light, neutral)
+        if neutral:
+            wanted["white"] = _white(light, neutral)
+    return json.dumps(wanted)

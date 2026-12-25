@@ -1,5 +1,4 @@
 import React from 'react'
-import StoneTrailIcon from './StoneTrailIcon'
 
 type DialogHeaderProps = {
   title?: React.ReactNode
@@ -12,8 +11,8 @@ type DialogHeaderProps = {
 }
 
 /**
- * Shared dialog header that pins the Stone Trail key visual on the left,
- * keeps actions aligned on the right and standardises spacing across modals.
+ * Shared dialog header that keeps actions aligned on the right and standardises
+ * spacing across modals.
  */
 export function DialogHeader({
   title,
@@ -29,12 +28,6 @@ export function DialogHeader({
       className={`flex flex-shrink-0 items-center justify-between gap-3 border-b border-[var(--border,#E1D3B9)] px-4 py-3 text-[var(--text,#1F1E1B)] sm:px-6 sm:py-4 ${className}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl sm:inline-flex border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)]"
-        >
-          <StoneTrailIcon size={26} />
-        </span>
         {(title || subtitle) && (
           <div className="min-w-0">
             {title ? (

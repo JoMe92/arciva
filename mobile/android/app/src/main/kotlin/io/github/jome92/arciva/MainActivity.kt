@@ -7,38 +7,84 @@ import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.CapConfig
+import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.lock.AppLock
+import io.github.jome92.arciva.lock.LockPlugin
+import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflinePlugin
+import io.github.jome92.arciva.phone.PhonePlugin
+import io.github.jome92.arciva.share.SharePlugin
+import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
+    /** Missing until there is a page to lock. */
+    var lock: AppLock? = null
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        val (scheme, host) = (Server.saved(this) ?: Server.NONE).split("://")
+        // A grid asks for more pictures at once than the 5 connections that Android keeps open.
+        System.setProperty("http.maxConnections", "16")
+        val server = Server.saved(this)
+        val (scheme, host) = (server ?: Server.NONE).split("://")
         config = CapConfig.Builder(this)
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // The list of devices then says that this is the app, see `devices.py`.
+            .setAppendedUserAgentString("ArcivaApp")
+            // The WebView does not always tell the page about the system bars, and the clock would
+            // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
+            .setPluginsConfiguration(
+                JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
+            )
             .create()
-        registerPlugins(
-            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java),
-        )
+        registerPlugins(PLUGINS)
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
+        allowOnly(bridge, PLUGINS.mapNotNull { it.getAnnotation(CapacitorPlugin::class.java)?.name } + "SystemBars")
+        Offline.open(this, server) { connected ->
+            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
+        }
+        lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         // While the app is open, Android lets a long backup run without a break.
         BackupSchedule.update(this)
         BackupSchedule.run(this)
         onBackPressedDispatcher.addCallback(this) {
-            if (bridge.webView.canGoBack()) bridge.webView.goBack() else moveTaskToBack(true)
+            // Behind the lock, nobody sees which page comes next.
+            if (lock?.isLocked == true) moveTaskToBack(true) else goBack(bridge.webView)
         }
+    }
+
+    /**
+     * Capacitor brings plugins of its own that the interface does not use. A script that somebody
+     * smuggled into the page could send photos to any server with them, or replace the interface.
+     */
+    private fun allowOnly(bridge: Bridge, plugins: List<String>) {
+        val usual = bridge.getCallInterceptor("message") ?: return
+        bridge.registerInterceptor("message") { call ->
+            // Without a name, Capacitor answers that there is no such plugin.
+            usual.intercept(if (call.optString("pluginId") in plugins) call else call.put("pluginId", ""))
+        }
+    }
+
+    /** The page first closes a dialog or ends a selection, see `back.ts`. */
+    private fun goBack(page: WebView) = page.evaluateJavascript(ASK_FOR_BACK) { mayLeave ->
+        if (mayLeave == "false") return@evaluateJavascript
+        if (page.canGoBack()) page.goBack() else moveTaskToBack(true)
     }
 
     /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
@@ -59,5 +105,21 @@ class MainActivity : BridgeActivity() {
         }
         getSystemService(DownloadManager::class.java).enqueue(request)
         Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        /** False if the page has taken the event. */
+        const val ASK_FOR_BACK = "dispatchEvent(new Event('arciva:back', {cancelable: true}))"
+
+        val PLUGINS = listOf(
+            ServerPlugin::class.java,
+            FilesPlugin::class.java,
+            BackupPlugin::class.java,
+            CardPlugin::class.java,
+            PhonePlugin::class.java,
+            OfflinePlugin::class.java,
+            LockPlugin::class.java,
+            SharePlugin::class.java,
+        )
     }
 }

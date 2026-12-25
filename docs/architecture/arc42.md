@@ -54,6 +54,8 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `derivatives` | Available previews |
 | `edit_versions` | Edits of a photo in a project that were kept under a name |
 | `looks` | Own looks |
+| `color_profiles` | Own calibrations of cameras and profiles of films |
+| `lookup_tables` | The names of the lookup tables of an account |
 | `smart_albums` | Saved filters of the library |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
@@ -61,6 +63,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `known_files` | Checksums of all files an account has or had, so that they are not sent again |
 | `uploads` | Files that are still arriving |
 | `creations` | Drafts: collages, books and films, with the position of every photo and text |
+| `sounds` | Music for films, with title and length |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
 
 ```text
@@ -71,7 +74,10 @@ media/
   moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
+  sounds/<account>/              music for films
+  lookup-tables/<sha256>.lut     lookup tables that edits refer to
   exports/                       finished exports
+  backups/                       copies of the database, unless there is another drive for them
   galleries/<gallery id>/        copies of photos that visitors of a link see
 ```
 
@@ -95,13 +101,15 @@ Open pages ask for changes instead of loading their lists again (`GET …/change
 
 LibRaw (`rawpy`) reads the sensor data, and Rust develops them (`native/src/raw.rs`, `lens.rs`, `profile.rs`). The worker stores the developed photo as a JPEG in full size, from which the smaller previews are made. Exports use the same development, so they look like the screen. The browser cannot develop RAW files: the server delivers the preview with the chosen camera profile, and the browser renders the other edits on top. The profiles are in `native/src/profiles.json`, and `tools/camera_profiles` makes them.
 
+Calibrations, own film profiles and lookup tables come from the crate `color-profiles` of Chroma Lab, which also finds color charts and calculates the grid of every profile. `backend/app/services/color_profiles.py` and `lookup_tables.py` keep them, see [ADR-0015](adrs/ADR-0015-values-in-edits.md).
+
 ### Editing
 
 The browser renders the preview with the WASM build of `quickfix-renderer`. Only the settings are saved, in `asset_metadata_states`. When you zoom in, the server renders the visible part from the original. Server and browser use the same renderer, so an export looks like the preview.
 
 ### Export
 
-The export runs in the API process, see [Export service](../backend/export-service.md).
+The export runs in the API process, see [Export service](../backend/export-service.md). `renderings.py` gives its photos to [helpers](../helpers.md) if one is there, and `makings.py` does the same with films and merged photos. Exports that ended together with the server are begun once more at its next start.
 
 ### AI
 
@@ -110,6 +118,10 @@ Optional, for each account. The worker starts Claude Code or Codex, which looks 
 ### People and things
 
 Optional, for each account, and without any service. A loop in the worker (`backend/app/services/photo_scan.py`) looks at the preview of each new photo while nothing is imported. A detector finds people, animals and things; each is cut out and turned into a vector, faces with a model of their own. `subjects.py` compares the vectors, groups faces, and keeps what the user confirmed or refused. Both files of a RAW and JPEG pair share one result. See the specification [photo-recognition](../../openspec/specs/photo-recognition/spec.md) and [ADR-0009](adrs/ADR-0009-recognition.md).
+
+### Helpers
+
+Developing and recognising can also happen on [other computers](../helpers.md). `leases.py` decides who works on which photo and until when, for the worker of the server as well. A helper (`backend/helper/`) asks for work at `/v1/helper` (`backend/app/routers/helper_work.py`), fetches the file, and sends the result back. `shared_work.py` says for each kind of work what waits, what a helper gets, and how its answer is checked and stored. `waking.py` wakes helpers that sleep. While the originals are on another drive, `fresh_originals.py` keeps new RAW photos on the disk of the server until they are developed. All models are opened by `model_sessions.py`, on the processor; only a helper can use its graphics card, after another process has tried it (`backend/helper/graphics.py`). In the desktop application, `backend/desktop/helping.py` starts and ends the helper as a process of its own. See the specification [compute-helpers](../../openspec/specs/compute-helpers/spec.md) and [ADR-0013](adrs/ADR-0013-one-server-with-helpers.md).
 
 ### Deleting
 

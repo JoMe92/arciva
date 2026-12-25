@@ -20,7 +20,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ## Code
 
-- **Python:** 3.11, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
+- **Python:** 3.12, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
 - **TypeScript:** ESLint must pass. Requests belong in `src/shared/api/`, and the interface follows the [design system](../design-system/README.md).
 - **Rust:** `cargo fmt`, and no warnings from `clippy`. Image processing that needs much computing power belongs here and not in Python.
 - **Both screen sizes:** check every change of the interface on a phone and a desktop.
@@ -43,15 +43,18 @@ CI uses `black` 24.3.0.
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
-| `android.yml` | Builds the app for Android, and tests it in an emulator |
-| `docker-check.yml` | Builds the image |
-| `android.yml` | Builds and tests the app for Android |
-| `codeql.yml` | Security analysis |
+| `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
+| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`) |
+| `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
+| `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
 | `docker-release.yml` | Publishes the image |
+| `ios.yml` | Builds and tests the app for iPhone |
 | `desktop.yml` | Builds and tests the desktop application, and attaches it to a release |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
+
+A new push to a pull request ends the checks of the commit before.
 
 You can run a workflow on your machine with [act](https://github.com/nektos/act), which is part of the Pixi environment and needs Docker:
 
@@ -59,12 +62,35 @@ You can run a workflow on your machine with [act](https://github.com/nektos/act)
 pixi run act -W .github/workflows/backend-ci.yml
 ```
 
+### Findings in our own code
+
+`codeql.yml` shows its findings at the pull request and under **Security → Code scanning**. A new one that is at least high makes the check **CodeQL** fail. Fix it, or close it there as a false positive with a reason. Do not merge with an open one.
+
+### SBOM and vulnerabilities
+
+`sbom.yml` creates two lists, each as CycloneDX and SPDX: `source` with the packages of the lockfiles (interface, backend, native module, desktop, Android app, website, actions), and `image` with what is installed in the Docker image for amd64. [Grype](https://github.com/anchore/grype) compares them with the known vulnerabilities.
+
+It runs for pull requests that change packages, for every push to `develop` and `main`, every Monday for `main`, and every night for the published image. All findings are in the summary of the run and, except for pull requests, under **Security → Code scanning**. The run fails if a finding is **high or critical and has a fix**:
+
+1. Update the package. The system packages of the image are new with every build. If one of them has such a finding at night, `sbom.yml` starts `docker-release.yml` for the newest version by itself, which publishes the same version with fixed packages.
+2. If Arciva is not affected, add the vulnerability to `.grype.yaml`, with the reason.
+
+On your machine, with [Syft](https://github.com/anchore/syft), Grype, `jq` and Java:
+
+```bash
+(cd mobile/android && ./gradlew -q -I ../../tools/sbom/android-lock.init.gradle \
+  :app:dependencies --configuration releaseRuntimeClasspath --write-locks > /dev/null)
+tools/sbom/create.sh dir:. source
+tools/sbom/check.sh source
+```
+
 ## Releases
 
-1. Set the new version in `backend/app/main.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
+1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
-3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
+3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
+5. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.
 
 ## Decisions
 

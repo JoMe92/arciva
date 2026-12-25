@@ -40,9 +40,10 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
       onPrimary={submit}
       primaryLabel={busy ? 'Deleting…' : 'Delete project'}
       primaryDisabled={!confirmationMatches || busy}
+      danger
       headerRight={
         <span className="rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-0.5 text-[11px] text-[var(--text-muted,#6B645B)]">
-          {project.assetCount ?? 0} image{(project.assetCount ?? 0) === 1 ? '' : 's'}
+          {project.assetCount ?? 0} photo{(project.assetCount ?? 0) === 1 ? '' : 's'}
         </span>
       }
     >
@@ -50,7 +51,8 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
         <div className="rounded-lg border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
           <p className="font-medium">This action cannot be undone.</p>
           <p>
-            Deleting <strong>{project.title}</strong> removes it from the project list.
+            The ratings, edits and versions that the photos have in <strong>{project.title}</strong>{' '}
+            are lost. The original photos stay, unless you choose otherwise below.
           </p>
         </div>
         <div className="space-y-2">

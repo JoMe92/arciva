@@ -1,51 +1,79 @@
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import NoticeBar, { type Notice } from './NoticeBar'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
-import UserMenu from '../features/auth/UserMenu'
 import { useAuth } from '../features/auth/AuthContext'
+import { openHelp } from '../shared/help'
+import { usePageTitle } from '../shared/hooks/usePageTitle'
+import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import GeneralSettingsDialog from './modals/GeneralSettingsDialog'
+import SettingsDialog from './modals/SettingsDialog'
 import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
-import { FolderIcon } from '../features/workspace/components/icons'
+import { useNewSelections } from '../features/galleries/useNewSelections'
+import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/icons'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
-
-const iconProps = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.6,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-} as const
+import { LIBRARY_PAGES, libraryPageOf } from './libraryPages'
 
 const PAGES = [
   { to: '/', label: 'Projects', Icon: FolderIcon },
-  // The other pages belong to the library.
-  {
-    to: '/library',
-    label: 'Library',
-    Icon: LibraryIcon,
-    also: ['/trash', '/similar', '/galleries', '/creations', '/people', '/where-else'],
-  },
+  { to: '/library', label: 'Library', Icon: LibraryIcon },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]
 
 function usePages() {
   const { pathname } = useLocation()
+  const inLibrary = Boolean(libraryPageOf(pathname))
   return PAGES.map((page) => ({
     ...page,
-    active: pathname === page.to || page.also?.includes(pathname.replace(/^(\/[^/]+)\/.*/, '$1')),
+    active: pathname === page.to || (page.to === '/library' && inLibrary),
     current: pathname === page.to ? ('page' as const) : undefined,
   }))
+}
+
+/** News on a place of the navigation. The name of the link has to say it as well. */
+function News({ children }: { children?: number }) {
+  return children ? (
+    <span aria-hidden="true" className="badge badge--news">
+      {children}
+    </span>
+  ) : null
+}
+
+const newsLabel = (label: string, news: number) =>
+  news ? `${label}, ${news} new ${news === 1 ? 'selection' : 'selections'}` : undefined
+
+/** Where the user is in the library, and the way to its other pages. */
+function LibraryNav() {
+  const here = libraryPageOf(useLocation().pathname)
+  const news = useNewSelections()
+  return (
+    <nav
+      aria-label="Library"
+      className="no-scrollbar flex h-12 items-center gap-1 overflow-x-auto border-t border-border px-3 lg:px-6"
+    >
+      {LIBRARY_PAGES.map(({ to, label, Icon }) => (
+        <Link
+          key={to}
+          to={to}
+          aria-current={here?.to === to ? 'page' : undefined}
+          aria-label={to === '/galleries' ? newsLabel(label, news) : undefined}
+          className="nav-link"
+        >
+          <Icon className="h-4 w-4" />
+          {label}
+          {to === '/galleries' ? <News>{news}</News> : null}
+        </Link>
+      ))}
+    </nav>
+  )
 }
 
 /**
@@ -55,6 +83,7 @@ function usePages() {
 export function BottomNav({ className = '' }: { className?: string }) {
   const pages = usePages()
   const { short } = useCompactLayout()
+  const news = useNewSelections()
   return (
     <nav
       aria-label="Main"
@@ -68,7 +97,8 @@ export function BottomNav({ className = '' }: { className?: string }) {
             key={to}
             to={to}
             aria-current={current}
-            className={`flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+            aria-label={to === '/library' ? newsLabel(label, news) : undefined}
+            className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
               short ? '' : 'flex-1'
             } ${
               active
@@ -78,6 +108,11 @@ export function BottomNav({ className = '' }: { className?: string }) {
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
             <span>{label}</span>
+            {to === '/library' && news ? (
+              <span className="absolute left-1/2 top-1 ml-2">
+                <News>{news}</News>
+              </span>
+            ) : null}
           </Link>
         ))}
       </div>
@@ -86,31 +121,56 @@ export function BottomNav({ className = '' }: { className?: string }) {
 }
 
 /**
- * Header of the pages Projects, Library and Archive. Wide layouts show the main
- * navigation here, compact layouts show the page title and use `BottomNav`.
+ * Header of the pages Projects, Library and Archive. Wide layouts show the main navigation
+ * here, and below it the pages of the library. Compact layouts show the page title and the
+ * way back, use `BottomNav`, and have the pages of the library in the menu.
  */
-export function AppHeader({
-  title,
-  menuItems = [],
-  children,
-}: {
-  title: string
-  /** Actions in the menu of compact and narrow layouts, next to the settings and logging out. */
-  menuItems?: OverflowMenuItem[]
-  children?: React.ReactNode
-}) {
+export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [logoutProblem, setLogoutProblem] = useState<Notice | null>(null)
   const { logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const pages = usePages()
+  const navigate = useNavigate()
+  const here = libraryPageOf(useLocation().pathname)
+  const news = useNewSelections()
+  usePageTitle(title)
+
+  const small = compact || narrow
+  const libraryItems: OverflowMenuItem[] =
+    compact && here
+      ? LIBRARY_PAGES.filter(({ to }) => to !== here.to).map(({ to, label, Icon }) => ({
+          key: to,
+          label: to === '/galleries' && news ? `${label} (${news} new)` : label,
+          icon: <Icon className="h-5 w-5" />,
+          onSelect: () => navigate(to),
+        }))
+      : []
+  const settings: OverflowMenuItem = {
+    key: 'settings',
+    label: 'Settings',
+    icon: <SettingsIcon className="h-4 w-4" />,
+    onSelect: () => setSettingsOpen(true),
+  }
 
   return (
     <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div
-        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${narrow ? '' : 'lg:gap-6'}`}
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
-        <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
+        {compact && here && here.to !== '/library' ? (
+          <Link
+            to="/library"
+            aria-label="Back to the library"
+            title="Back to the library"
+            className="icon-button"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        ) : (
+          <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
+        )}
         {compact ? (
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
@@ -120,13 +180,12 @@ export function AppHeader({
                 key={to}
                 to={to}
                 aria-current={current}
-                className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${
-                  active
-                    ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                    : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                }`}
+                data-active={active || undefined}
+                aria-label={to === '/library' ? newsLabel(label, news) : undefined}
+                className="nav-link"
               >
                 {label}
+                {to === '/library' ? <News>{news}</News> : null}
               </Link>
             ))}
           </nav>
@@ -134,43 +193,44 @@ export function AppHeader({
         <div className="flex flex-shrink-0 items-center gap-2">
           <ProgressSlot />
           {children}
-          <AgentButton compact={compact || narrow} />
-          {compact || narrow ? (
-            <OverflowMenu
-              items={[
-                ...menuItems,
-                {
-                  key: 'settings',
-                  label: 'Settings',
-                  icon: <SettingsIcon className="h-4 w-4" />,
-                  onSelect: () => setSettingsOpen(true),
-                },
-                {
-                  key: 'logout',
-                  label: 'Log out',
-                  icon: <LogoutIcon className="h-4 w-4" />,
-                  onSelect: () => {
-                    logout().catch(() => window.alert('Could not log out. Please try again.'))
-                  },
-                },
-              ]}
+          <AgentButton compact={small} />
+          {small ? null : (
+            <ProjectSettingsButton
+              onClick={() => setSettingsOpen(true)}
+              title="Application settings"
             />
-          ) : (
-            <>
-              <ProjectSettingsButton
-                onClick={() => setSettingsOpen(true)}
-                title="Application settings"
-              />
-              <UserMenu variant="compact" />
-            </>
           )}
+          <OverflowMenu
+            items={[
+              ...libraryItems,
+              ...(small ? [settings] : []),
+              {
+                key: 'help',
+                label: 'User guide',
+                icon: <HelpIcon className="h-4 w-4" />,
+                onSelect: openHelp,
+              },
+              {
+                key: 'logout',
+                separated: true,
+                label: 'Log out',
+                icon: <LogoutIcon className="h-4 w-4" />,
+                onSelect: () => {
+                  logout().catch(({ message }: Error) =>
+                    setLogoutProblem({ message: `Could not log out. ${message}`, failed: true })
+                  )
+                },
+              },
+            ]}
+          />
         </div>
       </div>
+      {!compact && here ? <LibraryNav /> : null}
+      {logoutProblem ? (
+        <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
+      ) : null}
       {settingsOpen
-        ? createPortal(
-            <GeneralSettingsDialog open onClose={() => setSettingsOpen(false)} />,
-            document.body
-          )
+        ? createPortal(<SettingsDialog onClose={() => setSettingsOpen(false)} />, document.body)
         : null}
     </header>
   )

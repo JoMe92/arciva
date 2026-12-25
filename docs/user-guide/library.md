@@ -25,7 +25,7 @@ If you come back within a few minutes, the library is as you left it.
 
 ## Work with several photos
 
-Choose **Select** and tap the photos, or **Select all**. You can then:
+Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
 
 - **Add to project**, an existing or a new one
 - **Export**
@@ -35,13 +35,15 @@ Choose **Select** and tap the photos, or **Select all**. You can then:
 - **Title and keywords**
 - **Move to trash**
 
+One action can change up to 20,000 photos. For more, select them in parts, for example by year.
+
 ![Three selected photos and the actions above them](images/library-select.webp "The actions appear when you select photos.")
 
 Turning a photo or changing its date or texts applies everywhere: in the library, in all projects and in exports.
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (on a phone under **More**, in a project: **Change capture date** in the menu).
+Select photos and choose **Change date** (under **More**, in a project: **Change capture date** under **Actions**).
 
 | Choice | Use it for |
 | --- | --- |
@@ -55,7 +57,7 @@ The date in the original file stays as it is. Exports carry the new date.
 
 ## Choose the place
 
-Many cameras do not save where a photo was taken. Select photos and choose **Change place** (on a phone in the library under **More**), or click the place in the **Info** of a photo.
+Many cameras do not save where a photo was taken. Select photos and choose **Change place** (in the library under **More**), or click the place in the **Info** of a photo.
 
 | Choice | Use it for |
 | --- | --- |
@@ -93,7 +95,7 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
-**Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Mark the others, or choose **Keep only the best**, to move them to the trash. Check the suggestion first, you know best which one matters.
+**Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Mark what can go, or press **Mark the others** to mark all but the suggested one. **Move to trash** at the bottom then moves all marked photos. Check the suggestion first, you know best which one matters.
 
 ## Trash
 

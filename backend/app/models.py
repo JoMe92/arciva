@@ -208,33 +208,112 @@ class ColorLabel(str, enum.Enum):
     PURPLE = "Purple"
 
 
+#: What an index has of the name of a file. PostgreSQL cannot index much longer texts.
+FILE_NAME_LENGTH = 300
+FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
+#: SQLite is told to read these, see `_photos_query` in services/assets.py.
+LISTED_ASSETS = "ix_assets_row"
+LISTED_LINKS = "ix_project_assets_listed"
+
+
 class Asset(Base):
     __tablename__ = "assets"
     __table_args__ = (
         # Everything that finds and sorts the photos of the library. The rows themselves
-        # are large, so a library of 30,000 photos is read from here only.
+        # are large, so a library of 300,000 photos is read from here only.
         Index(
-            "ix_assets_library",
+            "ix_assets_listed",
             "user_id",
             "status",
             "trashed_at",
             "taken_at",
             "created_at",
             "id",
+            "format",
         ),
+        # The same for the search. PostgreSQL cannot index texts of any length.
+        Index(
+            "ix_assets_search",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+            "id",
+            "search_terms",
+            "original_filename",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
+        # A row of the list of a project, see `_LIST_COLUMNS` in services/assets.py. The
+        # table keeps the metadata between the rows, which spreads them over the disk.
+        Index(
+            LISTED_ASSETS,
+            "id",
+            "status",
+            "trashed_at",
+            "sha256",
+            "taken_at",
+            "original_filename",
+            "metadata_warnings",
+            "created_at",
+            "width",
+            "height",
+            "turn",
+            "developed",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
+        # Files of one shot have the same name, see services/pairing.py.
+        Index(
+            "ix_assets_name",
+            "user_id",
+            text(FILE_NAME),
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
+        Index(
+            "ix_assets_name_c",
+            "user_id",
+            text(f'({FILE_NAME} COLLATE "C")'),
+            info={"dialect": "postgresql"},
+        ).ddl_if(dialect="postgresql"),
         # For lists of projects, which ask whether each of their photos is shown.
         Index("ix_assets_shown", "id", "status", "trashed_at"),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
+        # Few photos at a time are in these, which open pages and the worker look for.
+        Index(
+            "ix_assets_undeveloped",
+            "user_id",
+            "trashed_at",
+            sqlite_where=text("developed IS 0"),
+            postgresql_where=text("developed IS false"),
+        ),
+        Index(
+            "ix_assets_not_indexed",
+            "status",
+            sqlite_where=text("search_terms IS NULL"),
+            postgresql_where=text("search_terms IS NULL"),
+        ),
+        Index(
+            "ix_assets_places",
+            "user_id",
+            "status",
+            "trashed_at",
+            "latitude",
+            "longitude",
+            sqlite_where=text("latitude IS NOT NULL"),
+            postgresql_where=text("latitude IS NOT NULL"),
+        ),
+        # The import asks for every photo whether the account has the same picture.
+        Index("ix_assets_pixels", "user_id", "pixel_hash"),
         # Finds names that are taken. Network drives often ignore upper and lower case.
         Index("ix_assets_original", text("lower(storage_uri)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     sha256: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, unique=True
@@ -421,7 +500,7 @@ class ProjectAsset(Base):
         "link_id", GUID, primary_key=True, default=uuid.uuid4
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE")
@@ -450,6 +529,12 @@ class ProjectAsset(Base):
     )
     # The photo on top of the stack this one is in, see `services/photo_stacks.py`.
     stack_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    # When the photo was taken, or else imported: `PHOTO_DATE` in photo_index.py. It is
+    # kept here so that the newest photos are found without reading all others. Only the
+    # database writes it, see photo_date_triggers.py.
+    photo_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     __table_args__ = (
         UniqueConstraint(
@@ -460,6 +545,29 @@ class ProjectAsset(Base):
         Index(
             "ix_project_assets_shown", "project_id", "user_id", "removed_at", "added_at"
         ),
+        Index(
+            "ix_project_assets_dated",
+            "project_id",
+            "user_id",
+            "removed_at",
+            "photo_date",
+        ),
+        # All photos of a project in the order in which `ix_assets_row` has them, so that
+        # a hard disk reads both from the start to the end.
+        Index(
+            LISTED_LINKS,
+            "project_id",
+            "asset_id",
+            "user_id",
+            "removed_at",
+            "link_id",
+            "is_preview",
+            "preview_order",
+            "pair_id",
+            "added_at",
+            "photo_date",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
     )
 
 
@@ -637,6 +745,81 @@ class Look(Base):
     )
 
 
+class Sound(Base):
+    """Music for films. The file is in `sounds/<account>/`."""
+
+    __tablename__ = "sounds"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sha256", name="uq_sounds_user_file"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    artist: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    #: Like ".mp3".
+    suffix: Mapped[str] = mapped_column(String(8), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ColorProfile(Base):
+    """A calibration of a camera or the look of a film, made from color charts.
+
+    Edits contain the values they use, so photos stay as they are when a profile changes
+    or is deleted.
+    """
+
+    __tablename__ = "color_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: "calibration" or "film"
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: As `Asset.camera`. Only for calibrations.
+    camera: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    #: schemas.CalibrationDocument or schemas.FilmDocument
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LookupTable(Base):
+    """A lookup table that a user can apply. See services/lookup_tables.py."""
+
+    __tablename__ = "lookup_tables"
+    __table_args__ = (
+        UniqueConstraint("user_id", "content", name="uq_lookup_tables_user_content"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: Name of the file, which is the checksum of its content.
+    content: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    #: "file", "edits" or "film"
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    #: Not offered any more, but edits may still refer to it.
+    removed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class Creation(Base):
     """A draft that a user makes of photos, such as a collage."""
 
@@ -724,6 +907,10 @@ class Gallery(Base):
         DateTime(timezone=True)
     )
     selection_message: Mapped[Optional[str]] = mapped_column(Text)
+    #: When the owner last looked at a selection that was sent.
+    selection_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
 
@@ -793,12 +980,14 @@ class PhotoAnalysis(Base):
     """What the AI found in a photo, or that it still has to look at it."""
 
     __tablename__ = "photo_analyses"
+    # Finds the best photos of an account.
+    __table_args__ = (Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),)
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[AnalysisStatus] = mapped_column(
         SAEnum(
@@ -965,6 +1154,188 @@ class ThingRefusal(Base):
     )
 
 
+class Helper(Base):
+    """Another computer that takes work from this server."""
+
+    __tablename__ = "helpers"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Of its system: windows, linux or darwin.
+    system: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: What it calculates with. Those of other versions get no work.
+    version: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    source: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    #: Of its network card, to wake it.
+    hardware_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
+    #: Whether the server may wake it on its own.
+    wakes: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    woken_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class HelperWork(Base):
+    """How one helper does with one kind of work."""
+
+    __tablename__ = "helper_work"
+
+    helper_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("helpers.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    #: Chosen by the owner.
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: When it had room for this and asked, and when it finished something.
+    asked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    done_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Failures in a row. After some of them, it gets nothing for a while.
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rests_until: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    problem: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class Lease(Base):
+    """Who works on what, and until when. Gone as soon as the work is done."""
+
+    __tablename__ = "leases"
+    __table_args__ = (UniqueConstraint("kind", "subject_id", name="uq_leases_subject"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    subject_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    #: NULL for this server itself.
+    helper_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("helpers.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    #: What the work depends on. The result is only stored if it is still so.
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: Extended while somebody works on it, but never beyond the end.
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class StorageAgent(Base):
+    """A storage at another place that has the originals, such as a NAS at home."""
+
+    __tablename__ = "storage_agents"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Its private part never leaves the other place.
+    public_key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Of its folder. The same folder can be connected again, another one cannot.
+    folder_mark: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The first one, which the originals are fetched from. Others only have copies.
+    is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: What the storage has fixed before it knew `number`, see `services/home_words.py`.
+    commitment: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Of this server, made for this connection.
+    number: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Null until the storage has shown its own number.
+    words: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    #: When the owner has compared the words. Nothing is sent before.
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    system: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    version: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: What it says about itself: free space, its limits, what waits for somebody.
+    status: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    #: Name of the last backup of the database that it has, and when it got it.
+    last_backup: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    last_backup_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class HomeCopy(Base):
+    """An original as a storage at home has it. Stays when the photo is deleted, until
+    the file there has been put aside."""
+
+    __tablename__ = "home_copies"
+    __table_args__ = (
+        Index("ix_home_copies_checked", "agent_id", "checked_at"),
+        Index("ix_home_copies_here", "agent_id", "here", "stored_at"),
+        # A new photo must not get a name that a file there still has.
+        Index("ix_home_copies_key", text("lower(key)")),
+        Index("ix_home_copies_target", text("lower(target)")),
+    )
+
+    agent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("storage_agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: On purpose without a foreign key.
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True)
+    #: Where it is there. Differs from the photo until it was moved there as well.
+    key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Where it may be as well, while nobody knows whether it was moved.
+    target: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Of the file as it was sent, which can differ from that of the photo.
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: Whether this server has the file as well. Only kept for the main storage.
+    here: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Whether its .xmp file there is as new as the one here.
+    noted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: missing or damaged, as the last check has found.
+    problem: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
+
+class WorkTrouble(Base):
+    """Work that did not succeed at once. Gone as soon as it does."""
+
+    __tablename__ = "work_troubles"
+
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    subject_id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True)
+    #: How often a helper failed or disappeared, and which one did last.
+    tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    helper_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    #: The server could not do it either.
+    failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class WorkDay(Base):
+    """How much was done on a day, for the page about the devices."""
+
+    __tablename__ = "work_days"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    #: The id of the helper, or "server".
+    worker: Mapped[str] = mapped_column(String(36), primary_key=True)
+    done: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: How long one took lately, from taking it to its result.
+    seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+
+
 class ExportJobStatus(str, enum.Enum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -1010,6 +1381,8 @@ class ExportJob(Base):
     artifact_filename: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     artifact_size: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    #: "waiting" or "done", if it goes to the storage at home.
+    home_state: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     # Names of photos that could not be read and are missing in the export.
     skipped: Mapped[Optional[list[str]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=True
@@ -1025,6 +1398,44 @@ class ExportJob(Base):
     )
     expires_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class Rendering(Base):
+    """A photo of an export while a helper could render it. Gone after the export."""
+
+    __tablename__ = "renderings"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("export_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: The file that the export waits for.
+    target: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Making(Base):
+    """A film or a merged photo while a helper could make it. Gone afterwards."""
+
+    __tablename__ = "makings"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    #: film or merge
+    task: Mapped[str] = mapped_column(String(10), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: Where the files are that it is made from.
+    files: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
+    target: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 

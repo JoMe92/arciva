@@ -42,10 +42,14 @@ class Preferences:
         return self._data.get(name, default)
 
     def set(self, name: str, value: Any) -> None:
+        # Not above: it checks the native module, which a start should not wait for.
+        from backend.app.files import replace_patiently
+
         self._data[name] = value
         partial = self._path.with_suffix(".tmp")
         partial.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
-        os.replace(partial, self._path)
+        # The helper may be reading it.
+        replace_patiently(partial, self._path)
 
 
 def _secret_key(path: Path) -> str:
@@ -72,7 +76,7 @@ def _exiftool(resources: Path) -> str | None:
     return f"perl {shlex.quote(str(script))}" if script.is_file() else None
 
 
-def prepare(data_dir: Path) -> None:
+def prepare(data_dir: Path, database_dir: Path | None = None) -> None:
     """Has to run before anything of ``backend.app`` is imported."""
     data_dir.mkdir(parents=True, exist_ok=True)
     resources = resources_dir()
@@ -80,7 +84,7 @@ def prepare(data_dir: Path) -> None:
         # Not "prod", whose cookies need HTTPS.
         "APP_ENV": "desktop",
         "SECRET_KEY": _secret_key(data_dir / "secret.key"),
-        "APP_DB_PATH": str(data_dir / "db" / "arciva.db"),
+        "APP_DB_PATH": str((database_dir or data_dir / "db") / "arciva.db"),
         "APP_MEDIA_ROOT": str(data_dir / "media"),
         "LOGS_DIR": str(data_dir / "logs"),
         # A setting of another installation must not lead to its data.
@@ -90,6 +94,8 @@ def prepare(data_dir: Path) -> None:
         "ALLOW_LAN_FRONTEND_ORIGINS": "false",
     }
     os.environ.update(values)
+    # Next to the database by default, but it does not move with it.
+    os.environ.setdefault("AI_CONFIG_ROOT", str(data_dir / "db" / "ai"))
     os.environ.setdefault("MAX_UPLOAD_MB", "1000")
     frontend = resources / "frontend_dist"
     if not frontend.is_dir():
@@ -98,3 +104,13 @@ def prepare(data_dir: Path) -> None:
     exiftool = _exiftool(resources)
     if exiftool:
         os.environ.setdefault("EXIFTOOL_PATH", exiftool)
+
+
+def prepare_helper(data_dir: Path) -> None:
+    """The helper has no database and no photos of its own.
+
+    The folders keep it away from those of the window, whose models it may use.
+    """
+    models = data_dir / "media" / "models"
+    prepare(data_dir / "helper")
+    os.environ.setdefault("EDIT_MODELS_DIR", str(models))

@@ -28,24 +28,40 @@ from backend.app.imaging import (
     sha256_file,
 )
 from backend.app.logging_utils import setup_logging
-from backend.app.originals import LocationState, OriginalsUnavailable
+from backend.app.originals import (
+    LocationState,
+    OriginalAtHome,
+    OriginalLost,
+    OriginalsUnavailable,
+)
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
     accounts,
     annotations,
+    backups,
     broken_photos,
     creations,
     edit_images,
+    fresh_originals,
     galleries,
+    helpers,
+    home_files,
     jobs,
+    leases,
+    lookup_tables,
+    lost_previews,
     modern_photos,
     original_places,
     photo_merges,
+    shared_work,
     project_backup,
     security_events,
+    statistics,
     videos,
+    waking,
 )
+from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -56,6 +72,7 @@ from backend.app.services.photo_index import (
     index_photo,
     keep_description,
 )
+from backend.app.services.photo_readings import merge_metadata as _merge_metadata
 from backend.app.services.raw_development import DEVELOPED_QUALITY, develop_forever
 from backend.app.services.raw_reader import RawReadResult, RawReaderService
 from backend.app.services.dedup import adopt_duplicate_asset, find_content_key
@@ -69,6 +86,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
+from backend.app.services.pairing import match_all_projects, pair_photos
 from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
@@ -159,41 +177,6 @@ def _warnings_from_text(data: str | None) -> List[str]:
     if not data:
         return []
     return [entry for entry in data.split("\n") if entry]
-
-
-def _merge_metadata(
-    existing: dict[str, Any] | None, addition: dict[str, Any]
-) -> dict[str, Any]:
-    """
-    Merge ``addition`` into ``existing`` while preserving nested dictionaries.
-
-    Parameters
-    ----------
-    existing : dict[str, Any] | None
-        Previously collected metadata payload.
-    addition : dict[str, Any]
-        Metadata gathered from supplemental sources.
-
-    Returns
-    -------
-    dict[str, Any]
-        Combined metadata dictionary.
-    """
-
-    merged: dict[str, Any] = {}
-    if isinstance(existing, dict):
-        merged.update(existing)
-    elif existing is not None:
-        merged["legacy_metadata"] = existing
-
-    for key, value in addition.items():
-        if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
-            nested = dict(merged[key])
-            nested.update(value)
-            merged[key] = nested
-        else:
-            merged[key] = value
-    return merged
 
 
 #: Photos that wait until the drive with the originals is back.
@@ -308,7 +291,11 @@ async def _ingest_asset(asset_id: str):
         original_path: Path | None = None
         if asset.storage_uri:
             try:
-                original_path = storage.path_from_key(asset.storage_uri)
+                original_path = await home_files.bring(storage, asset.storage_uri)
+            except OriginalAtHome:
+                return await _wait_for_originals(db, asset)
+            except OriginalLost:
+                original_path = None
             except ValueError:
                 logger.warning(
                     "ingest_asset: invalid storage key asset=%s key=%s",
@@ -657,6 +644,8 @@ async def _ingest_asset(asset_id: str):
             rated = await changed_states(db, [asset.id]) if temp_exists else []
             # Only photos that are new. Those processed again have what the user gave them.
             await bring_over(db, asset, storage, is_new=temp_exists)
+            # Also in the projects that another app had the photo in.
+            await pair_photos(db, [asset.id])
             # Rated before there was a file to write to.
             annotations.write_later((asset, state) for state in rated[:1])
             try:
@@ -727,6 +716,10 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+#: Setting that says that there is nothing left to correct.
+DATES_CORRECTED = "capture_dates_corrected"
+
+
 async def correct_capture_dates(ctx):
     """Photos imported before 0.15 may have the date of their last change."""
     tags = [
@@ -759,8 +752,23 @@ async def correct_capture_dates(ctx):
             )
             corrected += result.rowcount
         await db.commit()
+        # Photos imported since then have the right date. Without this note, every start
+        # of the worker would read the metadata of all photos.
+        await set_app_setting(db, DATES_CORRECTED, True)
+        await db.commit()
     if corrected:
         logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
+async def match_all_pairs(ctx):
+    """Find the pairs that earlier versions looked for when a project was opened."""
+    async with SessionLocal() as db:
+        await match_all_projects(db)
+
+
+async def refresh_statistics(ctx):
+    """Keep the database fast while the library grows."""
+    await statistics.refresh()
 
 
 async def index_photos(ctx):
@@ -808,6 +816,7 @@ async def delete_expired_photos(ctx):
         arrived = await tidy_unfinished_uploads(db, storage)
         await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
+        await lookup_tables.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
         await creations.delete_expired(db, get_settings().trash_retention_days)
@@ -832,16 +841,31 @@ async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
-    await ctx["redis"].enqueue_job("correct_capture_dates")
+    async with SessionLocal() as db:
+        dates_corrected = await get_app_setting(db, DATES_CORRECTED)
+    if not dates_corrected:
+        await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("match_all_pairs")
+    await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
+    # Whatever this server had in work when it ended.
+    async with SessionLocal() as db:
+        await leases.end_all_of(db, None)
+        await leases.try_again(db, helpers.DEVELOP)
+        known = list(await db.scalars(select(models.Lease.id)))
+    await asyncio.to_thread(shared_work.delete_other_files, known)
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
+    ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
+    ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
+    ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -876,7 +900,18 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
+_LOOPS = (
+    "analysis",
+    "vectors",
+    "originals",
+    "places",
+    "development",
+    "scan",
+    "backups",
+    "previews",
+    "waking",
+    "fresh",
+)
 
 
 async def shutdown(ctx):
@@ -898,6 +933,8 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        match_all_pairs,
+        refresh_statistics,
         delete_expired_photos,
         delete_accounts,
     ]
@@ -909,7 +946,11 @@ class WorkerSettings:
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
     # processing takes.
     poll_delay = 0.1
-    cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
+    cron_jobs = [
+        cron(delete_expired_photos, hour=4, minute=0),
+        # A large import can multiply the library within hours.
+        cron(refresh_statistics, minute=30),
+    ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS
     on_startup = startup_with_redis

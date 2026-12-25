@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
@@ -43,20 +43,29 @@ function PhotoStrip({ photos }: { photos: SharedPhoto[] }) {
   )
 }
 
+const missingLabel = (count: number) =>
+  `${countLabel(count)} could not be read. Please share ${count === 1 ? 'it' : 'them'} again.`
+
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
   const { compact } = useCompactLayout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { key: visit } = useLocation()
   const [photos, setPhotos] = useState<SharedPhoto[] | null>(null)
+  const [missing, setMissing] = useState(0)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     loadSharedPhotos()
-      .then(setPhotos)
+      .then((shared) => {
+        setPhotos(shared.photos)
+        setMissing(shared.missing)
+      })
       .catch(() => setPhotos([]))
-  }, [])
+    // More may be shared while this page is open.
+  }, [visit])
 
   const run = async (destination: () => Promise<string | undefined>) => {
     if (!photos?.length || progress) return
@@ -94,10 +103,15 @@ export default function Share() {
       <AppHeader title="Import" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-          {photos === null ? null : !photos.length ? (
+          {photos === null ? (
+            <p role="status" className="py-10 text-center text-sm text-text-muted">
+              Getting the photos…
+            </p>
+          ) : !photos.length ? (
             <p className="py-10 text-center text-sm text-[var(--text-muted,#6B645B)]">
-              There are no shared photos. Choose photos in the gallery of your phone and share them
-              with Arciva.
+              {missing
+                ? missingLabel(missing)
+                : 'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.'}
             </p>
           ) : (
             <>
@@ -114,6 +128,11 @@ export default function Share() {
                 )}
               </div>
               <PhotoStrip photos={photos} />
+              {missing ? (
+                <p role="status" className="message message--warning">
+                  {missingLabel(missing)}
+                </p>
+              ) : null}
               {error ? (
                 <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
                   {error}

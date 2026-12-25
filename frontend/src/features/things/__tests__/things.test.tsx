@@ -132,6 +132,13 @@ describe('In this photo', () => {
     expect(await screen.findByRole('dialog', { name: 'Thing' })).toBeInTheDocument()
   })
 
+  it('leads to the photos that look alike', async () => {
+    vi.mocked(api.fetchAlike).mockResolvedValue({ photos: ['photo', 'other'] })
+    show(<InThisPhoto assetId="photo" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Photos that look like this' }))
+    expect(await screen.findByText('Library {"alike":["photo","other"]}')).toBeInTheDocument()
+  })
+
   it('shows nothing while it is off', async () => {
     vi.mocked(api.getRecognition).mockResolvedValue({ ...STATE, things: false, people: false })
     show(<InThisPhoto assetId="photo" />)

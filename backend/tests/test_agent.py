@@ -24,7 +24,7 @@ PROGRAM = """#!{python}
 import asyncio, json, os, pathlib, sys, time
 here = pathlib.Path({folder!r})
 if sys.argv[1:] == ["auth", "status"]:
-    print(json.dumps({{"loggedIn": True}}))
+    print(json.dumps({{"loggedIn": not (here / "signed-out").exists()}}))
     sys.exit()
 asked = sys.stdin.read()
 failures = here / "failures"
@@ -254,6 +254,41 @@ async def test_stops(client, program):
 
 
 @pytest.mark.asyncio
+async def test_a_request_that_is_sent_again_runs_once(
+    client, program, TestSessionLocal
+):
+    body = {"id": str(uuid.uuid4()), "text": "Work"}
+
+    async def ask():
+        response = await client.post("/v1/agent/turns", json=body)
+        assert response.status_code == 202, response.text
+        return response.json()
+
+    program.plan(["wait", {}])
+    assert (await ask())["id"] == body["id"]
+    # The answer got lost, and the page asks again while it works and when it is done.
+    assert (await ask())["state"] == "working"
+    path = f"/v1/agent/turns/{body['id']}"
+    assert (await client.post(f"{path}:stop")).status_code == 204
+    await _until(lambda: not agent._running)
+    assert (await ask())["state"] == "stopped"
+    turns = (await client.get("/v1/agent/turns")).json()["turns"]
+    assert [turn["id"] for turn in turns] == [body["id"]]
+
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        row = models.AgentTurn(user_id=other.id, request="Mine", answer={}, undo=[])
+        db.add(row)
+        await db.commit()
+    refused = await client.post(
+        "/v1/agent/turns", json={"id": str(row.id), "text": "Hello"}
+    )
+    assert refused.status_code == 409 and "Mine" not in refused.text
+
+
+@pytest.mark.asyncio
 async def test_says_why_it_cannot_work(client, program):
     program.plan(is_error=True, api_error_status=429, result="limit")
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
@@ -277,6 +312,21 @@ async def test_says_why_it_cannot_work(client, program):
 
 
 @pytest.mark.asyncio
+async def test_says_that_it_is_signed_out(client, program):
+    settings = {"page": "settings", "section": "ai", "project_id": None}
+    program.plan(is_error=True, result="Not logged in. Please run /login")
+    last = (await _follow(client, await _ask(client, "Hello")))[-1]
+    assert last["problem"] == "Please sign in to Claude Code again."
+    assert last["open"].items() >= settings.items()
+    # Some versions only end, without a reason.
+    (program.folder / "signed-out").touch()
+    program.fail(times=2)
+    last = (await _follow(client, await _ask(client, "Hello")))[-1]
+    assert last["problem"] == "The server is signed out of Claude Code."
+    assert last["open"]["page"] == "settings"
+
+
+@pytest.mark.asyncio
 async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=1)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
@@ -285,6 +335,7 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=2)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["state"] == "failed"
+    assert last["problem"].endswith("Please try again.") and last["open"] is None
 
 
 @pytest.mark.asyncio

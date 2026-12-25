@@ -13,12 +13,14 @@ import threading
 import urllib.request
 from enum import Enum
 from http.client import HTTPException
+from pathlib import Path
 from typing import Any, Iterator
 
 import uvicorn
 
 from . import networks
 from .environment import Preferences
+from .helping import Helping
 
 logger = logging.getLogger("arciva.desktop")
 
@@ -226,12 +228,13 @@ class DesktopServer:
     def __init__(
         self,
         sock: socket.socket,
-        preferences: Preferences,
+        data_dir: Path,
         *,
         network_port: int | None,
     ) -> None:
         self._sock = sock
-        self._preferences = preferences
+        self._data_dir = data_dir
+        self._preferences = Preferences(data_dir / "preferences.json")
         self._network_port = network_port
         self._ready = threading.Event()
         self._error: BaseException | None = None
@@ -271,6 +274,9 @@ class DesktopServer:
         if self._network_port is not None:
             access = NetworkAccess(app, self._preferences, self._network_port)
         app.state.network_access = access
+        # A server without a screen is told in the terminal what to do.
+        helping = Helping(self._data_dir, self._preferences) if access else None
+        app.state.helping = helping
         # The first account needs no code there. See services/setup_code.py.
         app.state.is_window = access is not None
         self._server = _server(app)
@@ -283,6 +289,11 @@ class DesktopServer:
         if access:
             await access.start()
         self._ready.set()
+        if helping:
+            try:
+                await helping.start_if_wanted()
+            except OSError:
+                logger.exception("The helper could not start")
         await task
         if access:
             await access.finish()

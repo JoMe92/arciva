@@ -49,7 +49,7 @@ def let_downloads_work() -> None:
     qt.BrowserView.on_download_requested = save
 
 
-def _quoted(value: str) -> str:
+def quoted(value: str) -> str:
     """An argument as the specification of desktop entries wants it."""
     for character in '\\"`$':
         value = value.replace(character, "\\" + character)
@@ -61,7 +61,7 @@ def add_to_menu() -> Path:
     """Adds this copy of the program to the menu of the user."""
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
     entry = Path(base) / "applications" / "arciva.desktop"
-    command = _quoted(sys.executable)
+    command = quoted(sys.executable)
     lines = [
         "[Desktop Entry]",
         "Type=Application",

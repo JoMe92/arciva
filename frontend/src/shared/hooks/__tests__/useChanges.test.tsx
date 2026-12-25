@@ -19,15 +19,15 @@ it('asks more often while photos are being imported, and says when that ends', a
   const apply = vi.fn(() => true)
   renderHook(() => useChanges(ask, apply))
   await wait(0)
-  expect(ask).toHaveBeenLastCalledWith(undefined)
+  expect(ask).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal))
   await wait(20_000)
   expect(ask).toHaveBeenCalledTimes(1)
 
   act(() => expectChanges())
   await wait(1_000)
-  expect(ask).toHaveBeenLastCalledWith('a')
+  expect(ask).toHaveBeenLastCalledWith('a', expect.any(AbortSignal))
   await wait(3_000)
-  expect(ask).toHaveBeenLastCalledWith('b')
+  expect(ask).toHaveBeenLastCalledWith('b', expect.any(AbortSignal))
   expect(apply).toHaveBeenLastCalledWith(answer('d'), expect.objectContaining({ finished: true }))
 })
 
@@ -45,6 +45,17 @@ it('asks for the same changes again if they were not used or the server was away
   await wait(3_000)
   await wait(3_000)
   await wait(3_000)
-  expect(ask.mock.calls).toEqual([[undefined], ['a'], ['a'], ['a']])
+  expect(ask.mock.calls.map(([since]) => [since])).toEqual([[undefined], ['a'], ['a'], ['a']])
   error.mockRestore()
+})
+
+it('ends its question when the page is left', async () => {
+  const ask = vi.fn(
+    (_since: string | undefined, _signal: AbortSignal) => new Promise<never>(() => {})
+  )
+  const { unmount } = renderHook(() => useChanges(ask, () => true))
+  await wait(0)
+  expect(ask.mock.calls[0][1].aborted).toBe(false)
+  unmount()
+  expect(ask.mock.calls[0][1].aborted).toBe(true)
 })

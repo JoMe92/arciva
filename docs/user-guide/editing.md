@@ -8,15 +8,15 @@ Edits belong to the project. In another project, the same photo can look differe
 
 ## Basics
 
-- **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. `Ctrl`+`S` sends them at once.
+- **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. If you edited the same photo on another device meanwhile, the later edit counts, and the other one is kept as a version of the photo. `Ctrl`+`S` sends them at once.
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also in the menu. Crop, geometry and repairs of the other photos stay.
-- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the menu, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
+- **Several photos:** select them and switch on **Edit all**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
+- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
 
@@ -33,6 +33,7 @@ Scans of negatives and slides have their own tools, which come before these: see
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
+| **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
 | **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
@@ -50,7 +51,7 @@ The tools you need most are open, the others are closed. Arciva remembers on thi
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
-For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
+For a post or a story, turn the frame with the button at the end of the list: the formats are then upright, such as 4:5 and 9:16. For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
 
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 
@@ -87,21 +88,33 @@ A layer has its own exposure, colours, levels, curves, HSL, point colours, black
 
 **Show in red** shows where the layer applies. With **Add**, **Subtract** and **Intersect** a mask can have several parts, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker, and the eye hides it.
 
-## Retouch: remove, heal and clone
+## Retouch: remove, heal, clone and dust
 
 | Tool | What it does |
 | --- | --- |
 | **Remove** | Replaces an object with what could be behind it. Paint over it together with its shadow, or choose **Tap an object**. |
 | **Heal** | Covers a spot with a similar place and fits it to the light around. |
 | **Clone** | Covers a place with an exact copy of another one. |
+| **Dust** | Finds the spots that dust on the sensor leaves, and covers all of them at once. |
 
 For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo to use another place. Tap the mark of a repair to change its opacity or delete it. The original file never changes.
 
 **Remove** works best for small and medium things in front of an even background. Large areas get a little soft. Choose the camera profile of a RAW photo before you remove something, because the new part keeps the colours of that time.
 
+### Remove dust
+
+Dust on the sensor makes soft dark spots, mostly seen in the sky and with a small aperture such as f/16.
+
+1. Open **Retouch**, choose **Dust** and press **Remove dust**. Arciva searches the photo and covers each spot with a clean place nearby. Circles show where.
+2. Look at the circles. If one is around something that belongs there, such as a distant bird, tap it and press **Delete**.
+3. If spots are missing, move **Sensitivity** to the right. To the left, only what is surely dust is covered. You can also paint over a spot that was missed.
+4. To check the photo, turn on **Show faint spots**. It is then shown in gray with a lot of contrast, and dust that you hardly see otherwise becomes a dark spot. Tap or paint over each spot that is left, and turn it off again.
+
+**Bring back** takes away all of these repairs, and your own ones stay. The search is made for photos of digital cameras. Dust, hairs and scratches on scans of film look different, so use **Heal** for them.
+
 ### Where this is computed
 
-**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds.
+**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds. **Dust** is always searched for on your server, with a small model that comes with Arciva.
 
 ## Looks
 
@@ -119,4 +132,4 @@ An export uses the edits that the photo shows at that moment. To export several 
 
 ## Turn photos
 
-`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** in the menu turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).
+`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).

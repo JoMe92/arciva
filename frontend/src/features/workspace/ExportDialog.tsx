@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { SkippedPhotos } from './SkippedPhotos'
@@ -9,6 +9,8 @@ import {
   type ExportPhotosPayload,
 } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
+import { isConnected, subscribeConnection } from '../../shared/offline'
 import { canShare, prefersSharing } from '../../shared/share'
 import { CheckIcon, ChevronRightIcon } from './components/icons'
 import {
@@ -20,6 +22,7 @@ import {
   type ExportSettingsSnapshot,
 } from './exportPresets'
 import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
+import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 
 /** Share sheets take no more files than this at once. */
@@ -36,12 +39,21 @@ type ExportDialogProps = {
   photos: ExportablePhoto[]
   /** The photos are all that are shown, not a selection. */
   everything?: boolean
+  /** More photos are on their way. The export waits for them. */
+  incomplete?: boolean
   /** Null for photos of the library. */
   projectId: string | null
+  /** Leads to the image for social media, if one can be made of these photos. */
+  onSocialImage?: () => void
   onClose: () => void
+  /** Makes the files without the server, while there is no connection. */
+  onDevice?: (
+    settings: ExportSettingsSnapshot,
+    options: Parameters<typeof exportOnDevice>[3]
+  ) => Promise<File[]>
 }
 
-type Result = { count: number; images: File[]; download: ExportedFile[] }
+type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?: boolean }
 
 const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
 const quiet = `${pill} border-[var(--border,#E1D3B9)]`
@@ -57,13 +69,21 @@ export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
 function ExportContent({
   photos,
   everything = false,
+  incomplete = false,
   projectId,
+  onSocialImage,
   onClose,
+  onDevice,
 }: Omit<ExportDialogProps, 'isOpen'>) {
   const formId = useId()
+  const connected = useSyncExternalStore(subscribeConnection, isConnected)
+  const make = connected ? undefined : onDevice
   const { presets, addPreset, removePreset } = useExportPresets()
   const [settings, setSettings] = useState(lastExportSettings)
   const [includeEdits, setIncludeEdits] = useState(true)
+  const home = useHomeWaiting()
+  const [wantsHome, setWantsHome] = useState(false)
+  const toHome = wantsHome && home.connected
   const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
@@ -82,16 +102,22 @@ function ExportContent({
 
   const count = photos.length
   const counted = countPhotos(count)
-  const title = everything ? `Export all ${counted}` : `Export ${counted}`
+  const title = incomplete
+    ? 'Export all photos'
+    : everything
+      ? `Export all ${counted}`
+      : `Export ${counted}`
   const asImages =
-    !settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))
+    !toHome &&
+    (Boolean(make) ||
+      (!settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))))
 
   const download = (files: Result['download']) =>
     files.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!count || exportSettingsError(settings)) return
+    if (!count || incomplete || exportSettingsError(settings)) return
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
@@ -103,22 +129,24 @@ function ExportContent({
       photoIds: photos.map((photo) => photo.id),
       ...settings,
       includeEdits,
+      toHome,
     }
     const options = { signal: controller.signal, onProgress: setProgress, onSkipped: setSkipped }
     try {
       let next: Result
       if (asImages) {
-        const images = await exportAsImages(payload, options)
+        const images = await (make ? make(settings, options) : exportAsImages(payload, options))
         next = {
           count,
           images,
           download: images.map((file) => ({ url: URL.createObjectURL(file), filename: file.name })),
         }
       } else {
-        next = { count, images: [], download: [await exportSelectedPhotos(payload, options)] }
+        const file = await exportSelectedPhotos(payload, options)
+        next = { count, images: [], download: [file], toHome }
       }
       setResult(next)
-      if (!(prefersSharing() && canShare(next.images))) download(next.download)
+      if (!toHome && !(prefersSharing() && canShare(next.images))) download(next.download)
     } catch (reason) {
       if (controller.signal.aborted) return
       setError(reason instanceof Error ? reason.message : 'The export failed.')
@@ -144,7 +172,7 @@ function ExportContent({
     return (
       <ModalShell
         title="Export ready"
-        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length ? '' : ' in a ZIP archive'}`}
+        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ' in a ZIP archive'}`}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className={quiet}>
@@ -158,9 +186,11 @@ function ExportContent({
           </span>
           <SkippedPhotos names={skipped} />
           <p className="text-[14px]">
-            {downloaded
-              ? 'The download has started.'
-              : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
+            {result.toHome
+              ? `${result.count - skipped.length === 1 ? 'It goes' : 'They go'} to the folder arciva-exports of your storage at home${home.there ? '.' : ', as soon as it is connected again. This has to be within a day.'}`
+              : downloaded
+                ? 'The download has started.'
+                : `Send ${result.count - skipped.length === 1 ? 'it' : 'them'} to an app, or save ${result.count - skipped.length === 1 ? 'it' : 'them'} to the photos of this device.`}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
@@ -169,7 +199,7 @@ function ExportContent({
               </button>
             ) : null}
             <button type="button" onClick={() => download(result.download)} className={quiet}>
-              {downloaded ? 'Download again' : 'Download'}
+              {downloaded && !result.toHome ? 'Download again' : 'Download'}
             </button>
           </div>
           {error ? (
@@ -222,12 +252,24 @@ function ExportContent({
       onClose={onClose}
       formId={formId}
       primaryLabel="Export"
-      primaryDisabled={!count || Boolean(exportSettingsError(settings))}
+      primaryDisabled={!count || incomplete || Boolean(exportSettingsError(settings))}
     >
       <form id={formId} onSubmit={start} className="space-y-4">
+        {incomplete ? (
+          <p role="status" className="message">
+            Not all photos are loaded yet. The export can start as soon as they are.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             {error}
+          </p>
+        ) : null}
+        {make ? (
+          <p className="message">
+            Without a connection, this phone makes JPEG files with your edits: from its own photos
+            with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE}{' '}
+            pixels. Watermarks and contact sheets need the server.
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
@@ -248,7 +290,7 @@ function ExportContent({
           {[...EXPORT_PURPOSES, ...presets].map((item) => (
             <label
               key={item.id}
-              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-[var(--focus-ring,#1A73E8)]"
+              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"
@@ -276,6 +318,21 @@ function ExportContent({
             </label>
           ))}
         </fieldset>
+        {onSocialImage ? (
+          <button
+            type="button"
+            onClick={onSocialImage}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-border px-3 py-2.5 text-left hover:border-text-muted"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-semibold">Social media image</span>
+              <span className="block text-[12px] text-text-muted">
+                With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16
+              </span>
+            </span>
+            <ChevronRightIcon className="h-4 w-4 flex-none" aria-hidden="true" />
+          </button>
+        ) : null}
 
         {photos.some((photo) => photo.edited) ? (
           <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
@@ -303,6 +360,23 @@ function ExportContent({
           />
           Include where {count === 1 ? 'it was' : 'they were'} taken
         </label>
+
+        {home.connected ? (
+          <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+            <input
+              type="checkbox"
+              checked={wantsHome}
+              onChange={(event) => setWantsHome(event.target.checked)}
+              className="flex-none accent-[var(--primary,#A56A4A)]"
+            />
+            <span>
+              Store on the storage at home
+              <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
+                In the folder arciva-exports, instead of a download
+              </span>
+            </span>
+          </label>
+        ) : null}
 
         <details
           className="group rounded-2xl border border-[var(--border,#E1D3B9)]"
@@ -365,9 +439,11 @@ function ExportContent({
         </details>
 
         <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-          {asImages
-            ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
-            : 'You get a ZIP archive with all files.'}
+          {toHome
+            ? 'You find the files in a folder at home.'
+            : asImages
+              ? `You get ${count === 1 ? 'an image file' : 'image files'}.`
+              : 'You get a ZIP archive with all files.'}
         </p>
       </form>
     </ModalShell>

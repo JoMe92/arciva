@@ -23,7 +23,7 @@ export const CodeField = ({ label, autoFocus }: { label: string; autoFocus?: boo
 )
 
 /** A code from an app on the phone, so a stolen password is not enough. */
-export default function SecondFactor() {
+export default function SecondFactor({ onDone }: { onDone?: () => void }) {
   const { user, noteChange } = useAuth()
   const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>({ name: 'idle' })
@@ -37,7 +37,7 @@ export default function SecondFactor() {
 
   return (
     <div className="space-y-3">
-      <h4 className="font-semibold">Second factor</h4>
+      <h4 className="text-body font-semibold">Second factor</h4>
       {step.name === 'codes' ? (
         <div className="space-y-3">
           <p className="message message--warning">
@@ -52,7 +52,7 @@ export default function SecondFactor() {
               <li key={code}>{code}</li>
             ))}
           </ul>
-          <button type="button" onClick={cancel} className="btn btn--primary">
+          <button type="button" onClick={onDone ?? cancel} className="btn btn--primary">
             I have kept them
           </button>
         </div>

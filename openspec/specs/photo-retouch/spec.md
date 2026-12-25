@@ -27,6 +27,37 @@ The editor SHALL replace a painted place with content that a model makes from th
 - **WHEN** the place is small compared to the photo
 - **THEN** the model works with the pixels of the original, not with those of the preview
 
+### Requirement: Remove dust
+The editor SHALL find the spots that dust on the sensor leaves in a photo, and cover all of them in one step. Each spot SHALL be a repair of its own, which heals from a clean place nearby. The search SHALL run on the server of the user.
+
+#### Scenario: Dust is found
+- **WHEN** a user removes the dust of a photo
+- **THEN** every spot that was found is covered and outlined on the photo, their number is shown, and one undo brings all of them back
+
+#### Scenario: A spot is no dust
+- **WHEN** a user chooses a spot and deletes it
+- **THEN** only this spot is there as before, and changing the sensitivity does not cover it again
+
+#### Scenario: Too many or too few spots
+- **WHEN** a user changes the sensitivity
+- **THEN** fewer or more of the spots that were found are covered, without another search
+
+#### Scenario: A spot was missed
+- **WHEN** a user paints over a place while removing dust
+- **THEN** this place is healed
+
+#### Scenario: Spots that are hardly seen
+- **WHEN** a user shows faint spots
+- **THEN** the photo is shown in gray with a lot of contrast, so that dust that is left is clearly seen and can be painted over; the photo and its edits do not change
+
+#### Scenario: Search again
+- **WHEN** a user searches a photo again
+- **THEN** the new spots replace those of the last search, and repairs that the user painted stay
+
+#### Scenario: No dust
+- **WHEN** nothing is found
+- **THEN** the editor says so and changes nothing
+
 ### Requirement: Originals stay
 Repairs SHALL never change the file of a photo.
 

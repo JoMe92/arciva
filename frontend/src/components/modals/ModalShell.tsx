@@ -12,7 +12,11 @@ export interface ModalShellProps {
   formId?: string
   primaryLabel?: string
   primaryDisabled?: boolean
+  /** The primary button deletes something that cannot be brought back. */
+  danger?: boolean
   headerRight?: React.ReactNode
+  /** Stays above the content while it scrolls, such as `SectionNav`. */
+  nav?: React.ReactNode
   footerLeft?: React.ReactNode
   footerRight?: React.ReactNode
   /** Takes the whole height and more width, for a grid of photos. */
@@ -34,7 +38,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
   formId,
   primaryLabel,
   primaryDisabled,
+  danger = false,
   headerRight,
+  nav,
   footerLeft,
   footerRight,
   wide = false,
@@ -58,22 +64,14 @@ const ModalShell: React.FC<ModalShellProps> = ({
     if (footerRight) return footerRight
     if (!primaryLabel || !(onPrimary || formId)) {
       return (
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
-        >
+        <button type="button" onClick={onClose} className="btn btn--secondary">
           Close
         </button>
       )
     }
     return (
       <>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
-        >
+        <button type="button" onClick={onClose} className="btn btn--secondary">
           Cancel
         </button>
         <button
@@ -81,11 +79,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           form={formId}
           onClick={onPrimary}
           disabled={primaryDisabled}
-          className={`h-11 rounded-full px-5 text-[14px] transition-colors ${
-            primaryDisabled
-              ? 'cursor-not-allowed border border-[var(--border,#E1D3B9)] bg-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)]'
-              : 'border border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]'
-          }`}
+          className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`}
         >
           {primaryLabel}
         </button>
@@ -117,6 +111,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           closeDisabled={closeDisabled}
           closeLabel={`Close ${title}`}
         />
+        {nav}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}

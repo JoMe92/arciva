@@ -19,6 +19,8 @@ logger = logging.getLogger("arciva.originals")
 
 MARKER = ".arciva-originals"
 NOTE = "originals-location"
+#: On a server that is not the one any more, also while the drive is gone.
+TAKEN_OVER = "taken-over"
 #: How long an answer counts. Every access to an original asks.
 FRESH_SECONDS = 5
 #: A network drive that is gone can block a program for minutes.
@@ -32,20 +34,42 @@ class LocationState(str, Enum):
     NOT_PREPARED = "not_prepared"
     NOT_CONNECTED = "not_connected"
     NOT_WRITABLE = "not_writable"
+    # Another computer has brought a backup back, and is the server now.
+    TAKEN_OVER = "taken_over"
 
 
 class OriginalsUnavailable(OSError):
     """The photos still exist, but cannot be reached now."""
 
-    def __init__(self) -> None:
-        super().__init__("The storage with the originals is not connected.")
+    def __init__(
+        self, text: str = "The storage with the originals is not connected."
+    ) -> None:
+        super().__init__(text)
 
 
-def _read_identity(path: Path) -> str | None:
+class OriginalLost(OSError):
+    """The storage at home does not have it any more, or has another file instead."""
+
+
+class OriginalAtHome(OriginalsUnavailable):
+    """Only at the other place, see `services/home_files.py`. It can be fetched."""
+
+    def __init__(
+        self, text: str = "This photo is at home, and has to be fetched first."
+    ) -> None:
+        super().__init__(text)
+
+
+def _read_identities(path: Path) -> list[str]:
+    """The one that counts, and those of the servers that had the folder before."""
     try:
-        return path.read_text(encoding="utf-8").strip() or None
+        return path.read_text(encoding="utf-8").split()
     except FileNotFoundError:
-        return None
+        return []
+
+
+def _write_identities(path: Path, identities: list[str]) -> None:
+    path.write_text("\n".join(identities) + "\n", encoding="utf-8")
 
 
 class OriginalsLocation:
@@ -56,6 +80,7 @@ class OriginalsLocation:
         self.chosen = chosen
         self.marker = folder / MARKER
         self.note = media_root / NOTE
+        self.taken_over = media_root / TAKEN_OVER
         self._lock = threading.Lock()
         self._known: LocationState | None = None
         self._asked = 0.0
@@ -65,13 +90,21 @@ class OriginalsLocation:
     def look(self) -> LocationState:
         """Asks the disk, which may take long."""
         try:
-            expected = _read_identity(self.note)
+            if self.taken_over.exists():
+                return LocationState.TAKEN_OVER
+            expected = next(iter(_read_identities(self.note)), None)
             if expected is None:
                 if self.chosen:
                     return LocationState.NOT_PREPARED
                 return LocationState.CONNECTED
             # With a note but without the setting, the photos are somewhere else.
-            if not self.chosen or _read_identity(self.marker) != expected:
+            if not self.chosen:
+                return LocationState.NOT_CONNECTED
+            found = _read_identities(self.marker)
+            if expected in found[1:]:
+                self.taken_over.touch()
+                return LocationState.TAKEN_OVER
+            if found[:1] != [expected]:
                 return LocationState.NOT_CONNECTED
             if not os.access(self.folder, os.R_OK | os.W_OK | os.X_OK):
                 return LocationState.NOT_WRITABLE
@@ -126,9 +159,18 @@ class OriginalsLocation:
 
     def mark(self) -> None:
         """Make the folder the place of the originals."""
-        identity = _read_identity(self.marker) or uuid.uuid4().hex
-        self.marker.write_text(identity + "\n", encoding="utf-8")
-        self.note.write_text(identity + "\n", encoding="utf-8")
+        identities = _read_identities(self.marker) or [uuid.uuid4().hex]
+        self._write(identities)
+
+    def take_over(self) -> None:
+        """Like `mark`, and lets the server that had the folder until now notice it."""
+        self._write([uuid.uuid4().hex, *_read_identities(self.marker)])
+
+    def _write(self, identities: list[str]) -> None:
+        # Both alike, as earlier versions compare the whole texts.
+        _write_identities(self.marker, identities)
+        _write_identities(self.note, identities)
+        self.taken_over.unlink(missing_ok=True)
         self._look_and_note()
 
 

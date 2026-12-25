@@ -1,5 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createDefaultQuickFixState } from '../quickFixState'
@@ -8,21 +10,25 @@ function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
   const state = createDefaultQuickFixState()
   state.vignette.amount = -0.4
   return render(
-    <QuickFixPanel
-      compact={compact}
-      hasSelection
-      selectionCount={1}
-      onStartCrop={vi.fn()}
-      cropping={false}
-      onAuto={onAuto}
-      quickFixState={state}
-      onQuickFixChange={vi.fn()}
-      onQuickFixGroupReset={vi.fn()}
-      onQuickFixGlobalReset={vi.fn()}
-      previewBusy
-      onUndo={vi.fn()}
-      onRedo={vi.fn()}
-    />
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <QuickFixPanel
+          compact={compact}
+          hasSelection
+          selectionCount={1}
+          onStartCrop={vi.fn()}
+          cropping={false}
+          onAuto={onAuto}
+          quickFixState={state}
+          onQuickFixChange={vi.fn()}
+          onQuickFixGroupReset={vi.fn()}
+          onQuickFixGlobalReset={vi.fn()}
+          previewBusy
+          onUndo={vi.fn()}
+          onRedo={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
   )
 }
 

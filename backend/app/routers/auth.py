@@ -19,10 +19,12 @@ from ..security import (
     create_session,
     delete_session,
     hash_password,
+    lacks_second_factor,
     remember_device,
     renew_session,
     require_owner,
     require_session,
+    requires_second_factor,
     set_session_cookie,
 )
 from ..services import (
@@ -33,7 +35,7 @@ from ..services import (
     second_factor,
     setup_code,
 )
-from ..services.security_events import record, record_failure
+from ..services.security_events import login_changes, record, record_failure
 
 # Nothing here is longer than an email address and two passwords.
 router = APIRouter(prefix="/auth", tags=["auth"], max_body_size=64 * 1024)
@@ -54,6 +56,7 @@ def _out(user: models.User) -> schemas.UserOut:
         email=user.email,
         is_owner=bool(user.is_owner),
         second_factor=user.totp_enabled_at is not None,
+        second_factor_missing=lacks_second_factor(user),
     )
 
 
@@ -250,7 +253,11 @@ async def get_me(
             _is_new(user, session_ctx.session),
         )
     )
-    return schemas.MeOut(**_out(user).model_dump(), new_devices=new_devices or 0)
+    return schemas.MeOut(
+        **_out(user).model_dump(),
+        new_devices=new_devices or 0,
+        login_changes=await login_changes(db, user, request),
+    )
 
 
 @router.get("/devices", response_model=list[schemas.DeviceOut])
@@ -385,6 +392,8 @@ async def turn_off_second_factor(
     user = session_ctx.user
     if not user.totp_enabled_at:
         raise HTTPException(409, "The second factor is off already.")
+    if requires_second_factor():
+        raise HTTPException(409, "This server requires a second factor.")
     await check_password(db, user, body.own_password)
     attempts.codes.count(str(user.id))
     if not await second_factor.use_code(db, user, body.code):

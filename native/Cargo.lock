@@ -40,9 +40,10 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "arciva-imaging"
-version = "0.50.1"
+version = "0.51.0"
 dependencies = [
  "blake3",
+ "color-profiles",
  "fast_image_resize",
  "flate2",
  "image 0.25.10",
@@ -244,6 +245,15 @@ name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "color-profiles"
+version = "0.1.0"
+source = "git+https://github.com/JoMe92/arciva-chroma-lab?rev=0488e03d776243fd0d42d4312a6c1d173ac866d9#0488e03d776243fd0d42d4312a6c1d173ac866d9"
+dependencies = [
+ "rayon",
+ "serde",
+]
 
 [[package]]
 name = "color_quant"

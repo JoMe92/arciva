@@ -81,6 +81,10 @@ If Windows asks about the firewall, allow access in private networks.
 
 On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an application.
 
+## Help another Arciva
+
+If your library is on a small server, this computer can develop the photos for it, see [Several computers](helpers.md).
+
 ## Without a screen
 
 ```bash
@@ -142,6 +146,29 @@ Keep the data inside the file system of WSL: SQLite is slow and unreliable below
 `media/originals` has the photos, `db` the database. Copy the whole folder for a backup, while
 Arciva is closed. The folder is not encrypted: see how to [encrypt the disk](self-hosting.md#encrypt-the-disk) and
 your [backups](self-hosting.md#backup).
+
+### Database on a faster disk
+
+If the photos are on a hard disk, large projects open slowly, because SQLite reads thousands of small
+pieces from all over its file. Keep the database on an SSD of the same computer then. Close Arciva and run:
+
+| System | Command |
+| :--- | :--- |
+| Windows (PowerShell) | `& "$env:LOCALAPPDATA\Programs\Arciva\arciva-server.exe" database --move-to C:\ArcivaDatabase` |
+| macOS | `/Applications/Arciva.app/Contents/MacOS/arciva database --move-to ~/ArcivaDatabase` |
+| Linux | `./arciva database --move-to ~/arciva-database` |
+
+If you start Arciva with `--data-dir`, add the same `--data-dir` here. Arciva checks the copy and uses it
+from then on, also in the window. The old file stays as `db/arciva-before-move.db`, and you can
+delete it when everything works. `arciva database` shows where the database is.
+
+- **No network drives:** SQLite can lose data there. For the photos, a network drive is fine, see
+  [Originals on a NAS or another drive](network-storage.md).
+- **Backup:** the data folder no longer has the database. Copy both folders.
+- **The disk is gone:** Arciva does not start until it is back. If it is lost, run
+  `arciva database --forget`, and then `arciva restore`.
+
+Arciva also makes a [backup of the database](backup.md) every day. `arciva restore` brings it back, on Windows `arciva-server.exe restore`.
 
 ## Update and remove
 

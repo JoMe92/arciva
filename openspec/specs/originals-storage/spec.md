@@ -12,6 +12,10 @@ The server SHALL be able to keep the originals and their sidecar files in anothe
 - **WHEN** a photo is imported while the originals are on another disk
 - **THEN** its copy is compared with the upload before the upload is deleted, and the previews are on the server
 
+#### Scenario: Power failure
+- **WHEN** the power fails right after a photo was reported as imported
+- **THEN** its original is complete, because it was written to the disk before it got its name
+
 #### Scenario: Existing photos
 - **WHEN** the command to move the originals is run
 - **THEN** every copy is compared, the folder is used from then on, and the old files are kept
@@ -46,6 +50,17 @@ Originals SHALL be stored as `<account>/<year>/<month>/<name of the file>`, by t
 #### Scenario: Photos of earlier versions
 - **WHEN** Arciva is updated
 - **THEN** existing files keep their names until the command to sort them is run
+
+### Requirement: New RAW photos stay near
+While the originals are on another disk, the server SHALL keep a copy of each new RAW photo on its own disk until the photo is developed, if at least 10 GB are free. The copies SHALL be removed after a week at the latest, and as soon as less is free. The original on the drive SHALL be complete before the photo counts as imported, with or without a copy.
+
+#### Scenario: Large import to a NAS
+- **WHEN** a thousand RAW photos are imported and developed
+- **THEN** none of them is loaded from the NAS again
+
+#### Scenario: Disk nearly full
+- **WHEN** less than 10 GB are free
+- **THEN** the copies are deleted, and developing reads from the drive
 
 ### Requirement: Notice a missing drive
 Arciva SHALL recognise the folder by a mark, and SHALL NOT write to a folder without it. A drive that does not answer SHALL NOT block requests that do not need it. The settings SHALL show whether the drive is connected and how much space is free.

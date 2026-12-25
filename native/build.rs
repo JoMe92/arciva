@@ -16,7 +16,11 @@ fn main() {
     for path in &files {
         let name = path.file_name().and_then(|name| name.to_str());
         checksum = crc32(checksum, name.expect("file name").as_bytes());
-        checksum = crc32(checksum, &fs::read(path).expect("source file"));
+        // Git writes other line ends on Windows. A computer that helps a server on Linux
+        // has to have the same checksum.
+        let mut source = fs::read(path).expect("source file");
+        source.retain(|byte| *byte != b'\r');
+        checksum = crc32(checksum, &source);
     }
     println!("cargo:rustc-env=ARCIVA_SOURCE={:08x}", !checksum);
     println!("cargo:rerun-if-changed=src");

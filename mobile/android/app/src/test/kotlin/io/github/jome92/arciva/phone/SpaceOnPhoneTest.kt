@@ -1,0 +1,76 @@
+package io.github.jome92.arciva.phone
+
+import io.github.jome92.arciva.ApiError
+import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.Cookies
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class SpaceOnPhoneTest {
+    private val server = MockWebServer()
+    private val states = mutableMapOf<String, String>()
+    private var questions = 0
+
+    @Before
+    fun start() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                questions++
+                if (states.isEmpty()) return MockResponse().setResponseCode(401).setBody("{}")
+                val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
+                val files = (0 until sums.length()).map(sums::getString)
+                    .map { JSONObject().put("sha256", it).put("state", states[it] ?: "present") }
+                return MockResponse().setBody(JSONObject().put("files", JSONArray(files)).toString())
+            }
+        }
+        server.start()
+    }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private fun space(): SpaceOnPhone<String> {
+        val cookies = object : Cookies {
+            override fun read(): String? = null
+            override fun write(header: String) = Unit
+        }
+        return SpaceOnPhone(ArcivaApi(server.url("").toString().trimEnd('/'), cookies)) { it.takeIf { it != "changed" } }
+    }
+
+    @Test
+    fun `only what the server has at this moment can go`() {
+        states += mapOf("trash" to "trashed", "gone" to "deleted", "lost" to "new")
+        val found = space().find(listOf("a", "trash", "gone", "lost", "changed", "b"), 10)
+        assertEquals(listOf("a", "b"), found.safe)
+        assertEquals(4, found.kept)
+        assertFalse(found.more)
+    }
+
+    @Test
+    fun `goes on where the last question to Android ended`() {
+        states["x"] = "new"
+        val photos = (1..500).map { "p$it" }
+        val found = space().find(photos, 300)
+        assertEquals(photos.take(300), found.safe)
+        assertTrue(found.more)
+        assertEquals(2, questions)
+        assertFalse(space().find(photos.drop(300), 300).more)
+    }
+
+    @Test
+    fun `nothing goes without an answer`() {
+        assertThrows(ApiError::class.java) { space().find(listOf("a"), 10) }
+        assertEquals(emptyList<String>(), space().find(emptyList(), 10).safe)
+    }
+}

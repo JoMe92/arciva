@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import mimetypes
 import os
@@ -15,13 +16,15 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import arciva_imaging
 from . import db
-from .deps import get_settings, without_password
+from .deps import address_for_log, get_settings
 from .middleware import (
     MAX_JSON_BYTES,
+    ClientAddressMiddleware,
     KnownHostMiddleware,
     SameOriginMiddleware,
     SecurityHeadersMiddleware,
     SignedInMiddleware,
+    TakenOverMiddleware,
     without_token,
 )
 from .routers import (
@@ -29,6 +32,7 @@ from .routers import (
     projects,
     uploads,
     assets,
+    backups,
     settings,
     hub,
     edit_versions,
@@ -36,26 +40,35 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    color_profiles,
     creations,
+    sounds,
     device_changes,
     moves,
     trash,
     edit_tools,
     export_jobs,
     galleries,
+    helper_work,
+    helpers,
+    home_storage,
+    helping,
     auth,
     ai,
     agent,
     network,
     processing,
     storage_space,
+    storage_work,
     things,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
-from .originals import OriginalsUnavailable
-from .services import annotations, identity, jobs, setup_code
+from .originals import OriginalLost, OriginalsUnavailable
+from .services import annotations, home_orders, identity, jobs, setup_code
+from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
+from .version import VERSION
 
 try:  # Optional OpenTelemetry integration
     from opentelemetry import trace
@@ -162,12 +175,12 @@ class RequestLogMiddleware:
 
 
 class TextGZipMiddleware(GZipMiddleware):
-    """Compress everything except photos and archives."""
+    """Compress everything except photos, archives and packed numbers."""
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         if path.endswith(
-            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip", "/compact")
         ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:
@@ -190,7 +203,7 @@ def create_app() -> FastAPI:
     s = get_settings()
     setup_logging(s.logs_dir)
     startup_logger.info("Starting Arciva backend (env=%s)", s.app_env)
-    db_label = without_password(s.database_url) if s.database_url else s.app_db_path
+    db_label = address_for_log(s.database_url) if s.database_url else s.app_db_path
     startup_logger.info("Using database: %s", db_label)
     startup_logger.info("Using media root: %s", s.fs_root)
     startup_logger.info(
@@ -219,9 +232,14 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         async with db.SessionLocal() as session:
             await setup_code.announce(session)
+        exports = asyncio.create_task(export_jobs_service.continue_unfinished())
+        home = asyncio.create_task(home_orders.look_after_forever())
         if s.redis_url:
             yield
+            exports.cancel()
+            home.cancel()
             await annotations.finish_writing()
+            await jobs.close()
             return
         from backend.worker.local import LocalJobs
 
@@ -231,6 +249,8 @@ def create_app() -> FastAPI:
         try:
             yield
         finally:
+            exports.cancel()
+            home.cancel()
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
@@ -238,7 +258,7 @@ def create_app() -> FastAPI:
     with_docs = s.app_env.lower() in ("dev", "test")
     app = FastAPI(
         title="Arciva API",
-        version="0.50.1",
+        version=VERSION,
         lifespan=lifespan,
         max_body_size=MAX_JSON_BYTES,
         docs_url="/docs" if with_docs else None,
@@ -250,6 +270,7 @@ def create_app() -> FastAPI:
             app, tracer_provider=tracer_provider, server_request_hook=hide_tokens
         )
 
+    app.add_middleware(TakenOverMiddleware)
     app.add_middleware(SignedInMiddleware)
     app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
@@ -265,10 +286,16 @@ def create_app() -> FastAPI:
     app.add_middleware(KnownHostMiddleware, settings=s)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, settings=s)
+    if s.client_address_header.strip():
+        app.add_middleware(ClientAddressMiddleware, header=s.client_address_header)
 
     @app.exception_handler(OriginalsUnavailable)
     async def originals_unavailable(_request, exc: OriginalsUnavailable):
         return JSONResponse({"detail": str(exc)}, status_code=503)
+
+    @app.exception_handler(OriginalLost)
+    async def original_lost(_request, exc: OriginalLost):
+        return JSONResponse({"detail": str(exc)}, status_code=404)
 
     app.include_router(auth.router)
     app.include_router(project_backups.router)
@@ -279,7 +306,11 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(color_profiles.router)
+    app.include_router(color_profiles.photos_router)
+    app.include_router(color_profiles.tables_router)
     app.include_router(creations.router)
+    app.include_router(sounds.router)
     app.include_router(device_changes.router)
     app.include_router(edit_versions.router)
     app.include_router(smart_albums.router)
@@ -293,6 +324,12 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
+    app.include_router(helpers.router)
+    app.include_router(backups.router)
+    app.include_router(helper_work.router)
+    app.include_router(home_storage.router)
+    app.include_router(storage_work.router)
+    app.include_router(helping.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)
     app.include_router(things.router)

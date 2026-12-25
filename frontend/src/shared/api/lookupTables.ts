@@ -39,12 +39,14 @@ export const deleteLookupTable = (id: string) =>
 
 export const lookupTableFile = (id: string) => requireBase(`${PATH}/${id}/file`)
 
+export const tableContentPath = (content: string) => `${PATH}/content/${content}`
+
 /** The numbers of a table, as 32 bit floats with red changing fastest. */
 export async function fetchTableContent(
   content: string,
   signal?: AbortSignal
 ): Promise<ArrayBuffer> {
-  const res = await send(requireBase(`${PATH}/content/${content}`), {
+  const res = await send(requireBase(tableContentPath(content)), {
     credentials: 'include',
     signal,
   })

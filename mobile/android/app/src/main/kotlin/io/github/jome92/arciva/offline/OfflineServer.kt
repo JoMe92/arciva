@@ -1,0 +1,277 @@
+package io.github.jome92.arciva.offline
+
+import io.github.jome92.arciva.Cookies
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Whose answers are kept. Null if nobody is logged in, and then nothing is shown or kept. */
+interface Owner {
+    var account: String?
+
+    /** The place for the answers that this account got. */
+    fun store(account: String): AnswerStore
+}
+
+/**
+ * Answers the questions of the interface, if possible from the server, otherwise with what the
+ * server answered last. Pictures never change under the same address, so they are asked for once.
+ */
+class OfflineServer(
+    private val origin: String,
+    private val cookies: Cookies,
+    private val owner: Owner,
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** Before each question. Throws if another server has the address, which gets no login. */
+    private val checkServer: () -> Unit = {},
+    /** The connection is gone, or it is back. */
+    private val onChange: (connected: Boolean) -> Unit = {},
+) {
+    class Answer(val status: Int, val type: String, val headers: Map<String, String>, val content: InputStream)
+
+    @Volatile
+    var connected = true
+        private set
+
+    /** Until then, nobody waits for a server that has just not answered. */
+    private val nextTry = AtomicLong(0)
+
+    /** So that nothing is written after a logout. It also guards `ended`. */
+    private val keeping = Any()
+
+    /** The account whose login has ended on the server, until the user logs out here as well. */
+    private var ended: String? = null
+
+    /**
+     * Null if this question is not for here: then the WebView asks the server itself. With
+     * `keptFirst`, nobody waits for the server if there is an older answer. The interface asks
+     * again for the present one.
+     */
+    fun answer(path: String, keptFirst: Boolean = false): Answer? = when (kindOf(path)) {
+        AnswerStore.Kind.PICTURE -> picture(path)
+        AnswerStore.Kind.LIST -> list(path, keptFirst)
+        null -> null
+    }
+
+    private fun picture(path: String): Answer {
+        val account = owner.account
+        val stored = account?.let(owner::store)?.find(AnswerStore.Kind.PICTURE, path)
+        if (stored != null && !DEVELOPED.matches(path)) return answer(stored, FOREVER)
+        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        return try {
+            val got = ask(path, account, quick = stored != null)
+            if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got, account)
+            if (got.status in GATEWAY && stored != null) return answer(stored, NEVER)
+            got.answer(if (got.status == 200 && got.fixed) FOREVER else NEVER)
+        } catch (_: IOException) {
+            lost()
+            stored?.let { answer(it, NEVER) } ?: unavailable()
+        }
+    }
+
+    private fun list(path: String, keptFirst: Boolean): Answer {
+        val account = owner.account
+        val stored = account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
+        if (keptFirst && stored != null) return answer(stored, NEVER)
+        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        return try {
+            val got = ask(path, account, quick = stored != null)
+            if (got.status == 200) {
+                keep(AnswerStore.Kind.LIST, path, got, if (path == ME) learnOwner(got, account) else account)
+            }
+            // The server is there, but cannot answer this at the moment.
+            if (got.status in GATEWAY && stored != null) answer(stored, NEVER) else got.answer(NEVER)
+        } catch (_: IOException) {
+            lost()
+            stored?.let { answer(it, NEVER) } ?: unavailable()
+        }
+    }
+
+    /** Brings the lists of a project up to date, after something was changed in it. */
+    fun refresh(prefix: String) {
+        val store = owner.account?.let(owner::store) ?: return
+        for (path in store.lists().filter { it == prefix || it.startsWith("$prefix/") || it.startsWith("$prefix?") }) {
+            if (!connected) return
+            load(path)
+        }
+    }
+
+    /** Returns whether the answer is kept now. */
+    fun load(path: String): Boolean {
+        val kind = kindOf(path) ?: return false
+        val account = owner.account ?: return false
+        if (kind == AnswerStore.Kind.PICTURE && owner.store(account).find(kind, path) != null) return true
+        val got = ask(path, account, quick = false)
+        if (got.status != 200) return false
+        keep(kind, path, got, account)
+        return true
+    }
+
+    /** Somebody has logged out. Nothing stays here, also not what is still on its way. */
+    fun clear() {
+        synchronized(keeping) {
+            (owner.account ?: ended)?.let { owner.store(it).clear() }
+            owner.account = null
+            ended = null
+        }
+    }
+
+    private fun mayTry(): Boolean {
+        if (connected) return true
+        val next = nextTry.get()
+        // One question tries it again, and the others do not wait for it.
+        return clock() >= next && nextTry.compareAndSet(next, clock() + PAUSE)
+    }
+
+    private fun lost() {
+        nextTry.set(clock() + PAUSE)
+        if (connected) {
+            connected = false
+            onChange(false)
+        }
+    }
+
+    private class Got(val status: Int, val type: String, val fixed: Boolean, val content: ByteArray) {
+        fun answer(caching: String) = Answer(status, type, mapOf("Cache-Control" to caching), ByteArrayInputStream(content))
+    }
+
+    /** `account` is who asks. Somebody else may be logged in when the answer comes. */
+    @Throws(IOException::class)
+    private fun ask(path: String, account: String?, quick: Boolean): Got {
+        checkServer()
+        val connection = URL(origin + path).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = if (quick) 4_000 else 15_000
+            // The server needs a while to develop a RAW photo.
+            connection.readTimeout = if (quick && !DEVELOPED.matches(path)) 20_000 else 60_000
+            connection.instanceFollowRedirects = false
+            cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
+            val status = connection.responseCode
+            connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
+                .values.flatten().forEach(cookies::write)
+            // The login page of a hotel, for example. It is not the server.
+            if (status in 300..399) throw IOException("This was no answer of Arciva.")
+            val type = connection.contentType ?: "application/octet-stream"
+            // Arciva says what is wrong in JSON. Everything else comes from a proxy whose server is not there.
+            if (status in GATEWAY && !type.startsWith(JSON)) throw IOException("The proxy does not reach Arciva.")
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val content = stream?.use(InputStream::readBytes) ?: ByteArray(0)
+            if (status == 401 && account != null) {
+                ifStillThere(account) {
+                    ended = account
+                    owner.account = null
+                }
+            }
+            if (!connected) {
+                connected = true
+                onChange(true)
+            }
+            val fixed = connection.getHeaderField("Cache-Control")?.contains("immutable") == true
+            return Got(status, type, fixed, content)
+        } finally {
+            // Without `disconnect`, the connection is used for the next question as well.
+            connection.errorStream?.close()
+        }
+    }
+
+    /** A late answer says nothing about somebody who has logged in since the question. */
+    private inline fun ifStillThere(account: String?, action: () -> Unit) {
+        synchronized(keeping) {
+            if (owner.account == account) action()
+        }
+    }
+
+    /** Returns whose answer this is. */
+    private fun learnOwner(got: Got, account: String?): String? {
+        val id = try {
+            JSONObject(String(got.content)).getString("id")
+        } catch (_: JSONException) {
+            null
+        }
+        ifStillThere(account) { owner.account = id }
+        return id
+    }
+
+    private fun keep(kind: AnswerStore.Kind, path: String, got: Got, account: String?) {
+        val expected = when (kind) {
+            AnswerStore.Kind.LIST -> got.type.startsWith(JSON)
+            // Otherwise the address names an older version than what came.
+            AnswerStore.Kind.PICTURE ->
+                if (TABLE.matches(path)) got.fixed
+                else got.type.startsWith("image/") && (got.fixed || DEVELOPED.matches(path))
+        }
+        if (account == null || !expected) return
+        try {
+            ifStillThere(account) { owner.store(account).keep(kind, path, got.type, got.content, clock()) }
+        } catch (_: IOException) {
+            // The phone is full. With a connection, everything still works.
+        }
+    }
+
+    private fun answer(stored: StoredAnswer, caching: String) = Answer(
+        200,
+        stored.type,
+        mapOf("Cache-Control" to caching, KEPT to stored.savedAt.toString()),
+        stored.open(),
+    )
+
+    private fun unavailable() = Answer(
+        503,
+        "application/json",
+        mapOf("Cache-Control" to NEVER),
+        """{"detail": "There is no connection to the server, and this phone has not kept this."}""".byteInputStream(),
+    )
+
+    companion object {
+        /** In an answer: when it was kept. In a question, `first` asks for a kept answer at once. */
+        const val KEPT = "X-Arciva-Kept"
+
+        private const val ME = "/auth/me"
+        private const val PAUSE = 10_000L
+        private const val FOREVER = "private, max-age=31536000, immutable"
+        private const val NEVER = "no-store"
+        private const val JSON = "application/json"
+        private val GATEWAY = setOf(502, 503, 504)
+
+        private const val ID = "[0-9a-f-]{36}"
+
+        /**
+         * RAW photos with a camera profile. Their address has the version of the photo, but not
+         * how the server develops it. So it is asked first, and the kept one is for times without it.
+         */
+        private val DEVELOPED = Regex("/v1/assets/$ID/developed/[\\w.-]+/\\w+\\?(.*&)?v=.+")
+
+        /** Not a picture, but as fixed as one, and the edits of photos need it. */
+        private val TABLE = Regex("/v1/lookup-tables/content/\\w+")
+
+        /** Their address has the version of the picture. */
+        private val PICTURES = listOf(
+            Regex("/v1/assets/$ID/(thumbs|derivatives)/\\w+\\?(.*&)?v=.+"),
+            DEVELOPED,
+            Regex("/v1/assets/$ID/preview\\?(.*&)?v=.+"),
+            Regex("/v1/assets/$ID/edit-images/\\w+(\\?v=\\w+)?"),
+            TABLE,
+        )
+
+        /** What the interface needs to show photos and projects. All others need the server. */
+        private val LISTS = Regex(
+            "/auth/me" +
+                "|/v1/projects(/$ID(/assets(/order)?)?)?" +
+                "|/v1/assets/$ID(/projects|/profiles)?" +
+                "|/v1/image-hub/(assets(/compact)?|projects|dates|folders|facets)" +
+                "|/v1/settings/(image-hub|pairs)|/v1/looks|/v1/smart-albums|/v1/subjects" +
+                "|/v1/creations(/$ID)?",
+        )
+
+        fun kindOf(path: String): AnswerStore.Kind? = when {
+            PICTURES.any { it.matches(path) } -> AnswerStore.Kind.PICTURE
+            LISTS.matches(path.substringBefore('?')) -> AnswerStore.Kind.LIST
+            else -> null
+        }
+    }
+}

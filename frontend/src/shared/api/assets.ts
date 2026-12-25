@@ -1,6 +1,6 @@
 import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
-import { read } from './early'
+import { isKept, read } from './early'
 import { errorFrom, request } from './request'
 import type { PhotoChanges } from '../hooks/useChanges'
 import { send } from './send'
@@ -93,6 +93,8 @@ export type AssetDetail = {
   /** Where the file was when it was imported. */
   folders?: string[]
   exported?: boolean
+  /** From the phone. The list of the project may know newer edits. */
+  kept?: boolean
 }
 
 export type MetadataState = {
@@ -234,7 +236,8 @@ export async function getAsset(
   if (!res.ok) {
     throw await errorFrom(res)
   }
-  return (await res.json()) as AssetDetail
+  const detail = (await res.json()) as AssetDetail
+  return isKept(res) ? { ...detail, kept: true } : detail
 }
 
 export async function updateAssetPreview(

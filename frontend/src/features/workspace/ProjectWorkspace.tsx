@@ -151,11 +151,14 @@ import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
+import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
+import { useKeptProject } from './useKeptProject'
+import { isConnected, subscribeConnection } from '../../shared/offline'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar, { type Notice } from '../../components/NoticeBar'
 import {
@@ -547,6 +550,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
     pixelWidth: item.width ?? existing?.pixelWidth ?? null,
+    turn: item.turn ?? existing?.turn,
     isPreview,
     previewOrder:
       typeof item.preview_order === 'number'
@@ -1037,6 +1041,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id, showEdits]
   )
   const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
+
+  const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
+  const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
+  // Without a connection, the photos came from this phone. The edits are sent first: a list from
+  // before them would bring back what they have changed.
+  useEffect(
+    () => subscribeConnection(() => isConnected() && void sendNow().then(() => refreshAssets())),
+    [refreshAssets]
+  )
 
   // The photos are known, so only their order is requested.
   const { rejectOrder } = finder
@@ -2186,7 +2199,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
     // Until the details arrive, the adjustments from the list of photos count.
-    if (currentAssetDetail?.id !== currentAssetId) return
+    if (currentAssetDetail?.id !== currentAssetId || currentAssetDetail.kept) return
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2202,6 +2215,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [
     id,
     currentAssetDetail?.id,
+    currentAssetDetail?.kept,
     currentAssetDetail?.metadata_state?.edits?.quick_fix,
     currentAssetId,
   ])
@@ -3510,6 +3524,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             nextAfterRating={nextAfterRating}
             onNextAfterRatingChange={setNextAfterRating}
             onOpenExport={() => setExportDialogOpen(true)}
+            keepOnPhone={keepOnPhone}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
@@ -3962,6 +3977,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               : undefined
           }
           onClose={() => setExportDialogOpen(false)}
+          onDevice={(settings, options) =>
+            exportOnDevice(
+              actionCount > 0 ? selectedPhotos : visible,
+              quickFixStateByPhoto,
+              settings,
+              options
+            )
+          }
         />
         {merging && projectId ? (
           <MergeDialog

@@ -1,3 +1,4 @@
+import { serverOrigin } from '../native'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
@@ -84,7 +85,7 @@ export const reopenSelection = (id: string) =>
 
 /** The address that is passed on. */
 export const galleryLink = ({ token }: Pick<Gallery, 'token'>) =>
-  `${window.location.origin}/g/${token}`
+  `${serverOrigin()}/g/${token}`
 
 const sharedPath = (token: string) => `/v1/shared/${encodeURIComponent(token)}`
 

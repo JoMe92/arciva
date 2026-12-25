@@ -13,8 +13,10 @@ import { forgetRequests } from '../agent/agentStore'
 import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
+import { forgetAccount, keepFor } from '../../shared/offline'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -61,6 +63,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
+  // The app for phones starts with the account of last time. If the session is over,
+  // `SESSION_ENDED` shows the login.
+  useNewerAnswer('/auth/me', () => {
+    authApi.me().then(
+      (current) => {
+        if (user && user.id !== current.id) queryClient.clear()
+        setUser(current)
+      },
+      () => undefined
+    )
+  })
+
   useEffect(() => {
     if (!initializing) openOutbox(user?.id ?? null)
   }, [initializing, user])
@@ -83,6 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const handleLogin = useCallback(
     async (email: string, password: string, code?: string) => {
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
+      await keepFor(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -96,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         password,
         setup_code: setupCode,
       })
+      await keepFor(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -109,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
+    await forgetAccount()
     // Photos that were shared with Arciva, but not imported yet.
     await forgetSharedPhotos().catch(() => undefined)
     forgetImport()

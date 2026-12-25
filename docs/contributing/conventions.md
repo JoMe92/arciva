@@ -50,6 +50,7 @@ CI uses `black` 24.3.0.
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
 | `docker-release.yml` | Publishes the image |
+| `ios.yml` | Builds and tests the app for iPhone |
 | `desktop.yml` | Builds and tests the desktop application, and attaches it to a release |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 

@@ -26,6 +26,7 @@ import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
+import { useNewerAnswer } from '../shared/hooks/useNewerAnswer'
 import { useShortcuts } from '../shared/hooks/useShortcuts'
 import { startImport } from '../features/hub/importPhotos'
 import { isMediaFile, photoFiles } from '../shared/photoFiles'
@@ -419,6 +420,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   } = useQuery<ProjectApiResponse[], Error>({
     queryKey: ['projects'],
     queryFn: listProjects,
+  })
+  useNewerAnswer('/v1/projects', () => {
+    void queryClient.invalidateQueries({ queryKey: ['projects'] })
   })
 
   const { user } = useAuth()

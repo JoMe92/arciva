@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { signupState } from '../../shared/api/auth'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
-import { disconnectServer, isNative } from '../../shared/native'
+import { disconnectServer, isNative, serverOrigin } from '../../shared/native'
 import { useAuth } from './AuthContext'
 import AuthPage from './AuthPage'
 
@@ -191,7 +191,7 @@ export const AuthGate: React.FC = () => {
             onClick={() => void disconnectServer()}
             className="mt-2 inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
           >
-            {window.location.host} · Change server
+            {new URL(serverOrigin()).host} · Change server
           </button>
         ) : null}
       </form>

@@ -23,15 +23,17 @@
   - [ ] Checked on a device with many photos
 
 ## 4. Android: offline
-- [ ] 4.0 Rust packages for rendering without Python
+- [x] 4.0 Rendering without Python: not needed as packages of their own, because the interface already renders with the same Rust code as WebAssembly
 - [ ] 4.1 Memory cards and drives
   - [x] Import directly, or copied to the phone and compared first
   - [ ] Checked on a device with a card and a drive
-- [ ] 4.2 Synchronisation
+- [x] 4.2 Synchronisation
   - [x] Server: changes of a device are merged, nothing gets lost
   - [x] Interface: late changes are sent with what they were based on
-  - [ ] App: show and edit without a connection what was seen before, or is kept on the phone
-- [ ] 4.3 Edit and export without a connection
+  - [x] App: show and edit without a connection what was seen before, or is kept on the phone
+- [x] 4.3 Edit and export without a connection
+  - [x] From the previews, with up to 2048 px
+  - [x] In full size from originals on the phone, up to 24 megapixels. RAW files need the server.
 - [ ] 4.4 Free up space
   - [x] Deletes what the server has, after it has confirmed each file
   - [ ] Checked on a device
@@ -44,6 +46,12 @@
   - [x] Visitors of a gallery choose photos and write notes
   - [x] Photo books: cover, pages, overview, extra paper for the print shop
 - [ ] 5.3 iPhone
+  - [x] App with the existing interface, connection with a server, sharing and saving
+  - [x] Backup, photos of the phone, free space
+  - [ ] The films of Live Photos, and photos as they were edited on the iPhone
+  - [x] Work without a connection
+  - [x] Cards and drives
+  - [ ] Checked on a device
 - [ ] 5.4 Stores
   - [x] Signed app for Android with each GitHub release
   - [ ] Key of the owner, F-Droid or Google Play

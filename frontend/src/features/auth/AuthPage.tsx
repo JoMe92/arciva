@@ -7,7 +7,7 @@ export default function AuthPage({ children }: { children: ReactNode }) {
     <div className="relative min-h-dvh overflow-hidden bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="auth-visual" aria-hidden />
       <div className="auth-visual-veil" aria-hidden />
-      <div className="relative flex min-h-dvh flex-col">
+      <div className="safe-top safe-bottom safe-x relative flex min-h-dvh flex-col">
         <div className="mx-auto w-full max-w-7xl px-6 pt-8 sm:px-8 lg:px-10 short:pt-3">
           <StoneTrailLogo
             title="Arciva"

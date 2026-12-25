@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { read, requestEarly } from '../early'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NEWER_ANSWER, read, requestEarly, requestKept } from '../early'
 
 const answer = (text: string, status = 200) => new Response(text, { status })
 
@@ -59,4 +59,73 @@ it('ends an early request nobody waits for any more', async () => {
   page.abort()
   await expect(waiting).rejects.toThrow('ended')
   expect(signals.every(({ aborted }) => aborted)).toBe(true)
+})
+
+describe('in the app for phones', () => {
+  const kept = (text: string) => new Response(text, { headers: { 'X-Arciva-Kept': '1' } })
+  const newer = vi.fn()
+  const listen = (event: Event) => newer((event as CustomEvent<string>).detail)
+
+  beforeEach(() => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    window.addEventListener(NEWER_ANSWER, listen)
+  })
+  afterEach(() => {
+    window.removeEventListener(NEWER_ANSWER, listen)
+    newer.mockReset()
+  })
+
+  /** Answers the first question with a kept text, and the second one on demand. */
+  const phone = () => {
+    let answerNow = (_: Response) => {}
+    const fresh = new Promise<Response>((resolve) => (answerNow = resolve))
+    const fetch = vi.fn().mockResolvedValueOnce(kept('old')).mockReturnValueOnce(fresh)
+    vi.stubGlobal('fetch', fetch)
+    return { fetch, answerNow: (response: Response) => answerNow(response) }
+  }
+  const text = async (path: string) => (await read(path)).text()
+  const settled = () => new Promise((done) => setTimeout(done, 10))
+
+  it('shows what was kept, and then what the server has', async () => {
+    const { fetch, answerNow } = phone()
+    requestKept('/v1/projects')
+    expect(await text('/v1/projects')).toBe('old')
+    expect(fetch.mock.calls[0][1].headers).toEqual({ 'X-Arciva-Kept': 'first' })
+    expect(fetch.mock.calls[1][1].headers).toBeUndefined()
+    answerNow(answer('new'))
+    await vi.waitFor(() => expect(newer).toHaveBeenCalledWith('/v1/projects'))
+    expect(await text('/v1/projects')).toBe('new')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['nothing changed', () => answer('old')],
+    ['there is no connection', () => kept('old')],
+    ['the server has an error', () => answer('', 500)],
+  ])('stays as it is if %s', async (_, response) => {
+    const { answerNow } = phone()
+    requestKept('/v1/projects')
+    await text('/v1/projects')
+    answerNow(response())
+    await settled()
+    expect(newer).not.toHaveBeenCalled()
+  })
+
+  it('shows the new answer at once if it comes before the page needs it', async () => {
+    const { answerNow } = phone()
+    requestKept('/v1/projects')
+    answerNow(answer('new'))
+    await settled()
+    expect(await text('/v1/projects')).toBe('new')
+    expect(newer).not.toHaveBeenCalled()
+  })
+
+  it('says that the login is over', async () => {
+    const { answerNow } = phone()
+    requestKept('/auth/me', ({ ok, status }) => ok || status === 401)
+    await text('/auth/me')
+    answerNow(answer('', 401))
+    await vi.waitFor(() => expect(newer).toHaveBeenCalledWith('/auth/me'))
+    expect((await read('/auth/me')).status).toBe(401)
+  })
 })

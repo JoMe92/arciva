@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
+import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
@@ -14,6 +15,7 @@ import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
+import { createQueryClient } from '../shared/queryClient'
 import { pages, sharedToken } from './pages'
 import { createQueryClient } from './queryClient'
 
@@ -89,6 +91,7 @@ const ProtectedApp: React.FC = () => {
       <ImportStatus />
       <CardStatus />
       <NewVersion />
+      <OfflineNotice />
       <LibraryUpdates />
       <PwaInstallPrompt />
       <NewDeviceNotice />

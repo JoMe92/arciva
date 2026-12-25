@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import ModalShell from '../../../components/modals/ModalShell'
-import { send } from '../../../shared/api/send'
 import { triggerBrowserDownload } from '../../../shared/downloads'
 import { canShare, prefersSharing } from '../../../shared/share'
-import { renderedPayload, type QuickFixState } from '../quickFixState'
+import { loadPhoto, nameOf, toFile } from '../deviceExport'
+import type { QuickFixState } from '../quickFixState'
 import {
   calculateCanvasDimensions,
   collagePlaces,
@@ -19,8 +19,6 @@ import {
 } from '../socialCanvas'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
-import { developedPreview } from '../utils'
-import { renderPhoto } from '../worker/client'
 
 const BACKGROUNDS = [
   { color: '#ffffff', name: 'White' },
@@ -29,37 +27,12 @@ const BACKGROUNDS = [
   { color: '#000000', name: 'Black' },
 ]
 
-async function loadPhoto(
-  photo: Photo,
-  adjustments: QuickFixState | null,
-  signal: AbortSignal
-): Promise<ImageBitmap> {
-  // The preview has up to 2048 px, enough for the formats.
-  const url = developedPreview(photo, adjustments) || photo.thumbSrc || ''
-  const payload = adjustments && renderedPayload(adjustments)
-  if (payload)
-    return createImageBitmap(await renderPhoto({ url, assetId: photo.id }, payload, signal))
-  const response = await send(url, { credentials: 'include', signal })
-  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-  return createImageBitmap(await response.blob())
-}
-
 type Props = {
   onClose: () => void
   /** One photo, or several for a series or a collage. */
   photos: Photo[]
   /** The saved adjustments by photo. */
   adjustments: Record<string, QuickFixState>
-}
-
-const nameOf = (photo: Photo) => (photo.name ?? 'photo').replace(/\.[^.]+$/, '')
-
-const toFile = async (canvas: HTMLCanvasElement, name: string) => {
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', 0.95)
-  )
-  if (!blob) throw new Error('The canvas could not be saved')
-  return new File([blob], `${name}.jpg`, { type: blob.type })
 }
 
 /** Puts photos on a background, in the formats of social media. */

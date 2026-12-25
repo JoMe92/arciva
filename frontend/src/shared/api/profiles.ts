@@ -49,20 +49,44 @@ export const fetchPhotoProfiles = (assetId: string, signal?: AbortSignal) =>
 /** With this profile, a photo looks the same as without one. */
 const STANDARD = 'arciva-standard'
 
+/** What saved edits say about the development. `developmentOf` does it for an open photo. */
+export function developmentOfEdits(edits: unknown): Development | null {
+  const { profile, ownProfile, calibration, neutral } = (edits ?? {}) as Development
+  const development: Development = {
+    ...(profile && !ownProfile?.look && { profile }),
+    ...(ownProfile?.look && { ownProfile }),
+    ...(calibration?.lights?.length && { calibration }),
+    ...(neutral && { neutral }),
+  }
+  return Object.keys(development).length ? development : null
+}
+
+type Size = 'preview' | 'thumb'
+
+/** Null if the photo is developed as always. */
+export function profilePreviewPath(
+  previewUrl: string | null | undefined,
+  development: Development | null | undefined,
+  size: Size = 'preview'
+): string | null {
+  const match = /^(.*\/v1\/assets\/[^/]+)\/[^?]*(\?.*)?$/.exec(previewUrl ?? '')
+  if (!match || !development) return null
+  const { profile = STANDARD, ...values } = development
+  let query = match[2] ?? ''
+  if (Object.keys(values).length) {
+    // Browsers encode a ' themselves, and the app for phones looks for the same address again.
+    const text = encodeURIComponent(JSON.stringify(values)).replace(/'/g, '%27')
+    query += `${query ? '&' : '?'}values=${text}`
+  }
+  return `${match[1]}/developed/${encodeURIComponent(profile)}/${size}${query}`
+}
+
 /**
  * The preview of a RAW photo with a camera profile. `previewUrl` also names the content
  * and the orientation of the photo, so browsers can keep the image.
  */
-export function profilePreviewUrl(
+export const profilePreviewUrl = (
   previewUrl: string | null | undefined,
   development: Development | null | undefined,
-  size: 'preview' | 'thumb' = 'preview'
-): string | null {
-  const match = /^(.*\/v1\/assets\/[^/]+)\/[^?]*(\?.*)?$/.exec(previewUrl ?? '')
-  if (!match || !development) return previewUrl ?? null
-  const { profile = STANDARD, ...values } = development
-  let query = match[2] ?? ''
-  if (Object.keys(values).length)
-    query += `${query ? '&' : '?'}values=${encodeURIComponent(JSON.stringify(values))}`
-  return withBase(`${match[1]}/developed/${encodeURIComponent(profile)}/${size}${query}`)
-}
+  size?: Size
+): string | null => withBase(profilePreviewPath(previewUrl, development, size)) ?? previewUrl ?? null

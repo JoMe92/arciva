@@ -229,7 +229,11 @@ final class AppTests: XCTestCase {
 
     /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.
     func testBacksUpThePhotos() async throws {
-        XCTAssertTrue(PhoneLibrary.isPermitted, "Allow it with `simctl privacy`.")
+        // Otherwise iOS asks, and nobody answers.
+        let permission = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard permission == .authorized else {
+            return XCTFail("The app may not use the photos (\(permission.rawValue)), see ios.yml.")
+        }
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { context in
             UIColor.orange.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))

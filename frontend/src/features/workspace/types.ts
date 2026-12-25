@@ -106,6 +106,8 @@ export type WorkspaceFilterControls = {
   finder: PhotoFinder
   /** Photos that match all filters. */
   resultCount: number
+  /** Follows the number while more photos may come. */
+  resultsSoFar?: string
 }
 
 export type MobileWorkspacePanel = 'project' | 'photos' | 'edit' | 'details'

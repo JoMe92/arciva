@@ -284,13 +284,16 @@ async def test_earlier_database(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'old.db'}")
     async with engine.begin() as conn:
         await conn.run_sync(models.Base.metadata.create_all)
-        names = "listed search shown camera lens changed developed undeveloped places"
+        names = (
+            "listed row search shown camera lens changed developed undeveloped places"
+        )
         for index in names.split():
             await conn.execute(text(f"DROP INDEX ix_assets_{index}"))
         await conn.execute(text("CREATE INDEX ix_assets_user_id ON assets (user_id)"))
         for column in ("trashed_at", "changed_at", "developed"):
             await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {column}"))
-        await conn.execute(text("DROP INDEX ix_project_assets_shown"))
+        for index in ("shown", "dated", "listed"):
+            await conn.execute(text(f"DROP INDEX ix_project_assets_{index}"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN removed_at"))
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN stack_id"))
         await conn.execute(

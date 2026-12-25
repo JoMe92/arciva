@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     AsyncSession,
 )
+from sqlalchemy.dialects.sqlite.base import SQLiteCompiler
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 from sqlalchemy.sql.operators import custom_op
 from .deps import get_settings
@@ -32,10 +33,18 @@ _MAPPED_BYTES = 1024 * 1024 * 1024
 _CACHE_KB = 16 * 1024
 
 
+class _CompilerWithHints(SQLiteCompiler):
+    """Passes on `with_hint(..., dialect_name="sqlite")`, which SQLAlchemy leaves out."""
+
+    def get_from_hint_text(self, table: Any, text: str | None) -> str | None:
+        return text
+
+
 def configure_sqlite(target: AsyncEngine) -> None:
     """Let reads continue while another connection writes."""
     if target.dialect.name != "sqlite":
         return
+    target.dialect.statement_compiler = _CompilerWithHints
 
     @event.listens_for(target.sync_engine, "connect")
     def _set_pragmas(connection, _record):

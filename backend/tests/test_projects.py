@@ -1,36 +1,7 @@
-import sys
-import types
 import uuid
 
 import pytest
 from sqlalchemy import select
-
-
-class _FakeRedis:
-    async def enqueue_job(self, *_args, **_kwargs):
-        return None
-
-    async def close(self):
-        return None
-
-
-async def _fake_create_pool(*_args, **_kwargs):
-    return _FakeRedis()
-
-
-class _FakeRedisSettings:
-    @classmethod
-    def from_dsn(cls, _dsn):
-        return cls()
-
-
-sys.modules.setdefault(
-    "arq",
-    types.SimpleNamespace(create_pool=_fake_create_pool, cron=lambda *a, **k: None),
-)
-sys.modules.setdefault(
-    "arq.connections", types.SimpleNamespace(RedisSettings=_FakeRedisSettings)
-)
 
 
 @pytest.mark.asyncio

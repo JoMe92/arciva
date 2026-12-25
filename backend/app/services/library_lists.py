@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..constants import VIDEO_FORMATS
-from ..db import engine
 from .assets import raw_columns
 from .pairing import library_pairs, stacks_pairs
 from .photo_index import PHOTO_DATE
@@ -50,7 +49,7 @@ def in_calendar(
     year: int | None, month: int | None, day: int | None
 ) -> list[ColumnElement[bool]]:
     """Photos of a year, a month of it or a day. A day that does not exist has none."""
-    if year and (month or not day) and engine.dialect.name == "sqlite":
+    if year and (month or not day):
         try:
             start = datetime(year, month or 1, day or 1)
         except ValueError:

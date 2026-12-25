@@ -12,12 +12,13 @@ import arciva_imaging
 from sqlalchemy import case, func, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, schemas
+from ..constants import VIDEO_FORMATS
 from ..db import belongs_to
 from ..storage import PosixStorage
-from .assets import raw_columns
-from .broken_photos import without_picture
-from .derivatives import listed_images
+from .assets import color_label_to_schema, raw_columns
+from .broken_photos import is_broken, without_picture
+from .derivatives import derivative_urls, listed_images
 from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
 from .photo_suggestions import pick_limit, stars_of
@@ -51,7 +52,7 @@ _LINK_COLUMNS = (
 async def library_json(
     db: AsyncSession, asset_ids: Sequence[UUID], *, user_id: UUID, first: UUID | None
 ) -> bytes:
-    """What `hub_asset` returns for each photo, fast enough for thousands. SQLite only.
+    """What `hub_asset` returns for each photo, fast enough for thousands.
 
     The project the user is looking at comes first and decides about the pair.
     """
@@ -101,6 +102,73 @@ async def library_json(
         listed_images(PosixStorage.from_env()),
         first.hex if first else None,
         {photo.hex: pair.hex for photo, pair in pairs.items()} if stacked else None,
+    )
+
+
+async def project_refs(
+    db: AsyncSession, asset_ids: Sequence[UUID], user_id: UUID
+) -> dict[UUID, list[schemas.HubAssetProjectRef]]:
+    """The projects of each photo with its rating there, the latest first."""
+    link, state = models.ProjectAsset, models.MetadataState
+    rows = await db.execute(
+        select(link, models.Project, state)
+        .join(models.Project, models.Project.id == link.project_id)
+        .outerjoin(state, state.link_id == link.id)
+        .where(link.asset_id.in_(asset_ids), belongs_to(link.user_id, user_id))
+        .order_by(link.added_at.desc())
+    )
+    refs: dict[UUID, list[schemas.HubAssetProjectRef]] = {}
+    for linked, project, rated in rows:
+        refs.setdefault(linked.asset_id, []).append(
+            schemas.HubAssetProjectRef(
+                project_id=project.id,
+                title=project.title,
+                linked_at=linked.added_at,
+                metadata_state=rated
+                and schemas.MetadataStateOut(
+                    id=rated.id,
+                    link_id=linked.id,
+                    rating=int(rated.rating or 0),
+                    color_label=color_label_to_schema(rated.color_label),
+                    project_id=project.id,
+                    picked=bool(rated.picked),
+                    rejected=bool(rated.rejected),
+                    rating_basis=rated.rating_basis,
+                    edits=rated.edits,
+                    source_project_id=rated.source_project_id,
+                    created_at=rated.created_at,
+                    updated_at=rated.updated_at,
+                ),
+            )
+        )
+    return refs
+
+
+def hub_asset(
+    asset: models.Asset,
+    storage: PosixStorage,
+    projects: Sequence[schemas.HubAssetProjectRef] = (),
+) -> schemas.HubAsset:
+    """A single photo, for lists that show only a few."""
+    asset_format = (asset.format or "").upper()
+    state = projects[0].metadata_state if projects else None
+    return schemas.HubAsset(
+        asset_id=asset.id,
+        original_filename=asset.original_filename,
+        type=(
+            "RAW"
+            if asset_format == "RAW"
+            else "VIDEO" if asset_format in VIDEO_FORMATS else "JPEG"
+        ),
+        broken=is_broken(asset),
+        width=asset.width,
+        height=asset.height,
+        created_at=asset.created_at,
+        taken_at=asset.taken_at,
+        **derivative_urls(asset, storage)._asdict(),
+        rating=state.rating if state else 0,
+        label=state.color_label if state else schemas.ColorLabel.NONE,
+        projects=list(projects),
     )
 
 

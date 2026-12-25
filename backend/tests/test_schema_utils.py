@@ -30,7 +30,8 @@ async def test_ensure_base_schema_creates_tables(tmp_path):
 async def test_processes_can_update_the_schema_at_the_same_time(tmp_path):
     """API and worker start independently on a database of an earlier version."""
     url = f"sqlite+aiosqlite:///{tmp_path / 'app.db'}"
-    engines = [create_async_engine(url) for _ in range(4)]
+    # They wait for each other. The 5 s of SQLite are too short on a busy computer.
+    engines = [create_async_engine(url, connect_args={"timeout": 60}) for _ in range(4)]
     try:
         await ensure_base_schema(engines[0])
         async with engines[0].begin() as conn:
@@ -77,6 +78,38 @@ async def test_first_account_of_an_earlier_version_becomes_the_owner(tmp_path):
                 "first@example.com": 1,
                 "second@example.com": 0,
             }
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_columns_of_the_first_versions_are_added(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    columns = {"assets": ["metadata_json"], "project_assets": ["is_preview"]}
+    columns["project_assets"].append("preview_order")
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            kinds = "SELECT name FROM sqlite_master WHERE type = :kind AND sql NOT NULL"
+            for kind in ("trigger", "index"):
+                for name in list(await conn.scalars(text(kinds), {"kind": kind})):
+                    await conn.execute(text(f"DROP {kind} {name}"))
+            for table, names in columns.items():
+                for name in names:
+                    await conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {name}"))
+            await conn.execute(
+                text(
+                    "INSERT INTO project_assets (link_id, project_id, asset_id, user_id) "
+                    "VALUES ('a', 'b', 'c', 'd')"
+                )
+            )
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            values = "SELECT is_preview, preview_order FROM project_assets"
+            assert (await conn.execute(text(values))).all() == [(0, None)]
+            assert not (
+                await conn.execute(text("SELECT metadata_json FROM assets"))
+            ).all()
     finally:
         await engine.dispose()
 

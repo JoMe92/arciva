@@ -172,18 +172,26 @@ async def delete_for_good(
     }
     # Files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
-    for asset in assets:
-        storage.remove_temp(asset.id)
+    files = [(asset.id, asset.sha256, keys.get(asset.id)) for asset in assets]
+    await asyncio.to_thread(_remove_files, storage, files)
+
+
+def _remove_files(
+    storage: PosixStorage, photos: Sequence[tuple[UUID, str | None, str | None]]
+) -> None:
+    """Several files and folders for each photo. A slow drive takes minutes for many."""
+    for asset_id, sha256, key in photos:
+        storage.remove_temp(asset_id)
         try:
             # Also if the file is only at home. It is put aside there, too.
-            original = storage.place_of(keys.get(asset.id))
+            original = storage.place_of(key)
         except ValueError:
             original = None
         if original:
             sidecar_path(original).unlink(missing_ok=True)
-        storage.remove_original(keys.get(asset.id))
-        storage.remove_derivatives(asset.sha256)
-        storage.remove_edit_images(asset.id)
+        storage.remove_original(key)
+        storage.remove_derivatives(sha256)
+        storage.remove_edit_images(asset_id)
 
 
 async def empty_trash(

@@ -90,6 +90,7 @@ object Server {
 
     private fun health(origin: String, nonce: String): HttpURLConnection {
         val connection = URL("$origin/health?nonce=$nonce").openConnection() as HttpURLConnection
+        connection.sayWhoAsks()
         connection.connectTimeout = 5_000
         connection.readTimeout = 10_000
         connection.instanceFollowRedirects = false

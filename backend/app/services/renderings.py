@@ -18,7 +18,7 @@ from uuid import UUID
 from sqlalchemy import Select, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..db import SessionLocal
 from ..files import replace_patiently
 from ..storage import PosixStorage
@@ -172,7 +172,7 @@ class Renderer:
             job_id=self._job_id,
             asset_id=photo.asset_id,
             number=number,
-            details=_details(photo),
+            details=photo_owner.noted(_details(photo)),
             target=str(target),
             state=WAITING,
         )

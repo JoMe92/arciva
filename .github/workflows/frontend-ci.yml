@@ -23,8 +23,8 @@ permissions:
   packages: read
 
 concurrency:
-  # A new push to a pull request ends the checks of the commit before.
-  group: frontend-ci-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a pull request or to develop ends the checks of the commit before.
+  group: frontend-ci-${{ github.event.pull_request.number || github.event_name == 'push' && github.ref == 'refs/heads/develop' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

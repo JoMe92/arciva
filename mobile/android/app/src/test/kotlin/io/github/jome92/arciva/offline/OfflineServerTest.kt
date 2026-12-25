@@ -54,6 +54,8 @@ class OfflineServerTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path!!
                 asked += path
+                // A server without a list of its names would refuse others.
+                if (request.getHeader("Sec-Arciva-Client") != "android") return MockResponse().setResponseCode(421)
                 if (!there) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
                 meanwhile()
                 val answer = MockResponse().setResponseCode(status).setHeader("Content-Type", type)

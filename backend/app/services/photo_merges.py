@@ -250,16 +250,10 @@ def merge_files(
 
 
 def _copy_metadata(source: Path, target: Path) -> None:
+    source, target = source.absolute(), target.absolute()
+    copy = ["-overwrite_original", "-tagsFromFile", str(source), *_KEPT_TAGS]
     try:
-        run_exiftool(
-            [
-                "-overwrite_original",
-                "-tagsFromFile",
-                str(source.absolute()),
-                *_KEPT_TAGS,
-                str(target.absolute()),
-            ]
-        )
+        run_exiftool([*copy, str(target)], reads=[source], writes=[target])
     except (OSError, ExifToolError) as exc:
         # The photo itself is complete.
         logger.warning("merge: no metadata: %s", exc)

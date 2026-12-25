@@ -71,6 +71,10 @@ On a phone every adjustment tool SHALL be reachable from a bar that stays visibl
 - **WHEN** a user opens the Edit tab on a 360×640 phone
 - **THEN** the photo, the tool bar and the first slider are visible without scrolling
 
+#### Scenario: Edit without opening the photo first
+- **WHEN** the user taps Edit in the grid and starts to crop
+- **THEN** the crop starts at once, and back cancels it
+
 #### Scenario: Change the tool
 - **WHEN** a user taps another tool
 - **THEN** its controls replace the previous ones at the same place

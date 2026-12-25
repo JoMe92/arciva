@@ -31,7 +31,7 @@
 | `index_photos` | Prepare the search |
 | `delete_expired_photos` | Empty the trash and tidy unfinished uploads, daily at 4:00 and at the start |
 
-`WorkerSettings` at the end of the file lists them, together with the schedule and the number of parallel jobs (`WORKER_CONCURRENCY`).
+`WorkerSettings` at the end of the file lists them, together with the schedule and the number of parallel jobs (`WORKER_CONCURRENCY`, or what [`resources.py`](../../backend/app/resources.py) decides).
 
 The jobs are stored as JSON (`services/jobs.py`). The usual format of ARQ, pickle, would let everybody who reaches Redis run code in the worker.
 

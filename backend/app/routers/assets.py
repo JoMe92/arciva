@@ -16,7 +16,6 @@ from ..middleware import STREAMED
 from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
-from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
 from ..services.pairing import pair_photos
 from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_later
@@ -53,14 +52,12 @@ developer = developing.Developer()
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
 async def list_assets(
     project_id: UUID,
-    limit: int | None = Query(None, ge=1),
+    limit: int | None = Query(None, ge=1, le=schemas.MAX_ROWS),
     sort: assets_service.PhotoOrder = Query("added"),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
-    await ensure_preview_columns(db)
     photos = await assets_service.photo_list_json(
         db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
@@ -72,7 +69,7 @@ async def list_assets(
 )
 async def list_changes(
     project_id: UUID,
-    since: datetime | None = Query(
+    since: schemas.Moment | None = Query(
         None, description="`until` of the last answer. Without it, no photo is listed"
     ),
     sort: assets_service.PhotoOrder = Query("added"),
@@ -82,7 +79,6 @@ async def list_changes(
     """Photos that are new or changed, for lists that are loaded already."""
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     user_id = current_user.id
-    since = library.as_utc(since)
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
@@ -124,7 +120,6 @@ async def get_asset(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    await ensure_asset_metadata_column(db)
     asset = (
         await db.execute(
             select(models.Asset).where(
@@ -216,7 +211,6 @@ async def reprocess_asset(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    await ensure_asset_metadata_column(db)
     asset = (
         await db.execute(
             select(models.Asset).where(
@@ -249,7 +243,6 @@ async def reprocess_asset(
 
 
 async def _ready_asset(db: AsyncSession, asset_id: UUID, user: models.User):
-    await ensure_asset_metadata_column(db)
     asset = (
         await db.execute(
             select(models.Asset).where(
@@ -604,8 +597,6 @@ async def link_existing_assets(
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
-    await ensure_preview_columns(db)
 
     # dedupe ids
     want_ids: list[UUID] = list(dict.fromkeys(body.asset_ids))
@@ -706,8 +697,6 @@ async def apply_asset_interactions(
         raise HTTPException(400, "asset_ids required")
 
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
-    await ensure_preview_columns(db)
 
     base_ids = list(dict.fromkeys(body.asset_ids))
     query = (
@@ -876,8 +865,6 @@ async def update_preview_flag(
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
-    await ensure_preview_columns(db)
     link = (
         await db.execute(
             select(models.ProjectAsset).where(
@@ -1013,7 +1000,6 @@ async def save_quick_fix(
     current_user: models.User = Depends(get_current_user),
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
 
     # Find the link
     link = (
@@ -1082,7 +1068,6 @@ async def save_quick_fixes(
     Photos that cannot take their edits are named, and do not hold up the others.
     """
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
-    await ensure_asset_metadata_column(db)
     saved, refused = await quick_fixes.save_many(
         db, project_id, current_user.id, body.items
     )
@@ -1139,6 +1124,8 @@ async def suggest_adjustments(
         for asset_id, edits in states
         if (film := ((edits or {}).get("quick_fix") or {}).get("film"))
     }
+    # Looking at them takes a while and needs no connection to the database.
+    await db.close()
     return await suggestions.suggest(assets, PosixStorage.from_env(), films)
 
 
@@ -1168,4 +1155,6 @@ async def analyse_film(
         )
     )
     assets = (await db.scalars(query)).all()
+    # Looking at them takes a while and needs no connection to the database.
+    await db.close()
     return await suggestions.analyse_film(assets, PosixStorage.from_env(), body.kind)

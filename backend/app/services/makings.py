@@ -18,7 +18,7 @@ from uuid import UUID
 from sqlalchemy import Select, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, photo_owner
 from ..db import SessionLocal
 from ..files import replace_patiently
 from . import helpers, leases
@@ -102,7 +102,7 @@ async def make_there(
         row = models.Making(
             id=uuid.uuid4(),
             task=task,
-            details=details,
+            details=photo_owner.noted(details),
             files={name: str(path) for name, path in files.items()},
             target=str(target),
             state=WAITING,

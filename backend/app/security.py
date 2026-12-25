@@ -14,7 +14,7 @@ from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import models
+from . import models, photo_owner
 from .db import get_db
 from .deps import Settings, get_settings
 from .services import attempts
@@ -368,6 +368,8 @@ async def resolve_session(
     if ctx and lacks_second_factor(ctx.user) and request.url.path.startswith("/v1/"):
         # The routes below /auth/ stay open, as they set it up.
         raise HTTPException(403, "This server requires a second factor. Set it up.")
+    if ctx:
+        photo_owner.begin(ctx.user.id)
     return ctx
 
 

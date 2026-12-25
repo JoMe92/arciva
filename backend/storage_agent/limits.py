@@ -14,6 +14,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from backend.app.files import replace_patiently
+
 _LIMITS, _USED, _AGREED = "limits.json", "used.json", "agreed.json"
 GB = 1000**3
 AGREED_SECONDS = 24 * 3600
@@ -26,7 +28,7 @@ def write_json(path: Path, content: Any) -> None:
     descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
         json.dump(content, file, indent=2)
-    os.replace(partial, path)
+    replace_patiently(partial, path)
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -118,7 +120,8 @@ class Counter:
             return 0
 
     def may_put_aside(self) -> bool:
-        return self._used().aside < self.most_aside or self._agreed() > 0
+        with self._lock:
+            return self._used().aside < self.most_aside or self._agreed() > 0
 
     def note_aside(self) -> None:
         with self._lock:
@@ -132,7 +135,9 @@ class Counter:
 
     def may_read(self, size: int = 0) -> bool:
         """At least one photo a day, however large it is."""
-        used, most = self._used().read_bytes, self.limits.read_gb_a_day * GB
+        # Windows neither replaces a file that is read, nor reads one that is replaced.
+        with self._lock:
+            used, most = self._used().read_bytes, self.limits.read_gb_a_day * GB
         return used + size <= most or (used == 0 and most > 0)
 
     def note_read(self, size: int) -> None:

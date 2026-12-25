@@ -31,6 +31,21 @@ it('asks more often while photos are being imported, and says when that ends', a
   expect(apply).toHaveBeenLastCalledWith(answer('d'), expect.objectContaining({ finished: true }))
 })
 
+it('asks nothing while the page is hidden, and at once when it is back', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const ask = vi.fn().mockResolvedValue(answer('a', 1))
+  renderHook(() => useChanges(ask, () => true, true))
+  await wait(0)
+  hidden.mockReturnValue(true)
+  await wait(600_000)
+  expect(ask).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(false)
+  document.dispatchEvent(new Event('visibilitychange'))
+  await wait(0)
+  expect(ask).toHaveBeenCalledTimes(2)
+  hidden.mockRestore()
+})
+
 it('asks for the same changes again if they were not used or the server was away', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   const ask = vi.fn().mockResolvedValue(answer('c'))

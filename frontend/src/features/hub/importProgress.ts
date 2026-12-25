@@ -1,20 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchProcessingState } from '../../shared/api/processing'
-import { useImporting, type Halt } from './importPhotos'
+import { fetchProcessingState, PROCESSING_KEY } from '../../shared/api/processing'
+import type { Halt } from './importPhotos'
 
-const CHECK_MS = 3000
-
-/** What the server still has to do. All places that show it share the same answer. */
-export function useServerState() {
-  const importing = useImporting()
-  return useQuery({
-    queryKey: ['processing-state'],
-    queryFn: fetchProcessingState,
-    refetchInterval: (query) =>
-      importing || query.state.data?.waiting || query.state.data?.uploading ? CHECK_MS : false,
-  })
-}
+/**
+ * What the server still has to do. All places that show it share the same answer.
+ *
+ * This only asks for the first one. The others come with the changes of the library, see
+ * `LibraryUpdates`.
+ */
+export const useServerState = () =>
+  useQuery({ queryKey: PROCESSING_KEY, queryFn: fetchProcessingState })
 
 export const useServerQueue = () => useServerState().data
 

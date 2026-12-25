@@ -26,6 +26,8 @@ ONLY_THE_USER = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)"
         # They may write something there, but not read.
         ("D:(A;OICI;0x100002;;;BU)", False),
         ("D:(D;OICI;FA;;;BU)(A;OICI;FA;;;SY)", False),
+        ('D:(XA;OICI;FA;;;SY;(@User.Title=="PM" && (Exists x)))', False),
+        ('D:(XA;OICI;FA;;;WD;(@User.Title=="PM"))', True),
         ("D:NO_ACCESS_CONTROL", True),
         ("", True),
     ],
@@ -39,7 +41,10 @@ def test_new_folders_are_closed(tmp_path):
     create_private(folder)
     create_private(folder)
     if sys.platform == "win32":
-        assert not private_folders._lets_others_read(private_folders._rules_of(folder))
+        rules = private_folders._rules_of(folder)
+        assert not private_folders._lets_others_read(rules)
+        # The user has a rule as well. The owner may be the group of administrators.
+        assert rules.count(";FA;") == 4
     else:
         assert folder.stat().st_mode & 0o007 == 0
 

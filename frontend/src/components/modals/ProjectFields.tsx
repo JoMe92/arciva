@@ -40,6 +40,7 @@ export default function ProjectFields({
           Project name
           <input
             value={title}
+            maxLength={200}
             onChange={(event) => onChange({ title: event.target.value })}
             required
             autoFocus
@@ -80,6 +81,7 @@ export default function ProjectFields({
             Description
             <textarea
               value={desc}
+              maxLength={10000}
               onChange={(event) => onChange({ desc: event.target.value })}
               rows={2}
               className={`${FIELD} ${FIELD_COLORS} mt-1 resize-none`}
@@ -89,6 +91,7 @@ export default function ProjectFields({
             Client
             <input
               value={client}
+              maxLength={200}
               onChange={(event) => onChange({ client: event.target.value })}
               className={`${FIELD} ${FIELD_COLORS} mt-1`}
             />
@@ -119,6 +122,7 @@ export default function ProjectFields({
             <div className="mt-2 flex items-center gap-2">
               <input
                 value={newTag}
+                maxLength={64}
                 onChange={(event) => onChange({ newTag: event.target.value })}
                 onKeyDown={(event) => {
                   // Without a tag, Enter saves the project as in the other fields.

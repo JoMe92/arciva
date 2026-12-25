@@ -4,14 +4,19 @@ import os
 import signal
 import sys
 import threading
+import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from random import Random
+from uuid import uuid4
 
 import numpy as np
 import pytest
 from PIL import Image
 
+from backend.app import photo_owner
 from backend.app.adapters.raw_py import RawPyAdapter, RawPyAdapterError
 from backend.app.child_environment import without_secrets
 from backend.app.decoding import pool, protocol
@@ -61,7 +66,9 @@ os._exit(0)
 
 @pytest.fixture(autouse=True)
 def end_processes():
-    yield
+    # Without an owner, each photo would get a process of its own.
+    with photo_owner.photos_of(uuid4()):
+        yield
     pool.end_all()
 
 
@@ -222,12 +229,118 @@ def test_two_photos_at_once(raw_photo):
     def work():
         results.append(RawDecoder().develop(raw_photo))
 
-    threads = [threading.Thread(target=work) for _ in range(4)]
+    threads = [threading.Thread(target=photo_owner.for_thread(work)) for _ in range(4)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
     assert len(results) == 4 and len(set(results)) == 1
+    assert len(pool._pool._idle[("raw", False)]) == 2
+
+
+def test_each_account_has_its_own_process(raw_photo, monkeypatch):
+    """Code from a photo could keep the next ones, and put them into its answers."""
+
+    def process_of(owner):
+        with photo_owner.photos_of(owner):
+            assert RawDecoder().develop(raw_photo)
+        idle = pool._pool._idle[("raw", False)]
+        return next((p for p in idle if p.owner == owner), None)
+
+    first, second, third = uuid4(), uuid4(), uuid4()
+    of_first, of_second = process_of(first), process_of(second)
+    assert of_first is not of_second
+    assert process_of(first) is of_first and of_first.photos == 2
+
+    # Only the one that has waited longest makes room for somebody else.
+    monkeypatch.setattr(pool, "_MOST_ACCOUNTS", 1)
+    of_third = process_of(third)
+    assert pool._pool._idle[("raw", False)] == [of_first, of_third]
+    assert of_first.is_alive and not of_second.is_alive
+
+    # Nobody knows whose photo comes next.
+    assert process_of(None) is None
+    assert all(p.owner for p in pool._pool._idle[("raw", False)])
+
+
+@pytest.fixture
+def stubs(monkeypatch):
+    """Processes that read nothing. Returns those that live, and how many did so."""
+    lock = threading.Lock()
+    alive, most = set(), []
+
+    class Process:
+        is_alive = True
+
+        def __init__(self, kind, background, owner):
+            self.owner, self.photos, self.idle_since = owner, 0, 0.0
+            with lock:
+                alive.add(self)
+                most.append(len(alive))
+
+        def ask(self, source, request):
+            assert self in alive and self.owner == photo_owner.current()
+            self.photos += 1
+            time.sleep(0.002)
+            if request.get("fails"):
+                raise EOFError
+            return {}, b""
+
+        def end(self):
+            time.sleep(0.001)
+            with lock:
+                alive.remove(self)
+
+    monkeypatch.setattr(pool, "_Process", Process)
+    return alive, most
+
+
+def test_two_accounts_at_once_keep_their_processes(stubs):
+    asked = pool._Pool()
+    first, second = uuid4(), uuid4()
+    chosen = Random(1)
+    owners = [chosen.choice((first, second)) for _ in range(300)]
+
+    def work(owner) -> None:
+        with photo_owner.photos_of(owner):
+            asked.ask("raw", b"", {})
+
+    with ThreadPoolExecutor(2) as threads:
+        list(threads.map(work, owners))
+    # At most two for each account, whatever the order.
+    assert len(stubs[1]) <= 4
+    asked.end_all()
+
+
+def test_never_more_processes_than_allowed(stubs):
+    alive, most = stubs
+    asked = pool._Pool()
+    owners = [uuid4(), uuid4(), uuid4(), None]
+    problems = []
+
+    def work(number: int) -> None:
+        try:
+            for turn in range(20):
+                with photo_owner.photos_of(owners[(number + turn // 3) % 4]):
+                    fails = (number + turn) % 7 == 0
+                    try:
+                        asked.ask("raw", b"", {"fails": fails})
+                        assert not fails
+                    except pool.DecodingError:
+                        assert fails
+        except BaseException as exc:
+            problems.append(exc)
+
+    threads = [threading.Thread(target=work, args=(n,)) for n in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert not problems
+    assert max(most) == pool._MOST_ACCOUNTS * pool._MOST_PROCESSES
+    assert asked._busy[("raw", False)] == 0
+    asked.end_all()
+    assert not alive
 
 
 def test_photos_with_too_many_pixels(raw_photo, monkeypatch):

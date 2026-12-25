@@ -1,10 +1,11 @@
 import asyncio
+import sqlite3
 import uuid
 
 import pytest
 
 from backend.app import models
-from backend.app.services import jobs
+from backend.app.services import jobs, original_places
 from backend.worker import local, worker
 
 from test_image_pipeline import _jpeg, add_photo  # noqa: F401
@@ -74,6 +75,61 @@ async def test_photo_without_pixels_fails_alone(
     async with TestSessionLocal() as db:
         assert (await db.get(models.Asset, good.id)).status == models.AssetStatus.READY
         assert (await db.get(models.Asset, broken.id)).width is None
+
+
+@pytest.mark.asyncio
+async def test_photo_that_waits_for_its_name_lets_others_write(
+    client,
+    local_jobs,
+    add_photo,  # noqa: F811
+    TestSessionLocal,
+    test_settings,
+    monkeypatch,
+):
+    waits = asyncio.Event()
+
+    class Names(asyncio.Lock):
+        async def acquire(self):
+            waits.set()
+            return await super().acquire()
+
+    names = Names()
+    monkeypatch.setattr(original_places, "_choosing", names)
+    asset = await add_photo(_jpeg((648, 360), (3, 24, 177)), imported=False)
+    async with names:
+        # Another photo chooses its name now, and wants to note it.
+        waits.clear()
+        await local_jobs.start()
+        await asyncio.wait_for(waits.wait(), 60)
+        other = sqlite3.connect(test_settings.app_db_path, timeout=1)
+        try:
+            other.execute("BEGIN IMMEDIATE")
+        finally:
+            other.close()
+    await asyncio.wait_for(local_jobs.join(), 60)
+    await local_jobs.stop()
+    async with TestSessionLocal() as db:
+        stored = await db.get(models.Asset, asset.id)
+        assert stored.status == models.AssetStatus.READY
+
+
+@pytest.mark.asyncio
+async def test_photo_does_not_wait_for_ever_after_an_error_of_the_database(
+    client, local_jobs, add_photo, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    async def refused(db, *_args):
+        db.add(models.ProjectAsset())
+        await db.flush()
+
+    monkeypatch.setattr(original_places, "store_new", refused)
+    asset = await add_photo(_jpeg((650, 360), (3, 26, 177)), imported=False)
+    await local_jobs.start()
+    await asyncio.wait_for(local_jobs.join(), 60)
+    await local_jobs.stop()
+    async with TestSessionLocal() as db:
+        stored = await db.get(models.Asset, asset.id)
+        assert stored.status == models.AssetStatus.ERROR
+        assert stored.last_error.startswith("IntegrityError")
 
 
 @pytest.mark.asyncio

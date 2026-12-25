@@ -7,19 +7,19 @@ import json
 import logging
 import mmap
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..exiftool import OWN_NAMESPACE, OWN_TAGS, ExifTool, ExifToolError
+from ..exiftool import OWN_NAMESPACE, OWN_TAGS, ExifToolError, ExifToolPool
 from ..imaging import _get_exiftool_cmd
 
 logger = logging.getLogger("arciva.exports")
 
 # Apart from the one that reads, because that one hides its messages.
-_WRITER = ExifTool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
+_WRITER = ExifToolPool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
 atexit.register(_WRITER.close)
 _FAILED = re.compile(r"^(Warning: )?Error", re.MULTILINE)
 _WRITTEN = re.compile(r"[1-9]\d* image files? (updated|unchanged)")
@@ -190,27 +190,27 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
     rendered = [file for file in files if not file.copied]
     if rendered:
         problem = _run(
-            [
+            (
+                file,
                 [
                     "-tagsFromFile",
-                    str(file.source),
+                    str(file.source.absolute()),
                     *_kept_tags(file),
                     *(_LOCATION_TAGS if include_location and not file.place else ()),
                     *(_place_tags(file) if include_location else ()),
                     *_date_tags(file),
                     *_film_tags(file),
                     *_text_tags(file),
-                    str(file.path),
-                ]
-                for file in rendered
-            ]
+                ],
+            )
+            for file in rendered
         )
         if problem:
             logger.warning("Exported photos without some metadata: %s", problem)
 
     copied = [file for file in files if file.copied]
     changed = [
-        [*tags, str(file.path)]
+        (file, tags)
         for file in copied
         if (
             tags := [
@@ -229,7 +229,7 @@ def write_metadata(files: list[ExportedFile], include_location: bool) -> None:
         logger.warning("Exported originals without some changes: %s", problem)
     placed = [file for file in copied if file.may_have_place]
     if placed and not include_location:
-        problem = _run([[*_LOCATION_REMOVAL, str(file.path)] for file in placed])
+        problem = _run((file, _LOCATION_REMOVAL) for file in placed)
         if problem:
             raise ExportFailed(f"Could not remove the location: {problem}")
 
@@ -246,13 +246,17 @@ def _has_own_tags(path: Path) -> bool:
         return True
 
 
-def _run(commands: list[list[str]]) -> str | None:
-    """Runs all commands and returns what went wrong."""
+def _run(changes: Iterable[tuple[ExportedFile, Sequence[str]]]) -> str | None:
+    """Changes the files, and returns what went wrong."""
     problems = []
-    for command in commands:
+    for file, tags in changes:
+        path = file.path.absolute()
+        options = ["-charset", "filename=utf8", "-m", "-overwrite_original"]
         try:
             answer = _WRITER.run(
-                ["-charset", "filename=utf8", "-m", "-overwrite_original", *command]
+                [*options, *tags, str(path)],
+                reads=[] if file.copied else [file.source.absolute()],
+                writes=[path],
             ).decode(errors="replace")
         except (OSError, ExifToolError) as exc:
             problems.append(str(exc))

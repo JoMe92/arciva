@@ -16,7 +16,6 @@ from . import worker
 logger = logging.getLogger("arciva.worker.local")
 
 CLEANUP_SECONDS = 24 * 60 * 60
-STATISTICS_SECONDS = 60 * 60
 
 
 class LocalJobs:
@@ -43,12 +42,8 @@ class LocalJobs:
         self._tasks = [
             asyncio.create_task(self._work()) for _ in range(self._concurrency)
         ]
-        for function, seconds in (
-            ("delete_expired_photos", CLEANUP_SECONDS),
-            ("refresh_statistics", STATISTICS_SECONDS),
-        ):
-            repeating = self._repeat(function, seconds)
-            self._tasks.append(asyncio.create_task(repeating))
+        cleaning = self._repeat("delete_expired_photos", CLEANUP_SECONDS)
+        self._tasks.append(asyncio.create_task(cleaning))
 
     async def stop(self) -> None:
         for task in self._tasks:

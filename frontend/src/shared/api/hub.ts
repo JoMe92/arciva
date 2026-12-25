@@ -2,6 +2,8 @@ import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 import type { PhotoChanges } from '../hooks/useChanges'
+import type { AiState } from './ai'
+import type { ProcessingState } from './processing'
 
 export type ImageHubProject = {
   project_id: string
@@ -235,7 +237,12 @@ export function fetchCompactPhotos(
 }
 
 /** Also names photos that are deleted by now. */
-export type LibraryChanges = PhotoChanges & { ids: string[] }
+export type LibraryChanges = PhotoChanges & {
+  ids: string[]
+  import_state: ProcessingState
+  /** Only while the assistant looks at photos by itself. */
+  ai: AiState | null
+}
 
 export const fetchLibraryChanges = (since?: string) =>
   get<LibraryChanges>('/v1/image-hub/changes', buildQueryString({ since }))

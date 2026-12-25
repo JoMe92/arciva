@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..originals import OriginalLost, OriginalsUnavailable
 from ..storage import PosixStorage
 from . import helpers, leases, photo_scan, raw_development, recognition_models
@@ -108,7 +108,8 @@ async def _develop_task(db: AsyncSession, held: Held) -> Task | None:
     files = {"original": source.original}
     if source.picture:
         files["picture"] = source.picture
-    return Task({"turn": source.turn, "suffix": source.original.suffix}, files)
+    details = {"turn": source.turn, "suffix": source.original.suffix}
+    return Task(photo_owner.noted(details, source.user_id), files)
 
 
 def _read_developed(folder: Path, answer: dict[str, Any], turn: int) -> Developed:

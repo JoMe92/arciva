@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -252,21 +253,102 @@ class SameOriginMiddleware:
         await response(scope, receive, send)
 
 
+#: With it, the apps for phones, helpers and the storage at home say that no page asks.
+CLIENT_HEADER = "sec-arciva-client"
+#: Endings of names that nobody can have on the internet, or that lead only to devices of
+#: their owner: the usual ones of home networks, and those of Tailscale.
+_PRIVATE_NAMES = (
+    ".localhost",
+    ".local",
+    ".localdomain",
+    ".lan",
+    ".home",
+    ".home.arpa",
+    ".internal",
+    ".intranet",
+    ".fritz.box",
+    ".ts.net",
+)
+#: Enough for every server. Nobody shall fill the memory with invented ones.
+_MOST_LEARNED_NAMES = 50
+
+
+def _host_name(host: str) -> str:
+    return re.sub(r":\d+$", "", host.strip().lower()).rstrip(".")
+
+
+def _is_private(name: str) -> bool:
+    """An address, or a name that no website can have."""
+    try:
+        ipaddress.ip_address(name.strip("[]"))
+        return True
+    except ValueError:
+        return "." not in name or name.endswith(_PRIVATE_NAMES)
+
+
 class KnownHostMiddleware:
-    """Answers only to the names of the server, if they are set."""
+    """Answers only to the names of the server.
+
+    Otherwise a website could let its own name lead to this server, and ask it from the
+    browser of somebody in the same network. With `ALLOWED_HOSTS`, only those names
+    count. Without it, a public name counts as soon as a request shows that it really is
+    the one of the server.
+    """
 
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
         names = settings.allowed_hosts.split(",")
-        self._names = {name.strip().lower() for name in names if name.strip()}
+        self._names = {_host_name(name) for name in names if name.strip()}
+        self._learns = not self._names
         # For the health check of the container and the desktop application.
-        self._names |= {"localhost", "127.0.0.1", "[::1]"} if self._names else set()
+        self._names |= {"localhost", "127.0.0.1", "[::1]"}
+        if self._learns:
+            origins = (urlsplit(o).netloc for o in settings.allowed_origins)
+            self._names |= {_host_name(origin) for origin in origins if origin}
+            self._names.add(_host_name(socket.gethostname()))
+        self._learned: set[str] = set()
+
+    @staticmethod
+    def _is_shown(scope: Scope) -> bool:
+        """Pages cannot do this under a name that does not belong to the server."""
+        headers = Headers(scope=scope)
+        # Browsers send the first only over HTTPS, for which the server needs a certificate
+        # with this name. The programs of Arciva send the second. Pages can set neither,
+        # as browsers keep names with `Sec-` to themselves.
+        return (
+            "sec-fetch-site" in headers
+            or CLIENT_HEADER in headers
+            or security.has_signed_session(Request(scope))
+            or helpers.has_signed_login(headers.get("authorization"))
+        )
+
+    def _is_known(self, scope: Scope) -> bool:
+        name = _host_name(Headers(scope=scope).get("host", ""))
+        if name in self._names or "*" in self._names or name in self._learned:
+            return True
+        if not self._learns:
+            return False
+        if _is_private(name):
+            return True
+        if not self._is_shown(scope):
+            return False
+        if len(self._learned) < _MOST_LEARNED_NAMES:
+            self._learned.add(name)
+        return True
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and self._names and OWN_REQUEST not in scope:
-            host = Headers(scope=scope).get("host", "").lower()
-            if re.sub(r":\d+$", "", host) not in self._names:
-                response = JSONResponse({"detail": "Unknown host."}, status_code=421)
-                await response(scope, receive, send)
-                return
+        if (
+            scope["type"] == "http"
+            and OWN_REQUEST not in scope
+            and not self._is_known(scope)
+        ):
+            response = JSONResponse(
+                {
+                    "detail": "Unknown host. If this is the name of your server, add it "
+                    "to ALLOWED_HOSTS."
+                },
+                status_code=421,
+            )
+            await response(scope, receive, send)
+            return
         await self.app(scope, receive, send)

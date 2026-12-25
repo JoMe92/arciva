@@ -265,6 +265,18 @@ The search SHALL cover file name, project name, project tags, camera, lens, keyw
 - **WHEN** a user searches for "fujifilm may 2024"
 - **THEN** only photos taken with a Fujifilm camera in May 2024 are shown
 
+#### Scenario: Name of a month
+- **WHEN** a user searches for "Mai 2024", "May 2024" or "März"
+- **THEN** the photos of this month are shown, whatever the language of the interface is
+
+#### Scenario: Accents
+- **WHEN** a user searches for "umlaut" or "ümläut"
+- **THEN** a photo named "Ümläut.jpg" is found both times, also if an earlier version imported it
+
+#### Scenario: Dates in one language
+- **WHEN** the browser speaks another language than the interface
+- **THEN** all dates are in the language of the interface
+
 #### Scenario: Project and file name
 - **WHEN** a user searches for a word of a project name and a part of a file name
 - **THEN** the photos of that project with this file name are shown

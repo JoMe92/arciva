@@ -213,6 +213,7 @@ import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
+import { LOCALE } from '../../shared/language'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -245,7 +246,7 @@ function clampDetailZoom(value: number): number {
 }
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
+const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return 'Unknown month'

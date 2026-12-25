@@ -2,8 +2,9 @@ import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
 import { countLabel } from '../utils'
+import { LOCALE } from '../../../shared/language'
 
-const DATE_FULL_FORMAT = new Intl.DateTimeFormat(undefined, {
+const DATE_FULL_FORMAT = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
   month: 'short',
   day: 'numeric',

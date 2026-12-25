@@ -10,6 +10,7 @@ import { InspectorRailButton, RailDivider } from './Buttons'
 import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types'
 import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
+import { LOCALE } from '../../../shared/language'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -500,7 +501,9 @@ function ProjectOverviewDetails({
     if (!data.createdAt) return '—'
     const parsed = new Date(data.createdAt)
     if (Number.isNaN(parsed.getTime())) return '—'
-    return PROJECT_DATE_FORMAT ? PROJECT_DATE_FORMAT.format(parsed) : parsed.toLocaleDateString()
+    return PROJECT_DATE_FORMAT
+      ? PROJECT_DATE_FORMAT.format(parsed)
+      : parsed.toLocaleDateString(LOCALE)
   }, [data.createdAt])
 
   return (
@@ -589,7 +592,7 @@ function ProjectOverviewDetails({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">Files</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {data.assetCount.toLocaleString()}
+            {data.assetCount.toLocaleString(LOCALE)}
           </p>
         </div>
         <div>

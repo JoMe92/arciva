@@ -222,6 +222,7 @@ async def receive(
     if current is None:
         part.unlink(missing_ok=True)
         raise UploadError(404, "asset not found")
+    await _claim_space(db, current.asset, total, part)
     whole = storage.temp_path_for(sid)
     replace_patiently(part, whole)
     duplicate = await _store_key(db, storage, current, sha, whole, total)
@@ -231,6 +232,28 @@ async def receive(
 
 def _received(total: int, *, complete: bool, **more: Any) -> dict[str, Any]:
     return {"ok": True, "bytes": total, "complete": complete, **more}
+
+
+async def _claim_space(
+    db: AsyncSession, asset: models.Asset, size: int, received: Path
+) -> None:
+    """For a file larger than announced: other uploads did not know of its size.
+
+    The size is stored first and the sum is looked at afterwards. So of several files
+    that end at the same moment, none can miss the others.
+    """
+    announced = asset.size_bytes or 0
+    if size <= announced:
+        return
+    asset.size_bytes = size
+    await db.commit()
+    try:
+        await room_for(db, asset.user_id)
+    except HTTPException:
+        received.unlink(missing_ok=True)
+        asset.size_bytes = announced
+        await db.commit()
+        raise
 
 
 async def _store_key(

@@ -351,6 +351,26 @@ async def test_upload_must_not_take_more_space_than_the_account_has(begin, space
 
 
 @pytest.mark.asyncio
+async def test_uploads_at_the_same_time_share_the_space(begin, space_left):
+    """Each fits on its own. Both announce less than they send."""
+    await space_left(300)
+    first, second = await begin(b"a" * 10), await begin(b"b" * 10)
+    both_arrive = asyncio.Barrier(2)
+
+    async def late(data: bytes):
+        yield data[:-1]
+        await both_arrive.wait()
+        yield data[-1:]
+
+    answers = await asyncio.gather(
+        first.put(late(uuid.uuid4().bytes * 12)),
+        second.put(late(uuid.uuid4().bytes * 12)),
+    )
+    codes = sorted(answer.status_code for answer in answers)
+    assert codes in ([200, 507], [507, 507])
+
+
+@pytest.mark.asyncio
 async def test_parts_of_a_file_count_together(begin, space_left):
     data = uuid.uuid4().bytes * 20
     upload = await begin(data)

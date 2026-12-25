@@ -15,7 +15,6 @@ import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
-import { createQueryClient } from '../shared/queryClient'
 import { pages, sharedToken } from './pages'
 import { createQueryClient } from './queryClient'
 

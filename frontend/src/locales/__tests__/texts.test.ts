@@ -18,9 +18,6 @@ const FILES = import.meta.glob<{ default: Texts }>(['../*/*.ts', '!../__tests__/
 const languages = [...new Set(Object.keys(FILES).map((path) => path.split('/')[1]))]
 /** Areas that are not translated yet. */
 const LATER = [
-  'pages/',
-  'features/hub/',
-  'features/projects/',
   'features/workspace/',
   'features/devices/',
   'features/creations/',

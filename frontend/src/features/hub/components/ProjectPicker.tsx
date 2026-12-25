@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
+import { t } from '../../../shared/i18n'
 
 const rowClass =
   'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-60 disabled:hover:bg-transparent'
@@ -42,8 +43,8 @@ export default function ProjectPicker({
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          aria-label="Name of a new project"
-          placeholder="New project"
+          aria-label={t('Name of a new project')}
+          placeholder={t('New project')}
           className="h-11 min-w-0 flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:text-sm"
         />
         <button
@@ -51,17 +52,17 @@ export default function ProjectPicker({
           disabled={!title.trim()}
           className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-45"
         >
-          Create
+          {t('Create')}
         </button>
       </form>
       {error && !data ? (
         <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
-          Could not load the projects. {error.message}
+          {t('Could not load the projects. {message}', { message: error.message })}
         </p>
       ) : null}
       {onNone || projects.length ? (
         <ul
-          aria-label="Destination"
+          aria-label={t('Destination')}
           className="divide-y divide-[var(--border,#E1D3B9)] overflow-hidden rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
         >
           {onNone ? (

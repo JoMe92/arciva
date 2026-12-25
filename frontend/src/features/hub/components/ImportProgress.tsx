@@ -5,6 +5,8 @@ import { haltText, showQueue, useServerState } from '../importProgress'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import ImportBar from './ImportBar'
+import { t } from '../../../shared/i18n'
+import { LOCALE } from '../../../shared/language'
 
 /** Takes the place of an empty page until the first photos of an import can be shown. */
 export default function ImportProgress() {
@@ -27,19 +29,26 @@ export default function ImportProgress() {
       </span>
       <h2 className="text-headline">
         {uploading
-          ? `${uploading.halt ? 'Import of' : 'Importing'} ${countLabel(uploading.total)}`
-          : `Preparing ${countLabel(waiting)}`}
+          ? uploading.halt
+            ? t('Import of {value}', { value: countLabel(uploading.total) })
+            : t('Importing {value}', { value: countLabel(uploading.total) })
+          : t('Preparing {waiting}', { waiting: countLabel(waiting) })}
       </h2>
       {uploading ? (
         <div className="w-full">
-          <ImportBar percent={uploading.percent} label="Uploaded photos" />
+          <ImportBar percent={uploading.percent} label={t('Uploaded photos')} />
           <p className="flex justify-between gap-3 text-caption tabular-nums text-text-muted">
             <span>
-              {uploading.done.toLocaleString('en')} of {uploading.total.toLocaleString('en')}{' '}
-              uploaded
+              {t('{done} of {total} uploaded', {
+                done: uploading.done.toLocaleString(LOCALE),
+                total: uploading.total.toLocaleString(LOCALE),
+              })}
             </span>
             <span>
-              {formatBytes(uploading.bytes - uploading.bytesLeft)} of {formatBytes(uploading.bytes)}
+              {t('{value} of {value2}', {
+                value: formatBytes(uploading.bytes - uploading.bytesLeft),
+                value2: formatBytes(uploading.bytes),
+              })}
             </span>
           </p>
           {timeLeft ? (
@@ -53,11 +62,13 @@ export default function ImportProgress() {
         {uploading?.halt
           ? haltText(uploading.halt)
           : uploading
-            ? 'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.'
-            : 'Everything is uploaded. The photos appear here one after another.'}
+            ? t(
+                'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.'
+              )
+            : t('Everything is uploaded. The photos appear here one after another.')}
       </p>
       <button type="button" onClick={() => showQueue(true)} className="btn btn--secondary">
-        Show queue
+        {t('Show queue')}
       </button>
     </div>
   )

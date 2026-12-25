@@ -15,6 +15,7 @@ import { countLabel, groupAssetsByPair } from '../features/hub/utils'
 import { deleteForGood, fetchTrash, moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useThumbSize } from '../shared/thumbSize'
+import { t } from '../shared/i18n'
 
 /** Deleted photos, until they are restored or deleted for good. */
 export default function Trash() {
@@ -75,8 +76,8 @@ export default function Trash() {
   const restore = (ids: string[]) =>
     run(
       () => restoreFromTrash(ids),
-      { message: `${countLabel(ids.length)} restored.`, undoIds: ids },
-      'Could not restore the photos.'
+      { message: t('{value} restored.', { value: countLabel(ids.length) }), undoIds: ids },
+      t('Could not restore the photos.')
     )
   const toggle = (tile: HubTile) =>
     setSelected((prev) => {
@@ -98,7 +99,7 @@ export default function Trash() {
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <AppHeader title="Trash" />
+      <AppHeader title={t('Trash')} />
       <main className="safe-x flex min-h-0 flex-1 flex-col">
         <div className="page flex min-h-0 flex-1 flex-col gap-3 pb-0!">
           <div className="flex flex-wrap items-center gap-2">
@@ -108,13 +109,16 @@ export default function Trash() {
               <PageTitle
                 hint={
                   selectedIds.length
-                    ? `${selectedIds.length} selected`
+                    ? t('{value} selected', { value: selectedIds.length })
                     : total && days
-                      ? `${countLabel(total)}. Deleted for good after ${days} days.`
+                      ? t('{total}. Deleted for good after {days} days.', {
+                          total: countLabel(total),
+                          days,
+                        })
                       : null
                 }
               >
-                Trash
+                {t('Trash')}
               </PageTitle>
             </div>
             {selectedIds.length ? (
@@ -124,7 +128,7 @@ export default function Trash() {
                 onClick={() => void restore(selectedIds)}
                 className="btn btn--primary btn--compact"
               >
-                Restore
+                {t('Restore')}
               </button>
             ) : null}
             {total ? (
@@ -134,26 +138,28 @@ export default function Trash() {
                 onClick={() => setConfirming(selectedIds.length ? selectedIds : 'all')}
                 className="btn btn--danger-plain btn--compact"
               >
-                {selectedIds.length ? 'Delete for good' : 'Empty trash'}
+                {selectedIds.length ? t('Delete for good') : t('Empty trash')}
               </button>
             ) : null}
           </div>
-          <section aria-label="Photos" className="min-h-0 flex-1">
+          <section aria-label={t('Photos')} className="min-h-0 flex-1">
             {query.error ? (
               message(
                 <>
-                  <p role="alert">Could not load the trash. {query.error.message}</p>
+                  <p role="alert">
+                    {t('Could not load the trash. {message}', { message: query.error.message })}
+                  </p>
                   <button
                     type="button"
                     onClick={() => query.refetch()}
                     className="h-11 px-3 font-semibold underline"
                   >
-                    Try again
+                    {t('Try again')}
                   </button>
                 </>
               )
             ) : query.isLoading ? (
-              message('Loading photos…')
+              message(t('Loading photos…'))
             ) : tiles.length ? (
               <VirtualizedAssetGrid
                 items={tiles}
@@ -181,10 +187,13 @@ export default function Trash() {
               />
             ) : (
               <div className="flex h-full items-center justify-center overflow-auto">
-                <EmptyState icon={<TrashIcon />} title="The trash is empty">
+                <EmptyState icon={<TrashIcon />} title={t('The trash is empty')}>
                   {days
-                    ? `Deleted photos stay here for ${days} days, so that you can bring them back.`
-                    : 'Deleted photos stay here, so that you can bring them back.'}
+                    ? t(
+                        'Deleted photos stay here for {days} days, so that you can bring them back.',
+                        { days }
+                      )
+                    : t('Deleted photos stay here, so that you can bring them back.')}
                 </EmptyState>
               </div>
             )}
@@ -196,21 +205,21 @@ export default function Trash() {
       {menu ? (
         <ContextMenu
           place={menu.place}
-          label="Photo"
+          label={t('Photo')}
           title={
             menuIds.length > 1 ? countLabel(menuIds.length) : menu.tile.primary.original_filename
           }
           items={[
-            { key: 'restore', label: 'Restore', onSelect: () => void restore(menuIds) },
+            { key: 'restore', label: t('Restore'), onSelect: () => void restore(menuIds) },
             {
               key: 'select',
-              label: selected.has(menu.tile.id) ? 'Remove from the selection' : 'Select',
+              label: selected.has(menu.tile.id) ? t('Remove from the selection') : t('Select'),
               onSelect: () => toggle(menu.tile),
             },
             {
               key: 'delete',
               separated: true,
-              label: 'Delete for good…',
+              label: t('Delete for good…'),
               icon: <TrashIcon className="h-5 w-5" />,
               onSelect: () => setConfirming(menuIds),
             },
@@ -220,25 +229,29 @@ export default function Trash() {
       ) : null}
       {confirming ? (
         <ModalShell
-          title={confirming === 'all' ? 'Empty trash' : 'Delete for good'}
+          title={confirming === 'all' ? t('Empty trash') : t('Delete for good')}
           onClose={() => setConfirming(null)}
           closeDisabled={busy}
           onPrimary={() =>
             void run(
               () => deleteForGood(confirming),
               {
-                message: `${countLabel(confirming === 'all' ? total : confirming.length)} deleted.`,
+                message: t('{value} deleted.', {
+                  value: countLabel(confirming === 'all' ? total : confirming.length),
+                }),
               },
-              'Could not delete the photos.'
+              t('Could not delete the photos.')
             )
           }
-          primaryLabel={busy ? 'Deleting…' : 'Delete for good'}
+          primaryLabel={busy ? t('Deleting…') : t('Delete for good')}
           primaryDisabled={busy}
           danger
         >
           <p className="text-sm">
-            {countLabel(confirming === 'all' ? total : confirming.length)} will be deleted from the
-            disk, with ratings and edits. This cannot be undone.
+            {t(
+              '{value} will be deleted from the disk, with ratings and edits. This cannot be undone.',
+              { value: countLabel(confirming === 'all' ? total : confirming.length) }
+            )}
           </p>
         </ModalShell>
       ) : null}
@@ -251,8 +264,12 @@ export default function Trash() {
               ? () =>
                   void run(
                     () => moveToTrash(undoIds),
-                    { message: `${countLabel(undoIds.length)} moved to the trash.` },
-                    'Could not move the photos.'
+                    {
+                      message: t('{value} moved to the trash.', {
+                        value: countLabel(undoIds.length),
+                      }),
+                    },
+                    t('Could not move the photos.')
                   )
               : undefined
           }

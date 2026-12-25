@@ -5,6 +5,7 @@ import { formatBytes } from '../../../shared/formatBytes'
 import { isApple } from '../../../shared/native'
 import { openInGallery, phonePicture, type PhonePhoto } from '../../../shared/phone'
 import { LOCALE } from '../../../shared/language'
+import { t } from '../../../shared/i18n'
 
 /** A photo that is only on this phone until the next backup. */
 export default function PhonePhotoDialog({
@@ -37,7 +38,7 @@ export default function PhonePhotoDialog({
       footerRight={
         <>
           <button type="button" className="btn btn--secondary" onClick={() => open.mutate()}>
-            {film ? 'Play' : isApple() ? 'Open' : 'Open in the gallery'}
+            {film ? t('Play') : isApple() ? t('Open') : t('Open in the gallery')}
           </button>
           <button
             type="button"
@@ -45,7 +46,7 @@ export default function PhonePhotoDialog({
             disabled={backUp.isPending}
             onClick={() => backUp.mutate()}
           >
-            Back up now
+            {t('Back up now')}
           </button>
         </>
       }
@@ -57,10 +58,14 @@ export default function PhonePhotoDialog({
           className="min-h-0 w-full flex-1 object-contain"
         />
         {photo.problem ? (
-          <p className="message message--warning">It could not be backed up. {photo.problem}</p>
+          <p className="message message--warning">
+            {t('It could not be backed up. {problem}', { problem: photo.problem })}
+          </p>
         ) : (
           <p className="text-body text-text-muted">
-            Only on this phone so far. After the backup, you can edit it and add it to projects.
+            {t(
+              'Only on this phone so far. After the backup, you can edit it and add it to projects.'
+            )}
           </p>
         )}
         {error ? (

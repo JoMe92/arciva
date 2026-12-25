@@ -14,6 +14,8 @@ import { AI_KEY, useAi } from '../../ai/useAi'
 import ImportBar from './ImportBar'
 import ImportQueueDialog from './ImportQueueDialog'
 import ProgressButton from './ProgressButton'
+import { count, t } from '../../../shared/i18n'
+import { LOCALE } from '../../../shared/language'
 
 const SHOWN_NAMES = 3
 const READY_VISIBLE_MS = 8000
@@ -39,11 +41,19 @@ function HomeNote() {
   }, [refetch])
   if (!connected || !(asked || updatedAt > since)) return null
   if (!ids.size)
-    return <p className="text-xs font-medium">All photos are at home. You can erase the card.</p>
+    return (
+      <p className="text-xs font-medium">{t('All photos are at home. You can erase the card.')}</p>
+    )
   return (
     <p className="text-xs font-medium">
-      {countLabel(ids.size)} on the way home. Keep the memory card until then.
-      {there ? '' : ' The storage at home is not connected at the moment.'}
+      {there
+        ? t('{value} on the way home. Keep the memory card until then.', {
+            value: countLabel(ids.size),
+          })
+        : t(
+            '{value} on the way home. Keep the memory card until then. The storage at home is not connected at the moment.',
+            { value: countLabel(ids.size) }
+          )}
     </p>
   )
 }
@@ -142,32 +152,45 @@ function ImportCard() {
   const elsewhere = !uploading && (server?.uploading ?? 0) > 0
   const title = {
     sending: halt
-      ? `Import paused, ${left.toLocaleString('en')} left`
-      : `Importing ${Math.min(done + failed.length + 1, total).toLocaleString('en')} of ${total.toLocaleString('en')}`,
-    failed: `${countLabel(failed.length)} not imported`,
+      ? t('Import paused, {left} left', { left: left.toLocaleString(LOCALE) })
+      : t('Importing {value} of {total}', {
+          value: Math.min(done + failed.length + 1, total).toLocaleString(LOCALE),
+          total: total.toLocaleString(LOCALE),
+        }),
+    failed: t('{value} not imported', { value: countLabel(failed.length) }),
     preparing: stopped
-      ? `${countLabel(waiting)} waiting`
-      : `Preparing photos, ${waiting.toLocaleString('en')} left`,
-    done: `${countLabel(done)} imported`,
-    ready: 'All photos are ready',
+      ? t('{value} waiting', { value: countLabel(waiting) })
+      : t('Preparing photos, {waiting} left', { waiting: waiting.toLocaleString(LOCALE) }),
+    done: t('{value} imported', { value: countLabel(done) }),
+    ready: t('All photos are ready'),
   }[phase]
   const knownNote = known
     ? known === done
-      ? `${known === 1 ? 'It was' : 'All were'} already in your library`
-      : `${known} of them ${known === 1 ? 'was' : 'were'} already in your library`
+      ? count(known, 'It was already in your library', 'All were already in your library')
+      : count(
+          known,
+          '{n} of them was already in your library',
+          '{n} of them were already in your library'
+        )
     : null
   const note = {
-    sending: halt ? haltText(halt) : 'Keep this page open until all photos are uploaded.',
+    sending: halt ? haltText(halt) : t('Keep this page open until all photos are uploaded.'),
     failed: null,
     preparing: stopped
       ? isAway
-        ? 'The storage with the originals is not connected. Your photos are safe and continue once it is back.'
-        : 'The server is not processing photos at the moment. They are safe and continue once it runs again.'
+        ? t(
+            'The storage with the originals is not connected. Your photos are safe and continue once it is back.'
+          )
+        : t(
+            'The server is not processing photos at the moment. They are safe and continue once it runs again.'
+          )
       : elsewhere
-        ? 'Another window or device is still uploading. Keep it open there.'
-        : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
+        ? t('Another window or device is still uploading. Keep it open there.')
+        : t(
+            'Everything is uploaded. The photos appear one after another, and you can close this page.'
+          ),
     done: knownNote,
-    ready: analyzing ? 'The AI now describes them and suggests stars.' : null,
+    ready: analyzing ? t('The AI now describes them and suggests stars.') : null,
   }[phase]
   const percent =
     phase === 'sending'
@@ -180,7 +203,7 @@ function ImportCard() {
   const card = open ? (
     <div
       role="status"
-      aria-label="Import"
+      aria-label={t('Import')}
       className={`beside-agent fixed inset-x-3 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl lg:inset-x-auto lg:right-3 lg:w-80 ${
         slot
           ? 'top-[calc(var(--page-top)+4rem)] lg:top-[calc(var(--page-top)+4.5rem)]'
@@ -193,7 +216,7 @@ function ImportCard() {
           {percent !== null ? (
             <ImportBar
               percent={percent}
-              label={phase === 'sending' ? 'Uploaded photos' : 'Prepared photos'}
+              label={phase === 'sending' ? t('Uploaded photos') : t('Prepared photos')}
             />
           ) : null}
           {percent !== null && timeLeft ? (
@@ -204,7 +227,9 @@ function ImportCard() {
         </div>
         <button
           type="button"
-          aria-label={phase === 'sending' || phase === 'preparing' ? 'Hide import' : 'Close import'}
+          aria-label={
+            phase === 'sending' || phase === 'preparing' ? t('Hide import') : t('Close import')
+          }
           onClick={() => {
             if (phase === 'failed' || phase === 'done') forgetImport()
             else setChosen({ view, open: false })
@@ -221,11 +246,11 @@ function ImportCard() {
             onClick={() => showQueue(true)}
             className="btn btn--plain btn--compact"
           >
-            Show queue
+            {t('Show queue')}
           </button>
           {halt ? (
             <button type="button" onClick={resumeImport} className="btn btn--plain btn--compact">
-              Go on
+              {t('Go on')}
             </button>
           ) : null}
         </div>
@@ -233,7 +258,9 @@ function ImportCard() {
       {phase === 'failed' ? (
         <p className="break-words pb-1 pr-3 text-xs font-semibold">
           {names.join(', ')}
-          {failed.length > SHOWN_NAMES ? ` and ${failed.length - SHOWN_NAMES} more` : ''}
+          {failed.length > SHOWN_NAMES
+            ? ` ${t('and {value} more', { value: failed.length - SHOWN_NAMES })}`
+            : ''}
         </p>
       ) : null}
       {phase === 'failed' ? (
@@ -244,7 +271,7 @@ function ImportCard() {
             onClick={() => retryImport(queryClient)}
             className="mt-2 h-11 w-full rounded-full bg-[var(--primary,#A56A4A)] font-semibold text-[var(--primary-contrast,#FFFFFF)]"
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       ) : null}
@@ -257,8 +284,8 @@ function ImportCard() {
         ? createPortal(
             <ProgressButton
               percent={percent ?? 0}
-              text={(phase === 'sending' ? left : waiting).toLocaleString('en')}
-              unit={stopped ? ' waiting' : halt ? ' paused' : ' left'}
+              text={(phase === 'sending' ? left : waiting).toLocaleString(LOCALE)}
+              unit={stopped ? ` ${t('waiting')}` : halt ? ` ${t('paused')}` : ` ${t('left')}`}
               label={[title, percent !== null && timeLeft].filter(Boolean).join(', ')}
               open={open}
               onClick={() => setChosen({ view, open: !open })}

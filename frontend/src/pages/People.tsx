@@ -19,9 +19,10 @@ import {
 } from '../shared/api/things'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
+import { t } from '../shared/i18n'
 
 const titleOf = ({ name, kind }: Subject) =>
-  name ?? (kind === 'person' ? 'Who is this?' : 'Without a name')
+  name ?? (kind === 'person' ? t('Who is this?') : t('Without a name'))
 
 /** Everybody and everything that is in several photos, to name, hide and look for. */
 export default function People() {
@@ -35,25 +36,25 @@ export default function People() {
   const all = query.data ?? []
   const visible = all.filter((subject) => hiddenToo || !subject.hidden)
   const sections = [
-    { title: 'People', subjects: visible.filter((s) => s.kind === 'person' && s.name) },
-    { title: 'Who is this?', subjects: visible.filter((s) => s.kind === 'person' && !s.name) },
-    { title: 'Animals and things', subjects: visible.filter((s) => s.kind !== 'person') },
+    { title: t('People'), subjects: visible.filter((s) => s.kind === 'person' && s.name) },
+    { title: t('Who is this?'), subjects: visible.filter((s) => s.kind === 'person' && !s.name) },
+    { title: t('Animals and things'), subjects: visible.filter((s) => s.kind !== 'person') },
   ].filter(({ subjects }) => subjects.length)
   const off = recognition && !recognition.things && !recognition.people
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title="People and things" />
+      <AppHeader title={t('People and things')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-6">
-          <PageTitle>People and things</PageTitle>
+          <PageTitle>{t('People and things')}</PageTitle>
           {query.error ? (
             <p role="alert" className="m-auto text-body">
-              Could not load people and things. {query.error.message}
+              {t('Could not load people and things. {message}', { message: query.error.message })}
             </p>
           ) : query.isLoading ? (
             <p role="status" className="m-auto text-body text-text-muted">
-              Loading…
+              {t('Loading…')}
             </p>
           ) : sections.length ? (
             sections.map(({ title, subjects }) => (
@@ -74,7 +75,7 @@ export default function People() {
                         </span>
                         <span className="text-caption text-text-muted">
                           {countLabel(subject.asset_count)}
-                          {subject.hidden ? ', hidden' : ''}
+                          {subject.hidden ? t(', hidden') : ''}
                         </span>
                       </button>
                     </li>
@@ -86,16 +87,20 @@ export default function People() {
             <div className="m-auto">
               <EmptyState
                 icon={<PeopleIcon />}
-                title={off ? 'Find people and things' : 'Nobody and nothing yet'}
+                title={off ? t('Find people and things') : t('Nobody and nothing yet')}
                 action={
                   off
-                    ? { label: 'Open the settings', onSelect: () => setSettingsOpen(true) }
-                    : { label: 'To the library', onSelect: () => navigate('/library') }
+                    ? { label: t('Open the settings'), onSelect: () => setSettingsOpen(true) }
+                    : { label: t('To the library'), onSelect: () => navigate('/library') }
                 }
               >
                 {off
-                  ? 'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.'
-                  : 'Open a photo, choose Info, and give somebody or something a name. People who are in several photos appear here by themselves.'}
+                  ? t(
+                      'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.'
+                    )
+                  : t(
+                      'Open a photo, choose Info, and give somebody or something a name. People who are in several photos appear here by themselves.'
+                    )}
               </EmptyState>
             </div>
           )}
@@ -106,7 +111,7 @@ export default function People() {
               onClick={() => setHiddenToo(!hiddenToo)}
               className="chip self-start"
             >
-              Show hidden
+              {t('Show hidden')}
             </button>
           ) : null}
         </div>
@@ -164,11 +169,11 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
           />
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <Link to="/library" state={{ subjects: [subject.id] }} className="btn btn--secondary">
-              Show in the library
+              {t('Show in the library')}
             </Link>
             {subject.cover_thing_id ? (
               <Link to={`/where-else/${subject.cover_thing_id}`} className="btn btn--secondary">
-                Where else?
+                {t('Where else?')}
               </Link>
             ) : null}
             <button
@@ -179,7 +184,7 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
                 act.mutate(() => changeSubject(subject.id, { hidden: !subject.hidden }))
               }
             >
-              {subject.hidden ? 'Do not hide' : 'Hide'}
+              {subject.hidden ? t('Do not hide') : t('Hide')}
             </button>
             {forgetting ? null : (
               <button
@@ -187,15 +192,16 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
                 className="btn btn--danger-plain"
                 onClick={() => setForgetting(true)}
               >
-                Forget…
+                {t('Forget…')}
               </button>
             )}
           </div>
           {forgetting ? (
             <div role="alert" className="message message--warning space-y-2">
               <p>
-                The name and what belongs together will be deleted. The photos stay. This cannot be
-                undone.
+                {t(
+                  'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
+                )}
               </p>
               <button
                 type="button"
@@ -203,7 +209,7 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
                 disabled={act.isPending}
                 onClick={() => act.mutate(() => forgetSubject(subject.id))}
               >
-                Forget {subject.name ?? 'this group'}
+                {t('Forget {value}', { value: subject.name ?? t('this group') })}
               </button>
             </div>
           ) : null}

@@ -9,7 +9,9 @@ import type {
 } from '../../shared/api/hub'
 import { changedPhoto, isUnknown } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
-import { LOCALE } from '../../shared/language'
+import { LOCALE, fixed } from '../../shared/language'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 export function createDefaultFilters(): HubFilterState {
   return {
@@ -20,12 +22,11 @@ export function createDefaultFilters(): HubFilterState {
 }
 
 export function formatCount(count: number) {
-  if (count >= 1000) return `${(count / 1000).toFixed(1)}k`
+  if (count >= 1000) return `${fixed(count / 1000, 1)}k`
   return String(count)
 }
 
-export const countLabel = (count: number, noun = 'photo') =>
-  `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`
+export const countLabel = countPhotos
 
 export function buildFilters(
   filters: HubFilterState,
@@ -232,7 +233,7 @@ const MONTH_FORMAT = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: '
 /** Capture date, or the import date for photos without one. */
 export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {
   const date = captureTime(asset.taken_at) ?? asset.created_at
-  return date ? format.format(new Date(date)) : 'Unknown date'
+  return date ? format.format(new Date(date)) : t('Unknown date')
 }
 
 export const photoMonthLabel = (asset: ImageHubAsset) => photoDateLabel(asset, MONTH_FORMAT)

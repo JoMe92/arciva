@@ -12,6 +12,7 @@ import {
 import { countLabel } from '../features/hub/utils'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { t, count as countOf } from '../shared/i18n'
 
 const SHOWN_PHOTOS = 12
 
@@ -44,7 +45,11 @@ function PhotoStrip({ photos }: { photos: SharedPhoto[] }) {
 }
 
 const missingLabel = (count: number) =>
-  `${countLabel(count)} could not be read. Please share ${count === 1 ? 'it' : 'them'} again.`
+  countOf(
+    count,
+    '{n} photo could not be read. Please share it again.',
+    '{n} photos could not be read. Please share them again.'
+  )
 
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
@@ -86,9 +91,11 @@ export default function Share() {
         return
       }
       setPhotos(photos.filter((photo) => failed.has(photo.file)))
-      setError(`${countLabel(failed.size)} could not be imported. Please try again.`)
+      setError(
+        t('{value} could not be imported. Please try again.', { value: countLabel(failed.size) })
+      )
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The import failed. Please try again.')
+      setError(reason instanceof Error ? reason.message : t('The import failed. Please try again.'))
     }
     setProgress(null)
   }
@@ -100,30 +107,34 @@ export default function Share() {
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <AppHeader title="Import" />
+      <AppHeader title={t('Import')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
           {photos === null ? (
             <p role="status" className="py-10 text-center text-sm text-text-muted">
-              Getting the photos…
+              {t('Getting the photos…')}
             </p>
           ) : !photos.length ? (
             <p className="py-10 text-center text-sm text-[var(--text-muted,#6B645B)]">
               {missing
                 ? missingLabel(missing)
-                : 'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.'}
+                : t(
+                    'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.'
+                  )}
             </p>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h1 className="text-lg font-semibold">Import {countLabel(photos.length)}</h1>
+                <h1 className="text-lg font-semibold">
+                  {t('Import {value}', { value: countLabel(photos.length) })}
+                </h1>
                 {progress ? null : (
                   <button
                     type="button"
                     onClick={() => void discard()}
                     className="h-11 px-2 text-[13px] font-semibold"
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 )}
               </div>
@@ -140,7 +151,10 @@ export default function Share() {
               ) : null}
               {progress ? (
                 <div role="status" className="flex flex-col gap-2 text-sm font-semibold">
-                  Importing {progress.done} of {progress.total}…
+                  {t('Importing {done} of {total}…', {
+                    done: progress.done,
+                    total: progress.total,
+                  })}
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
                     <div
                       className="h-full bg-[var(--primary,#A56A4A)] transition-all"
@@ -153,7 +167,7 @@ export default function Share() {
                   onPick={(project) => void run(async () => project.id)}
                   onCreate={(title) => void run(async () => (await createProject({ title })).id)}
                   onNone={() => void run(async () => undefined)}
-                  noneLabel="Only to the library"
+                  noneLabel={t('Only to the library')}
                 />
               )}
             </>

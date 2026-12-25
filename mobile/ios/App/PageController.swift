@@ -25,6 +25,9 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         settings.userContentController.addUserScript(bridge.script(origin: origin))
         settings.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: Bridge.handler)
         settings.allowsInlineMediaPlayback = true
+        // The list of devices then says that this is the app, see `devices.py`. An iPad calls
+        // itself a Mac otherwise.
+        settings.applicationNameForUserAgent = "ArcivaApp (\(UIDevice.current.model))"
         settings.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: settings)
         files.owner = self

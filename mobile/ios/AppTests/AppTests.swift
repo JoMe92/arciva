@@ -31,6 +31,8 @@ final class AppTests: XCTestCase {
             case "/v1/echo":
                 let cookie = request.headers["cookie"] ?? "none", origin = request.headers["origin"] ?? "none"
                 answer.body = Data("\(cookie)|\(origin)|".utf8) + request.body
+            case "/v1/agent":
+                answer.body = Data((request.headers["user-agent"] ?? "none").utf8)
             case "/v1/size":
                 answer.body = Data("\(request.body.count)".utf8)
             case "/v1/part":
@@ -147,6 +149,9 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(echo, "session=secret|\(server.origin)|hello")
         let missing = try await run("const r = await fetch('/v1/other'); return r.status + (await r.json()).detail") as? String
         XCTAssertEqual(missing, "404From the server")
+        // The server can say in the list of devices that this is the app.
+        let agent = try await run("return await (await fetch('/v1/agent')).text()") as? String
+        XCTAssertTrue(agent?.hasSuffix("ArcivaApp (iPhone)") == true, agent ?? "none")
         let part = try await run("return await (await fetch('/v1/part', {headers: {Range: 'bytes=2-4'}})).text()") as? String
         XCTAssertEqual(part, "bytes=2-4")
         for request in server.requests where !request.path.hasPrefix("/health?nonce=") {

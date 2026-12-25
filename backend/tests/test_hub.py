@@ -6,6 +6,7 @@ import uuid
 import json
 from datetime import datetime
 from backend.app import models
+from backend.app.services.pairing import pair_photos
 
 
 @pytest.mark.asyncio
@@ -502,6 +503,7 @@ async def library(app, TestSessionLocal):
                     )
                 )
             await session.commit()
+            await pair_photos(session, [asset.id])
             return asset.id
 
     yield add
@@ -566,20 +568,12 @@ async def test_library_reports_pairs(client, library, TestSessionLocal):
     raw = await library("shot.arw", day, [project_id], fmt="RAW")
     await library("other.jpg", day, [project_id])
     async with TestSessionLocal() as session:
-        pair = models.ProjectAssetPair(
-            project_id=uuid.UUID(project_id),
-            basename="shot",
-            jpeg_asset_id=jpeg,
-            raw_asset_id=raw,
+        pair = await session.scalar(
+            select(models.ProjectAssetPair).where(
+                models.ProjectAssetPair.project_id == uuid.UUID(project_id)
+            )
         )
-        session.add(pair)
-        await session.flush()
-        await session.execute(
-            update(models.ProjectAsset)
-            .where(models.ProjectAsset.asset_id.in_([jpeg, raw]))
-            .values(pair_id=pair.id)
-        )
-        await session.commit()
+        assert (pair.jpeg_asset_id, pair.raw_asset_id) == (jpeg, raw)
     await client.put("/v1/settings/pairs", json={"stack_pairs": True})
 
     for params in ({"mode": "all"}, {"project_id": project_id}):

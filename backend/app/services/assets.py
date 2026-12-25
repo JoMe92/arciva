@@ -6,6 +6,7 @@ from typing import Any, Literal, Sequence
 from uuid import UUID
 
 import arciva_imaging
+from pydantic import TypeAdapter
 from sqlalchemy import Integer, Select, String, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
@@ -243,6 +244,9 @@ _RAW_COLUMNS = (
 )
 
 
+_ITEMS = TypeAdapter(list[schemas.AssetListItem])
+
+
 async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
@@ -253,6 +257,12 @@ async def photo_list_json(
     asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
+    if db.get_bind().dialect.name != "sqlite":
+        # The native list reads ids and times as SQLite stores them.
+        items = await load_asset_items(
+            db, project_id, asset_ids, user_id=user_id, sort=sort, limit=limit
+        )
+        return _ITEMS.dump_json(items, exclude_none=True)
     query = _photos_query(
         _RAW_COLUMNS, project_id, user_id, sort, whole=limit is None
     ).limit(limit)
@@ -299,8 +309,11 @@ async def load_asset_items(
     *,
     user_id: UUID,
     sort: PhotoOrder = "added",
+    limit: int | None = None,
 ) -> list[schemas.AssetListItem]:
-    query = _photos_query(_LIST_COLUMNS, project_id, user_id, sort)
+    query = _photos_query(
+        _LIST_COLUMNS, project_id, user_id, sort, whole=limit is None
+    ).limit(limit)
     if asset_ids:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()

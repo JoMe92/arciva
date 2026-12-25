@@ -15,7 +15,7 @@ from backend.app.storage import PosixStorage
 
 
 async def _seed_asset(
-    session, project_id: uuid.UUID, filename: str, mime: str
+    session, project_id: uuid.UUID, filename: str, mime: str, *, paired: bool = True
 ) -> uuid.UUID:
     storage = PosixStorage.from_env()
     sha = uuid.uuid4().hex
@@ -44,6 +44,8 @@ async def _seed_asset(
     await session.flush()
     session.add(models.MetadataState(link_id=link.id))
     await session.commit()
+    if paired:
+        await pairing.pair_photos(session, [asset.id])
     return asset.id
 
 
@@ -144,8 +146,6 @@ async def test_interactions_mirror_pair(client, TestSessionLocal):
     async with TestSessionLocal() as session:
         jpeg_id = await _seed_asset(session, proj_id, "FILE0002.JPG", "image/jpeg")
         raw_id = await _seed_asset(session, proj_id, "FILE0002.RAF", "image/x-raf")
-    # Finds the pairs.
-    assert (await client.get(f"/v1/projects/{proj_id}/assets")).status_code == 200
 
     body = {
         "asset_ids": [str(jpeg_id)],
@@ -192,11 +192,13 @@ async def test_interactions_mirror_pair(client, TestSessionLocal):
 
 
 @pytest.mark.asyncio
-async def test_two_requests_find_the_same_pair(client, TestSessionLocal, monkeypatch):
+async def test_two_photos_find_the_same_pair(client, TestSessionLocal, monkeypatch):
     project = (await client.post("/v1/projects", json={"title": "Both"})).json()["id"]
     async with TestSessionLocal() as session:
-        for name, mime in (("B.JPG", "image/jpeg"), ("B.RAF", "image/x-raf")):
-            await _seed_asset(session, uuid.UUID(project), name, mime)
+        ids = [
+            await _seed_asset(session, uuid.UUID(project), name, mime, paired=False)
+            for name, mime in (("B.JPG", "image/jpeg"), ("B.RAF", "image/x-raf"))
+        ]
 
     share = pairing._share_ratings
 
@@ -205,10 +207,14 @@ async def test_two_requests_find_the_same_pair(client, TestSessionLocal, monkeyp
         await asyncio.sleep(0.2)
 
     monkeypatch.setattr(pairing, "_share_ratings", slowly)
-    url = f"/v1/projects/{project}/assets"
-    for answer in await asyncio.gather(client.get(url), client.get(url)):
-        assert answer.status_code == 200, answer.text
-        assert [bool(photo["pair_id"]) for photo in answer.json()] == [True, True]
+
+    async def arrives(asset_id: uuid.UUID) -> None:
+        async with TestSessionLocal() as db:
+            await pairing.pair_photos(db, [asset_id])
+
+    await asyncio.gather(*(arrives(asset_id) for asset_id in ids))
+    photos = (await client.get(f"/v1/projects/{project}/assets")).json()
+    assert [bool(photo["pair_id"]) for photo in photos] == [True, True]
 
 
 @pytest.mark.asyncio
@@ -234,9 +240,10 @@ async def test_raw_file_takes_over_the_rating_of_its_jpeg(client, TestSessionLoc
     project = (await client.post("/v1/projects", json={"title": "Event"})).json()["id"]
     url = f"/v1/projects/{project}/assets"
 
-    async def add(name: str, mime: str) -> str:
+    async def add(name: str, mime: str, paired: bool = True) -> str:
         async with TestSessionLocal() as db:
-            return str(await _seed_asset(db, uuid.UUID(project), name, mime))
+            photo = await _seed_asset(db, uuid.UUID(project), name, mime, paired=paired)
+            return str(photo)
 
     async def rate(asset_id: str, rating: int) -> list[dict]:
         body = {"asset_ids": [asset_id], "rating": rating}
@@ -248,9 +255,11 @@ async def test_raw_file_takes_over_the_rating_of_its_jpeg(client, TestSessionLoc
     assert [item["rating"] for item in await rate(jpeg, 4)] == [4]
     raw = await add("LATE1.RAF", "image/x-raf")
     await rate(other, 2)
-    other_raw = await add("LATE2.RAF", "image/x-raf")
+    other_raw = await add("LATE2.RAF", "image/x-raf", paired=False)
     # Both files were rated before they were known to belong together.
     await rate(other_raw, 3)
+    async with TestSessionLocal() as db:
+        await pairing.pair_photos(db, [uuid.UUID(other_raw)])
 
     photos = {photo["id"]: photo for photo in (await client.get(url)).json()}
     assert photos[raw]["pair_id"] == photos[jpeg]["pair_id"]

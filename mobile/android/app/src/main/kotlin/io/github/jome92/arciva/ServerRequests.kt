@@ -28,7 +28,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
         if (origin == null || ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}") != origin) {
-            return super.shouldInterceptRequest(view, request)?.also(::restrict)
+            return super.shouldInterceptRequest(view, request)
         }
         return when {
             // Films are played in parts, and downloads are not for the interface.
@@ -38,20 +38,8 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
                 Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
             } ?: refuse(origin)
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
-            else -> super.shouldInterceptRequest(view, request)?.also(::restrict)
+            else -> super.shouldInterceptRequest(view, request)
         }
-    }
-
-    /**
-     * Forbids scripts in the page itself, in case somebody smuggles in HTML. The page cannot say
-     * so on its own: an old WebView gets the bridge to the app as such a script.
-     */
-    private fun restrict(answer: WebResourceResponse) {
-        if (answer.mimeType != "text/html") return
-        val page = answer.data?.use { it.readBytes() } ?: return
-        answer.data = page.inputStream()
-        if (BRIDGE in page.decodeToString()) return
-        answer.responseHeaders = answer.responseHeaders.orEmpty() + ("Content-Security-Policy" to SCRIPTS)
     }
 
     private fun response(answer: OfflineServer.Answer) = WebResourceResponse(
@@ -84,10 +72,6 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     )
 
     companion object {
-        /** Only in a page that got the bridge as a script. */
-        private const val BRIDGE = "WEBVIEW_SERVER_URL"
-        private const val SCRIPTS = "script-src 'self' 'wasm-unsafe-eval'"
-
         fun isForServer(path: String) =
             path.startsWith("/v1/") || path.startsWith("/auth/") || path == "/health"
     }

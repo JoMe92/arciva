@@ -30,6 +30,11 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Arciva connects with your server in the home network.</string>
+	<!-- Copies of memory cards are in the app Files as well. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Arciva backs up your photos on your own server, and shows here which ones are still missing there.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>

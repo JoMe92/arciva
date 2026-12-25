@@ -12,9 +12,18 @@ public protocol SourceFile {
     var name: String { get }
     var type: String { get }
     var folder: String? { get }
+    /// The project that the user has chosen for it.
+    var project: String? { get }
+    /// Where it is, if it can be read there directly.
+    var place: URL? { get }
 
     /// Throws an `UnreadableFile` if other files can go on. Everything else ends the run.
     func copy(to place: URL) async throws
+}
+
+public extension SourceFile {
+    var project: String? { nil }
+    var place: URL? { nil }
 }
 
 public struct UnreadableFile: Error {
@@ -62,16 +71,20 @@ public final class Sender {
     private let log: SentLog
     private let folder: URL
     private let onProgress: (SourceFile, _ sent: Int64, _ size: Int64) -> Void
+    private let onFinished: (SourceFile, _ reason: String?) async throws -> Void
 
     /// `folder` is for copies that are there only for a moment. Whatever is in it gets deleted.
+    /// `onFinished` learns that the server has the file, or the reason why it does not get it.
     public init(
         api: ArcivaApi, log: SentLog, folder: URL,
-        onProgress: @escaping (SourceFile, _ sent: Int64, _ size: Int64) -> Void = { _, _, _ in }
+        onProgress: @escaping (SourceFile, _ sent: Int64, _ size: Int64) -> Void = { _, _, _ in },
+        onFinished: @escaping (SourceFile, _ reason: String?) async throws -> Void = { _, _ in }
     ) {
         self.api = api
         self.log = log
         self.folder = folder
         self.onProgress = onProgress
+        self.onFinished = onFinished
     }
 
     /// Ends early with an error if the connection breaks, if nobody is logged in, or if the task
@@ -99,10 +112,11 @@ public final class Sender {
         for waiting in batch {
             try Task.checkCancellation()
             // Only new files. The others are there, or the user has deleted them on purpose.
-            if states[waiting.checksum.sha256] == "new" {
+            // For a project, it is an import that somebody has asked for.
+            if states[waiting.checksum.sha256] == "new" || waiting.file.project != nil {
                 try await attempt(waiting.file) { try await upload(waiting) }
             } else {
-                log.finish(waiting.file)
+                try await finish(waiting.file)
             }
             if let copy = waiting.copy { try? FileManager.default.removeItem(at: copy) }
         }
@@ -113,14 +127,29 @@ public final class Sender {
         do {
             try await action()
         } catch is UnreadableFile {
-            log.fail(file, "The file cannot be read.")
+            try await fail(file, "The file cannot be read.")
         } catch let error as ApiError where Self.faultsOfTheFile.contains(error.status) {
-            log.fail(file, error.text)
+            try await fail(file, error.text)
         }
+    }
+
+    private func finish(_ file: SourceFile) async throws {
+        log.finish(file)
+        try await onFinished(file, nil)
+    }
+
+    private func fail(_ file: SourceFile, _ reason: String) async throws {
+        log.fail(file, reason)
+        try await onFinished(file, reason)
     }
 
     private func prepare(_ file: SourceFile) async throws -> Waiting {
         if let checksum = log.checksum(file) { return Waiting(file: file, checksum: checksum, copy: nil) }
+        if let place = file.place {
+            let checksum = try Self.checksum(of: place)
+            log.keep(checksum, of: file)
+            return Waiting(file: file, checksum: checksum, copy: nil)
+        }
         // The photo may come from iCloud. With a copy, it does so only once.
         let copy = try await copy(of: file)
         let checksum = try Self.checksum(of: copy)
@@ -134,7 +163,7 @@ public final class Sender {
         return place
     }
 
-    static func checksum(of place: URL) throws -> Checksum {
+    static func checksum(of place: URL, onRead: (ArraySlice<UInt8>) throws -> Void = { _ in }) throws -> Checksum {
         guard let stream = InputStream(url: place) else { throw UnreadableFile() }
         stream.open()
         defer { stream.close() }
@@ -146,6 +175,7 @@ public final class Sender {
             if length < 0 { throw UnreadableFile() }
             if length == 0 { break }
             digest.update(buffer[..<length])
+            try onRead(buffer[..<length])
             size += Int64(length)
         }
         return Checksum(sha256: digest.finish(), size: size)
@@ -168,22 +198,35 @@ public final class Sender {
         if let upload {
             current = upload
         } else {
-            current = try await api.begin(
-                name: file.name, type: file.type, folder: file.folder,
-                size: waiting.checksum.size, sha256: waiting.checksum.sha256
-            )
+            current = try await begin(waiting)
             log.keep(current, of: file)
             complete = current.known
         }
         if !complete { try await sendRest(waiting, current, from: received) }
         try await api.complete(current)
-        log.finish(file)
+        try await finish(file)
+    }
+
+    private func begin(_ waiting: Waiting) async throws -> OpenUpload {
+        let file = waiting.file
+        func begin(_ project: String?) async throws -> OpenUpload {
+            try await api.begin(
+                name: file.name, type: file.type, folder: file.folder,
+                size: waiting.checksum.size, sha256: waiting.checksum.sha256, project: project
+            )
+        }
+        do {
+            return try await begin(file.project)
+        } catch let error as ApiError where error.status == 404 && file.project != nil {
+            // Somebody has deleted the project. The photo is safe in the library.
+            return try await begin(nil)
+        }
     }
 
     private func sendRest(_ waiting: Waiting, _ upload: OpenUpload, from offset: Int64) async throws {
         let place: URL
-        if let copy = waiting.copy { place = copy } else { place = try await copy(of: waiting.file) }
-        defer { try? FileManager.default.removeItem(at: place) }
+        if let there = waiting.copy ?? waiting.file.place { place = there } else { place = try await copy(of: waiting.file) }
+        defer { if place != waiting.file.place { try? FileManager.default.removeItem(at: place) } }
         guard let handle = try? FileHandle(forReadingFrom: place), (try? handle.seek(toOffset: UInt64(offset))) != nil else {
             throw UnreadableFile()
         }

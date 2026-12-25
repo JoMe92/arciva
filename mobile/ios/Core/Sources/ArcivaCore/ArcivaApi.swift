@@ -64,12 +64,18 @@ public struct ArcivaApi {
         return Dictionary(files.map { ($0.sha256, $0.state) }, uniquingKeysWith: { $1 })
     }
 
-    public func begin(name: String, type: String, folder: String?, size: Int64, sha256: String) async throws -> OpenUpload {
-        let sent = try request("POST", "/v1/uploads/init", json: [
+    public func begin(name: String, type: String, folder: String?, size: Int64, sha256: String, project: String? = nil) async throws -> OpenUpload {
+        let place = project.map { "/v1/projects/\($0)" } ?? "/v1"
+        let sent = try request("POST", place + "/uploads/init", json: [
             "filename": name, "mime": type, "size_bytes": size, "sha256": sha256, "folder": folder ?? NSNull(),
         ])
         let answer = try await answer(to: sent, Announced.self)
         return OpenUpload(assetId: answer.asset_id, token: answer.upload_token, known: answer.known ?? false)
+    }
+
+    /// Can be called again: the server keeps the project that has this ID.
+    public func createProject(_ id: String, title: String) async throws {
+        _ = try await answer(to: request("POST", "/v1/projects", json: ["id": id, "title": title]), Anything.self)
     }
 
     public func received(_ upload: OpenUpload) async throws -> Received {

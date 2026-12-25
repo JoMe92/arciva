@@ -20,6 +20,7 @@ final class ServerPlugin: Plugin {
             }
         case "disconnect":
             Backup.shared.stop()
+            CardImporter.shared.forgetAll()
             Offline.shared.forgetAll()
             Server.forget()
             // What the interface keeps on the device belongs to the server.

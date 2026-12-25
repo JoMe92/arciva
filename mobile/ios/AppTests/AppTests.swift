@@ -247,6 +247,42 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(status, 503)
     }
 
+    /// A folder of the app takes the place of a card, because nobody can choose one here.
+    func testImportsACard() async throws {
+        let card = FileManager.default.temporaryDirectory.appendingPathComponent("card")
+        try? FileManager.default.removeItem(at: card)
+        try FileManager.default.createDirectory(at: card.appendingPathComponent("DCIM"), withIntermediateDirectories: true)
+        for name in ["a.jpg", "b.raf"] { try Data(name.utf8).write(to: card.appendingPathComponent("DCIM/\(name)")) }
+        let uploads = FakeUploads(), others = server.answer
+        server.answer = { uploads.answer(to: $0) ?? others($0) }
+        Server.saved = server.origin
+        let plugin = CardPlugin(), importer = CardImporter.shared
+
+        for copy in [false, true] {
+            var options = try await plugin.describe(card)
+            XCTAssertEqual(options["photos"] as? Int, 2)
+            options.merge(["account": "7", "copy": copy, "title": "Party", "project": copy ? "9" : "8"]) { $1 }
+            _ = try await plugin.call("start", options)
+            for _ in 0..<120 where importer.run != nil { try await Task.sleep(nanoseconds: 250_000_000) }
+            let status = try await plugin.call("status", [:])
+            XCTAssertEqual(status["finished"] as? Bool, true, "\(status)")
+            XCTAssertEqual(status["done"] as? Int, 2, "\(status)")
+            XCTAssertEqual(status["problem"] as? NSNull, NSNull(), "\(status)")
+        }
+        XCTAssertEqual(uploads.stored.map { String(decoding: $0, as: UTF8.self) }, ["a.jpg", "b.raf", "a.jpg", "b.raf"])
+        XCTAssertEqual(uploads.places, ["/v1/projects/8", "/v1/projects/8", "/v1/projects/9", "/v1/projects/9"])
+        // The server has the copies, so they are gone.
+        XCTAssertTrue(importer.state.copied.isEmpty)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        XCTAssertFalse(FileManager.default.fileExists(atPath: documents.appendingPathComponent("Party").path))
+
+        try FileManager.default.removeItem(at: card)
+        _ = try await plugin.call("tryAgain", [:])
+        for _ in 0..<120 where importer.run != nil { try await Task.sleep(nanoseconds: 250_000_000) }
+        XCTAssertEqual(importer.state.problem, "card-gone")
+        importer.forgetAll()
+    }
+
     /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.
     func testBacksUpThePhotos() async throws {
         XCTAssertTrue(PhoneLibrary.isPermitted, "Allow it with `simctl privacy`.")
@@ -310,6 +346,8 @@ private final class FakeUploads {
     private var parts: [String: Data] = [:]
     private(set) var stored: [Data] = []
     private(set) var names: [String] = []
+    /// Of the library or of a project.
+    private(set) var places: [String] = []
 
     func answer(to request: FakeServer.Request) -> FakeServer.Answer? {
         let json = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
@@ -319,7 +357,10 @@ private final class FakeUploads {
         case ("POST", "/v1/uploads/check"):
             let sums = json["checksums"] as? [String] ?? []
             return body(["files": sums.map { ["sha256": $0, "state": "new"] }])
-        case ("POST", "/v1/uploads/init"):
+        case ("POST", "/v1/projects"):
+            return body(["id": json["id"] ?? ""])
+        case ("POST", _) where request.path.hasSuffix("/uploads/init"):
+            places.append(String(request.path.dropLast("/uploads/init".count)))
             names.append(json["filename"] as? String ?? "")
             let id = String(names.count)
             parts[id] = Data()

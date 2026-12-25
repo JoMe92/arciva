@@ -26,6 +26,11 @@ final class Backup {
 
     var isRunning: Bool { run != nil }
 
+    /// Photos wait until the device is in a network that costs nothing, unless the user wants it.
+    var mayUseNetwork: Bool {
+        network?.status == .satisfied && (BackupSettings.mobileData || network?.isExpensive == false)
+    }
+
     /// Has to be called before the app has finished its launch.
     func prepare() {
         for name in [Self.longTask, Self.shortTask] {
@@ -37,6 +42,7 @@ final class Backup {
             Task { @MainActor in
                 self.network = path
                 self.start()
+                CardImporter.shared.start()
             }
         }
         monitor.start(queue: .main)
@@ -63,8 +69,7 @@ final class Backup {
         let before = run?.task
         before?.cancel()
         run = nil
-        // Without a word: the photos wait until the device is in a network that costs nothing.
-        guard network?.status == .satisfied, BackupSettings.mobileData || network?.isExpensive == false else { return }
+        guard mayUseNetwork else { return }
         let id = UUID()
         run = (id, Task {
             await before?.value
@@ -135,13 +140,14 @@ final class Backup {
     /// iOS stops the app soon after it was closed. It gets a little time for the current file,
     /// and more later.
     func leave() {
-        guard BackupSettings.enabled else { return }
+        guard BackupSettings.enabled || CardImporter.shared.hasWork else { return }
         schedule()
-        guard let task = run?.task else { return }
+        let tasks = [run?.task, CardImporter.shared.run?.task].compactMap { $0 }
+        if tasks.isEmpty { return }
         var time = UIBackgroundTaskIdentifier.invalid
-        time = UIApplication.shared.beginBackgroundTask { task.cancel() }
+        time = UIApplication.shared.beginBackgroundTask { tasks.forEach { $0.cancel() } }
         Task {
-            await task.value
+            for task in tasks { await task.value }
             UIApplication.shared.endBackgroundTask(time)
         }
     }
@@ -158,10 +164,11 @@ final class Backup {
         // The app may have been started only for this, and does not know the network yet.
         network = monitor.currentPath
         start()
-        let current = run?.task
-        task.expirationHandler = { current?.cancel() }
+        CardImporter.shared.start()
+        let running = [run?.task, CardImporter.shared.run?.task].compactMap { $0 }
+        task.expirationHandler = { running.forEach { $0.cancel() } }
         Task {
-            await current?.value
+            for task in running { await task.value }
             task.setTaskCompleted(success: BackupSettings.problem == nil)
         }
     }

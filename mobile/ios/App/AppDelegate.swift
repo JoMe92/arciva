@@ -22,7 +22,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
     }
 
-    func sceneDidBecomeActive(_ scene: UIScene) { Backup.shared.start() }
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        Backup.shared.start()
+        CardImporter.shared.start()
+    }
 
     func sceneDidEnterBackground(_ scene: UIScene) { Backup.shared.leave() }
 

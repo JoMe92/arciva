@@ -35,6 +35,7 @@ private final class FakeArciva {
     var parts: [String: Data] = [:]
     var stored: [Data] = []
     var announced: [[String: Any]] = []
+    var paths: [String] = []
     var questions = 0
     var signedIn = true, breaksAfterPart = false, tooLarge = false, busy = false
     private var number = 0
@@ -58,7 +59,10 @@ private final class FakeArciva {
             questions += 1
             let sums = json["checksums"] as! [String]
             return (200, ["files": sums.map { ["sha256": $0, "state": states[$0] ?? "new"] }])
-        case "/v1/uploads/init":
+        case "/v1/projects/gone/uploads/init":
+            return (404, ["detail": "Project not found"])
+        case "/v1/uploads/init", "/v1/projects/7/uploads/init":
+            paths.append(path)
             if tooLarge { return (413, ["detail": "The file is larger than 1 MB."]) }
             announced.append(json)
             number += 1
@@ -247,5 +251,64 @@ final class BackupTests: XCTestCase {
             _ = try await space.find(photos, limit: 300)
             XCTFail("nothing may go without an answer")
         } catch { XCTAssertTrue(error is ApiError) }
+    }
+
+    // MARK: Memory cards
+
+    private func write(_ files: [String: Data], to card: URL) throws {
+        for (name, data) in files {
+            let place = card.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: place)
+        }
+    }
+
+    func testFindsThePhotosOfACard() throws {
+        let card = folder.appendingPathComponent("card")
+        let names = ["DCIM/100_FUJI/B.RAF", "DCIM/100_FUJI/A.JPG", "clip.MOV", "INDEX.BDM", "a.jpg.xmp", "DCIM/._A.JPG", ".Trash/c.jpg"]
+        try write(Dictionary(uniqueKeysWithValues: names.map { ($0, bytes(10)) }).merging(["empty.jpg": Data()]) { $1 }, to: card)
+        let files = try MediaFolder(card).files()
+        XCTAssertEqual(files.map(\.key), ["DCIM/100_FUJI/A.JPG", "DCIM/100_FUJI/B.RAF", "clip.MOV"])
+        XCTAssertEqual(files.map(\.type), ["image/jpeg", "image/x-fuji-raf", "video/quicktime"])
+        XCTAssertEqual(MediaKinds.type(of: "IMG_1.CR3"), "image/x-raw")
+        XCTAssertThrowsError(try MediaFolder(folder.appendingPathComponent("none")).files())
+    }
+
+    func testSendsACardIntoItsProject() async throws {
+        let card = folder.appendingPathComponent("card")
+        try write(["known.jpg": bytes(1_000), "new.jpg": bytes(2_000)], to: card)
+        // The user imports it on purpose, so it is also added if the library has it.
+        arciva.states[sha(bytes(1_000))] = "present"
+        var finished: [String] = []
+        let sender = Sender(api: arciva.api, log: log, folder: folder.appendingPathComponent("copies"), onFinished: { file, reason in
+            finished.append(file.name + (reason ?? ""))
+        })
+        try await sender.send(try MediaFolder(card).files(project: "7"))
+        XCTAssertEqual(arciva.paths, Array(repeating: "/v1/projects/7/uploads/init", count: 2))
+        XCTAssertEqual(finished, ["known.jpg", "new.jpg"])
+        XCTAssertEqual(try MediaFolder(card).files().count, 2, "Nothing on the card may change.")
+
+        try await sender.send(try MediaFolder(card).files(project: "gone"))
+        XCTAssertEqual(arciva.paths.last, "/v1/uploads/init")
+    }
+
+    func testCopiesACardAndComparesTheCopies() throws {
+        let card = folder.appendingPathComponent("card"), here = folder.appendingPathComponent("here")
+        try write(["DCIM/a.jpg": bytes(600_000), "b.jpg": bytes(10)], to: card)
+        let files = try MediaFolder(card).files()
+        for file in files { try MediaFolder(here).keep(file) }
+        let copies = try MediaFolder(here).files(project: "7")
+        XCTAssertEqual(copies.map(\.key), files.map(\.key))
+        XCTAssertEqual(try Data(contentsOf: copies[0].place!), bytes(600_000))
+        XCTAssertEqual(copies[0].modified.timeIntervalSince(files[0].modified), 0, accuracy: 1)
+
+        // Half a file of an earlier try, and somebody pulls out the card.
+        try bytes(5).write(to: copies[1].place!)
+        try MediaFolder(here).keep(files[1])
+        XCTAssertEqual(try Data(contentsOf: copies[1].place!), bytes(10))
+        try FileManager.default.removeItem(at: card)
+        try FileManager.default.removeItem(at: here)
+        XCTAssertThrowsError(try MediaFolder(here).keep(files[0])) { XCTAssertTrue($0 is UnreadableFile) }
+        XCTAssertTrue(try MediaFolder(here).files().isEmpty)
     }
 }

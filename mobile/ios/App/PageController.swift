@@ -9,6 +9,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private let bars = SystemBarsPlugin()
     private let files: FilesPlugin
     private let phone: PhonePlugin
+    private let cards = CardPlugin()
     private(set) var webView: WKWebView!
 
     /// `onServerChanged` shows the interface anew, because it belongs to the server.
@@ -18,7 +19,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         files = FilesPlugin()
         phone = PhonePlugin(files: files)
         super.init(nibName: nil, bundle: nil)
-        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin()])
+        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin(), cards])
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(source, forURLScheme: PageRequest.scheme)
         settings.userContentController.addUserScript(bridge.script(origin: origin))
@@ -28,6 +29,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         webView = WKWebView(frame: .zero, configuration: settings)
         files.owner = self
         phone.owner = self
+        cards.owner = self
         Offline.shared.open(origin) { [weak self] connected in
             // `offline.ts` waits for it.
             let event = "Object.assign(new Event('arciva:connection'), { connected: \(connected) })"

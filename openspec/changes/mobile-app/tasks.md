@@ -50,6 +50,6 @@
   - [x] Backup, photos of the phone, free space
   - [ ] The films of Live Photos, and photos as they were edited on the iPhone
   - [x] Work without a connection
-  - [ ] Cards and drives
+  - [x] Cards and drives
   - [ ] Checked on a device
 - [ ] 5.4 Stores

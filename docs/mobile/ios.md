@@ -1,6 +1,6 @@
 # App for iPhone
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, shares and saves exported files, backs up the photos of the device, and works without a connection. It runs on iOS 16 and later, also on an iPad. It cannot import from memory cards yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, shares and saves exported files, backs up the photos of the device, works without a connection, and imports from memory cards and drives. It runs on iOS 16 and later, also on an iPad. Nobody has checked it on a device yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built, and what is different from the [app for Android](android.md).
 
@@ -18,6 +18,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `PageSource.swift` | Answers all requests of the interface: with files of the app, or with what the server says |
 | `Bridge.swift` | Passes calls of the interface to the plugins |
 | `Backup/` | The photos of the device, and the backup |
+| `Card/` | The import from memory cards and drives |
 | `Offline/` | What the app keeps for times without a connection |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
@@ -31,6 +32,14 @@ It follows the rules of the [app for Android](android.md): only what the server 
 - Files are sent as they were taken. If a photo has a RAW file as well, both are sent. Photos that are only in iCloud are loaded first.
 - **Live Photos and edited photos:** the server gets the original picture, without the film and without the changes. So **Free up space** never deletes these photos.
 - `BackupLog` keeps what was sent as lines in a file, because iOS may end the app at any time.
+
+## Memory cards and drives
+
+The user chooses a folder of the card in the view of the app Files. The photos are sent directly, or copied to the device first:
+
+- Each copy is compared with the card. The copies are in a folder of the app, which the user also finds in the app Files, and not among the photos.
+- A copy is deleted as soon as the server has the photo. What the server does not want, such as a file that is too large, stays there.
+- iOS stops apps soon after they were closed. So the screen stays on during an import, and the import goes on when the app is opened again.
 
 ## Without a connection
 

@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import string
 import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
@@ -52,6 +53,8 @@ _PICTURES = {".avif", ".gif", ".heic", ".heif", ".png", ".tif", ".tiff", ".webp"
 #: Files of one shot differ in these.
 _EXTENSIONS = sorted(JPEG_EXTENSIONS | RAW_EXTENSIONS | VIDEO_EXTENSIONS | _PICTURES)
 _SAME_SHOT = timedelta(seconds=2)
+
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 # Two photos must not choose the same name at once.
 _choosing = asyncio.Lock()
@@ -127,6 +130,19 @@ def _same_shot(
     return abs(difference) <= _SAME_SHOT
 
 
+def _lowered(key: str) -> set[str]:
+    """What `lower()` of the database can make of this key, in either case.
+
+    SQLite, and PostgreSQL with some locales, know only the letters from A to Z. They
+    leave Ü as it is, but a drive can take it for the same letter as ü."""
+    folder, _, name = key.rpartition("/")
+    return {
+        key.lower(),
+        key.translate(_ASCII_LOWER),
+        f"{folder}/{name.upper()}".translate(_ASCII_LOWER),
+    }
+
+
 async def _choose(
     db: AsyncSession,
     storage: PosixStorage,
@@ -148,7 +164,12 @@ async def _choose(
     number = 0
     while True:
         stems = [f"{stem}-{n}" if n else stem for n in range(number, number + _NUMBERS)]
-        candidates = {f"{folder}/{s}{e}".lower(): s for s in stems for e in extensions}
+        candidates = {
+            lowered: s
+            for s in stems
+            for e in extensions
+            for lowered in _lowered(f"{folder}/{s}{e}")
+        }
         blocked = set()
         for used, other_name, other_date in await db.execute(
             select(key, models.Asset.original_filename, models.Asset.taken_at).where(
@@ -163,7 +184,7 @@ async def _choose(
         at_home = await _used_at_home(db, asset_id, candidates)
         for candidate in stems:
             chosen = f"{folder}/{candidate}{extension}"
-            if candidate in blocked or chosen.lower() in at_home:
+            if candidate in blocked or _lowered(chosen) & at_home:
                 continue
             if await asyncio.to_thread(_reserve, storage, chosen):
                 return chosen

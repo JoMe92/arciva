@@ -760,18 +760,28 @@ async def _delete_for_good(TestSessionLocal, asset) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        ("img {}.jpg", "img {}.jpg"),
+        # SQLite does not know that Ü and ü are the same letter.
+        ("Übersicht {}.JPG", "Übersicht {}.JPG"),
+        ("ÜBERSICHT {}.JPG", "übersicht {}.jpg"),
+        ("übersicht {}.jpg", "ÜBERSICHT {}.JPG"),
+    ],
+)
 async def test_a_photo_that_is_deleted_and_imported_again_survives(
-    home, library, copy_of, TestSessionLocal
+    home, library, copy_of, TestSessionLocal, before, after
 ):
-    content, name = os.urandom(5000), f"{uuid.uuid4().hex}.jpg"
-    first = await _import(TestSessionLocal, content, name)
+    content, mark = os.urandom(5000), uuid.uuid4().hex
+    first = await _import(TestSessionLocal, content, before.format(mark))
     await home.connect()
     await home.work_until(lambda: _all_copied(copy_of, [first]))
     # The order to put it aside has to wait.
     limits.change_limits(home.data, aside_a_day=0, aside_percent=0)
     await _delete_for_good(TestSessionLocal, first)
-    again = await _import(TestSessionLocal, content, name)
-    assert again.storage_uri != first.storage_uri
+    again = await _import(TestSessionLocal, content, after.format(mark))
+    assert again.storage_uri.casefold() != first.storage_uri.casefold()
     await home.work_until(lambda: _all_copied(copy_of, [again]))
     limits.agree(home.data, 1)
 

@@ -28,9 +28,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, jobs
+from . import edit_images, home_files, jobs
 from .dedup import find_content_key
 from .folders import remember_folder
 from .originals_archive import Member
@@ -224,14 +225,15 @@ def find_members(
     members: list[Member] = []
     gone: list[str] = []
     for photo, (file, key, time) in zip(manifest["photos"], files):
-        path = storage.path_from_key(key)
         try:
-            stat = path.stat()
+            found = home_files.measure(storage, key)
+        except OriginalsUnavailable:
+            raise
         except OSError:
-            logger.warning("backup: original is missing: %s", path)
+            logger.warning("backup: original is missing: %s", key)
             gone.append(photo["name"])
             continue
-        members.append(Member(file, time, stat.st_size, path, stat.st_mtime_ns))
+        members.append(Member(file, time, found.size, found.path, found.changed, key))
         saved = SavedPhoto.model_validate(photo)
         folder = storage.edit_images(saved.id)
         for name in sorted(saved.image_names()):

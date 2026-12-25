@@ -23,6 +23,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..originals import OriginalLost, OriginalsUnavailable
 from ..storage import PosixStorage
 from . import helpers, leases, photo_scan, raw_development, recognition_models
 from . import makings, renderings, thing_kinds
@@ -93,7 +94,11 @@ class _DevelopedAnswer(_Strict):
 
 
 async def _develop_task(db: AsyncSession, held: Held) -> Task | None:
-    source = await raw_development.source_of(db, held.subject_id)
+    try:
+        source = await raw_development.source_of(db, held.subject_id, seconds=0)
+    except OriginalLost:
+        await leases.leave_to_server(db, held, "The original is missing.")
+        return None
     if source is None:
         await leases.give_back(db, held)
         return None
@@ -366,7 +371,12 @@ async def hand_out(
             )
             if held is None:
                 return None
-            task = await work.prepare(db, held)
+            try:
+                task = await work.prepare(db, held)
+            except OriginalsUnavailable:
+                # It comes from home, and is handed out with the next request.
+                await leases.give_back(db, held)
+                return None
             if task is None:
                 # Done without a helper.
                 continue

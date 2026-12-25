@@ -28,7 +28,12 @@ from backend.app.imaging import (
     sha256_file,
 )
 from backend.app.logging_utils import setup_logging
-from backend.app.originals import LocationState, OriginalsUnavailable
+from backend.app.originals import (
+    LocationState,
+    OriginalAtHome,
+    OriginalLost,
+    OriginalsUnavailable,
+)
 from backend.app.storage import PosixStorage
 from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
 from backend.app.services import (
@@ -41,6 +46,7 @@ from backend.app.services import (
     fresh_originals,
     galleries,
     helpers,
+    home_files,
     jobs,
     leases,
     lost_previews,
@@ -317,7 +323,11 @@ async def _ingest_asset(asset_id: str):
         original_path: Path | None = None
         if asset.storage_uri:
             try:
-                original_path = storage.path_from_key(asset.storage_uri)
+                original_path = await home_files.bring(storage, asset.storage_uri)
+            except OriginalAtHome:
+                return await _wait_for_originals(db, asset)
+            except OriginalLost:
+                original_path = None
             except ValueError:
                 logger.warning(
                     "ingest_asset: invalid storage key asset=%s key=%s",

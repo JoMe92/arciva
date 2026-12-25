@@ -22,7 +22,7 @@ from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
 from ..files import replace_patiently
 from ..storage import PosixStorage
-from . import makings, modern_photos, photo_stacks
+from . import home_files, makings, modern_photos, photo_stacks
 from .derivatives import LARGE_PREVIEW_VARIANT, find_file
 from .metadata_states import ensure_state_for_link
 from .raw_reader import RawReaderService
@@ -307,7 +307,9 @@ async def make_file(db: AsyncSession, asset: models.Asset, target: Path) -> bool
         storage.has_original(source.storage_uri) for source in sources
     ):
         raise MergeError("Some of the photos are gone.")
-    originals = [storage.path_from_key(source.storage_uri) for source in sources]
+    originals = [
+        await home_files.bring(storage, source.storage_uri) for source in sources
+    ]
     photos = [
         (s.original_filename, path, s.turn or 0, _focal(s.metadata_json))
         for s, path in zip(sources, originals)

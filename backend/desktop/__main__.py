@@ -40,10 +40,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "helper", "restore", "menu"],
+        choices=["window", "serve", "helper", "storage", "restore", "menu"],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
         "helper: work on the photos of an Arciva on another computer. "
+        "storage: keep the originals of an Arciva that runs somewhere else, see "
+        "`arciva storage --help`. "
         "restore: bring back the last backup, or take over from another server. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
@@ -216,11 +218,26 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
     return 0
 
 
+def _storage(arguments: list[str]) -> int:
+    """Has actions of its own, see `backend/storage_agent`."""
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--data-dir", type=Path)
+    known, _ = early.parse_known_args(arguments)
+    data_dir = (known.data_dir or default_data_dir()).expanduser().absolute()
+    prepare(data_dir / "storage")
+    from backend.storage_agent.__main__ import main as keep_originals
+
+    return keep_originals(arguments, data_dir)
+
+
 def main(arguments: list[str] | None = None) -> int:
     # A program without a console has no output, which logging needs.
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    given = sys.argv[1:] if arguments is None else arguments
+    if given[:1] == ["storage"]:
+        return _storage(given[1:])
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.mode == "menu":

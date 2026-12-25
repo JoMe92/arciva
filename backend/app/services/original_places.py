@@ -24,7 +24,7 @@ from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
 from ..db import SessionLocal
 from ..originals import LocationState
-from ..storage import ORIGINALS_KEY, PosixStorage
+from ..storage import ORIGINALS_KEY, PosixStorage, placeholder
 from . import fresh_originals
 from .annotations import sidecar_path
 
@@ -33,6 +33,8 @@ logger = logging.getLogger("arciva.places")
 UNDATED = "undated"
 #: Next to those of the accounts, see `backups`.
 BACKUPS = "arciva-backups"
+#: Of the storage at home, see `backend/storage_agent/vault.py`.
+REMOVED, INCOMING = "arciva-removed", "arciva-incoming"
 INCLUDE_DELETED = {"include_deleted": True}
 WATCH_SECONDS = 15
 # A change can become visible a little after the time it carries.
@@ -89,7 +91,7 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
     if user.originals_folder is None:
         base = safe_name(user.email.partition("@")[0].lower())
         taken = set(await db.scalars(select(models.User.originals_folder)))
-        taken.add(BACKUPS)
+        taken |= {BACKUPS, REMOVED, INCOMING}
         number, folder = 1, base
         while folder in taken:
             number += 1
@@ -167,8 +169,8 @@ async def _choose(
 def _reserve(storage: PosixStorage, key: str) -> bool:
     path = storage.path_from_key(key)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if sidecar_path(path).exists():
-        # Left over from another photo. It must not count for this one.
+    if sidecar_path(path).exists() or placeholder(path).exists():
+        # Left over from another photo, or its file is at home. Must not count for this.
         return False
     try:
         path.open("xb").close()
@@ -179,7 +181,7 @@ def _reserve(storage: PosixStorage, key: str) -> bool:
 
 def _release(storage: PosixStorage, key: str) -> None:
     """Give a reserved name back, unless there is a photo."""
-    path = storage.path_from_key(key)
+    path = storage.place_of(key)
     if path.is_file() and path.stat().st_size == 0:
         path.unlink()
 
@@ -241,12 +243,20 @@ def _write_note(storage: PosixStorage, asset_id: UUID, old: str, new: str) -> Pa
 def _move_files(storage: PosixStorage, old: str, new: str) -> bool:
     """Whether the photo is at its new place. Can be repeated after an interruption."""
     storage.location.check_now()
-    source, target = storage.path_from_key(old), storage.path_from_key(new)
+    source, target = storage.place_of(old), storage.place_of(new)
+    is_at_home = placeholder(source).is_file()
+    if is_at_home:
+        # The storage there is asked to do the same, see `home_orders`.
+        target.parent.mkdir(parents=True, exist_ok=True)
+        placeholder(source).replace(placeholder(target))
     if source.is_file():
         if target.is_file() and target.stat().st_size:
             raise OSError(f"{old} and {new} both exist")
         target.parent.mkdir(parents=True, exist_ok=True)
         source.replace(target)
+    elif is_at_home:
+        # Only the name was reserved here.
+        _release(storage, new)
     elif not storage.has_original(new):
         _release(storage, new)
         return False
@@ -328,6 +338,21 @@ async def _move(db: AsyncSession, storage: PosixStorage, asset_id: UUID) -> bool
             db, storage, asset_id, folder, row.original_filename, row.taken_at
         )
         note = _write_note(storage, asset_id, row.storage_uri, new)
+        return await _finish(db, storage, note)
+
+
+async def rename(storage: PosixStorage, asset_id: UUID) -> bool:
+    """Another name in the same folder, as this one is taken by a file at home."""
+    async with SessionLocal() as db, _choosing:
+        asset = await db.get(models.Asset, asset_id, execution_options=INCLUDE_DELETED)
+        if asset is None or (_notes(storage) / f"{asset_id}.json").exists():
+            return False
+        old = asset.storage_uri
+        folder = str(PurePosixPath(old).parent)
+        new = await _choose(
+            db, storage, asset_id, folder, asset.original_filename, asset.taken_at
+        )
+        note = _write_note(storage, asset_id, old, new)
         return await _finish(db, storage, note)
 
 

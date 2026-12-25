@@ -13,6 +13,7 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..middleware import STREAMED
 from .. import models, schemas
+from ..originals import OriginalAtHome, OriginalLost
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
@@ -29,6 +30,7 @@ from ..services import (
     derivatives,
     developing,
     edit_images,
+    home_files,
     jobs,
     library,
     quick_fixes,
@@ -357,11 +359,11 @@ async def get_video(
     asset = await _ready_asset(db, asset_id, current_user)
     if not videos.supports(asset.original_filename):
         raise HTTPException(404, "This is no video.")
-    path = PosixStorage.from_env().path_from_key(asset.storage_uri)
-    if not path or not path.exists():
-        raise HTTPException(404, "The original is not available.")
     # Playing takes a while and needs no connection to the database.
     await db.close()
+    path = await _bring(asset.storage_uri)
+    if not path or not path.exists():
+        raise HTTPException(404, "The original is not available.")
     return FileResponse(
         path,
         media_type=videos.media_type(asset.original_filename),
@@ -371,11 +373,19 @@ async def get_video(
     )
 
 
-def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
+async def _bring(storage_key: str | None) -> Path | None:
+    """The original. It may have to come from home, so the database must be closed."""
+    try:
+        return await home_files.bring(PosixStorage.from_env(), storage_key)
+    except OriginalLost as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+async def _raw_file(asset: models.Asset) -> Path | None:
     """The RAW file of a photo, if it is one."""
     if not RawReaderService().supports(Path(asset.original_filename or "")):
         return None
-    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    path = await _bring(asset.storage_uri)
     return path if path and path.exists() else None
 
 
@@ -387,7 +397,8 @@ async def list_profiles(
 ):
     """The camera profiles for a RAW photo, those of its camera first."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
+    await db.close()
+    source = await _raw_file(asset)
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
     photo = await developer.read(source)
@@ -422,11 +433,11 @@ async def get_developed(
     if profile not in camera_profiles.PROFILES:
         raise HTTPException(404, "This profile does not exist.")
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
-    if not source:
-        raise HTTPException(404, "This photo has no RAW file.")
     # Reading a RAW file takes a while and needs no connection to the database.
     await db.close()
+    source = await _raw_file(asset)
+    if not source:
+        raise HTTPException(404, "This photo has no RAW file.")
     try:
         name, path = await developer.image(asset, source, profile, size)
     except (RawPyAdapterError, OSError, ValueError) as exc:
@@ -446,14 +457,19 @@ async def get_region(
     """A part of the photo with all its pixels, for looking closely."""
     asset = await _ready_asset(db, asset_id, current_user)
     storage = PosixStorage.from_env()
-    source = derivatives.find_full_size(asset, storage)
+    # Rendering takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        source = derivatives.find_full_size(asset, storage)
+    except OriginalAtHome:
+        source = await _bring(asset.storage_uri)
     # The standard is what the photo was imported with.
     profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
     is_film = bool(body.adjustments and body.adjustments.film)
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
-    raw_file = _raw_file(asset, storage) if profile else None
+    raw_file = await _raw_file(asset) if profile else None
     if raw_file:
         source = raw_file
     if not source:
@@ -471,8 +487,6 @@ async def get_region(
         storage.edit_images(asset.id),
         is_film,
     )
-    # Rendering takes a while and needs no connection to the database.
-    await db.close()
     try:
         jpeg = await full_photos.region(
             key, (body.x, body.y, body.width, body.height), body.photo_width

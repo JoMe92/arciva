@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..files import replace_patiently
 from ..storage import PosixStorage
-from . import modern_photos, videos
+from . import home_files, modern_photos, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -201,7 +201,7 @@ async def create_missing_derivatives(
     else:
         source = find_whole(asset, storage)
     if source is None and asset.storage_uri:
-        source = storage.path_from_key(asset.storage_uri)
+        source = await home_files.bring(storage, asset.storage_uri)
     if source is None or not source.exists() or videos.supports(source):
         return False
     if modern_photos.supports(source):

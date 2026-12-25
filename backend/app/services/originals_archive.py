@@ -21,11 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
+from . import home_files
 
 logger = logging.getLogger("arciva.exports")
 
 CHUNK_BYTES = 1024 * 1024
 MISSING_FILES = "MISSING FILES.txt"
+#: Originals that come from home while others are written.
+_FETCHED_AHEAD = 4
 #: ZIP cannot store earlier or later times.
 _YEARS = range(1980, 2108)
 #: Says that the number is too large for its place and in an extra field.
@@ -41,6 +44,8 @@ class Member:
     source: Path | bytes
     #: Time of the last change of the file.
     changed: int = 0
+    #: The name of an original in the storage, as it may have to come from home.
+    original: str | None = None
 
     @property
     def key(self) -> tuple[str, int, int]:
@@ -100,7 +105,7 @@ def find_members(
     missing: list[str] = []
     used: set[str] = set()
     for filename, key, time in originals:
-        path = storage.path_from_key(key)
+        path = storage.place_of(key)
         base = (
             re.sub(r"[\\/:*?\"<>|\x00-\x1f]+", "-", filename or "").strip(" .")
             or path.name
@@ -114,12 +119,12 @@ def find_members(
             counter += 1
         used.add(name.lower())
         try:
-            stat = path.stat()
+            found = home_files.measure(storage, key)
         except OSError:
             logger.warning("Original is missing: %s", path)
             missing.append(name)
             continue
-        members.append(Member(name, time, stat.st_size, path, stat.st_mtime_ns))
+        members.append(Member(name, time, found.size, path, found.changed, key))
     if missing:
         text = "\n".join(missing).encode() + b"\n"
         # Always the same, or an interrupted download could not continue.
@@ -149,6 +154,9 @@ def _read(member: Member, start: int = 0) -> Iterator[bytes]:
         yield member.source[start:]
         return
     left = member.size - start
+    if member.original:
+        # Archives are written in threads.
+        home_files.bring_blocking(PosixStorage.from_env(), member.original)
     with member.source.open("rb") as file:
         file.seek(start)
         while left > 0 and (chunk := file.read(min(CHUNK_BYTES, left))):
@@ -321,6 +329,8 @@ class Archive:
             first = len(self._members)
         for index in range(first, len(self._members)):
             member = self._members[index]
+            following = self._members[index : index + _FETCHED_AHEAD]
+            home_files.ask_for(PosixStorage.from_env(), (m.original for m in following))
             skip = max(0, start - self._offsets[index])
             header = self._header(member)
             yield header[skip:]

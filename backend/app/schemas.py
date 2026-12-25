@@ -2990,3 +2990,154 @@ class HelpingChange(BaseModel):
 class HelpingEnded(BaseModel):
     # False if the server did not answer. It still shows this computer then.
     server_knows: bool
+
+
+# --- the storage at home, see docs/home-storage.md ---
+
+
+class StorageConnect(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(max_length=200)
+    #: Of the curve P-256, in base64. The other part stays there.
+    public_key: str = Field(min_length=80, max_length=400)
+    #: Of the folder with the originals, see `originals.MARKER`.
+    folder_mark: str = Field(pattern=r"^[0-9a-f]{32}$")
+    version: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+    protocol: int
+
+
+class StorageLogin(BaseModel):
+    id: UUID
+    name: str
+    #: Public key of this server. The storage talks to no other one.
+    identity: str
+    #: Both sides show them, so that somebody can compare them.
+    words: str
+
+
+class HomeLimits(BaseModel):
+    """Set at home. This server can only look at them."""
+
+    read_bytes_a_day: int = Field(ge=0)
+    aside_a_day: int = Field(ge=0)
+    reserve_bytes: int = Field(ge=0)
+
+
+class StorageStatus(BaseModel):
+    state: Literal["connected", "drive_gone", "taken_over", "full", "stopped"]
+    free: Optional[int] = Field(default=None, ge=0)
+    total: Optional[int] = Field(default=None, ge=0)
+    limits: Optional[HomeLimits] = None
+    #: Deleted photos that wait until somebody at home agrees.
+    must_agree: int = Field(default=0, ge=0)
+
+
+class StorageHello(BaseModel):
+    version: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+    protocol: int
+    folder_mark: str = Field(pattern=r"^[0-9a-f]{32}$")
+    status: StorageStatus
+
+
+class StorageWelcome(BaseModel):
+    version: str
+    protocol: int
+    #: False if one of both has to be updated.
+    fits: bool
+    #: False until the owner has compared the words.
+    confirmed: bool
+
+
+class StorageAsk(BaseModel):
+    #: The kinds it would do now. Leaves out those over its limits.
+    accepts: list[str] = Field(max_length=20)
+    #: Orders that it has. All others were lost on the way.
+    works_on: list[UUID] = Field(default_factory=list, max_length=100)
+    status: StorageStatus
+
+
+class StorageOrder(BaseModel):
+    #: JSON as a text, as exactly this was signed. Null if there is nothing to do.
+    order: Optional[str] = None
+    signature: Optional[str] = None
+
+
+class StorageAnswer(BaseModel):
+    state: Literal["done", "missing", "taken", "refused"]
+    reason: Optional[str] = Field(default=None, max_length=300)
+    size: Optional[int] = Field(default=None, ge=0)
+    sha256: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class StorageHeard(BaseModel):
+    #: What was wrong with the answer.
+    problem: Optional[str] = None
+
+
+class HomeCodeIn(OwnPassword):
+    #: The storage whose place the new one takes, for example after a new NAS.
+    replaces: Optional[UUID] = None
+
+
+class HomeProblem(BaseModel):
+    asset_id: UUID
+    name: str
+    problem: Literal["missing", "damaged"]
+
+
+class StorageAgentOut(BaseModel):
+    id: UUID
+    name: str
+    #: Others only have copies.
+    is_main: bool
+    state: Literal[
+        "unconfirmed",
+        "connected",
+        "away",
+        "drive_gone",
+        "taken_over",
+        "full",
+        "stopped",
+    ]
+    #: Only until they were compared.
+    words: Optional[str]
+    system: Optional[str]
+    version: Optional[str]
+    ip_address: Optional[str]
+    last_seen_at: Optional[datetime]
+    stored: int
+    stored_bytes: int
+    #: Originals that this server does not have any more.
+    only_there: int
+    waiting: int
+    free_bytes: Optional[int]
+    total_bytes: Optional[int]
+    limits: Optional[HomeLimits]
+    must_agree: int
+    last_backup_at: Optional[datetime]
+    problems: list[HomeProblem]
+
+
+class HomeStorageOut(BaseModel):
+    only_at_home: bool
+    server_nearly_full: bool
+    agents: list[StorageAgentOut]
+
+
+class HomeStorageChange(BaseModel):
+    only_at_home: bool
+
+
+class StorageAgentChange(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class HomeWaiting(BaseModel):
+    """What everybody may know: which of their own photos are not at home yet."""
+
+    connected: bool
+    there: bool = False
+    last_seen_at: Optional[datetime] = None
+    asset_ids: list[UUID] = Field(default_factory=list)

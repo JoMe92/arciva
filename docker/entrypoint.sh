@@ -11,6 +11,9 @@ umask 027
 folders=("$(dirname "$APP_DB_PATH")" "$APP_MEDIA_ROOT" "$LOGS_DIR")
 if [[ "${1:-}" == helper ]]; then
   folders+=(/data/helper)
+elif [[ "${1:-}" == storage ]]; then
+  # The folder with the originals is not touched. Its owner decides who may write there.
+  folders=(/data/storage)
 fi
 
 as_user=()
@@ -42,6 +45,9 @@ case "${1:-api}" in
     ;;
   helper)
     exec "${as_user[@]}" python -m backend.desktop helper --data-dir /data "${@:2}"
+    ;;
+  storage)
+    exec "${as_user[@]}" python -m backend.desktop storage --data-dir /data "${@:2}"
     ;;
   *)
     exec "${as_user[@]}" "$@"

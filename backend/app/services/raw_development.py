@@ -24,7 +24,7 @@ from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
 from ..storage import PosixStorage
-from . import fresh_originals, helpers, leases
+from . import fresh_originals, helpers, home_files, leases
 from .dedup import adopt_duplicate_asset
 from .derivatives import (
     DERIVATIVE_SIZES,
@@ -195,14 +195,17 @@ class Source(NamedTuple):
     turn: int
 
 
-async def source_of(db: AsyncSession, asset_id: UUID) -> Source | None:
+async def source_of(
+    db: AsyncSession, asset_id: UUID, seconds: float = home_files.WAIT_SECONDS
+) -> Source | None:
+    """Raises OriginalsUnavailable."""
     storage = PosixStorage.from_env()
     asset = await db.get(
         models.Asset, asset_id, execution_options={"include_deleted": True}
     )
     if asset is None:
         return None
-    original = storage.path_from_key(asset.storage_uri or "")
+    original = await home_files.bring(storage, asset.storage_uri, seconds=seconds)
     return Source(
         await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),

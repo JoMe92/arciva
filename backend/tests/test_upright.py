@@ -172,7 +172,7 @@ async def test_import_with_a_model_that_nobody_may_read(
     assert upright.is_available()
     folder.chmod(0o644)
     try:
-        asset = await _import(add_photo, TestSessionLocal, _photo((620, 404)))
+        asset = await _import(add_photo, TestSessionLocal, _photo((624, 404)))
     finally:
         folder.chmod(0o755)
     assert asset.status == models.AssetStatus.READY

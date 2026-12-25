@@ -19,8 +19,11 @@ import asyncio
 import logging
 import math
 import re
+import secrets
+import time
 from collections import Counter, OrderedDict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -225,18 +228,53 @@ async def load_documents(
     return documents
 
 
+class Timer:
+    """Writes to the log how long each step of a search takes, but never the question."""
+
+    def __init__(self) -> None:
+        # Tells searches apart that run at the same time.
+        self._name = secrets.token_hex(2)
+
+    @contextmanager
+    def step(self, name: str) -> Iterator[None]:
+        start, result = time.perf_counter(), "failed after"
+        try:
+            yield
+            result = "took"
+        finally:
+            seconds = time.perf_counter() - start
+            logger.info("search %s: %s %s %.2f s", self._name, name, result, seconds)
+
+
 class _Search:
     """One question of an account, and who answers it."""
 
     def __init__(
-        self, db: AsyncSession, user_id: UUID, settings: SearchSettings
+        self, db: AsyncSession, user_id: UUID, settings: SearchSettings, timer: Timer
     ) -> None:
         self.db = db
+        self.timer = timer
         self.user_id = user_id
         self.embedding_key = settings.embedding_key
         self._chooser: Chooser = chooser_of(user_id, settings)
         self._refused: str | None = None
         self._service_answered = False
+        self._understanding: asyncio.Task[list[list[str]]] | None = None
+
+    def begin_to_understand(self, question: str) -> None:
+        """The answer takes seconds in which the photos can be compared."""
+        self._understanding = asyncio.create_task(_understand(self, question))
+
+    async def understand(self, question: str) -> list[list[str]]:
+        if self._understanding:
+            return await self._understanding
+        return await _understand(self, question)
+
+    async def end(self) -> None:
+        """Nothing goes on when the search ends early."""
+        if self._understanding:
+            self._understanding.cancel()
+            await asyncio.gather(self._understanding, return_exceptions=True)
 
     def service_failed(self, exc: text_service.Unavailable) -> None:
         logger.warning("search: %s", exc)
@@ -244,17 +282,19 @@ class _Search:
             self._refused = str(exc)
 
     async def ask(
-        self, *, instructions: str, text: str, schema: dict[str, Any]
+        self, purpose: str, *, instructions: str, text: str, schema: dict[str, Any]
     ) -> dict[str, Any]:
         question = {"instructions": instructions, "text": text, "schema": schema}
         try:
-            answer = await self._chooser.ask(**question)
+            with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
+                answer = await self._chooser.ask(**question)
             self._service_answered |= isinstance(self._chooser, ServiceChooser)
             return answer
         except text_service.Unavailable as exc:
             self.service_failed(exc)
         self._chooser = substitute_of(self.user_id)
-        return await self._chooser.ask(**question)
+        with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
+            return await self._chooser.ask(**question)
 
     async def nearest(
         self, question: str, documents: list[Document]
@@ -264,9 +304,10 @@ class _Search:
         if not self.embedding_key:
             return None
         try:
-            found = await nearest(
-                self.db, self.user_id, question, documents, self.embedding_key
-            )
+            with self.timer.step("AI, comparing the meaning"):
+                found = await nearest(
+                    self.db, self.user_id, question, documents, self.embedding_key
+                )
         except text_service.Unavailable as exc:
             self.service_failed(exc)
             return None
@@ -284,6 +325,7 @@ async def _understand(search: _Search, question: str) -> list[list[str]]:
         _understood.move_to_end(key)
         return known
     answer = await search.ask(
+        "understanding the question",
         instructions=_UNDERSTAND,
         text=f"Question: {question}",
         schema=_UNDERSTAND_SCHEMA,
@@ -307,6 +349,13 @@ def join_rankings(*rankings: Sequence[UUID]) -> list[UUID]:
     return sorted(points, key=points.__getitem__, reverse=True)
 
 
+async def _rank(
+    search: _Search, documents: list[Document], groups: Sequence[Sequence[str]]
+) -> list[UUID]:
+    with search.timer.step(f"preselection, ordering {len(documents)} descriptions"):
+        return await asyncio.to_thread(rank, documents, groups)
+
+
 async def _candidates(
     search: _Search,
     question: str,
@@ -320,10 +369,10 @@ async def _candidates(
     # The question itself may contain a name, or already be English.
     if near is not None:
         words = [[word] for word in question.split()]
-        rankings = [near, await asyncio.to_thread(rank, documents, words)]
+        rankings = [near, await _rank(search, documents, words)]
     else:
-        groups = [*await _understand(search, question), [question]]
-        rankings = [await asyncio.to_thread(rank, documents, groups)]
+        groups = [*await search.understand(question), [question]]
+        rankings = [await _rank(search, documents, groups)]
     by_id = {document.asset_id: document for document in documents}
     ranked = join_rankings(*rankings, [id_ for id_ in alike if id_ in by_id])
     return [by_id[id_] for id_ in ranked[:CANDIDATES]]
@@ -371,6 +420,23 @@ async def _count_photos(
     return await db.scalar(query) or 0
 
 
+async def _count_described(
+    db: AsyncSession, user_id: UUID, where: Sequence[ColumnElement[bool]]
+) -> int:
+    asset, analysis = models.Asset, models.PhotoAnalysis
+    query = (
+        select(func.count(asset.id))
+        .join(analysis, analysis.asset_id == asset.id)
+        .where(
+            asset.user_id == user_id,
+            asset.status == models.AssetStatus.READY,
+            analysis.description.is_not(None),
+            *where,
+        )
+    )
+    return await db.scalar(query) or 0
+
+
 async def _choose(
     search: _Search, question: str, documents: list[Document], alike: Sequence[UUID]
 ) -> list[UUID]:
@@ -383,6 +449,7 @@ async def _choose(
             f"{n}. {d.facts}: {d.text}" for n, d in enumerate(candidates, 1)
         )
         answer = await search.ask(
+            f"choosing from {len(candidates)} photos",
             instructions=_CHOOSE,
             text=f"Today is {date.today()}.\nQuestion: {question}\n\nPhotos:\n{photos}",
             schema=_CHOOSE_SCHEMA,
@@ -419,15 +486,40 @@ async def find_photos(
         ids = await _all_with(db, user_id, where)
         total = await _count_photos(db, user_id, where, videos=True)
         return Found(ids, total, more=total - len(ids), conditions=asked.conditions)
-    pictures = await picture_search.find_by_words(db, user_id, asked.idea, where)
-    if pictures is None and not may_ask:
+    timer = Timer()
+    search = None
+    if may_ask:
+        search = _Search(db, user_id, await search_settings.load(db, user_id), timer)
+        described = await _count_described(db, user_id, where)
+        # The model reads fewer descriptions as they are, and embeddings need no words.
+        if described > CANDIDATES and not search.embedding_key:
+            search.begin_to_understand(asked.idea)
+    try:
+        with timer.step("the whole search"):
+            return await _find_idea(db, user_id, asked, where, search, timer)
+    finally:
+        if search:
+            await search.end()
+
+
+async def _find_idea(
+    db: AsyncSession,
+    user_id: UUID,
+    asked: search_conditions.Asked,
+    where: Sequence[ColumnElement[bool]],
+    search: _Search | None,
+    timer: Timer,
+) -> Found:
+    """Without a `search`, no model may be asked."""
+    with timer.step("comparing the look"):
+        pictures = await picture_search.find_by_words(db, user_id, asked.idea, where)
+    if pictures is None and not search:
         raise NotSwitchedOn("Please switch on the AI functions first.")
     fitting, compared = pictures or ([], [])
-    documents = (
-        await load_documents(db, user_id, project_id, conditions=limits)
-        if may_ask
-        else []
-    )
+    documents = []
+    if search:
+        with timer.step("preselection, reading the descriptions"):
+            documents = await load_documents(db, user_id, conditions=where)
     known = {document.asset_id for document in documents}
     searched = len(known.union(compared))
     missed = max(0, await _count_photos(db, user_id, where) - searched)
@@ -436,8 +528,7 @@ async def find_photos(
     seen_only = [id_ for id_ in fitting if id_ not in known]
     if documents and _EXCLUDES.search(asked.idea):
         seen_only = []
-    if documents:
-        search = _Search(db, user_id, await search_settings.load(db, user_id))
+    if search and documents:
         # The answers take seconds and need no connection to the database.
         await db.close()
         try:

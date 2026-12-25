@@ -143,6 +143,17 @@ A search by meaning SHALL go on when the connection of whoever asked ends. The s
 - **WHEN** a search failed and the user tries again
 - **THEN** it is searched again
 
+### Requirement: Where the time of a search goes
+The log SHALL name the duration of each step of a search by meaning: comparing the look, the preselection, and each answer of an AI on its own, with the program or service that gave it. It MUST NOT contain the question or what is in the descriptions. If more descriptions are there than the AI reads and no embeddings are used, the AI SHALL turn the question into words while the photos are read and compared.
+
+#### Scenario: Slow search
+- **WHEN** a search by meaning was slow
+- **THEN** the log tells whether the preselection or an AI took the time
+
+#### Scenario: Failed answer
+- **WHEN** an AI gives no answer
+- **THEN** the log names the step and how long it took until then
+
 ### Requirement: Search by the look
 While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.
 

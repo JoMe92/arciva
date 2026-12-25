@@ -79,28 +79,54 @@ def stars_of(score: ColumnElement[int]) -> ColumnElement[int | None]:
 
 async def pick_limit(db: AsyncSession, user_id: UUID) -> int:
     """The score from which photos are picks. More good photos raise it."""
-    analysis = models.PhotoAnalysis
+    analysis, asset = models.PhotoAnalysis, models.Asset
     rows = await db.execute(
         select(analysis.score, func.count())
-        .join(models.Asset, models.Asset.id == analysis.asset_id)
+        .join(asset, asset.id == analysis.asset_id)
         .where(
             analysis.user_id == user_id,
-            analysis.score.is_not(None),
-            models.Asset.status == models.AssetStatus.READY,
+            analysis.score >= PICK_FROM,
+            asset.status == models.AssetStatus.READY,
         )
         .group_by(analysis.score)
         .order_by(analysis.score.desc())
     )
     counts = [tuple(row) for row in rows]
-    allowed = max(MIN_PICKS, math.ceil(sum(n for _, n in counts) * PICK_SHARE))
+    if not counts:
+        return 101
+    allowed = max(MIN_PICKS, math.ceil(await _count_scored(db, user_id) * PICK_SHARE))
     limit, better = 101, 0
     for score, count in counts:
         better += count
         # The very best stay picks, even if more of them are equal than allowed.
-        if score < PICK_FROM or (better > allowed and limit <= 100):
+        if better > allowed and limit <= 100:
             break
         limit = score
     return limit
+
+
+async def _count_scored(db: AsyncSession, user_id: UUID) -> int:
+    """Photos of the library with a score.
+
+    Looking up each of them takes long in a large library, but few are not shown.
+    """
+    analysis, asset = models.PhotoAnalysis, models.Asset
+    scored = select(func.count()).where(
+        analysis.user_id == user_id, analysis.score.is_not(None)
+    )
+    ready = models.AssetStatus.READY
+    others = [status for status in models.AssetStatus if status != ready]
+    in_trash = and_(asset.status == ready, asset.trashed_at.is_not(None))
+    hidden = 0
+    for not_shown in (in_trash, asset.status.in_(others)):
+        hidden += await db.scalar(
+            select(func.count())
+            .select_from(asset)
+            .join(analysis, analysis.asset_id == asset.id)
+            .where(asset.user_id == user_id, not_shown, analysis.score.is_not(None)),
+            execution_options={"include_deleted": True},
+        )
+    return await db.scalar(scored) - hidden
 
 
 async def load_suggestions(

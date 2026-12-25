@@ -1680,6 +1680,33 @@ class ImageHubAssetsPage(BaseModel):
     buckets: Optional[List[ImageHubDateBucket]] = None
 
 
+class CompactPhotoList(BaseModel):
+    """Thousands of photos with only what a grid needs before it shows them.
+
+    Each text is a Base64 encoded row of numbers, little-endian, with one entry for each
+    photo unless it says otherwise.
+    """
+
+    total: int = Field(..., description="Photos in the whole list")
+    count: int = Field(..., description="Photos in this answer")
+    ids: str = Field(..., description="16 bytes each")
+    times: str = Field(
+        ...,
+        description="Milliseconds since 1970, float64: the capture date as the camera"
+        " showed it, or the import date in UTC",
+    )
+    kinds: str = Field(
+        ...,
+        description="One byte: 0 JPEG, 1 RAW, 2 video, and 4 more if the time is that"
+        " of the import",
+    )
+    paired: str = Field(..., description="Positions of photos of a pair, uint32")
+    pairs: str = Field(..., description="The pairs of these photos, 16 bytes each")
+    members: str = Field(
+        ..., description="Positions of the photos in the project `member_of`, uint32"
+    )
+
+
 class PhotoChanges(BaseModel):
     until: UtcDatetime = Field(..., description="`since` of the next request")
     complete: bool = Field(..., description="False if everything has to be loaded")

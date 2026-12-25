@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
@@ -196,6 +197,8 @@ class Home:
     async def work_until(self, is_so, program=None, seconds=90):
         """Runs the program until something is as it should be."""
         program = program or self.program()
+        threads, loop = ThreadPoolExecutor(), asyncio.get_running_loop()
+        loop.set_default_executor(threads)
         task = asyncio.create_task(program.run())
         end = time.monotonic() + seconds
         try:
@@ -212,6 +215,10 @@ class Home:
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            # A thread goes on without its task, and Windows does not let the test change
+            # a file that it still reads.
+            loop.set_default_executor(ThreadPoolExecutor())
+            await asyncio.to_thread(threads.shutdown)
 
     async def seen(self) -> dict:
         answer = await self.owner.get("/v1/home-storage")

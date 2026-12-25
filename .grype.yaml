@@ -7,7 +7,6 @@
 #     reason: "Arciva does not use the function that is affected."
 # With `fix-state: unknown`, a vulnerability is reported again as soon as it has a fix.
 ignore:
-
   - vulnerability: CVE-2026-151019
     fix-state: unknown
     package:

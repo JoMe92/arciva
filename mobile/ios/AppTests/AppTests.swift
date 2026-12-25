@@ -63,6 +63,7 @@ final class AppTests: XCTestCase {
     }
 
     private func open(_ origin: String?) {
+        Server.saved = origin
         page = PageController(origin: origin) { [weak self] in self?.changes += 1 }
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
         window = UIWindow(windowScene: scene)

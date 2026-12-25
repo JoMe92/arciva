@@ -6,7 +6,16 @@ A small server that is always on, such as a Raspberry Pi, is good at keeping you
 - **Other computers are helpers.** They develop RAW photos, [recognise people and things](user-guide/suggestions.md#people-and-things) render the photos of an export, make films and merge photos. They get each photo only for as long as they work on it, and keep nothing.
 - **Nothing depends on a helper.** If it is switched off in the middle, another computer or the server does the photo again.
 
-Only the owner of the server sees and connects helpers.
+Only the owner of the server sees and connects helpers. This page has the details. The [user guide](user-guide/devices.md) explains the same in short.
+
+## What happens with a photo
+
+1. The helper asks the server for work. All connections start at the helper, so nothing has to be opened on it.
+2. The server reserves a photo for it, and sends the file.
+3. The helper calculates, and says again and again that it is still there. If the server hears nothing for 60 seconds, somebody else gets the photo.
+4. The helper sends the result. The server checks and stores it, unless it comes too late.
+
+Only the server writes to the database and to the disk with the photos. A helper never needs access to them, and it does not matter whether the photos are on the server, a USB disk or a NAS. While helpers finish photos, the server leaves this work to them.
 
 ## Connect a computer
 

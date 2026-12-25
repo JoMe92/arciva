@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultQuickFixState } from '../../quickFixState'
-import { coverDust, isDust } from '../dust'
+import { avoidDust, coverDust, isDust } from '../dust'
 import type { Repair, RetouchStep } from '../types'
 
 const repair = (x: number, y: number, extra: Partial<Repair> = {}): Repair => ({
@@ -49,5 +49,35 @@ describe('coverDust', () => {
   it('never makes more repairs than a photo can have', () => {
     const many = Array.from({ length: 600 }, (_, at) => spot(at / 600, 0.2, 0.9))
     expect(coverDust(state([repair(0.5, 0.9)]), many, 1, 1.5).retouch).toHaveLength(500)
+  })
+})
+
+describe('avoidDust', () => {
+  // Brighter to the right and dark at the bottom, 300 x 200.
+  const data = new Uint8ClampedArray(300 * 200 * 4).map((_, at) => {
+    const [x, y] = [Math.floor(at / 4) % 300, Math.floor(at / 1200)]
+    return at % 4 === 3 ? 255 : y > 130 ? 10 : 100 + x / 3
+  })
+  const photo = { data, width: 300, height: 200 } as ImageData
+  const stroke = { points: [0.5, 0.4], radius: 0.03, hardness: 0.5, opacity: 1, erase: false }
+
+  it('keeps a source without dust', () => {
+    expect(avoidDust(stroke, [0.1, 0], [spot(0.2, 0.2, 0.9)], photo)).toEqual([0.1, 0])
+  })
+
+  it('takes a clean place that looks like the surroundings instead', () => {
+    const [dx, dy] = avoidDust(stroke, [0.1, 0], [spot(0.6, 0.4, 0.3), spot(0.5, 0.4, 0.9)], photo)
+    expect(Math.hypot(dx - 0.1, (dy * 2) / 3)).toBeGreaterThan(0.04)
+    expect(Math.hypot(dx, (dy * 2) / 3)).toBeGreaterThan(0.04)
+    // In the same brightness, and not at the dark bottom.
+    expect(Math.abs(dx)).toBeLessThan(0.05)
+    expect(0.4 + dy).toBeLessThan(0.6)
+  })
+
+  it('keeps the source if there is dust everywhere', () => {
+    const everywhere = Array.from({ length: 900 }, (_, at) =>
+      spot((at % 30) / 30, Math.floor(at / 30) / 30, 0.9)
+    )
+    expect(avoidDust(stroke, [0.1, 0], everywhere, photo)).toEqual([0.1, 0])
   })
 })

@@ -22,7 +22,7 @@ import { findObject } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
-import { coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
+import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
 import {
   createMaskPart,
   freeName,
@@ -491,7 +491,11 @@ export function useLocalEdits({
         void work(
           async () => {
             const signal = new AbortController().signal
-            const offset = (await findHealSource(source, [stroke], signal)) ?? placeBeside(stroke)
+            let offset = (await findHealSource(source, [stroke], signal)) ?? placeBeside(stroke)
+            if (type === 'heal' && dust?.spots.length) {
+              const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
+              offset = avoidDust(stroke, offset, dust.spots, photo)
+            }
             setSession((prev) => {
               const base = prev?.assetId === assetId ? prev : session
               return { ...base, step: latest.current.state?.retouch.length ?? null }

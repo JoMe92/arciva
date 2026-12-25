@@ -46,6 +46,7 @@ class Program:
         options = {}
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        self.data_dir = data_dir
         self.log = data_dir.with_name(f"{data_dir.name}.log")
         log = self.log.open("ab")
         self.process = subprocess.Popen(
@@ -98,6 +99,10 @@ def start(tmp_path):
             program.process.wait()
         # Only shown if the test has failed.
         print(program.log.read_text(encoding="utf-8", errors="replace")[-20_000:])
+        # The reason why a photo could not be imported is only there.
+        log = program.data_dir / "logs" / "backend.log"
+        if log.is_file():
+            print(log.read_text(encoding="utf-8", errors="replace")[-20_000:])
 
 
 def _import(client: httpx.Client, data: bytes, name: str = "p.jpg") -> dict:

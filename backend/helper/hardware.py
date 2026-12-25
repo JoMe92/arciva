@@ -63,6 +63,9 @@ def hardware_address(server: str) -> str | None:
     """None if it is not known, for example with a VPN, which has no card."""
     try:
         ip = _own_ip(server)
+        if ip.startswith("127."):
+            # On this computer, without any card.
+            return None
         if sys.platform == "linux":
             found = _on_linux(ip)
         elif sys.platform == "win32":

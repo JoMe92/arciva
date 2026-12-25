@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -20,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import SessionLocal
-from ..storage import PosixStorage
+from ..storage import PosixStorage, replace_patiently
 from . import helpers, leases
 from .leases import Held
 
@@ -124,7 +123,7 @@ async def store(held: Held, result: Path) -> bool:
         if row is not None and row.state == WAITING:
             target = Path(row.target)
             if target.parent.is_dir():
-                await asyncio.to_thread(os.replace, result, target)
+                await asyncio.to_thread(replace_patiently, result, target)
                 row.state = DONE
         await db.commit()
     return True

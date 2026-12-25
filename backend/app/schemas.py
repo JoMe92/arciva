@@ -547,6 +547,30 @@ class UploadInitOut(BaseModel):
     known: bool = False
 
 
+class UploadsBeginIn(BaseModel):
+    # Without one, the photos go into the library only.
+    project_id: Optional[UUID] = None
+    files: list[UploadInitIn] = Field(min_length=1, max_length=50)
+
+
+class BegunUploadOut(BaseModel):
+    """Either an upload to go on with, a photo that is already there, or an error."""
+
+    upload: Optional[UploadInitOut] = None
+    # The account had the file. Nothing is left to do.
+    existing_id: Optional[UUID] = None
+    # Why this file cannot be sent. The others can.
+    error: Optional[str] = None
+    # 413 if the file is too large, 507 if there is no space left for it.
+    status: Optional[int] = None
+
+
+class UploadsBeginOut(BaseModel):
+    """In the order of the request."""
+
+    files: list[BegunUploadOut]
+
+
 class UploadStateOut(BaseModel):
     # The next request goes on from here.
     received: int

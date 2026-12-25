@@ -6,7 +6,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 
 import pytest
 from starlette.requests import ClientDisconnect
@@ -54,7 +54,7 @@ async def test_photo_is_imported_again_after_its_upload_broke_off(
     second, done = await send(data)
 
     assert done == {"status": "QUEUED", "asset_id": first}
-    queue.assert_awaited_once_with("ingest_asset", first)
+    queue.assert_awaited_once_with("ingest_asset", first, _job_id=ANY)
     assert PosixStorage.from_env().temp_path_for(first).read_bytes() == data
     async with TestSessionLocal() as db:
         asset = await db.get(models.Asset, uuid.UUID(first))
@@ -169,7 +169,7 @@ async def test_upload_goes_on_where_it_broke_off(begin, queue, TestSessionLocal)
 
     assert await upload.state() == {"received": len(data), "complete": True}
     assert (await upload.complete()).json() == {"status": "QUEUED"}
-    queue.assert_awaited_once_with("ingest_asset", upload.asset_id)
+    queue.assert_awaited_once_with("ingest_asset", upload.asset_id, _job_id=ANY)
     file = PosixStorage.from_env().temp_path_for(upload.asset_id)
     assert file.read_bytes() == data
 

@@ -1,7 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../../components/modals/ModalShell'
-import { droppedFiles, folderOf, pathOf } from '../../../shared/droppedFiles'
+import {
+  canReadFolders,
+  folderOf,
+  pathOf,
+  pickFolder,
+  readDropped,
+  readFolder,
+  takeDropped,
+  type Dropped,
+  type ReadOptions,
+} from '../../../shared/droppedFiles'
 import {
   extensionOf,
   isMediaFile,
@@ -15,14 +25,17 @@ import { isNative } from '../../../shared/native'
 import { formatBytes } from '../photoFacts'
 import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
+import ReadingFiles, { type Reading } from './ReadingFiles'
 import { CheckIcon, ChevronRightIcon } from './icons'
 
-type ChosenPhoto = { key: string; file: File; url: string; selected: boolean }
+type ChosenPhoto = { key: string; file: File; selected: boolean }
 
 export type ImportDialogProps = {
   /** Without one, the photos go into the library only. */
   projectId?: string
   projectName?: string
+  /** Folders that were dropped on the page, to begin with. */
+  dropped?: Dropped
   onClose: () => void
   /** Photos of this device to upload. */
   onFiles: (files: File[]) => void
@@ -30,16 +43,22 @@ export type ImportDialogProps = {
   onAdded?: () => void
 }
 
-const pill = 'h-11 rounded-full border px-5 text-[14px]'
-const quiet = `${pill} border-[var(--border,#E1D3B9)]`
-const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
-
 const keyOf = (file: File) => [pathOf(file), file.size, file.lastModified].join('/')
 
 function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => void }) {
   // Not every browser can show every format that can be imported.
-  const { file, url, selected } = photo
+  const { file, selected } = photo
   const [failed, setFailed] = useState(() => isVideoFile(file.name))
+  // Only for photos that are shown: a folder can have tens of thousands.
+  const showFile = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (!image) return
+      const url = URL.createObjectURL(file)
+      image.src = url
+      return () => URL.revokeObjectURL(url)
+    },
+    [file]
+  )
   return (
     <button
       type="button"
@@ -58,7 +77,7 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
         </span>
       ) : (
         <img
-          src={url}
+          ref={showFile}
           alt=""
           loading="lazy"
           decoding="async"
@@ -93,6 +112,38 @@ function groupByFolder(photos: ChosenPhoto[]): ChosenFolder[] {
 }
 
 const tiles = 'grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2'
+
+const SHOWN_AT_ONCE = 120
+
+/** Each tile loads a whole photo, so the browser would stand still with thousands of them. */
+function PhotoTiles({
+  photos,
+  onToggle,
+}: {
+  photos: ChosenPhoto[]
+  onToggle: (photo: ChosenPhoto) => void
+}) {
+  const [shown, setShown] = useState(SHOWN_AT_ONCE)
+  const hidden = photos.length - shown
+  return (
+    <>
+      <div className={tiles}>
+        {photos.slice(0, shown).map((photo) => (
+          <PhotoTile key={photo.key} photo={photo} onToggle={() => onToggle(photo)} />
+        ))}
+      </div>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShown(shown + 2 * SHOWN_AT_ONCE)}
+          className="btn btn--plain mt-2 w-full"
+        >
+          Show more ({hidden.toLocaleString('en')} left)
+        </button>
+      ) : null}
+    </>
+  )
+}
 
 /** A whole year has too many photos to show, so they are only shown on request. */
 function FolderRow({
@@ -144,10 +195,8 @@ function FolderRow({
         </button>
       </div>
       {open ? (
-        <div className={`${tiles} px-3 pb-3`}>
-          {photos.map((photo) => (
-            <PhotoTile key={photo.key} photo={photo} onToggle={() => onToggle(photo)} />
-          ))}
+        <div className="px-3 pb-3">
+          <PhotoTiles photos={photos} onToggle={onToggle} />
         </div>
       ) : null}
     </li>
@@ -158,6 +207,7 @@ function FolderRow({
 export default function ImportDialog({
   projectId,
   projectName,
+  dropped,
   onClose,
   onFiles,
   onAdded,
@@ -172,16 +222,12 @@ export default function ImportDialog({
   const [dragging, setDragging] = useState(false)
   const filesRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
-  const urls = useRef<string[]>([])
   const [touch] = useState(isTouchDevice)
-
-  useEffect(
-    () => () => {
-      urls.current.forEach((url) => URL.revokeObjectURL(url))
-      urls.current = []
-    },
-    []
+  const [reading, setReading] = useState<Reading | null>(() =>
+    dropped ? { by: 'page', found: 0, folder: '' } : null
   )
+  const [folderHint, setFolderHint] = useState<string | null>(null)
+  const readingRef = useRef<AbortController | null>(null)
 
   const chosen = useMemo(() => photos.filter((photo) => photo.selected), [photos])
   const size = useMemo(() => chosen.reduce((sum, { file }) => sum + file.size, 0), [chosen])
@@ -194,37 +240,95 @@ export default function ImportDialog({
       )
     )
 
-  const add = (files: File[], failed: string[] = []) => {
+  const add = useCallback((files: File[], failed: string[] = []) => {
     setUnreadable(failed)
     if (!files.length) return
-    const known = new Set(photos.map((photo) => photo.key))
     const usable = files.filter(isMediaFile)
-    const added: ChosenPhoto[] = []
-    for (const file of usable) {
-      const key = keyOf(file)
-      if (known.has(key)) continue
-      known.add(key)
-      const url = URL.createObjectURL(file)
-      urls.current.push(url)
-      added.push({ key, file, url, selected: true })
-    }
     setLeftOut(files.length - usable.length)
-    setPhotos([...photos, ...added])
+    setPhotos((before) => {
+      const known = new Set(before.map((photo) => photo.key))
+      const added: ChosenPhoto[] = []
+      for (const file of usable) {
+        const key = keyOf(file)
+        if (known.has(key)) continue
+        known.add(key)
+        added.push({ key, file, selected: true })
+      }
+      return [...before, ...added]
+    })
+  }, [])
+
+  /** Reads folders, and shows how far it is. */
+  const read = useCallback(
+    async (readFiles: (options: ReadOptions) => Promise<File[]>) => {
+      readingRef.current?.abort()
+      const control = new AbortController()
+      readingRef.current = control
+      const failed: string[] = []
+      let shownAt = 0
+      try {
+        const files = await readFiles({
+          signal: control.signal,
+          onUnreadable: (path) => failed.push(path),
+          onProgress: (found, folder) => {
+            const now = performance.now()
+            if (now - shownAt < 100 || control.signal.aborted) return
+            shownAt = now
+            setReading({ by: 'page', found, folder })
+          },
+        })
+        if (control.signal.aborted) return
+        add(files, failed)
+        if (!files.some(isMediaFile))
+          setFolderHint('There are no photos or videos in what you chose.')
+      } catch (error) {
+        if (control.signal.aborted) return
+        console.error(error)
+        setFolderHint('The folder could not be read. Drop it here instead.')
+      }
+      setReading(null)
+    },
+    [add]
+  )
+
+  useEffect(() => {
+    let closed = false
+    void Promise.resolve(dropped).then((taken) => {
+      if (taken && !closed) void read((options) => readDropped(taken, options))
+    })
+    return () => {
+      closed = true
+      readingRef.current?.abort()
+    }
+  }, [dropped, read])
+
+  const stopReading = () => {
+    readingRef.current?.abort()
+    setReading(null)
   }
 
   const clear = () => {
-    urls.current.forEach((url) => URL.revokeObjectURL(url))
-    urls.current = []
     setPhotos([])
     setLeftOut(0)
     setUnreadable([])
   }
 
   const pick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setReading(null)
+    setFolderHint(null)
     add(Array.from(event.target.files ?? []))
     // Choosing the same files again is a change, too.
     event.target.value = ''
   }
+
+  const prepareFolderInput = useCallback((input: HTMLInputElement | null) => {
+    folderRef.current = input
+    if (!input) return
+    input.setAttribute('webkitdirectory', '')
+    const cancelled = () => setReading(null)
+    input.addEventListener('cancel', cancelled)
+    return () => input.removeEventListener('cancel', cancelled)
+  }, [])
 
   if (fromLibrary && projectId) {
     return (
@@ -258,7 +362,28 @@ export default function ImportDialog({
   }
 
   const chooseFiles = () => filesRef.current?.click()
-  const chooseFolder = () => folderRef.current?.click()
+  const chooseFolder = async () => {
+    setFolderHint(null)
+    if (!canReadFolders()) {
+      folderRef.current?.click()
+      // From here on, the browser tells nothing until it has read every file.
+      setReading({ by: 'browser' })
+      return
+    }
+    try {
+      const folder = await pickFolder()
+      if (!folder) {
+        // Some browsers also say so when they do not hand over a chosen folder.
+        setFolderHint('No folder was opened. If you chose one, drop it here instead.')
+        return
+      }
+      setReading({ by: 'page', found: 0, folder: folder.name })
+      await read((options) => readFolder(folder, options))
+    } catch (error) {
+      console.error(error)
+      setFolderHint('The browser cannot open this folder. Drop it here instead.')
+    }
+  }
   const source =
     'flex min-h-20 w-full flex-col justify-center gap-1 rounded-2xl border border-[var(--border,#E1D3B9)] px-4 py-3 text-left hover:border-[var(--text,#1F1E1B)]'
 
@@ -275,51 +400,59 @@ export default function ImportDialog({
       onDrop={(event) => {
         event.preventDefault()
         setDragging(false)
-        const failed: string[] = []
-        void droppedFiles(event.dataTransfer, (path) => failed.push(path)).then((files) =>
-          add(files, failed)
-        )
+        setFolderHint(null)
+        const taken = takeDropped(event.dataTransfer)
+        if (taken.hasFolder) setReading({ by: 'page', found: 0, folder: '' })
+        void read((options) => readDropped(taken, options))
       }}
     >
       <ModalShell
         title="Import photos"
         onClose={onClose}
         footerLeft={
-          photos.length ? (
-            <button type="button" onClick={clear} className={quiet}>
+          reading ? null : photos.length ? (
+            <button type="button" onClick={clear} className="btn btn--secondary">
               Back
             </button>
           ) : null
         }
         footerRight={
-          photos.length ? (
+          reading ? (
+            <button type="button" onClick={stopReading} className="btn btn--secondary">
+              Cancel
+            </button>
+          ) : photos.length ? (
             <button
               type="button"
               disabled={!chosen.length}
               onClick={() => onFiles(chosen.map(({ file }) => file))}
-              className={primary}
+              className="btn btn--primary"
             >
               Import {mediaLabel(chosen.map(({ file }) => file.name))}
             </button>
           ) : (
-            <button type="button" onClick={onClose} className={quiet}>
+            <button type="button" onClick={onClose} className="btn btn--secondary">
               Cancel
             </button>
           )
         }
       >
-        {photos.length ? (
+        {reading ? (
+          <ReadingFiles reading={reading} />
+        ) : photos.length ? (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-x-3 text-[13px]">
               <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
-                  : `${chosen.length} of ${photos.length}`}{' '}
+                  : `${chosen.length.toLocaleString('en')} of ${photos.length.toLocaleString('en')}`}{' '}
                 · {formatBytes(size)}
               </p>
               <button
                 type="button"
-                onClick={folders.some(({ path }) => path) ? chooseFolder : chooseFiles}
+                onClick={() =>
+                  folders.some(({ path }) => path) ? void chooseFolder() : chooseFiles()
+                }
                 className="h-control px-1 font-semibold"
               >
                 Add more
@@ -354,11 +487,7 @@ export default function ImportDialog({
                 ))}
               </ul>
             ) : (
-              <div className={tiles}>
-                {photos.map((photo) => (
-                  <PhotoTile key={photo.key} photo={photo} onToggle={() => toggle(photo)} />
-                ))}
-              </div>
+              <PhotoTiles photos={photos} onToggle={toggle} />
             )}
           </>
         ) : (
@@ -370,7 +499,7 @@ export default function ImportDialog({
               </span>
             </button>
             {touch ? null : (
-              <button type="button" onClick={chooseFolder} className={source}>
+              <button type="button" onClick={() => void chooseFolder()} className={source}>
                 <span className="text-subhead">A whole folder</span>
                 <span className="text-footnote text-text-muted">
                   With all folders in it, such as a year with its months
@@ -400,20 +529,25 @@ export default function ImportDialog({
             )}
           </div>
         )}
+        {folderHint && !reading ? (
+          <p role="status" className="message mt-3">
+            {folderHint}
+          </p>
+        ) : null}
         {cardError ? (
           <p role="alert" className="field-error mt-3">
             {cardError}
           </p>
         ) : null}
-        {leftOut ? (
+        {leftOut && !reading ? (
           <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
             {leftOut === 1
               ? '1 file is no photo or video and was'
-              : `${leftOut} files are no photos or videos and were`}{' '}
+              : `${leftOut.toLocaleString('en')} files are no photos or videos and were`}{' '}
             left out.
           </p>
         ) : null}
-        {unreadable.length ? (
+        {unreadable.length && !reading ? (
           <p role="alert" className="mt-3 break-words text-footnote text-danger">
             Could not be read: {unreadable.slice(0, 3).join(', ')}
             {unreadable.length > 3 ? ` and ${unreadable.length - 3} more` : ''}
@@ -435,10 +569,7 @@ export default function ImportDialog({
         onChange={pick}
       />
       <input
-        ref={(input) => {
-          folderRef.current = input
-          input?.setAttribute('webkitdirectory', '')
-        }}
+        ref={prepareFolderInput}
         type="file"
         multiple
         hidden

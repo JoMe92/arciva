@@ -234,6 +234,7 @@ def create_app() -> FastAPI:
             yield
             exports.cancel()
             await annotations.finish_writing()
+            await jobs.close()
             return
         from backend.worker.local import LocalJobs
 

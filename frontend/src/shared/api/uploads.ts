@@ -1,5 +1,5 @@
 import { requireBase } from './base'
-import { errorFrom } from './request'
+import { errorFrom, request } from './request'
 import { send } from './send'
 
 export type InitUploadPayload = {
@@ -30,11 +30,61 @@ type InitAnswer = {
 export type PutUploadResponse = {
   ok: boolean
   bytes: number
+  /** Only if the upload is finished with it, see `CompleteUploadResponse`. */
+  status?: string
+}
+
+/** Either an upload to go on with, a photo that is already there, or why it cannot be sent. */
+export type BegunUpload = {
+  upload?: InitUploadResponse
+  existingId?: string
+  error?: string
+  /** Of the error: 413 if the file is too large, 507 if there is no space left for it. */
+  status?: number
 }
 
 export type CompleteUploadResponse = {
   status: string
   assetId?: string
+}
+
+const fromAnswer = (data: InitAnswer): InitUploadResponse => ({
+  assetId: data.asset_id,
+  uploadToken: data.upload_token,
+  maxBytes: data.max_bytes,
+  known: data.known ?? false,
+})
+
+/** Announces up to 50 files at once. The answer has the same order. */
+export async function beginUploads(
+  files: InitUploadPayload[],
+  projectId?: string
+): Promise<BegunUpload[]> {
+  type Answer = {
+    upload?: InitAnswer | null
+    existing_id?: string | null
+    error?: string | null
+    status?: number | null
+  }
+  const { files: begun } = await request<{ files: Answer[] }>('/v1/uploads/begin', {
+    method: 'POST',
+    body: JSON.stringify({
+      project_id: projectId,
+      files: files.map(({ filename, sizeBytes, mimeType, folder, sha256 }) => ({
+        filename,
+        size_bytes: sizeBytes,
+        mime: mimeType,
+        folder,
+        sha256,
+      })),
+    }),
+  })
+  return begun.map(({ upload, existing_id, error, status }) => ({
+    upload: upload ? fromAnswer(upload) : undefined,
+    existingId: existing_id ?? undefined,
+    error: error ?? undefined,
+    status: status ?? undefined,
+  }))
 }
 
 export async function initUpload(
@@ -56,13 +106,7 @@ export async function initUpload(
 
   if (!res.ok) throw await errorFrom(res)
 
-  const data = (await res.json()) as InitAnswer
-  return {
-    assetId: data.asset_id,
-    uploadToken: data.upload_token,
-    maxBytes: data.max_bytes,
-    known: data.known ?? false,
-  }
+  return fromAnswer((await res.json()) as InitAnswer)
 }
 
 export async function initDirectUpload(payload: InitUploadPayload): Promise<InitUploadResponse> {
@@ -81,13 +125,7 @@ export async function initDirectUpload(payload: InitUploadPayload): Promise<Init
 
   if (!res.ok) throw await errorFrom(res)
 
-  const data = (await res.json()) as InitAnswer
-  return {
-    assetId: data.asset_id,
-    uploadToken: data.upload_token,
-    maxBytes: data.max_bytes,
-    known: data.known ?? false,
-  }
+  return fromAnswer((await res.json()) as InitAnswer)
 }
 
 /** How many bytes the server has of a file whose upload broke off. */
@@ -101,13 +139,17 @@ export async function receivedBytes(assetId: string, token: string): Promise<num
   return ((await res.json()) as { received: number }).received
 }
 
-/** Sends a file, or with an offset only the rest of it. */
+/**
+ * Sends a file, or with an offset only the rest of it. With `finish`, the server begins to
+ * process it at once, and `completeUpload` is not needed.
+ */
 export function putUpload(
   assetId: string,
   file: Blob,
   token: string,
   onProgress?: (sent: number) => void,
-  offset = 0
+  offset = 0,
+  finish = false
 ): Promise<PutUploadResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -115,6 +157,7 @@ export function putUpload(
     xhr.withCredentials = true
     xhr.setRequestHeader('X-Upload-Token', token)
     if (offset) xhr.setRequestHeader('Upload-Offset', String(offset))
+    if (finish) xhr.setRequestHeader('Upload-Finish', 'true')
 
     xhr.upload.onprogress = (event) => onProgress?.(offset + event.loaded)
 
@@ -131,7 +174,11 @@ export function putUpload(
 
       try {
         const payload = JSON.parse(xhr.responseText || '{}')
-        resolve({ ok: Boolean(payload.ok), bytes: Number(payload.bytes) || file.size })
+        resolve({
+          ok: Boolean(payload.ok),
+          bytes: Number(payload.bytes) || file.size,
+          status: payload.status,
+        })
       } catch {
         resolve({ ok: true, bytes: file.size })
       }

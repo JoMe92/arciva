@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchProcessingState } from '../../../shared/api/processing'
-import { forgetImport, retryImport, useImport } from '../importPhotos'
+import { useQueryClient } from '@tanstack/react-query'
+import { forgetImport, resumeImport, retryImport, useImport } from '../importPhotos'
+import { haltText, showQueue, useQueueOpen, useServerState } from '../importProgress'
 import { useProgressSlot } from '../progressSlot'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY, useAi } from '../../ai/useAi'
+import ImportBar from './ImportBar'
+import ImportQueueDialog from './ImportQueueDialog'
 import ProgressButton from './ProgressButton'
 
 const SHOWN_NAMES = 3
-const CHECK_MS = 3000
 const READY_VISIBLE_MS = 8000
 /** Long enough to read that the page has to stay open. */
 const INTRO_MS = 7000
@@ -27,21 +28,11 @@ const readSeen = (): string[] => {
   }
 }
 
-/** Shows on every page how far the import is, and what did not arrive. */
-export default function ImportStatus() {
+function ImportCard() {
   const queryClient = useQueryClient()
   const state = useImport()
   const uploading = state?.running ?? false
-  const {
-    data: server,
-    dataUpdatedAt,
-    refetch,
-  } = useQuery({
-    queryKey: ['processing-state'],
-    queryFn: fetchProcessingState,
-    refetchInterval: (query) =>
-      state || query.state.data?.waiting || query.state.data?.uploading ? CHECK_MS : false,
-  })
+  const { data: server, dataUpdatedAt, refetch } = useServerState()
   const waiting = server?.waiting ?? 0
 
   /** The most photos that waited, to tell how many of them are ready. */
@@ -110,9 +101,12 @@ export default function ImportStatus() {
               ? 'ready'
               : null
   const { total = 0, done = 0, known = 0 } = state ?? {}
+  const halt = phase === 'sending' ? (state?.halt ?? null) : null
+  const left = total - done - failed.length
   const timeLeft = useTimeLeft(
-    phase === 'sending' || phase === 'preparing' ? `${phase} ${round}` : null,
-    phase === 'sending' ? 100 - (state?.percent ?? 0) : waiting,
+    (phase === 'sending' && !halt) || phase === 'preparing' ? `${phase} ${round}` : null,
+    // Bytes, as one percent of a large import can take many minutes.
+    phase === 'sending' ? (state?.bytesLeft ?? 0) : waiting,
     dataUpdatedAt
   )
   // One ring is enough: the photos come first, then what the AI finds in them.
@@ -124,15 +118,20 @@ export default function ImportStatus() {
   const stopped = phase === 'preparing' && (server?.running === false || isAway)
   const inHeader = slot !== null && (phase === 'sending' || phase === 'preparing')
   // Comes back in the next phase or when more photos are added.
-  const view = `${phase} ${round}`
+  const view = `${phase} ${round} ${halt?.by ?? ''}`
   const open =
     chosen?.view === view
       ? chosen.open
-      : !inHeader || stopped || (phase === 'sending' && introduced !== round)
+      : !inHeader ||
+        stopped ||
+        (halt !== null && halt.by !== 'user') ||
+        (phase === 'sending' && introduced !== round)
   if (!open && !inHeader) return null
   const elsewhere = !uploading && (server?.uploading ?? 0) > 0
   const title = {
-    sending: `Importing ${Math.min(done + failed.length + 1, total)} of ${total}`,
+    sending: halt
+      ? `Import paused, ${left.toLocaleString('en')} left`
+      : `Importing ${Math.min(done + failed.length + 1, total).toLocaleString('en')} of ${total.toLocaleString('en')}`,
     failed: `${countLabel(failed.length)} not imported`,
     preparing: stopped
       ? `${countLabel(waiting)} waiting`
@@ -147,7 +146,7 @@ export default function ImportStatus() {
       : `${known} of them ${known === 1 ? 'was' : 'were'} already in your library`
     : null
   const note = {
-    sending: 'Keep this page open until all photos are uploaded.',
+    sending: halt ? haltText(halt) : 'Keep this page open until all photos are uploaded.',
     failed: null,
     preparing: stopped
       ? isAway
@@ -183,19 +182,10 @@ export default function ImportStatus() {
         <div className="min-w-0 flex-1 py-1">
           <p className="font-semibold">{title}</p>
           {percent !== null ? (
-            <div
-              role="progressbar"
-              aria-label={phase === 'sending' ? 'Uploaded photos' : 'Prepared photos'}
-              aria-valuenow={percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="my-1 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]"
-            >
-              <div
-                className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
+            <ImportBar
+              percent={percent}
+              label={phase === 'sending' ? 'Uploaded photos' : 'Prepared photos'}
+            />
           ) : null}
           {percent !== null && timeLeft ? (
             <p className="text-xs font-medium">{timeLeft[0].toUpperCase() + timeLeft.slice(1)}</p>
@@ -215,6 +205,22 @@ export default function ImportStatus() {
           ×
         </button>
       </div>
+      {phase === 'sending' || phase === 'failed' ? (
+        <div className="-ml-3 flex flex-wrap">
+          <button
+            type="button"
+            onClick={() => showQueue(true)}
+            className="btn btn--plain btn--compact"
+          >
+            Show queue
+          </button>
+          {halt ? (
+            <button type="button" onClick={resumeImport} className="btn btn--plain btn--compact">
+              Go on
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {phase === 'failed' || phase === 'broken' ? (
         <p className="break-words pb-1 pr-3 text-xs font-semibold">
           {names.join(', ')}
@@ -242,8 +248,8 @@ export default function ImportStatus() {
         ? createPortal(
             <ProgressButton
               percent={percent ?? 0}
-              text={phase === 'sending' ? `${percent} %` : waiting.toLocaleString('en')}
-              unit={phase === 'sending' ? '' : stopped ? ' waiting' : ' left'}
+              text={(phase === 'sending' ? left : waiting).toLocaleString('en')}
+              unit={stopped ? ' waiting' : halt ? ' paused' : ' left'}
               label={[title, percent !== null && timeLeft].filter(Boolean).join(', ')}
               open={open}
               onClick={() => setChosen({ view, open: !open })}
@@ -253,6 +259,19 @@ export default function ImportStatus() {
         : null}
       {analysis}
       {card}
+    </>
+  )
+}
+
+/** Shows on every page how far the import is, and what did not arrive. */
+export default function ImportStatus() {
+  const queueOpen = useQueueOpen()
+  // It is not open any more for the next login.
+  useEffect(() => () => showQueue(false), [])
+  return (
+    <>
+      <ImportCard />
+      {queueOpen ? <ImportQueueDialog onClose={() => showQueue(false)} /> : null}
     </>
   )
 }

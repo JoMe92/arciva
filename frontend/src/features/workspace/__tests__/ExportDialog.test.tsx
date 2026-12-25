@@ -59,6 +59,26 @@ describe('ExportDialog', () => {
     vi.unstubAllGlobals()
   })
 
+  it('waits until all photos are known', () => {
+    const dialog = (incomplete: boolean) => (
+      <ExportDialog
+        isOpen
+        photos={[photo('a'), photo('b')]}
+        everything
+        incomplete={incomplete}
+        projectId="project"
+        onClose={() => {}}
+      />
+    )
+    const { rerender } = render(dialog(true))
+    expect(screen.getByText(/Not all photos are loaded yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/2 photos/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+    rerender(dialog(false))
+    expect(screen.getByText('Export all 2 photos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled()
+  })
+
   it('names what will be exported', () => {
     open([photo('a'), photo('b')], true)
     expect(screen.getByRole('dialog', { name: 'Export all 2 photos' })).toBeTruthy()

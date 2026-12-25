@@ -101,13 +101,13 @@ export function GridView({
         place={place}
         handle={handle}
         listKey={listKey}
+        itemKey={(photo) => photo.id}
         pinch
       >
         {(p, idx, passing, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           const tile = (
             <button
-              key={p.id}
               data-grid-index={idx}
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
@@ -141,7 +141,7 @@ export function GridView({
             </button>
           )
           return p.stack ? (
-            <div key={p.id} className="relative grid">
+            <div className="relative grid">
               {tile}
               <StackButton
                 photo={p}
@@ -167,10 +167,10 @@ export function GridView({
       place={place}
       handle={handle}
       listKey={listKey}
+      itemKey={(photo) => photo.id}
     >
       {(p, idx, passing) => (
         <div
-          key={p.id}
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
@@ -498,6 +498,7 @@ export function DetailView({
   photoRatio,
   quickFixState,
   adjusting = false,
+  editing = false,
   compact = false,
   photoOnly = false,
   onPhotoOnlyChange,
@@ -532,6 +533,8 @@ export function DetailView({
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
+  /** The sliders are on the screen. */
+  editing?: boolean
   compact?: boolean
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
@@ -930,7 +933,8 @@ export function DetailView({
   const { rendered: newest, error: renderError } = useQuickFixRenderer(
     workerAsset,
     cur ? quickFixPayload : null,
-    adjusting
+    adjusting,
+    editing
   )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 

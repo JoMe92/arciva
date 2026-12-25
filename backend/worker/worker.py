@@ -34,19 +34,28 @@ from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_s
 from backend.app.services import (
     accounts,
     annotations,
+    backups,
     broken_photos,
     creations,
     edit_images,
+    fresh_originals,
     galleries,
+    helpers,
     jobs,
+    leases,
     lookup_tables,
+    lost_previews,
     modern_photos,
     original_places,
     photo_merges,
+    shared_work,
     project_backup,
     security_events,
+    statistics,
     videos,
+    waking,
 )
+from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
@@ -728,6 +737,10 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", str(asset_ids[-1]))
 
 
+#: Setting that says that there is nothing left to correct.
+DATES_CORRECTED = "capture_dates_corrected"
+
+
 async def correct_capture_dates(ctx):
     """Photos imported before 0.15 may have the date of their last change."""
     tags = [
@@ -760,8 +773,17 @@ async def correct_capture_dates(ctx):
             )
             corrected += result.rowcount
         await db.commit()
+        # Photos imported since then have the right date. Without this note, every start
+        # of the worker would read the metadata of all photos.
+        await set_app_setting(db, DATES_CORRECTED, True)
+        await db.commit()
     if corrected:
         logger.info("correct_capture_dates: corrected=%s", corrected)
+
+
+async def refresh_statistics(ctx):
+    """Keep the database fast while the library grows."""
+    await statistics.refresh()
 
 
 async def index_photos(ctx):
@@ -834,16 +856,30 @@ async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
-    await ctx["redis"].enqueue_job("correct_capture_dates")
+    async with SessionLocal() as db:
+        dates_corrected = await get_app_setting(db, DATES_CORRECTED)
+    if not dates_corrected:
+        await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
+    # Whatever this server had in work when it ended.
+    async with SessionLocal() as db:
+        await leases.end_all_of(db, None)
+        await leases.try_again(db, helpers.DEVELOP)
+        known = list(await db.scalars(select(models.Lease.id)))
+    await asyncio.to_thread(shared_work.delete_other_files, known)
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
+    ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
+    ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
+    ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -878,7 +914,18 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
+_LOOPS = (
+    "analysis",
+    "vectors",
+    "originals",
+    "places",
+    "development",
+    "scan",
+    "backups",
+    "previews",
+    "waking",
+    "fresh",
+)
 
 
 async def shutdown(ctx):
@@ -900,6 +947,7 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        refresh_statistics,
         delete_expired_photos,
         delete_accounts,
     ]
@@ -911,7 +959,11 @@ class WorkerSettings:
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
     # processing takes.
     poll_delay = 0.1
-    cron_jobs = [cron(delete_expired_photos, hour=4, minute=0)]
+    cron_jobs = [
+        cron(delete_expired_photos, hour=4, minute=0),
+        # A large import can multiply the library within hours.
+        cron(refresh_statistics, minute=30),
+    ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS
     on_startup = startup_with_redis

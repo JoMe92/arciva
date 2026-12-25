@@ -1,4 +1,4 @@
-# ADR-0013 — Edits Contain the Values of Own Color Profiles
+# ADR-0015 — Edits Contain the Values of Own Color Profiles
 
 **Status**: Accepted (2026-12-25).
 

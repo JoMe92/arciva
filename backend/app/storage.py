@@ -8,6 +8,7 @@ import os
 import shutil
 
 from .deps import get_settings
+from .files import replace_patiently
 from .originals import OriginalsLocation, OriginalsUnavailable, location_for
 
 logger = logging.getLogger("arciva.storage")
@@ -50,7 +51,7 @@ def copy_checked(source: Path, target: Path) -> None:
                 os.posix_fadvise(writer.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
         if _checksum(partial) != digest.hexdigest():
             raise OSError(f"The copy of {source.name} differs from the file.")
-        os.replace(partial, target)
+        replace_patiently(partial, target)
     finally:
         try:
             partial.unlink(missing_ok=True)
@@ -178,8 +179,12 @@ class PosixStorage:
         Raises OriginalsUnavailable, or OSError if the copy fails.
         """
         self.location.check_now()
+        # Without this, the file can be empty after a power failure, although the
+        # library knows the photo.
+        with received.open("rb+") as file:
+            os.fsync(file.fileno())
         try:
-            os.replace(received, target)
+            replace_patiently(received, target)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise

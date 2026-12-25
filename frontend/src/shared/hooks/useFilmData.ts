@@ -11,7 +11,8 @@ export function useFilmData({
   notify,
   pushStep,
 }: {
-  refresh: () => Promise<unknown> | void
+  /** Gets the photos that changed. */
+  refresh: (ids: string[]) => Promise<unknown> | void
   notify: (notice: { message: string; step?: Step }) => void
   pushStep?: (step: Step) => void
 }) {
@@ -33,7 +34,7 @@ export function useFilmData({
               film: undo ? previous : film,
             }))
           )
-          await refresh()
+          await refresh([...changedIds])
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
@@ -46,7 +47,7 @@ export function useFilmData({
         redo: put(false, `Film data of ${photos(count)} changed.`),
       }
       pushStep?.(step)
-      await refresh()
+      await refresh([...changedIds])
       notify({ message: `Film data of ${photos(count)} changed.`, step })
     },
     [notify, pushStep, refresh]

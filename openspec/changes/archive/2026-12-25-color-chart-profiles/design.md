@@ -4,7 +4,7 @@ State of the research: 24 December 2026. It was built on 25 December 2026. Where
 
 | Concept | Built |
 | --- | --- |
-| Edits refer to profiles, which never change | Edits contain the values, so profiles can be changed and deleted. See [ADR-0013](../../../../../docs/architecture/adrs/ADR-0013-values-in-edits.md) |
+| Edits refer to profiles, which never change | Edits contain the values, so profiles can be changed and deleted. See [ADR-0015](../../../../../docs/architecture/adrs/ADR-0015-values-in-edits.md) |
 | Tables `color_charts` and `color_profiles` | `color_profiles` with the measured charts in it, and `lookup_tables` |
 | `POST /v1/color-profiles/calibration` | Part of the answer of `color-chart`, as it needs no time |
 | Reading `.cube` files is left out | Built, with `.3dl` and HaldCLUT, and tables from edits |

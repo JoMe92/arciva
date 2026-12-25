@@ -173,6 +173,10 @@ export function renderPhoto(
   })
 }
 
+/** Loads a photo that has no edits yet, so the first move of a slider does not wait for it. */
+export const loadPhoto = (source: PhotoSource, signal: AbortSignal): Promise<void> =>
+  withPhoto(source, {}, signal, async () => undefined)
+
 /** At most this many masks and patches stay in the worker while thumbnails are rendered. */
 const MAX_THUMB_IMAGES = 24
 

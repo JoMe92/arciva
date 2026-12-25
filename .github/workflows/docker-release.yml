@@ -50,6 +50,8 @@ jobs:
 
   publish:
     needs: frontend
+    outputs:
+      image: ${{ steps.published.outputs.image }}
     permissions:
       contents: read
       packages: write
@@ -121,3 +123,21 @@ jobs:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+      - name: Name the published image
+        id: published
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "image=$IMAGE_NAME@$DIGEST" >> "$GITHUB_OUTPUT"
+
+  sbom:
+    name: SBOM
+    needs: publish
+    permissions:
+      contents: write
+      packages: read
+      security-events: write
+    uses: ./.github/workflows/sbom.yml
+    with:
+      image: ${{ needs.publish.outputs.image }}
+      release: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}

@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    SecretStr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -39,6 +40,8 @@ class UserOut(BaseModel):
     email: EmailStr
     is_owner: bool = False
     second_factor: bool = False
+    # The server requires one, so nothing else works before it is set up.
+    second_factor_missing: bool = False
 
 
 class MeOut(UserOut):
@@ -148,6 +151,10 @@ class AiState(BaseModel):
     signed_in: bool
     # Receives questions and descriptions for the search, if it is not the company.
     search_service: Optional[str]
+    # The search by meaning works, with descriptions or the look of the photos.
+    can_search: bool
+    # It may start without being asked.
+    searches_by_itself: bool
     sign_in_command: Optional[str]
     enabled: bool
     # Why the photos wait, and when the limit of the plan ends, if that is known.
@@ -164,6 +171,44 @@ class AiState(BaseModel):
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiProgram(BaseModel):
+    """A program that can choose the photos of a search, with the plan of the user."""
+
+    id: Literal["claude", "codex"]
+    name: str
+    installed: bool
+    signed_in: bool
+    sign_in_command: Optional[str]
+
+
+class AiSearchState(BaseModel):
+    # The name of the text service.
+    service: str
+    # Whose key is used, and the end of an own one. The key itself is never sent.
+    key: Optional[Literal["own", "server"]]
+    key_end: Optional[str]
+    problem: Optional[str]
+    # The service makes embeddings of the descriptions: how many, of how many.
+    prepare: bool
+    prepared: int
+    described: int
+    # Who reads the candidates and chooses the photos.
+    chooser: Literal["claude", "codex", "service"]
+    programs: List[AiProgram]
+    by_itself: bool
+
+
+class AiSearchChange(BaseModel):
+    prepare: Optional[bool] = None
+    chooser: Optional[Literal["claude", "codex", "service"]] = None
+    by_itself: Optional[bool] = None
+
+
+class AiServiceKey(BaseModel):
+    # Checked by the route, as the usual message of a wrong value repeats the value.
+    key: SecretStr
 
 
 class AiAnalyze(BaseModel):
@@ -210,6 +255,8 @@ class RatingBasis(BaseModel):
 class AiQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     project_id: Optional[UUID] = None
+    # Ids of conditions the user took back.
+    without: List[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("question", mode="before")
     @classmethod
@@ -217,11 +264,30 @@ class AiQuestion(BaseModel):
         return " ".join(value.split()) if isinstance(value, str) else value
 
 
+class AiCondition(BaseModel):
+    """What the question says about date, rating or people."""
+
+    id: str
+    label: str
+
+
 class AiAnswer(BaseModel):
     # The best first.
     photos: List[UUID]
-    # Photos with a description. Others cannot be found.
+    # Photos with a description or a known look, and those that cannot be found.
     searched: int
+    missed: int = 0
+    # Photos that fit as well, but are too many to be listed.
+    more: int = 0
+    # All of them are true for the photos.
+    conditions: List[AiCondition] = []
+    # Why no model chose the photos, so that only their look counts.
+    problem: Optional[str] = None
+
+
+class AlikePhotos(BaseModel):
+    # The photo itself, then the closest.
+    photos: List[UUID]
 
 
 class AiSuggestion(BaseModel):
@@ -1682,6 +1748,33 @@ class ImageHubAssetsPage(BaseModel):
     buckets: Optional[List[ImageHubDateBucket]] = None
 
 
+class CompactPhotoList(BaseModel):
+    """Thousands of photos with only what a grid needs before it shows them.
+
+    Each text is a Base64 encoded row of numbers, little-endian, with one entry for each
+    photo unless it says otherwise.
+    """
+
+    total: int = Field(..., description="Photos in the whole list")
+    count: int = Field(..., description="Photos in this answer")
+    ids: str = Field(..., description="16 bytes each")
+    times: str = Field(
+        ...,
+        description="Milliseconds since 1970, float64: the capture date as the camera"
+        " showed it, or the import date in UTC",
+    )
+    kinds: str = Field(
+        ...,
+        description="One byte: 0 JPEG, 1 RAW, 2 video, and 4 more if the time is that"
+        " of the import",
+    )
+    paired: str = Field(..., description="Positions of photos of a pair, uint32")
+    pairs: str = Field(..., description="The pairs of these photos, 16 bytes each")
+    members: str = Field(
+        ..., description="Positions of the photos in the project `member_of`, uint32"
+    )
+
+
 class PhotoChanges(BaseModel):
     until: UtcDatetime = Field(..., description="`since` of the next request")
     complete: bool = Field(..., description="False if everything has to be loaded")
@@ -2960,3 +3053,237 @@ class MergedPhoto(BaseModel):
     images: list[str] = []
     # Both sides had changed the edits. This version of the photo keeps the earlier.
     version: Optional[str] = None
+
+
+# --- other computers that help this server ---
+
+HelperKind = Literal["develop", "recognize", "render", "combine"]
+
+
+class HelperProgram(BaseModel):
+    """What a helper calculates with."""
+
+    version: str = Field(max_length=40)
+    source: str = Field(max_length=40)
+    system: str = Field(max_length=20)
+
+
+class HelperConnect(HelperProgram):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(max_length=200)
+
+
+class HelperLogin(BaseModel):
+    id: UUID
+    name: str
+    token: str
+    # Lets the helper notice when somebody else answers at this address.
+    identity: str
+
+
+class HelperHello(HelperProgram):
+    protocol: int
+    hardware_address: Optional[str] = Field(
+        default=None, pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$"
+    )
+
+
+class HelperWelcome(BaseModel):
+    name: str
+    version: str
+    # False if the helper needs another version to get work.
+    fits: bool
+    max_megapixels: int
+    renew_seconds: int
+
+
+class HelperClaimIn(BaseModel):
+    kind: str = Field(max_length=20)
+
+
+class HelperTask(BaseModel):
+    id: UUID
+    kind: str
+    details: Dict[str, Any]
+    files: list[str]
+
+
+class HelperClaim(BaseModel):
+    work: Optional[HelperTask] = None
+    refused: Optional[Literal["outdated", "paused", "off", "resting"]] = None
+    retry_seconds: float = 0
+
+
+class HelperFinish(BaseModel):
+    state: Literal["done", "failed", "back"]
+    reason: Optional[str] = Field(default=None, max_length=500)
+    answer: Dict[str, Any] = {}
+
+
+class HelperFinished(BaseModel):
+    # False if somebody else has the work by now, or the answer was refused.
+    stored: bool
+
+
+class HelperCode(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class HelperWorkOut(BaseModel):
+    kind: HelperKind
+    enabled: bool
+    in_work: int
+    done_today: int
+    # Why it gets nothing at the moment, after several failures.
+    rests_until: Optional[datetime] = None
+    problem: Optional[str] = None
+
+
+class HelperOut(BaseModel):
+    id: UUID
+    name: str
+    system: Optional[str]
+    version: Optional[str]
+    ip_address: Optional[str]
+    state: Literal["working", "ready", "paused", "outdated", "resting", "away"]
+    created_at: datetime
+    last_seen_at: Optional[datetime]
+    # Whether the server knows its network card.
+    can_be_woken: bool
+    # Whether the server may do it on its own.
+    wakes: bool
+    woken_at: Optional[datetime]
+    work: list[HelperWorkOut]
+
+
+class WorkOut(BaseModel):
+    kind: HelperKind
+    waiting: int
+    in_work: int
+    # Of the server itself.
+    in_work_here: int
+    done_today: int
+    done_today_here: int
+    failed: int
+    # The first of those that belong to the owner.
+    failed_photos: list[BrokenPhoto]
+    seconds_left: Optional[int] = None
+
+
+class DevicesOut(BaseModel):
+    name: str
+    version: str
+    # Whether the server works as well while helpers do.
+    server_helps: bool
+    helpers: list[HelperOut]
+    work: list[WorkOut]
+
+
+class BackupOut(BaseModel):
+    """How safe the database is, for the owner."""
+
+    made_at: Optional[datetime] = None
+    size: Optional[int] = None
+    photos: Optional[int] = None
+    folder: Optional[str] = None
+    # Whether server and backups are on one disk, which can break.
+    same_disk: Optional[bool] = None
+    running: bool = False
+    problem: Optional[str] = None
+    interval_hours: int
+    late: bool = False
+
+
+class HelperChange(BaseModel):
+    name: Optional[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+        ]
+    ] = None
+    paused: Optional[bool] = None
+    wakes: Optional[bool] = None
+    # Kinds that are not named stay as they are.
+    kinds: Dict[HelperKind, bool] = {}
+
+
+class ServerHelps(BaseModel):
+    server_helps: bool
+
+
+class TryAgain(BaseModel):
+    kind: HelperKind
+
+
+class Helping(BaseModel):
+    """This computer as a helper of another server. Only in the desktop application."""
+
+    available: bool
+    connected: bool = False
+    # The server does not want its help any more.
+    removed: bool = False
+    # What this computer would be called.
+    name: str = ""
+    server: Optional[str] = None
+    active: bool = True
+    with_computer: bool = False
+    state: Optional[
+        Literal[
+            "connecting",
+            "ready",
+            "working",
+            "paused",
+            "resting",
+            "outdated",
+            "unreachable",
+            "foreign",
+            "removed",
+            "stopped",
+            "paused_here",
+            "off_hours",
+        ]
+    ] = None
+    in_work: int = 0
+    done: int = 0
+    failed: int = 0
+    version: str = ""
+    server_version: Optional[str] = None
+    problem: Optional[str] = None
+    # Paused at this computer, such as next to the clock of Windows.
+    paused: bool = False
+    # When it helps, such as "22:00-07:00". Null for all hours.
+    hours: Optional[str] = None
+    # Whether it may use the graphics card, and what became of that.
+    graphics: bool = False
+    graphics_state: Optional[Literal["untried", "used", "unusable"]] = None
+    graphics_note: Optional[str] = None
+
+
+class HelpingConnect(BaseModel):
+    server: str = Field(min_length=1, max_length=300)
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=50)
+    with_computer: bool = True
+
+
+class HelpingChange(BaseModel):
+    active: Optional[bool] = None
+    with_computer: Optional[bool] = None
+    graphics: Optional[bool] = None
+    paused: Optional[bool] = None
+    # Null for all hours.
+    hours: Optional[str] = Field(
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$"
+    )
+
+    @field_validator("hours")
+    @classmethod
+    def _are_hours(cls, hours: str | None) -> str | None:
+        if hours and hours[:5] == hours[6:]:
+            raise ValueError("Both times are the same.")
+        return hours
+
+
+class HelpingEnded(BaseModel):
+    # False if the server did not answer. It still shows this computer then.
+    server_knows: bool

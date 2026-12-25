@@ -1,5 +1,6 @@
 import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
 import { requestEarly } from '../shared/api/early'
+import { libraryStartPath } from '../shared/api/hub'
 import { storedPhotoOrder } from '../shared/photoOrder'
 
 /** The code of each page, loaded when it is needed. */
@@ -14,6 +15,7 @@ export const pages = {
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
+  devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
   creations: () => import('../pages/Creations'),
   colorProfiles: () => import('../pages/ColorProfiles'),
@@ -42,6 +44,7 @@ export function startPage(pathname: string) {
   } else if (pathname === '/' || pathname === '/archive') {
     requestEarly('/v1/projects')
   } else if (pathname === '/library' || pathname === '/hub') {
+    requestEarly(libraryStartPath())
     code = pages.library
   } else if (pathname === '/share') {
     code = pages.share
@@ -60,6 +63,8 @@ export function startPage(pathname: string) {
     code = pages.map
   } else if (pathname === '/switch') {
     code = pages.switch
+  } else if (pathname === '/devices') {
+    code = pages.devices
   } else if (pathname === '/galleries') {
     requestEarly('/v1/galleries')
     code = pages.galleries

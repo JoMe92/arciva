@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { AgentContext } from '../../shared/api/agent'
 
 /** What the page shows, so that "this photo" has a meaning. */
@@ -87,7 +87,8 @@ function setShown(level: Level, next: PageContext) {
  *  lie over a page say so with `over`, and count until they are closed. */
 export function useTellAgent(page: PageContext | null, level: Level = 'page') {
   const { project_id, photo_id, selected, label } = page ?? NOTHING
-  const ids = selected?.join()
+  // Joining a whole library with each change of the page would take too long.
+  const ids = useMemo(() => selected?.join(), [selected])
   const silent = !page
   useEffect(() => {
     if (silent) return

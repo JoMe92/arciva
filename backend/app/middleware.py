@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from urllib.parse import urlsplit
 
@@ -12,12 +13,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import security
 from .deps import Settings
+from .originals import LocationState
+from .services import helpers
+from .storage import PosixStorage
 
 #: JSON is read into memory before the login is checked, so strangers can send it.
 MAX_JSON_BYTES = 8 * 1024 * 1024
 #: For routes that read their request in parts, check the login first and have their own
 #: limit, which depends on the settings.
 STREAMED = 2**50
+
+#: Of the request with which another computer introduces itself.
+MAX_CODE_BYTES = 4096
 
 _READING = {"GET", "HEAD", "OPTIONS"}
 #: Set by the application for the requests that it sends to itself.
@@ -57,6 +64,36 @@ def content_security_policy(map_tiles_url: str) -> str:
             "frame-ancestors 'none'",
         )
     )
+
+
+class ClientAddressMiddleware:
+    """Takes the address of the visitor from a header that the proxy sets.
+
+    For proxies whose `X-Forwarded-For` also has what the visitor wrote there. Anything
+    but one single address is ignored, so that the address of the proxy counts.
+    """
+
+    def __init__(self, app: ASGIApp, header: str) -> None:
+        self.app = app
+        self._header = header.strip()
+
+    def _address(self, scope: Scope) -> str | None:
+        values = Headers(scope=scope).getlist(self._header)
+        if len(values) != 1:
+            return None
+        try:
+            address = ipaddress.ip_address(values[0].strip())
+        except ValueError:
+            return None
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(address)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and OWN_REQUEST not in scope:
+            if address := self._address(scope):
+                scope = {**scope, "client": (address, 0)}
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:
@@ -108,18 +145,65 @@ class SignedInMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
+    @staticmethod
+    def _is_known(scope: Scope) -> bool:
+        path = scope["path"]
+        if path == "/v1/helper/connect":
+            # Has only a code, and a small limit of its own.
+            size = Headers(scope=scope).get("content-length", "")
+            return size.isdecimal() and int(size) <= MAX_CODE_BYTES
+        if path.startswith("/v1/helper/"):
+            return helpers.has_signed_login(Headers(scope=scope).get("authorization"))
+        return security.has_signed_session(Request(scope))
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] == "http"
             and scope["method"] not in _READING
             and scope["path"].startswith("/v1/")
             and not scope["path"].startswith("/v1/shared/")
-            and not security.has_signed_session(Request(scope))
+            and not self._is_known(scope)
         ):
             response = JSONResponse({"detail": "Not authenticated"}, status_code=401)
             await response(scope, receive, send)
             return
         await self.app(scope, receive, send)
+
+
+class TakenOverMiddleware:
+    """Refuses changes once another computer is the server.
+
+    They would be lost, as nobody brings the two databases together again.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    @staticmethod
+    def _is_change(scope: Scope) -> bool:
+        return (
+            scope["type"] == "http"
+            and scope["method"] not in _READING
+            # Not /auth/: those who only want to look still have to log in.
+            and scope["path"].startswith("/v1/")
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not self._is_change(scope) or (
+            PosixStorage.from_env().location.state() != LocationState.TAKEN_OVER
+        ):
+            await self.app(scope, receive, send)
+            return
+        # A helper then waits, instead of asking for an update of its program.
+        is_helper = scope["path"].startswith("/v1/helper/")
+        response = JSONResponse(
+            {
+                "detail": "Another computer has taken over this library. This server "
+                "accepts no more changes."
+            },
+            status_code=503 if is_helper else 409,
+        )
+        await response(scope, receive, send)
 
 
 class SameOriginMiddleware:

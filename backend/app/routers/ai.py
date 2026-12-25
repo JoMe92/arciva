@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import datetime, timezone
 from math import ceil
 from uuid import UUID
@@ -16,7 +17,10 @@ from ..services import (
     assistants,
     photo_analysis,
     photo_search,
+    picture_search,
     photo_suggestions,
+    photo_vectors,
+    search_settings,
     text_service,
 )
 from ..services.annotations import write_later
@@ -24,6 +28,8 @@ from ..utils.projects import ensure_project_access
 
 #: The first words are those that matter most.
 NOTE_WORDS = 7
+#: Printable, as it becomes part of a header.
+_SERVICE_KEY = re.compile(r"[!-~]{12,500}")
 
 router = APIRouter(prefix="/v1/ai", tags=["ai"])
 
@@ -32,13 +38,21 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     settings = await photo_analysis.load_settings(db, user.id)
     counts = await photo_analysis.count_photos(db, user.id)
     installed = assistants.installed()
+    search = await search_settings.load(db, user.id)
+    service_reads = search.key and (search.prepare or search.chosen == "service")
     # Asking takes a moment. While photos are analyzed, the worker notices a sign-out.
     known = settings.enabled and settings.problem is None
+    done = counts.get(models.AnalysisStatus.DONE, 0)
+    described = settings.enabled and done > 0
+    by_look = await picture_search.is_ready(db, user.id)
     return schemas.AiState(
         program=assistants.name(),
         company=assistants.company(),
         installed=installed,
-        search_service=text_service.name() if text_service.configured() else None,
+        search_service=text_service.name() if service_reads else None,
+        can_search=described or by_look,
+        # Alone, the look costs nothing.
+        searches_by_itself=search.starts_by_itself if described else by_look,
         signed_in=installed and (known or await assistants.signed_in(user.id)),
         sign_in_command=assistants.sign_in_command(user.id) if installed else None,
         enabled=settings.enabled,
@@ -46,7 +60,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         resets_at=settings.resets_at,
         new=counts.get(None, 0),
         waiting=counts.get(models.AnalysisStatus.WAITING, 0),
-        done=counts.get(models.AnalysisStatus.DONE, 0),
+        done=done,
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
     )
@@ -125,13 +139,20 @@ async def search(
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiAnswer:
     """Finds photos by what they show and what the question means."""
-    await _require_enabled(db, user)
     if body.project_id:
         await ensure_project_access(db, project_id=body.project_id, user_id=user.id)
+    enabled = (await photo_analysis.load_settings(db, user.id)).enabled
     try:
         found = await photo_search.find_photos(
-            db, user.id, body.question, body.project_id
+            db,
+            user.id,
+            body.question,
+            body.project_id,
+            without=body.without,
+            may_ask=enabled,
         )
+    except photo_search.NotSwitchedOn as exc:
+        raise HTTPException(409, str(exc)) from exc
     except assistants.NotReady as exc:
         headers = {}
         if resets_at := getattr(exc, "resets_at", None):
@@ -140,7 +161,122 @@ async def search(
         raise HTTPException(503, str(exc), headers) from exc
     except (OSError, ValueError, asyncio.TimeoutError) as exc:
         raise HTTPException(502, "The search did not work. Please try again.") from exc
-    return schemas.AiAnswer(photos=found.asset_ids, searched=found.searched)
+    return schemas.AiAnswer(
+        photos=found.asset_ids,
+        searched=found.searched,
+        missed=found.missed,
+        more=found.more,
+        conditions=[
+            schemas.AiCondition(id=condition.id, label=condition.label)
+            for condition in found.conditions
+        ],
+        problem=found.problem,
+    )
+
+
+async def _search_state(db: AsyncSession, user: models.User) -> schemas.AiSearchState:
+    settings = await search_settings.load(db, user.id)
+    problem = await search_settings.load_problem(db, user.id)
+    if settings.sealed_key and not settings.key:
+        problem = "The stored key cannot be read any more. Please enter it again."
+    prepared, described = await photo_vectors.count_prepared(db, user.id)
+    installed = [assistants.installed(program) for program in assistants.PROGRAMS]
+    signed_in = await asyncio.gather(
+        *(assistants.signed_in(user.id, program) for program in assistants.PROGRAMS)
+    )
+    return schemas.AiSearchState(
+        service=text_service.name(),
+        key="own" if settings.sealed_key else "server" if settings.key else None,
+        key_end=settings.key_end,
+        problem=problem if settings.sealed_key or settings.key else None,
+        prepare=settings.prepare,
+        prepared=prepared,
+        described=described,
+        chooser=settings.chosen,
+        programs=[
+            schemas.AiProgram(
+                id=program,
+                name=assistants.name(program),
+                installed=here,
+                signed_in=ready,
+                sign_in_command=(
+                    assistants.sign_in_command(user.id, program) if here else None
+                ),
+            )
+            for program, here, ready in zip(assistants.PROGRAMS, installed, signed_in)
+        ],
+        by_itself=settings.starts_by_itself,
+    )
+
+
+@router.get("/search/settings", response_model=schemas.AiSearchState)
+async def get_search_settings(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiSearchState:
+    return await _search_state(db, user)
+
+
+@router.patch("/search/settings", response_model=schemas.AiSearchState)
+async def change_search_settings(
+    body: schemas.AiSearchChange,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiSearchState:
+    """Chooses who prepares and who answers a search by meaning."""
+    settings = await search_settings.load(db, user.id)
+    if body.chooser == "service" and not settings.key:
+        raise HTTPException(409, f"Please enter a key for {text_service.name()} first.")
+    if body.chooser in assistants.PROGRAMS and not await assistants.signed_in(
+        user.id, body.chooser
+    ):
+        name = assistants.name(body.chooser)
+        raise HTTPException(409, f"Please sign in to {name} first.")
+    changes = body.model_dump(exclude_none=True)
+    await search_settings.save(db, user.id, settings._replace(**changes))
+    await db.commit()
+    return await _search_state(db, user)
+
+
+@router.put("/search/key", response_model=schemas.AiSearchState)
+async def save_service_key(
+    body: schemas.AiServiceKey,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiSearchState:
+    """Tries an own key for the text service, and stores it encrypted if it works."""
+    await _require_enabled(db, user)
+    key = body.key.get_secret_value().strip()
+    if not _SERVICE_KEY.fullmatch(key):
+        raise HTTPException(422, "This is not a key. Copy the whole key, please.")
+    # The answer takes a moment and needs no connection to the database.
+    await db.commit()
+    try:
+        await text_service.embed(["A photo"], key, timeout=20)
+    except text_service.KeyRefused as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except text_service.Unavailable as exc:
+        name = text_service.name()
+        raise HTTPException(
+            502, f"{name} cannot be reached at the moment. The key was not saved."
+        ) from exc
+    settings = await search_settings.load(db, user.id)
+    await search_settings.save(db, user.id, search_settings.with_key(settings, key))
+    await search_settings.note_problem(db, user.id, None)
+    await db.commit()
+    return await _search_state(db, user)
+
+
+@router.delete("/search/key", response_model=schemas.AiSearchState)
+async def delete_service_key(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiSearchState:
+    settings = await search_settings.load(db, user.id)
+    await search_settings.save(db, user.id, search_settings.without_key(settings))
+    await search_settings.note_problem(db, user.id, None)
+    await db.commit()
+    return await _search_state(db, user)
 
 
 @router.post("/notes", response_model=dict[UUID, schemas.AiNote])

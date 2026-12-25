@@ -68,6 +68,9 @@ export const scanLibrary = () => send<RecognitionState>('POST', `${recognition}/
 export const stopScanning = () => send<RecognitionState>('DELETE', `${recognition}/photos`)
 
 export const fetchThings = (assetId: string) => request<PhotoThings>(`/v1/assets/${assetId}/things`)
+/** The photo itself, then those that look most like it. */
+export const fetchAlike = (assetId: string) =>
+  request<{ photos: string[] }>(`/v1/assets/${assetId}/alike`)
 /** Finds the outline around a place in the photo. Takes a few seconds. */
 export const markThing = (assetId: string, place: { x: number; y: number; kind: string }) =>
   send<Thing>('POST', `/v1/assets/${assetId}/things`, place)

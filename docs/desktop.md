@@ -81,6 +81,10 @@ If Windows asks about the firewall, allow access in private networks.
 
 On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an application.
 
+## Help another Arciva
+
+If your library is on a small server, this computer can develop the photos for it, see [Several computers](helpers.md).
+
 ## Without a screen
 
 ```bash
@@ -142,6 +146,8 @@ Keep the data inside the file system of WSL: SQLite is slow and unreliable below
 `media/originals` has the photos, `db` the database. Copy the whole folder for a backup, while
 Arciva is closed. The folder is not encrypted: see how to [encrypt the disk](self-hosting.md#encrypt-the-disk) and
 your [backups](self-hosting.md#backup).
+
+Arciva also makes a [backup of the database](backup.md) every day. `arciva restore` brings it back, on Windows `arciva-server.exe restore`.
 
 ## Update and remove
 

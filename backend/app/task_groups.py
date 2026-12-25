@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 
 def problems_of(group: BaseExceptionGroup) -> list[BaseException]:
@@ -23,7 +25,7 @@ def problems_of(group: BaseExceptionGroup) -> list[BaseException]:
 
 def end_if_cancelled() -> None:
     """For whoever goes on after an error. Raises ``CancelledError`` if somebody has ended
-    the program meanwhile.
+    the task meanwhile.
 
     A request that breaks at that moment only raises its own error. Before Python 3.13,
     a group with such a request also forgets that it was cancelled.
@@ -31,3 +33,13 @@ def end_if_cancelled() -> None:
     task = asyncio.current_task()
     if task and task.cancelling():
         raise asyncio.CancelledError
+
+
+@contextmanager
+def cancellation_first() -> Iterator[None]:
+    """Around requests of loops that try again after an error, see `end_if_cancelled`."""
+    try:
+        yield
+    except Exception:
+        end_if_cancelled()
+        raise

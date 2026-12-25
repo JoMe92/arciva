@@ -23,7 +23,11 @@ from urllib.parse import urlencode
 import httpx
 
 from backend.app.services import signed_requests
-from backend.app.task_groups import end_if_cancelled, problems_of
+from backend.app.task_groups import (
+    cancellation_first,
+    end_if_cancelled,
+    problems_of,
+)
 
 from . import orders
 from .incoming import Incoming
@@ -147,29 +151,30 @@ class StorageProgram:
         if method == "POST":
             headers["Content-Type"] = "application/json"
         url = f"{path}?{search}" if search else path
-        async with client.stream(
-            method, url, content=content or None, headers=headers
-        ) as answer:
-            data = bytearray()
-            async for part in answer.aiter_bytes():
-                data += part
-                if len(data) > most:
-                    raise _Refuses("refused", "The server sends too much.")
-            if answer.status_code in (200, 201, 204):
-                return bytes(data)
-            # `detail_of` reads it from there.
-            complete = httpx.Response(answer.status_code, content=bytes(data))
-            detail = detail_of(complete)
-            if answer.status_code == 401:
-                clock = "X-Arciva-Time" in answer.headers
-                raise _Refuses("clock" if clock else "refused", detail)
-            if answer.status_code == 403:
-                raise _Refuses("unconfirmed", detail)
-            if answer.status_code == 409:
-                raise _Gone(detail)
-            raise httpx.HTTPStatusError(
-                detail, request=answer.request, response=complete
-            )
+        with cancellation_first():
+            async with client.stream(
+                method, url, content=content or None, headers=headers
+            ) as answer:
+                data = bytearray()
+                async for part in answer.aiter_bytes():
+                    data += part
+                    if len(data) > most:
+                        raise _Refuses("refused", "The server sends too much.")
+                if answer.status_code in (200, 201, 204):
+                    return bytes(data)
+                # `detail_of` reads it from there.
+                complete = httpx.Response(answer.status_code, content=bytes(data))
+                detail = detail_of(complete)
+                if answer.status_code == 401:
+                    clock = "X-Arciva-Time" in answer.headers
+                    raise _Refuses("clock" if clock else "refused", detail)
+                if answer.status_code == 403:
+                    raise _Refuses("unconfirmed", detail)
+                if answer.status_code == 409:
+                    raise _Gone(detail)
+                raise httpx.HTTPStatusError(
+                    detail, request=answer.request, response=complete
+                )
 
     async def _post(
         self, client: httpx.AsyncClient, path: str, body: dict[str, Any]
